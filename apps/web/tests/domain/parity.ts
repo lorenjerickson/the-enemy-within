@@ -14,6 +14,9 @@ import type { LightSource, MapControl, MapEffect, MapNote } from "@/lib/db/mapTh
 import type { MapSecret } from "@/lib/db/story";
 import type { AmbientClip, AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
 import type { MapBackground, MapGrid, MapImage, TemplateColors } from "@/lib/maps";
+import type { RollTweak, Status } from "@/lib/status";
+import type { Allegiance } from "@/lib/sides";
+import type { StandingMode } from "@/lib/db/tokens";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
@@ -79,6 +82,12 @@ export type Checks = [
   Expect<Parity<D.AmbientSound, AmbientSound, "clips", "level_id">>,
   Expect<Parity<D.AmbientClip, AmbientClip, never, never, "name" | "url">>,
   Expect<Parity<D.PositionalSound, PositionalSound, "loop", "level_id", "name" | "url">>,
+  // Tokens. The app's MapToken is a read model (names and art joined from creatures and characters), so only what it's made of is checked here;
+  // Phase 2's token repository maps it. A status's effects are the app's own Condition (0 / 1 flags; checked above).
+  Expect<Same<D.Allegiance, Allegiance>>,
+  Expect<Same<D.StandingOrder["mode"], StandingMode>>,
+  Expect<SameByKind<Deep<D.RollTweak>, RollTweak>>,
+  Expect<Parity<D.Status, Status, "conditions">>,
 ];
 /** A campaign overlay's state, without its link ids (campaignId, and the thing's id). */
 type State<T, Link extends keyof T> = Omit<T, "campaignId" | Link>;
