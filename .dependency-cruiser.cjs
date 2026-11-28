@@ -22,6 +22,13 @@ module.exports = {
       to: { path: ["^apps/", "node_modules/(next|react|react-dom|better-sqlite3)/"] },
     },
     {
+      name: "domain-imports-only-zod",
+      severity: "error",
+      comment: "The domain model is the contract: it depends on zod and nothing else (no other package, app or library).",
+      from: { path: "^packages/domain/src/" },
+      to: { pathNot: ["^packages/domain/", "/zod/"], dependencyTypesNot: ["core"] },
+    },
+    {
       name: "no-orphans-in-packages",
       severity: "warn",
       comment: "A module in a shared package nothing imports (and that isn't an entry point) is probably dead.",

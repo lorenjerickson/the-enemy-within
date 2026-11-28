@@ -1,0 +1,6 @@
+/**
+ * The domain model (productization Phase 1): the game's types as zod schemas, in the game's own language, the
+ * contract every tier follows (docs/productization.md). It imports nothing but zod.
+ * Ownership: docs/domain-ownership.md (World → Campaign → Story → Discovery).
+ */
+export * from "./ids.ts";
