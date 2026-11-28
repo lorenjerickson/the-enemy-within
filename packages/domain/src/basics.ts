@@ -66,3 +66,7 @@ export type TargetCount = z.infer<typeof TargetCount>;
 
 export const AreaShape = z.enum(["circle", "cone", "line"]);
 export type AreaShape = z.infer<typeof AreaShape>;
+
+/** A look drawn on the map (a hazard's, an aura's, a map effect's): rain, fire, a green haze… */
+export const Look = z.enum(["rain", "snow", "wind", "fog", "clouds", "fire", "lightning", "poison", "acid", "necrotic", "radiant", "psychic", "force", "oil"]);
+export type Look = z.infer<typeof Look>;

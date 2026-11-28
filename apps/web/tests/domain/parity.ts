@@ -8,6 +8,7 @@ import type { z } from "zod";
 import type * as D from "@tew/domain";
 import type { Action, Creature, Item } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
+import type { Affliction, Condition, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
@@ -21,6 +22,17 @@ type Unbrand<T> = T extends z.core.$brand<string> ? (T extends number ? number :
   : T;
 type CamelToSnake<S extends string> = S extends `${infer H}${infer R}` ? `${H extends Lowercase<H> ? H : `_${Lowercase<H>}`}${CamelToSnake<R>}` : S;
 type SnakeKeys<T> = { [K in keyof T as K extends string ? CamelToSnake<K> : K]: T[K] };
+/** Unbrand and snake_case all the way down (union members, nested objects, arrays). */
+type Deep<T> = T extends z.core.$brand<string> ? (T extends number ? number : T extends string ? string : T)
+  : T extends (infer E)[] ? Deep<E>[]
+  : T extends object ? { [K in keyof T as K extends string ? CamelToSnake<K> : K]: Deep<T[K]> }
+  : T;
+/** Omits a key from every member of a union. */
+type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+/** Every member of two unions (by `kind`) the same. */
+type SameByKind<A extends { kind: string }, B extends { kind: string }> = Equal<A["kind"], B["kind"]> extends true
+  ? (false extends { [K in A["kind"]]: Same<Extract<A, { kind: K }>, Extract<B, { kind: K }>> }[A["kind"]] ? false : true)
+  : false;
 
 /**
  * The domain type `Dom` as the app writes it equals the app's type `App`, but for `Differ` (on both sides, compared
@@ -36,4 +48,14 @@ export type Checks = [
   Expect<Parity<D.Creature, Creature>>,
   // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `conditions` until effects are in the domain.
   Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts" | "conditions", "granted_by", ActionOwnerColumn>>,
+  // Effects. Modifiers member by member (the app's `given`, the effect filled in when read, isn't the domain's).
+  Expect<SameByKind<Deep<D.Modifier>, DistOmit<Modifier, "given">>>,
+  // The lifecycle: booleans for the app's 0 / 1 flags; defaults in the domain where the app leaves fields out (so compared field by field, not by optionality).
+  Expect<Same<Partial<Omit<Deep<D.Lifecycle>, Flags>>, Partial<Omit<Lifecycle, Flags>>>>,
+  Expect<Same<Partial<Omit<Deep<D.Effect>, Flags | "modifiers">>, Partial<Omit<Effect, Flags | "modifiers">>>>,
+  Expect<Same<Partial<Omit<Deep<D.Condition>, Flags | "effects">>, Partial<Omit<Condition, Flags | "effects">>>>,
+  Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
+  // An effect on a creature: the app's row id and its old save count aren't the domain's.
+  Expect<Parity<D.Affliction, Affliction, "condition", never, "id" | "saved">>,
 ];
+type Flags = "save_action" | "ends_on_damage" | "ends_on_attack" | "ends_on_trigger" | "concentration";

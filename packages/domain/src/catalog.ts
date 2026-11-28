@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ActionId, CreatureId, EffectId, ItemId, ProfessionId } from "./ids.ts";
+import { Effect } from "./effects.ts";
 import { AreaShape, Attribute, Attributes, Boost, DamageType, DurationUnit, Movement, RollGrant, RollMode, TargetCount, TargetWho } from "./basics.ts";
 
 /** A world's catalogue: items, creatures and the actions they (and professions) grant. */
@@ -100,7 +101,7 @@ export const Action = z.object({
   targetCount: TargetCount,
   targetN: z.number(),
   targets: ActionTargets,
-  conditions: z.array(z.object({ id: EffectId, on: z.enum(["self", "target"]), copy: z.unknown().optional() })), // the effects it puts on its user / target; `copy`: its own copy of the effect (typed with effects)
+  conditions: z.array(z.object({ id: EffectId, on: z.enum(["self", "target"]), copy: Effect.optional() })), // the effects it puts on its user / target; `copy`: its own copy of the effect (backlog W)
   kind: z.enum(["action", "bonus", "reaction", "free"]).optional(),
 });
 export type Action = z.infer<typeof Action>;
