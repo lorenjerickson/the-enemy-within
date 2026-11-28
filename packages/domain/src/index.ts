@@ -4,3 +4,4 @@
  * Ownership: docs/domain-ownership.md (World → Campaign → Story → Discovery).
  */
 export * from "./ids.ts";
+export * from "./ownership.ts";

@@ -3,8 +3,66 @@ import { z } from "zod";
 /** A positive whole number, as every id is today (SQLite rowids). */
 const rowId = z.number().int().positive();
 
-/** Ids, branded so one kind can't be passed where another is meant (a level id where a token id goes). */
+/**
+ * Ids, branded so one kind can't be passed where another is meant (a level id where a token id goes). Grouped by who
+ * owns the thing (docs/domain-ownership.md).
+ */
+// Platform
+export const UserId = rowId.brand<"UserId">();
+export type UserId = z.infer<typeof UserId>;
+
+// Ownership
 export const WorldId = rowId.brand<"WorldId">();
 export type WorldId = z.infer<typeof WorldId>;
 export const CampaignId = rowId.brand<"CampaignId">();
 export type CampaignId = z.infer<typeof CampaignId>;
+export const StoryId = rowId.brand<"StoryId">();
+export type StoryId = z.infer<typeof StoryId>;
+
+// World: the catalogue
+export const ItemId = rowId.brand<"ItemId">();
+export type ItemId = z.infer<typeof ItemId>;
+export const CreatureId = rowId.brand<"CreatureId">();
+export type CreatureId = z.infer<typeof CreatureId>;
+export const ActionId = rowId.brand<"ActionId">();
+export type ActionId = z.infer<typeof ActionId>;
+export const EffectId = rowId.brand<"EffectId">();
+export type EffectId = z.infer<typeof EffectId>;
+export const ProfessionId = rowId.brand<"ProfessionId">();
+export type ProfessionId = z.infer<typeof ProfessionId>;
+export const AssetId = rowId.brand<"AssetId">();
+export type AssetId = z.infer<typeof AssetId>;
+export const ScriptId = rowId.brand<"ScriptId">();
+export type ScriptId = z.infer<typeof ScriptId>;
+
+// World: places and maps
+export const LocationId = rowId.brand<"LocationId">();
+export type LocationId = z.infer<typeof LocationId>;
+export const LevelId = rowId.brand<"LevelId">();
+export type LevelId = z.infer<typeof LevelId>;
+export const StructureId = rowId.brand<"StructureId">(); // a wall, door, window or level link
+export type StructureId = z.infer<typeof StructureId>;
+export const LightId = rowId.brand<"LightId">();
+export type LightId = z.infer<typeof LightId>;
+export const MapEffectId = rowId.brand<"MapEffectId">(); // rain, fog, fire on a map
+export type MapEffectId = z.infer<typeof MapEffectId>;
+export const SecretId = rowId.brand<"SecretId">();
+export type SecretId = z.infer<typeof SecretId>;
+export const TriggerId = rowId.brand<"TriggerId">(); // a map trigger
+export type TriggerId = z.infer<typeof TriggerId>;
+export const HazardId = rowId.brand<"HazardId">();
+export type HazardId = z.infer<typeof HazardId>;
+export const TokenId = rowId.brand<"TokenId">();
+export type TokenId = z.infer<typeof TokenId>;
+
+// Campaign
+export const CharacterId = rowId.brand<"CharacterId">();
+export type CharacterId = z.infer<typeof CharacterId>;
+export const SessionId = rowId.brand<"SessionId">(); // a game night
+export type SessionId = z.infer<typeof SessionId>;
+
+// Story
+export const ObjectiveId = rowId.brand<"ObjectiveId">();
+export type ObjectiveId = z.infer<typeof ObjectiveId>;
+export const DiscoveryId = rowId.brand<"DiscoveryId">();
+export type DiscoveryId = z.infer<typeof DiscoveryId>;
