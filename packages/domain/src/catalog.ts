@@ -1,0 +1,106 @@
+import { z } from "zod";
+import { ActionId, CreatureId, EffectId, ItemId, ProfessionId } from "./ids.ts";
+import { AreaShape, Attribute, Attributes, Boost, DamageType, DurationUnit, Movement, RollGrant, RollMode, TargetCount, TargetWho } from "./basics.ts";
+
+/** A world's catalogue: items, creatures and the actions they (and professions) grant. */
+
+export const ItemType = z.enum(["consumable", "armor", "weapon", "ingredient", "tool", "utility", "container"]);
+export type ItemType = z.infer<typeof ItemType>;
+export const Rarity = z.enum(["unique", "legendary", "epic", "fine", "common", "ramshackle"]);
+export type Rarity = z.infer<typeof Rarity>;
+export const EquipSlot = z.enum(["head", "neck", "shoulders", "back", "chest", "arms", "hands", "off hand", "main hand", "legs", "feet", "waist", "finger", "container"]);
+export type EquipSlot = z.infer<typeof EquipSlot>;
+
+/** Dice ("2d6", "d8-1", "3d4+2") or a plain number. */
+const Dice = z.string();
+
+export const Item = z.object({
+  id: ItemId,
+  name: z.string(),
+  description: z.string(),
+  image: z.string().nullable(),
+  type: ItemType,
+  weight: z.number(), // kg
+  value: z.number(),
+  rarity: Rarity,
+  durability: z.number(), // 1–100
+  defense: Dice.nullable(), // armour only
+  damage: Dice.nullable(), // weapons only
+  attack: z.string().nullable(), // to-hit modifier (dice or flat), weapons only
+  maxStack: z.number().nullable(), // consumables only; 1 = not stackable
+  capacity: z.number().nullable(), // containers only: item slots (a stack fills one)
+  slots: z.array(EquipSlot), // where it can be equipped; none = not equippable
+  rangeFt: z.number(), // weapons: effective range (5 = melee reach)
+  hands: z.union([z.literal(0), z.literal(1), z.literal(2)]), // held in one hand, both, or not held
+});
+export type Item = z.infer<typeof Item>;
+
+/** Equipment: each enabled slot holds an item, or nothing. */
+export const Equipment = z.partialRecord(EquipSlot, ItemId.nullable());
+export type Equipment = z.infer<typeof Equipment>;
+
+export const CreatureType = z.enum(["humanoid", "beast", "aquatic", "elemental"]);
+export type CreatureType = z.infer<typeof CreatureType>;
+
+export const Creature = z.object({
+  id: CreatureId,
+  name: z.string(),
+  description: z.string(),
+  image: z.string().nullable(), // portrait: an artistic rendering, not a token
+  tokenOverhead: z.string().nullable(), // map token seen from above
+  tokenSide: z.string().nullable(), // map token seen side-on (portrait maps)
+  height: z.number(), // metres; sizes side-on tokens
+  type: CreatureType,
+  attributes: Attributes,
+  equipment: Equipment,
+  health: Dice, // rolled for its starting health
+  movement: Movement,
+});
+export type Creature = z.infer<typeof Creature>;
+
+/** Who grants an action: exactly one profession, item or creature. */
+export const ActionGrantor = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("profession"), id: ProfessionId }),
+  z.object({ kind: z.literal("item"), id: ItemId }),
+  z.object({ kind: z.literal("creature"), id: CreatureId }),
+]);
+export type ActionGrantor = z.infer<typeof ActionGrantor>;
+
+/** Who an action can be used on: only its user, anyone but its user, or either; "" = worked out from what it does. */
+export const ActionTargets = z.enum(["", "self", "others", "anyone"]);
+export type ActionTargets = z.infer<typeof ActionTargets>;
+
+/** A declared intent (Aimed shot, Bite, Healing draught): its roll, damage, area, targeting and the effects it puts on. */
+export const Action = z.object({
+  id: ActionId,
+  grantedBy: ActionGrantor,
+  name: z.string(),
+  description: z.string(),
+  roll: RollMode,
+  attack: z.string().nullable(),
+  damage: Dice.nullable(),
+  damageType: z.union([DamageType, z.literal("")]),
+  radius: z.number(),
+  split: z.boolean(),
+  boosts: z.array(Boost),
+  rollGrants: z.array(RollGrant),
+  durationAmount: z.number(),
+  durationUnit: DurationUnit,
+  seconds: z.number(), // time it takes in a round
+  rangeFt: z.number(), // how far away its target may be (5 = within reach)
+  areaShape: z.union([AreaShape, z.literal("")]), // an area attack (everyone caught saves); "" = one target
+  areaFt: z.number(),
+  saveDc: z.number(),
+  saveAttr: Attribute,
+  saveHalf: z.boolean(),
+  areaLasts: z.boolean(), // the area stays on the map for the action's duration
+  areaAt: z.enum(["", "self"]).optional(), // a circle: aimed at a spot in range (""), or where its user stands
+  areaFires: z.string(), // when a lasting area catches someone: "enter", "start", "end", comma-separated
+  targetWho: TargetWho,
+  targetCount: TargetCount,
+  targetN: z.number(),
+  targets: ActionTargets,
+  conditions: z.array(z.object({ id: EffectId, on: z.enum(["self", "target"]), copy: z.unknown().optional() })), // the effects it puts on its user / target; `copy`: its own copy of the effect (typed with effects)
+  kind: z.enum(["action", "bonus", "reaction", "free"]).optional(),
+});
+export type Action = z.infer<typeof Action>;

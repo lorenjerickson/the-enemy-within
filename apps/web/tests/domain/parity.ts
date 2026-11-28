@@ -1,0 +1,39 @@
+/**
+ * Compile-time parity between the domain model (@tew/domain) and the app's own types, checked by tsc (pnpm typecheck):
+ * the domain type, with its ids' brands removed and its names written as the app writes them (camelCase → snake_case),
+ * must be exactly the app's type. Deliberate differences are named in each check (a boolean where the app keeps 0 / 1;
+ * one field for the app's several). Phase 2 replaces the app's types with the domain's, and these checks go.
+ */
+import type { z } from "zod";
+import type * as D from "@tew/domain";
+import type { Action, Creature, Item } from "@/lib/db/catalog";
+import type { ActionOwnerColumn } from "@/lib/db/catalog";
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+/** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
+type Same<A, B> = Equal<keyof A, keyof B> extends true ? ([A] extends [B] ? ([B] extends [A] ? true : false) : false) : false;
+type Expect<T extends true> = T;
+
+/** A branded id as the plain number the app uses; recursively through objects and arrays. */
+type Unbrand<T> = T extends z.core.$brand<string> ? (T extends number ? number : T extends string ? string : T)
+  : T extends (infer E)[] ? Unbrand<E>[]
+  : T extends object ? { [K in keyof T]: Unbrand<T[K]> }
+  : T;
+type CamelToSnake<S extends string> = S extends `${infer H}${infer R}` ? `${H extends Lowercase<H> ? H : `_${Lowercase<H>}`}${CamelToSnake<R>}` : S;
+type SnakeKeys<T> = { [K in keyof T as K extends string ? CamelToSnake<K> : K]: T[K] };
+
+/**
+ * The domain type `Dom` as the app writes it equals the app's type `App`, but for `Differ` (on both sides, compared
+ * by name only), `DomOnly` and `AppOnly` (fields one side has and the other doesn't).
+ */
+type Parity<Dom, App, Differ extends string = never, DomOnly extends string = never, AppOnly extends string = never> =
+  Same<Omit<SnakeKeys<Unbrand<Dom>>, Differ | DomOnly>, Omit<App, Differ | AppOnly>> extends true
+    ? ([Differ] extends [keyof SnakeKeys<Dom> & keyof App] ? true : false)
+    : false;
+
+export type Checks = [
+  Expect<Parity<D.Item, Item>>,
+  Expect<Parity<D.Creature, Creature>>,
+  // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `conditions` until effects are in the domain.
+  Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts" | "conditions", "granted_by", ActionOwnerColumn>>,
+];
