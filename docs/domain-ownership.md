@@ -22,7 +22,7 @@ The engine owns no tables: it's rules only.
 
 | Table | Rows | What it is | Notes |
 |---|---|---|---|
-| assets | 231 | media: images, audio, video | **Q1** |
+| assets | 231 | media: images, audio, video | mostly world-owned; some campaign-owned (Q1) |
 | items | 96 | the item catalogue | |
 | creatures | 9 | creature templates (stats, gear, standing effects) | |
 | actions | 42 | actions on items, professions, creatures | |
@@ -36,7 +36,6 @@ The engine owns no tables: it's rules only.
 | ambient_sounds, ambient_clips | 4, 3 | a level's ambient sound sets | |
 | positional_sounds | 2 | sounds placed on a map | |
 | level_hidden_layers | 0 | layers the GM has hidden in the editor | an editor preference, kept with the map |
-| discovery_links | 0 | how discoveries relate | |
 | library_scripts | 0 | the GM's script library | |
 
 ## World + overlay
@@ -48,24 +47,24 @@ Each is defined in the world; the campaign overlay holds what play changes.
 | map_structures | 625 | walls, doors, windows, level links; a door's lock DC | a door open, locked | |
 | light_sources | 13 | the light: kind, place, radius | switched on | |
 | map_effects | 5 | rain, fog, fire on the map | switched on, intensity | |
-| map_secrets | 2 | a secret and its discovery | revealed | |
+| map_secrets | 2 | a secret on the map | revealed; which discovery of this campaign's story it reveals | the discovery is campaign-owned (Q4) |
 | map_triggers | 0 | the zone, when it fires, its outcomes, visibility, Search DC | whom it has fired for, found | |
 | hazards | 18 | a hazard drawn by the GM: all its settings | switched off, sprung on whom, seen by, found, active until, spent, traits changed (ice thawed) | **Q5** |
 | map_tokens | 26 | a creature placed in the world, where it starts | its place, health, gear, side, target | **Q3** |
 | party_start | 1 | where the party arrives on a level | | a world default; a campaign may move it |
-| discoveries | 4 | a piece of lore, how it's revealed | found | **Q4** |
 | level_ambient | 1 | which ambient set a level plays | the one playing now, its volume | |
 
 ## Campaign
 
 | Table | Rows | What it is | Notes |
 |---|---|---|---|
-| characters | 15 | player characters (and the GM's own characters) | **Q2** |
+| characters | 15 | player characters (and the GM's own characters) | settled (Q2) |
 | character_professions | 11 | a character's professions | |
 | container_items | 0 | what's in a character's packs and belts | |
 | strain | 0 | strain on a character or creature | |
-| journal_entries | 16 | the party's journals | |
-| objectives, objective_characters | 2, 0 | the story's objectives | **Q4** |
+| journal_entries | 16 | the party's journals | entries about a story's discoveries and objectives |
+| objectives, objective_characters | 2, 0 | the story's objectives | a story's (Q4) |
+| discoveries, discovery_links | 4, 0 | discoveries (how they're revealed, found) and how they relate | a story's (Q4) |
 | triggers | 0 | ON triggers scripts left waiting | |
 | game_vars | 0 | the story's flags and numbers | |
 | calendar, timers | 1, 0 | game time, timers | |
@@ -94,10 +93,12 @@ Each is defined in the world; the campaign overlay holds what play changes.
 | migrations_done, seeded_effects | 2, 22 | which one-time migrations and built-in effects have run |
 | conditions, map_traps, effect_defs_migrated | 0, 0, 0 | kept empty so older exports still import (converted as they load) |
 
-## Questions for Loren
+## Settled (Loren, 2026-11-28)
 
-- **Q1. Media:** owned by a world, or one library on the platform that any world can use? Proposal: **world-owned**, with "copy into another world" later if it's wanted, so a world exports whole.
-- **Q2. Characters:** campaign-owned (the party in this campaign)? Proposal: **yes**. A character ready to play in any campaign of the world is a world template, which creatures already provide (a character can start from one).
-- **Q3. Creatures placed on maps:** proposal: **world + overlay**. The GM places them while building the world (the goblins in the cave); each campaign keeps where they are now, their health and their side. Characters' tokens are campaign-only.
-- **Q4. Lore and story:** proposal: **discoveries are world-owned** (lore, with "found" per campaign) and **objectives are campaign-owned** (this group's story). Or are objectives authored with the world, as an adventure any campaign can run?
-- **Q5. Hazards:** proposal: **both**. Those the GM draws are world-owned with a campaign overlay; those left by play (a fire wall, spilt oil) belong to the campaign. One shape, two owners.
+- **Q1. Media:** most is owned by a world; some is owned by a campaign (an asset has one owner, either). A world exports with its media; a campaign with its own.
+- **Q2. Characters:** belong to campaigns.
+- **Q3. Creatures placed on maps:** world + overlay. The GM places them while building the world; each campaign keeps where they are now, their health and their side. Characters' tokens are campaign-only.
+- **Q4. Lore and story:** the ownership runs **World → Campaign → Story → Discovery**. Discoveries are how a story advances, and stories belong to a campaign, so discoveries and objectives are a story's, and a campaign can have several stories. Stories aren't modelled yet: today each campaign has one implicit story, and Phase 5 migrates today's objectives and discoveries into it. A world's map secret says which discovery it reveals through the campaign's overlay, since the discovery isn't the world's.
+- **Q5. Hazards:** both. Those the GM draws are world-owned with a campaign overlay; those left by play (a fire wall, spilt oil) belong to the campaign.
+
+**The hierarchy:** Platform (users) → World (catalogue, maps, world media) → Campaign (characters, game time, sessions, campaign media, map overlays, live play) → Story (objectives, discoveries) → Discovery.
