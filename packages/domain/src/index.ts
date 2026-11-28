@@ -8,3 +8,4 @@ export * from "./ownership.ts";
 export * from "./basics.ts";
 export * from "./catalog.ts";
 export * from "./effects.ts";
+export * from "./maps.ts";

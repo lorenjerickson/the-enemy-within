@@ -9,6 +9,11 @@ import type * as D from "@tew/domain";
 import type { Action, Creature, Item } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
 import type { Affliction, Condition, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
+import type { Location, MapLevel, MapStructure, MapTile, PartyStart } from "@/lib/db/maps";
+import type { LightSource, MapControl, MapEffect, MapNote } from "@/lib/db/mapThings";
+import type { MapSecret } from "@/lib/db/story";
+import type { AmbientClip, AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
+import type { MapBackground, MapGrid, MapImage, TemplateColors } from "@/lib/maps";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
@@ -57,5 +62,24 @@ export type Checks = [
   Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
   // An effect on a creature: the app's row id and its old save count aren't the domain's.
   Expect<Parity<D.Affliction, Affliction, "condition", never, "id" | "saved">>,
+  // Maps: a world definition plus the campaign overlay's state (without its link ids) is the app's one record. Booleans for 0 / 1;
+  // the domain's level and owner links; the app's joined-in names and urls.
+  Expect<Parity<D.Location, Location, never, "world_id">>,
+  Expect<Parity<D.Level, MapLevel, "hide_walls", "map_image" | "template_colors", "mapImage" | "templateColors">>,
+  Expect<Same<Unbrand<D.MapImage>, MapImage>>, Expect<Same<Unbrand<D.TemplateColors>, TemplateColors>>, Expect<Same<Unbrand<D.MapBackground>, MapBackground>>, Expect<Same<Unbrand<D.MapGrid>, MapGrid>>,
+  Expect<Parity<D.Structure & State<D.StructureState, "structureId">, MapStructure, "open" | "locked", "level_id", "target_name">>,
+  Expect<Parity<D.Light & State<D.LightState, "lightId">, LightSource, "flicker", "level_id" | "on", "enabled">>,
+  Expect<Parity<D.MapEffect & State<D.MapEffectState, "mapEffectId">, MapEffect, never, "level_id" | "on", "enabled">>,
+  Expect<Parity<D.Secret & State<D.SecretState, "secretId">, MapSecret, "revealed", "level_id">>,
+  Expect<Parity<D.MapTile, MapTile, never, "level_id", "name" | "url">>,
+  Expect<Parity<D.MapNote, MapNote, never, "level_id">>,
+  Expect<Parity<D.MapControl, MapControl, never, "level_id">>,
+  Expect<Parity<D.PartyStart, PartyStart, never, never, "location_id" | "location" | "level">>,
+  Expect<Parity<D.Asset, Asset, never, "owner">>,
+  Expect<Parity<D.AmbientSound, AmbientSound, "clips", "level_id">>,
+  Expect<Parity<D.AmbientClip, AmbientClip, never, never, "name" | "url">>,
+  Expect<Parity<D.PositionalSound, PositionalSound, "loop", "level_id", "name" | "url">>,
 ];
+/** A campaign overlay's state, without its link ids (campaignId, and the thing's id). */
+type State<T, Link extends keyof T> = Omit<T, "campaignId" | Link>;
 type Flags = "save_action" | "ends_on_damage" | "ends_on_attack" | "ends_on_trigger" | "concentration";
