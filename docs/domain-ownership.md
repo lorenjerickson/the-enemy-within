@@ -1,0 +1,103 @@
+# Domain ownership: what belongs to the platform, a world or a campaign
+
+Productization Phase 1, step 1 (2026-11-28). Every table in today's database, sorted by who owns its rows once there are many worlds and many campaigns per world (docs/productization.md, "Worlds and campaigns"). It drives the domain model (`packages/domain`) and the draft PostgreSQL schema. Counts are rows in the current database.
+
+**Owners:**
+- **Platform:** shared by everything: people and their logins.
+- **World:** built for a setting, the same for every campaign played in it.
+- **World + overlay:** defined in the world; each campaign keeps its own state of it (settled: Loren, 2026-11-27).
+- **Campaign:** one group's play. **Live play** marks the state of a session in progress (rounds, plans, rolls, who's where), which becomes event-sourced in Phase 4.
+- **Housekeeping:** the database's own bookkeeping, or tables kept only so older exports import.
+
+The engine owns no tables: it's rules only.
+
+## Platform
+
+| Table | Rows | What it is |
+|---|---|---|
+| users | 10 | GM and players: name, login, role |
+| sessions | 9 | login sessions (a cookie token per user) |
+
+## World
+
+| Table | Rows | What it is | Notes |
+|---|---|---|---|
+| assets | 231 | media: images, audio, video | **Q1** |
+| items | 96 | the item catalogue | |
+| creatures | 9 | creature templates (stats, gear, standing effects) | |
+| actions | 42 | actions on items, professions, creatures | |
+| effects | 57 | the effect catalogue (Poisoned, Hobbled…) | uses copy effects into themselves (backlog W) |
+| professions, profession_groups, profession_advancements, profession_items, profession_modifiers | 106, 11, 72, 78, 11 | professions and how they advance | |
+| locations | 9 | places, nested | |
+| map_levels | 18 | a location's maps: image, grid, light, template colours | |
+| map_tiles | 0 | tiles placed on a map | |
+| map_notes | 0 | the GM's sticky notes on a map | |
+| map_controls | 9 | map buttons that run scripts | |
+| ambient_sounds, ambient_clips | 4, 3 | a level's ambient sound sets | |
+| positional_sounds | 2 | sounds placed on a map | |
+| level_hidden_layers | 0 | layers the GM has hidden in the editor | an editor preference, kept with the map |
+| discovery_links | 0 | how discoveries relate | |
+| library_scripts | 0 | the GM's script library | |
+
+## World + overlay
+
+Each is defined in the world; the campaign overlay holds what play changes.
+
+| Table | Rows | World definition | Campaign overlay (state) | Notes |
+|---|---|---|---|---|
+| map_structures | 625 | walls, doors, windows, level links; a door's lock DC | a door open, locked | |
+| light_sources | 13 | the light: kind, place, radius | switched on | |
+| map_effects | 5 | rain, fog, fire on the map | switched on, intensity | |
+| map_secrets | 2 | a secret and its discovery | revealed | |
+| map_triggers | 0 | the zone, when it fires, its outcomes, visibility, Search DC | whom it has fired for, found | |
+| hazards | 18 | a hazard drawn by the GM: all its settings | switched off, sprung on whom, seen by, found, active until, spent, traits changed (ice thawed) | **Q5** |
+| map_tokens | 26 | a creature placed in the world, where it starts | its place, health, gear, side, target | **Q3** |
+| party_start | 1 | where the party arrives on a level | | a world default; a campaign may move it |
+| discoveries | 4 | a piece of lore, how it's revealed | found | **Q4** |
+| level_ambient | 1 | which ambient set a level plays | the one playing now, its volume | |
+
+## Campaign
+
+| Table | Rows | What it is | Notes |
+|---|---|---|---|
+| characters | 15 | player characters (and the GM's own characters) | **Q2** |
+| character_professions | 11 | a character's professions | |
+| container_items | 0 | what's in a character's packs and belts | |
+| strain | 0 | strain on a character or creature | |
+| journal_entries | 16 | the party's journals | |
+| objectives, objective_characters | 2, 0 | the story's objectives | **Q4** |
+| triggers | 0 | ON triggers scripts left waiting | |
+| game_vars | 0 | the story's flags and numbers | |
+| calendar, timers | 1, 0 | game time, timers | |
+| game_sessions, session_events, session_members, session_presence | 5, 168, 17, 4 | game nights: the log, who's in, who's present | |
+| sightings | 746 | what each character has seen of each map (fog of war) | |
+| gm_view | 1 | the level the GM has loaded | per campaign (and later per GM) |
+
+### Live play (event-sourced from Phase 4)
+
+| Table | Rows | What it is |
+|---|---|---|
+| encounters | 1 | a round in progress: order, turn, waiting, the last round's replay |
+| round_plans, plan_clock | 0, 0 | everyone's plans this round, the planning clock |
+| roll_requests | 45 | rolls asked of players (the queue) |
+| token_afflictions, token_statuses | 0, 0 | effects and statuses on tokens |
+| token_hidden, token_follows, assists, aura_passes | 0 each | hiding, standing orders, help given, aura saves passed |
+| level_exposure | 2 | lingering harm still landing on whom |
+| improvisations | 0 | improvisations asked, agreed, missed |
+| token_walks, map_fx, pings, link_prompts | 2, 0, 2, 0 | walks and effects to animate, pings, "take this link?" prompts |
+| hazards created in play | (in hazards) | fire walls and smoke left by actions or improvisations: campaign-owned (Q5) |
+
+## Housekeeping
+
+| Table | Rows | What it is |
+|---|---|---|
+| migrations_done, seeded_effects | 2, 22 | which one-time migrations and built-in effects have run |
+| conditions, map_traps, effect_defs_migrated | 0, 0, 0 | kept empty so older exports still import (converted as they load) |
+
+## Questions for Loren
+
+- **Q1. Media:** owned by a world, or one library on the platform that any world can use? Proposal: **world-owned**, with "copy into another world" later if it's wanted, so a world exports whole.
+- **Q2. Characters:** campaign-owned (the party in this campaign)? Proposal: **yes**. A character ready to play in any campaign of the world is a world template, which creatures already provide (a character can start from one).
+- **Q3. Creatures placed on maps:** proposal: **world + overlay**. The GM places them while building the world (the goblins in the cave); each campaign keeps where they are now, their health and their side. Characters' tokens are campaign-only.
+- **Q4. Lore and story:** proposal: **discoveries are world-owned** (lore, with "found" per campaign) and **objectives are campaign-owned** (this group's story). Or are objectives authored with the world, as an adventure any campaign can run?
+- **Q5. Hazards:** proposal: **both**. Those the GM draws are world-owned with a campaign overlay; those left by play (a fire wall, spilt oil) belong to the campaign. One shape, two owners.
