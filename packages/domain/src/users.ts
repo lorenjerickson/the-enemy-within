@@ -12,7 +12,8 @@ import { UserId } from "./ids.ts";
 /**
  * - player: plays in campaigns their characters are in;
  * - gm: authors worlds and runs campaigns, only their own;
- * - admin: looks after users and roles (the first GM gets it at first start; only an admin revokes the GM role).
+ * - admin: looks after users and roles (the first GM gets it at first start; admins grant it, at most 3 in all; only
+ *   an admin revokes the GM role).
  * Coming: spectator (watches a campaign). A new role is a new value here and its rules in access.ts.
  */
 export const Role = z.enum(["player", "gm", "admin"]);

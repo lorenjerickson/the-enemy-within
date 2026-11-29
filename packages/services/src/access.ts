@@ -7,7 +7,9 @@ import type { Campaign, Character, Role, User, World } from "@tew/domain";
  * - gm: authors only the worlds they created, and runs campaigns only in those; as GM they see only that;
  * - player: plays a campaign their character is in (a GM with the player role too, in someone else's campaign);
  * - gm and admin: see every user and create users; any GM grants the GM and player roles; only an admin revokes the
- *   GM role (never their own: there's always one); the admin role isn't granted here (first start gives it).
+ *   GM role (never their own: there's always one);
+ * - admin: first start gives it to the first GM; only an admin grants it, to at most MAX_ADMINS users in all; it isn't
+ *   revoked here.
  * Stored roles and ownership, and the screens, arrive with "Multiple GMs" after PostgreSQL (docs/productization.md).
  */
 type Owned = Pick<World, "ownerId">;
@@ -31,11 +33,15 @@ export const worldsToAuthor = <W extends Owned>(u: User, worlds: W[]): W[] => wo
 /** May see the list of users, and create users. */
 export const canManageUsers = (u: User): boolean => has(u, "gm") || has(u, "admin");
 
-/** May give this user this role (one they haven't got). */
-export function canGrant(u: User, target: User, role: Role): boolean {
+/** At most this many admins at once (Loren, 2026-11-29). */
+export const MAX_ADMINS = 3;
+
+/** May give this user this role (one they haven't got). `admins`: how many users have the admin role now. */
+export function canGrant(u: User, target: User, role: Role, admins: number): boolean {
   if (has(target, role)) return false;
   if (role === "gm" || role === "player") return has(u, "gm");
-  return false; // admin: only first start gives it
+  if (role === "admin") return has(u, "admin") && admins < MAX_ADMINS;
+  return false;
 }
 
 /** May take this role from this user. */

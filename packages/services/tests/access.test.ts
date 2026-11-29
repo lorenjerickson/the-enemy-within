@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Role, User, UserId } from "@tew/domain";
-import { canAuthor, canGrant, canManageUsers, canPlay, canRevoke, canRun, worldsToAuthor } from "../src/access.ts";
+import { MAX_ADMINS, canAuthor, canGrant, canManageUsers, canPlay, canRevoke, canRun, worldsToAuthor } from "../src/access.ts";
 
 const user = (id: number, ...roles: Role[]): User =>
   ({ id: id as UserId, name: `U${id}`, username: `u${id}`, contact: null, roles, mustChangePassword: false });
@@ -30,17 +30,25 @@ test("players play where their character is; a GM with the player role too; GM a
   assert.equal(canPlay(player, [{ playerId: null }]), false);
 });
 
-test("roles: GMs see users and grant gm and player; only an admin revokes gm, never their own; admin isn't granted", () => {
+test("roles: GMs see users and grant gm and player; only an admin revokes gm, never their own", () => {
   assert.equal(canManageUsers(gm2), true);
   assert.equal(canManageUsers(player), false);
-  assert.equal(canGrant(gm2, nobody, "player"), true);
-  assert.equal(canGrant(gm2, player, "gm"), true);
-  assert.equal(canGrant(gm2, player, "player"), false, "already has it");
-  assert.equal(canGrant(player, nobody, "player"), false);
-  assert.equal(canGrant(admin, gm2, "admin"), false);
+  assert.equal(canGrant(gm2, nobody, "player", 1), true);
+  assert.equal(canGrant(gm2, player, "gm", 1), true);
+  assert.equal(canGrant(gm2, player, "player", 1), false, "already has it");
+  assert.equal(canGrant(player, nobody, "player", 1), false);
   assert.equal(canRevoke(gm2, admin, "gm"), false);
   assert.equal(canRevoke(admin, gm2, "gm"), true);
   assert.equal(canRevoke(admin, admin, "gm"), false, "there's always an admin GM");
   assert.equal(canRevoke(gm2, player, "player"), true);
   assert.equal(canRevoke(admin, gm2, "admin"), false);
+});
+
+test("admins: only an admin grants the admin role, up to three admins in all", () => {
+  assert.equal(MAX_ADMINS, 3);
+  assert.equal(canGrant(admin, gm2, "admin", 1), true);
+  assert.equal(canGrant(admin, gm2, "admin", 2), true);
+  assert.equal(canGrant(admin, gm2, "admin", 3), false, "three already");
+  assert.equal(canGrant(gm2, player, "admin", 1), false, "a GM isn't an admin");
+  assert.equal(canGrant(admin, admin, "admin", 1), false, "already has it");
 });
