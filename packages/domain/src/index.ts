@@ -11,3 +11,4 @@ export * from "./effects.ts";
 export * from "./maps.ts";
 export * from "./characters.ts";
 export * from "./tokens.ts";
+export * from "./hazards.ts";

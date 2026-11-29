@@ -17,6 +17,8 @@ import type { MapBackground, MapGrid, MapImage, TemplateColors } from "@/lib/map
 import type { RollTweak, Status } from "@/lib/status";
 import type { Allegiance } from "@/lib/sides";
 import type { StandingMode } from "@/lib/db/tokens";
+import type { Hazard } from "@/lib/hazards";
+import type { MapTrigger, TriggerOutcome } from "@/lib/triggers";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
@@ -90,7 +92,19 @@ export type Checks = [
   Expect<Same<D.StandingOrder["mode"], StandingMode>>,
   Expect<SameByKind<Deep<D.RollTweak>, RollTweak>>,
   Expect<Parity<D.Status, Status, "conditions">>,
+  // Hazards and map triggers (the app keeps these in camelCase already). Compared field by field (the domain's defaults
+  // make optional fields required). The domain's place (location, level, shape as one value) and owner for the app's
+  // area and `drawn`; a trigger's area in the hazards' shape (AreaAt) where the app keeps its drawn shape; effects with
+  // booleans; null for "not set off yet" where the app leaves it out; a "hazard" outcome where the app says "area".
+  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "conditions" | "activeUntil", "owner" | "place", "area" | "drawn">>,
+  Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place", "area">>,
+  Expect<SameByKind<Unbrand<Exclude<D.TriggerOutcome, { kind: "hazard" }>>, Exclude<TriggerOutcome, { kind: "area" }>>>,
 ];
+/** The same field names (but for those named), each the same type, optionality aside. */
+type SameFields<Dom, App, Differ extends string = never, DomOnly extends string = never, AppOnly extends string = never> =
+  Equal<Exclude<keyof Dom, DomOnly>, Exclude<keyof App, AppOnly>> extends true
+    ? Same<Partial<Omit<Dom, Differ | DomOnly>>, Partial<Omit<App, Differ | AppOnly>>>
+    : false;
 /** A campaign overlay's state, without its link ids (campaignId, and the thing's id). */
 type State<T, Link extends keyof T> = Omit<T, "campaignId" | Link>;
 type Flags = "save_action" | "ends_on_damage" | "ends_on_attack" | "ends_on_trigger" | "concentration";
