@@ -116,6 +116,12 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 - `packages/engine`: the pure rules moved in (`resolveRound`, `hazards`, `aoe`, `effectCopy`, `exposure`, `auras` and the rest already checked as pure), depending only on the domain.
 - Break the remaining import cycles.
 - A draft Prisma schema from the domain model, reviewed but not yet used.
+- **Done (2026-11-29), awaiting its play session:**
+  - `packages/domain` (13 modules, zod only): ownership (World → Campaign → Story → Discovery, `docs/domain-ownership.md`), the catalogue, effects, maps with campaign state, characters and campaign membership, tokens (`MapPosition`), hazards and triggers (activate vocabulary), story, sessions and plans. Compile-time parity checks against the app's types (`apps/web/tests/domain/parity.ts`); the words are in `docs/domain-language.md`.
+  - `packages/engine` (36 modules, 4,400 lines, imports only the domain): the rules, the round engine and the actor (`actor.ts`: `ActorState`, `Capabilities`, `ActorPlan`; `Fighter`, `Combatant`, `Mover` are deprecated aliases). Its tests moved with it (80). The app's `lib/x.ts` for each is a one-line re-export (32 of them), removed as callers move in Phase 2.
+  - Import cycles 8 → 0, and the known-violations list deleted: any new cycle fails `pnpm deps` and CI. Rules enforced: no cycles, packages stay pure, the domain imports only zod, the engine only the domain.
+  - `docs/schema-draft.prisma` (63 models, valid for Prisma 7+): world definitions with campaign state rows, and the invariants in the database (one campaign at a time per character, one character per player per campaign, one token per individual per campaign, single owners). Its open questions are at its end and in BACKLOG.md.
+  - Left for Phase 2: 90 app files and 22 lib modules still import `lib/db` directly.
 
 ### Phase 2: Application services
 

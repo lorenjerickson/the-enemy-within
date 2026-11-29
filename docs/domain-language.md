@@ -48,3 +48,10 @@ To align in Phase 2, area by area, as the services take over (docs/productizatio
 - [ ] **Characters are their players':** campaign membership and the Tavern (new screens).
 - [ ] **Effect, condition, affliction:** check the screens say "effect" for what the catalogue holds (the app's code still has `Condition` and `conditions` columns from before effects).
 - [ ] **camelCase and booleans:** the app's snake_case fields and 0 / 1 flags (`save_half`, `ends_on_damage`…) become the domain's names and booleans in code (the database keeps its own names behind the repositories).
+- [ ] **Actor names in the app:** `Combatant` and `Mover` (lib/combat.ts, play/workOutRound.ts, tests/round/harness.ts) become `Actor` and `ActorPlan`; the engine's deprecated aliases (and `Fighter`) go.
+- [ ] **Capabilities from their sources:** `fightersOn` (lib/combat.ts) gathers capability sources from the database and builds actors; the gathering moves to a service and the combining to a pure engine `capabilitiesOf(sources)`.
+- [ ] **Story rules as a service:** `revealDiscovery` and `objectiveSettled` sit in lib/game.ts beside the script runner (to break a cycle); they move to the story service, which calls the scripts.
+- [ ] **Usable action:** the app's `GearAction` is the domain's `UsableAction`.
+- [ ] **Roll purpose:** a roll request's `action` (what its result is for) is the domain's `purpose`.
+- [ ] **Hazard save:** "area save" in code and messages is a hazard save.
+- [ ] **Held at last check:** script triggers' `last` is `heldAtLastCheck`.
