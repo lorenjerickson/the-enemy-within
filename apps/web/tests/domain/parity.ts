@@ -22,6 +22,10 @@ import type { MapTrigger, TriggerOutcome } from "@/lib/triggers";
 import type { Discovery, JournalEntry, Objective } from "@/lib/story";
 import type { Trigger as ScriptTrigger, VarValue } from "@/lib/db/story";
 import type { Timer } from "@/lib/db/calendar";
+import type { GameSession } from "@/lib/db/sessions";
+import type { RollAction, RollRequest } from "@/lib/db/rolls";
+import type { RolledPart, RollSpec } from "@/lib/rolls";
+import type { EncounterRow } from "@/lib/db/encounters";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
@@ -115,6 +119,14 @@ export type Checks = [
   Expect<Same<D.ScriptTrigger["heldAtLastCheck"], ScriptTrigger["last"]>>,
   Expect<Same<D.VarValue, VarValue>>,
   Expect<Parity<D.Timer, Timer, never, "campaign_id">>,
+  // Sessions and rolls: a session's campaign; `purpose` for the app's `action` (not an action: what the roll is for; the old
+  // trap saves the app still settles aren't the domain's); an encounter's campaign, level and initiative waiting list.
+  Expect<Parity<D.GameSession, GameSession, never, "campaign_id">>,
+  Expect<Same<Unbrand<D.RollSpec>, RollSpec>>, Expect<Same<Unbrand<D.RolledPart>, RolledPart>>,
+  Expect<SameByKind<Unbrand<D.RollPurpose>, Exclude<RollAction, { kind: "trapSave" }>>>,
+  Expect<Parity<D.RollRequest, RollRequest, never, "purpose", "action">>,
+  Expect<Parity<D.Encounter, EncounterRow, "order", "campaign_id" | "level_id" | "waiting">>,
+  Expect<Same<Deep<D.Encounter["order"]>, EncounterRow["order"]>>,
 ];
 type HazardRenamed = "activatedBy" | "activatedByTrigger" | "deactivated" | "activatedOn";
 /** The same field names (but for those named), each the same type, optionality aside. */
