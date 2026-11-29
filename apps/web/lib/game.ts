@@ -14,7 +14,7 @@ import { addTrigger, listActiveTriggers, setTriggerState, setTriggerError, type 
 import { logSessionEvent } from "@/lib/db/sessions";
 import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortraitLevel, isGridlessLevel, listStructures, type MapStructure, listLocations } from "@/lib/db/maps";
 import { listLights, updateLight, listEffects, updateEffect, addMapFx } from "@/lib/db/mapThings";
-import { addCreatureToken, getLevelPlace, listCharacterStates, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
+import { addCreatureToken, getLevelPlace, listCharacterStates, listPartyMembers, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
 import { getEncounter, saveEncounter } from "@/lib/db/encounters";
 import { listCreatures } from "@/lib/db/catalog";
 import { transaction } from "@/lib/db/connection";
@@ -22,8 +22,7 @@ import type { ScriptAnswers, ScriptPrompt } from "./scriptPrompt";
 import { Collection, FREEFORM, Health, PromptNeeded, plain, promptHelpers, Method, ScriptError, Tags, Watch, quote, refCollection, runScript, setRef, spread, toPlain, triggerScript, truthy, type Hooks, type TriggerDef } from "./script";
 import { makeEncounter, rollsFor, type Actor, type EncounterState, type Rolls } from "./encounter";
 import { fallDice, floorsUnder, hasFloors, landingRow, snapHeight } from "./gravity";
-import { OBJECTIVE_STATUSES, listObjectives, setObjectiveRevealed, setObjectiveStatus, syncObjectiveJournals, type ObjectiveStatus } from "./story";
-import { objectiveSettled } from "./storyRules";
+import { OBJECTIVE_STATUSES, listObjectives, setObjectiveRevealed, setObjectiveStatus, syncObjectiveJournals, type ObjectiveStatus, addJournalEntry, findDiscovery, getDiscovery, getObjective, objectiveRecipients } from "./story";
 import { findLibraryScript } from "./scriptLibrary";
 
 /** A script's outcome; `prompt` when it stopped to ask the GM something (run it again with the answers). */
@@ -796,4 +795,43 @@ export function checkGameState(source: string): { ok: true; value: unknown } | {
     if (e instanceof ScriptError) return { ok: false, error: e.message };
     throw e;
   }
+}
+
+// Story rules: revealing discoveries and settling objectives run scripts, and scripts settle objectives, so they live
+// here with the script runner (storyRules.ts re-exports them; Phase 2 moves them to an application service).
+
+/**
+ * A discovery is revealed to some of the party (by default all of it): its title and text are written into
+ * their journals. The first time it's found, an objective it assigns becomes known and its "when found" script
+ * runs. Returns the script's result, if it ran.
+ */
+export function revealDiscovery(id: number, characterIds?: number[]): ScriptResult | null {
+  const d = getDiscovery(id);
+  if (!d) return null;
+  for (const c of characterIds ?? listPartyMembers().map((m) => m.id)) addJournalEntry(c, { discovery_id: id }, d.title, d.text);
+  if (d.found) return null;
+  findDiscovery(id);
+  syncObjectiveJournals(); // the objective it assigns, now known
+  return d.on_found.trim() ? tryGameScript(d.on_found) : null;
+}
+
+/**
+ * What follows an objective being settled (by the GM, or by a script): succeeding runs the reward script and the
+ * party finds the reward discovery; failing runs the penalty script. Returns notes on what happened.
+ */
+export function objectiveSettled(id: number, status: ObjectiveStatus): string[] {
+  const o = getObjective(id);
+  if (!o) return [];
+  const notes: string[] = [];
+  if (status === "succeeded" && o.reward_discovery_id) {
+    const r = revealDiscovery(o.reward_discovery_id, objectiveRecipients(id));
+    notes.push("The reward discovery was revealed to those it was for.");
+    if (r) notes.push(r.ok ? `Its "when found" script ran: ${r.value}` : `Its "when found" script failed: ${r.error}`);
+  }
+  const script = status === "succeeded" ? o.reward_script : status === "failed" ? o.penalty_script : "";
+  if (script.trim()) {
+    const r = tryGameScript(script);
+    notes.push(r.ok ? `${status === "succeeded" ? "Reward" : "Penalty"} script ran: ${r.value}` : `Script error: ${r.error}`);
+  }
+  return notes;
 }

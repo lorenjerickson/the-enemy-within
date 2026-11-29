@@ -278,35 +278,5 @@
         ]
       }
     ]
-  },
-  {
-    "type": "cycle",
-    "from": "apps/web/lib/game.ts",
-    "to": "apps/web/lib/storyRules.ts",
-    "unresolvedTo": "./storyRules",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "apps/web/lib/storyRules.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/web/lib/game.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
   }
 ]
