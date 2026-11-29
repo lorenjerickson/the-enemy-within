@@ -33,7 +33,7 @@ model User {
   authSubject        String?   @unique // Auth0's id for them (Phase 7)
   role               String // "gm" | "player" (per world and campaign from Phase 7)
   mustChangePassword Boolean   @default(false)
-  sessions           Session[]
+  logins             Login[]
   characters         Character[]
   sessionMemberships SessionMember[]
   presence           Presence[]
@@ -41,7 +41,8 @@ model User {
   rollRequests       RollRequest[]
 }
 
-model Session {
+/// A login: one signed-in browser (its cookie token). "Session" always means a game night (GameSession).
+model Login {
   token  String @id
   userId Int
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
