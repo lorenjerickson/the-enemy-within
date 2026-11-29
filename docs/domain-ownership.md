@@ -11,11 +11,14 @@ Productization Phase 1, step 1 (2026-11-28). Every table in today's database, so
 
 The engine owns no tables: it's rules only.
 
-## Platform
+## Platform (and players' characters)
 
 | Table | Rows | What it is |
 |---|---|---|
 | users | 10 | GM and players: name, login, role |
+| characters | 15 | a player's character: theirs, in one world, carried from campaign to campaign (Q2, revised) |
+| character_professions | 11 | a character's professions |
+| container_items | 0 | what's in a character's packs and belts |
 | sessions | 9 | login sessions (a cookie token per user) |
 
 ## World
@@ -58,9 +61,7 @@ Each is defined in the world; the campaign overlay holds what play changes.
 
 | Table | Rows | What it is | Notes |
 |---|---|---|---|
-| characters | 15 | player characters (and the GM's own characters) | settled (Q2) |
-| character_professions | 11 | a character's professions | |
-| container_items | 0 | what's in a character's packs and belts | |
+| (new) campaign membership | | which character is in which campaign, while they're in it: one campaign at a time per character, one character per player per campaign | Q2, revised |
 | strain | 0 | strain on a character or creature | |
 | journal_entries | 16 | the party's journals | entries about a story's discoveries and objectives |
 | objectives, objective_characters | 2, 0 | the story's objectives | a story's (Q4) |
@@ -96,9 +97,9 @@ Each is defined in the world; the campaign overlay holds what play changes.
 ## Settled (Loren, 2026-11-28)
 
 - **Q1. Media:** most is owned by a world; some is owned by a campaign (an asset has one owner, either). A world exports with its media; a campaign with its own.
-- **Q2. Characters:** belong to campaigns.
+- **Q2. Characters (revised, Loren, 2026-11-28):** a character belongs to its **player** and to **one world**, and joins **one campaign at a time** in that world (at most one character per player per campaign). Between campaigns it's in **the Tavern**: in no campaign, waiting for the next invitation. Everything about the character carries over, since it's theirs: attributes, professions, equipment and what's left of it (an emptied quiver stays empty). What's lying in the world is the campaign's: a discoverable item a campaign placed doesn't exist in the next campaign unless its GM puts one there. A new campaign starts the world fresh (the world's definitions, new overlays); continuity comes from the characters and from what the GM carries forward.
 - **Q3. Creatures placed on maps:** world + overlay. The GM places them while building the world; each campaign keeps where they are now, their health and their side. Characters' tokens are campaign-only.
 - **Q4. Lore and story:** the ownership runs **World → Campaign → Story → Discovery**. Discoveries are how a story advances, and stories belong to a campaign, so discoveries and objectives are a story's, and a campaign can have several stories. Stories aren't modelled yet: today each campaign has one implicit story, and Phase 5 migrates today's objectives and discoveries into it. A world's map secret says which discovery it reveals through the campaign's overlay, since the discovery isn't the world's.
 - **Q5. Hazards:** both. Those the GM draws are world-owned with a campaign overlay; those left by play (a fire wall, spilt oil) belong to the campaign.
 
-**The hierarchy:** Platform (users) → World (catalogue, maps, world media) → Campaign (characters, game time, sessions, campaign media, map overlays, live play) → Story (objectives, discoveries) → Discovery.
+**The hierarchy:** Platform (users, who own characters in a world) → World (catalogue, maps, world media) → Campaign (its members' characters while they're in it, game time, sessions, campaign media, map overlays, live play) → Story (objectives, discoveries) → Discovery.

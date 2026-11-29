@@ -1,0 +1,38 @@
+# The game's language
+
+The words the domain model (`packages/domain`), the engine, the API and the screens all use, each with one meaning (Loren, 2026-11-28). Who owns what is in [domain-ownership.md](domain-ownership.md). Where today's code uses other words, the last column says so; Phase 2 renames them as the services take over.
+
+## People and what they play
+
+| Word | Meaning | Owned by | Responsible for | Not responsible for | Today's code |
+|---|---|---|---|---|---|
+| **Player** | A person at the table (a user) | the platform | logging in; the characters they own | rules, maps | `users` (role player) |
+| **GM** | The person running a campaign | the platform | building worlds, running campaigns | | `users` (role gm) |
+| **Character** | A person in the story, owned by a player, belonging to one world: name, portrait, attributes, professions, equipment, health, strain | its player, in a world | who they are and what they have | maps, turns | `characters` |
+| **Campaign membership** | A character taking part in a campaign: one campaign at a time per character, one character per player per campaign | the campaign | who's in it | | (new) |
+| **The Tavern** | Where a character is between campaigns: in no campaign, waiting for an invitation | | | | (new) |
+| **Creature kind** | A stat block in a world's catalogue ("Rat", "Cultist"): what any creature of that kind is like | the world | the kind's attributes, gear, innate abilities | any particular one | `creatures` |
+| **Creature** | One individual made from a kind (the rat in the cellar), with its own health, gear and effects | the world (placed by the GM), its state per campaign | who this one is and what it has | maps, turns | creature rows of `map_tokens` |
+
+## On the map
+
+| Word | Meaning | Responsible for | Not responsible for | Today's code |
+|---|---|---|---|---|
+| **Token** | An individual's (a character's or a creature's) **single** placement in the world: its position and how it's drawn. Exactly one per individual | where it is, how it looks | rules, capabilities | `map_tokens` |
+| **Position** (`MapPosition`) | Where a token is: location, level, cell, as one value | | | `level_id`, `col`, `row` |
+| **Placeholder** | A stand-in on a level being staged for play, where an individual will appear: not a token, not an actor (backlog) | | | (new) |
+
+## Acting
+
+| Word | Meaning | Responsible for | Not responsible for | Today's code |
+|---|---|---|---|---|
+| **Actor** | An individual whose token is where play is happening, seen through its capabilities. **Not stored**: the engine puts one together when it needs it (a round, an action) from the individual, its token's position and its capabilities, and throws it away after | what it can do here and now | storage, the screens | `Fighter`, `Combatant`, `Mover` (three overlapping versions) |
+| **Capabilities** | Everything an individual can do, combined from its sources: actions, speeds, senses, attack and defense, resistances, saves | combining its sources (one pure function) | whose they are | spread across `gearActions`, `professionStatuses`, `standingEffects`, `speedOf`, `sensesOf`… |
+| **Capability source** | One thing that grants capabilities, describing only what it grants: a profession, equipment (items' actions and standing effects), a creature's kind, later a background; the effects on them now modify the rest | describing what it grants | the others | |
+| **Character sheet** | **Not a thing**: a view of a character and its capabilities | | | the character page |
+
+## Separation
+
+- Character, creature, creature kind and token are data: they hold state and no behaviour.
+- Actor and capabilities are worked out, never stored: from data, by the engine's pure functions.
+- Capabilities are combined from independent sources: adding a source (backgrounds, after productization) means adding one source, nothing else.
