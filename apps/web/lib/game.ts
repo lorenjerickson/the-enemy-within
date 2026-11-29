@@ -11,7 +11,6 @@ const FX_LEAD_MS = 1500;
 import { characterHealth, saveCharacterHealth, saveTokenHealth, tokenHealth } from "./health";
 import { currentScope, services } from "@/lib/services";
 import { addTrigger, listActiveTriggers, setTriggerState, setTriggerError, type Trigger, getVars, saveVars, type VarValue } from "@/lib/db/story";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortraitLevel, isGridlessLevel, listStructures, type MapStructure, listLocations } from "@/lib/db/maps";
 import { listLights, updateLight, listEffects, updateEffect, addMapFx } from "@/lib/db/mapThings";
 import { addCreatureToken, getLevelPlace, listCharacterStates, listPartyMembers, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
@@ -709,7 +708,7 @@ export function fireTriggers(depth = 0): string[] {
     // Saved before the action runs, so the action (and triggers it sets off) see this check as done.
     setTriggerState(trigger.id, holds, { ...trigger.watches, ...seen }, fires ? services.calendar.now(currentScope()) : null);
     if (!fires) continue;
-    logSessionEvent(`ON ${readableCondition(trigger)} went off.`);
+    services.gameSessions.log(currentScope(), `ON ${readableCondition(trigger)} went off.`);
     went.push(readableCondition(trigger));
     const watched = trigger.watches;
     try {
@@ -740,7 +739,7 @@ function hazardConditions(): void {
         holds = truthy(runScript(cond, withLibrary({ game, ...HELPERS, ...mapHelpers(game, changes) })));
       } catch (e) {
         if (!(e instanceof ScriptError)) throw e;
-        if (held[key] === undefined) logSessionEvent(`⚠ ${h.name}: "${cond}" failed (${e.message}).`);
+        if (held[key] === undefined) services.gameSessions.log(currentScope(), `⚠ ${h.name}: "${cond}" failed (${e.message}).`);
       }
       if (holds && !held[key]) ops.push(...(to === "on" ? activating(h) : [{ id: h.id, to }]));
       held[key] = holds;
@@ -750,7 +749,7 @@ function hazardConditions(): void {
       updateLastingArea(h.id, { ...rest, whenHeld: held });
     }
     for (const op of ops) {
-      if (op === ops[0] || op.to === "off") logSessionEvent(`⚡ ${h.name} ${op.to === "off" ? "deactivates" : "activates"} (${op.to === "off" ? h.deactivatesWhen : h.activatesWhen}).`);
+      if (op === ops[0] || op.to === "off") services.gameSessions.log(currentScope(), `⚡ ${h.name} ${op.to === "off" ? "deactivates" : "activates"} (${op.to === "off" ? h.deactivatesWhen : h.activatesWhen}).`);
       if (hazardOutcome) hazardOutcome(h.level_id, op);
       else setLastingAreaOff(op.id, op.to === "off");
     }

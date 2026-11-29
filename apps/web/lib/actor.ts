@@ -1,8 +1,7 @@
 import { db } from "@/lib/db/connection";
-import { getOpenGameSession, gmPlayedPlayers, isRemovedFrom } from "@/lib/db/sessions";
 import type { User } from "@tew/domain";
 import { has } from "@tew/services/access";
-import { services } from "@/lib/services";
+import { currentScope, services } from "@/lib/services";
 
 /**
  * Who the GM is acting as in the running session (the "act as" cookie): a token ("t12") or a player ("p3"). A token
@@ -32,8 +31,8 @@ export const formatActAs = (a: ActAs): string => ("token" in a ? `t${a.token}` :
  * token (actingToken). Anything that doesn't fit (no session under way, a player left out, a token gone): the GM.
  */
 export function resolveActor(gm: Viewer, act: ActAs | null): Viewer {
-  const session = getOpenGameSession();
-  if (!act || !session?.began_at) return gm;
+  const session = services.gameSessions.open(currentScope());
+  if (!act || !session?.beganAt) return gm;
   let playerId: number | null;
   if ("token" in act) {
     const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(act.token);
@@ -42,6 +41,6 @@ export function resolveActor(gm: Viewer, act: ActAs | null): Viewer {
     if (playerId === null) return { ...gm, actingToken: act.token }; // a creature (or a character nobody plays): the GM plays it
   } else playerId = act.player;
   const found = services.users.find(playerId as User["id"]), player = found && has(found, "player") ? found : undefined;
-  if (!player || isRemovedFrom(session.id, player.id)) return gm;
-  return gmPlayedPlayers(session.id).includes(player.id) ? { ...player, playedBy: gm.id } : { ...player, playedBy: gm.id, watching: true };
+  if (!player || services.gameSessions.isRemoved(currentScope(), session.id, player.id)) return gm;
+  return services.gameSessions.playedByGm(currentScope(), session.id).includes(player.id) ? { ...player, playedBy: gm.id } : { ...player, playedBy: gm.id, watching: true };
 }

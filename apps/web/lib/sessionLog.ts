@@ -1,5 +1,5 @@
+import type { SessionId } from "@tew/domain";
 import { formatGameTime, formatSpan } from "./calendar";
-import { endGameSession, getGameSession, getOpenGameSession, listSessionEvents, startGameSession } from "@/lib/db/sessions";
 import { currentScope, services } from "@/lib/services";
 import { getVars, type VarValue } from "@/lib/db/story";
 import { listCharacterStates } from "@/lib/db/tokens";
@@ -33,7 +33,7 @@ function snapshot(): Snapshot {
 /** A summary: headed sections of lines. */
 export type Summary = { heading: string; lines: string[] }[];
 
-function summarize(before: Snapshot, after: Snapshot, events: { game_time: number; text: string }[]): Summary {
+function summarize(before: Snapshot, after: Snapshot, events: { gameTime: number; text: string }[]): Summary {
   const name = (id: number) => after.characters.find((c) => c.id === id)?.name ?? before.characters.find((c) => c.id === id)?.name ?? "someone";
   const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
   const sections: Summary = [];
@@ -87,7 +87,7 @@ function summarize(before: Snapshot, after: Snapshot, events: { game_time: numbe
     ...before.timers.filter((b) => !after.timers.some((t) => t.name === b.name)).map((b) => `${b.name}: stopped.`),
   ]);
 
-  add("Triggers", events.map((e) => `${formatGameTime(e.game_time)}: ${e.text}`));
+  add("Triggers", events.map((e) => `${formatGameTime(e.gameTime)}: ${e.text}`));
 
   add("Flags (game.vars)", Object.entries(after.vars).flatMap(([k, v]) => (before.vars[k] === v ? [] : [`${k}: ${JSON.stringify(before.vars[k] ?? null)} to ${JSON.stringify(v)}.`])));
 
@@ -96,17 +96,17 @@ function summarize(before: Snapshot, after: Snapshot, events: { game_time: numbe
 
 /** Starts a new session, ending the running one first (which writes its summary). Returns the new session's id. */
 export function startSession(): number {
-  const open = getOpenGameSession();
+  const open = services.gameSessions.open(currentScope());
   if (open) endSession(open.id);
-  return startGameSession(JSON.stringify(snapshot()));
+  return services.gameSessions.start(currentScope(), JSON.stringify(snapshot())).id;
 }
 
 /** Ends a session and writes its summary from what changed since it started. */
 export function endSession(id: number): void {
-  const s = getGameSession(id);
-  if (!s || s.ended_at) return;
-  const summary: Summary = s.start_state
-    ? summarize(JSON.parse(s.start_state), snapshot(), listSessionEvents(id))
+  const s = services.gameSessions.session(currentScope(), id as SessionId);
+  if (!s || s.endedAt) return;
+  const summary: Summary = s.startState
+    ? summarize(JSON.parse(s.startState), snapshot(), services.gameSessions.events(currentScope(), id as SessionId))
     : [{ heading: "Not recorded", lines: ["This session started before sessions were logged."] }];
-  endGameSession(id, JSON.stringify(summary));
+  services.gameSessions.end(currentScope(), id as SessionId, JSON.stringify(summary));
 }

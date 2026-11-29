@@ -5,7 +5,6 @@
  */
 import { downTokens, listTokens, tokenLabels } from "@/lib/db/tokens";
 import { listAfflictions, listAuraPasses, saveAfflictions, saveAuraPasses } from "@/lib/db/effects";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { fightersOn } from "@/lib/combat";
 import { auraAffliction, aurasOf, auraWants, syncAuras } from "@/lib/auras";
 import { NO_SAVE_DC, UNTIL_REMOVED, type LastingArea } from "@/lib/aoe";
@@ -13,6 +12,7 @@ import { FEET_PER_SQUARE } from "@/lib/movement";
 import { describeCondition } from "@/lib/conditions";
 import { isGridlessLevel, listStructures } from "@/lib/db/maps";
 import { blockingSegments } from "@/lib/visibility";
+import { currentScope, services } from "@/lib/services";
 
 /** Brings a level's aura conditions in line with where everyone is; returns what happened (also logged). */
 export function syncAurasOn(levelId: number): string[] {
@@ -52,7 +52,7 @@ export function syncAurasOn(levelId: number): string[] {
     });
   if (changed) saveAfflictions(levelId, afflicted);
   if ([...passes].sort().join() !== before) saveAuraPasses(levelId, passes);
-  if (log.length) logSessionEvent(log.join(" "));
+  if (log.length) services.gameSessions.log(currentScope(), log.join(" "));
   return log;
 }
 

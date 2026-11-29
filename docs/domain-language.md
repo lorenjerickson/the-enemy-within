@@ -55,4 +55,4 @@ To align in Phase 2, area by area, as the services take over (docs/productizatio
 - [ ] **Roll purpose:** a roll request's `action` (what its result is for) is the domain's `purpose`.
 - [ ] **Hazard save:** "area save" in code and messages is a hazard save.
 - [ ] **Held at last check:** script triggers' `last` is `heldAtLastCheck`.
-- [ ] **Login, not session:** the cookie kind of session (`sessions` table, `lib/auth.ts`) is a login in code; "session" means a game night. The database keeps its table name behind the repository.
+- [x] **Login, not session:** the cookie kind of session (`sessions` table, `lib/auth.ts`) is a login in code; "session" means a game night. The database keeps its table name behind the repository, and the cookie keeps its name `session` (renaming it would sign everyone out). Done 2026-11-29 (B3–B4).
