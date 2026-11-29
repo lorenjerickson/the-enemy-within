@@ -281,48 +281,6 @@
   },
   {
     "type": "cycle",
-    "from": "apps/web/lib/conditions.ts",
-    "to": "apps/web/lib/status.ts",
-    "unresolvedTo": "@/lib/status",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "apps/web/lib/status.ts",
-        "dependencyTypes": [
-          "aliased",
-          "aliased-tsconfig",
-          "aliased-tsconfig-paths",
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/web/lib/conditions.ts",
-        "dependencyTypes": [
-          "aliased",
-          "aliased-tsconfig",
-          "aliased-tsconfig-paths",
-          "local",
-          "type-only",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "apps/web/lib/game.ts",
     "to": "apps/web/lib/storyRules.ts",
     "unresolvedTo": "./storyRules",
