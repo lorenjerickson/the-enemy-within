@@ -1,7 +1,6 @@
 import { clearHidden, setHidden, listHidden, listTokens, tokenLabels } from "@/lib/db/tokens";
 import { getIllumination, isGridlessLevel, listStructures } from "@/lib/db/maps";
 import { listLights } from "@/lib/db/mapThings";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { blindSpots, watched, type Watcher } from "@/lib/hiding";
 import { brightEnough } from "@/lib/light";
 import { FEET_PER_SQUARE, reachableSquares } from "@/lib/movement";
@@ -13,6 +12,7 @@ import { allegianceOf, relation } from "@/lib/sides";
 import { seenFrom } from "@/lib/sight";
 import { FOG_SIGHT_FT, fogOn } from "@/lib/db/areas";
 import { blindRangeOf } from "@/lib/conditions";
+import { currentScope, services } from "@/lib/services";
 
 /** Fog (a fog effect, a smoke hazard) at a spot hides it from anyone further than 15 ft away. */
 const fogged = (inFog: (p: { x: number; y: number }) => boolean, from: { x: number; y: number }, p: { x: number; y: number }) => inFog(p) && Math.hypot(p.x - from.x, p.y - from.y) > blindRangeOf(FOG_SIGHT_FT);
@@ -24,7 +24,7 @@ const fogged = (inFog: (p: { x: number; y: number }) => boolean, from: { x: numb
 export function reveal(levelId: number, tokenId: number, why: string): boolean {
   if (!listHidden(levelId).has(tokenId)) return false;
   clearHidden(tokenId);
-  logSessionEvent(`${tokenLabels(levelId).get(tokenId) ?? "Someone"} is no longer hidden (${why}).`);
+  services.gameSessions.log(currentScope(), `${tokenLabels(levelId).get(tokenId) ?? "Someone"} is no longer hidden (${why}).`);
   return true;
 }
 
@@ -105,10 +105,10 @@ export function settleHide(levelId: number, tokenId: number, total: number): { h
   const seer = allWatchers(levelId, tokenId).find((w) => w.sees({ x: t.col + 0.5, y: t.row + 0.5 }));
   const name = tokenLabels(levelId).get(tokenId) ?? "Someone";
   if (seer) {
-    logSessionEvent(`${name} tries to hide, but ${tokenLabels(levelId).get(seer.id) ?? "someone"} can see them.`);
+    services.gameSessions.log(currentScope(), `${name} tries to hide, but ${tokenLabels(levelId).get(seer.id) ?? "someone"} can see them.`);
     return { hidden: false, told: "You try to hide, but someone can still see you." };
   }
   setHidden(tokenId, total);
-  logSessionEvent(`${name} hides (Stealth ${total}).`);
+  services.gameSessions.log(currentScope(), `${name} hides (Stealth ${total}).`);
   return { hidden: true, told: "You're hidden." };
 }

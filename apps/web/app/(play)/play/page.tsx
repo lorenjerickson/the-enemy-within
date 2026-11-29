@@ -1,3 +1,4 @@
+import type { GameSession } from "@tew/domain";
 import { has } from "@tew/services/access";
 import Link from "next/link";
 import { timed } from "@/lib/timing";
@@ -9,7 +10,6 @@ import { listLastingAreas } from "@/lib/db/areas";
 import { getTokenActor, type ActorToken, getLevelPlace, getPlayerTokenLevelId, listPlayerCharacters, listSightings, getPlayerToken, getLinkPrompt, getStandingOrder, listTokens, tokenLabels, downTokens } from "@/lib/db/tokens";
 import { getGmLevelId, listLevels, listStructures } from "@/lib/db/maps";
 import { currentScope, services } from "@/lib/services";
-import { getOpenGameSession, markPresent, gmPlayedPlayers, isRemovedFrom, type GameSession } from "@/lib/db/sessions";
 import { listMapTriggers } from "@/lib/db/traps";
 import { getOpenRollRequest, rollsWaiting } from "@/lib/db/rolls";
 import { getEncounter } from "@/lib/db/encounters";
@@ -82,9 +82,9 @@ export default async function Play() {
 async function playPage() {
   await connection();
   const user = await requireUser();
-  const session = getOpenGameSession();
-  if (!session?.began_at) redirect(has(user, "gm") ? (session ? `/sessions/${session.id}` : "/sessions") : "/lobby");
-  if (has(user, "player") && isRemovedFrom(session.id, user.id)) redirect("/lobby"); // the GM left them out
+  const session = services.gameSessions.open(currentScope());
+  if (!session?.beganAt) redirect(has(user, "gm") ? (session ? `/sessions/${session.id}` : "/sessions") : "/lobby");
+  if (has(user, "player") && services.gameSessions.isRemoved(currentScope(), session.id, user.id)) redirect("/lobby"); // the GM left them out
   return has(user, "gm") && !user.actingToken ? <GmView session={session} /> : <PlayerView session={session} user={user} />;
 }
 
@@ -119,9 +119,9 @@ function GmView({ session }: { session: GameSession }) {
           {/* Absent players the GM plays: switch to playing as one (and back from their screen). */}
           <div className="space-y-1" data-play-as>
             <div className="text-xs font-semibold opacity-80">Players you play</div>
-            {gmPlayedPlayers(session.id).length ? (
+            {services.gameSessions.playedByGm(currentScope(), session.id).length ? (
               <div className="flex flex-wrap gap-1">
-                {services.users.players().filter((p) => gmPlayedPlayers(session.id).includes(p.id)).map((p) => (
+                {services.users.players().filter((p) => services.gameSessions.playedByGm(currentScope(), session.id).includes(p.id)).map((p) => (
                   <form key={p.id} action={playAs.bind(null, p.id)}><button className="btn btn-xs btn-info">Play as {p.name}</button></form>
                 ))}
               </div>
@@ -187,7 +187,7 @@ function GmView({ session }: { session: GameSession }) {
  */
 function PlayerView({ session, user }: { session: GameSession; user: User }) {
   const real = has(user, "player") && !user.playedBy; // the player themselves (the GM acting as them doesn't make them present)
-  if (real) markPresent(session.id, user.id);
+  if (real) services.gameSessions.markPresent(currentScope(), session.id, user.id);
   const creature = has(user, "gm") ? user.actingToken ?? null : null; // the GM playing a creature: its token
   const me: ActorToken | undefined = creature !== null ? getTokenActor(creature) : getPlayerToken(user.id);
   const levelId = creature !== null ? me?.level_id : getPlayerTokenLevelId(user.id);
@@ -321,7 +321,7 @@ function ActingAs({ session, user, name }: { session: GameSession; user: User; n
 
 /** Switch to another absent player the GM plays, or back to the GM. */
 function SwitchPlayers({ session, user }: { session: GameSession; user: User }) {
-  const others = services.users.players().filter((p) => p.id !== user.id && gmPlayedPlayers(session.id).includes(p.id));
+  const others = services.users.players().filter((p) => p.id !== user.id && services.gameSessions.playedByGm(currentScope(), session.id).includes(p.id));
   return (
     <div className="flex flex-wrap items-center gap-1" data-switch-players>
       {others.map((p) => (

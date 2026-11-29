@@ -20,7 +20,6 @@ import type { Viewer as User } from "@/lib/actor";
 import { addPing, listPings, type Ping, listMapFx } from "@/lib/db/mapThings";
 import { closeRollRequest, settleInitiative, getOpenRollRequest, requestRoll, saveRollResult, assistOpenRequest } from "@/lib/db/rolls";
 import { getDoor, setDoorLocked, listStructures, isGridlessLevel, isPortraitLevel, getGmLevelId, setDoorOpen } from "@/lib/db/maps";
-import { getOpenGameSession, logSessionEvent } from "@/lib/db/sessions";
 import { getPlayerToken, walkToken, listSightings, moveToken, moveTokenToLevel, getLinkPrompt, clearLinkPrompt, setStandingOrder, clearStandingOrder, listTokens, addTokenWalk, listTokenWalks, tokenLabels, setAssist, listHidden, setHidden } from "@/lib/db/tokens";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { getEncounter } from "@/lib/db/encounters";
@@ -54,6 +53,7 @@ import { agreedImprovisation, askImprovise, dropImprovisation, openImprovisation
 import { improvisationRolled } from "./improvising";
 import { getLastingArea, listHazards, listLastingAreas, setLastingAreaFound } from "@/lib/db/areas";
 import { inArea, type LastingArea } from "@/lib/aoe";
+import { currentScope, services } from "@/lib/services";
 
 /** Whether a Search from `p` reaches an area: within 10 ft of it (inside it, or near its middle or edge). */
 const caughtByNear = (l: LastingArea, p: { x: number; y: number }) => inArea(l.area, p) || Math.hypot(p.x - l.area.origin.x, p.y - l.area.origin.y) <= l.area.size + SEARCH_RANGE + 0.5;
@@ -64,7 +64,7 @@ const caughtByNear = (l: LastingArea, p: { x: number; y: number }) => inArea(l.a
  */
 async function acting(): Promise<{ user: User; me: ActorToken | undefined; error?: string }> {
   const user = await requireUser();
-  if (!getOpenGameSession()?.began_at) return { user, me: undefined, error: "Only during a session" };
+  if (!services.gameSessions.open(currentScope())?.beganAt) return { user, me: undefined, error: "Only during a session" };
   if (user.watching) return { user, me: undefined, error: `You're watching ${user.name}: only they can do that` };
   if (has(user, "player")) return { user, me: getPlayerToken(user.id) };
   if (user.actingToken) return { user, me: getTokenActor(user.actingToken) };
@@ -102,7 +102,7 @@ async function interactDoorNow(doorId: number): Promise<{ error?: string }> {
   if (distanceToDoor({ x: me.col + 0.5, y: me.row + 0.5 }, door) > REACH) return { error: "You're too far away" };
   if (door.locked) return { error: "It's locked" };
   setDoorOpen(door.id, !door.open);
-  logSessionEvent(`${me.name} ${door.open ? "closed" : "opened"} ${door.name ?? `Door ${door.id}`}.`);
+  services.gameSessions.log(currentScope(), `${me.name} ${door.open ? "closed" : "opened"} ${door.name ?? `Door ${door.id}`}.`);
   revalidatePath("/play");
   return {};
 }
@@ -139,7 +139,7 @@ export async function assistNow(targetId: number): Promise<{ error?: string; tol
   setAssist(t.id, me.token_id, me.name);
   reveal(me.level_id, me.token_id, "helped someone"); // acting on someone gives a hidden one away
   const now = assistOpenRequest(t.id); // a roll they're about to make (not rolled yet) gets it straight away
-  logSessionEvent(`${me.name} helps ${name}: advantage on ${now ? "the roll they're making" : "their next roll"}.`);
+  services.gameSessions.log(currentScope(), `${me.name} helps ${name}: advantage on ${now ? "the roll they're making" : "their next roll"}.`);
   revalidatePath("/play");
   return { told: `You help ${name}: ${now ? "the roll they're making" : "their next roll"} has advantage.` };
 }
@@ -253,7 +253,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
     success = scored.total >= a.dc;
     if (success && door?.locked) setDoorLocked(door.id, false);
     outcome = success ? `The lock on ${name} clicks open.` : `The lock on ${name} won't give.`;
-    logSessionEvent(`${me0?.name ?? who} ${success ? "picked the lock on" : "failed to pick the lock on"} ${name} (${scored.total} vs DC ${a.dc})`);
+    services.gameSessions.log(currentScope(), `${me0?.name ?? who} ${success ? "picked the lock on" : "failed to pick the lock on"} ${name} (${scored.total} vs DC ${a.dc})`);
     outcome += ` (${scored.total} vs ${a.dc})`;
   }
   if (a.kind === "search") {
@@ -283,7 +283,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
     if (traps.length || areas.length || plates.length) success = true;
     // Failing and finding nothing read the same, so a failed roll doesn't give away that something's there.
     outcome = names.length ? `You find: ${names.join("; ")}` : "You search but find nothing.";
-    logSessionEvent(`${me?.name ?? who} searched (${scored.total} vs DC ${a.dc}): ${names.length ? `found ${[...found.map((s) => s.name), ...traps.map((t) => `trap ${t.name}`), ...plates.map((t) => t.name)].join(", ")}` : success ? "nothing there" : "failed"}`);
+    services.gameSessions.log(currentScope(), `${me?.name ?? who} searched (${scored.total} vs DC ${a.dc}): ${names.length ? `found ${[...found.map((s) => s.name), ...traps.map((t) => `trap ${t.name}`), ...plates.map((t) => t.name)].join(", ")}` : success ? "nothing there" : "failed"}`);
   }
   if (a.kind === "hide" && a.inRound) {
     // Hidden already (in the round): the roll sets how hard they are to find, if they haven't been given away since.
@@ -312,7 +312,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
     const lines = landEffects(a.levelId, a.tokenId, a.source, effects, scored.total).lines;
     success = true;
     outcome = `${a.source}: ${lines.join("; ") || "no effect"}.`;
-    logSessionEvent(`${me0?.name ?? who} rolls against ${a.source}: ${lines.join("; ")}.`);
+    services.gameSessions.log(currentScope(), `${me0?.name ?? who} rolls against ${a.source}: ${lines.join("; ")}.`);
   }
   if (a.kind === "hazardSave") {
     // A dormant hazard that sprang on them (out of combat): it lands now, with their throw.
@@ -328,7 +328,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
     settleInitiative(a.levelId, a.tokenId, scored.total);
     success = true;
     outcome = `Initiative ${scored.total}.`;
-    logSessionEvent(`${me0?.name ?? who} rolled ${scored.total} for initiative.`);
+    services.gameSessions.log(currentScope(), `${me0?.name ?? who} rolled ${scored.total} for initiative.`);
   }
   return { success, outcome };
 }
@@ -346,7 +346,7 @@ export async function sendPing(levelId: number, x: number, y: number): Promise<v
 }
 async function sendPingNow(levelId: number, x: number, y: number): Promise<void> {
   const user = await requireUser();
-  if (!getOpenGameSession()?.began_at || user.watching) return;
+  if (!services.gameSessions.open(currentScope())?.beganAt || user.watching) return;
   addPing(Number(levelId), Number(x), Number(y), { id: user.id, name: user.name, role: has(user, "gm") ? "gm" : "player" }); // lib/db's shape until maps move
 }
 
@@ -493,7 +493,7 @@ async function takeLevelLinkNow(linkId: number, go: boolean, back: Point): Promi
   if (go) {
     const to = arrivalSpot(me.level_id, here, listStructures(link.target_level_id));
     moveTokenToLevel(me.token_id, link.target_level_id, to.x, to.y);
-    logSessionEvent(`${me.name} went to ${link.target_name ?? "another level"}`);
+    services.gameSessions.log(currentScope(), `${me.name} went to ${link.target_name ?? "another level"}`);
     syncAurasOn(me.level_id);
     syncAurasOn(link.target_level_id);
   } else {
@@ -563,7 +563,7 @@ async function useItemNowNow(actionId: number, targetId?: number): Promise<{ err
   const usedUp = useUpItem(me.token_id, g.item);
   if (target !== me.token_id) reveal(me.level_id, me.token_id, `used ${g.name} on someone`); // acting on someone gives a hidden one away
   const line = `${me.name} uses ${g.name}${target !== me.token_id ? ` on ${labels.get(target)}` : ""}: ${told.join("; ") || "no effect"}${usedUp ? " (used up)" : ""}`;
-  logSessionEvent(line);
+  services.gameSessions.log(currentScope(), line);
   revalidatePath("/play");
   return { told: line };
 }
@@ -680,7 +680,7 @@ async function improviseNow(intent: string): Promise<{ error?: string }> {
   if (!me) return { error: "You're not on the map yet" };
   if (!String(intent ?? "").trim()) return { error: "Say what you want to do" };
   askImprovise(me.level_id, me.token_id, String(intent));
-  logSessionEvent(`💡 ${me.name} wants to improvise: ${String(intent).trim()}`);
+  services.gameSessions.log(currentScope(), `💡 ${me.name} wants to improvise: ${String(intent).trim()}`);
   revalidatePath("/play");
   return {};
 }

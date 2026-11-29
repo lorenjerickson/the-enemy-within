@@ -9,7 +9,6 @@ import { getEncounter } from "@/lib/db/encounters";
 import { getCharacterPlayer, listTokens } from "@/lib/db/tokens";
 import { leaveAreaAfflictions } from "@/lib/db/effects";
 import { listStructures } from "@/lib/db/maps";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { requestRoll } from "@/lib/db/rolls";
 import { saveRollFor } from "@/lib/creatureChanges";
 import { decayed, exposedInside, exposureExtra, harmOf } from "@/lib/exposure";
@@ -20,6 +19,7 @@ import { takeDamage, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { severity } from "@/lib/roundStory";
 import { movementBlockers, type Point, type Segment } from "@/lib/visibility";
 import { applyConditionNow, effectCheck, landsOn, throwFor, type Check } from "./landing";
+import { currentScope, services } from "@/lib/services";
 
 const centre = (p: Point) => ({ x: p.x + 0.5, y: p.y + 0.5 }); // a token's corner (col, row) to its centre
 
@@ -59,7 +59,7 @@ export function catchInArea(levelId: number, l: LastingArea, tokenId: number, le
     gm.push(`${note || c.name}${happened.length ? ` (${happened.join(", ")})` : ""}`);
     you.push(`you're ${c.name.toLowerCase()}`);
   }
-  logSessionEvent(`${name} ${doing[0]} ${l.name}${gm.length ? `: ${gm.join("; ")}` : ""}.`);
+  services.gameSessions.log(currentScope(), `${name} ${doing[0]} ${l.name}${gm.length ? `: ${gm.join("; ")}` : ""}.`);
   return `You ${doing[1]} ${l.name}! ${you.join(", ").replace(/^./, (c) => c.toUpperCase())}.`;
 }
 
@@ -133,7 +133,7 @@ export function exposureTick(levelId: number, tokenId: number, at: Point): strin
     if (!h || d.damage <= 0) continue;
     const next = takeDamage(h, d.damage);
     saveTokenHealth(tokenId, next);
-    logSessionEvent(`${listTokens(levelId).find((t) => t.id === tokenId)?.name ?? "Someone"}: ${e.source} still hurts (${d.damage}).`);
+    services.gameSessions.log(currentScope(), `${listTokens(levelId).find((t) => t.id === tokenId)?.name ?? "Someone"}: ${e.source} still hurts (${d.damage}).`);
     told.push(`${e.source} still hurts: ${severity(d.damage / Math.max(1, h.maximum))} (-${d.damage})${next.current <= 0 ? ", and you go down" : d.next ? "" : ", and it fades"}.`);
   }
   return told;

@@ -7,7 +7,6 @@ import { getDoor, setDoorLocked, setDoorOpen } from "@/lib/db/maps";
 import { listMapTriggers, markMapTriggerSprung, setMapTriggerFound } from "@/lib/db/traps";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { listTokens } from "@/lib/db/tokens";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { setMapThingOn } from "@/lib/db/mapThings";
 import { revealDiscovery } from "@/lib/storyRules";
 import { allegianceOf } from "@/lib/sides";
@@ -50,13 +49,13 @@ export function fireTrigger(levelId: number, t: MapTrigger, tokenId: number | nu
     else if (o.kind === "script") {
       try { runGameScript(o.script, levelId); } catch (e) {
         if (!(e instanceof ScriptError)) throw e;
-        logSessionEvent(`⚡ ${t.name}: its script failed (${e.message}).`);
+        services.gameSessions.log(currentScope(), `⚡ ${t.name}: its script failed (${e.message}).`);
       }
     }
     done.push(describeOutcome(o, (kind, id) => (kind === "door" ? getDoor(id)?.name || `door ${id}` : `${kind} ${id}`)));
   }
   const by = tokenId !== null ? listTokens(levelId).find((x) => x.id === tokenId)?.name : undefined;
-  logSessionEvent(`⚡ ${t.name}${by ? ` (set off by ${by})` : ""}: ${done.join(", ") || "nothing"}.`);
+  services.gameSessions.log(currentScope(), `⚡ ${t.name}${by ? ` (set off by ${by})` : ""}: ${done.join(", ") || "nothing"}.`);
   return { trigger: t, stops: t.outcomes.some((o) => o.kind === "stop"), told };
 }
 

@@ -12,7 +12,6 @@ import { closeRollRequest, closeRollOffRequests, openRollOffRequest, requestRoll
 import { getEncounter, getEncounterWaiting, saveEncounter } from "@/lib/db/encounters";
 import { currentScope, services } from "@/lib/services";
 import { isGridlessLevel, listStructures } from "@/lib/db/maps";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { ROUND_SECONDS } from "@/lib/roundPlan";
 import { fireTriggers } from "@/lib/game";
 import { ContestedMove, SaveNeeded, resolveMovement, type Mover } from "@/lib/resolveRound";
@@ -66,7 +65,7 @@ export function passTimeForEffects(minutes: number) {
     }
     for (const [id, h] of hp) if (h !== start.get(id)) saveHp(id, h);
     saveAfflictions(levelId, afflicted);
-    if (log.length) logSessionEvent(`Time passes: ${log.join(" ")}`);
+    if (log.length) services.gameSessions.log(currentScope(), `Time passes: ${log.join(" ")}`);
   }
 }
 
@@ -203,7 +202,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   const replayStarts = Date.now() + REPLAY_DELAY_MS;
   for (const l of result.linksReached) if (tokens.find((t) => t.id === l.tokenId)?.character_id) setLinkPrompt(l.tokenId, l.linkId, l.back, replayStarts + l.sec * 1000);
   const lines = log.length ? log : ["Nothing happened."];
-  logSessionEvent(`Round ${enc.round}: ${lines.join(" ")}`);
+  services.gameSessions.log(currentScope(), `Round ${enc.round}: ${lines.join(" ")}`);
   saveEncounter(levelId, { ...enc, round: enc.round + 1 });
   setLastRoundLog(levelId, [`Round ${enc.round}`, ...lines]);
   clearRoundPlans(levelId);
@@ -263,7 +262,7 @@ function settleRollOff(levelId: number) {
   const { a, b, key } = pending.contest;
   const ra = pending.rolloff[a.id], rb = pending.rolloff[b.id];
   if (ra == null || rb == null) return;
-  logSessionEvent(`Roll-off for a contested spot: ${a.name} ${ra}, ${b.name} ${rb}${ra === rb ? " — a tie, rolling again" : ""}.`);
+  services.gameSessions.log(currentScope(), `Roll-off for a contested spot: ${a.name} ${ra}, ${b.name} ${rb}${ra === rb ? " — a tie, rolling again" : ""}.`);
   if (ra === rb) return startRollOff(levelId);
   workOutRound(levelId, pending.seed, { ...pending.decisions, [key]: ra > rb ? a.id : b.id });
 }
@@ -272,7 +271,7 @@ function settleRollOff(levelId: number) {
 export function recordConditionSave(levelId: number, key: string, total: number) {
   const pending = getPendingRound(levelId);
   if (!pending?.save || pending.save.key !== key) return;
-  logSessionEvent(`${pending.save.name} rolls ${total} to resist ${pending.save.condition} (DC ${pending.save.dc}).`);
+  services.gameSessions.log(currentScope(), `${pending.save.name} rolls ${total} to resist ${pending.save.condition} (DC ${pending.save.dc}).`);
   workOutRound(levelId, pending.seed, { ...pending.decisions, [key]: total });
 }
 
@@ -287,7 +286,7 @@ export function searchFor(levelId: number, tokenId: number, at: { col: number; r
   const found = tokens.filter((t) => hidden.has(t.id) && total > hidden.get(t.id)! && relation(allegianceOf(me), allegianceOf(t)) !== "friendly" && Math.hypot(t.col - at.col, t.row - at.row) <= SEARCH_RANGE + 0.5);
   const labels = tokenLabels(levelId);
   for (const f of found) revealHidden(levelId, f.id, `found by ${labels.get(tokenId)}'s search`);
-  logSessionEvent(`${labels.get(tokenId) ?? "Someone"} searched (Investigation ${total})${found.length ? `: found ${found.map((f) => labels.get(f.id)).join(", ")}` : ": nothing"}.`);
+  services.gameSessions.log(currentScope(), `${labels.get(tokenId) ?? "Someone"} searched (Investigation ${total})${found.length ? `: found ${found.map((f) => labels.get(f.id)).join(", ")}` : ": nothing"}.`);
 }
 
 /** A save a player rolls mid-round while helped (Assist): with advantage, saying who helped. */

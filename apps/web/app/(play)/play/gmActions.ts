@@ -10,7 +10,6 @@ import { requireGm } from "@/lib/auth";
 import { setGmViewLevel, getGmLevelId } from "@/lib/db/maps";
 import { getCharacter, getCreature } from "@/lib/db/catalog";
 import { getCharacterPlayer, listTokens, tokenLabels, clearStandingOrdersOn, listHidden } from "@/lib/db/tokens";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { requestRoll, openInitiativeRequest, settleInitiative, saveRollResult, closeRollRequest } from "@/lib/db/rolls";
 import { saveEncounter, setEncounterWaiting, getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
 import { clearRoundPlans } from "@/lib/db/rounds";
@@ -36,6 +35,7 @@ import { syncAurasOn } from "@/lib/auraSync";
 import { addPlanStep, setReady, tokenPlanner, removePlanStep, type StepRequest } from "@/lib/roundPlanServer";
 import { catalogCopy } from "@/lib/db/effects";
 import { retune } from "@/lib/effectCopy";
+import { currentScope, services } from "@/lib/services";
 
 /**
  * Starts an encounter on the party's map: every player character there is asked to roll initiative, and the GM's
@@ -65,7 +65,7 @@ async function rollInitiativeNow() {
   clearRoundPlans(levelId);
   setEncounterWaiting(levelId, waiting);
   clearStandingOrdersOn(levelId); // following / pursuing / evading out of combat ends: rounds take over
-  logSessionEvent("The GM called for initiative.");
+  services.gameSessions.log(currentScope(), "The GM called for initiative.");
   revalidatePath("/play");
 }
 
@@ -75,7 +75,7 @@ export async function endEncounter() {
   if (levelId === undefined) return;
   saveEncounter(levelId, null);
   clearRoundPlans(levelId);
-  logSessionEvent("The encounter ended.");
+  services.gameSessions.log(currentScope(), "The encounter ended.");
   revalidatePath("/play");
 }
 
@@ -216,7 +216,7 @@ export async function gmRollInitiativeFor(tokenId: number | null) {
       saveRollResult(req.id, { ...rolled, outcome: `Initiative ${rolled.total} (rolled by the GM).`, success: true });
       closeRollRequest(req.id, req.player_id);
     }
-    logSessionEvent(`The GM rolled ${rolled.total} for ${labels.get(id) ?? who.name}'s initiative.`);
+    services.gameSessions.log(currentScope(), `The GM rolled ${rolled.total} for ${labels.get(id) ?? who.name}'s initiative.`);
   }
   revalidatePath("/play");
 }
@@ -277,7 +277,7 @@ export async function gmApplyCondition(tokenId: number, conditionId: number) {
   const t = listTokensById(Number(tokenId)), c = getCondition(Number(conditionId));
   if (!t || !c) return;
   const happened = applyConditionNow(t.level_id, t.id, c); // instant parts now (healing, temporary health), the rest stays
-  logSessionEvent(`The GM puts ${c.name} on ${tokenLabels(t.level_id).get(t.id) ?? "someone"}${happened.length ? `: ${happened.join(", ")}` : ""}.`);
+  services.gameSessions.log(currentScope(), `The GM puts ${c.name} on ${tokenLabels(t.level_id).get(t.id) ?? "someone"}${happened.length ? `: ${happened.join(", ")}` : ""}.`);
   syncAurasOn(t.level_id); // it may carry an aura
   revalidatePath("/play");
 }

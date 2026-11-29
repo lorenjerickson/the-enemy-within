@@ -7,7 +7,6 @@ import { getLastingArea, listLastingAreas } from "@/lib/db/areas";
 
 import { listStructures } from "@/lib/db/maps";
 import { listTokens } from "@/lib/db/tokens";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { resistancesOf } from "@/lib/creatureChanges";
 import { afterResist, combineResist, type Condition } from "@/lib/conditions";
 import { rollDice } from "@/lib/dice";
@@ -23,6 +22,7 @@ import { allegianceOf } from "@/lib/sides";
 import { movementBlockers, type Point } from "@/lib/visibility";
 import { areasOnStep, stepsInto } from "./areas";
 import { markHazardSprung } from "./hazardSprung";
+import { currentScope, services } from "@/lib/services";
 
 /** What springing does, whatever sprang (a trap, a dormant hazard): its damage and save against it, its effects, whether it stops them. */
 export type SpringSpec = { name: string; damage: string | null; damageType: string; saveAttr: string; dc: number; half: boolean; effects: Condition[]; stops: boolean };
@@ -39,7 +39,7 @@ export function landSprung(levelId: number, tokenId: number, t: SpringSpec, acti
   const totalOf = throwFor(levelId, tokenId, t.name, checks, action, rolled);
   if (!totalOf) {
     const line = `${name} sets off ${t.name} (waiting for their roll).`;
-    logSessionEvent(line);
+    services.gameSessions.log(currentScope(), line);
     return { gm: line, player: `You set off a trap (${t.name})! Roll your ${checks[0].attr} save.${t.stops ? " You stop where you are." : ""}` };
   }
   const save = hasSave ? { total: totalOf(attr) } : null;
@@ -68,7 +68,7 @@ export function landSprung(levelId: number, tokenId: number, t: SpringSpec, acti
   }
   if (t.stops) you.push("you stop where you are");
   const line = `${name} sets off ${t.name}${gm.length ? `: ${gm.join("; ")}` : ""}.`;
-  logSessionEvent(line);
+  services.gameSessions.log(currentScope(), line);
   return { gm: line, player: `You set off a trap (${t.name})! ${you.join(", ").replace(/^./, (c) => c.toUpperCase()) || "Nothing seems to happen"}.` };
 }
 
@@ -90,7 +90,7 @@ export function setOffHazard(levelId: number, h: Hazard): HazardSprung[] {
   const walls = movementBlockers(listStructures(levelId));
   const caught = listTokens(levelId).filter((t) => mayCatch(h, t.id, allegianceOf(t)) && caughtBy(h.area, centre({ x: t.col, y: t.row }), walls)).map((t) => t.id);
   markHazardSprung(levelId, h, caught);
-  if (!caught.length) logSessionEvent(`${h.name} goes off, catching no one.`);
+  if (!caught.length) services.gameSessions.log(currentScope(), `${h.name} goes off, catching no one.`);
   return caught.map((id) => landHazard(levelId, h, id));
 }
 
