@@ -61,6 +61,8 @@ model World {
   actions         Action[]
   assets          Asset[]
   libraryScripts  LibraryScript[]
+  locations       Location[]
+  hazards         Hazard[]
 }
 
 /// A campaign: one group's play in a world (its characters, game time, sessions, map overlays and live play).
@@ -76,6 +78,14 @@ model Campaign {
   members     Character[] // who's in it now
   memberships CampaignMembership[] // who has been
   assets      Asset[]
+  hazards     Hazard[] // left by play
+  levelStates     LevelState[]
+  structureStates StructureState[]
+  lightStates     LightState[]
+  mapEffectStates MapEffectState[]
+  secretStates    SecretState[]
+  hazardStates    HazardState[]
+  triggerStates   TriggerState[]
 
   @@unique([id, worldId]) // lets a character's campaign be checked against its world (Character below)
   @@index([worldId])
@@ -229,6 +239,8 @@ model Asset {
   type       String // AssetType
   usage      String // AssetUsage
   url        String // object storage from Phase 6
+  tiles      MapTile[]
+  sounds     PositionalSound[]
 
   @@index([worldId])
   @@index([campaignId])
@@ -324,4 +336,331 @@ model CampaignMembership {
 
   @@index([campaignId])
   @@index([characterId])
+}
+
+// ───────────────────────────── Maps: a world's definitions ─────────────────────────────
+// What the GM builds, the same for every campaign in the world. Play never writes these: what it changes goes in the
+// campaign's state below.
+
+/// A place, nested (a city, a building in it, a cellar under that).
+model Location {
+  id          Int        @id @default(autoincrement())
+  worldId     Int
+  world       World      @relation(fields: [worldId], references: [id])
+  parentId    Int? // null: top level
+  parent      Location?  @relation("nested", fields: [parentId], references: [id])
+  children    Location[] @relation("nested")
+  name        String
+  description String     @default("")
+  levels      Level[]
+
+  @@index([worldId])
+}
+
+/// A map of a location: one level (floor) of it.
+model Level {
+  id             Int      @id @default(autoincrement())
+  locationId     Int
+  location       Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  name           String
+  position       Int      @default(0) // order among the location's levels
+  background     Json     @default("{}") // MapBackground
+  mapImage       Json     @default("{}") // MapImage
+  grid           Json     @default("{}") // MapGrid
+  templateColors Json     @default("{}")
+  illumination   Float    @default(1) // as it starts (the campaign's in LevelState)
+  figureHeight   Float?
+  hideWalls      Boolean  @default(false)
+  hiddenLayers   String[] // the GM's editor preference: layers hidden (level_hidden_layers today)
+
+  structures      Structure[]
+  linksHere       Structure[]      @relation("linksTo")
+  lights          Light[]
+  mapEffects      MapEffect[]
+  secrets         Secret[]
+  hazards         Hazard[]
+  triggers        MapTrigger[]
+  tiles           MapTile[]
+  notes           MapNote[]
+  controls        MapControl[]
+  partyStart      PartyStart?
+  ambientSounds   AmbientSound[]
+  sounds          PositionalSound[]
+  states          LevelState[]
+
+  @@index([locationId])
+}
+
+/// A wall, door, window or stairs; a door's lock; a link to another level.
+model Structure {
+  id            Int              @id @default(autoincrement())
+  levelId       Int
+  level         Level            @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  kind          String // StructureKind
+  x1            Float
+  y1            Float
+  x2            Float
+  y2            Float
+  targetLevelId Int? // stairs: where they lead
+  targetLevel   Level?           @relation("linksTo", fields: [targetLevelId], references: [id])
+  name          String           @default("")
+  lockDc        Int?
+  open          Boolean          @default(false) // as it starts
+  locked        Boolean          @default(false)
+  states        StructureState[]
+
+  @@index([levelId])
+}
+
+model Light {
+  id      Int          @id @default(autoincrement())
+  levelId Int
+  level   Level        @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  kind    String // "point" | "directional"
+  x       Float
+  y       Float
+  radius  Float
+  angle   Float        @default(0)
+  spread  Float        @default(0)
+  flicker Boolean      @default(false)
+  name    String       @default("")
+  on      Boolean      @default(true) // as it starts
+  states  LightState[]
+
+  @@index([levelId])
+}
+
+/// Rain, fog, fire… over a whole map (no rectangle) or part of it.
+model MapEffect {
+  id        Int              @id @default(autoincrement())
+  levelId   Int
+  level     Level            @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  kind      String // Look
+  x         Float?
+  y         Float?
+  w         Float?
+  h         Float?
+  intensity Float            @default(1) // as it starts
+  on        Boolean          @default(true)
+  name      String           @default("")
+  states    MapEffectState[]
+
+  @@index([levelId])
+}
+
+/// A secret found by searching. Which discovery it reveals is the campaign's (SecretState).
+model Secret {
+  id      Int           @id @default(autoincrement())
+  levelId Int
+  level   Level         @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  x       Float
+  y       Float
+  name    String        @default("")
+  text    String        @default("")
+  states  SecretState[]
+
+  @@index([levelId])
+}
+
+/// A hazard: one the GM drew (the world's, with each campaign's state on it) or one play left (a fire wall, spilt oil:
+/// that campaign's alone) (Q5).
+/// Invariant: exactly one owner (CHECK num_nonnulls(world_id, campaign_id) = 1); a world hazard's level is in the
+/// world, a campaign one's in the campaign's world (kept by the repository).
+model Hazard {
+  id         Int           @id @default(autoincrement())
+  worldId    Int?
+  world      World?        @relation(fields: [worldId], references: [id])
+  campaignId Int?
+  campaign   Campaign?     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  levelId    Int
+  level      Level         @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  name       String        @default("")
+  area       Json // AreaAt
+  activation String // "always" | "dormant" | "scripted"… (Hazard.activation)
+  rules      Json // the rest of the domain's Hazard: when it activates and deactivates, what it does, how it's seen
+  states     HazardState[]
+
+  @@index([levelId])
+  @@index([campaignId])
+}
+
+/// A zone that fires when someone enters or acts in it: its outcomes, visibility and Search DC.
+model MapTrigger {
+  id      Int            @id @default(autoincrement())
+  levelId Int
+  level   Level          @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  name    String         @default("")
+  place   Json // MapArea
+  rules   Json // firesWhen, who, how often, outcomes, interaction, visibility, findDc
+  states  TriggerState[]
+
+  @@index([levelId])
+}
+
+model MapTile {
+  id      Int   @id @default(autoincrement())
+  levelId Int
+  level   Level @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  assetId Int
+  asset   Asset @relation(fields: [assetId], references: [id])
+  col     Int
+  row     Int
+  cols    Int   @default(1)
+  rows    Int   @default(1)
+
+  @@index([levelId])
+}
+
+/// The GM's sticky note on a map.
+model MapNote {
+  id      Int    @id @default(autoincrement())
+  levelId Int
+  level   Level  @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  x       Float
+  y       Float
+  w       Float
+  h       Float
+  text    String @default("")
+
+  @@index([levelId])
+}
+
+/// A button on a map's edge that runs a script.
+model MapControl {
+  id      Int    @id @default(autoincrement())
+  levelId Int
+  level   Level  @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  edge    String // "top" | "right" | "bottom" | "left"
+  icon    String
+  label   String
+  script  String
+
+  @@index([levelId])
+}
+
+/// Where the party arrives on a level: the world's default (a campaign may move it: LevelState.partyStart).
+model PartyStart {
+  levelId Int   @id
+  level   Level @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  x       Float
+  y       Float
+  w       Float
+  h       Float
+}
+
+/// An ambient set a level can play (its clips: AmbientClip[]).
+model AmbientSound {
+  id      Int    @id @default(autoincrement())
+  levelId Int
+  level   Level  @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  name    String
+  volume  Float  @default(1)
+  clips   Json   @default("[]") // AmbientClip[]: asset, mode
+
+  @@index([levelId])
+}
+
+model PositionalSound {
+  id      Int     @id @default(autoincrement())
+  levelId Int
+  level   Level   @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  assetId Int
+  asset   Asset   @relation(fields: [assetId], references: [id])
+  x       Float
+  y       Float
+  radius  Float
+  volume  Float   @default(1)
+  loop    Boolean @default(true)
+
+  @@index([levelId])
+}
+
+// ───────────────────────────── Maps: a campaign's state ─────────────────────────────
+// What play has changed on the world's maps, per campaign. A missing row means "as the world defines it", so a new
+// campaign starts with none and gets a row only when something changes (a door opened, a light put out).
+// Invariant: one row per campaign and thing (the composite primary keys).
+
+model LevelState {
+  campaignId    Int
+  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  levelId       Int
+  level         Level    @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  illumination  Float?
+  partyStart    Json? // moved by the campaign: { x, y, w, h }
+  ambientId     Int? // the ambient set playing now
+  ambientVolume Float?
+
+  @@id([campaignId, levelId])
+}
+
+model StructureState {
+  campaignId  Int
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  structureId Int
+  structure   Structure @relation(fields: [structureId], references: [id], onDelete: Cascade)
+  open        Boolean
+  locked      Boolean
+
+  @@id([campaignId, structureId])
+}
+
+model LightState {
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lightId    Int
+  light      Light    @relation(fields: [lightId], references: [id], onDelete: Cascade)
+  on         Boolean
+
+  @@id([campaignId, lightId])
+}
+
+model MapEffectState {
+  campaignId  Int
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  mapEffectId Int
+  mapEffect   MapEffect @relation(fields: [mapEffectId], references: [id], onDelete: Cascade)
+  on          Boolean
+  intensity   Float
+
+  @@id([campaignId, mapEffectId])
+}
+
+model SecretState {
+  campaignId  Int
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  secretId    Int
+  secret      Secret   @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  revealed    Boolean  @default(false)
+  discoveryId Int? // the discovery of this campaign's story it reveals (a relation once Discovery exists, E3)
+
+  @@id([campaignId, secretId])
+}
+
+/// A hazard's state in a campaign (a campaign's own hazards keep theirs here too).
+model HazardState {
+  campaignId  Int
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  hazardId    Int
+  hazard      Hazard   @relation(fields: [hazardId], references: [id], onDelete: Cascade)
+  deactivated Boolean  @default(false)
+  found       Boolean  @default(false)
+  activatedOn Int[] // tokens it has activated on
+  seenBy      Int[] // characters who saw it activate
+  activeUntil Int? // game minutes
+  spent       Boolean  @default(false)
+  traits      String[] // now (ice thawed)
+  whenHeld    Json     @default("{}") // how its script conditions stood at the last check
+
+  @@id([campaignId, hazardId])
+}
+
+model TriggerState {
+  campaignId Int
+  campaign   Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  triggerId  Int
+  trigger    MapTrigger @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+  firedFor   Int[] // tokens it has fired for
+  found      Boolean    @default(false)
+
+  @@id([campaignId, triggerId])
 }
