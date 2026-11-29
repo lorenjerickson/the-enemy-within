@@ -26,6 +26,12 @@ import type { GameSession } from "@/lib/db/sessions";
 import type { RollAction, RollRequest } from "@/lib/db/rolls";
 import type { RolledPart, RollSpec } from "@/lib/rolls";
 import type { EncounterRow } from "@/lib/db/encounters";
+import type { GearAction, PlanStep, Put, Refit, StepDice } from "@/lib/roundPlan";
+import type { AreaSpec } from "@/lib/aoe";
+import type { ActionStatuses } from "@/lib/status";
+import type { Targeting } from "@/lib/sides";
+import type { Template } from "@/lib/templates";
+import type { Agreed, ImproviseOutcome, ImproviseRoll, Improvisation } from "@/lib/improvise";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
@@ -127,6 +133,18 @@ export type Checks = [
   Expect<Parity<D.RollRequest, RollRequest, never, "purpose", "action">>,
   Expect<Parity<D.Encounter, EncounterRow, "order", "campaign_id" | "level_id" | "waiting">>,
   Expect<Same<Deep<D.Encounter["order"]>, EncounterRow["order"]>>,
+  // Round plans. A usable action is the app's GearAction (an action as the actor can use it now); statuses carry effects (0 / 1 flags in
+  // the app, checked above). An action step compared without its `use` (checked on its own). An improvisation's campaign; a placed
+  // hazard's settings in the domain's hazard terms (the app's lasting-area fields), so its "area" and "effect" outcomes by name only.
+  Expect<SameFields<Unbrand<D.UsableAction>, GearAction, "statuses">>,
+  Expect<Same<D.AreaSpec, AreaSpec>>, Expect<Same<D.Targeting, Targeting>>, Expect<SameFields<D.ActionStatuses, ActionStatuses, "self" | "target">>,
+  Expect<Same<Unbrand<D.Refit>, Refit>>, Expect<Same<Unbrand<D.Put>, Put>>, Expect<Same<D.StepDice, StepDice>>,
+  Expect<Same<Extract<D.PlanStep, { kind: "move" }>, Extract<PlanStep, { kind: "move" }>>>,
+  Expect<Same<Unbrand<Omit<Extract<D.PlanStep, { kind: "action" }>, "use">>, Omit<Extract<PlanStep, { kind: "action" }>, "use">>>,
+  Expect<Same<D.Template, Template>>, Expect<Same<D.ImproviseRoll, ImproviseRoll>>,
+  Expect<SameByKind<Unbrand<Exclude<D.ImproviseOutcome, { kind: "effect" | "area" | "map" }>>, Exclude<ImproviseOutcome, { kind: "effect" | "area" | "map" }>>>,
+  Expect<SameFields<D.Agreed, Agreed, "success" | "failure">>,
+  Expect<Parity<D.Improvisation, Improvisation, "agreed", "campaign_id">>,
 ];
 type HazardRenamed = "activatedBy" | "activatedByTrigger" | "deactivated" | "activatedOn";
 /** The same field names (but for those named), each the same type, optionality aside. */
