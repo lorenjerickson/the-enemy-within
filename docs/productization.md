@@ -122,6 +122,7 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 - One application service per area of the domain (catalog, maps, sessions and rounds, story, media…) with repository interfaces behind it, still on SQLite.
 - Server actions and pages call services, never the database. Moved one area at a time; today 89 app files import `lib/db` directly.
 - Repository contract tests.
+- **Ubiquitous language alignment (must not be missed; Loren, 2026-11-29):** as each area moves to services, its code, its screens' wording and its messages adopt the words in `docs/domain-language.md`, from that doc's "Where the app still differs" list. Each item is ticked off there when done, and Phase 2 isn't finished until the list is empty.
 
 ### Phase 3: NestJS API alongside
 

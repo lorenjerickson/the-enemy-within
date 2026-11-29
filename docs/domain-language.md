@@ -36,3 +36,15 @@ The words the domain model (`packages/domain`), the engine, the API and the scre
 - Character, creature, creature kind and token are data: they hold state and no behaviour.
 - Actor and capabilities are worked out, never stored: from data, by the engine's pure functions.
 - Capabilities are combined from independent sources: adding a source (backgrounds, after productization) means adding one source, nothing else.
+
+## Where the app still differs
+
+To align in Phase 2, area by area, as the services take over (docs/productization.md). Not optional: tick each off when it's done; Phase 2 isn't finished until this list is empty.
+
+- [ ] **Activate, not set off:** hazards and map triggers. The domain says activate / deactivate, activated by, activated on, fires when, fired for; the app's code, the hazard interview ("Waits to be set off", "Set off by"), the trigger editor's outcomes (on / off / set off), the Hazards list, logs and players' messages ("You set off…") still say set off, sprung, switched on / off, springs.
+- [ ] **Creature kind and creature:** the app's `creatures` (stat blocks) are creature kinds; its creature tokens are creatures (individuals) with tokens. Code, the catalogue's pages and labels.
+- [ ] **Token, not "the character on the map":** one token per individual; `MapPosition` (location, level, cell) where the app passes level, col, row.
+- [ ] **Actor and capabilities:** the engine's `Fighter`, `Combatant` and `Mover` become one actor; `gearActions`, `professionStatuses`, `standingEffects` become capability sources.
+- [ ] **Characters are their players':** campaign membership and the Tavern (new screens).
+- [ ] **Effect, condition, affliction:** check the screens say "effect" for what the catalogue holds (the app's code still has `Condition` and `conditions` columns from before effects).
+- [ ] **camelCase and booleans:** the app's snake_case fields and 0 / 1 flags (`save_half`, `ends_on_damage`…) become the domain's names and booleans in code (the database keeps its own names behind the repositories).
