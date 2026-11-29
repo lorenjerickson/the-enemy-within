@@ -6,11 +6,11 @@ import { redirect } from "next/navigation";
 import { requireGm } from "@/lib/auth";
 import { addToContainer, takeFromStack, saveCharacter, setCharacterRank } from "@/lib/db/catalog";
 import { deleteCharacter, setCharacterPlayer, setInParty } from "@/lib/db/tokens";
-import { listPlayers } from "@/lib/db/users";
 import { revalidatePath } from "next/cache";
 import { syncObjectiveJournals } from "@/lib/story";
 import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank } from "./formOptions";
+import { services } from "@/lib/services";
 
 /** Creates the character from creatureId's template when id is null, otherwise updates it. */
 export async function submitCharacter(id: number | null, creatureId: number | null, formData: FormData) {
@@ -20,7 +20,7 @@ export async function submitCharacter(id: number | null, creatureId: number | nu
   setCharacterRank(saved, chosen);
   setInParty(saved, formData.get("in_party") === "on");
   const player = Number(formData.get("player_id")) || null;
-  setCharacterPlayer(saved, player && listPlayers().some((p) => p.id === player) ? player : null);
+  setCharacterPlayer(saved, player && services.users.players().some((p) => p.id === player) ? player : null);
   syncObjectiveJournals(); // a new party member learns the whole party's known objectives
   redirect("/campaign/characters");
 }

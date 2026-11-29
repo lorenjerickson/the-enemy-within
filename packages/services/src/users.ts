@@ -1,5 +1,5 @@
 import type { User, UserId } from "@tew/domain";
-import { canManageUsers } from "./access.ts";
+import { canManageUsers, has } from "./access.ts";
 
 /** A user as created: the repository gives them an id; anyone but a GM starts with a temporary password to change. */
 export type NewUser = Pick<User, "name" | "username" | "contact" | "roles">;
@@ -55,6 +55,9 @@ export interface UsersService {
   find(id: UserId): User | undefined;
   /** Everyone, by name: for GMs and admins. */
   users(by: User): User[];
+  /** The users with the player role, by name: whom characters can be given to, and fellow players' names (Phase 5b:
+   *  only those in the campaign). */
+  players(): User[];
   /** Adds a player with a temporary password they must change; they sign in with their name. */
   invite(by: User, who: { name: string; contact: string }, temporaryPassword: string): User;
   updateUser(by: User, id: UserId, changes: { name: string; contact: string }): void;
@@ -79,6 +82,7 @@ export function usersService(repo: UserRepository): UsersService {
     changePassword: (id, password) => repo.setPassword(id, password),
     find: (id) => repo.user(id),
     users(by) { manager(by); return repo.users(); },
+    players: () => repo.users().filter((u) => has(u, "player")),
     invite(by, who, temporaryPassword) {
       manager(by);
       return repo.create({ name: who.name, username: who.name, contact: who.contact, roles: ["player"] }, temporaryPassword);

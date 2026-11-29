@@ -2,12 +2,12 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { getCreature, listCreatures } from "@/lib/db/catalog";
-import { listPlayers } from "@/lib/db/users";
 import CreatureForm from "../../creatures/new/CreatureForm";
 import { submitCharacter } from "../actions";
 import { equippableItems, professionOptions } from "../formOptions";
 import RankInput from "../RankInput";
 import InPartyInput from "../InPartyInput";
+import { services } from "@/lib/services";
 
 /** Step 1: pick a creature template. Step 2 (?template=id): the creature form, preloaded from it. */
 export default async function NewCharacter({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
@@ -49,7 +49,7 @@ export default async function NewCharacter({ searchParams }: { searchParams: Pro
       submitLabel="Save character"
       extra={
         <>
-          <InPartyInput players={listPlayers()} />
+          <InPartyInput players={services.users.players()} />
           <RankInput professions={professionOptions()} />
         </>
       }

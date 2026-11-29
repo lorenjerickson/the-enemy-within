@@ -42,3 +42,11 @@ test("a GM invites a player (signing in with their name, password to change); pl
   s.deleteUser(admin, ada.id);
   assert.deepEqual(s.users(admin).map((u) => u.name), ["Loren"]);
 });
+
+test("players: the users with the player role (not the admin GM), by name", () => {
+  const s = usersService(memoryUsers());
+  const admin = s.setUpAdmin({ name: "Loren", username: "loren", contact: null }, "pw");
+  s.invite(admin, { name: "Zed", contact: "" }, "t");
+  s.invite(admin, { name: "Ada", contact: "" }, "t");
+  assert.deepEqual(s.players().map((u) => u.name), ["Ada", "Zed"]);
+});

@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { characterPlayers, getCharacterPlayer, isInParty } from "@/lib/db/tokens";
 import { getCharacter, getCharacterRank } from "@/lib/db/catalog";
-import { listPlayers } from "@/lib/db/users";
 import DeleteCharacter from "../DeleteCharacter";
 import CreatureForm from "../../creatures/new/CreatureForm";
 import { setCharacterHealth, submitCharacter } from "../actions";
@@ -14,6 +13,7 @@ import RankInput from "../RankInput";
 import InPartyInput from "../InPartyInput";
 import Journal from "../../../character/Journal";
 import Containers from "../Containers";
+import { services } from "@/lib/services";
 
 export default async function EditCharacter({ params }: { params: Promise<{ id: string }> }) {
   await connection();
@@ -44,7 +44,7 @@ export default async function EditCharacter({ params }: { params: Promise<{ id: 
         submitLabel="Save character"
         extra={
           <>
-            <InPartyInput initial={isInParty(character.id)} players={listPlayers()} player={getCharacterPlayer(character.id)} />
+            <InPartyInput initial={isInParty(character.id)} players={services.users.players()} player={getCharacterPlayer(character.id)} />
             <RankInput professions={professionOptions()} initial={getCharacterRank(character.id)} />
           </>
         }

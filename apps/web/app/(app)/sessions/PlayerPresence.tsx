@@ -1,7 +1,7 @@
 import { listPlayerCharacters } from "@/lib/db/tokens";
-import { listPlayers } from "@/lib/db/users";
 import { listPresentPlayers, sessionMembers } from "@/lib/db/sessions";
 import { setMember } from "./actions";
+import { services } from "@/lib/services";
 
 /**
  * Every player, with the characters they play: here, not here yet, played by the GM (added while absent), or left out.
@@ -10,7 +10,7 @@ import { setMember } from "./actions";
 export default function PlayerPresence({ sessionId, manage = false }: { sessionId: number; manage?: boolean }) {
   const present = new Set(listPresentPlayers(sessionId));
   const members = new Map(sessionMembers(sessionId).map((m) => [m.user_id, m.status]));
-  const players = listPlayers();
+  const players = services.users.players();
   if (!players.length) return <p className="text-sm opacity-70">No players yet (Campaign › Players).</p>;
   return (
     <ul className="list bg-base-200 rounded-box">

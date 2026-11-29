@@ -1,14 +1,16 @@
+import type { UserId } from "@tew/domain";
+import { has } from "@tew/services/access";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getPlayer } from "@/lib/db/users";
 import { listPlayerCharacters } from "@/lib/db/tokens";
 import { removePlayer, savePlayer } from "../actions";
+import { services } from "@/lib/services";
 
 export default async function EditPlayer({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const player = getPlayer(Number((await params).id));
+  const found = services.users.find(Number((await params).id) as UserId), player = has(found, "player") ? found : undefined;
   if (!player) notFound();
   const plays = listPlayerCharacters(player.id).map((c) => c.name);
 

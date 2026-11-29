@@ -1,9 +1,9 @@
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { listPlayerCharacters } from "@/lib/db/tokens";
-import { listPlayers } from "@/lib/db/users";
 import FilterableList from "../../FilterableList";
 import { invitePlayer } from "./actions";
+import { services } from "@/lib/services";
 
 /** The campaign's players, and inviting new ones (they're emailed their login). */
 export default async function Players() {
@@ -14,7 +14,7 @@ export default async function Players() {
       <h2 className="text-xl font-semibold">Players</h2>
       <FilterableList
         empty="No players yet."
-        entries={listPlayers().map((p) => {
+        entries={services.users.players().map((p) => {
           const plays = listPlayerCharacters(p.id).map((c) => c.name);
           return { id: p.id, href: `/campaign/players/${p.id}`, name: p.name, description: p.contact, note: plays.length ? `plays ${plays.join(", ")}` : undefined };
         })}

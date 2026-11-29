@@ -1,22 +1,19 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { createUser, getGm } from "@/lib/db/users";
 import Logo from "@/app/Logo";
+import { services } from "@/lib/services";
 
 async function createGm(formData: FormData) {
   "use server";
-  if (getGm()) redirect("/");
+  if (services.users.isSetUp()) redirect("/");
   const field = (k: string) => String(formData.get(k) ?? "").trim();
-  createUser(
-    { name: field("name"), username: field("username"), contact: field("contact") || null, role: "gm" },
-    field("password")
-  );
+  services.users.setUpAdmin({ name: field("name"), username: field("username"), contact: field("contact") || null }, field("password"));
   redirect("/login");
 }
 
 export default async function Setup() {
   await connection();
-  if (getGm()) redirect("/");
+  if (services.users.isSetUp()) redirect("/");
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">

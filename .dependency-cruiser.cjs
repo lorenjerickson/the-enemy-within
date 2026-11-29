@@ -46,7 +46,7 @@ module.exports = {
       severity: "error",
       comment: "Pages and server actions call the application services (lib/services.ts), not the database. Grows area by area through Phase 2 until it covers all of lib/db.",
       from: { path: "^apps/web/app/" },
-      to: { path: "^apps/web/lib/db/(calendar|calendarRepository)\\.ts$" },
+      to: { path: "^apps/web/lib/db/(calendar|calendarRepository|users|usersRepository)\\.ts$" },
     },
     {
       name: "no-orphans-in-packages",

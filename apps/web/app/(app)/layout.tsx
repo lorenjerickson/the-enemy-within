@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { playAs } from "./sessions/actions";
-import { getGm } from "@/lib/db/users";
 import { getOpenGameSession, isRemovedFrom, listPresentPlayers } from "@/lib/db/sessions";
 import JoinPrompt from "./lobby/JoinPrompt";
 import Logo from "@/app/Logo";
 import { logout, requireUser } from "@/lib/auth";
+import { services } from "@/lib/services";
 
 async function doLogout() {
   "use server";
@@ -23,7 +23,7 @@ const GM_NAV = [
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await connection();
-  if (!getGm()) redirect("/setup");
+  if (!services.users.isSetUp()) redirect("/setup");
   const user = await requireUser();
   // A session open that this player hasn't joined (they're asked to).
   const session = has(user, "player") ? getOpenGameSession() : undefined;

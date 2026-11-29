@@ -4,7 +4,6 @@ import { playerReplay } from "@/lib/replayView";
 import { blockingSegments } from "@/lib/visibility";
 import { type PlanTarget, getReplay } from "@/lib/db/rounds";
 import { tokenLabels, downTokens, getCharacterPlayer, getPartyPlacement, listTokens, listHidden } from "@/lib/db/tokens";
-import { listPlayers } from "@/lib/db/users";
 import { listSecrets } from "@/lib/db/story";
 import { listMapTriggers } from "@/lib/db/traps";
 import { triggerSeen } from "@/lib/triggers";
@@ -83,7 +82,7 @@ export default function LevelMap({
   const tokens = gm ? sensed : sensed.filter((t) => mine.includes(t.id) || !inFog(level.id, { x: t.col + 0.5, y: t.row + 0.5 }) || all.some((m) => mine.includes(m.id) && Math.hypot(m.col - t.col, m.row - t.row) <= fogReach));
   const sight = gm ? undefined : Object.fromEntries(all.filter((t) => mine.includes(t.id) && sensesOf(t.id, level.id).blind).map((t) => [t.id, sensesOf(t.id, level.id).blindRange]));
   const darkvision = gm ? undefined : Object.fromEntries(all.filter((t) => mine.includes(t.id)).flatMap((t) => { const dv = sensesOf(t.id, level.id).darkvision; return dv ? [[t.id, dv]] : []; }));
-  const players = new Map(gm ? listPlayers().map((u) => [u.id, u.name]) : []);
+  const players = new Map(gm ? services.users.players().map((u): [number, string] => [u.id, u.name]) : []);
   const placement = getPartyPlacement();
   // The GM's tokens to click into: from the GM's view, anyone (their view: play a creature or an absent player, watch a
   // present one); from inside someone's view, anyone else on that one's side (others there are targets, as for players).

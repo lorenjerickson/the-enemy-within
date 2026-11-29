@@ -16,7 +16,6 @@ import { getEncounter } from "@/lib/db/encounters";
 import { getRoundPlan, listPlanTargets, listPlanRoutes, getReplay } from "@/lib/db/rounds";
 import { listTriggers } from "@/lib/db/story";
 
-import { listPlayers } from "@/lib/db/users";
 import type { Viewer as User } from "@/lib/actor";
 import { triggerText } from "@/lib/game";
 import { scriptNames } from "@/lib/scriptNames";
@@ -122,7 +121,7 @@ function GmView({ session }: { session: GameSession }) {
             <div className="text-xs font-semibold opacity-80">Players you play</div>
             {gmPlayedPlayers(session.id).length ? (
               <div className="flex flex-wrap gap-1">
-                {listPlayers().filter((p) => gmPlayedPlayers(session.id).includes(p.id)).map((p) => (
+                {services.users.players().filter((p) => gmPlayedPlayers(session.id).includes(p.id)).map((p) => (
                   <form key={p.id} action={playAs.bind(null, p.id)}><button className="btn btn-xs btn-info">Play as {p.name}</button></form>
                 ))}
               </div>
@@ -155,7 +154,7 @@ function GmView({ session }: { session: GameSession }) {
   // Whose players a roll-off is waiting on, by token.
   const contestPlayers = Object.fromEntries(
     listTokens(levelId!).filter((t) => contest && (t.id === contest.a.id || t.id === contest.b.id) && t.character_id).flatMap((t) => {
-      const p = listPlayers().find((u) => u.id === getCharacterPlayer(t.character_id!));
+      const p = services.users.players().find((u) => u.id === getCharacterPlayer(t.character_id!));
       return p ? [[t.id, p.name]] : [];
     })
   );
@@ -176,7 +175,7 @@ function GmView({ session }: { session: GameSession }) {
         })} />
       <AreaSounds sounds={listLastingAreas(levelId!).filter((l) => l.sound).flatMap((l) => { const url = getAssetUrl(l.sound!); return url ? [{ id: l.id, url }] : []; })} />
       {contest && <ContestModal contest={contest} rolloff={pending?.rolloff} players={contestPlayers} />}
-      {pending?.save && <SaveWaitModal save={pending.save} player={(() => { const t = listTokens(levelId!).find((x) => x.id === pending.save!.tokenId); const pid = t?.character_id ? getCharacterPlayer(t.character_id) : null; return listPlayers().find((u) => u.id === pid)?.name ?? null; })()} />}
+      {pending?.save && <SaveWaitModal save={pending.save} player={(() => { const t = listTokens(levelId!).find((x) => x.id === pending.save!.tokenId); const pid = t?.character_id ? getCharacterPlayer(t.character_id) : null; return services.users.players().find((u) => u.id === pid)?.name ?? null; })()} />}
       <LevelMap switchable="all" locationId={place.location_id} level={levels.find((l) => l.id === levelId)!} levels={levels} dock={{ side: "left", tools, initial: "map" }} contest={contest} planTargets={enc ? listPlanTargets(levelId!) : []} planRoutes={enc ? listPlanRoutes(levelId!) : []} />
     </>
   );
@@ -322,7 +321,7 @@ function ActingAs({ session, user, name }: { session: GameSession; user: User; n
 
 /** Switch to another absent player the GM plays, or back to the GM. */
 function SwitchPlayers({ session, user }: { session: GameSession; user: User }) {
-  const others = listPlayers().filter((p) => p.id !== user.id && gmPlayedPlayers(session.id).includes(p.id));
+  const others = services.users.players().filter((p) => p.id !== user.id && gmPlayedPlayers(session.id).includes(p.id));
   return (
     <div className="flex flex-wrap items-center gap-1" data-switch-players>
       {others.map((p) => (

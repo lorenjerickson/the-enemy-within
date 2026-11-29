@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { getGm } from "@/lib/db/users";
 import { currentUser, login } from "@/lib/auth";
 import Logo from "@/app/Logo";
+import { services } from "@/lib/services";
 
 async function doLogin(formData: FormData) {
   "use server";
@@ -12,7 +12,7 @@ async function doLogin(formData: FormData) {
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await connection();
-  if (!getGm()) redirect("/setup");
+  if (!services.users.isSetUp()) redirect("/setup");
   if (await currentUser()) redirect("/");
   const { error } = await searchParams;
 

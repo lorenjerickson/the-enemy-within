@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { changePassword } from "@/lib/db/users";
 import { loggedInUser } from "@/lib/auth";
 import Logo from "@/app/Logo";
+import { services } from "@/lib/services";
 
 async function doChange(formData: FormData) {
   "use server";
@@ -10,7 +10,7 @@ async function doChange(formData: FormData) {
   if (!user) redirect("/login");
   const password = String(formData.get("password") ?? "");
   if (!password || password !== formData.get("confirm")) redirect("/change-password?error=1");
-  changePassword(user.id, password);
+  services.users.changePassword(user.id, password);
   redirect("/");
 }
 
