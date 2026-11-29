@@ -9,7 +9,7 @@ import type { Point } from "./visibility";
 /** How far ahead a script's effects are scheduled, so every map in the session (polling each second) catches them together. */
 const FX_LEAD_MS = 1500;
 import { characterHealth, saveCharacterHealth, saveTokenHealth, tokenHealth } from "./health";
-import { getGameTime, setGameTime, listTimers, saveTimers } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { addTrigger, listActiveTriggers, setTriggerState, setTriggerError, type Trigger, getVars, saveVars, type VarValue } from "@/lib/db/story";
 import { logSessionEvent } from "@/lib/db/sessions";
 import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortraitLevel, isGridlessLevel, listStructures, type MapStructure, listLocations } from "@/lib/db/maps";
@@ -333,7 +333,7 @@ function scriptObjective(o: { id: number; title: string; status: ObjectiveStatus
 }
 
 function loadCalendar(): Calendar {
-  const calendar = { now: getGameTime() } as Calendar;
+  const calendar = { now: services.calendar.now(currentScope()) } as Calendar;
   const timer = (name: string, started: number, id: number, duration: number | null = null): GameTimer => {
     const t = { id, name, started } as GameTimer;
     const readOnly = (key: string, get: () => unknown, hint: string) =>
@@ -360,7 +360,7 @@ function loadCalendar(): Calendar {
     setRef(t, `game.calendar.timers[${quote(name)}]`);
     return t;
   };
-  const timers = new Collection<GameTimer>("timer", listTimers().map((t, i) => timer(t.name, t.started, i + 1, t.duration)));
+  const timers = new Collection<GameTimer>("timer", services.calendar.timers(currentScope()).map((t, i) => timer(t.name, t.started, i + 1, t.duration)));
   /** Starts (or restarts) a timer from now. */
   const start = (name: string) => {
     const existing = timers.items.find((t) => t.name.toLowerCase() === name.toLowerCase());
@@ -409,8 +409,8 @@ function saveGame(game: Game, changes: ActorChanges | null, triggers: TriggerDef
       saveCharacterHealth(p.id, p.health);
     }
     saveVars({ ...game.vars });
-    setGameTime(game.calendar.now);
-    saveTimers(game.calendar.timers.items.map((t) => ({ name: t.name, started: t.started, duration: t.duration })));
+    services.calendar.setTime(currentScope(), game.calendar.now);
+    services.calendar.saveTimers(currentScope(), game.calendar.timers.items.map((t) => ({ name: t.name, started: t.started, duration: t.duration })));
     for (const t of triggers) addTrigger({ ...t, level_id: changes?.levelId ?? null, created: game.calendar.now });
     if (changes && game.locations.current) saveActors(changes, game.locations.current as CurrentLocation);
   });
@@ -707,7 +707,7 @@ export function fireTriggers(depth = 0): string[] {
     // It goes off when the condition becomes true, not again while it stays true.
     const fires = holds && !trigger.last;
     // Saved before the action runs, so the action (and triggers it sets off) see this check as done.
-    setTriggerState(trigger.id, holds, { ...trigger.watches, ...seen }, fires ? getGameTime() : null);
+    setTriggerState(trigger.id, holds, { ...trigger.watches, ...seen }, fires ? services.calendar.now(currentScope()) : null);
     if (!fires) continue;
     logSessionEvent(`ON ${readableCondition(trigger)} went off.`);
     went.push(readableCondition(trigger));

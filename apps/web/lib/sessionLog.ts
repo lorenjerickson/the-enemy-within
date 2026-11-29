@@ -1,6 +1,6 @@
 import { formatGameTime, formatSpan } from "./calendar";
 import { endGameSession, getGameSession, getOpenGameSession, listSessionEvents, startGameSession } from "@/lib/db/sessions";
-import { getGameTime, listTimers } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { getVars, type VarValue } from "@/lib/db/story";
 import { listCharacterStates } from "@/lib/db/tokens";
 import { discoveryRecipients, listDiscoveries, listObjectives } from "./story";
@@ -21,10 +21,10 @@ interface Snapshot {
 
 function snapshot(): Snapshot {
   return {
-    time: getGameTime(),
+    time: services.calendar.now(currentScope()),
     characters: listCharacterStates().map((c) => ({ id: c.id, name: c.name, hp: c.hp, conditions: c.conditions })),
     vars: getVars(),
-    timers: listTimers(),
+    timers: services.calendar.timers(currentScope()).map(({ campaignId: _, ...t }) => t), // as saved before campaigns (the summary compares them)
     objectives: listObjectives().map((o) => ({ id: o.id, title: o.title, status: o.status, revealed: o.revealed })),
     discoveries: listDiscoveries().map((d) => ({ id: d.id, title: d.title, to: discoveryRecipients(d.id) })),
   };

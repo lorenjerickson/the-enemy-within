@@ -13,7 +13,7 @@ import { blindRangeOf, sensesFrom, type Senses } from "@/lib/conditions";
 import { FOG_SIGHT_FT, inFog, listLastingAreas, moveBlockers } from "@/lib/db/areas";
 import { getTokenMover } from "@/lib/db/tokens";
 import type { Segment } from "@/lib/visibility";
-import { getGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { impassableEdges, traitAt, type Hazard, type Trait } from "@/lib/hazards";
 import { combineResist, extrasOf, modifiersOf, resistsOf, restrictionsOf, rollChanges, noRestrictions, type EffectDef, type Extra, type Resist, type Restrictions } from "@/lib/conditions";
 import { combineModes, d20Tweaks, settled, type Status } from "@/lib/status";
@@ -158,13 +158,13 @@ export function speedFactor(tokenId: number): number {
 /** Whether a token stands in an active hazard with this trait (on ice, in deep water). */
 function standsIn(tokenId: number, trait: Trait): boolean {
   const t = db.prepare<[number], { level_id: number; col: number; row: number }>("SELECT level_id, col, row FROM map_tokens WHERE id = ?").get(tokenId);
-  return !!t && traitAt(listLastingAreas(t.level_id) as Hazard[], trait, { x: t.col + 0.5, y: t.row + 0.5 }, getGameTime());
+  return !!t && traitAt(listLastingAreas(t.level_id) as Hazard[], trait, { x: t.col + 0.5, y: t.row + 0.5 }, services.calendar.now(currentScope()));
 }
 
 /** What stops this token moving: walls, Impassable hazards, and deep water if it can't swim. */
 export function blockersFor(levelId: number, tokenId: number): Segment[] {
   const swims = speedOf(tokenId, getTokenMover(tokenId)?.movement ?? "{}", "swimming") > 0;
-  return [...moveBlockers(levelId), ...(swims ? [] : impassableEdges(listLastingAreas(levelId) as Hazard[], getGameTime(), "deep"))];
+  return [...moveBlockers(levelId), ...(swims ? [] : impassableEdges(listLastingAreas(levelId) as Hazard[], services.calendar.now(currentScope()), "deep"))];
 }
 
 /** A token's speed (feet a round) of one kind, with what changes it (boosts, then multipliers); never below 0. */

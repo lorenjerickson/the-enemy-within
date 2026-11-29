@@ -3,7 +3,7 @@ import { MOVEMENT_TYPES } from "@/lib/creatureTypes";
 import { characterContainers, getItem } from "@/lib/db/catalog";
 import { characterPlayers, listTokenStatuses, tokenLabels } from "@/lib/db/tokens";
 import { db } from "@/lib/db/connection";
-import { getGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { getStrain, listAfflictions } from "@/lib/db/effects";
 import { describeCondition, whileWithin } from "@/lib/conditions";
 import { effectText } from "@/lib/effectGrammar";
@@ -41,7 +41,7 @@ export function sheetFor(tokenId: number): Sheet | null {
   const who = t && tokenWho(t.id);
   if (!t || !who) return null;
   const h = tokenHealth(t.id);
-  const now = getGameTime();
+  const now = services.calendar.now(currentScope());
   return {
     tokenId: t.id,
     speeds: MOVEMENT_TYPES.filter((m) => feetPerSecond(asSpeed(who.movement?.[m] ?? 0)) > 0).map((m) => ({ type: m, text: formatSpeed(asSpeed(who.movement[m])) })),

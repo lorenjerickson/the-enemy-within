@@ -2,7 +2,7 @@ import { getVars } from "@/lib/db/story";
 import { listCharacters } from "@/lib/db/catalog";
 import { listEffects, listLights } from "@/lib/db/mapThings";
 import { listLocations, listStructures } from "@/lib/db/maps";
-import { listTimers } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { listTokens } from "@/lib/db/tokens";
 import { listLastingAreas } from "@/lib/db/areas";
 import type { ScriptNames } from "./scriptSchema";
@@ -17,7 +17,7 @@ export function scriptNames(levelId?: number): ScriptNames {
   const names: ScriptNames = {
     character: listCharacters().map((c) => c.name),
     location: listLocations().map((l) => l.name),
-    timer: listTimers().map((t) => t.name),
+    timer: services.calendar.timers(currentScope()).map((t) => t.name),
     objective: listObjectives().map((o) => o.title),
     var: Object.keys(getVars()),
     script: listLibraryScripts().map((s) => s.name), // run('…')
