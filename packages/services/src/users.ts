@@ -1,4 +1,5 @@
 import type { User, UserId } from "@tew/domain";
+import { canManageUsers } from "./access.ts";
 
 /** A user as created: the repository gives them an id; anyone but a GM starts with a temporary password to change. */
 export type NewUser = Pick<User, "name" | "username" | "contact" | "roles">;
@@ -31,4 +32,55 @@ export interface UserRepository {
   userByLogin(token: string): User | undefined;
   /** Signs that login out. */
   endLogin(token: string): void;
+}
+
+/** Someone tried something their roles don't allow (pages show only what's allowed; this is the server's own check). */
+export class NotAllowed extends Error {}
+
+/** Signing in and out, and looking after users (GMs and admins). */
+export interface UsersService {
+  /** Whether first start is done (an admin exists). */
+  isSetUp(): boolean;
+  /** First start: the first GM, with the admin and GM roles. Refused once there's an admin. */
+  setUpAdmin(who: { name: string; username: string; contact: string | null }, password: string): User;
+  /** The user and a new login token, if the username and password match. */
+  signIn(username: string, password: string): { user: User; token: string } | undefined;
+  /** Whose login this is, if it's signed in. */
+  signedIn(token: string): User | undefined;
+  signOut(token: string): void;
+  /** Someone's own new password (the temporary one is then done with). */
+  changePassword(id: UserId, password: string): void;
+
+  /** Everyone, by name: for GMs and admins. */
+  users(by: User): User[];
+  /** Adds a player with a temporary password they must change; they sign in with their name. */
+  invite(by: User, who: { name: string; contact: string }, temporaryPassword: string): User;
+  updateUser(by: User, id: UserId, changes: { name: string; contact: string }): void;
+  /** Removes a user (never an admin); characters they played are kept, with no player. */
+  deleteUser(by: User, id: UserId): void;
+}
+
+export function usersService(repo: UserRepository): UsersService {
+  const manager = (by: User) => { if (!canManageUsers(by)) throw new NotAllowed("Only GMs and admins look after users."); };
+  return {
+    isSetUp: () => !!repo.admin(),
+    setUpAdmin(who, password) {
+      if (repo.admin()) throw new NotAllowed("First start is done: there's already an admin.");
+      return repo.create({ ...who, roles: ["admin", "gm"] }, password);
+    },
+    signIn(username, password) {
+      const user = repo.byCredentials(username, password);
+      return user && { user, token: repo.startLogin(user.id) };
+    },
+    signedIn: (token) => repo.userByLogin(token),
+    signOut: (token) => repo.endLogin(token),
+    changePassword: (id, password) => repo.setPassword(id, password),
+    users(by) { manager(by); return repo.users(); },
+    invite(by, who, temporaryPassword) {
+      manager(by);
+      return repo.create({ name: who.name, username: who.name, contact: who.contact, roles: ["player"] }, temporaryPassword);
+    },
+    updateUser(by, id, changes) { manager(by); repo.updateUser(id, changes); },
+    deleteUser(by, id) { manager(by); repo.deleteUser(id); },
+  };
 }
