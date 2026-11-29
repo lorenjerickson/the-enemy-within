@@ -6,7 +6,7 @@
  */
 import type { z } from "zod";
 import type * as D from "@tew/domain";
-import type { Action, Creature, Item } from "@/lib/db/catalog";
+import type { Action, Character, Creature, Item } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
 import type { Affliction, Condition, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
 import type { Location, MapLevel, MapStructure, MapTile, PartyStart } from "@/lib/db/maps";
@@ -53,7 +53,9 @@ type Parity<Dom, App, Differ extends string = never, DomOnly extends string = ne
 
 export type Checks = [
   Expect<Parity<D.Item, Item>>,
-  Expect<Parity<D.Creature, Creature>>,
+  Expect<Parity<D.CreatureKind, Creature>>, // the app's "creature" is the catalogue's creature kind
+  // A character: the domain's player and world; `startedFrom` for the app's `creature_id` (and its joined name).
+  Expect<Parity<D.Character, Character, never, "player_id" | "world_id" | "started_from", "creature_id" | "template_name">>,
   // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `conditions` until effects are in the domain.
   Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts" | "conditions", "granted_by", ActionOwnerColumn>>,
   // Effects. Modifiers member by member (the app's `given`, the effect filled in when read, isn't the domain's).

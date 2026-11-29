@@ -22,8 +22,8 @@ export type StoryId = z.infer<typeof StoryId>;
 // World: the catalogue
 export const ItemId = rowId.brand<"ItemId">();
 export type ItemId = z.infer<typeof ItemId>;
-export const CreatureId = rowId.brand<"CreatureId">();
-export type CreatureId = z.infer<typeof CreatureId>;
+export const CreatureKindId = rowId.brand<"CreatureKindId">(); // a stat block in the catalogue ("Rat")
+export type CreatureKindId = z.infer<typeof CreatureKindId>;
 export const ActionId = rowId.brand<"ActionId">();
 export type ActionId = z.infer<typeof ActionId>;
 export const EffectId = rowId.brand<"EffectId">();
@@ -52,12 +52,16 @@ export const TriggerId = rowId.brand<"TriggerId">(); // a map trigger
 export type TriggerId = z.infer<typeof TriggerId>;
 export const HazardId = rowId.brand<"HazardId">();
 export type HazardId = z.infer<typeof HazardId>;
+export const CreatureId = rowId.brand<"CreatureId">(); // one individual creature (the rat in the cellar)
+export type CreatureId = z.infer<typeof CreatureId>;
 export const TokenId = rowId.brand<"TokenId">();
 export type TokenId = z.infer<typeof TokenId>;
 
-// Campaign
+// A player's
 export const CharacterId = rowId.brand<"CharacterId">();
 export type CharacterId = z.infer<typeof CharacterId>;
+
+// Campaign
 export const SessionId = rowId.brand<"SessionId">(); // a game night
 export type SessionId = z.infer<typeof SessionId>;
 

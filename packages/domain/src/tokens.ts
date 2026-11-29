@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { CampaignId, CharacterId, CreatureId, LevelId, LocationId, TokenId, UserId } from "./ids.ts";
+import { CampaignId, CharacterId, CreatureId, CreatureKindId, LevelId, LocationId, TokenId, UserId } from "./ids.ts";
 import { Attribute, Boost, ModifierTarget, RollGrant, RollKind } from "./basics.ts";
 import { Equipment } from "./catalog.ts";
 import { Condition } from "./effects.ts";
 
 /**
- * Tokens: who's on a map. A creature the GM places while building the world is a world token, and each campaign keeps
- * where it is now and how it's doing (an overlay); a character's token is the campaign's own. And what play puts on
- * tokens as it goes (statuses, hiding, standing orders, walks): live play, event-sourced from Phase 4.
+ * Creatures, tokens and what play puts on them (docs/domain-language.md). A creature is an individual the GM places in
+ * the world; a token is an individual's (a character's or a creature's) single placement in a campaign; statuses,
+ * hiding, standing orders and walks are live play (event-sourced from Phase 4).
  */
 
 /** A position on a map, in grid units (a token's corner is its col, row; its centre is col + 0.5, row + 0.5). */
@@ -30,34 +30,41 @@ export type Allegiance = z.infer<typeof Allegiance>;
 export const Health = z.object({ current: z.number(), max: z.number(), temp: z.number() });
 export type Health = z.infer<typeof Health>;
 
-/** A creature placed in the world: where it starts and whose side it's on. */
-export const Token = z.object({ id: TokenId, creatureId: CreatureId, start: MapPosition, allegiance: Allegiance.nullable() /* null: by kind */ });
+/** An individual: a character or a creature. Each has exactly one token. */
+export const Individual = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("character"), id: CharacterId }),
+  z.object({ kind: z.literal("creature"), id: CreatureId }),
+]);
+export type Individual = z.infer<typeof Individual>;
+
+/**
+ * A creature: one individual made from a kind (the rat in the cellar), placed by the GM while building the world: where
+ * it starts, whose side it's on. Its state in each campaign is a CreatureState.
+ */
+export const Creature = z.object({ id: CreatureId, kindId: CreatureKindId, start: MapPosition, allegiance: Allegiance.nullable() /* null: by kind */ });
+export type Creature = z.infer<typeof Creature>;
+
+/** How a creature is doing in one campaign. */
+export const CreatureState = z.object({
+  campaignId: CampaignId,
+  creatureId: CreatureId,
+  health: Health.nullable(), // null: not rolled yet (from its kind's formula the first time it's needed)
+  equipment: Equipment.nullable(), // null: its kind's
+  allegiance: Allegiance.nullable(),
+});
+export type CreatureState = z.infer<typeof CreatureState>;
+
+/**
+ * A token: an individual's single placement in a campaign's world: where it is (and, from its individual, how it's
+ * drawn). No rules, no capabilities: that's the actor's (worked out by the engine, never stored). One per individual per
+ * campaign.
+ */
+export const Token = z.object({ id: TokenId, campaignId: CampaignId, individual: Individual, position: MapPosition });
 export type Token = z.infer<typeof Token>;
 
-/** Where a world token is in one campaign, and how it's doing. */
-export const TokenState = z.object({
-  campaignId: CampaignId,
-  tokenId: TokenId,
-  position: MapPosition, // where it is now (it may have left the level it started on)
-  health: Health.nullable(), // null: not rolled yet (rolled from the creature's formula the first time it's needed)
-  moved: z.number(), // feet moved this round
-  equipment: Equipment.nullable(), // null: the creature's own
-  allegiance: Allegiance.nullable(),
-  target: TokenId.nullable(), // who it has selected
-});
-export type TokenState = z.infer<typeof TokenState>;
-
-/** A character's token: the campaign's own (its health is the character's). */
-export const CharacterToken = z.object({
-  id: TokenId,
-  campaignId: CampaignId,
-  characterId: CharacterId,
-  position: MapPosition,
-  moved: z.number(),
-  allegiance: Allegiance.nullable(),
-  target: TokenId.nullable(),
-});
-export type CharacterToken = z.infer<typeof CharacterToken>;
+/** A token in the round being played: feet moved so far, who it has selected. Live play. */
+export const TokenInPlay = z.object({ tokenId: TokenId, moved: z.number(), target: TokenId.nullable() });
+export type TokenInPlay = z.infer<typeof TokenInPlay>;
 
 /** What happens to the dice: reroll at or below, a minimum, a wider critical range, no criticals against them. */
 export const RollTweak = z.discriminatedUnion("kind", [

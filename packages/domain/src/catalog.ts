@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActionId, CreatureId, EffectId, ItemId, ProfessionId } from "./ids.ts";
+import { ActionId, CreatureKindId, EffectId, ItemId, ProfessionId } from "./ids.ts";
 import { Effect } from "./effects.ts";
 import { AreaShape, Attribute, Attributes, Boost, DamageType, DurationUnit, Movement, RollGrant, RollMode, TargetCount, TargetWho } from "./basics.ts";
 
@@ -43,8 +43,9 @@ export type Equipment = z.infer<typeof Equipment>;
 export const CreatureType = z.enum(["humanoid", "beast", "aquatic", "elemental"]);
 export type CreatureType = z.infer<typeof CreatureType>;
 
-export const Creature = z.object({
-  id: CreatureId,
+/** A stat block in the world's catalogue ("Rat", "Cultist"): what any creature of that kind is like (docs/domain-language.md). */
+export const CreatureKind = z.object({
+  id: CreatureKindId,
   name: z.string(),
   description: z.string(),
   image: z.string().nullable(), // portrait: an artistic rendering, not a token
@@ -57,13 +58,13 @@ export const Creature = z.object({
   health: Dice, // rolled for its starting health
   movement: Movement,
 });
-export type Creature = z.infer<typeof Creature>;
+export type CreatureKind = z.infer<typeof CreatureKind>;
 
-/** Who grants an action: exactly one profession, item or creature. */
+/** Who grants an action: exactly one profession, item or creature kind. */
 export const ActionGrantor = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("profession"), id: ProfessionId }),
   z.object({ kind: z.literal("item"), id: ItemId }),
-  z.object({ kind: z.literal("creature"), id: CreatureId }),
+  z.object({ kind: z.literal("creatureKind"), id: CreatureKindId }),
 ]);
 export type ActionGrantor = z.infer<typeof ActionGrantor>;
 
