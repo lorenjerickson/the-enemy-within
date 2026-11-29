@@ -5,11 +5,10 @@ import type { GameSessionRepository } from "../gameSessions.ts";
 import type { CampaignScope } from "../scope.ts";
 
 /**
- * What every GameSessionRepository must do. Give it a repository whose campaign has no sessions yet; each test ends the
- * sessions it opens, so they don't depend on each other's.
+ * What every GameSessionRepository must do. Give it a repository whose campaign has no sessions yet, and two users who
+ * exist (members and presence refer to them); each test ends the sessions it opens, so they don't depend on each other's.
  */
-export function gameSessionsContract(name: string, repo: () => GameSessionRepository, scope: CampaignScope): void {
-  const ada = 101 as UserId, bo = 102 as UserId;
+export function gameSessionsContract(name: string, repo: () => GameSessionRepository, scope: CampaignScope, players: () => [UserId, UserId]): void {
 
   test(`${name}: sessions are numbered as opened, listed most recent first; the open one is the one not ended`, () => {
     const r = repo(), before = r.sessions(scope).length;
@@ -38,7 +37,7 @@ export function gameSessionsContract(name: string, repo: () => GameSessionReposi
   });
 
   test(`${name}: members are set, changed and cleared per player`, () => {
-    const r = repo();
+    const r = repo(), [ada, bo] = players();
     const s = r.start(scope, { startedAt: "2026-11-22T19:00:00.000Z", gameTime: 0, startState: "{}" });
     r.setMember(scope, s.id, ada, "gm");
     r.setMember(scope, s.id, bo, "removed");
@@ -53,7 +52,7 @@ export function gameSessionsContract(name: string, repo: () => GameSessionReposi
   });
 
   test(`${name}: presence keeps each player's latest check-in`, () => {
-    const r = repo();
+    const r = repo(), [ada, bo] = players();
     const s = r.start(scope, { startedAt: "2026-11-29T19:00:00.000Z", gameTime: 0, startState: "{}" });
     r.markPresent(scope, s.id, ada, 1_000);
     r.markPresent(scope, s.id, bo, 2_000);
