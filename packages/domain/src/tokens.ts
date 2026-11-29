@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CampaignId, CharacterId, CreatureId, LevelId, TokenId, UserId } from "./ids.ts";
+import { CampaignId, CharacterId, CreatureId, LevelId, LocationId, TokenId, UserId } from "./ids.ts";
 import { Attribute, Boost, ModifierTarget, RollGrant, RollKind } from "./basics.ts";
 import { Equipment } from "./catalog.ts";
 import { Condition } from "./effects.ts";
@@ -14,6 +14,14 @@ import { Condition } from "./effects.ts";
 export const Point = z.object({ x: z.number(), y: z.number() });
 export type Point = z.infer<typeof Point>;
 
+/**
+ * Where a token is: the location, the level within it, and the cell on that level (col, row; its centre is col + 0.5,
+ * row + 0.5). One value, moved as one: crossing a level link changes the level (and maybe the location) and the cell
+ * together. The level must be one of the location's (checked where levels are known: the map's repository).
+ */
+export const MapPosition = z.object({ locationId: LocationId, levelId: LevelId, col: z.number(), row: z.number() });
+export type MapPosition = z.infer<typeof MapPosition>;
+
 /** Whose side a token is on. */
 export const Allegiance = z.enum(["party", "hostile", "neutral"]);
 export type Allegiance = z.infer<typeof Allegiance>;
@@ -23,16 +31,14 @@ export const Health = z.object({ current: z.number(), max: z.number(), temp: z.n
 export type Health = z.infer<typeof Health>;
 
 /** A creature placed in the world: where it starts and whose side it's on. */
-export const Token = z.object({ id: TokenId, levelId: LevelId, creatureId: CreatureId, col: z.number(), row: z.number(), allegiance: Allegiance.nullable() /* null: by kind */ });
+export const Token = z.object({ id: TokenId, creatureId: CreatureId, start: MapPosition, allegiance: Allegiance.nullable() /* null: by kind */ });
 export type Token = z.infer<typeof Token>;
 
 /** Where a world token is in one campaign, and how it's doing. */
 export const TokenState = z.object({
   campaignId: CampaignId,
   tokenId: TokenId,
-  levelId: LevelId, // it may have moved to another level
-  col: z.number(),
-  row: z.number(),
+  position: MapPosition, // where it is now (it may have left the level it started on)
   health: Health.nullable(), // null: not rolled yet (rolled from the creature's formula the first time it's needed)
   moved: z.number(), // feet moved this round
   equipment: Equipment.nullable(), // null: the creature's own
@@ -46,9 +52,7 @@ export const CharacterToken = z.object({
   id: TokenId,
   campaignId: CampaignId,
   characterId: CharacterId,
-  levelId: LevelId,
-  col: z.number(),
-  row: z.number(),
+  position: MapPosition,
   moved: z.number(),
   allegiance: Allegiance.nullable(),
   target: TokenId.nullable(),
@@ -87,5 +91,5 @@ export type Hidden = z.infer<typeof Hidden>;
 export const StandingOrder = z.object({ tokenId: TokenId, targetId: TokenId, mode: z.enum(["follow", "pursue", "evade"]) });
 export type StandingOrder = z.infer<typeof StandingOrder>;
 /** A walk out of a round, for every browser to animate: the route, how fast, when each point was reached. */
-export const Walk = z.object({ tokenId: TokenId, levelId: LevelId, route: z.array(Point), by: UserId.nullable(), at: z.number() /* ms */, fps: z.number(), times: z.array(z.number()).nullable() });
+export const Walk = z.object({ tokenId: TokenId, levelId: LevelId, route: z.array(Point), by: UserId.nullable(), at: z.number() /* ms */, fps: z.number(), times: z.array(z.number()).nullable() }); // within one level
 export type Walk = z.infer<typeof Walk>;
