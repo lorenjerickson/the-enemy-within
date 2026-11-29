@@ -116,12 +116,13 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 - `packages/engine`: the pure rules moved in (`resolveRound`, `hazards`, `aoe`, `effectCopy`, `exposure`, `auras` and the rest already checked as pure), depending only on the domain.
 - Break the remaining import cycles.
 - A draft Prisma schema from the domain model, reviewed but not yet used.
-- **Done (2026-11-29), awaiting its play session:**
+- **Done (2026-11-29):**
   - `packages/domain` (13 modules, zod only): ownership (World → Campaign → Story → Discovery, `docs/domain-ownership.md`), the catalogue, effects, maps with campaign state, characters and campaign membership, tokens (`MapPosition`), hazards and triggers (activate vocabulary), story, sessions and plans. Compile-time parity checks against the app's types (`apps/web/tests/domain/parity.ts`); the words are in `docs/domain-language.md`.
   - `packages/engine` (36 modules, 4,400 lines, imports only the domain): the rules, the round engine and the actor (`actor.ts`: `ActorState`, `Capabilities`, `ActorPlan`; `Fighter`, `Combatant`, `Mover` are deprecated aliases). Its tests moved with it (80). The app's `lib/x.ts` for each is a one-line re-export (32 of them), removed as callers move in Phase 2.
   - Import cycles 8 → 0, and the known-violations list deleted: any new cycle fails `pnpm deps` and CI. Rules enforced: no cycles, packages stay pure, the domain imports only zod, the engine only the domain.
   - `docs/schema-draft.prisma` (63 models, valid for Prisma 7+): world definitions with campaign state rows, and the invariants in the database (one campaign at a time per character, one character per player per campaign, one token per individual per campaign, single owners). Its open questions are at its end and in BACKLOG.md.
   - Left for Phase 2: 90 app files and 22 lib modules still import `lib/db` directly.
+  - **Play session (2026-11-29 10:26–10:38 UTC, `next dev`, 9 rounds):** `node scripts/timing-report.mjs --since 2026-11-29T10:26:17Z --compare <baseline>`. Against the baseline, everything was the same or faster: round resolution (engine p50 4.2 vs 7.5 ms, server 113 vs 135 ms, round trip 355 vs 417 ms), plan steps, readying, rolls, page renders, and the database unchanged. One shift to recheck at the end of Phase 2: polling (fxSince, walksSince, pingsSince) server p50 1.7 → 2.4 ms while their p95 fell (fxSince 21 → 9.8 ms) and their queries were unchanged; not attributable to the moves (pure re-exports, polling paths untouched), more likely a fresh dev server or machine load.
 
 ### Phase 2: Application services
 
