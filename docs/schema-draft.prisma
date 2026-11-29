@@ -35,6 +35,10 @@ model User {
   mustChangePassword Boolean   @default(false)
   sessions           Session[]
   characters         Character[]
+  sessionMemberships SessionMember[]
+  presence           Presence[]
+  gmViews            GmView[]
+  rollRequests       RollRequest[]
 }
 
 model Session {
@@ -63,6 +67,7 @@ model World {
   libraryScripts  LibraryScript[]
   locations       Location[]
   hazards         Hazard[]
+  creatures       Creature[]
 }
 
 /// A campaign: one group's play in a world (its characters, game time, sessions, map overlays and live play).
@@ -86,6 +91,19 @@ model Campaign {
   secretStates    SecretState[]
   hazardStates    HazardState[]
   triggerStates   TriggerState[]
+  creatureStates  CreatureState[]
+  tokens          Token[]
+  journal         JournalEntry[]
+  vars            GameVar[]
+  scriptTriggers  ScriptTrigger[]
+  timers          Timer[]
+  sessions        GameSession[]
+  gmViews         GmView[]
+  sightings       Sighting[]
+  encounters      Encounter[]
+  rollRequests    RollRequest[]
+  improvisations  Improvisation[]
+  exposures       Exposure[]
 
   @@unique([id, worldId]) // lets a character's campaign be checked against its world (Character below)
   @@index([worldId])
@@ -98,6 +116,8 @@ model Story {
   campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   title       String
   description String   @default("")
+  discoveries Discovery[]
+  objectives  Objective[]
 
   @@index([campaignId])
 }
@@ -154,6 +174,7 @@ model CreatureKind {
 
   actions    Action[]
   characters Character[] // made from it
+  creatures  Creature[]
 
   @@index([worldId])
 }
@@ -293,6 +314,12 @@ model Character {
   professions CharacterProfession[]
   contents    ContainerItem[]
   memberships CampaignMembership[]
+  condition   Json @default("{}") // now: health, temporary health, strain (theirs, carried between campaigns)
+  tokens      Token[]
+  objectives  ObjectiveCharacter[]
+  journal     JournalEntry[]
+  sightings   Sighting[]
+  rollRequests RollRequest[]
 
   @@unique([playerId, campaignId])
   @@index([worldId])
@@ -387,6 +414,12 @@ model Level {
   ambientSounds   AmbientSound[]
   sounds          PositionalSound[]
   states          LevelState[]
+  creatures       Creature[]
+  tokens          Token[]
+  gmViews         GmView[]
+  sightings       Sighting[]
+  encounters      Encounter[]
+  exposures       Exposure[]
 
   @@index([locationId])
 }
@@ -631,7 +664,8 @@ model SecretState {
   secretId    Int
   secret      Secret   @relation(fields: [secretId], references: [id], onDelete: Cascade)
   revealed    Boolean  @default(false)
-  discoveryId Int? // the discovery of this campaign's story it reveals (a relation once Discovery exists, E3)
+  discoveryId Int? // the discovery of this campaign's story it reveals
+  discovery   Discovery? @relation(fields: [discoveryId], references: [id], onDelete: SetNull)
 
   @@id([campaignId, secretId])
 }
@@ -664,3 +698,391 @@ model TriggerState {
 
   @@id([campaignId, triggerId])
 }
+
+// ───────────────────────────── Creatures and tokens ─────────────────────────────
+// docs/domain-language.md: a creature kind is the catalogue's stat block; a creature is one individual placed in the
+// world; a token is where an individual (a character or a creature) is now, in one campaign. An actor is never
+// stored: it's put together from these for a round or an action.
+
+/// A creature the GM placed in the world (the goblin by the gate): its kind and where it starts.
+model Creature {
+  id         Int             @id @default(autoincrement())
+  worldId    Int
+  world      World           @relation(fields: [worldId], references: [id])
+  kindId     Int
+  kind       CreatureKind    @relation(fields: [kindId], references: [id])
+  levelId    Int // where it starts (MapPosition: the level gives the location)
+  level      Level           @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  col        Int
+  row        Int
+  name       String? // null: its kind's
+  allegiance String? // null: its kind's
+  states     CreatureState[]
+  tokens     Token[]
+
+  @@index([worldId])
+  @@index([levelId])
+}
+
+/// How a creature is doing in a campaign (a missing row: as its kind and placement say, health not rolled yet).
+model CreatureState {
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatureId Int
+  creature   Creature @relation(fields: [creatureId], references: [id], onDelete: Cascade)
+  health     Json? // Health; null: not rolled yet
+  equipment  Json? // null: its kind's
+  allegiance String?
+  strain     Json     @default("{}") // strain by attribute
+
+  @@id([campaignId, creatureId])
+}
+
+/// Where an individual is now in a campaign (MapPosition: level, column, row), and what play has put on them.
+/// Invariants:
+/// - exactly one individual: CHECK num_nonnulls(character_id, creature_id) = 1;
+/// - one token per individual per campaign: unique (campaignId, characterId) and (campaignId, creatureId). Today a
+///   character can have a token on several maps; the import keeps the one on their current level (see the open
+///   question on presence at the end).
+model Token {
+  id            Int        @id @default(autoincrement())
+  campaignId    Int
+  campaign      Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  characterId   Int?
+  character     Character? @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  creatureId    Int?
+  creature      Creature?  @relation(fields: [creatureId], references: [id], onDelete: Cascade)
+  levelId       Int
+  level         Level      @relation(fields: [levelId], references: [id])
+  col           Int
+  row           Int
+  targets       Int[] // tokens it's aiming at
+  hidden        Json? // Hidden: how well it's hiding, from whom it's been spotted
+  standingOrder Json? // StandingOrder: following someone
+  assist        Json? // help it's giving this round
+  auraPasses    Json       @default("[]") // aura saves passed (not asked again)
+
+  statuses     TokenStatus[]
+  afflictions  TokenAffliction[]
+  plan         RoundPlan?
+  improvisations Improvisation[]
+
+  @@unique([campaignId, characterId])
+  @@unique([campaignId, creatureId])
+  @@index([campaignId, levelId])
+}
+
+/// A status an action left on a token (dodging, readied…), until it runs out.
+model TokenStatus {
+  id      Int   @id @default(autoincrement())
+  tokenId Int
+  token   Token @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  status  Json // Status
+
+  @@index([tokenId])
+}
+
+/// An effect on a token (Poisoned for 3 rounds), with its own copy of the effect's rules.
+model TokenAffliction {
+  id      Int   @id @default(autoincrement())
+  tokenId Int
+  token   Token @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  effect  Json // the Effect as it landed (its own copy: backlog W)
+  rounds  Int? // left; null: until removed
+  areaId  Int? // while inside this hazard
+  source  String @default("")
+
+  @@index([tokenId])
+}
+
+// ───────────────────────────── Story ─────────────────────────────
+// A campaign's stories (Q4): discoveries, objectives, and the journals they're written into.
+
+model Discovery {
+  id          Int           @id @default(autoincrement())
+  storyId     Int
+  story       Story         @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  title       String
+  text        String        @default("")
+  kind        String // DiscoveryKind
+  foundWith   Json? // FoundWith
+  objectiveId Int? // the objective it advances
+  objective   Objective?    @relation("advances", fields: [objectiveId], references: [id])
+  found       Boolean       @default(false)
+  reveal      String        @default("")
+  revealSkill String?
+  revealDc    Int?
+  onFound     String        @default("") // game script
+
+  rewardFor    Objective[]      @relation("reward")
+  linksFrom    DiscoveryLink[]  @relation("from")
+  linksTo      DiscoveryLink[]  @relation("to")
+  secretStates SecretState[]
+  journal      JournalEntry[]
+
+  @@index([storyId])
+}
+
+model DiscoveryLink {
+  fromId   Int
+  from     Discovery @relation("from", fields: [fromId], references: [id], onDelete: Cascade)
+  toId     Int
+  to       Discovery @relation("to", fields: [toId], references: [id], onDelete: Cascade)
+  relation String // "contradicts" | "reinforces"
+
+  @@id([fromId, toId])
+}
+
+model Objective {
+  id                Int        @id @default(autoincrement())
+  storyId           Int
+  story             Story      @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  title             String
+  description       String     @default("")
+  success           String     @default("")
+  successWithinDays Int?
+  successCheck      String     @default("") // game script
+  failure           String     @default("")
+  failureCheck      String     @default("")
+  reward            String     @default("")
+  rewardDiscoveryId Int?
+  rewardDiscovery   Discovery? @relation("reward", fields: [rewardDiscoveryId], references: [id])
+  rewardScript      String     @default("")
+  penaltyScript     String     @default("")
+  revealed          Boolean    @default(false)
+  status            String     @default("open") // ObjectiveStatus
+
+  advancedBy Discovery[]          @relation("advances")
+  forWhom    ObjectiveCharacter[] // none: the whole party
+  journal    JournalEntry[]
+
+  @@index([storyId])
+}
+
+model ObjectiveCharacter {
+  objectiveId Int
+  objective   Objective @relation(fields: [objectiveId], references: [id], onDelete: Cascade)
+  characterId Int
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@id([objectiveId, characterId])
+}
+
+/// A character's journal entry in a campaign (about a discovery, an objective, or their own notes).
+model JournalEntry {
+  id          Int        @id @default(autoincrement())
+  campaignId  Int
+  campaign    Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  characterId Int
+  character   Character  @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  discoveryId Int?
+  discovery   Discovery? @relation(fields: [discoveryId], references: [id], onDelete: SetNull)
+  objectiveId Int?
+  objective   Objective? @relation(fields: [objectiveId], references: [id], onDelete: SetNull)
+  title       String
+  text        String     @default("")
+  notes       String     @default("")
+  created     Int // game minutes
+
+  @@index([campaignId, characterId])
+}
+
+/// The campaign's flags and numbers, for its scripts.
+model GameVar {
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name       String
+  value      Json // VarValue
+
+  @@id([campaignId, name])
+}
+
+/// An ON trigger a script left waiting.
+model ScriptTrigger {
+  id              Int      @id @default(autoincrement())
+  campaignId      Int
+  campaign        Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  prelude         String[]
+  condition       String
+  action          String
+  watches         Json     @default("{}")
+  levelId         Int? // the level it was made on
+  created         Int // game minutes
+  heldAtLastCheck Boolean  @default(false)
+  fired           Int?
+  error           String?
+
+  @@index([campaignId])
+}
+
+model Timer {
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name       String
+  started    Int // game minutes
+  duration   Int?
+
+  @@id([campaignId, name])
+}
+
+// ───────────────────────────── Game nights ─────────────────────────────
+
+model GameSession {
+  id         Int             @id @default(autoincrement())
+  campaignId Int
+  campaign   Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  number     Int
+  startedAt  DateTime
+  gameTime   Int
+  beganAt    DateTime? // null: still in its lobby
+  endedAt    DateTime?
+  startState Json?
+  summary    String?
+
+  events   SessionEvent[]
+  members  SessionMember[]
+  presence Presence[]
+
+  @@unique([campaignId, number])
+}
+
+/// The session log (event-sourced play from Phase 4 writes its own events beside it).
+model SessionEvent {
+  id        Int         @id @default(autoincrement())
+  sessionId Int
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  gameTime  Int
+  text      String
+  at        DateTime    @default(now())
+
+  @@index([sessionId])
+}
+
+model SessionMember {
+  sessionId Int
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User        @relation(fields: [userId], references: [id])
+  status    String // "gm" | "removed"…
+
+  @@id([sessionId, userId])
+}
+
+model Presence {
+  sessionId Int
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User        @relation(fields: [userId], references: [id])
+  lastSeen  DateTime
+
+  @@id([sessionId, userId])
+}
+
+/// The level a GM has loaded in a campaign.
+model GmView {
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  levelId    Int
+  level      Level    @relation(fields: [levelId], references: [id])
+
+  @@id([campaignId, userId])
+}
+
+/// What a character has seen of a level in a campaign (fog of war).
+model Sighting {
+  campaignId  Int
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  characterId Int
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  levelId     Int
+  level       Level     @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  cells       Json // the cells seen
+
+  @@id([campaignId, characterId, levelId])
+}
+
+// ───────────────────────────── Live play ─────────────────────────────
+// Event-sourced from Phase 4: these become projections of the play events, and the short-lived things today's tables
+// hold for the screen (token_walks, map_fx, pings, link_prompts, plan_clock) become WebSocket messages, with no table.
+
+/// A round in progress on a level.
+model Encounter {
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  levelId    Int
+  level      Level    @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  round      Int      @default(1)
+  turn       Int      @default(0)
+  order      Json // [{ tokenId, initiative }]
+  waiting    Int[] // tokens still to plan
+  replay     Json? // the last round, to play back
+
+  @@id([campaignId, levelId])
+}
+
+/// A token's plan for this round.
+model RoundPlan {
+  tokenId Int     @id
+  token   Token   @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  steps   Json // PlanStep[]
+  ready   Boolean @default(false)
+  rolled  Int     @default(0)
+}
+
+/// A roll asked of a player (the queue).
+model RollRequest {
+  id          Int       @id @default(autoincrement())
+  campaignId  Int
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  playerId    Int
+  player      User      @relation(fields: [playerId], references: [id])
+  characterId Int
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  spec        Json // RollSpec
+  purpose     Json // RollPurpose: what the result is for
+  result      Json? // RollResult; null: not rolled yet
+  closed      Boolean   @default(false)
+
+  @@index([campaignId, playerId])
+}
+
+model Improvisation {
+  id         Int      @id @default(autoincrement())
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  tokenId    Int
+  token      Token    @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  intent     String
+  status     String // "asked" | "agreed" | "missed" | "done" | "dropped"
+  agreed     Json?
+  rolled     Json?
+  placed     Json?
+
+  @@index([campaignId])
+}
+
+/// Lingering harm still landing on whom, per level.
+model Exposure {
+  campaignId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  levelId    Int
+  level      Level    @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  exposures  Json
+
+  @@id([campaignId, levelId])
+}
+
+// ───────────────────────────── Open questions ─────────────────────────────
+// Settled before Phase 5 turns this into the real schema:
+// 1. Presence (BACKLOG, after productization): one token per individual per campaign is enforced above. Whether a
+//    character leaving a level mid-encounter drops out of it, and whether creatures can be staged off-map (a token
+//    with no level), are still open; staging would make Token.levelId nullable.
+// 2. Rarity and quality (BACKLOG, first after productization): Item.rarity splits into rarity (common, uncommon,
+//    rare, legendary, unique) and quality (ramshackle, crude, basic, fine, exquisite). Where today's "epic" maps is
+//    open; the split is a column added and a value mapped, nothing here depends on it.
+// 3. Effects on characters: afflictions and statuses sit on tokens, so they stay in the campaign. Whether lasting
+//    ones (a curse) follow a character to their next campaign is open (Character.condition would carry them).
+// 4. Lists of ids (activatedOn, seenBy, firedFor, targets, waiting) aren't checked by the database; join tables if
+//    stale ids ever matter.
