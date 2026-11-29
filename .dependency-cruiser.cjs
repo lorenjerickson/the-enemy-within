@@ -35,6 +35,13 @@ module.exports = {
       to: { pathNot: ["^packages/engine/", "^packages/domain/", "/zod/"], dependencyTypesNot: ["core"] },
     },
     {
+      name: "services-import-only-domain-and-engine",
+      severity: "error",
+      comment: "Application services orchestrate the domain and the engine through repository interfaces: no app, database, framework or library.",
+      from: { path: "^packages/services/src/" },
+      to: { pathNot: ["^packages/services/", "^packages/domain/", "^packages/engine/", "/zod/"], dependencyTypesNot: ["core"] },
+    },
+    {
       name: "no-orphans-in-packages",
       severity: "warn",
       comment: "A module in a shared package nothing imports (and that isn't an entry point) is probably dead.",
