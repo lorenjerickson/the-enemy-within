@@ -1,4 +1,5 @@
 import type { AreaHit, AttackFx, Fx } from "./fx.ts";
+import type { Actor, ActorPlan } from "./actor.ts";
 import { FOG_SIGHT_FT, NO_SAVE_DC, areasOverlap, caughtBy, caughtFire, describeArea, fireLandsAt, inArea, isFire, placeArea, strayFire, waterChanges, waterReaches, type Retrait, type AreaAt, type AreaFires, type LastingArea } from "./aoe.ts";
 import { rollDice, usingDice } from "./dice.ts";
 import { critImmune, describeStatus, type Status } from "./status.ts";
@@ -6,7 +7,7 @@ import { critImmune, describeStatus, type Status } from "./status.ts";
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
 import { blindRangeOf, savePct, whileWithin } from "./conditions.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
-import { afterResist, combineResist, describeCondition, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type Affliction, type Condition, type Modifier, type Extra, type Trigger, type Senses, BLIND_RANGE, seesThem, sensesFrom, type Resist, type Restrictions } from "./conditions.ts";
+import { afterResist, combineResist, describeCondition, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type Affliction, type Condition, type Trigger, type Senses, seesThem, sensesFrom } from "./conditions.ts";
 import type { Attribute } from "./attributes.ts";
 import type { RollMode } from "./actions.ts";
 import { FEET_PER_SQUARE, clearPath, crosses, reachableSquares, routeTo, shortestPath, squareKey } from "./movement.ts";
@@ -20,8 +21,8 @@ const rangeOf = (step: Extract<PlanStep, { kind: "action" }>, m?: Mover) =>
 import type { Segment } from "./visibility.ts";
 import type { EquipSlot } from "./itemTypes.ts";
 import type { Intent, StoryEvent } from "./roundStory.ts";
-import { fits, relation, type Allegiance } from "./sides.ts";
-import { auraAffliction, auraWants, syncAuras, type AuraModifier } from "./auras.ts";
+import { fits, relation } from "./sides.ts";
+import { auraAffliction, auraWants, syncAuras } from "./auras.ts";
 import { canSpring, entersTrap, inTrap, type Trap } from "./traps.ts";
 import type { MapTrigger } from "./triggers.ts";
 import { linkEntered, type LevelLink } from "./levelLinks.ts";
@@ -63,16 +64,8 @@ export class ContestedMove extends Error {
   }
 }
 
-export interface Mover {
-  tokenId: number;
-  name: string;
-  initiative: number; // tie breaker only; not rolled yet = lowest
-  start: Pos;
-  plan: PlanStep[];
-  fps: number; // walking speed, feet per second
-  attackRange?: number; // squares a plain Attack reaches (their main-hand weapon's range); 1 = within reach
-  equipment?: Partial<Record<EquipSlot, number | null>>; // what they wear (refits change it mid-round)
-}
+/** @deprecated Phase 2: ActorPlan (actor.ts). */
+export type Mover = ActorPlan;
 
 /** Where a plan puts a mover at time t (seconds into the round), ignoring everyone else. */
 function planner(m: Mover, walls: Segment[], gridless: boolean): (t: number) => Pos {
@@ -127,26 +120,8 @@ export interface Replay {
 }
 
 /** What resolving needs to settle an attack (see lib/combat.ts for the rules). */
-export interface Combatant {
-  hp: number;
-  attack: (use?: GearAction, against?: Combatant, more?: RollMode[]) => { total: number; text: string; natural?: number; crit?: boolean; fumble?: boolean }; // crit: a critical hit; fumble: a natural 1
-  statuses?: Status[]; // what actions left on them; a status added this round counts straight away
-  defense: () => { total: number; text: string };
-  damage: (use?: GearAction, crit?: boolean) => { total: number; text: string }; // crit: the damage dice twice
-  save?: (attr: Attribute, more?: RollMode[]) => { total: number; text: string }; // more: advantage / disadvantage from the moment (Assist)
-  saveMod?: (attr: Attribute) => number; // that attribute's modifier alone (one throw re-used for a save of another kind)
-  wear?: (equipment: Partial<Record<EquipSlot, number | null>>) => void; // after a refit
-  maxHp?: number; // for how bad a wound sounds in the players' story
-  allegiance?: Allegiance; // whose side they're on (actions aimed at friendlies or enemies)
-  resist?: Record<string, Resist[]>; // how they take each kind of damage, by type (conditions put on mid-round add to it)
-  extras?: { dealing: Extra[]; taking: Extra[] }; // extra damage on their hits, and on hits against them
-  limits?: Restrictions; // what conditions stop them doing (a condition put on mid-round counts from then on)
-  auras?: AuraModifier[]; // auras they give off of their own (or from what they wear); those from conditions on them come with the conditions
-  triggers?: { mod: Trigger; name: string }[]; // triggers of their own (or from what they wear), with the effect's name; those from conditions come with them
-  senses?: Senses; // their own senses (and their gear's); conditions on them add to these as the round goes
-  senseMods?: Modifier[]; // the modifiers behind `senses` (so caps and ranges combine with conditions' as the round goes)
-  attrMod?: (a: Attribute) => number; // an attribute's modifier now (for amounts like "your Fortitude modifier")
-}
+/** @deprecated Phase 2: Actor (actor.ts). */
+export type Combatant = Actor;
 
 /**
  * Resolves a round second by second. Movement: evaluation (each mover's proposed spot at the end of the second),

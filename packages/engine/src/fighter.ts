@@ -2,43 +2,19 @@
 // The database side (who is on the map, with what) is lib/combat.ts.
 import { formatModifier, modifier, type Attribute } from "./attributes.ts";
 import type { Creature, Equipment, Item } from "./catalog.ts"; // types only
-import type { Allegiance } from "./sides.ts";
+
 import { boostsOn, combineModes, critRange, d20Tweaks, settled, type Status } from "./status.ts";
 import type { RollMode } from "./actions.ts";
 import type { ModifierTarget } from "./modifiers.ts";
-import type { GearAction } from "./roundPlan.ts";
+
 import { rollDice } from "./dice.ts";
-import type { Modifier, Senses, Trigger, Extra, Resist, Restrictions } from "./conditions.ts";
-import type { AuraModifier } from "./auras.ts";
 
 /** An attack roll: its total, how it was rolled, and the natural d20 (crit: a critical hit; fumble: a natural 1, a miss). */
-export type AttackRoll = { total: number; text: string; natural?: number; crit?: boolean; fumble?: boolean };
-
-/**
- * Default combat rules (a placeholder until Loren specifies the system's own; change freely):
- * to hit = d20 + might modifier + main-hand weapon's attack dice, against defense = 10 + agility modifier + armour's
- * defense dice; damage = weapon damage dice (unarmed 1d4) + might modifier, at least 1. Melee reach is 1 square.
- */
-export interface Fighter {
-  hp: number;
-  statuses: Status[]; // what actions left on them (statuses added during a round count straight away)
-  attack: (use?: GearAction, against?: { statuses?: Status[] }, more?: RollMode[]) => AttackRoll; // more: advantage / disadvantage from elsewhere (not being seen)
-  defense: () => { total: number; text: string };
-  damage: (use?: GearAction, crit?: boolean) => { total: number; text: string }; // crit: the damage dice twice
-  save: (attr: Attribute) => { total: number; text: string }; // d20 + that attribute's modifier
-  saveMod?: (attr: Attribute) => number; // that attribute's modifier alone (to re-use one throw for a save of another kind)
-  wear: (equipment: Equipment) => void; // a refit mid-round: attacks, damage and defense use the new gear from then on
-  maxHp?: number; // full health (for how bad a wound sounds)
-  allegiance?: Allegiance; // whose side they're on (for actions aimed at friendlies or enemies)
-  resist?: Record<string, Resist[]>; // how they take each kind of damage (resistant / vulnerable / immune), by type
-  extras?: { dealing: Extra[]; taking: Extra[] }; // extra damage on their hits, and on hits against them
-  limits?: Restrictions; // what conditions stop them doing (and saves they fail)
-  auras?: AuraModifier[]; // auras they give off of their own (or from what they wear)
-  triggers?: { mod: Trigger; name: string }[]; // triggers of their own (or from what they wear)
-  senses?: Senses; // their own senses (and their gear's)
-  senseMods?: Modifier[]; // the modifiers behind them
-  attrMod?: (a: Attribute) => number; // an attribute's modifier now (with boosts and settings)
-}
+// The actor's types (actor.ts); Fighter is the name this module has used for a built actor (an alias, gone in Phase 2).
+export type { AttackRoll } from "./actor.ts";
+import type { FullActor } from "./actor.ts";
+/** @deprecated Phase 2: FullActor (actor.ts). */
+export type Fighter = FullActor;
 
 const roll = (f: string | null | undefined) => (f && f.trim() ? rollDice(f.replace(/^\+/, "")) : 0);
 /**
