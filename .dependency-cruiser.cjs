@@ -1,7 +1,6 @@
 /**
  * Coupling rules, checked in CI (productization, Phase 0): `pnpm deps`.
- * - No import cycles. The two that exist today are known violations (.dependency-cruiser-known-violations.json),
- *   tolerated until Phase 1 breaks them; a new cycle fails.
+ * - No import cycles (Phase 1 broke the last ones; there's no known-violations list, so any cycle fails).
  * - Shared packages (packages/*, e.g. the domain model and the engine from Phase 1) import nothing from the apps, the
  *   database, Next.js or React: they stay pure.
  */
