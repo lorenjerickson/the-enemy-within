@@ -1,7 +1,7 @@
 import type { User, UserId } from "@tew/domain";
 
-/** A user as created: the repository gives them an id; a player starts with a temporary password to change. */
-export type NewUser = Pick<User, "name" | "username" | "contact" | "role">;
+/** A user as created: the repository gives them an id; anyone but a GM starts with a temporary password to change. */
+export type NewUser = Pick<User, "name" | "username" | "contact" | "gm" | "admin">;
 
 /**
  * Users and their logins, as stored. Users belong to the platform, not a world or campaign, so these calls take no
@@ -9,21 +9,21 @@ export type NewUser = Pick<User, "name" | "username" | "contact" | "role">;
  * Contract: contracts/users.ts.
  */
 export interface UserRepository {
-  /** A new user; players must change their password when they first sign in, the GM needn't. */
+  /** A new user; non-GMs must change their password when they first sign in. */
   create(user: NewUser, password: string): User;
   /** The user with this username and password, if both match. */
   byCredentials(username: string, password: string): User | undefined;
   /** A new password; they needn't change it again. */
   setPassword(id: UserId, password: string): void;
-  gm(): User | undefined;
-  /** A player (never the GM) by id. */
-  player(id: UserId): User | undefined;
-  /** The players, by name. */
-  players(): User[];
-  /** A player's name and contact; they sign in with their name, so their username follows it. */
-  updatePlayer(id: UserId, changes: { name: string; contact: string }): void;
-  /** Removes a player (never the GM) and ends their logins; characters they played lose their player. */
-  deletePlayer(id: UserId): void;
+  /** The admin: the first GM. */
+  admin(): User | undefined;
+  user(id: UserId): User | undefined;
+  /** Everyone, by name. */
+  users(): User[];
+  /** A user's name and contact (never the admin's here); they sign in with their name, so their username follows it. */
+  updateUser(id: UserId, changes: { name: string; contact: string }): void;
+  /** Removes a user (never the admin) and ends their logins; characters they played lose their player. */
+  deleteUser(id: UserId): void;
 
   /** Signs a user in: a new login token for their cookie. */
   startLogin(id: UserId): string;

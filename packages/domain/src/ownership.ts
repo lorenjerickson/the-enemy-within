@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CampaignId, StoryId, WorldId } from "./ids.ts";
+import { CampaignId, StoryId, UserId, WorldId } from "./ids.ts";
 
 /**
  * Who owns what (docs/domain-ownership.md): World → Campaign → Story → Discovery. One engine, many worlds, many
@@ -9,6 +9,7 @@ import { CampaignId, StoryId, WorldId } from "./ids.ts";
 /** A world: what's built for a setting (its catalogue, maps, media and scripts), the same for every campaign in it. */
 export const World = z.object({
   id: WorldId,
+  ownerId: UserId, // the GM who created it: only they author it (and see it as GM)
   name: z.string().min(1),
   description: z.string(),
 });
@@ -18,6 +19,7 @@ export type World = z.infer<typeof World>;
 export const Campaign = z.object({
   id: CampaignId,
   worldId: WorldId,
+  ownerId: UserId, // the GM running it (its world's owner: GMs run campaigns only in their own worlds)
   name: z.string().min(1),
   description: z.string(),
   gameTime: z.number().nonnegative(), // game minutes since the campaign began

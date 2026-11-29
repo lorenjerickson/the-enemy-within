@@ -155,6 +155,14 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 - The switch sits behind a flag, with SQLite kept for rollback until a play session confirms it.
 - Export and import carry worlds and campaigns.
 
+### Phase 5b: Multiple GMs
+
+Brought forward from Phase 7 (Loren, 2026-11-29) for a **bake-off**: two GMs each build their own world and campaign from scratch, and compare how they play. It happens once the backlog paused for productization is resolved, so this comes straight after PostgreSQL, where every table already knows its world and campaign (nothing is built twice in SQLite).
+- Users carry `gm` and `admin` flags (the domain has them from Phase 2): anyone can be a player; the first GM, created at first start, is the admin; any GM grants the GM role, only the admin revokes it (a revoked GM's worlds stay theirs, out of reach).
+- A GM authors only the worlds they created and runs campaigns only in them; as GM they see only their own work. Anyone plays where their character is. The rules are `@tew/services/access` (pure, tested from Phase 2); services check them on every call.
+- One login for every role; the current world and campaign are chosen per login, and `currentScope()` reads them.
+- Screens: granting and revoking the GM role; a GM's worlds and campaigns (create, switch); a player's campaigns (switch, if in more than one).
+
 ### Phase 6: Media
 
 - Object storage for images, audio and video, plus an asset library in the API. Existing media is migrated, with every reference checked.
@@ -162,7 +170,7 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 ### Phase 7: Platform
 
 - Auth0.
-- Several worlds and several campaigns per world in the UI: world building as its own function next to campaigns.
+- (Several worlds and campaigns in the UI, and multiple GMs: moved to Phase 5b.)
 - Deploying as separate services (Docker), with a migration script that orchestrates the switch.
 
 ### Checked at the end of every phase

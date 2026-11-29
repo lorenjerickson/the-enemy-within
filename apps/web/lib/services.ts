@@ -10,5 +10,5 @@ export const services = {
   calendar: calendarService(sqliteCalendar),
 };
 
-/** The world and campaign a request is in: today's only one, until campaigns can be chosen (Phase 7). */
+/** The world and campaign a request is in: today's only one, until worlds and campaigns can be chosen (Phase 5b). */
 export const currentScope = (): CampaignScope => SINGLE;

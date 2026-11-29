@@ -31,10 +31,13 @@ model User {
   contact            String?
   passwordHash       String? // null once they sign in through Auth0
   authSubject        String?   @unique // Auth0's id for them (Phase 7)
-  role               String // "gm" | "player" (per world and campaign from Phase 7)
+  gm                 Boolean   @default(false) // may author worlds and run campaigns (their own)
+  admin              Boolean   @default(false) // the first GM: may revoke the GM role
   mustChangePassword Boolean   @default(false)
   logins             Login[]
   characters         Character[]
+  worlds             World[]
+  campaigns          Campaign[]
   sessionMemberships SessionMember[]
   presence           Presence[]
   gmViews            GmView[]
@@ -53,6 +56,8 @@ model Login {
 /// A world: what's built for a setting (catalogue, maps, media, scripts), the same for every campaign in it.
 model World {
   id          Int    @id @default(autoincrement())
+  ownerId     Int // the GM who created it: only they author it
+  owner       User   @relation(fields: [ownerId], references: [id])
   name        String
   description String @default("")
 
@@ -76,6 +81,8 @@ model Campaign {
   id          Int    @id @default(autoincrement())
   worldId     Int
   world       World  @relation(fields: [worldId], references: [id])
+  ownerId     Int // the GM running it (its world's owner)
+  owner       User   @relation(fields: [ownerId], references: [id])
   name        String
   description String @default("")
   gameTime    Int    @default(0) // game minutes since it began
