@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pointAlong, routeTimes, standingRoute, truncateRoute, walkLength } from "@/lib/standing";
-import type { Segment } from "@/lib/visibility";
+import { pointAlong, routeTimes, standingRoute, truncateRoute, walkLength } from "../src/standing.ts";
+import type { Segment } from "../src/visibility.ts";
 
 const wall = (x1: number, y1: number, x2: number, y2: number): Segment => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
 const end = (r: { x: number; y: number }[]) => r[r.length - 1];

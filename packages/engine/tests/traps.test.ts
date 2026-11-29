@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canSpring, describeTrapArea, distanceToTrap, entersTrap, inTrap, sprungByStep, sprungWhereStanding, type Trap, type TrapArea } from "@/lib/traps";
+import { canSpring, describeTrapArea, distanceToTrap, entersTrap, inTrap, sprungByStep, sprungWhereStanding, type Trap, type TrapArea } from "../src/traps.ts";
 
 const pit: TrapArea = { shape: "rect", x: 3, y: 0, w: 1, h: 1 }; // one square, col 3 row 0
 const plate: TrapArea = { shape: "circle", x: 5.5, y: 5.5, r: 0.4 }; // a small plate in the middle of a square

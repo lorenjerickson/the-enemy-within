@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arrivalSpot, inLink, linkEntered, type LevelLink } from "@/lib/levelLinks";
+import { arrivalSpot, inLink, linkEntered, type LevelLink } from "../src/levelLinks.ts";
 
 const link = (l: Partial<LevelLink> = {}): LevelLink => ({ id: 1, kind: "staircase", x1: 3, y1: 2, x2: 4, y2: 2, target_level_id: 9, ...l });
 

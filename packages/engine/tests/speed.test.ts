@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asSpeed, convertSpeed, feetPerSecond, formatSpeed, speedChangeFtPerRound } from "@/lib/speed";
+import { asSpeed, convertSpeed, feetPerSecond, formatSpeed, speedChangeFtPerRound } from "../src/speed.ts";
 
 test("old plain numbers are feet per round: 30 is 5 ft/s, 60 is 10 ft/s", () => {
   assert.equal(feetPerSecond(asSpeed(30)), 5);

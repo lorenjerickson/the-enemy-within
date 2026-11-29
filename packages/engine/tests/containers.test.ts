@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fillStacks, numberedNames } from "@/lib/containers";
+import { fillStacks, numberedNames } from "../src/containers.ts";
 
 test("items top up stacks with room first, then take free slots; what doesn't fit is left", () => {
   const stacks = [{ id: 1, item_id: 5, qty: 3 }, { id: 2, item_id: 9, qty: 1 }];

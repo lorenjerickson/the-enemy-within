@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cannotAdd, stepSeconds, timeline, unavailable, type PlanStep } from "@/lib/roundPlan";
+import { cannotAdd, stepSeconds, timeline, unavailable, type PlanStep } from "../src/roundPlan.ts";
 
 const walk = (feet: number): PlanStep => ({ kind: "move", to: { col: feet / 5, row: 0 }, feet });
 const dash = (feet: number, run = 10): PlanStep => ({ kind: "move", to: { col: feet / 5, row: 0 }, feet, run });

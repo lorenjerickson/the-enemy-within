@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ROUND_SECONDS, afterRefits, cannotAdd, planEnd, stepKind, stepSeconds, timeline, unavailable, type GearAction, type PlanStep } from "@/lib/roundPlan";
-import type { PlayerActionId } from "@/lib/playerActions";
+import { ROUND_SECONDS, afterRefits, cannotAdd, planEnd, stepKind, stepSeconds, timeline, unavailable, type GearAction, type PlanStep } from "../src/roundPlan.ts";
+import type { PlayerActionId } from "../src/playerActions.ts";
 
 type ActionStep = Extract<PlanStep, { kind: "action" }>;
 const move = (col: number, row: number, feet: number): PlanStep => ({ kind: "move", to: { col, row }, feet });

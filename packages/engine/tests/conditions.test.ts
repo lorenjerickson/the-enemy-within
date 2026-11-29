@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   afterResist, blindRangeOf, combineResist, describeCondition, describeLifecycle, describeModifier, extrasOf, lingers, reapplied,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Condition, type Modifier,
-} from "@/lib/conditions";
+} from "../src/conditions.ts";
 
 export const cond = (id: number, modifiers: Modifier[], extra: Partial<Condition> = {}): Condition => ({
   id, name: `Cond ${id}`, description: "", rounds: 3, save_attr: "", save_dc: 12,

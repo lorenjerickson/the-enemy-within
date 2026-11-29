@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diceRange, rollDice, sumDice, usingDice, withSeed } from "@/lib/dice";
+import { diceRange, rollDice, sumDice, usingDice, withSeed } from "../src/dice.ts";
 
 test("diceRange: dice, modifiers, negatives and plain numbers", () => {
   assert.deepEqual(diceRange("2d6"), { min: 2, max: 12 });

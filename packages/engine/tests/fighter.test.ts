@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fighterOf } from "@/lib/fighter";
+import { fighterOf } from "../src/fighter.ts";
 
 test("a fighter's defense and damage come from its attributes and the gear it's given, without the database", () => {
   const items = new Map([[1, { id: 1, name: "Plate", defense: "6" }], [2, { id: 2, name: "Club", damage: "4", attack: "" }]]) as never as Map<number, never>;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blindSpots, watched } from "@/lib/hiding";
+import { blindSpots, watched } from "../src/hiding.ts";
 
 // A watcher who sees everything left of x = 3 (a wall in the way beyond it, say).
 const w = { id: 9, sees: (p: { x: number; y: number }) => p.x < 3 };

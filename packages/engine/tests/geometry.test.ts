@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearPath, crosses, pointToSegment, reachableSquares, routeTo, shortestPath, squareKey, squareRoute } from "@/lib/movement";
-import { blockingSegments, insidePolygon, movementBlockers, visibilityPolygon, type Segment } from "@/lib/visibility";
-import { areaFires, areaPolygon, caughtBy, describeArea, inArea, placeArea } from "@/lib/aoe";
+import { clearPath, crosses, pointToSegment, reachableSquares, routeTo, shortestPath, squareKey, squareRoute } from "../src/movement.ts";
+import { blockingSegments, insidePolygon, movementBlockers, visibilityPolygon, type Segment } from "../src/visibility.ts";
+import { areaFires, areaPolygon, caughtBy, describeArea, inArea, placeArea } from "../src/aoe.ts";
 
 const wall = (x1: number, y1: number, x2: number, y2: number): Segment => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
 
@@ -119,7 +119,7 @@ test("areaPolygon and descriptions", () => {
 });
 
 test("map effects as hazards: fog's oval (or the whole map), fire's circle as a burning area, and where fire spreads", async () => {
-  const { inFogOf, fireHazards, fireReaches } = await import("@/lib/aoe");
+  const { inFogOf, fireHazards, fireReaches } = await import("../src/aoe.ts");
   const fog = { id: 1, name: "Mist", kind: "fog", enabled: 1, x: 0, y: 0, w: 10, h: 4 };
   assert.ok(inFogOf([fog], { x: 5, y: 2 }));
   assert.ok(!inFogOf([fog], { x: 5, y: 5 }));

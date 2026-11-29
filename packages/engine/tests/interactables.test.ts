@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { interactablesNear, type MapTrigger } from "@/lib/triggers";
+import { interactablesNear, type MapTrigger } from "../src/triggers.ts";
 
 const lever = (t: Partial<MapTrigger> = {}): MapTrigger => ({ id: 1, name: "Lever", area: { shape: "rect", x: 5, y: 5, w: 1, h: 1 }, springs: [], who: "", often: "each", outcomes: [], sprung: [], interact: true, ...t });
 
