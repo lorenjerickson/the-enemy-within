@@ -4,11 +4,10 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { playAs } from "./sessions/actions";
-import { getOpenGameSession, isRemovedFrom, listPresentPlayers } from "@/lib/db/sessions";
 import JoinPrompt from "./lobby/JoinPrompt";
 import Logo from "@/app/Logo";
 import { logout, requireUser } from "@/lib/auth";
-import { services } from "@/lib/services";
+import { currentScope, services } from "@/lib/services";
 
 async function doLogout() {
   "use server";
@@ -26,8 +25,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!services.users.isSetUp()) redirect("/setup");
   const user = await requireUser();
   // A session open that this player hasn't joined (they're asked to).
-  const session = has(user, "player") ? getOpenGameSession() : undefined;
-  const open = session && !user.playedBy && !isRemovedFrom(session.id, user.id) && !listPresentPlayers(session.id).includes(user.id) ? session : undefined;
+  const session = has(user, "player") ? services.gameSessions.open(currentScope()) : undefined;
+  const open = session && !user.playedBy && !services.gameSessions.isRemoved(currentScope(), session.id, user.id) && !services.gameSessions.present(currentScope(), session.id).includes(user.id) ? session : undefined;
 
   return (
     <>
@@ -60,7 +59,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </details>
       </header>
       <main className="p-8 in-data-focus:p-4">{children}</main>
-      {has(user, "player") && <JoinPrompt initial={open ? { id: open.id, number: open.number, began: !!open.began_at } : null} />}
+      {has(user, "player") && <JoinPrompt initial={open ? { id: open.id, number: open.number, began: !!open.beganAt } : null} />}
     </>
   );
 }

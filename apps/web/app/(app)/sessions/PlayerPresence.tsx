@@ -1,15 +1,15 @@
+import type { SessionId } from "@tew/domain";
 import { listPlayerCharacters } from "@/lib/db/tokens";
-import { listPresentPlayers, sessionMembers } from "@/lib/db/sessions";
 import { setMember } from "./actions";
-import { services } from "@/lib/services";
+import { currentScope, services } from "@/lib/services";
 
 /**
  * Every player, with the characters they play: here, not here yet, played by the GM (added while absent), or left out.
  * With `manage` (the GM), each has buttons to add them for the GM to play, leave them out, or undo that.
  */
 export default function PlayerPresence({ sessionId, manage = false }: { sessionId: number; manage?: boolean }) {
-  const present = new Set(listPresentPlayers(sessionId));
-  const members = new Map(sessionMembers(sessionId).map((m) => [m.user_id, m.status]));
+  const present = new Set(services.gameSessions.present(currentScope(), sessionId as SessionId));
+  const members = new Map(services.gameSessions.members(currentScope(), sessionId as SessionId).map((m) => [m.userId, m.status]));
   const players = services.users.players();
   if (!players.length) return <p className="text-sm opacity-70">No players yet (Campaign › Players).</p>;
   return (

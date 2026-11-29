@@ -1,8 +1,8 @@
+import type { SessionId } from "@tew/domain";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getGameSession } from "@/lib/db/sessions";
 import { currentScope, services } from "@/lib/services";
 import { listTriggers } from "@/lib/db/story";
 import { triggerText } from "@/lib/game";
@@ -19,12 +19,12 @@ import SessionSummary from "../SessionSummary";
 export default async function Session({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const session = getGameSession(Number((await params).id));
+  const session = services.gameSessions.session(currentScope(), Number((await params).id) as SessionId);
   if (!session) notFound();
   // The lobby: everyone gathers before the GM begins.
-  const lobby = !session.began_at && !session.ended_at;
+  const lobby = !session.beganAt && !session.endedAt;
   // A running session is played full screen.
-  if (session.began_at && !session.ended_at) redirect("/play");
+  if (session.beganAt && !session.endedAt) redirect("/play");
   return (
     <div className="flex flex-col gap-4">
       {lobby && <AutoRefresh />}
@@ -35,10 +35,10 @@ export default async function Session({ params }: { params: Promise<{ id: string
         <span className="opacity-40">/</span>
         <h2 className="text-xl font-semibold">Session {session.number}</h2>
         <span className="text-sm opacity-60">
-          {new Date(session.started_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+          {new Date(session.startedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
         </span>
         {lobby && <span className="badge badge-info badge-sm">lobby</span>}
-        {session.ended_at ? (
+        {session.endedAt ? (
           <span className="badge badge-ghost badge-sm">ended</span>
         ) : lobby ? (
           <form action={beginSession.bind(null, session.id)} className="ml-auto">
@@ -50,7 +50,7 @@ export default async function Session({ params }: { params: Promise<{ id: string
           </form>
         )}
       </div>
-      {session.ended_at && (
+      {session.endedAt && (
         <div className="rounded-box bg-base-200 p-4 max-w-3xl space-y-2">
           <h3 className="font-semibold">Summary</h3>
           <SessionSummary summary={session.summary} />

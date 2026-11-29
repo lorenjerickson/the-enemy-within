@@ -1,5 +1,6 @@
 "use server";
 
+import type { SessionId, UserId } from "@tew/domain";
 import { revalidatePath } from "next/cache";
 import { passTimeForEffects } from "../../(play)/play/workOutRound";
 import { exposureOverTime } from "../../(play)/play/areas";
@@ -7,9 +8,7 @@ import { redirect } from "next/navigation";
 import { requireGm, setActingAs } from "@/lib/auth";
 import { cleanAnswers, type ScriptAnswers } from "@/lib/scriptPrompt";
 import { fireTriggers, tryGameScript, type ScriptResult } from "@/lib/game";
-import { logSessionEvent } from "@/lib/db/sessions";
 import { restStrain } from "@/lib/db/effects";
-import { beginGameSession, getOpenGameSession, setSessionMember } from "@/lib/db/sessions";
 import { deleteTrigger } from "@/lib/db/story";
 import { getGmLevelId } from "@/lib/db/maps";
 import { currentScope, services } from "@/lib/services";
@@ -44,7 +43,7 @@ export async function takeRest(kind: "short" | "long") {
   passTimeForEffects(minutes);
   exposureOverTime(minutes);
   restStrain(kind === "short" ? "short" : "long");
-  logSessionEvent(`The party takes a ${kind} rest (${kind === "short" ? "1 hour" : "8 hours"}): strain eases.`);
+  services.gameSessions.log(currentScope(), `The party takes a ${kind} rest (${kind === "short" ? "1 hour" : "8 hours"}): strain eases.`);
   fireTriggers();
   revalidatePath("/", "layout");
 }
@@ -66,7 +65,7 @@ export async function startSession() {
 /** The GM begins play: the lobby closes. */
 export async function beginSession(id: number) {
   await requireGm();
-  beginGameSession(Number(id));
+  services.gameSessions.begin(currentScope(), Number(id) as SessionId);
   redirect("/play");
 }
 
@@ -80,7 +79,7 @@ export async function endSession(id: number) {
 /** The GM adds an absent player to the session to play for them ("gm"), keeps someone out ("removed"), or undoes it. */
 export async function setMember(sessionId: number, userId: number, status: "gm" | "removed" | null) {
   await requireGm();
-  setSessionMember(Number(sessionId), Number(userId), status === "gm" || status === "removed" ? status : null);
+  services.gameSessions.setMember(currentScope(), Number(sessionId) as SessionId, Number(userId) as UserId, status === "gm" || status === "removed" ? status : null);
   if (status !== "gm") await setActingAs(null); // no longer theirs to play
   revalidatePath("/sessions");
   revalidatePath("/play");
@@ -100,5 +99,5 @@ export async function actAs(tokenId: number | null) {
 export async function playAs(playerId: number | null) {
   await requireGm();
   await setActingAs(playerId ? { player: Number(playerId) } : null);
-  redirect(getOpenGameSession()?.began_at ? "/play" : "/lobby");
+  redirect(services.gameSessions.open(currentScope())?.beganAt ? "/play" : "/lobby");
 }
