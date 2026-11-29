@@ -1,0 +1,66 @@
+import type { CharacterId, Discovery, DiscoveryId, FoundWith, ItemId, LocationId, Objective, ObjectiveId, StoryId } from "@tew/domain";
+import type { DiscoveryFields, ObjectiveFields, StoryRepository } from "@tew/services/story";
+import { assertSingle } from "@tew/services/scope";
+import { db } from "@/lib/db/connection";
+import {
+  deleteDiscovery, deleteObjective, getDiscovery, getObjective, listDiscoveries, listLinks, listObjectiveCharacters, listObjectives,
+  saveDiscovery, saveObjective, setLinks, setObjectiveCharacters, setObjectiveRevealed, setObjectiveStatus,
+  type Discovery as DiscoveryRow, type Objective as ObjectiveRow,
+} from "@/lib/story";
+
+/** The story in SQLite: today's one campaign and its one story (story 1); any other scope is refused until Phase 5. */
+const STORY = 1 as StoryId;
+
+const foundWith = (r: DiscoveryRow): FoundWith | null =>
+  r.location_id !== null ? { kind: "location", id: r.location_id as LocationId }
+  : r.character_id !== null ? { kind: "character", id: r.character_id as CharacterId }
+  : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId }
+  : null;
+const toDiscovery = (r: DiscoveryRow): Discovery => ({
+  id: r.id as DiscoveryId, storyId: STORY, title: r.title, text: r.text, kind: r.kind, foundWith: foundWith(r),
+  objectiveId: r.objective_id as ObjectiveId | null, found: r.found === 1, reveal: r.reveal, revealSkill: r.reveal_skill,
+  revealDc: r.reveal_dc, onFound: r.on_found,
+});
+const discoveryRow = (d: DiscoveryFields): Omit<DiscoveryRow, "id" | "owner_name"> => ({
+  title: d.title, text: d.text, kind: d.kind,
+  location_id: d.foundWith?.kind === "location" ? d.foundWith.id : null,
+  character_id: d.foundWith?.kind === "character" ? d.foundWith.id : null,
+  item_id: d.foundWith?.kind === "item" ? d.foundWith.id : null,
+  objective_id: d.objectiveId, found: d.found ? 1 : 0, reveal: d.reveal, reveal_skill: d.revealSkill, reveal_dc: d.revealDc, on_found: d.onFound,
+});
+const toObjective = (r: ObjectiveRow): Objective => ({
+  id: r.id as ObjectiveId, storyId: STORY, characterIds: listObjectiveCharacters(r.id) as CharacterId[], title: r.title,
+  description: r.description, success: r.success, successWithinDays: r.success_within_days, successCheck: r.success_check,
+  failure: r.failure, failureCheck: r.failure_check, reward: r.reward, rewardDiscoveryId: r.reward_discovery_id as DiscoveryId | null,
+  rewardScript: r.reward_script, penalty: r.penalty, penaltyAfterDays: r.penalty_after_days, penaltyScript: r.penalty_script,
+  status: r.status, revealed: r.revealed === 1, detailsRevealed: r.details_revealed === 1,
+});
+const objectiveRow = (o: ObjectiveFields): Omit<ObjectiveRow, "id" | "status"> => ({
+  title: o.title, description: o.description, success: o.success, success_within_days: o.successWithinDays, success_check: o.successCheck,
+  failure: o.failure, failure_check: o.failureCheck, reward: o.reward, reward_discovery_id: o.rewardDiscoveryId, reward_script: o.rewardScript,
+  penalty: o.penalty, penalty_after_days: o.penaltyAfterDays, penalty_script: o.penaltyScript,
+  revealed: o.revealed ? 1 : 0, details_revealed: o.detailsRevealed ? 1 : 0,
+});
+
+export const sqliteStory: StoryRepository = {
+  discoveries(scope) { assertSingle(scope); return listDiscoveries().map(toDiscovery); },
+  discovery(scope, id) { assertSingle(scope); const r = getDiscovery(id); return r && toDiscovery(r); },
+  saveDiscovery(scope, id, d) { assertSingle(scope); return saveDiscovery(id, discoveryRow(d)) as DiscoveryId; },
+  setFound(scope, id, found) { assertSingle(scope); db.prepare<[number, number]>("UPDATE discoveries SET found = ? WHERE id = ?").run(found ? 1 : 0, id); },
+  deleteDiscovery(scope, id) { assertSingle(scope); deleteDiscovery(id); },
+  links(scope, id) { assertSingle(scope); return listLinks(id).map((l) => ({ otherId: l.other_id as DiscoveryId, relation: l.relation })); },
+  setLinks(scope, id, links) { assertSingle(scope); setLinks(id, links.map((l) => ({ other_id: l.otherId, relation: l.relation }))); },
+  objectives(scope) { assertSingle(scope); return listObjectives().map(toObjective); },
+  objective(scope, id) { assertSingle(scope); const r = getObjective(id); return r && toObjective(r); },
+  saveObjective(scope, id, o) {
+    assertSingle(scope);
+    return db.transaction(() => {
+      const saved = saveObjective(id, objectiveRow(o));
+      setObjectiveCharacters(saved, o.characterIds);
+      return saved as ObjectiveId;
+    })();
+  },
+  setObjectiveStatus(scope, id, status) { assertSingle(scope); setObjectiveStatus(id, status); },
+  setObjectiveRevealed(scope, id, revealed) { assertSingle(scope); setObjectiveRevealed(id, revealed); },
+  deleteObjective(scope, id) { assertSingle(scope); deleteObjective(id); },
+};
