@@ -2,28 +2,12 @@
  * Visual effects for things that happen in a round (an attack swinging, an arrow flying, a hit landing).
  * The server records what happened (Fx, in a replay frame); the map draws it here, by how far through its second it is.
  */
-import { areaPolygon, type AreaAt, type LastingArea } from "@/lib/aoe";
+import { areaPolygon, type LastingArea } from "@/lib/aoe";
 import { LOOK_TINT, drawEffect } from "@/lib/effects";
 
 /** An attack, as played back: who at whom, how it looked, and how it went. */
-export interface AttackFx {
-  look: "slash" | "arrow";
-  from: number; // token ids
-  to: number;
-  outcome: "hit" | "miss" | "down";
-  spot?: { col: number; row: number }; // aimed at a spot, not someone (map position): it flies there (`to` is -1)
-}
-/** Someone caught in an area: failed (hit), saved for half, saved for nothing, or dropped. */
-export type AreaHit = { id: number; outcome: "hit" | "half" | "save" | "down" };
-/** An area attack: the area as placed, and how each one caught fared. */
-export interface AreaFx {
-  look: "area";
-  from: number;
-  area: AreaAt;
-  hits: AreaHit[];
-  lasting?: boolean; // a lasting area's end-of-round catch: it's drawn already, so only the bursts
-}
-export type Fx = AttackFx | AreaFx;
+export type { AreaFx, AreaHit, AttackFx, Fx } from "@tew/engine/fx"; // what the round leaves to draw is the engine's; drawing it is the app's
+import type { AreaFx, AttackFx } from "@tew/engine/fx";
 
 type P = { x: number; y: number };
 const ease = (k: number) => 1 - (1 - k) * (1 - k);
