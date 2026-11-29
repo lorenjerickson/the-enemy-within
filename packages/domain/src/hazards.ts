@@ -8,7 +8,10 @@ import { Point } from "./tokens.ts";
 /**
  * Hazards and map triggers: places on a map that do something to whoever is in them (claude/hazards-design.md), and
  * zones that make things happen. Each is defined once (by the GM in the world, or left by play in a campaign) and its
- * state in a campaign is an overlay: switched off, sprung on whom, found…
+ * state in a campaign is an overlay: deactivated, activated on whom, found…
+ *
+ * **Activate** means one thing (Loren, 2026-11-27): an inactive hazard becomes active, and a dormant one (a trap) goes
+ * off at once on whoever is in it. **Deactivate**: it stops, with its look and sound.
  */
 
 /** A shape on a map, in grid units: a circle, cone or line from an origin (dir: radians, size: radius or length), or a rectangle. */
@@ -47,10 +50,10 @@ export const Hazard = z.object({
   place: MapArea,
   ends: z.number(), // game minutes (far off: until removed)
   // Activation
-  activation: z.enum(["always", "dormant"]).default("always"), // always active while on, or waits to be set off
-  setOffBy: z.array(z.enum(["enter", "start", "end"])).default([]), // dormant: what someone does to set it off
-  byTrigger: z.boolean().default(false), // dormant: a map trigger can set it off
-  activeFor: z.enum(["instant", "time", "untilOff"]).default("instant"), // once set off
+  activation: z.enum(["always", "dormant"]).default("always"), // always active unless deactivated, or dormant until activated
+  activatedBy: z.array(z.enum(["enter", "start", "end"])).default([]), // dormant: what someone does that activates it (coming into it…)
+  activatedByTrigger: z.boolean().default(false), // dormant: a map trigger can activate it
+  activeFor: z.enum(["instant", "time", "untilOff"]).default("instant"), // once activated: an instant, a while, until deactivated
   activeMinutes: z.number().optional(), // "time": how long
   activatesWhen: z.string().optional(), // a script condition: activated as it becomes true
   deactivatesWhen: z.string().optional(),
@@ -58,7 +61,7 @@ export const Hazard = z.object({
   fires: z.array(AreaFires).default(["end"]),
   who: ForWhom.default(""),
   often: HowOften.default("always"),
-  stops: z.boolean().default(false), // stops whoever sets it off
+  stops: z.boolean().default(false), // stops whoever activates it
   // What it does
   damage: z.string().nullable(),
   damageType: z.string().optional(), // a damage type (fire, poison…); also its kind of harm for lingering
@@ -73,7 +76,7 @@ export const Hazard = z.object({
   obscures: z.boolean().default(false), // fog, smoke: no one sees further than 15 ft into it
   traits: z.array(Trait).default([]), // as defined (play can change them: see HazardState)
   // How it's seen and heard
-  visibility: z.enum(["shown", "hidden", "gm"]).default("shown"), // always; once found or seen going off; never (GM only)
+  visibility: z.enum(["shown", "hidden", "gm"]).default("shown"), // always; once found or seen activating; never (GM only)
   findDc: z.number().default(14), // hidden: a Search beating this finds it
   look: Look,
   noLook: z.boolean().default(false), // an outline only (a pit)
@@ -86,12 +89,12 @@ export type Hazard = z.infer<typeof Hazard>;
 export const HazardState = z.object({
   campaignId: CampaignId,
   hazardId: HazardId,
-  off: z.boolean(),
+  deactivated: z.boolean(),
   found: z.boolean(),
-  sprung: z.array(TokenId), // whom it has gone off on
-  seenBy: z.array(CharacterId), // characters who saw it go off (they see it now)
-  activeUntil: z.number().nullable(), // set off: active until this game time
-  spent: z.boolean(), // a "once" hazard that has gone off: gone from the map
+  activatedOn: z.array(TokenId), // whom it has activated on
+  seenBy: z.array(CharacterId), // characters who saw it activate (they see it now)
+  activeUntil: z.number().nullable(), // activated: active until this game time
+  spent: z.boolean(), // a "once" hazard that has activated: gone from the map
   traits: z.array(Trait), // now (a frozen pond thawed by fire is deep again)
   whenHeld: z.object({ activates: z.boolean().optional(), deactivates: z.boolean().optional() }), // how its script conditions stood at the last check
 });
@@ -104,8 +107,8 @@ export const TriggerOutcome = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("effect"), effect: MapEffectId, on: z.boolean() }), // a map effect (rain, fog…)
   z.object({ kind: z.literal("secret"), secret: SecretId }), // revealed to the players
   z.object({ kind: z.literal("discovery"), discovery: DiscoveryId }), // into the party's journals
-  z.object({ kind: z.literal("hazard"), hazard: HazardId, to: z.enum(["on", "off", "set off"]) }), // activate or deactivate it, or set it off
-  z.object({ kind: z.literal("stop") }), // stops whoever set it off
+  z.object({ kind: z.literal("hazard"), hazard: HazardId, to: z.enum(["activate", "deactivate"]) }),
+  z.object({ kind: z.literal("stop") }), // stops whoever fired it
   z.object({ kind: z.literal("script"), script: z.string() }), // a game script, run on this level
 ]);
 export type TriggerOutcome = z.infer<typeof TriggerOutcome>;
@@ -115,7 +118,7 @@ export const MapTrigger = z.object({
   id: TriggerId,
   name: z.string(),
   place: MapArea,
-  springs: z.array(AreaFires),
+  firesWhen: z.array(AreaFires), // someone comes into it, starts or ends a round in it…
   who: ForWhom,
   often: HowOften,
   outcomes: z.array(TriggerOutcome),
@@ -125,5 +128,5 @@ export const MapTrigger = z.object({
 });
 export type MapTrigger = z.infer<typeof MapTrigger>;
 /** A map trigger's state in one campaign. */
-export const TriggerState = z.object({ campaignId: CampaignId, triggerId: TriggerId, sprung: z.array(TokenId), found: z.boolean() });
+export const TriggerState = z.object({ campaignId: CampaignId, triggerId: TriggerId, firedFor: z.array(TokenId), found: z.boolean() });
 export type TriggerState = z.infer<typeof TriggerState>;

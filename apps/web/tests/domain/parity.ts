@@ -95,11 +95,16 @@ export type Checks = [
   // Hazards and map triggers (the app keeps these in camelCase already). Compared field by field (the domain's defaults
   // make optional fields required). The domain's place (location, level, shape as one value) and owner for the app's
   // area and `drawn`; a trigger's area in the hazards' shape (AreaAt) where the app keeps its drawn shape; effects with
-  // booleans; null for "not set off yet" where the app leaves it out; a "hazard" outcome where the app says "area".
-  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "conditions" | "activeUntil", "owner" | "place", "area" | "drawn">>,
-  Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place", "area">>,
+  // booleans; null for "not activated yet" where the app leaves it out; a "hazard" outcome (activate / deactivate) where
+  // the app says "area" (on / off / set off). The activate vocabulary (Loren) where the app says set off, sprung, off,
+  // springs: the same values under the domain's names, checked one by one below.
+  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "conditions" | "activeUntil", "owner" | "place" | HazardRenamed, "area" | "drawn" | "setOffBy" | "byTrigger" | "off" | "sprung">>,
+  Expect<Same<D.Hazard["activatedBy"], NonNullable<Hazard["setOffBy"]>>>, Expect<Same<D.HazardState["deactivated"], NonNullable<Hazard["off"]>>>, Expect<Same<Unbrand<D.HazardState["activatedOn"]>, NonNullable<Hazard["sprung"]>>>,
+  Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place" | "firesWhen" | "firedFor", "area" | "springs" | "sprung">>,
+  Expect<Same<D.MapTrigger["firesWhen"], MapTrigger["springs"]>>, Expect<Same<Unbrand<D.TriggerState["firedFor"]>, MapTrigger["sprung"]>>,
   Expect<SameByKind<Unbrand<Exclude<D.TriggerOutcome, { kind: "hazard" }>>, Exclude<TriggerOutcome, { kind: "area" }>>>,
 ];
+type HazardRenamed = "activatedBy" | "activatedByTrigger" | "deactivated" | "activatedOn";
 /** The same field names (but for those named), each the same type, optionality aside. */
 type SameFields<Dom, App, Differ extends string = never, DomOnly extends string = never, AppOnly extends string = never> =
   Equal<Exclude<keyof Dom, DomOnly>, Exclude<keyof App, AppOnly>> extends true
