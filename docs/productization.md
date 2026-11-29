@@ -135,6 +135,7 @@ Today's database has exactly one world and one campaign. The migration in Phase 
   - `packages/services` (`@tew/services`, imports only the domain and the engine): one service per area, with its repository interfaces and their contract tests. SQLite repositories stay in `apps/web/lib/db`, turning rows into domain types (camelCase, booleans). `apps/web/lib/services.ts` builds the services; server actions and pages call them.
   - Every service call carries the world id and, where it's a campaign's, the campaign id (`WorldScope`, `CampaignScope`). Until Phase 5 the SQLite repositories hold one world and one campaign and refuse any other.
   - A ratchet: as each area finishes, a dependency rule stops `app/` importing its `lib/db` module. Done when `app/` imports no `lib/db` and the language checklist is empty.
+  - **Done:** calendar (the pilot, 2026-11-29: `8e4fb2f`…`3077cc9`): service, repository and contract; app/ barred from its storage; the recipe in `packages/services/README.md`.
   - Areas in order: calendar (the pilot: A1–A5), users and sessions, story, catalog, maps (maps, map things, traps, areas), tokens and effects, live play (thin: Phase 4 rewrites it), media (thin: Phase 6). Membership and the Tavern with users or tokens, wherever their screens fit.
 
 ### Phase 3: NestJS API alongside
