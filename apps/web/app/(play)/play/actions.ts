@@ -1,5 +1,7 @@
 "use server";
 
+import { has } from "@tew/services/access";
+
 import { timedAction } from "@/lib/timedAction";
 
 import { recordConditionSave, recordRollOff } from "./workOutRound";
@@ -14,7 +16,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { getTokenActor, type ActorToken } from "@/lib/db/tokens";
 import { type RollAction } from "@/lib/db/rolls";
-import { type User } from "@/lib/db/users";
+import type { Viewer as User } from "@/lib/actor";
 import { addPing, listPings, type Ping, listMapFx } from "@/lib/db/mapThings";
 import { closeRollRequest, settleInitiative, getOpenRollRequest, requestRoll, saveRollResult, assistOpenRequest } from "@/lib/db/rolls";
 import { getDoor, setDoorLocked, listStructures, isGridlessLevel, isPortraitLevel, getGmLevelId, setDoorOpen } from "@/lib/db/maps";
@@ -64,7 +66,7 @@ async function acting(): Promise<{ user: User; me: ActorToken | undefined; error
   const user = await requireUser();
   if (!getOpenGameSession()?.began_at) return { user, me: undefined, error: "Only during a session" };
   if (user.watching) return { user, me: undefined, error: `You're watching ${user.name}: only they can do that` };
-  if (user.role === "player") return { user, me: getPlayerToken(user.id) };
+  if (has(user, "player")) return { user, me: getPlayerToken(user.id) };
   if (user.actingToken) return { user, me: getTokenActor(user.actingToken) };
   return { user, me: undefined, error: "Pick someone on the map to act as" };
 }
@@ -233,7 +235,7 @@ async function submitRollNow(requestId: number, thrown: number[][]): Promise<{ e
     revalidatePath("/play");
     return {};
   }
-  const { success, outcome } = settleRoll(user.name, user.role === "player" ? getPlayerToken(user.id) : user.actingToken ? getTokenActor(user.actingToken) : undefined, a, scored);
+  const { success, outcome } = settleRoll(user.name, has(user, "player") ? getPlayerToken(user.id) : user.actingToken ? getTokenActor(user.actingToken) : undefined, a, scored);
   saveRollResult(req.id, { ...scored, outcome, success });
   revalidatePath("/play");
   return {};
@@ -345,7 +347,7 @@ export async function sendPing(levelId: number, x: number, y: number): Promise<v
 async function sendPingNow(levelId: number, x: number, y: number): Promise<void> {
   const user = await requireUser();
   if (!getOpenGameSession()?.began_at || user.watching) return;
-  addPing(Number(levelId), Number(x), Number(y), user);
+  addPing(Number(levelId), Number(x), Number(y), { id: user.id, name: user.name, role: has(user, "gm") ? "gm" : "player" }); // lib/db's shape until maps move
 }
 
 /** Recent pings on this level after `afterId` (the caller's own are marked, as it has already shown them). */
@@ -579,7 +581,7 @@ export async function checkPlanClock(): Promise<void> {
 }
 async function checkPlanClockNow(): Promise<void> {
   const user = await requireUser();
-  const levelId = user.role === "gm" ? getGmLevelId() : getPlayerToken(user.id)?.level_id;
+  const levelId = has(user, "gm") ? getGmLevelId() : getPlayerToken(user.id)?.level_id;
   if (levelId !== undefined) planClock(levelId);
   revalidatePath("/play");
 }
@@ -645,7 +647,7 @@ export async function setPlanReady(ready: boolean): Promise<{ error?: string }> 
 }
 async function setPlanReadyNow(ready: boolean): Promise<{ error?: string }> {
   const p = await planner();
-  const error = p ? setReady(p, ready, (await requireUser()).role === "player") : null; // a player rolls their plan's dice; the GM's creatures' roll themselves
+  const error = p ? setReady(p, ready, has(await requireUser(), "player")) : null; // a player rolls their plan's dice; the GM's creatures' roll themselves
   revalidatePath("/play");
   return error ? { error } : {};
 }

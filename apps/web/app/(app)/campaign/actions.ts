@@ -1,5 +1,7 @@
 "use server";
 
+import { has } from "@tew/services/access";
+
 import { AREA_SHAPES, areaFires, type AreaShape } from "@/lib/aoe";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
 
@@ -41,7 +43,7 @@ export async function generateArtwork(
 ): Promise<{ url?: string; error?: string }> {
   // Players may make art for the character they're creating; everything else is the GM's.
   const user = await requireUser();
-  if (user.role !== "gm" && !["creature", "overhead token", "side token"].includes(kind)) throw new Error("Not allowed");
+  if (!has(user, "gm") && !["creature", "overhead token", "side token"].includes(kind)) throw new Error("Not allowed");
   try {
     const url = await generateImage(`${PROMPTS[kind]} ${kind[0].toUpperCase() + kind.slice(1)}: ${name}. ${description}`, {
       token: kind.endsWith("token"),

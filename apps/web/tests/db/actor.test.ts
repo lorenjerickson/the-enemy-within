@@ -3,14 +3,13 @@ import assert from "node:assert/strict";
 import { character, creature, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { beginGameSession, setSessionMember, startGameSession } from "@/lib/db/sessions";
-import { createUser, type User } from "@/lib/db/users";
+import type { User } from "@tew/domain";
+import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
 import { formatActAs, parseActAs, resolveActor } from "@/lib/actor";
 
-const user = (username: string, role: "player" | "gm") => {
-  createUser({ name: username, username, contact: "", role } as never, "pw");
-  return db.prepare<[string], User>("SELECT * FROM users WHERE username = ?").get(username)!;
-};
+const user = (username: string, role: "player" | "gm"): User =>
+  sqliteUsers.create({ name: username, username, contact: "", roles: role === "gm" ? ["admin", "gm"] : ["player"] }, "pw");
 const gm = user("actor-gm", "gm"), absent = user("actor-absent", "player"), here = user("actor-here", "player"), out = user("actor-out", "player");
 const owned = (name: string, p: User) => { const id = character(name); db.prepare("UPDATE characters SET player_id = ? WHERE id = ?").run(p.id, id); return id; };
 

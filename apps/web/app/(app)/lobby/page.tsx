@@ -1,3 +1,4 @@
+import { has } from "@tew/services/access";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
@@ -12,7 +13,7 @@ import Logo from "@/app/Logo";
 export default async function Lobby() {
   await connection();
   const user = await requireUser();
-  if (user.role === "gm") redirect("/sessions");
+  if (has(user, "gm")) redirect("/sessions");
   const session = getOpenGameSession();
   // Joining without a character: make one first.
   if (session && !listPlayerCharacters(user.id).length) redirect("/character/new");

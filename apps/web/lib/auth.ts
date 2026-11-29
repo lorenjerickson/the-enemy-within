@@ -1,36 +1,22 @@
-import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db/connection";
-import { type User, USER_COLUMNS, verifyPassword } from "@/lib/db/users";
-import { formatActAs, parseActAs, resolveActor, type ActAs } from "@/lib/actor";
+import { has } from "@tew/services/access";
+import { services } from "@/lib/services";
+import { formatActAs, parseActAs, resolveActor, type ActAs, type Viewer } from "@/lib/actor";
 
 const COOKIE = "session";
 
 export async function login(username: string, password: string): Promise<boolean> {
-  const row = db
-    .prepare<[string], { id: number; password_hash: string }>(
-      "SELECT id, password_hash FROM users WHERE username = ?"
-    )
-    .get(username);
-  if (!row || !verifyPassword(password, row.password_hash)) return false;
-
-  const token = crypto.randomBytes(32).toString("hex");
-  db.prepare<[string, number]>("INSERT INTO sessions (token, user_id) VALUES (?, ?)").run(token, row.id);
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/" });
+  const signed = services.users.signIn(username, password);
+  if (!signed) return false;
+  (await cookies()).set(COOKIE, signed.token, { httpOnly: true, sameSite: "lax", path: "/" });
   return true;
 }
 
 /** Who is logged in, whatever they're doing (the GM, even while playing a player). */
-export async function loggedInUser(): Promise<User | undefined> {
+export async function loggedInUser(): Promise<Viewer | undefined> {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return undefined;
-  return db
-    .prepare<[string], User>(
-      `SELECT ${USER_COLUMNS} FROM users
-       WHERE id = (SELECT user_id FROM sessions WHERE token = ?)`
-    )
-    .get(token);
+  return token ? services.users.signedIn(token) : undefined;
 }
 
 const ACT_AS = "act_as";
@@ -40,9 +26,9 @@ const ACT_AS = "act_as";
  * absent player (playedBy), a present player they're watching (playedBy + watching), or the GM playing a creature
  * token (actingToken). See resolveActor.
  */
-export async function currentUser(): Promise<User | undefined> {
+export async function currentUser(): Promise<Viewer | undefined> {
   const user = await loggedInUser();
-  if (user?.role !== "gm") return user;
+  if (!user || !has(user, "gm")) return user;
   return resolveActor(user, parseActAs((await cookies()).get(ACT_AS)?.value));
 }
 
@@ -54,25 +40,25 @@ export async function setActingAs(who: ActAs | null): Promise<void> {
 }
 
 /** Call at the top of every protected page. */
-export async function requireUser(): Promise<User> {
+export async function requireUser(): Promise<Viewer> {
   const user = await currentUser();
   if (!user) redirect("/login");
   // Their own first login asks for a new password; the GM playing them isn't asked (it's not theirs to set).
-  if (user.must_change_password && !user.playedBy) redirect("/change-password");
+  if (user.mustChangePassword && !user.playedBy) redirect("/change-password");
   return user;
 }
 
 export async function logout(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) db.prepare<[string]>("DELETE FROM sessions WHERE token = ?").run(token);
+  if (token) services.users.signOut(token);
   jar.delete(COOKIE);
 }
 
 /** The GM (also while they're playing an absent player). */
-export async function requireGm(): Promise<User> {
+export async function requireGm(): Promise<Viewer> {
   const user = await loggedInUser();
   if (!user) redirect("/login");
-  if (user.role !== "gm") redirect("/");
+  if (!has(user, "gm")) redirect("/");
   return user;
 }

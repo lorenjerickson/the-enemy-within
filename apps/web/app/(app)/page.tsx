@@ -1,3 +1,4 @@
+import { has } from "@tew/services/access";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
@@ -7,7 +8,7 @@ import Logo from "@/app/Logo";
 export default async function Home() {
   await connection();
   const user = await requireUser();
-  const session = user.role === "player" ? getOpenGameSession() : undefined;
+  const session = has(user, "player") ? getOpenGameSession() : undefined;
   return (
     <div className="space-y-4">
       <Logo variant="wide" width={576} className="w-full max-w-xl h-auto" priority />

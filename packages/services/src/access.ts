@@ -14,7 +14,8 @@ import type { Campaign, Character, Role, User, World } from "@tew/domain";
  */
 type Owned = Pick<World, "ownerId">;
 
-export const has = (u: User, role: Role): boolean => u.roles.includes(role);
+/** Whether this user (if anyone is signed in) has this role. */
+export const has = (u: User | undefined, role: Role): boolean => !!u && u.roles.includes(role);
 
 /** May author this world (its catalogue, maps, media, scripts). */
 export const canAuthor = (u: User, world: Owned): boolean => has(u, "gm") && world.ownerId === u.id;

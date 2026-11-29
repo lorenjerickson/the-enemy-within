@@ -51,6 +51,8 @@ export interface UsersService {
   /** Someone's own new password (the temporary one is then done with). */
   changePassword(id: UserId, password: string): void;
 
+  /** Someone by id, for the server's own use (who a GM is acting as); never shown as a list. */
+  find(id: UserId): User | undefined;
   /** Everyone, by name: for GMs and admins. */
   users(by: User): User[];
   /** Adds a player with a temporary password they must change; they sign in with their name. */
@@ -75,6 +77,7 @@ export function usersService(repo: UserRepository): UsersService {
     signedIn: (token) => repo.userByLogin(token),
     signOut: (token) => repo.endLogin(token),
     changePassword: (id, password) => repo.setPassword(id, password),
+    find: (id) => repo.user(id),
     users(by) { manager(by); return repo.users(); },
     invite(by, who, temporaryPassword) {
       manager(by);

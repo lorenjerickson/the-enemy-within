@@ -1,3 +1,4 @@
+import { has } from "@tew/services/access";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
@@ -25,14 +26,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!getGm()) redirect("/setup");
   const user = await requireUser();
   // A session open that this player hasn't joined (they're asked to).
-  const session = user.role === "player" ? getOpenGameSession() : undefined;
+  const session = has(user, "player") ? getOpenGameSession() : undefined;
   const open = session && !user.playedBy && !isRemovedFrom(session.id, user.id) && !listPresentPlayers(session.id).includes(user.id) ? session : undefined;
 
   return (
     <>
       <header className="navbar bg-base-200 px-4">
         <Link href="/" className="mr-6"><Logo variant="wide" width={98} className="h-10 w-auto" priority /></Link>
-        {user.role === "gm" && (
+        {has(user, "gm") && (
           <nav className="flex-1">
             <ul className="menu menu-horizontal gap-1">
               {GM_NAV.map((n) => (
@@ -59,7 +60,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </details>
       </header>
       <main className="p-8 in-data-focus:p-4">{children}</main>
-      {user.role === "player" && <JoinPrompt initial={open ? { id: open.id, number: open.number, began: !!open.began_at } : null} />}
+      {has(user, "player") && <JoinPrompt initial={open ? { id: open.id, number: open.number, began: !!open.began_at } : null} />}
     </>
   );
 }

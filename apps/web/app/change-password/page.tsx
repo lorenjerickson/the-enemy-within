@@ -18,7 +18,7 @@ export default async function ChangePassword({ searchParams }: { searchParams: P
   await connection();
   const user = await loggedInUser();
   if (!user) redirect("/login");
-  if (!user.must_change_password) redirect("/");
+  if (!user.mustChangePassword) redirect("/");
   const { error } = await searchParams;
 
   return (

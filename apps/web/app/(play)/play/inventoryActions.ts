@@ -1,5 +1,7 @@
 "use server";
 
+import { has } from "@tew/services/access";
+
 import { revalidatePath } from "next/cache";
 import { loggedInUser, requireUser } from "@/lib/auth";
 import { listItems } from "@/lib/db/catalog";
@@ -13,7 +15,7 @@ import { changeInventory, inEncounter, type InventoryOp } from "@/lib/inventory"
  */
 export async function changeCarried(characterId: number, op: InventoryOp): Promise<{ error?: string }> {
   const user = await requireUser();
-  const gm = (await loggedInUser())?.role === "gm";
+  const gm = has(await loggedInUser(), "gm");
   const id = Number(characterId);
   if (!gm) {
     if (!listPlayerCharacters(user.id).some((c) => c.id === id)) return { error: "That isn't your character" };
@@ -28,6 +30,6 @@ export async function changeCarried(characterId: number, op: InventoryOp): Promi
 
 /** The item catalogue, for the GM adding something to a character's container. */
 export async function catalogue(): Promise<{ id: number; name: string }[]> {
-  if ((await loggedInUser())?.role !== "gm") return [];
+  if (!has(await loggedInUser(), "gm")) return [];
   return listItems().map((i) => ({ id: i.id, name: i.name }));
 }

@@ -161,6 +161,7 @@ Brought forward from Phase 7 (Loren, 2026-11-29) for a **bake-off**: two GMs eac
 - Users carry a set of roles (`Role`: player, gm, admin; spectator coming), each granted, never implied by another (the domain has them from Phase 2). The first GM, created at first start, gets admin; only an admin grants admin, to at most 3 users; any GM grants the GM and player roles, only an admin revokes the GM role (a revoked GM's worlds stay theirs, out of reach).
 - A GM authors only the worlds they created and runs campaigns only in them; as GM they see only their own work. Anyone plays where their character is. The rules are `@tew/services/access` (pure, tested from Phase 2); services check them on every call.
 - One login for every role; the current world and campaign are chosen per login, and `currentScope()` reads them.
+- Pages that pick between the GM's and a player's view or rights check `has(user, "gm")` / `has(user, "player")` (Phase 2, B4a). Today the two never overlap; once someone holds both, those checks must also ask where they are (GM of this campaign, or playing in it): `canRun` / `canPlay`.
 - Screens: granting and revoking the GM role; a GM's worlds and campaigns (create, switch); a player's campaigns (switch, if in more than one).
 
 ### Phase 6: Media

@@ -1,3 +1,4 @@
+import { has } from "@tew/services/access";
 import Link from "next/link";
 import { timed } from "@/lib/timing";
 import { redirect } from "next/navigation";
@@ -15,7 +16,8 @@ import { getEncounter } from "@/lib/db/encounters";
 import { getRoundPlan, listPlanTargets, listPlanRoutes, getReplay } from "@/lib/db/rounds";
 import { listTriggers } from "@/lib/db/story";
 
-import { listPlayers, type User } from "@/lib/db/users";
+import { listPlayers } from "@/lib/db/users";
+import type { Viewer as User } from "@/lib/actor";
 import { triggerText } from "@/lib/game";
 import { scriptNames } from "@/lib/scriptNames";
 import LevelMap from "../../(app)/campaign/locations/[id]/LevelMap";
@@ -82,9 +84,9 @@ async function playPage() {
   await connection();
   const user = await requireUser();
   const session = getOpenGameSession();
-  if (!session?.began_at) redirect(user.role === "gm" ? (session ? `/sessions/${session.id}` : "/sessions") : "/lobby");
-  if (user.role === "player" && isRemovedFrom(session.id, user.id)) redirect("/lobby"); // the GM left them out
-  return user.role === "gm" && !user.actingToken ? <GmView session={session} /> : <PlayerView session={session} user={user} />;
+  if (!session?.began_at) redirect(has(user, "gm") ? (session ? `/sessions/${session.id}` : "/sessions") : "/lobby");
+  if (has(user, "player") && isRemovedFrom(session.id, user.id)) redirect("/lobby"); // the GM left them out
+  return has(user, "gm") && !user.actingToken ? <GmView session={session} /> : <PlayerView session={session} user={user} />;
 }
 
 /** Shown in place of the map when there's none to show yet. */
@@ -185,9 +187,9 @@ function GmView({ session }: { session: GameSession }) {
  * they play, a present player they only watch, or a creature of theirs, which sees through its own eyes).
  */
 function PlayerView({ session, user }: { session: GameSession; user: User }) {
-  const real = user.role === "player" && !user.playedBy; // the player themselves (the GM acting as them doesn't make them present)
+  const real = has(user, "player") && !user.playedBy; // the player themselves (the GM acting as them doesn't make them present)
   if (real) markPresent(session.id, user.id);
-  const creature = user.role === "gm" ? user.actingToken ?? null : null; // the GM playing a creature: its token
+  const creature = has(user, "gm") ? user.actingToken ?? null : null; // the GM playing a creature: its token
   const me: ActorToken | undefined = creature !== null ? getTokenActor(creature) : getPlayerToken(user.id);
   const levelId = creature !== null ? me?.level_id : getPlayerTokenLevelId(user.id);
   const place = levelId === undefined ? undefined : getLevelPlace(levelId);

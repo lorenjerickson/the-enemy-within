@@ -1,3 +1,4 @@
+import { has } from "@tew/services/access";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
@@ -14,7 +15,7 @@ import { findHuman } from "../human";
 export default async function NewPlayerCharacter() {
   await connection();
   const user = await requireUser();
-  if (user.role !== "player") redirect("/campaign/characters/new");
+  if (!has(user, "player")) redirect("/campaign/characters/new");
   if (listPlayerCharacters(user.id).length) redirect("/lobby");
   const human = findHuman();
   if (!human) {
