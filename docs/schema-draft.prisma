@@ -1,0 +1,327 @@
+// Draft PostgreSQL schema (productization Phase 1, section E). A design document: nothing uses it until Phase 5, when
+// it becomes the real schema behind a flag (SQLite kept for rollback). It follows the domain package (packages/domain)
+// and docs/domain-ownership.md: Platform → World → Campaign → Story → Discovery; a world's definitions with each
+// campaign's state on top of them (overlays).
+//
+// Conventions:
+// - Ids stay integers, so today's SQLite rows import as they are.
+// - Fields are camelCase here for reading; the real schema maps them to snake_case columns (@map) and tables (@@map).
+// - Shapes the rules read whole (attributes, equipment, movement, modifiers…) are Json, validated by the domain's zod
+//   schemas on the way in and out, as today's TEXT JSON columns are.
+// - "Invariant" comments name the rules the database enforces, so the repositories can't drift from them.
+
+// Prisma 7+ conventions: the connection URL lives in prisma.config.ts (Phase 5), and the client is generated into the
+// server's own source.
+generator client {
+  provider = "prisma-client"
+  output   = "../apps/server/src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Platform ─────────────────────────────
+// Who uses the app. Auth0 replaces the passwords in Phase 7 (authSubject); until then, today's logins.
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  name               String
+  username           String    @unique
+  contact            String?
+  passwordHash       String? // null once they sign in through Auth0
+  authSubject        String?   @unique // Auth0's id for them (Phase 7)
+  role               String // "gm" | "player" (per world and campaign from Phase 7)
+  mustChangePassword Boolean   @default(false)
+  sessions           Session[]
+  characters         Character[]
+}
+
+model Session {
+  token  String @id
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Ownership ─────────────────────────────
+
+/// A world: what's built for a setting (catalogue, maps, media, scripts), the same for every campaign in it.
+model World {
+  id          Int    @id @default(autoincrement())
+  name        String
+  description String @default("")
+
+  campaigns       Campaign[]
+  characters      Character[]
+  items           Item[]
+  creatureKinds   CreatureKind[]
+  effects         Effect[]
+  professions     Profession[]
+  professionGroups ProfessionGroup[]
+  actions         Action[]
+  assets          Asset[]
+  libraryScripts  LibraryScript[]
+}
+
+/// A campaign: one group's play in a world (its characters, game time, sessions, map overlays and live play).
+model Campaign {
+  id          Int    @id @default(autoincrement())
+  worldId     Int
+  world       World  @relation(fields: [worldId], references: [id])
+  name        String
+  description String @default("")
+  gameTime    Int    @default(0) // game minutes since it began
+
+  stories     Story[]
+  members     Character[] // who's in it now
+  memberships CampaignMembership[] // who has been
+  assets      Asset[]
+
+  @@unique([id, worldId]) // lets a character's campaign be checked against its world (Character below)
+  @@index([worldId])
+}
+
+/// A story within a campaign: what its objectives and discoveries advance (E3).
+model Story {
+  id          Int      @id @default(autoincrement())
+  campaignId  Int
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title       String
+  description String   @default("")
+
+  @@index([campaignId])
+}
+
+// ───────────────────────────── A world's catalogue ─────────────────────────────
+
+model Item {
+  id          Int     @id @default(autoincrement())
+  worldId     Int
+  world       World   @relation(fields: [worldId], references: [id])
+  name        String
+  description String  @default("")
+  image       String?
+  type        String // ItemType
+  weight      Float   @default(0) // kg
+  value       Int     @default(0)
+  rarity      String // Rarity; splits into rarity + quality after productization (BACKLOG)
+  durability  Int     @default(100)
+  defense     String? // dice, armour only
+  damage      String? // dice, weapons only
+  attack      String? // to-hit modifier, weapons only
+  maxStack    Int?
+  capacity    Int? // containers: item slots
+  slots       String[] // EquipSlot[]
+  rangeFt     Int     @default(5)
+  hands       Int     @default(0)
+  rules       Json    @default("{}") // the rest of the domain's Item (effects it carries, ammunition…)
+
+  actions         Action[]
+  professionItems ProfessionItem[]
+  containedIn     ContainerItem[] @relation("contents")
+  holding         ContainerItem[] @relation("container")
+
+  @@index([worldId])
+}
+
+/// A creature kind: the catalogue's stat block (docs/domain-language.md). Its individuals are Creatures (E3).
+model CreatureKind {
+  id            Int     @id @default(autoincrement())
+  worldId       Int
+  world         World   @relation(fields: [worldId], references: [id])
+  name          String
+  description   String  @default("")
+  image         String? // portrait
+  tokenOverhead String?
+  tokenSide     String?
+  height        Float   @default(1.8) // metres
+  type          String // CreatureType
+  attributes    Json
+  equipment     Json    @default("{}")
+  health        String // dice
+  movement      Json    @default("{}")
+  rules         Json    @default("{}") // standing effects, senses…
+
+  actions    Action[]
+  characters Character[] // made from it
+
+  @@index([worldId])
+}
+
+/// The effect catalogue (Poisoned, Hobbled…).
+model Effect {
+  id      Int    @id @default(autoincrement())
+  worldId Int
+  world   World  @relation(fields: [worldId], references: [id])
+  name    String
+  rules   Json // EffectRules: modifiers, lifecycle, how it lands
+
+  @@index([worldId])
+}
+
+model ProfessionGroup {
+  id          Int          @id @default(autoincrement())
+  worldId     Int
+  world       World        @relation(fields: [worldId], references: [id])
+  name        String
+  description String       @default("")
+  image       String?
+  professions Profession[]
+}
+
+model Profession {
+  id          Int              @id @default(autoincrement())
+  worldId     Int
+  world       World            @relation(fields: [worldId], references: [id])
+  groupId     Int?
+  group       ProfessionGroup? @relation(fields: [groupId], references: [id])
+  name        String
+  description String           @default("")
+  rank        Int              @default(1)
+  advancement Json             @default("{}") // what it takes to advance (profession_advancements today)
+  modifiers   Json             @default("[]") // ModifierTarget + value (profession_modifiers today)
+
+  items      ProfessionItem[]
+  actions    Action[]
+  characters CharacterProfession[]
+
+  @@index([worldId])
+}
+
+/// Gear a profession starts a character with.
+model ProfessionItem {
+  professionId Int
+  profession   Profession @relation(fields: [professionId], references: [id], onDelete: Cascade)
+  itemId       Int
+  item         Item       @relation(fields: [itemId], references: [id])
+
+  @@id([professionId, itemId])
+}
+
+/// An action, granted by exactly one of a creature kind, an item or a profession.
+/// Invariant: exactly one grantor (a CHECK constraint in the migration: num_nonnulls(...) = 1).
+model Action {
+  id             Int           @id @default(autoincrement())
+  worldId        Int
+  world          World         @relation(fields: [worldId], references: [id])
+  creatureKindId Int?
+  creatureKind   CreatureKind? @relation(fields: [creatureKindId], references: [id], onDelete: Cascade)
+  itemId         Int?
+  item           Item?         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  professionId   Int?
+  profession     Profession?   @relation(fields: [professionId], references: [id], onDelete: Cascade)
+  name           String
+  description    String        @default("")
+  rules          Json // the rest of the domain's Action: roll, damage, area, targets, effects, time
+
+  @@index([worldId])
+}
+
+/// Media. Most belongs to a world, some to one campaign (Q1).
+/// Invariant: exactly one owner (CHECK num_nonnulls(world_id, campaign_id) = 1).
+model Asset {
+  id         Int       @id @default(autoincrement())
+  worldId    Int?
+  world      World?    @relation(fields: [worldId], references: [id])
+  campaignId Int?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name       String
+  type       String // AssetType
+  usage      String // AssetUsage
+  url        String // object storage from Phase 6
+
+  @@index([worldId])
+  @@index([campaignId])
+}
+
+/// The GM's script library, shared by the world's campaigns.
+model LibraryScript {
+  id      Int    @id @default(autoincrement())
+  worldId Int
+  world   World  @relation(fields: [worldId], references: [id])
+  name    String
+  source  String
+
+  @@unique([worldId, name])
+}
+
+// ───────────────────────────── Characters ─────────────────────────────
+
+/// A character: a person in the story, owned by a player and belonging to one world, carried from campaign to
+/// campaign (everything about them is theirs: an emptied quiver stays empty). In one campaign at a time; between
+/// campaigns (campaignId null), they're in the Tavern.
+///
+/// Invariants:
+/// - one campaign at a time: campaignId is a single column;
+/// - the campaign is in the character's world: (campaignId, worldId) references Campaign(id, worldId);
+/// - one character per player per campaign: unique (playerId, campaignId). Postgres treats nulls as distinct, so
+///   many characters can wait in the Tavern, and the GM's own (playerId null) aren't limited.
+model Character {
+  id             Int           @id @default(autoincrement())
+  playerId       Int? // null: the GM's own
+  player         User?         @relation(fields: [playerId], references: [id])
+  worldId        Int
+  world          World         @relation(fields: [worldId], references: [id])
+  campaignId     Int? // null: in the Tavern
+  campaign       Campaign?     @relation(fields: [campaignId, worldId], references: [id, worldId])
+  startedFrom    Int? // the creature kind it was made from
+  creatureKind   CreatureKind? @relation(fields: [startedFrom], references: [id])
+  name           String
+  description    String        @default("")
+  image          String?
+  tokenOverhead  String?
+  tokenSide      String?
+  height         Float         @default(1.8)
+  type           String
+  attributes     Json
+  equipment      Json          @default("{}")
+  health         String
+  movement       Json          @default("{}")
+
+  professions CharacterProfession[]
+  contents    ContainerItem[]
+  memberships CampaignMembership[]
+
+  @@unique([playerId, campaignId])
+  @@index([worldId])
+}
+
+model CharacterProfession {
+  characterId  Int
+  character    Character  @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  professionId Int
+  profession   Profession @relation(fields: [professionId], references: [id])
+
+  @@id([characterId, professionId])
+}
+
+/// What's in a character's packs and belts: theirs, so it goes with them from campaign to campaign.
+model ContainerItem {
+  id          Int       @id @default(autoincrement())
+  characterId Int
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  containerId Int // the container item
+  container   Item      @relation("container", fields: [containerId], references: [id])
+  itemId      Int
+  item        Item      @relation("contents", fields: [itemId], references: [id])
+  qty         Int       @default(1)
+
+  @@index([characterId])
+}
+
+/// The record of campaigns a character has been in: a row when they join, `left` set when they go back to the Tavern.
+/// Character.campaignId is where they are now; this is the history (the repository writes both in one transaction).
+/// Invariant: one open membership per character, as a partial unique index in the migration:
+///   CREATE UNIQUE INDEX one_open_membership ON campaign_membership (character_id) WHERE "left" IS NULL;
+model CampaignMembership {
+  id          Int       @id @default(autoincrement())
+  campaignId  Int
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  characterId Int
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  joined      Int // game minutes (the campaign's clock)
+  left        Int?
+
+  @@index([campaignId])
+  @@index([characterId])
+}
