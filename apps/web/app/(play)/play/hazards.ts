@@ -15,7 +15,7 @@ import { takeDamage, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { severity } from "@/lib/roundStory";
 import type { Attribute } from "@/lib/attributes";
 import type { RollAction } from "@/lib/db/rolls";
-import { applyConditionNow, effectCheck, landsOn, throwFor, type Check } from "./workOutRound";
+import { applyConditionNow, effectCheck, landsOn, throwFor, type Check } from "./landing";
 import { NO_SAVE_DC, caughtBy } from "@/lib/aoe";
 import { mayCatch, setsOff, type Hazard } from "@/lib/hazards";
 

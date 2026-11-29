@@ -19,7 +19,7 @@ import { rollDice } from "@/lib/dice";
 import { takeDamage, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { severity } from "@/lib/roundStory";
 import { movementBlockers, type Point, type Segment } from "@/lib/visibility";
-import { applyConditionNow, effectCheck, landsOn, throwFor, type Check } from "./workOutRound";
+import { applyConditionNow, effectCheck, landsOn, throwFor, type Check } from "./landing";
 
 const centre = (p: Point) => ({ x: p.x + 0.5, y: p.y + 0.5 }); // a token's corner (col, row) to its centre
 

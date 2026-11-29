@@ -17,7 +17,7 @@ import { fireTrigger } from "./mapTriggers";
 import { catchInArea } from "./areas";
 import { UNTIL_REMOVED, inArea } from "@/lib/aoe";
 import { rollDice } from "@/lib/dice";
-import { landEffects } from "./workOutRound";
+import { landEffects } from "./landing";
 import { asCondition } from "@/lib/conditions";
 
 /** One outcome, now, by `tokenId` (the improviser). What each token is told. */
