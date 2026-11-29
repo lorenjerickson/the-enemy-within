@@ -19,6 +19,9 @@ import type { Allegiance } from "@/lib/sides";
 import type { StandingMode } from "@/lib/db/tokens";
 import type { Hazard } from "@/lib/hazards";
 import type { MapTrigger, TriggerOutcome } from "@/lib/triggers";
+import type { Discovery, JournalEntry, Objective } from "@/lib/story";
+import type { Trigger as ScriptTrigger, VarValue } from "@/lib/db/story";
+import type { Timer } from "@/lib/db/calendar";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 /** The same fields, each assignable both ways (structural sameness: strict Equal trips over how mapped types are spelled). */
@@ -103,6 +106,15 @@ export type Checks = [
   Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place" | "firesWhen" | "firedFor", "area" | "springs" | "sprung">>,
   Expect<Same<D.MapTrigger["firesWhen"], MapTrigger["springs"]>>, Expect<Same<Unbrand<D.TriggerState["firedFor"]>, MapTrigger["sprung"]>>,
   Expect<SameByKind<Unbrand<Exclude<D.TriggerOutcome, { kind: "hazard" }>>, Exclude<TriggerOutcome, { kind: "area" }>>>,
+  // Story: each belongs to a story (or a campaign); where a discovery is found as one value for the app's three columns (and its
+  // joined name); whom an objective is for (the app keeps them apart); booleans for 0 / 1; "held at the last check" for `last`.
+  Expect<Parity<D.Discovery, Discovery, "found", "story_id" | "found_with", "location_id" | "character_id" | "item_id" | "owner_name">>,
+  Expect<Parity<D.Objective, Objective, "revealed" | "details_revealed", "story_id" | "character_ids">>,
+  Expect<Parity<D.JournalEntry, JournalEntry, never, "campaign_id">>,
+  Expect<Parity<D.ScriptTrigger, ScriptTrigger, never, "campaign_id" | "held_at_last_check", "last">>,
+  Expect<Same<D.ScriptTrigger["heldAtLastCheck"], ScriptTrigger["last"]>>,
+  Expect<Same<D.VarValue, VarValue>>,
+  Expect<Parity<D.Timer, Timer, never, "campaign_id">>,
 ];
 type HazardRenamed = "activatedBy" | "activatedByTrigger" | "deactivated" | "activatedOn";
 /** The same field names (but for those named), each the same type, optionality aside. */

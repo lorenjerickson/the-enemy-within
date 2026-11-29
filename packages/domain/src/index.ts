@@ -12,3 +12,4 @@ export * from "./maps.ts";
 export * from "./characters.ts";
 export * from "./tokens.ts";
 export * from "./hazards.ts";
+export * from "./story.ts";
