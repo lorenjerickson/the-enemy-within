@@ -10,7 +10,7 @@ import { addTokenStatus, downTokens, getCharacterPlayer, getTokenMover, listToke
 import { clearRoundPlans, getPendingRound, getRoundPlan, setLastRoundLog, setPendingRound, setReplay } from "@/lib/db/rounds";
 import { closeRollRequest, closeRollOffRequests, openRollOffRequest, requestRoll, saveRollResult } from "@/lib/db/rolls";
 import { getEncounter, getEncounterWaiting, saveEncounter } from "@/lib/db/encounters";
-import { getGameTime, setGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { isGridlessLevel, listStructures } from "@/lib/db/maps";
 import { logSessionEvent } from "@/lib/db/sessions";
 import { ROUND_SECONDS } from "@/lib/roundPlan";
@@ -121,11 +121,11 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   closeRollOffRequests(); // the GM may have decided without waiting for them
   const { final, hp, log, frames, created, statuses, refits, story } = result;
   // The round took 6 s of game time: lasting areas left by it count from its end, and older ones may run out.
-  const now = Math.round((getGameTime() + ROUND_SECONDS / 60) * 1e6) / 1e6; // rounded, so 0.1-minute steps add up exactly
+  const now = Math.round((services.calendar.now(currentScope()) + ROUND_SECONDS / 60) * 1e6) / 1e6; // rounded, so 0.1-minute steps add up exactly
   const newAreas: { id: number; sec: number }[] = [];
   for (const { minutes, sec, ...c } of created) { const id = addLastingArea(levelId, { ...c, ends: Math.round((now + minutes) * 1e6) / 1e6 }); if (sec !== undefined) newAreas.push({ id, sec }); }
   for (const st of statuses) addTokenStatus(levelId, st.tokenId, st.status, Math.round((now + st.minutes) * 1e6) / 1e6);
-  setGameTime(now);
+  services.calendar.setTime(currentScope(), now);
   for (const r of refits) saveRefit(r.tokenId, r.equipment, r.swap, r.before, r.put); // the swap stays after the round
   for (const u of result.itemsUsed) useUpItem(u.tokenId, u.item); // consumables used this round are gone
   saveExposures(levelId, result.exposure); // still burning, poisoned… (lingering areas)
@@ -143,7 +143,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
     playImprovisation(getImprovisation(i.id)!);
   } // flammable areas fire reached this round: burning from now on
   // Hidden areas someone ended the round in: found (they know it's there now).
-  for (const l of lasting) if (l.visibility === "hidden" && !l.found && isActive(l as Hazard, getGameTime()) && [...final.values()].some((p) => inArea(l.area, { x: p.col + 0.5, y: p.row + 0.5 }))) setLastingAreaFound(l.id); // an active one found by being in it (a dormant one: by those who see it go off)
+  for (const l of lasting) if (l.visibility === "hidden" && !l.found && isActive(l as Hazard, services.calendar.now(currentScope())) && [...final.values()].some((p) => inArea(l.area, { x: p.col + 0.5, y: p.row + 0.5 }))) setLastingAreaFound(l.id); // an active one found by being in it (a dormant one: by those who see it go off)
   for (const [id, h] of hp) saveHp(id, h);
   saveAfflictions(levelId, result.afflictions); // effects put on, ticked, worn off or shaken off
   saveAuraPasses(levelId, result.passes); // who passed an aura's save and is still within it

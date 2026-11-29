@@ -3,7 +3,7 @@ import { getGmLevelId } from "@/lib/db/maps";
 import { getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
 import { getLastRoundLog, getReplay, readyTokens, rollingTokens, getPendingRound, getRoundStories } from "@/lib/db/rounds";
 import { listLastingAreas } from "@/lib/db/areas";
-import { getGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { gmStory } from "@/lib/roundStory";
 import GmRoundHistory, { type GmRound } from "./GmRoundHistory";
 import { endEncounter, gmRollInitiativeFor, resolveRound, rollInitiative, removeLasting } from "./gmActions";
@@ -59,7 +59,7 @@ export default function EncounterPanel() {
             <div className="space-y-1 rounded-box bg-base-100/50 p-2 text-xs" data-lasting-areas>
               <div className="font-semibold">Lasting areas</div>
               {listLastingAreas(levelId).map((l) => {
-                const rounds = Math.max(1, Math.round((l.ends - getGameTime()) * 10));
+                const rounds = Math.max(1, Math.round((l.ends - services.calendar.now(currentScope())) * 10));
                 return (
                   <form key={l.id} action={removeLasting.bind(null, l.id)} className="flex items-center gap-2">
                     <span className="flex-1">{l.name} <span className="opacity-60">({rounds < 10 ? `${rounds} round${rounds === 1 ? "" : "s"}` : `${Math.round(rounds / 10)} min`} left)</span></span>

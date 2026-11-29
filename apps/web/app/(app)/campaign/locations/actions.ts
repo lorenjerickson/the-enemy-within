@@ -22,7 +22,7 @@ import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/
 import { db } from "@/lib/db/connection";
 import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/db/areas";
 import { getCondition } from "@/lib/db/effects";
-import { getGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { catchInArea } from "../../../(play)/play/areas";
 
 import { ATTRIBUTES } from "@/lib/attributes";
@@ -696,7 +696,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
       const sent = (p.effectCopies as Record<string, Effect> | undefined)?.[e];
       return [asCondition(sent ? retune(base, sent) : base)];
     }) } : {}),
-    ...("lasts" in p ? { ends: Number(p.lasts) > 0 ? Math.round((getGameTime() + Math.min(100000, Number(p.lasts))) * 1e6) / 1e6 : UNTIL_REMOVED } : {}),
+    ...("lasts" in p ? { ends: Number(p.lasts) > 0 ? services.calendar.later(currentScope(), Math.min(100000, Number(p.lasts))) : UNTIL_REMOVED } : {}),
   });
   spreadFire(h.level_id); // a fire now, or flammable next to one
   revalidatePath("/play");

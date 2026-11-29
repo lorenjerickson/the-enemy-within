@@ -1,6 +1,6 @@
 /** Remembering that a dormant hazard went off (walks and rounds both): kept apart so round code can use it without importing walk code. */
 import { updateLastingArea } from "@/lib/db/areas";
-import { getGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { listTokens } from "@/lib/db/tokens";
 import { spring, type Hazard } from "@/lib/hazards";
 import { seesSpot } from "@/lib/sight";
@@ -12,6 +12,6 @@ export const hazardMiddle = (h: Hazard) => (h.area.shape === "line" ? { x: h.are
 export function markHazardSprung(levelId: number, h: Hazard, on: number | number[]): void {
   const ids = Array.isArray(on) ? on : [on];
   const saw = listTokens(levelId).filter((t) => t.character_id !== null && (ids.includes(t.id) || seesSpot(levelId, t.id, hazardMiddle(h)))).map((t) => t.id);
-  const { id, ...next } = spring(h, ids, getGameTime());
+  const { id, ...next } = spring(h, ids, services.calendar.now(currentScope()));
   updateLastingArea(id, { ...next, seenBy: [...new Set([...(h.seenBy ?? []), ...saw])] });
 }

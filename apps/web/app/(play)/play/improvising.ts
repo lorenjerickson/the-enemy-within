@@ -3,7 +3,7 @@
  * roll decides success or failure, and the matching outcome happens. What the improviser (and anyone it lands on) is told.
  */
 import { addLastingArea, getLastingArea, spreadFire } from "@/lib/db/areas";
-import { getGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { getCharacterPlayer, listTokens, tokenLabels } from "@/lib/db/tokens";
 import { getCondition } from "@/lib/db/effects";
 import { getEncounter } from "@/lib/db/encounters";
@@ -45,7 +45,7 @@ export function playOutcome(levelId: number, o: ImproviseOutcome, tokenId: numbe
     const id = addLastingArea(levelId, {
       ...s, name: s.name || name, area: templateArea(o.template, at, from), drawn: true,
       conditions: (effectIds ?? []).flatMap((e) => { const c = getCondition(e); return c ? [c] : []; }),
-      ends: minutes > 0 ? Math.round((getGameTime() + minutes) * 1e6) / 1e6 : UNTIL_REMOVED,
+      ends: minutes > 0 ? services.calendar.later(currentScope(), minutes) : UNTIL_REMOVED,
     });
     // Like an area switched on: whoever is in it now is caught (coming in), and fire spreads.
     const l = getLastingArea(id);

@@ -42,6 +42,13 @@ module.exports = {
       to: { pathNot: ["^packages/services/", "^packages/domain/", "^packages/engine/", "/zod/"], dependencyTypesNot: ["core"] },
     },
     {
+      name: "app-uses-services-not-db",
+      severity: "error",
+      comment: "Pages and server actions call the application services (lib/services.ts), not the database. Grows area by area through Phase 2 until it covers all of lib/db.",
+      from: { path: "^apps/web/app/" },
+      to: { path: "^apps/web/lib/db/(calendar|calendarRepository)\\.ts$" },
+    },
+    {
       name: "no-orphans-in-packages",
       severity: "warn",
       comment: "A module in a shared package nothing imports (and that isn't an entry point) is probably dead.",

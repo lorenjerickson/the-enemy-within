@@ -7,7 +7,7 @@ import { getAssetUrl, getLevelAmbient, listPositionalSounds } from "@/lib/db/med
 import { listLastingAreas } from "@/lib/db/areas";
 import { getTokenActor, type ActorToken, getLevelPlace, getPlayerTokenLevelId, listPlayerCharacters, listSightings, getPlayerToken, getLinkPrompt, getStandingOrder, listTokens, tokenLabels, downTokens } from "@/lib/db/tokens";
 import { getGmLevelId, listLevels, listStructures } from "@/lib/db/maps";
-import { getGameTime, listTimers } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { getOpenGameSession, markPresent, gmPlayedPlayers, isRemovedFrom, type GameSession } from "@/lib/db/sessions";
 import { listMapTriggers } from "@/lib/db/traps";
 import { getOpenRollRequest, rollsWaiting } from "@/lib/db/rolls";
@@ -97,7 +97,7 @@ function GmView({ session }: { session: GameSession }) {
     { id: "locations", label: "Locations", icon: "map", content: <LocationsPanel /> },
     { id: "encounter", label: "Encounter", icon: "swords", content: <EncounterPanel /> },
     { id: "health", label: "Health", icon: "heart", content: <HealthPanel /> },
-    { id: "time", label: "Time", icon: "clock", content: <CalendarPanel now={getGameTime()} timers={listTimers()} /> },
+    { id: "time", label: "Time", icon: "clock", content: <CalendarPanel now={services.calendar.now(currentScope())} timers={services.calendar.timers(currentScope())} /> },
     {
       id: "triggers",
       label: "Triggers",
@@ -288,7 +288,7 @@ function PlayerView({ session, user }: { session: GameSession; user: User }) {
       {real && levelId !== undefined && <SharedAmbient ambient={getLevelAmbient(levelId)} />}
       {/* Sounds where they are: the GM's placed looping sounds by distance, and the sounds of areas they can see. */}
       {real && levelId !== undefined && <NearbySounds sounds={listPositionalSounds(levelId).filter((p) => p.loop)} at={me && me.level_id === levelId ? { x: me.col + 0.5, y: me.row + 0.5 } : null} />}
-      {real && levelId !== undefined && <AreaSounds sounds={(listLastingAreas(levelId) as Hazard[]).filter((l) => !!me && heardBy(l, me.token_id, getGameTime())).flatMap((l) => { const url = getAssetUrl(l.sound!); return url ? [{ id: l.id, url }] : []; })} player />}
+      {real && levelId !== undefined && <AreaSounds sounds={(listLastingAreas(levelId) as Hazard[]).filter((l) => !!me && heardBy(l, me.token_id, services.calendar.now(currentScope()))).flatMap((l) => { const url = getAssetUrl(l.sound!); return url ? [{ id: l.id, url }] : []; })} player />}
       {real && <SoundControl />}
       {!real && <ActingAs session={session} user={user} name={creature !== null && me ? tokenLabels(me.level_id).get(me.token_id) ?? me.name : user.name} />}
       {/* Watching: their prompts show as they see them, but can't be rolled. */}

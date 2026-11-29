@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { getGameSession } from "@/lib/db/sessions";
-import { getGameTime, listTimers } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { listTriggers } from "@/lib/db/story";
 import { triggerText } from "@/lib/game";
 import { scriptNames } from "@/lib/scriptNames";
@@ -64,7 +64,7 @@ export default async function Session({ params }: { params: Promise<{ id: string
       )}
       {!lobby && (
         <>
-          <CalendarPanel now={getGameTime()} timers={listTimers()} />
+          <CalendarPanel now={services.calendar.now(currentScope())} timers={services.calendar.timers(currentScope())} />
           <TriggersPanel triggers={listTriggers().map((t) => ({ id: t.id, text: triggerText(t), fired: t.fired, error: t.error }))} />
           <ScriptConsole names={scriptNames()} />
         </>

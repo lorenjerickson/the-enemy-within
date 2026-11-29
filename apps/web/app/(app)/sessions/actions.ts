@@ -12,7 +12,7 @@ import { restStrain } from "@/lib/db/effects";
 import { beginGameSession, getOpenGameSession, setSessionMember } from "@/lib/db/sessions";
 import { deleteTrigger } from "@/lib/db/story";
 import { getGmLevelId } from "@/lib/db/maps";
-import { getGameTime, setGameTime } from "@/lib/db/calendar";
+import { currentScope, services } from "@/lib/services";
 import { endSession as end, startSession as start } from "@/lib/sessionLog";
 
 /** Runs a console script; `answers` are the GM's choices so far for its select() prompts. */
@@ -29,7 +29,7 @@ export async function runScript(source: string, answers: ScriptAnswers = []): Pr
 export async function advanceTime(minutes: number) {
   await requireGm();
   const step = Math.max(0, Number(minutes) || 0);
-  setGameTime(getGameTime() + step);
+  services.calendar.advance(currentScope(), step);
   passTimeForEffects(step); // effects (Poisoned…) tick a round per 6 s out of an encounter
   exposureOverTime(step); // and lingering harm (still burning…) lands again, less each 6 s
   fireTriggers(); // e.g. ON timer.expired
@@ -40,7 +40,7 @@ export async function advanceTime(minutes: number) {
 export async function takeRest(kind: "short" | "long") {
   await requireGm();
   const minutes = kind === "short" ? 60 : 480;
-  setGameTime(getGameTime() + minutes);
+  services.calendar.advance(currentScope(), minutes);
   passTimeForEffects(minutes);
   exposureOverTime(minutes);
   restStrain(kind === "short" ? "short" : "long");
