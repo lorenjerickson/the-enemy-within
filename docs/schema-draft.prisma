@@ -31,10 +31,9 @@ model User {
   contact            String?
   passwordHash       String? // null once they sign in through Auth0
   authSubject        String?   @unique // Auth0's id for them (Phase 7)
-  gm                 Boolean   @default(false) // may author worlds and run campaigns (their own)
-  admin              Boolean   @default(false) // the first GM: may revoke the GM role
   mustChangePassword Boolean   @default(false)
   logins             Login[]
+  roles              UserRole[]
   characters         Character[]
   worlds             World[]
   campaigns          Campaign[]
@@ -42,6 +41,15 @@ model User {
   presence           Presence[]
   gmViews            GmView[]
   rollRequests       RollRequest[]
+}
+
+/// A role granted to a user (player, gm, admin; spectator to come): any set of them, each once.
+model UserRole {
+  userId Int
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   String // Role
+
+  @@id([userId, role])
 }
 
 /// A login: one signed-in browser (its cookie token). "Session" always means a game night (GameSession).

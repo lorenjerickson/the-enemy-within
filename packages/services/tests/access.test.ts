@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { User, UserId } from "@tew/domain";
-import { canAuthor, canGrantGm, canManageUsers, canPlay, canRevokeGm, canRun, worldsToAuthor } from "../src/access.ts";
+import type { Role, User, UserId } from "@tew/domain";
+import { canAuthor, canGrant, canManageUsers, canPlay, canRevoke, canRun, worldsToAuthor } from "../src/access.ts";
 
-const user = (id: number, gm = false, admin = false): User =>
-  ({ id: id as UserId, name: `U${id}`, username: `u${id}`, contact: null, gm, admin, mustChangePassword: false });
-const admin = user(1, true, true), gm2 = user(2, true), player = user(3);
+const user = (id: number, ...roles: Role[]): User =>
+  ({ id: id as UserId, name: `U${id}`, username: `u${id}`, contact: null, roles, mustChangePassword: false });
+const admin = user(1, "admin", "gm"), gm2 = user(2, "gm", "player"), player = user(3, "player"), nobody = user(4);
 const w1 = { ownerId: admin.id }, w2 = { ownerId: gm2.id };
 
 test("a GM authors only their own worlds, and sees only those as GM", () => {
@@ -13,6 +13,7 @@ test("a GM authors only their own worlds, and sees only those as GM", () => {
   assert.equal(canAuthor(admin, w2), false);
   assert.equal(canAuthor(gm2, w2), true);
   assert.equal(canAuthor(player, { ownerId: player.id }), false, "not a GM");
+  assert.equal(canAuthor(user(5, "admin"), { ownerId: 5 as UserId }), false, "admin doesn't imply GM");
   assert.deepEqual(worldsToAuthor(gm2, [w1, w2]), [w2]);
 });
 
@@ -22,19 +23,24 @@ test("a GM runs only their own campaigns, in their own worlds", () => {
   assert.equal(canRun(admin, { ownerId: gm2.id }, w1), false, "someone else's campaign");
 });
 
-test("anyone plays where their character is, a GM too (in someone else's campaign)", () => {
+test("players play where their character is; a GM with the player role too; GM alone doesn't imply player", () => {
   assert.equal(canPlay(player, [{ playerId: player.id }]), true);
   assert.equal(canPlay(gm2, [{ playerId: player.id }, { playerId: gm2.id }]), true);
+  assert.equal(canPlay(admin, [{ playerId: admin.id }]), false, "no player role");
   assert.equal(canPlay(player, [{ playerId: null }]), false);
 });
 
-test("users: every GM sees and creates them and grants the GM role; only the admin revokes it", () => {
+test("roles: GMs see users and grant gm and player; only an admin revokes gm, never their own; admin isn't granted", () => {
   assert.equal(canManageUsers(gm2), true);
   assert.equal(canManageUsers(player), false);
-  assert.equal(canGrantGm(gm2, player), true);
-  assert.equal(canGrantGm(player, gm2), false);
-  assert.equal(canRevokeGm(gm2, admin), false);
-  assert.equal(canRevokeGm(admin, gm2), true);
-  assert.equal(canRevokeGm(admin, admin), false, "there's always an admin GM");
-  assert.equal(canRevokeGm(admin, player), false, "not a GM");
+  assert.equal(canGrant(gm2, nobody, "player"), true);
+  assert.equal(canGrant(gm2, player, "gm"), true);
+  assert.equal(canGrant(gm2, player, "player"), false, "already has it");
+  assert.equal(canGrant(player, nobody, "player"), false);
+  assert.equal(canGrant(admin, gm2, "admin"), false);
+  assert.equal(canRevoke(gm2, admin, "gm"), false);
+  assert.equal(canRevoke(admin, gm2, "gm"), true);
+  assert.equal(canRevoke(admin, admin, "gm"), false, "there's always an admin GM");
+  assert.equal(canRevoke(gm2, player, "player"), true);
+  assert.equal(canRevoke(admin, gm2, "admin"), false);
 });

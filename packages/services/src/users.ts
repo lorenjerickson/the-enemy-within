@@ -1,7 +1,7 @@
 import type { User, UserId } from "@tew/domain";
 
 /** A user as created: the repository gives them an id; anyone but a GM starts with a temporary password to change. */
-export type NewUser = Pick<User, "name" | "username" | "contact" | "gm" | "admin">;
+export type NewUser = Pick<User, "name" | "username" | "contact" | "roles">;
 
 /**
  * Users and their logins, as stored. Users belong to the platform, not a world or campaign, so these calls take no
@@ -15,7 +15,7 @@ export interface UserRepository {
   byCredentials(username: string, password: string): User | undefined;
   /** A new password; they needn't change it again. */
   setPassword(id: UserId, password: string): void;
-  /** The admin: the first GM. */
+  /** The first admin (created at first start). */
   admin(): User | undefined;
   user(id: UserId): User | undefined;
   /** Everyone, by name. */

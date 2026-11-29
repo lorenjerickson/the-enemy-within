@@ -158,7 +158,7 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 ### Phase 5b: Multiple GMs
 
 Brought forward from Phase 7 (Loren, 2026-11-29) for a **bake-off**: two GMs each build their own world and campaign from scratch, and compare how they play. It happens once the backlog paused for productization is resolved, so this comes straight after PostgreSQL, where every table already knows its world and campaign (nothing is built twice in SQLite).
-- Users carry `gm` and `admin` flags (the domain has them from Phase 2): anyone can be a player; the first GM, created at first start, is the admin; any GM grants the GM role, only the admin revokes it (a revoked GM's worlds stay theirs, out of reach).
+- Users carry a set of roles (`Role`: player, gm, admin; spectator coming), each granted, never implied by another (the domain has them from Phase 2). The first GM, created at first start, gets admin; any GM grants the GM and player roles, only an admin revokes the GM role (a revoked GM's worlds stay theirs, out of reach).
 - A GM authors only the worlds they created and runs campaigns only in them; as GM they see only their own work. Anyone plays where their character is. The rules are `@tew/services/access` (pure, tested from Phase 2); services check them on every call.
 - One login for every role; the current world and campaign are chosen per login, and `currentScope()` reads them.
 - Screens: granting and revoking the GM role; a GM's worlds and campaigns (create, switch); a player's campaigns (switch, if in more than one).
