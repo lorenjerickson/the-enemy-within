@@ -4,8 +4,8 @@
  * position comes from a hash of i and the current time. Effects have no hard edges: everything fades out
  * towards the edge of its area.
  */
-export const EFFECT_KINDS = ["rain", "snow", "wind", "fog", "clouds", "fire", "lightning", "poison", "acid", "necrotic", "radiant", "psychic", "force", "oil"] as const;
-export type EffectKind = (typeof EFFECT_KINDS)[number];
+import type { EffectKind } from "@tew/engine/looks";
+export { EFFECT_KINDS, type EffectKind } from "@tew/engine/looks"; // the looks are the engine's (packages/engine/src/looks.ts); drawing them is the app's
 
 export const EFFECT_LABELS: Record<EffectKind, string> = {
   rain: "Rain",

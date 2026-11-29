@@ -47,6 +47,9 @@ importers:
       '@tew/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@tew/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.2.0
@@ -108,6 +111,19 @@ importers:
       zod:
         specifier: ^4
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22
+        version: 22.20.5
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
+  packages/engine:
+    dependencies:
+      '@tew/domain':
+        specifier: workspace:*
+        version: link:../domain
     devDependencies:
       '@types/node':
         specifier: ^22

@@ -29,6 +29,13 @@ module.exports = {
       to: { pathNot: ["^packages/domain/", "/zod/"], dependencyTypesNot: ["core"] },
     },
     {
+      name: "engine-imports-only-domain",
+      severity: "error",
+      comment: "The engine is pure rules: it depends on its own modules and the domain model, nothing else (no app, database, framework or library).",
+      from: { path: "^packages/engine/src/" },
+      to: { pathNot: ["^packages/engine/", "^packages/domain/", "/zod/"], dependencyTypesNot: ["core"] },
+    },
+    {
       name: "no-orphans-in-packages",
       severity: "warn",
       comment: "A module in a shared package nothing imports (and that isn't an entry point) is probably dead.",
