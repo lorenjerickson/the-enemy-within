@@ -9,7 +9,6 @@ import { requireGm, setActingAs } from "@/lib/auth";
 import { cleanAnswers, type ScriptAnswers } from "@/lib/scriptPrompt";
 import { fireTriggers, tryGameScript, type ScriptResult } from "@/lib/game";
 import { restStrain } from "@/lib/db/effects";
-import { deleteTrigger } from "@/lib/db/story";
 import { getGmLevelId } from "@/lib/db/maps";
 import { currentScope, services } from "@/lib/services";
 import { endSession as end, startSession as start } from "@/lib/sessionLog";
@@ -51,7 +50,7 @@ export async function takeRest(kind: "short" | "long") {
 /** Cancels a waiting trigger, or clears one from the list. */
 export async function removeTrigger(id: number) {
   await requireGm();
-  deleteTrigger(Number(id));
+  services.scriptState.deleteTrigger(currentScope(), Number(id));
   revalidatePath("/sessions", "layout");
 }
 

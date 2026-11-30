@@ -1,5 +1,6 @@
 "use server";
 
+import type { DiscoveryId } from "@tew/domain";
 import { has } from "@tew/services/access";
 
 import { timedAction } from "@/lib/timedAction";
@@ -31,7 +32,6 @@ import { syncAurasOn } from "@/lib/auraSync";
 import { snapHeight } from "@/lib/gravity";
 import { blockingSegments, insidePolygon, visibilityPolygon, type Point } from "@/lib/visibility";
 import { FEET_PER_SQUARE, clearPath, reachableSquares, shortestPath, squareKey, squareRoute } from "@/lib/movement";
-import { revealDiscovery } from "@/lib/storyRules";
 import { SEARCH_DC, SEARCH_RANGE } from "@/lib/playerActions";
 
 import { hazardRolled } from "./hazards";
@@ -54,6 +54,7 @@ import { improvisationRolled } from "./improvising";
 import { getLastingArea, listHazards, listLastingAreas, setLastingAreaFound } from "@/lib/db/areas";
 import { inArea, type LastingArea } from "@/lib/aoe";
 import { currentScope, services } from "@/lib/services";
+import { revealAndRun } from "@/lib/game";
 
 /** Whether a Search from `p` reaches an area: within 10 ft of it (inside it, or near its middle or edge). */
 const caughtByNear = (l: LastingArea, p: { x: number; y: number }) => inArea(l.area, p) || Math.hypot(p.x - l.area.origin.x, p.y - l.area.origin.y) <= l.area.size + SEARCH_RANGE + 0.5;
@@ -264,7 +265,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
       : [];
     for (const s of found) {
       setSecretRevealed(s.id, true);
-      if (s.discovery_id) revealDiscovery(s.discovery_id); // into the party's journals
+      if (s.discovery_id) revealAndRun(s.discovery_id as DiscoveryId); // into the party's journals
     }
     // Hidden hazards (a pit, a pocket of gas) in range whose find DC they beat (each has its own); not spent or off.
     const areas = me ? (listLastingAreas(me.level_id) as Hazard[]).filter((l) => l.visibility === "hidden" && !l.found && !l.spent && !l.off && scored.total >= (l.findDc ?? 14) && caughtByNear(l, { x: me.col + 0.5, y: me.row + 0.5 })) : [];

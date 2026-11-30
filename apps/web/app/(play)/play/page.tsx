@@ -14,7 +14,6 @@ import { listMapTriggers } from "@/lib/db/traps";
 import { getOpenRollRequest, rollsWaiting } from "@/lib/db/rolls";
 import { getEncounter } from "@/lib/db/encounters";
 import { getRoundPlan, listPlanTargets, listPlanRoutes, getReplay } from "@/lib/db/rounds";
-import { listTriggers } from "@/lib/db/story";
 
 import type { Viewer as User } from "@/lib/actor";
 import { triggerText } from "@/lib/game";
@@ -42,7 +41,6 @@ import { listLights, listEffects } from "@/lib/db/mapThings";
 import { listSecrets } from "@/lib/db/story";
 
 import { listEffectDefs } from "@/lib/db/effects";
-import { listDiscoveries } from "@/lib/story";
 import { listLibraryScripts } from "@/lib/scriptLibrary";
 import type { PlanStep } from "@/lib/roundPlan";
 import { agreedImprovisation, improvisationResult, listAgreedImprovisations, listMissedImprovisations, listOpenImprovisations, openImprovisation, templateOf, waitingOnTemplate } from "@/lib/improvise";
@@ -103,7 +101,7 @@ function GmView({ session }: { session: GameSession }) {
       id: "triggers",
       label: "Triggers",
       icon: "bolt",
-      content: <TriggersPanel triggers={listTriggers().map((t) => ({ id: t.id, text: triggerText(t), fired: t.fired, error: t.error }))} />,
+      content: <TriggersPanel triggers={services.scriptState.triggers(currentScope()).map((t) => ({ id: t.id, text: triggerText(t), fired: t.fired, error: t.error }))} />,
     },
     { id: "script", label: "Script", icon: "code", content: <ScriptConsole names={scriptNames()} /> },
     {
@@ -341,7 +339,7 @@ function improviseChoices(levelId: number): ImproviseChoices {
       light: listLights(levelId).map((x) => ({ id: x.id, name: x.name ?? `Light ${x.id}` })),
       effect: listEffects(levelId).map((x) => ({ id: x.id, name: x.name })),
       secret: listSecrets(levelId).map((x) => ({ id: x.id, name: x.name })),
-      discovery: listDiscoveries().map((x) => ({ id: x.id, name: x.title })),
+      discovery: services.story.discoveries(currentScope()).map((x) => ({ id: x.id, name: x.title })),
       area: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),
     },
     scripts: listLibraryScripts().map((x) => x.name),

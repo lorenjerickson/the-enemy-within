@@ -1,10 +1,10 @@
 "use server";
 
+import type { DiscoveryId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
 import { requireGm } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { revealDiscovery } from "@/lib/storyRules";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
 import { setDoorLocked, setLockDc, saveHideWalls, savePartyStart, clearPartyStart, saveFigureHeight, getTileLevel, isGridlessLevel, isPortraitLevel, listStructures, setDoorOpen, saveIllumination, addStructure, addTile, deleteStructure, deleteLevelStructures, setStructureEnds, splitStructure, deleteTile, moveTile, addLevel, listLevels, listLocations, removeLevel, saveBackground, saveLocation, saveGrid, saveMapImage, saveTemplateColors, setLayerVisible } from "@/lib/db/maps";
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
@@ -34,7 +34,7 @@ import { CLIP_MODES, CONTROL_EDGES, type ControlEdge, type ClipMode, LIGHT_KINDS
 import { checkScript } from "@/lib/script";
 import { EFFECT_KINDS, type EffectKind } from "@/lib/effects";
 import { landingRow, snapHeight } from "@/lib/gravity";
-import { tryGameScript, type ScriptResult } from "@/lib/game";
+import { revealAndRun, tryGameScript, type ScriptResult } from "@/lib/game";
 import { cleanAnswers, type ScriptAnswers } from "@/lib/scriptPrompt";
 import { TRAITS, rearm, type Hazard } from "@/lib/hazards";
 import { effectOfCondition, retune } from "@/lib/effectCopy";
@@ -589,7 +589,7 @@ export async function removeSecret(locationId: number, id: number) {
 export async function revealSecret(locationId: number, id: number, revealed: boolean, discoveryId: number | null) {
   await requireGm();
   setSecretRevealed(Number(id), !!revealed);
-  if (revealed && discoveryId) revealDiscovery(Number(discoveryId));
+  if (revealed && discoveryId) revealAndRun(Number(discoveryId) as DiscoveryId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 

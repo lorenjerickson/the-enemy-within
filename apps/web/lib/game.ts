@@ -1,3 +1,4 @@
+import type { CharacterId, DiscoveryId } from "@tew/domain";
 import type { ScriptToRun, Step } from "@tew/services/story";
 import { MAX_SCORE, MIN_SCORE, modifier, type Attributes } from "./attributes";
 import { rollDice } from "./dice";
@@ -772,6 +773,12 @@ function readableCondition(t: Pick<Trigger, "prelude" | "condition">): string {
 export function runAttached(s: ScriptToRun): { ok: boolean; note: string; error?: string } {
   const r = tryGameScript(s.script);
   return r.ok ? { ok: true, note: `${s.ran}${r.value}` } : { ok: false, note: `${s.failed}${r.error}`, error: r.error };
+}
+
+/** Reveals a discovery to some of the party (by default all of it) and runs its "when found" script if it's the first time. */
+export function revealAndRun(id: DiscoveryId, characterIds?: CharacterId[]): ReturnType<typeof runAttached> | null {
+  const whenFound = services.story.reveal(currentScope(), id, characterIds);
+  return whenFound && runAttached(whenFound);
 }
 
 /** Walks what settling an objective set off, in order: notes as they are, scripts run (the GM's notes on each). */

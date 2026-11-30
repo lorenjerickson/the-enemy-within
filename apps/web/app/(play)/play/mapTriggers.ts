@@ -3,17 +3,17 @@
  * player learns only what it does to them (a trap it sets off on them; being stopped). Rounds note which fire and
  * apply them after the round (see workOutRound).
  */
+import type { DiscoveryId } from "@tew/domain";
 import { getDoor, setDoorLocked, setDoorOpen } from "@/lib/db/maps";
 import { listMapTriggers, markMapTriggerSprung, setMapTriggerFound } from "@/lib/db/traps";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { listTokens } from "@/lib/db/tokens";
 import { setMapThingOn } from "@/lib/db/mapThings";
-import { revealDiscovery } from "@/lib/storyRules";
 import { allegianceOf } from "@/lib/sides";
 import { sprungByStep, sprungWhereStanding } from "@/lib/traps";
 import { describeOutcome, type MapTrigger } from "@/lib/triggers";
 import type { Point } from "@/lib/visibility";
-import { runGameScript, setHazardOutcome, type HazardOp } from "@/lib/game";
+import { revealAndRun, runGameScript, setHazardOutcome, type HazardOp } from "@/lib/game";
 import { ScriptError } from "@/lib/script";
 import { setOffHazard } from "./hazards";
 import { isActive, type Hazard } from "@/lib/hazards";
@@ -43,8 +43,8 @@ export function fireTrigger(levelId: number, t: MapTrigger, tokenId: number | nu
     else if (o.kind === "secret") {
       setSecretRevealed(o.secret, true);
       const d = listSecrets(levelId).find((s) => s.id === o.secret)?.discovery_id;
-      if (d) revealDiscovery(d);
-    } else if (o.kind === "discovery") revealDiscovery(o.discovery);
+      if (d) revealAndRun(d as DiscoveryId);
+    } else if (o.kind === "discovery") revealAndRun(o.discovery as DiscoveryId);
     else if (o.kind === "area") for (const [id, lines] of hazardNow(levelId, { id: o.area, to: o.to })) told.set(id, [...(told.get(id) ?? []), ...lines]);
     else if (o.kind === "script") {
       try { runGameScript(o.script, levelId); } catch (e) {

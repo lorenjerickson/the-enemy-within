@@ -19,7 +19,7 @@ export default function SecretsEditor({
 }: {
   draft: SecretDraft;
   onDraftChange: (d: SecretDraft) => void;
-  discoveries: { id: number; title: string; text: string; found: number }[];
+  discoveries: { id: number; title: string; text: string; found: boolean }[];
   secrets: MapSecret[];
   onReveal: (s: MapSecret, revealed: boolean) => void;
   onRemove: (id: number) => void;

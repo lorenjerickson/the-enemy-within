@@ -158,7 +158,7 @@ export default function MapView({
   secrets: MapSecret[]; // hidden things (players get only the revealed ones)
   trapEffects?: Effect[]; // catalog effects lasting rounds, for what hazards put on (tuned in place: backlog W)
   triggers?: MapTrigger[]; // the GM's map triggers (players get none)
-  discoveries?: { id: number; title: string; text: string; found: number }[]; // for the secrets editor
+  discoveries?: { id: number; title: string; text: string; found: boolean }[]; // for the secrets editor
   hideWalls: boolean; // the GM has hidden wall lines from their view
   linkPrompt?: { id: number; to: string; back: Point; showAt?: number } | null; // from the server: a level link their character reached in a round
   fog?: { viewers: number[]; explored: Point[]; sight?: Record<number, number>; darkvision?: Record<number, number>; move?: { tokenId: number; feet: number; free: boolean; from?: { col: number; row: number }; perSecond?: number; runPerSecond?: number } | null }; // from: where their round plan leaves them // a player's fog of war: their characters, where they've stood before, and how far they can still move
