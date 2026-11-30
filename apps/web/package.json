@@ -20,6 +20,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
     "@lezer/highlight": "^1.2.5",
+    "@next/env": "16.4.3",
     "@tew/domain": "workspace:*",
     "@tew/engine": "workspace:*",
     "@tew/services": "workspace:*",

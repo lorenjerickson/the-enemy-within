@@ -44,6 +44,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@next/env':
+        specifier: 16.4.3
+        version: 16.4.3
       '@tew/domain':
         specifier: workspace:*
         version: link:../../packages/domain
