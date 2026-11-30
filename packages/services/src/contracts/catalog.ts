@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository } from "../catalog.ts";
+import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository } from "../catalog.ts";
 import type { WorldScope } from "../scope.ts";
 
 /** What every ItemRepository must do. Each test writes items of its own and finds them by id. */
@@ -60,5 +60,64 @@ export function creatureKindsContract(name: string, repo: () => CreatureKindRepo
     const z = r.saveCreatureKind(scope, null, rat({ name: "Zz last" })), a = r.saveCreatureKind(scope, null, rat({ name: "Aa first" }));
     const ids = r.creatureKinds(scope).map((k) => k.id);
     assert.ok(ids.indexOf(a) < ids.indexOf(z));
+  });
+}
+
+/** What every ProfessionRepository must do. Each test writes professions and ranks of its own. */
+export function professionsContract(name: string, repo: () => ProfessionRepository, scope: WorldScope): void {
+  const ids = (rs: { id: number }[]) => rs.map((r) => r.id).sort((a, b) => a - b);
+  const setup = (r: ProfessionRepository, label: string) => {
+    const law = r.saveProfession(scope, null, { name: `Law ${label}`, description: "Keeping the peace." });
+    const rank = (n: string) => r.saveRank(scope, null, { professionId: law, name: `${n} ${label}`, description: "" });
+    const cop = rank("Beat cop"), det = rank("Detective"), eye = rank("Private eye");
+    r.link(scope, cop, det);
+    r.link(scope, det, eye);
+    return { law, cop, det, eye };
+  };
+
+  test(`${name}: a profession and its ranks are saved, listed by name, and updated (a rank keeps its profession)`, () => {
+    const r = repo(), { law, cop, det, eye } = setup(r, "A");
+    assert.deepEqual(r.profession(scope, law), { id: law, name: "Law A", description: "Keeping the peace." });
+    assert.deepEqual(ids(r.ranks(scope, law)), ids([{ id: cop }, { id: det }, { id: eye }]));
+    assert.ok(ids(r.ranks(scope)).includes(cop));
+    const other = r.saveProfession(scope, null, { name: "Other A", description: "" });
+    r.saveRank(scope, det, { professionId: other, name: "Inspector A", description: "Plain clothes." });
+    assert.deepEqual(r.rank(scope, det), { id: det, professionId: law, name: "Inspector A", description: "Plain clothes." });
+    r.saveProfession(scope, law, { name: "Law enforcement A", description: "" });
+    assert.equal(r.profession(scope, law)?.name, "Law enforcement A");
+  });
+
+  test(`${name}: ranks lead on to others; a rank can't lead to itself; links can be removed`, () => {
+    const r = repo(), { cop, det, eye } = setup(r, "B");
+    assert.deepEqual(ids(r.nextRanks(scope, cop)), [det]);
+    assert.deepEqual(ids(r.previousRanks(scope, eye)), [det]);
+    r.link(scope, det, det);
+    assert.deepEqual(ids(r.nextRanks(scope, det)), [eye]);
+    r.unlink(scope, det, eye);
+    assert.deepEqual(r.nextRanks(scope, det), []);
+  });
+
+  test(`${name}: moving a rank takes the ranks it leads to with it, and refuses to put it after itself or a later rank`, () => {
+    const r = repo(), { law, cop, det, eye } = setup(r, "C");
+    const army = r.saveProfession(scope, null, { name: "Army C", description: "" });
+    r.moveRank(scope, det, null, army);
+    assert.deepEqual([r.rank(scope, det)?.professionId, r.rank(scope, eye)?.professionId], [army, army]);
+    assert.deepEqual(r.nextRanks(scope, cop), [], "the link from the rank left behind goes");
+    assert.deepEqual(ids(r.nextRanks(scope, det)), [eye], "links within what moved stay");
+    assert.throws(() => r.moveRank(scope, det, eye, army));
+    r.moveRank(scope, det, cop, law);
+    assert.deepEqual(ids(r.nextRanks(scope, cop)), [det]);
+  });
+
+  test(`${name}: deleting a rank joins the ranks before and after it; a profession goes only once its ranks have`, () => {
+    const r = repo(), { law, cop, det, eye } = setup(r, "D");
+    r.deleteRank(scope, det);
+    assert.equal(r.rank(scope, det), undefined);
+    assert.deepEqual(ids(r.nextRanks(scope, cop)), [eye]);
+    assert.throws(() => r.deleteProfession(scope, law));
+    r.deleteRank(scope, cop);
+    r.deleteRank(scope, eye);
+    r.deleteProfession(scope, law);
+    assert.equal(r.profession(scope, law), undefined);
   });
 }

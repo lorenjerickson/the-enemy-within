@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActionId, CreatureKindId, EffectId, ItemId, ProfessionId } from "./ids.ts";
+import { ActionId, CreatureKindId, EffectId, ItemId, ProfessionId, RankId } from "./ids.ts";
 import { Effect } from "./effects.ts";
 import { AreaShape, Attribute, Attributes, Boost, DamageType, DurationUnit, Movement, RollGrant, RollMode, TargetCount, TargetWho } from "./basics.ts";
 
@@ -60,9 +60,23 @@ export const CreatureKind = z.object({
 });
 export type CreatureKind = z.infer<typeof CreatureKind>;
 
-/** Who grants an action: exactly one profession, item or creature kind. */
+/**
+ * A profession: a progression of ranks a character can follow (Law Enforcement: Beat Cop → Detective → Private Eye).
+ * (The database calls professions profession_groups, and ranks professions: docs/domain-language.md.)
+ */
+export const Profession = z.object({ id: ProfessionId, name: z.string(), description: z.string() });
+export type Profession = z.infer<typeof Profession>;
+
+/**
+ * A rank: one step in a profession (Detective). Ranks lead on to further ranks (advancements); a rank grants
+ * modifiers, starting items and actions; a character holds one rank.
+ */
+export const Rank = z.object({ id: RankId, professionId: ProfessionId.nullable(), name: z.string(), description: z.string() });
+export type Rank = z.infer<typeof Rank>;
+
+/** Who grants an action: exactly one rank, item or creature kind. */
 export const ActionGrantor = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("profession"), id: ProfessionId }),
+  z.object({ kind: z.literal("rank"), id: RankId }),
   z.object({ kind: z.literal("item"), id: ItemId }),
   z.object({ kind: z.literal("creatureKind"), id: CreatureKindId }),
 ]);

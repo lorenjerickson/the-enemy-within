@@ -1,5 +1,5 @@
-import type { CreatureKind, CreatureKindId, Item, ItemId } from "@tew/domain";
-import type { CreatureKindRepository, ItemRepository } from "../src/catalog.ts";
+import type { CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
+import type { CreatureKindRepository, ItemRepository, ProfessionRepository } from "../src/catalog.ts";
 
 /** A catalogue in memory, for the service's tests (it keeps the contracts like any other repository). */
 export function memoryItems(): ItemRepository {
@@ -23,4 +23,50 @@ export function memoryCreatureKinds(): CreatureKindRepository {
     creatureKind: (_s, id) => { const k = kinds.get(id); return k && copy(k); },
     saveCreatureKind(_s, id, kind) { const at = (id ?? next++) as CreatureKindId; kinds.set(at, copy({ ...kind, id: at })); return at; },
   };
+}
+
+/** Professions, ranks and advancements in memory. */
+export function memoryProfessions(): ProfessionRepository {
+  const professions = new Map<number, Profession>(), ranks = new Map<number, Rank>(), links = new Set<string>();
+  let next = 1;
+  const byName = <T extends { name: string }>(xs: T[]) => [...xs].sort((a, b) => a.name.localeCompare(b.name)).map((x) => ({ ...x }));
+  const pairs = () => [...links].map((k) => k.split(":").map(Number) as [number, number]);
+  const later = (id: number) => {
+    const out: number[] = [], todo = [id];
+    while (todo.length) { const at = todo.pop()!; for (const [f, t] of pairs()) if (f === at && t !== id && !out.includes(t)) { out.push(t); todo.push(t); } }
+    return out;
+  };
+  const self: ProfessionRepository = {
+    professions: () => byName([...professions.values()]),
+    profession: (_s, id) => { const p = professions.get(id); return p && { ...p }; },
+    saveProfession(_s, id, p) { const at = (id ?? next++) as ProfessionId; professions.set(at, { ...p, id: at }); return at; },
+    deleteProfession(_s, id) { if ([...ranks.values()].some((r) => r.professionId === id)) throw new Error("Remove its ranks first"); professions.delete(id); },
+    ranks: (_s, pid) => byName([...ranks.values()].filter((r) => pid === undefined || r.professionId === pid)),
+    rank: (_s, id) => { const r = ranks.get(id); return r && { ...r }; },
+    saveRank(_s, id, r) {
+      if (id !== null) { const was = ranks.get(id); if (was) ranks.set(id, { ...was, name: r.name, description: r.description }); return id; }
+      const at = next++ as RankId; ranks.set(at, { ...r, id: at }); return at;
+    },
+    nextRanks: (_s, id) => byName(pairs().filter(([f]) => f === id).map(([, t]) => ranks.get(t)!).filter(Boolean)),
+    previousRanks: (_s, id) => byName(pairs().filter(([, t]) => t === id).map(([f]) => ranks.get(f)!).filter(Boolean)),
+    link: (_s, from, to) => { if (from !== to) links.add(`${from}:${to}`); },
+    unlink: (_s, from, to) => void links.delete(`${from}:${to}`),
+    moveRank(s, id, after, pid) {
+      const moving = [id, ...later(id)];
+      if (after !== null && moving.includes(after)) throw new Error("A rank can't come after itself or a rank it leads to");
+      for (const [f, t] of pairs()) if (t === id) links.delete(`${f}:${t}`);
+      if (ranks.get(id)?.professionId !== pid) {
+        for (const [f, t] of pairs()) if (moving.includes(t) && !moving.includes(f)) links.delete(`${f}:${t}`);
+        for (const m of moving) { const r = ranks.get(m); if (r) r.professionId = pid; }
+      }
+      if (after !== null) self.link(s, after, id);
+    },
+    deleteRank(s, id) {
+      const before = pairs().find(([, t]) => t === id)?.[0] ?? null, after = pairs().filter(([f]) => f === id).map(([, t]) => t);
+      for (const [f, t] of pairs()) if (f === id || t === id) links.delete(`${f}:${t}`);
+      if (before !== null) for (const a of after) self.link(s, before as RankId, a as RankId);
+      ranks.delete(id);
+    },
+  };
+  return self;
 }

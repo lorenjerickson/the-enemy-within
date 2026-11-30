@@ -56,3 +56,4 @@ To align in Phase 2, area by area, as the services take over (docs/productizatio
 - [ ] **Hazard save:** "area save" in code and messages is a hazard save.
 - [ ] **Held at last check:** script triggers' `last` is `heldAtLastCheck`.
 - [x] **Login, not session:** the cookie kind of session (`sessions` table, `lib/auth.ts`) is a login in code; "session" means a game night. The database keeps its table name behind the repository, and the cookie keeps its name `session` (renaming it would sign everyone out). Done 2026-11-29 (B3–B4).
+- [ ] **Profession and rank:** the app's `ProfessionGroup` (table `profession_groups`) is a profession (Law Enforcement) and its `Profession` (table `professions`) is a rank in one (Detective); an action is granted by a rank (`grantedBy: { kind: "rank" }`), not a profession. Code and screens follow the domain (Loren, 2026-11-30); the database keeps its table names behind the repository.

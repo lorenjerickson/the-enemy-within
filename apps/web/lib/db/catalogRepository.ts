@@ -1,8 +1,12 @@
-import type { CreatureKind, CreatureKindId, Equipment, Item, ItemId } from "@tew/domain";
-import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository } from "@tew/services/catalog";
+import type { CreatureKind, CreatureKindId, Equipment, Item, ItemId, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
+import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository } from "@tew/services/catalog";
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
-import { getCreature, getItem, listCreatures, listItems, saveCreature, saveItem, type Creature as KindRow, type Item as Row } from "@/lib/db/catalog";
+import {
+  deleteProfessionGroup, deleteRank, getCreature, getItem, getProfession, getProfessionGroup, linkAdvancement, listAdvancements, listCreatures, listItems,
+  listPrerequisites, listProfessionGroups, listProfessions, listRanks, moveRank, saveCreature, saveItem, saveProfession, saveProfessionGroup, unlinkAdvancement,
+  type Creature as KindRow, type Item as Row, type Profession as RankRow, type ProfessionGroup,
+} from "@/lib/db/catalog";
 
 /** The catalogue in SQLite: today's one world (any other is refused until Phase 5). */
 const toItem = (r: Row): Item => ({
@@ -49,4 +53,24 @@ export const sqliteCreatureKinds: CreatureKindRepository = {
     if (id !== null) { saveCreature(id, kindRow(kind)); return id; }
     return db.transaction(() => { saveCreature(null, kindRow(kind)); return lastId() as CreatureKindId; })();
   },
+};
+
+/** Professions are the `profession_groups` table, ranks the `professions` table (the database keeps its names). */
+const toRank = (r: RankRow): Rank => ({ id: r.id as RankId, professionId: r.group_id as ProfessionId | null, name: r.name, description: r.description });
+const toProfession = (g: ProfessionGroup): Profession => ({ id: g.id as ProfessionId, name: g.name, description: g.description });
+
+export const sqliteProfessions: ProfessionRepository = {
+  professions(scope) { assertSingle(scope); return listProfessionGroups().map(toProfession); },
+  profession(scope, id) { assertSingle(scope); const g = getProfessionGroup(id); return g && toProfession(g); },
+  saveProfession(scope, id, p) { assertSingle(scope); return saveProfessionGroup(id, p) as ProfessionId; },
+  deleteProfession(scope, id) { assertSingle(scope); deleteProfessionGroup(id); },
+  ranks(scope, professionId) { assertSingle(scope); return (professionId === undefined ? listProfessions() : listRanks(professionId)).map(toRank); },
+  rank(scope, id) { assertSingle(scope); const r = getProfession(id); return r && toRank(r); },
+  saveRank(scope, id, r) { assertSingle(scope); return saveProfession(id, { name: r.name, description: r.description, group_id: r.professionId }) as RankId; },
+  nextRanks(scope, id) { assertSingle(scope); return listAdvancements(id).map(toRank); },
+  previousRanks(scope, id) { assertSingle(scope); return listPrerequisites(id).map(toRank); },
+  link(scope, from, to) { assertSingle(scope); linkAdvancement(from, to); },
+  unlink(scope, from, to) { assertSingle(scope); unlinkAdvancement(from, to); },
+  moveRank(scope, id, after, professionId) { assertSingle(scope); moveRank(id, after, professionId); },
+  deleteRank(scope, id) { assertSingle(scope); deleteRank(id); },
 };
