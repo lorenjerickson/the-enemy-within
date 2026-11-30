@@ -1,5 +1,6 @@
 import { formatGameTime } from "@/lib/calendar";
-import { listJournal } from "@/lib/story";
+import type { CharacterId } from "@tew/domain";
+import { currentScope, services } from "@/lib/services";
 import NotesForm from "./NotesForm";
 
 /**
@@ -8,7 +9,7 @@ import NotesForm from "./NotesForm";
  * panel it's `inPanel`: discoveries only, no heading (the panel has one), lighter cards.
  */
 export default function Journal({ characterId, name, inPanel = false }: { characterId: number; name: string; inPanel?: boolean }) {
-  const entries = listJournal(characterId).filter((e) => !inPanel || e.discovery_id !== null);
+  const entries = services.story.journal(currentScope(), characterId as CharacterId).filter((e) => !inPanel || e.discoveryId !== null);
   return (
     <section className="space-y-3" aria-label="Journal">
       {!inPanel && <h3 className="text-lg font-semibold">Journal</h3>}
@@ -23,8 +24,8 @@ export default function Journal({ characterId, name, inPanel = false }: { charac
               <div className="flex flex-wrap items-baseline gap-2">
                 <h4 className="font-semibold">{e.title}</h4>
                 {!inPanel && (
-                  <span className={`badge badge-sm ${e.objective_id !== null ? "badge-primary" : "badge-ghost"}`}>
-                    {e.objective_id !== null ? "objective" : "discovery"}
+                  <span className={`badge badge-sm ${e.objectiveId !== null ? "badge-primary" : "badge-ghost"}`}>
+                    {e.objectiveId !== null ? "objective" : "discovery"}
                   </span>
                 )}
                 <span className="ml-auto text-xs opacity-60">{formatGameTime(e.created)}</span>

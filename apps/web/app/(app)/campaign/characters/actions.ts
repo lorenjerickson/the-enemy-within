@@ -7,10 +7,9 @@ import { requireGm } from "@/lib/auth";
 import { addToContainer, takeFromStack, saveCharacter, setCharacterRank } from "@/lib/db/catalog";
 import { deleteCharacter, setCharacterPlayer, setInParty } from "@/lib/db/tokens";
 import { revalidatePath } from "next/cache";
-import { syncObjectiveJournals } from "@/lib/story";
 import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank } from "./formOptions";
-import { services } from "@/lib/services";
+import { currentScope, services } from "@/lib/services";
 
 /** Creates the character from creatureId's template when id is null, otherwise updates it. */
 export async function submitCharacter(id: number | null, creatureId: number | null, formData: FormData) {
@@ -21,7 +20,7 @@ export async function submitCharacter(id: number | null, creatureId: number | nu
   setInParty(saved, formData.get("in_party") === "on");
   const player = Number(formData.get("player_id")) || null;
   setCharacterPlayer(saved, player && services.users.players().some((p) => p.id === player) ? player : null);
-  syncObjectiveJournals(); // a new party member learns the whole party's known objectives
+  services.story.syncObjectiveJournals(currentScope()); // a new party member learns the whole party's known objectives
   redirect("/campaign/characters");
 }
 

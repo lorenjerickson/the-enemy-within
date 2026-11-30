@@ -8,18 +8,18 @@ import { requireUser } from "@/lib/auth";
 import { getCharacterPlayer, setCharacterPlayer, setInParty } from "@/lib/db/tokens";
 import { saveCharacter, setCharacterRank } from "@/lib/db/catalog";
 import { parseCreatureForm } from "@/lib/creatureForm";
-import { getJournalEntry, saveJournalNotes, syncObjectiveJournals } from "@/lib/story";
 import { chosenRank, professionOptions } from "../campaign/characters/formOptions";
 import { findHuman } from "./human";
+import { currentScope, services } from "@/lib/services";
 
 /** A player's own notes on a journal entry (the GM may edit them too). */
 export async function saveNotes(entryId: number, notes: string) {
   const user = await requireUser();
-  const entry = getJournalEntry(Number(entryId));
+  const entry = services.story.journalEntry(currentScope(), Number(entryId));
   if (!entry) throw new Error("Unknown journal entry");
-  if (!has(user, "gm") && getCharacterPlayer(entry.character_id) !== user.id) throw new Error("Not your journal");
-  saveJournalNotes(entry.id, String(notes).slice(0, 20000));
-  revalidatePath(`/campaign/characters/${entry.character_id}`);
+  if (!has(user, "gm") && getCharacterPlayer(entry.characterId) !== user.id) throw new Error("Not your journal");
+  services.story.saveNotes(currentScope(), entry.id, String(notes).slice(0, 20000));
+  revalidatePath(`/campaign/characters/${entry.characterId}`);
   revalidatePath("/play");
 }
 
@@ -36,6 +36,6 @@ export async function createPlayerCharacter(formData: FormData) {
   setCharacterRank(saved, rank);
   setInParty(saved, true);
   setCharacterPlayer(saved, user.id);
-  syncObjectiveJournals(); // the party's known objectives go into the new character's journal
+  services.story.syncObjectiveJournals(currentScope()); // the party's known objectives go into the new character's journal
   redirect("/lobby");
 }
