@@ -1,4 +1,3 @@
-import { getVars } from "@/lib/db/story";
 import { listCharacters } from "@/lib/db/catalog";
 import { listEffects, listLights } from "@/lib/db/mapThings";
 import { listLocations, listStructures } from "@/lib/db/maps";
@@ -6,7 +5,6 @@ import { currentScope, services } from "@/lib/services";
 import { listTokens } from "@/lib/db/tokens";
 import { listLastingAreas } from "@/lib/db/areas";
 import type { ScriptNames } from "./scriptSchema";
-import { listObjectives } from "./story";
 import { listLibraryScripts } from "./scriptLibrary";
 
 /**
@@ -18,8 +16,8 @@ export function scriptNames(levelId?: number): ScriptNames {
     character: listCharacters().map((c) => c.name),
     location: listLocations().map((l) => l.name),
     timer: services.calendar.timers(currentScope()).map((t) => t.name),
-    objective: listObjectives().map((o) => o.title),
-    var: Object.keys(getVars()),
+    objective: services.story.objectives(currentScope()).map((o) => o.title),
+    var: Object.keys(services.scriptState.vars(currentScope())),
     script: listLibraryScripts().map((s) => s.name), // run('…')
   };
   names.about = Object.fromEntries(listLibraryScripts().filter((s) => s.description).map((s) => [s.name, s.description]));

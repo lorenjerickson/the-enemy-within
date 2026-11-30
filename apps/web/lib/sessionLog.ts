@@ -1,9 +1,8 @@
 import type { SessionId } from "@tew/domain";
 import { formatGameTime, formatSpan } from "./calendar";
 import { currentScope, services } from "@/lib/services";
-import { getVars, type VarValue } from "@/lib/db/story";
+import type { VarValue } from "@tew/domain";
 import { listCharacterStates } from "@/lib/db/tokens";
-import { discoveryRecipients, listDiscoveries, listObjectives } from "./story";
 
 /**
  * Session summaries: the game state is snapshotted when a session starts and compared with the state when it
@@ -23,10 +22,10 @@ function snapshot(): Snapshot {
   return {
     time: services.calendar.now(currentScope()),
     characters: listCharacterStates().map((c) => ({ id: c.id, name: c.name, hp: c.hp, conditions: c.conditions })),
-    vars: getVars(),
+    vars: services.scriptState.vars(currentScope()),
     timers: services.calendar.timers(currentScope()).map(({ campaignId: _, ...t }) => t), // as saved before campaigns (the summary compares them)
-    objectives: listObjectives().map((o) => ({ id: o.id, title: o.title, status: o.status, revealed: o.revealed })),
-    discoveries: listDiscoveries().map((d) => ({ id: d.id, title: d.title, to: discoveryRecipients(d.id) })),
+    objectives: services.story.objectives(currentScope()).map((o) => ({ id: o.id, title: o.title, status: o.status, revealed: o.revealed ? 1 : 0 })), // 0 / 1, as saved before (summaries compare start and end)
+    discoveries: services.story.discoveries(currentScope()).map((d) => ({ id: d.id, title: d.title, to: services.story.revealedTo(currentScope(), d.id) })),
   };
 }
 

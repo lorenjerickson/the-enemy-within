@@ -131,7 +131,7 @@ export function saveDiscovery(id: number | null, d: Omit<Discovery, "id" | "owne
 
 /**
  * The party learns a discovery; an objective it assigns becomes known to the party too.
- * (Use revealDiscovery in lib/storyRules.ts, which also runs its "when found" script.)
+ * (Use services.story.reveal, which also makes the objective it grants known and hands back its "when found" script.)
  */
 export function findDiscovery(id: number): void {
   db.prepare<[number]>("UPDATE discoveries SET found = 1 WHERE id = ?").run(id);

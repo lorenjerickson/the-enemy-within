@@ -50,7 +50,7 @@ To align in Phase 2, area by area, as the services take over (docs/productizatio
 - [ ] **camelCase and booleans:** the app's snake_case fields and 0 / 1 flags (`save_half`, `ends_on_damage`…) become the domain's names and booleans in code (the database keeps its own names behind the repositories).
 - [ ] **Actor names in the app:** `Combatant` and `Mover` (lib/combat.ts, play/workOutRound.ts, tests/round/harness.ts) become `Actor` and `ActorPlan`; the engine's deprecated aliases (and `Fighter`) go.
 - [ ] **Capabilities from their sources:** `fightersOn` (lib/combat.ts) gathers capability sources from the database and builds actors; the gathering moves to a service and the combining to a pure engine `capabilitiesOf(sources)`.
-- [ ] **Story rules as a service:** `revealDiscovery` and `objectiveSettled` sit in lib/game.ts beside the script runner (to break a cycle); they move to the story service, which calls the scripts.
+- [x] **Story rules as a service:** `revealDiscovery` and `objectiveSettled` sat in lib/game.ts beside the script runner (to break a cycle). Now the story service (`services.story.reveal`, `settle`) decides what follows and hands back the scripts the GM attached; the caller runs them (`runAttached`, `runSteps`, `revealAndRun` in lib/game.ts). Done 2026-11-30 (C3b–C6b).
 - [ ] **Usable action:** the app's `GearAction` is the domain's `UsableAction`.
 - [ ] **Roll purpose:** a roll request's `action` (what its result is for) is the domain's `purpose`.
 - [ ] **Hazard save:** "area save" in code and messages is a hazard save.

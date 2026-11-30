@@ -1,4 +1,4 @@
-import type { CharacterId, DiscoveryId } from "@tew/domain";
+import { ObjectiveStatus, type CharacterId, type DiscoveryId, type LevelId, type ObjectiveId, type ScriptTrigger, type VarValue } from "@tew/domain";
 import type { ScriptToRun, Step } from "@tew/services/story";
 import { MAX_SCORE, MIN_SCORE, modifier, type Attributes } from "./attributes";
 import { rollDice } from "./dice";
@@ -12,10 +12,9 @@ import type { Point } from "./visibility";
 const FX_LEAD_MS = 1500;
 import { characterHealth, saveCharacterHealth, saveTokenHealth, tokenHealth } from "./health";
 import { currentScope, services } from "@/lib/services";
-import { addTrigger, listActiveTriggers, setTriggerState, setTriggerError, type Trigger, getVars, saveVars, type VarValue } from "@/lib/db/story";
 import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortraitLevel, isGridlessLevel, listStructures, type MapStructure, listLocations } from "@/lib/db/maps";
 import { listLights, updateLight, listEffects, updateEffect, addMapFx } from "@/lib/db/mapThings";
-import { addCreatureToken, getLevelPlace, listCharacterStates, listPartyMembers, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
+import { addCreatureToken, getLevelPlace, listCharacterStates, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
 import { getEncounter, saveEncounter } from "@/lib/db/encounters";
 import { listCreatures } from "@/lib/db/catalog";
 import { transaction } from "@/lib/db/connection";
@@ -23,7 +22,6 @@ import type { ScriptAnswers, ScriptPrompt } from "./scriptPrompt";
 import { Collection, FREEFORM, Health, PromptNeeded, plain, promptHelpers, Method, ScriptError, Tags, Watch, quote, refCollection, runScript, setRef, spread, toPlain, triggerScript, truthy, type Hooks, type TriggerDef } from "./script";
 import { makeEncounter, rollsFor, type Actor, type EncounterState, type Rolls } from "./encounter";
 import { fallDice, floorsUnder, hasFloors, landingRow, snapHeight } from "./gravity";
-import { OBJECTIVE_STATUSES, listObjectives, setObjectiveRevealed, setObjectiveStatus, syncObjectiveJournals, type ObjectiveStatus, addJournalEntry, findDiscovery, getDiscovery, getObjective, objectiveRecipients } from "./story";
 import { findLibraryScript } from "./scriptLibrary";
 
 /** A script's outcome; `prompt` when it stopped to ask the GM something (run it again with the answers). */
@@ -294,7 +292,7 @@ function loadGame(levelId?: number): [Game, ActorChanges | null] {
       },
     });
   }
-  const vars = Object.assign(Object.create(null), getVars());
+  const vars = Object.assign(Object.create(null), services.scriptState.vars(currentScope()));
   FREEFORM.add(vars);
   const [current, changes] = levelId === undefined ? [null, null] : loadLocation(levelId, players);
   const locations = new Collection<GameLocation>(
@@ -314,19 +312,19 @@ function loadGame(levelId?: number): [Game, ActorChanges | null] {
   }
   // game.characters.party: the player characters (ticked "In the party" on the character form).
   party.extras.party = () => new Collection("party member", players.filter((p) => inParty.has(p.id)));
-  const objectives = new Collection("objective", listObjectives().map(scriptObjective));
+  const objectives = new Collection("objective", services.story.objectives(currentScope()).map(scriptObjective));
   refCollection(objectives, "game.objectives");
   return [{ players: party, characters: party, vars, locations, calendar: loadCalendar(), objectives }, changes];
 }
 
-function scriptObjective(o: { id: number; title: string; status: ObjectiveStatus; revealed: 0 | 1 }): ScriptObjective {
+function scriptObjective(o: { id: number; title: string; status: ObjectiveStatus; revealed: boolean }): ScriptObjective {
   let status = o.status;
   const so = { id: o.id, name: o.title, revealed: !!o.revealed } as ScriptObjective;
   Object.defineProperty(so, "status", {
     enumerable: true,
     get: () => status,
     set(v: unknown) {
-      if (!OBJECTIVE_STATUSES.includes(v as ObjectiveStatus)) throw new ScriptError(`An objective's status is ${OBJECTIVE_STATUSES.map((s) => `'${s}'`).join(", ")}`);
+      if (!ObjectiveStatus.safeParse(v).success) throw new ScriptError(`An objective's status is ${ObjectiveStatus.options.map((s) => `'${s}'`).join(", ")}`);
       status = v as ObjectiveStatus;
     },
   });
@@ -389,30 +387,32 @@ function loadCalendar(): Calendar {
   return calendar;
 }
 
-/** Saves what a script changed. Returns the objectives it succeeded or failed, for their rewards and penalties. */
-function saveGame(game: Game, changes: ActorChanges | null, triggers: TriggerDef[] = []): [number, ObjectiveStatus][] {
+/**
+ * Saves what a script changed. Returns the objectives whose status it changed: the story service records each and
+ * says what follows (runGameScript), as when the GM settles one.
+ */
+function saveGame(game: Game, changes: ActorChanges | null, triggers: TriggerDef[] = []): [ObjectiveId, ObjectiveStatus][] {
   const clamp = (n: number) => Math.min(MAX_SCORE, Math.max(MIN_SCORE, Math.round(n)));
-  const before = new Map(listObjectives().map((o) => [o.id, o]));
-  const settled: [number, ObjectiveStatus][] = [];
+  const scope = currentScope();
+  const before = new Map<number, { status: ObjectiveStatus; revealed: boolean }>(services.story.objectives(scope).map((o) => [o.id, o]));
+  const settled: [ObjectiveId, ObjectiveStatus][] = [];
   transaction(() => {
     for (const o of game.objectives.items) {
       const was = before.get(o.id);
       if (!was) continue;
-      if (was.status !== o.status) {
-        setObjectiveStatus(o.id, o.status);
-        if (o.status !== "open") settled.push([o.id, o.status]);
-      }
-      if (!!was.revealed !== o.revealed) setObjectiveRevealed(o.id, o.revealed);
+      if (was.status !== o.status) settled.push([o.id as ObjectiveId, o.status]);
+      if (was.revealed !== o.revealed) services.story.setObjectiveRevealed(scope, o.id as ObjectiveId, o.revealed);
     }
     for (const p of game.players.items) {
       const attributes = Object.fromEntries(Object.entries(p.attributes).map(([k, v]) => [k, clamp(v)])) as Attributes;
       saveCharacterState({ id: p.id, attributes, conditions: [...p.conditions.set] });
       saveCharacterHealth(p.id, p.health);
     }
-    saveVars({ ...game.vars });
+    services.scriptState.saveVars(scope, { ...game.vars });
     services.calendar.setTime(currentScope(), game.calendar.now);
     services.calendar.saveTimers(currentScope(), game.calendar.timers.items.map((t) => ({ name: t.name, started: t.started, duration: t.duration })));
-    for (const t of triggers) addTrigger({ ...t, level_id: changes?.levelId ?? null, created: game.calendar.now });
+    // Made now: the service stamps the stored game time, which is the script's (set just above).
+    for (const t of triggers) services.scriptState.addTrigger(scope, { prelude: t.prelude, condition: t.condition, action: t.action, watches: t.watches as Record<string, VarValue>, levelId: (changes?.levelId ?? null) as LevelId | null });
     if (changes && game.locations.current) saveActors(changes, game.locations.current as CurrentLocation);
   });
   // Hazards switched or set off: after saving (switching on catches whoever is in it; fire spreads).
@@ -636,9 +636,9 @@ export function runGameScript(
   const globals = withLibrary({ game, ...HELPERS, ...mapHelpers(game, changes), ...promptHelpers(answers) }, hooks);
   const result = runScript(source, globals, hooks);
   const settled = saveGame(game, changes, triggers);
-  // Objectives the script succeeded or failed: rewards and penalties, as when the GM settles one.
-  for (const [id, status] of settled) objectiveSettled(id, status);
-  syncObjectiveJournals(); // objectives the script revealed
+  // Objectives the script settled (or reopened): recorded, then their rewards and penalties, as when the GM settles one.
+  for (const [id, status] of settled) runSteps(services.story.settle(currentScope(), id, status));
+  services.story.syncObjectiveJournals(currentScope()); // objectives the script revealed
   fireTriggers(depth);
   return toPlain(result);
 }
@@ -683,11 +683,11 @@ export function fireTriggers(depth = 0): string[] {
   const went: string[] = [];
   if (depth >= MAX_CHAIN) return went;
   // One at a time, re-reading the list: an action may itself have checked (or added) triggers.
-  for (let last = 0, t: Trigger | undefined; (t = listActiveTriggers().find((x) => x.id > last)); last = t.id) {
+  for (let last = 0, t: ScriptTrigger | undefined; (t = services.scriptState.activeTriggers(currentScope()).find((x) => x.id > last)); last = t.id) {
     const trigger = t;
     const fail = (e: unknown) => {
       if (!(e instanceof ScriptError)) throw e;
-      setTriggerError(trigger.id, e.message);
+      services.scriptState.failTrigger(currentScope(), trigger.id, e.message);
     };
     // Watched names (WITH x.health AS H) are read afresh and compared with the value at the last check.
     const seen: Record<string, VarValue> = {};
@@ -699,22 +699,22 @@ export function fireTriggers(depth = 0): string[] {
     };
     let holds = false;
     try {
-      const [game, changes] = loadGame(trigger.level_id ?? undefined);
+      const [game, changes] = loadGame(trigger.levelId ?? undefined);
       holds = truthy(runScript(triggerScript(trigger.prelude, trigger.condition), withLibrary({ game, ...HELPERS, ...mapHelpers(game, changes) }, { bind }), { bind }));
     } catch (e) {
       fail(e);
       continue;
     }
     // It goes off when the condition becomes true, not again while it stays true.
-    const fires = holds && !trigger.last;
+    const fires = holds && !trigger.heldAtLastCheck;
     // Saved before the action runs, so the action (and triggers it sets off) see this check as done.
-    setTriggerState(trigger.id, holds, { ...trigger.watches, ...seen }, fires ? services.calendar.now(currentScope()) : null);
+    services.scriptState.recordCheck(currentScope(), trigger.id, holds, { ...trigger.watches, ...seen }, fires);
     if (!fires) continue;
     services.gameSessions.log(currentScope(), `ON ${readableCondition(trigger)} went off.`);
     went.push(readableCondition(trigger));
     const watched = trigger.watches;
     try {
-      runGameScript(triggerScript(trigger.prelude, trigger.action), trigger.level_id ?? undefined, {
+      runGameScript(triggerScript(trigger.prelude, trigger.action), trigger.levelId ?? undefined, {
         depth: depth + 1,
         bind: (name, v) => (Object.hasOwn(watched, name) ? new Watch(plain(v), watched[name]) : v),
       });
@@ -759,7 +759,7 @@ function hazardConditions(): void {
 }
 
 /** A trigger's condition with its WITH names written out, e.g. game.calendar.timers['find holmes'].expired. */
-function readableCondition(t: Pick<Trigger, "prelude" | "condition">): string {
+function readableCondition(t: Pick<ScriptTrigger, "prelude" | "condition">): string {
   let text = t.condition;
   for (const line of t.prelude) {
     const m = line.match(/^WITH (.+) AS ([A-Za-z_]\w*)$/);
@@ -784,7 +784,7 @@ export function revealAndRun(id: DiscoveryId, characterIds?: CharacterId[]): Ret
 /** Walks what settling an objective set off, in order: notes as they are, scripts run (the GM's notes on each). */
 export const runSteps = (steps: Step[]): string[] => steps.map((s) => ("note" in s ? s.note : runAttached(s).note));
 
-export function triggerText(t: Pick<Trigger, "prelude" | "condition" | "action">): string {
+export function triggerText(t: Pick<ScriptTrigger, "prelude" | "condition" | "action">): string {
   return triggerScript(t.prelude, `ON ${t.condition} DO\n${t.action.split("\n").map((l) => `   ${l}`).join("\n")}`);
 }
 
@@ -811,43 +811,4 @@ export function checkGameState(source: string): { ok: true; value: unknown } | {
     if (e instanceof ScriptError) return { ok: false, error: e.message };
     throw e;
   }
-}
-
-// Story rules: revealing discoveries and settling objectives run scripts, and scripts settle objectives, so they live
-// here with the script runner (storyRules.ts re-exports them; Phase 2 moves them to an application service).
-
-/**
- * A discovery is revealed to some of the party (by default all of it): its title and text are written into
- * their journals. The first time it's found, an objective it assigns becomes known and its "when found" script
- * runs. Returns the script's result, if it ran.
- */
-export function revealDiscovery(id: number, characterIds?: number[]): ScriptResult | null {
-  const d = getDiscovery(id);
-  if (!d) return null;
-  for (const c of characterIds ?? listPartyMembers().map((m) => m.id)) addJournalEntry(c, { discovery_id: id }, d.title, d.text);
-  if (d.found) return null;
-  findDiscovery(id);
-  syncObjectiveJournals(); // the objective it assigns, now known
-  return d.on_found.trim() ? tryGameScript(d.on_found) : null;
-}
-
-/**
- * What follows an objective being settled (by the GM, or by a script): succeeding runs the reward script and the
- * party finds the reward discovery; failing runs the penalty script. Returns notes on what happened.
- */
-export function objectiveSettled(id: number, status: ObjectiveStatus): string[] {
-  const o = getObjective(id);
-  if (!o) return [];
-  const notes: string[] = [];
-  if (status === "succeeded" && o.reward_discovery_id) {
-    const r = revealDiscovery(o.reward_discovery_id, objectiveRecipients(id));
-    notes.push("The reward discovery was revealed to those it was for.");
-    if (r) notes.push(r.ok ? `Its "when found" script ran: ${r.value}` : `Its "when found" script failed: ${r.error}`);
-  }
-  const script = status === "succeeded" ? o.reward_script : status === "failed" ? o.penalty_script : "";
-  if (script.trim()) {
-    const r = tryGameScript(script);
-    notes.push(r.ok ? `${status === "succeeded" ? "Reward" : "Penalty"} script ran: ${r.value}` : `Script error: ${r.error}`);
-  }
-  return notes;
 }
