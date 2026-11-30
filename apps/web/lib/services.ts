@@ -1,10 +1,15 @@
 import { calendarService } from "@tew/services/calendar";
 import { gameSessionsService } from "@tew/services/gameSessions";
+import { storyService } from "@tew/services/story";
 import { usersService } from "@tew/services/users";
 import { SINGLE, type CampaignScope } from "@tew/services/scope";
 import { sqliteCalendar } from "@/lib/db/calendarRepository";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
+import { sqliteJournal } from "@/lib/db/journalRepository";
+import { sqliteStory } from "@/lib/db/storyRepository";
+import { listPartyMembers } from "@/lib/db/tokens";
+import type { CharacterId } from "@tew/domain";
 
 /**
  * The application services, built on the SQLite repositories (productization Phase 2). Server actions and pages call
@@ -16,6 +21,8 @@ export const services = {
   calendar,
   users: usersService(sqliteUsers),
   gameSessions: gameSessionsService(sqliteGameSessions, calendar),
+  // The whole party: from the tokens area until it moves to its own service.
+  story: storyService(sqliteStory, sqliteJournal, calendar, () => listPartyMembers().map((c) => c.id as CharacterId)),
 };
 
 /** The world and campaign a request is in: today's only one, until worlds and campaigns can be chosen (Phase 5b). */

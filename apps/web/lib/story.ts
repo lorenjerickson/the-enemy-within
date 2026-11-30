@@ -1,5 +1,5 @@
 import { addColumn, db } from "@/lib/db/connection";
-import { currentScope, services } from "@/lib/services";
+import { getGameTime } from "@/lib/db/calendar"; // storage reads the clock from storage (lib/services builds on this module)
 import { listPartyMembers } from "@/lib/db/tokens";
 
 /**
@@ -266,7 +266,7 @@ export function addJournalEntry(characterId: number, source: { discovery_id: num
   const has = db.prepare<[number, number], { id: number }>(`SELECT id FROM journal_entries WHERE character_id = ? AND ${column} = ?`).get(characterId, id);
   if (has) return;
   db.prepare<[number, number, string, string, number]>(`INSERT INTO journal_entries (character_id, ${column}, title, text, created) VALUES (?, ?, ?, ?, ?)`)
-    .run(characterId, id, title, text, services.calendar.now(currentScope()));
+    .run(characterId, id, title, text, getGameTime());
 }
 
 /** A character's journal, newest first. */
