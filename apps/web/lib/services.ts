@@ -1,5 +1,6 @@
 import { calendarService } from "@tew/services/calendar";
 import { gameSessionsService } from "@tew/services/gameSessions";
+import { scriptStateService } from "@tew/services/scriptState";
 import { storyService } from "@tew/services/story";
 import { usersService } from "@tew/services/users";
 import { SINGLE, type CampaignScope } from "@tew/services/scope";
@@ -7,6 +8,7 @@ import { sqliteCalendar } from "@/lib/db/calendarRepository";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
+import { sqliteScriptState } from "@/lib/db/scriptStateRepository";
 import { sqliteStory } from "@/lib/db/storyRepository";
 import { listPartyMembers } from "@/lib/db/tokens";
 import type { CharacterId } from "@tew/domain";
@@ -21,6 +23,7 @@ export const services = {
   calendar,
   users: usersService(sqliteUsers),
   gameSessions: gameSessionsService(sqliteGameSessions, calendar),
+  scriptState: scriptStateService(sqliteScriptState, calendar),
   // The whole party: from the tokens area until it moves to its own service.
   story: storyService(sqliteStory, sqliteJournal, calendar, () => listPartyMembers().map((c) => c.id as CharacterId)),
 };
