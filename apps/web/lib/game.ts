@@ -1,3 +1,4 @@
+import type { ScriptToRun, Step } from "@tew/services/story";
 import { MAX_SCORE, MIN_SCORE, modifier, type Attributes } from "./attributes";
 import { rollDice } from "./dice";
 import { AREA_SHAPES, inArea, placeArea, type AreaShape } from "./aoe";
@@ -767,6 +768,15 @@ function readableCondition(t: Pick<Trigger, "prelude" | "condition">): string {
 }
 
 /** A trigger as one script, for showing to the GM. */
+/** Runs a script the GM attached that the story service handed back; the GM's note on how it went. */
+export function runAttached(s: ScriptToRun): { ok: boolean; note: string; error?: string } {
+  const r = tryGameScript(s.script);
+  return r.ok ? { ok: true, note: `${s.ran}${r.value}` } : { ok: false, note: `${s.failed}${r.error}`, error: r.error };
+}
+
+/** Walks what settling an objective set off, in order: notes as they are, scripts run (the GM's notes on each). */
+export const runSteps = (steps: Step[]): string[] => steps.map((s) => ("note" in s ? s.note : runAttached(s).note));
+
 export function triggerText(t: Pick<Trigger, "prelude" | "condition" | "action">): string {
   return triggerScript(t.prelude, `ON ${t.condition} DO\n${t.action.split("\n").map((l) => `   ${l}`).join("\n")}`);
 }

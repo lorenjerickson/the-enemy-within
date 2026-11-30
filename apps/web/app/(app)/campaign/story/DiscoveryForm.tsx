@@ -2,28 +2,26 @@ import { SKILLS_BY_ATTRIBUTE } from "@/lib/attributes";
 import { listCharacters, listItems } from "@/lib/db/catalog";
 import { listLocations } from "@/lib/db/maps";
 import { listPartyMembers } from "@/lib/db/tokens";
-import { DISCOVERY_KINDS, RELATIONS, discoveryRecipients, listDiscoveries, listLinks, listObjectives, type Discovery } from "@/lib/story";
+import { DiscoveryKind, type Discovery } from "@tew/domain";
+import type { Link } from "@tew/services/story";
+import { currentScope, services } from "@/lib/services";
 import { removeDiscovery, submitDiscovery } from "./actions";
 import ScriptEditor from "../../ScriptEditor";
 import { scriptNames } from "@/lib/scriptNames";
 
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
+const RELATIONS: Link["relation"][] = ["contradicts", "reinforces"];
 const SKILLS = [...new Set(Object.values(SKILLS_BY_ATTRIBUTE).flat())].sort();
 
 /** A discovery: what the party learns, what it really is (GM only), who or what holds it, how it's found, and its links. */
 export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
-  const others = listDiscoveries().filter((d) => d.id !== initial?.id);
+  const scope = currentScope();
+  const others = services.story.discoveries(scope).filter((d) => d.id !== initial?.id);
   const names = scriptNames();
   const party = listPartyMembers();
-  const told = new Set(initial ? discoveryRecipients(initial.id) : []);
-  const links = new Map(initial ? listLinks(initial.id).map((l) => [l.other_id, l.relation]) : []);
-  const owner = initial?.location_id
-    ? `location:${initial.location_id}`
-    : initial?.character_id
-      ? `character:${initial.character_id}`
-      : initial?.item_id
-        ? `item:${initial.item_id}`
-        : "";
+  const told = new Set<number>(initial ? services.story.revealedTo(scope, initial.id) : []);
+  const links = new Map<number, string>(initial ? services.story.links(scope, initial.id).map((l) => [l.otherId, l.relation]) : []);
+  const owner = initial?.foundWith ? `${initial.foundWith.kind}:${initial.foundWith.id}` : ""; // "location:3", "character:2", "item:5"
 
   return (
     <div className="space-y-3 max-w-2xl">
@@ -35,7 +33,7 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
           <label className="floating-label">
             <span>What it really is (GM only)</span>
             <select name="kind" defaultValue={initial?.kind ?? "truth"} className="select w-full">
-              {DISCOVERY_KINDS.map((k) => (
+              {DiscoveryKind.options.map((k) => (
                 <option key={k} value={k}>{capitalize(k)}</option>
               ))}
             </select>
@@ -61,19 +59,19 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
           <input name="reveal" placeholder="e.g. investigating the barrels, asking the clerk about the ledger" defaultValue={initial?.reveal} className="input w-full" />
           <div className="flex items-center gap-2 text-sm">
             Check
-            <select name="reveal_skill" defaultValue={initial?.reveal_skill ?? ""} className="select select-sm w-48">
+            <select name="reveal_skill" defaultValue={initial?.revealSkill ?? ""} className="select select-sm w-48">
               <option value="">None (found when the above happens)</option>
               {SKILLS.map((s) => <option key={s} value={s}>{capitalize(s)}</option>)}
             </select>
             DC
-            <input name="reveal_dc" type="number" min="1" max="40" defaultValue={initial?.reveal_dc ?? ""} className="input input-sm w-20" />
+            <input name="reveal_dc" type="number" min="1" max="40" defaultValue={initial?.revealDc ?? ""} className="input input-sm w-20" />
           </div>
         </fieldset>
         <label className="floating-label">
           <span>Assigns objective</span>
-          <select name="objective_id" defaultValue={initial?.objective_id ?? ""} className="select w-full">
+          <select name="objective_id" defaultValue={initial?.objectiveId ?? ""} className="select w-full">
             <option value="">None</option>
-            {listObjectives().map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
+            {services.story.objectives(scope).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
           </select>
         </label>
         {others.length > 0 && (
@@ -95,7 +93,7 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
         )}
         <fieldset className="fieldset">
           <legend className="fieldset-legend">When found (a script, run once when the party finds it)</legend>
-          <ScriptEditor name="on_found" label="When found script" placeholder={"e.g. game.calendar.timers.start('find holmes')"} defaultValue={initial?.on_found} names={names} minLines={2} />
+          <ScriptEditor name="on_found" label="When found script" placeholder={"e.g. game.calendar.timers.start('find holmes')"} defaultValue={initial?.onFound} names={names} minLines={2} />
         </fieldset>
         <fieldset className="fieldset">
           <legend className="fieldset-legend">Revealed to</legend>

@@ -1,5 +1,6 @@
 import { listCharacters } from "@/lib/db/catalog";
-import { listDiscoveries, listObjectiveCharacters, type Objective } from "@/lib/story";
+import type { Objective } from "@tew/domain";
+import { currentScope, services } from "@/lib/services";
 import { removeObjective, submitObjective } from "./actions";
 import SettleButtons from "./SettleButtons";
 import ScriptEditor from "../../ScriptEditor";
@@ -10,9 +11,9 @@ import { scriptNames } from "@/lib/scriptNames";
  * (each optionally a script; a reward can also be a discovery), and how much of it the party sees.
  */
 export default function ObjectiveForm({ initial }: { initial?: Objective }) {
-  const forCharacters = new Set(initial ? listObjectiveCharacters(initial.id) : []);
-  const discoveries = listDiscoveries();
-  const assignedBy = initial ? discoveries.filter((d) => d.objective_id === initial.id) : [];
+  const forCharacters = new Set<number>(initial?.characterIds ?? []);
+  const discoveries = services.story.discoveries(currentScope());
+  const assignedBy = initial ? discoveries.filter((d) => d.objectiveId === initial.id) : [];
   const names = scriptNames();
 
   return (
@@ -39,33 +40,33 @@ export default function ObjectiveForm({ initial }: { initial?: Objective }) {
 
         <fieldset className="fieldset">
           <legend className="fieldset-legend">Success condition (a script, true once it has succeeded)</legend>
-          <ScriptEditor name="success_check" label="Success condition" placeholder={"e.g.\nWITH game.calendar.timers['deliver the letter'].elapsed as V\n   game.vars.letterDelivered and interval(V, 'days') < 3"} defaultValue={initial?.success_check} names={names} minLines={4} />
+          <ScriptEditor name="success_check" label="Success condition" placeholder={"e.g.\nWITH game.calendar.timers['deliver the letter'].elapsed as V\n   game.vars.letterDelivered and interval(V, 'days') < 3"} defaultValue={initial?.successCheck} names={names} minLines={4} />
           <input name="success" placeholder="Notes (optional), e.g. the letter reaches the mayor within 3 days" defaultValue={initial?.success} className="input input-sm w-full" />
-          <input type="hidden" name="success_within_days" value={initial?.success_within_days ?? ""} />
+          <input type="hidden" name="success_within_days" value={initial?.successWithinDays ?? ""} />
         </fieldset>
         <fieldset className="fieldset">
           <legend className="fieldset-legend">Failure condition (a script, true once it has failed)</legend>
-          <ScriptEditor name="failure_check" label="Failure condition" placeholder={"e.g. not game.characters['sheena'].alive"} defaultValue={initial?.failure_check} names={names} minLines={3} />
+          <ScriptEditor name="failure_check" label="Failure condition" placeholder={"e.g. not game.characters['sheena'].alive"} defaultValue={initial?.failureCheck} names={names} minLines={3} />
           <input name="failure" placeholder="Notes (optional), e.g. the deadline passes or the letter is lost" defaultValue={initial?.failure} className="input input-sm w-full" />
         </fieldset>
 
         <fieldset className="fieldset">
           <legend className="fieldset-legend">Reward</legend>
           <textarea name="reward" placeholder="e.g. 10% off at the town's vendors" defaultValue={initial?.reward} className="textarea w-full h-16" />
-          <select name="reward_discovery_id" defaultValue={initial?.reward_discovery_id ?? ""} className="select select-sm w-full">
+          <select name="reward_discovery_id" defaultValue={initial?.rewardDiscoveryId ?? ""} className="select select-sm w-full">
             <option value="">No discovery</option>
             {discoveries.map((d) => <option key={d.id} value={d.id}>Reveals: {d.title}</option>)}
           </select>
-          <ScriptEditor name="reward_script" label="Reward script" placeholder={"Script run on success (optional), e.g. game.vars.ravensbrookDiscount = 10"} defaultValue={initial?.reward_script} names={names} minLines={2} />
+          <ScriptEditor name="reward_script" label="Reward script" placeholder={"Script run on success (optional), e.g. game.vars.ravensbrookDiscount = 10"} defaultValue={initial?.rewardScript} names={names} minLines={2} />
         </fieldset>
         <fieldset className="fieldset">
           <legend className="fieldset-legend">Penalty</legend>
           <textarea name="penalty" placeholder="e.g. The town is overrun by monsters" defaultValue={initial?.penalty} className="textarea w-full h-16" />
           <label className="flex items-center gap-2 text-sm">
-            <input name="penalty_after_days" type="number" min="0" step="any" defaultValue={initial?.penalty_after_days ?? ""} className="input input-sm w-20" />
+            <input name="penalty_after_days" type="number" min="0" step="any" defaultValue={initial?.penaltyAfterDays ?? ""} className="input input-sm w-20" />
             days after failing (blank = straight away)
           </label>
-          <ScriptEditor name="penalty_script" label="Penalty script" placeholder={"Script run on failure (optional), e.g. game.vars.ravensbrookOverrun = true"} defaultValue={initial?.penalty_script} names={names} minLines={2} />
+          <ScriptEditor name="penalty_script" label="Penalty script" placeholder={"Script run on failure (optional), e.g. game.vars.ravensbrookOverrun = true"} defaultValue={initial?.penaltyScript} names={names} minLines={2} />
         </fieldset>
 
         <fieldset className="fieldset">
@@ -76,7 +77,7 @@ export default function ObjectiveForm({ initial }: { initial?: Objective }) {
           </label>
           <p className="text-xs opacity-60">Leave this unticked to assign it without them knowing, and tick it when they should.</p>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="details_revealed" defaultChecked={!!initial?.details_revealed} className="checkbox checkbox-sm" />
+            <input type="checkbox" name="details_revealed" defaultChecked={!!initial?.detailsRevealed} className="checkbox checkbox-sm" />
             …and its success and failure conditions, reward and penalty
           </label>
         </fieldset>

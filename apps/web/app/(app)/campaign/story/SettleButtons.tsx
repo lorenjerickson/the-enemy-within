@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { ObjectiveStatus } from "@/lib/story";
+import type { ObjectiveStatus } from "@tew/domain";
 import { checkObjective, settleObjective } from "./actions";
 
 /** The GM settles an objective: success (reward), failure (penalty), or reopens it. Shows what happened. */
