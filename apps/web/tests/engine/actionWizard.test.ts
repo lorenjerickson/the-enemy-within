@@ -53,8 +53,8 @@ test("an older action's other bonuses survive being edited", () => {
 
 test("effects an older action puts on its user as well as its target survive being edited", () => {
   const old = fieldsFromAnswers(answer({ affects: ["attack", "effect"], damage: "1d6", effects: [3] }));
-  old.conditions.push({ id: 8, on: "self" });
-  assert.deepEqual(fieldsFromAnswers(answersFromAction(old)).conditions, [{ id: 3, on: "target" }, { id: 8, on: "self" }]);
+  old.effects.push({ id: 8, on: "self" });
+  assert.deepEqual(fieldsFromAnswers(answersFromAction(old)).effects, [{ id: 3, on: "target" }, { id: 8, on: "self" }]);
 });
 
 test("defend, heal and aid read on the card", () => {
@@ -117,7 +117,7 @@ test("an effect's tuned copy is kept with the action, comes back when it's opene
   const severe = { id: 7, name: "Severe poison", description: "", modifiers: [], duration: "rounds" as const, rounds: 6, saveAttr: "" as const, saveDc: 12 } as never;
   const a = answer({ affects: ["effect"], effects: [7], copies: { 7: severe } });
   const f = fieldsFromAnswers(a);
-  assert.equal(f.conditions[0].copy?.name, "Severe poison");
+  assert.equal(f.effects[0].copy?.name, "Severe poison");
   assert.equal(answersFromAction(f).copies[7]?.name, "Severe poison");
   assert.match(card(a), /Severe poison/);
 });

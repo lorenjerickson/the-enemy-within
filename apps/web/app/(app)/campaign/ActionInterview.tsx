@@ -57,8 +57,8 @@ function HiddenFields({ f }: { f: ActionFields }) {
       {f.area_fires.split(",").filter(Boolean).map((x) => <input key={`fires${x}`} type="hidden" name="area_fires" value={x} />)}
       {f.boosts.map((b, i) => <span key={`b${i}`}><input type="hidden" name={`${pre(b.on)}boost_target`} value={b.target} /><input type="hidden" name={`${pre(b.on)}boost_value`} value={b.value} /></span>)}
       {f.roll_grants.map((g, i) => <span key={`g${i}`}><input type="hidden" name={`${pre(g.on)}grant_roll`} value={g.roll} /><input type="hidden" name={`${pre(g.on)}grant_mode`} value={g.mode} /></span>)}
-      {f.conditions.map((c, i) => <input key={`c${i}`} type="hidden" name={`condition_${c.on}`} value={c.id} />)}
-      <input type="hidden" name="condition_copies" value={JSON.stringify(Object.fromEntries(f.conditions.filter((c) => c.copy).map((c) => [`${c.on}:${c.id}`, c.copy])))} />
+      {f.effects.map((c, i) => <input key={`c${i}`} type="hidden" name={`effect_${c.on}`} value={c.id} />)}
+      <input type="hidden" name="effect_copies" value={JSON.stringify(Object.fromEntries(f.effects.filter((c) => c.copy).map((c) => [`${c.on}:${c.id}`, c.copy])))} />
     </>
   );
 }

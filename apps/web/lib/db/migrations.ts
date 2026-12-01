@@ -34,8 +34,8 @@ export function runMigrations(): void {
       return Object.fromEntries(Object.entries(o).filter(([k]) => !(isEffect && k === "saves_needed")).map(([k, x]) =>
         isEffect && LIFE.has(k) ? [camel(k), FLAGS.has(k) && typeof x === "number" ? x === 1 : x] : [k, walk(x)]));
     };
-    const COLUMNS: [string, string][] = [["actions", "conditions"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
-      ["token_afflictions", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+    const COLUMNS: [string, string][] = [["actions", "effects"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
+      ["effect_instances", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
     for (const [table, column] of COLUMNS) {
       if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
       for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
@@ -68,8 +68,8 @@ export function runMigrations(): void {
       const out = Object.fromEntries(Object.entries(o).filter(([k]) => !(nested && k === "effects")).map(([k, x]) => [k, walk(x)]));
       return nested ? { ...out, modifiers: (list as { modifiers: unknown[] }[]).flatMap((e) => walk(e.modifiers) as unknown[]) } : out;
     };
-    const COLUMNS: [string, string][] = [["actions", "conditions"], ["actions", "statuses"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
-      ["token_afflictions", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+    const COLUMNS: [string, string][] = [["actions", "effects"], ["actions", "statuses"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
+      ["effect_instances", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
     for (const [table, column] of COLUMNS) {
       if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
       for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
@@ -88,8 +88,8 @@ export function runMigrations(): void {
       const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
       return "rounds" in o && Array.isArray(o.modifiers) && !("duration" in o) ? { ...o, duration: "rounds" } : o;
     };
-    const COLUMNS: [string, string][] = [["actions", "conditions"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
-      ["token_afflictions", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+    const COLUMNS: [string, string][] = [["actions", "effects"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
+      ["effect_instances", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
     for (const [table, column] of COLUMNS) {
       if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
       for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
@@ -110,8 +110,8 @@ export function runMigrations(): void {
 /** Every action's, item's and creature's effects without a copy get one (the catalog effect as it is now). */
 export function effectCopies(): void {
   db.transaction(() => {
-    for (const a of db.prepare<[], { id: number; conditions: string }>("SELECT id, conditions FROM actions WHERE conditions != '[]'").all()) {
-      db.prepare("UPDATE actions SET conditions = ? WHERE id = ?").run(JSON.stringify(withCopies(JSON.parse(a.conditions) as EffectUse[])), a.id);
+    for (const a of db.prepare<[], { id: number; effects: string }>("SELECT id, effects FROM actions WHERE effects != '[]'").all()) {
+      db.prepare("UPDATE actions SET effects = ? WHERE id = ?").run(JSON.stringify(withCopies(JSON.parse(a.effects) as EffectUse[])), a.id);
     }
     for (const table of ["items", "creature_kinds"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
       db.prepare(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(usesOf(r.effects))), r.id);
@@ -150,8 +150,8 @@ function renameModifierFields(names: Record<string, string>) {
     if (!v || typeof v !== "object") return v;
     return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [inModifiers && names[k] ? names[k] : k, walk(x, k === "modifiers")]));
   };
-  const COLUMNS: [string, string, boolean][] = [["effects", "modifiers", true], ["actions", "conditions", false], ["items", "effects", false], ["creature_kinds", "effects", false],
-    ["hazards", "spec", false], ["token_afflictions", "effect", false], ["token_statuses", "status", false], ["encounters", "pending", false], ["encounters", "replay", false], ["encounters", "stories", false]];
+  const COLUMNS: [string, string, boolean][] = [["effects", "modifiers", true], ["actions", "effects", false], ["items", "effects", false], ["creature_kinds", "effects", false],
+    ["hazards", "spec", false], ["effect_instances", "effect", false], ["token_statuses", "status", false], ["encounters", "pending", false], ["encounters", "replay", false], ["encounters", "stories", false]];
   for (const [table, column, isList] of COLUMNS) {
     if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
     for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {

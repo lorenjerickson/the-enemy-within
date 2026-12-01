@@ -91,9 +91,9 @@ export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "descr
 export function removeEffectDef(id: number): void {
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM effects WHERE id = ?").run(id);
-    for (const a of db.prepare<[], { id: number; conditions: string }>("SELECT id, conditions FROM actions WHERE conditions != '[]'").all()) {
-      const list = (JSON.parse(a.conditions) as (EffectUse & { on: string })[]).filter((c) => c.id !== id || c.copy);
-      db.prepare("UPDATE actions SET conditions = ? WHERE id = ?").run(JSON.stringify(list), a.id);
+    for (const a of db.prepare<[], { id: number; effects: string }>("SELECT id, effects FROM actions WHERE effects != '[]'").all()) {
+      const list = (JSON.parse(a.effects) as (EffectUse & { on: string })[]).filter((c) => c.id !== id || c.copy);
+      db.prepare("UPDATE actions SET effects = ? WHERE id = ?").run(JSON.stringify(list), a.id);
     }
     for (const table of ["items", "creature_kinds"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
       db.prepare(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(usesOf(r.effects).filter((u) => u.id !== id || u.copy)), r.id);
@@ -183,13 +183,13 @@ export function restStrain(kind: "short" | "long"): void {
 
 /** A level's aura passes, as "token:condition". */
 export function listAuraPasses(levelId: number): Set<string> {
-  return new Set(db.prepare<[number], { token_id: number; condition_id: number }>("SELECT token_id, condition_id FROM aura_passes WHERE level_id = ?").all(levelId).map((r) => `${r.token_id}:${r.condition_id}`));
+  return new Set(db.prepare<[number], { token_id: number; effect_id: number }>("SELECT token_id, effect_id FROM aura_passes WHERE level_id = ?").all(levelId).map((r) => `${r.token_id}:${r.effect_id}`));
 }
 
 export function saveAuraPasses(levelId: number, passes: Set<string>): void {
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM aura_passes WHERE level_id = ?").run(levelId);
-    const insert = db.prepare("INSERT OR IGNORE INTO aura_passes (level_id, token_id, condition_id) VALUES (?, ?, ?)");
+    const insert = db.prepare("INSERT OR IGNORE INTO aura_passes (level_id, token_id, effect_id) VALUES (?, ?, ?)");
     for (const k of passes) { const [t, c] = k.split(":").map(Number); insert.run(levelId, t, c); }
   })();
 }
@@ -197,7 +197,7 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
 /** The conditions on a level's tokens, by token id. */
 export function listAfflictions(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
-  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; saved: number; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, saved, aura, area FROM token_afflictions WHERE level_id = ? ORDER BY id").all(levelId)) {
+  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; saved: number; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, saved, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
     out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, saved: r.saved, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
   }
   return out;
@@ -206,8 +206,8 @@ export function listAfflictions(levelId: number): Map<number, EffectInstance[]> 
 /** Replaces a level's conditions with these (after a round, or time passing). */
 export function saveAfflictions(levelId: number, all: Map<number, EffectInstance[]>): void {
   db.transaction(() => {
-    db.prepare<[number]>("DELETE FROM token_afflictions WHERE level_id = ?").run(levelId);
-    const insert = db.prepare("INSERT INTO token_afflictions (level_id, token_id, effect_id, effect, rounds_left, by_token, saved, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    db.prepare<[number]>("DELETE FROM effect_instances WHERE level_id = ?").run(levelId);
+    const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, saved, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.saved ?? 0, a.aura ?? null, a.area ?? null);
   })();
 }
@@ -241,14 +241,14 @@ export function addAffliction(levelId: number, tokenId: number, condition: Effec
 
 /** Takes a condition off; returns its level. */
 export function removeAffliction(id: number): number | undefined {
-  const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM token_afflictions WHERE id = ?").get(id)?.level_id;
-  db.prepare<[number]>("DELETE FROM token_afflictions WHERE id = ?").run(id);
+  const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM effect_instances WHERE id = ?").get(id)?.level_id;
+  db.prepare<[number]>("DELETE FROM effect_instances WHERE id = ?").run(id);
   return levelId;
 }
 
 /** Levels with conditions on anyone (for time passing out of an encounter). */
 export function afflictedLevels(): number[] {
-  return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM token_afflictions").all().map((r) => r.level_id);
+  return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM effect_instances").all().map((r) => r.level_id);
 }
 
 /** A character's rank modifiers to one target, e.g. "skill:sleight of hand", each with the rank that gives it. */

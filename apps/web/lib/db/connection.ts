@@ -38,6 +38,8 @@ export function renameColumn(table: string, from: string, to: string): void {
 }
 renameTable("sessions", "logins"); // login tokens ("session" means a game night)
 renameTable("creatures", "creature_kinds"); // stat blocks ("Rat"); a creature is one placed in the world
+renameTable("token_afflictions", "effect_instances"); // effects on creatures now (E4a-2)
+renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
 renameColumn("map_tokens", "creature_id", "creature_kind_id");
 renameColumn("actions", "creature_id", "creature_kind_id");
 renameColumn("characters", "creature_id", "started_from"); // the creature kind a character was made from
@@ -380,7 +382,8 @@ addColumn("actions", "target_n", "INTEGER NOT NULL DEFAULT 1"); // N for exactly
 addColumn("actions", "kind", "TEXT NOT NULL DEFAULT 'action'"); // ActionKindOf: an action, or a reaction (planned as the round's reaction; only on themselves)
 // The first version's action effects (long since moved to `conditions`) are dropped (E4a-1); only while `conditions` is still there.
 if (hasColumn("actions", "effects") && hasColumn("actions", "conditions")) db.exec("ALTER TABLE actions DROP COLUMN effects");
-addColumn("actions", "conditions", "TEXT NOT NULL DEFAULT '[]'"); // JSON [{ id, on }]: catalog conditions it puts on its user / target
+renameColumn("actions", "conditions", "effects"); // E4a-2
+addColumn("actions", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON [{ id, on, copy? }]: catalog effects it puts on its user / target
 addColumn("map_tokens", "allegiance", "TEXT"); // Allegiance (party, hostile, neutral); null = by kind (characters party, creatures hostile) // ActionTargets: who it can be used on; '' = worked out from what it does
 addColumn("items", "slots", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of EquipSlot
 addColumn("items", "range_ft", "REAL NOT NULL DEFAULT 5"); // weapons: how far they reach (5 = melee)
@@ -647,34 +650,34 @@ db.exec(`CREATE TABLE IF NOT EXISTS strain (
   PRIMARY KEY (owner, attribute)
 )`);
 
-// Conditions on creatures right now: a copy of the condition (and its effects) as it was put on, the rounds it has
-// left, and who put it there.
-db.exec(`CREATE TABLE IF NOT EXISTS token_afflictions (
+// Effects on creatures right now (effect instances): a copy of the effect as it was put on, the rounds it has left,
+// and who put it there.
+db.exec(`CREATE TABLE IF NOT EXISTS effect_instances (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
-  effect_id INTEGER NOT NULL, -- the condition's id
+  effect_id INTEGER NOT NULL, -- the catalog effect's id
   effect TEXT NOT NULL, -- JSON Effect
   rounds_left INTEGER NOT NULL,
   by_token INTEGER
 )`);
 
-addColumn("token_afflictions", "saved", "INTEGER NOT NULL DEFAULT 0");
+addColumn("effect_instances", "saved", "INTEGER NOT NULL DEFAULT 0");
 
  // successful saves so far
-addColumn("token_afflictions", "aura", "INTEGER");
+addColumn("effect_instances", "aura", "INTEGER");
 
  // given by this token's aura (while within it)
-addColumn("token_afflictions", "area", "INTEGER");
+addColumn("effect_instances", "area", "INTEGER");
 
  // given by this lasting area (while in it)
 
-// Creatures that passed the save against an aura's condition as they came within it: safe until they leave.
+// Creatures that passed the save against an aura's effect as they came within it: safe until they leave.
 db.exec(`CREATE TABLE IF NOT EXISTS aura_passes (
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
-  condition_id INTEGER NOT NULL,
-  PRIMARY KEY (level_id, token_id, condition_id)
+  effect_id INTEGER NOT NULL,
+  PRIMARY KEY (level_id, token_id, effect_id)
 )`);
 
 // ---------- Effects played by scripts ----------

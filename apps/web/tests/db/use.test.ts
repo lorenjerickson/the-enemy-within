@@ -5,7 +5,7 @@ import { addToContainer, characterContainers, getCharacter, saveAction } from "@
 import { placeCharacterToken } from "@/lib/db/tokens";
 import { gearActions, useUpItem } from "@/lib/combat";
 
-const act = (name: string) => ({ name, description: "", roll: "normal", attack: null, damage: null, damage_type: "", radius: 0, split: 0, boosts: [], roll_grants: [], duration_amount: 1, duration_unit: "", seconds: 2, range_ft: 5, area_shape: "", area_ft: 0, save_dc: 12, save_attr: "agility", save_half: 1, area_lasts: 0, area_fires: "end", targets: "anyone", target_who: "", target_count: "one", target_n: 1, conditions: [], kind: "action" }) as never;
+const act = (name: string) => ({ name, description: "", roll: "normal", attack: null, damage: null, damage_type: "", radius: 0, split: 0, boosts: [], roll_grants: [], duration_amount: 1, duration_unit: "", seconds: 2, range_ft: 5, area_shape: "", area_ft: 0, save_dc: 12, save_attr: "agility", save_half: 1, area_lasts: 0, area_fires: "end", targets: "anyone", target_who: "", target_count: "one", target_n: 1, effects: [], kind: "action" }) as never;
 
 const pack = item({ name: "Pack", type: "container", capacity: 4, slots: ["back"] });
 const belt = item({ name: "Belt", type: "container", capacity: 4, slots: ["waist"] });

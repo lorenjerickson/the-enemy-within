@@ -8,7 +8,7 @@ import { saveEncounter } from "@/lib/db/encounters";
 import { gearActions } from "@/lib/combat";
 import { addPlanStep, tokenPlanner } from "@/lib/roundPlanServer";
 
-const act = (name: string, o: object) => ({ name, description: "", roll: "normal", attack: "+2", damage: "1d4", damage_type: "", radius: 0, split: 0, boosts: [], roll_grants: [], duration_amount: 1, duration_unit: "", seconds: 2, range_ft: 5, area_shape: "", area_ft: 0, save_dc: 12, save_attr: "agility", save_half: 1, area_lasts: 0, area_fires: "end", targets: "anyone", target_who: "", target_count: "one", target_n: 1, conditions: [], kind: "action", ...o }) as never;
+const act = (name: string, o: object) => ({ name, description: "", roll: "normal", attack: "+2", damage: "1d4", damage_type: "", radius: 0, split: 0, boosts: [], roll_grants: [], duration_amount: 1, duration_unit: "", seconds: 2, range_ft: 5, area_shape: "", area_ft: 0, save_dc: 12, save_attr: "agility", save_half: 1, area_lasts: 0, area_fires: "end", targets: "anyone", target_who: "", target_count: "one", target_n: 1, effects: [], kind: "action", ...o }) as never;
 const torch = item({ name: "Torch", slots: ["main hand"], hands: 1 });
 saveAction(null, { item_id: torch }, act("Throw torch", { range_ft: 30, damage_type: "fire" }));
 saveAction(null, { item_id: torch }, act("Bash", {}));

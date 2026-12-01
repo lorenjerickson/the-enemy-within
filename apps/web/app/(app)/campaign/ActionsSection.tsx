@@ -32,7 +32,7 @@ export default function ActionsSection({ owner, actions }: { owner: ActionOwner;
               <span className="text-sm opacity-70">{actionSentence(gearOf(a, (id) => conditions.get(id)))}</span>
               {a.description && <div className="text-sm opacity-60">{a.description}</div>}
             </summary>
-            <ActionInterview action={submitAction.bind(null, owner, a.id)} initial={a} conditions={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, a.conditions)} itemOwned={"item_id" in owner} catalog={effects} />
+            <ActionInterview action={submitAction.bind(null, owner, a.id)} initial={a} conditions={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, a.effects)} itemOwned={"item_id" in owner} catalog={effects} />
           </details>
           <form action={deleteAction.bind(null, owner, a.id)}>
             <button className="btn btn-ghost btn-xs">Remove</button>

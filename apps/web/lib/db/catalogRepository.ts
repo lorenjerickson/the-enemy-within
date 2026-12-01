@@ -100,7 +100,7 @@ const toAction = (r: ActionRow): Action => ({
   durationUnit: r.duration_unit, seconds: r.seconds, rangeFt: r.range_ft, areaShape: r.area_shape, areaFt: r.area_ft, saveDc: r.save_dc,
   saveAttr: r.save_attr, saveHalf: r.save_half === 1, areaLasts: r.area_lasts === 1, areaAt: r.area_at ?? "", areaFires: r.area_fires,
   targetWho: r.target_who, targetCount: r.target_count, targetN: r.target_n, targets: r.targets,
-  effects: r.conditions.map(({ copy, ...c }) => ({ ...c, id: c.id as EffectId, ...(copy ? { copy: Effect.parse(copy) } : {}) })), kind: r.kind ?? "action", // the column is still `conditions` (D5b-4)
+  effects: r.effects.map(({ copy, ...c }) => ({ ...c, id: c.id as EffectId, ...(copy ? { copy: Effect.parse(copy) } : {}) })), kind: r.kind ?? "action",
 });
 const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id" | "creature_kind_id"> => ({
   name: a.name, description: a.description, roll: a.roll, attack: a.attack, damage: a.damage, damage_type: a.damageType, radius: a.radius,
@@ -108,7 +108,7 @@ const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id
   seconds: a.seconds, range_ft: a.rangeFt, area_shape: a.areaShape, area_ft: a.areaFt, save_dc: a.saveDc, save_attr: a.saveAttr,
   save_half: a.saveHalf ? 1 : 0, area_lasts: a.areaLasts ? 1 : 0, area_at: a.areaAt, area_fires: a.areaFires, target_who: a.targetWho,
   target_count: a.targetCount, target_n: a.targetN, targets: a.targets, kind: a.kind,
-  conditions: a.effects.map(({ copy, ...c }) => ({ ...c, ...(copy ? { copy } : {}) })) as ActionRow["conditions"],
+  effects: a.effects.map(({ copy, ...c }) => ({ ...c, ...(copy ? { copy } : {}) })) as ActionRow["effects"],
 });
 
 export const sqliteActions: ActionRepository = {

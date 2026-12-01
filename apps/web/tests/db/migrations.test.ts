@@ -10,7 +10,7 @@ test("boosts the action interview saves (Defend, Aid, Heal) stay through the sta
     name: "Second wind", description: "", roll: "normal", attack: null, damage: null, damage_type: "", radius: 0, split: 0,
     boosts: [{ target: "health", value: "+1d10", on: "self" }], roll_grants: [], duration_amount: 1, duration_unit: "round", seconds: 1, range_ft: 0,
     area_shape: "", area_ft: 0, save_dc: 12, save_attr: "agility", save_half: 0, area_lasts: 0, area_fires: "", target_who: "", target_count: "one", target_n: 1,
-    targets: "self", conditions: [], kind: "bonus",
+    targets: "self", effects: [], kind: "bonus",
   });
   runMigrations();
   assert.deepEqual(listActions({ creature_kind_id: 950 })[0].boosts, [{ target: "health", value: "+1d10", on: "self" }]);

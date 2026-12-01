@@ -25,7 +25,7 @@ function statusesOf(a: ActionFields, conditionOf: (id: number) => Effect | undef
   const on = (who: "self" | "target"): Status | undefined => {
     // (Actions' own boosts and roll effects were folded into catalog conditions; any left over still count.)
     const boosts = a.boosts.filter((b) => (b.on ?? "self") === who), grants = a.roll_grants.filter((g) => (g.on ?? "self") === who);
-    const conditions = (a.conditions ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : conditionOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
+    const conditions = (a.effects ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : conditionOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
     return boosts.length || grants.length || conditions.length ? { source: a.name, boosts, grants, ...(conditions.length ? { conditions } : {}) } : undefined;
   };
   const self = on("self"), target = on("target");
@@ -43,7 +43,7 @@ export function gearOf(a: ActionFields, conditionOf: (id: number) => Effect | un
     ...statusesOf(a, conditionOf),
     ...((): { targets: "self" | "others" | "anyone"; self?: true } => {
       // Who it can be used on: as the GM set it, else others if it does damage or affects a target, else themselves.
-      const auto = !a.damage && !a.boosts.some((b) => b.on === "target") && !a.roll_grants.some((g) => g.on === "target") && !a.conditions.some((c) => c.on === "target") ? "self" : "others";
+      const auto = !a.damage && !a.boosts.some((b) => b.on === "target") && !a.roll_grants.some((g) => g.on === "target") && !a.effects.some((c) => c.on === "target") ? "self" : "others";
       const targets = a.kind === "reaction" ? "self" : a.area_shape ? "others" : a.targets || auto; // a reaction readies something on its user
       return targets === "self" ? { targets, self: true } : { targets };
     })(),
