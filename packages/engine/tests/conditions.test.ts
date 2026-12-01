@@ -6,7 +6,7 @@ import {
 } from "../src/conditions.ts";
 
 export const cond = (id: number, modifiers: Modifier[], extra: Partial<Condition> = {}): Condition => ({
-  id, name: `Cond ${id}`, description: "", rounds: 3, save_attr: "", save_dc: 12,
+  id, name: `Cond ${id}`, description: "", rounds: 3, saveAttr: "", saveDc: 12,
   effects: [{ id: id * 10, name: `Effect ${id}`, description: "", modifiers }], ...extra,
 });
 
@@ -81,7 +81,7 @@ test("reapplying: ignore leaves it be; stack adds up to the limit, then renews t
   const first = reapplied([], ignore, 3, null).list;
   assert.deepEqual(reapplied(first, ignore, 5, null), { list: first, applied: false });
 
-  const stack = cond(3, [], { reapply: "stack", stack_limit: 2 });
+  const stack = cond(3, [], { reapply: "stack", stackLimit: 2 });
   let list = reapplied([], stack, 3, null).list;
   list = reapplied(list.map((a) => ({ ...a, left: 1 })), stack, 3, null).list;
   assert.deepEqual(list.map((a) => a.left), [1, 3]);
@@ -125,8 +125,8 @@ test("descriptions read like the handbook", () => {
   assert.equal(describeModifier({ kind: "speed", factor: 0.5 }), "half speed");
   assert.equal(describeModifier({ kind: "resist", damage_type: "fire", level: "immune" }), "immune to fire");
   assert.equal(describeModifier({ kind: "resist", damage_type: "cold", level: "resistant" }), "resistant to cold");
-  assert.equal(describeLifecycle({ rounds: 1, save_attr: "fortitude", save_dc: 13, save_action: 1 }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
-  const poisoned = cond(7, [{ kind: "periodic", value: "1d2", heal: false, damage_type: "poison" }], { rounds: 6, save_attr: "fortitude", save_dc: 12 });
+  assert.equal(describeLifecycle({ rounds: 1, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
+  const poisoned = cond(7, [{ kind: "periodic", value: "1d2", heal: false, damage_type: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
   assert.equal(describeCondition(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
   assert.equal(describeCondition(cond(8, [{ kind: "instant", value: "1d10", heal: true, damage_type: "" }])), "heals 1d10");
 });

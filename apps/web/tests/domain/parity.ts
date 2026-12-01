@@ -75,11 +75,11 @@ export type Checks = [
   Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts", "granted_by" | "effects", ActionOwnerColumn | "conditions">>,
   // Effects. Modifiers member by member (the app's `given`, the effect filled in when read, isn't the domain's).
   Expect<SameByKind<Deep<D.Modifier>, DistOmit<Modifier, "given">>>,
-  // The lifecycle: booleans for the app's 0 / 1 flags; defaults in the domain where the app leaves fields out (so compared field by field, not by optionality).
-  Expect<Same<Partial<Omit<Deep<D.Lifecycle>, Flags>>, Partial<Omit<Lifecycle, Flags>>>>,
-  Expect<Same<Partial<Omit<Deep<D.Effect>, Flags | "modifiers">>, Partial<Omit<Effect, Flags | "modifiers">>>>,
-  // The app's Condition (an effect as it landed, its rules as a list) is the domain's Effect (one list of modifiers): its lifecycle as checked above.
-  Expect<Same<Partial<Omit<Deep<D.Effect>, Flags | "modifiers" | "duration">>, Partial<Omit<Condition, Flags | "effects">>>>,
+  // The lifecycle is the domain's (since E1); field by field, since the app's Lifecycle leaves defaulted fields optional.
+  Expect<Same<Partial<Unbrand<D.Lifecycle>>, Partial<Lifecycle>>>,
+  Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers">>, Partial<Omit<Effect, "modifiers">>>>,
+  // The app's Condition (an effect as it landed, its rules as a list) is the domain's Effect (one list of modifiers).
+  Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers" | "duration">>, Partial<Omit<Condition, "effects">>>>,
   Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
   // An effect instance (the app's Affliction): its effect (the app's Condition, above) and rounds left; the app's row id and its old save count aren't the domain's.
   Expect<Parity<D.EffectInstance, Affliction, never, "effect" | "rounds_left", "id" | "saved" | "condition" | "left">>,
@@ -155,4 +155,3 @@ type SameFields<Dom, App, Differ extends string = never, DomOnly extends string 
     : false;
 /** A campaign overlay's state, without its link ids (campaignId, and the thing's id). */
 type State<T, Link extends keyof T> = Omit<T, "campaignId" | Link>;
-type Flags = "save_action" | "ends_on_damage" | "ends_on_attack" | "ends_on_trigger" | "concentration";

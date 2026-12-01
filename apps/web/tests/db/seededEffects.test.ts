@@ -15,11 +15,11 @@ test("every seeded effect is in the catalog at start-up, with its rules and life
   assert.equal(byName("Miasmic")!.duration, "always");
   assert.equal(byName("Reinforced")!.duration, "equipped");
   const fever = byName("Feverish")!;
-  assert.deepEqual([fever.rounds, fever.save_attr, fever.reapply], [10, "fortitude", "ignore"]);
+  assert.deepEqual([fever.rounds, fever.saveAttr, fever.reapply], [10, "fortitude", "ignore"]);
   const cut = byName("Lacerated")!;
-  assert.deepEqual([cut.save_dc, cut.save_action, cut.reapply, cut.stack_limit], [10, 1, "stack", 3]);
-  assert.equal(byName("Warded")!.concentration, 1);
-  assert.equal(byName("Vigilant")!.ends_on_trigger, 1);
+  assert.deepEqual([cut.saveDc, cut.saveAction, cut.reapply, cut.stackLimit], [10, true, "stack", 3]);
+  assert.equal(byName("Warded")!.concentration, true);
+  assert.equal(byName("Vigilant")!.endsOnTrigger, true);
 });
 
 test("rules that name other effects point at them", () => {
@@ -30,7 +30,7 @@ test("rules that name other effects point at them", () => {
   const frenzy = byName("Frenzied")!.modifiers.find((m) => m.kind === "trigger");
   const made = listEffectDefs().find((e) => frenzy && "condition" in frenzy && e.id === frenzy.condition);
   assert.equal(made?.name, "+1 damage");
-  assert.deepEqual([made!.reapply, made!.stack_limit], ["stack", 3]);
+  assert.deepEqual([made!.reapply, made!.stackLimit], ["stack", 3]);
 });
 
 test("seeding again adds nothing, and a deleted one stays deleted", () => {

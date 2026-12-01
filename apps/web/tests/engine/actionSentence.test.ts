@@ -65,7 +65,7 @@ test("bonus and free actions say so", () => {
 });
 
 test("an effect's own save reads plainly (a spider's bite)", () => {
-  const poisoned = { name: "Poisoned", id: 12, rounds: 3, duration: "rounds", apply_save_attr: "fortitude", apply_save_dc: 12, apply_save_outcome: "negates",
+  const poisoned = { name: "Poisoned", id: 12, rounds: 3, duration: "rounds", applySaveAttr: "fortitude", applySaveDc: 12, applySaveOutcome: "negates",
     effects: [{ id: 12, name: "Poisoned", description: "", modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] }] };
   const g = { ...base, name: "Bite", damage: "1d4", damageType: "piercing", statuses: { minutes: 0.1, target: status({ conditions: [poisoned] }) } };
   assert.match(actionSentence(g), /A hit also applies Poisoned to the target unless it makes a Fortitude save \(DC 12\): disadvantage on attack rolls for 3 rounds\./);
@@ -78,7 +78,7 @@ test("an area's damage always lands; its effects carry the saves", () => {
 });
 
 test("a web: an effect with its own save, no attack", () => {
-  const webbed = { name: "Webbed", id: 40, rounds: 1, duration: "rounds", apply_save_attr: "might", apply_save_dc: 15, apply_save_outcome: "negates",
+  const webbed = { name: "Webbed", id: 40, rounds: 1, duration: "rounds", applySaveAttr: "might", applySaveDc: 15, applySaveOutcome: "negates",
     effects: [{ id: 40, name: "Webbed", description: "", modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] }] };
   const g = { ...base, name: "Web", range: 6, statuses: { minutes: 0.1, target: status({ conditions: [webbed] }) } };
   assert.match(actionSentence(g), /^Applies Webbed to one creature within 30 feet unless it makes a Might save \(DC 15\)/);

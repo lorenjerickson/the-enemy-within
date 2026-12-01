@@ -390,7 +390,7 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
       // A stacking condition a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
       const g = m.given, b = g?.effects.length === 1 && g.effects[0].modifiers.length === 1 ? g.effects[0].modifiers[0] : undefined;
       if (m.on === "damaged" && m.condition_on === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
-        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stack_limit ? { limit: 1, stack_limit: g.stack_limit } : {}) }];
+        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
       if (m.damage_to === "self" && (m.damage || m.amount_mod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damage_type || "untyped", ...(m.save_attr && m.on === "hitting" ? saveFilled(m) : {}) }];
       const save: Filled = m.save_attr ? saveFilled(m) : {};
       const reach: Filled = !own && m.reach === "melee" ? { with: 1, reach: "melee" } : {};
@@ -575,20 +575,20 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
   return { lifecycle: {
     duration: lasts.for === "equipped" || lasts.for === "always" ? lasts.for : "rounds",
     rounds: lasts.for === "equipped" || lasts.for === "always" ? 1 : Number(lasts.rounds),
-    apply_save_attr: apply ? (apply.attr as Attribute) : "", apply_save_dc: apply ? Number(apply.dc) : 12, apply_save_outcome: apply?.outcome_save === "halves" ? "halves" : "negates",
-    save_attr: end ? (end.attr as Attribute) : "", save_dc: end ? Number(end.dc) : 12, save_when: (end?.when as "end" | "start" | "damaged") ?? "end",
-    save_action: end?.action !== undefined ? 1 : 0,
-    ends_on_damage: ends.has("damage") ? 1 : 0, ends_on_attack: ends.has("attack") ? 1 : 0, ends_on_trigger: ends.has("trigger") ? 1 : 0, concentration: ends.has("concentration") ? 1 : 0,
-    reapply: (again?.again as "refresh" | "stack" | "ignore") ?? "refresh", stack_limit: again?.limit !== undefined ? Number(again.stack_limit) : 0,
+    applySaveAttr: apply ? (apply.attr as Attribute) : "", applySaveDc: apply ? Number(apply.dc) : 12, applySaveOutcome: apply?.outcome_save === "halves" ? "halves" : "negates",
+    saveAttr: end ? (end.attr as Attribute) : "", saveDc: end ? Number(end.dc) : 12, saveWhen: (end?.when as "end" | "start" | "damaged") ?? "end",
+    saveAction: end?.action !== undefined,
+    endsOnDamage: ends.has("damage"), endsOnAttack: ends.has("attack"), endsOnTrigger: ends.has("trigger"), concentration: ends.has("concentration"),
+    reapply: (again?.again as "refresh" | "stack" | "ignore") ?? "refresh", stackLimit: again?.limit !== undefined ? Number(again.stack_limit) : 0,
   } };
 }
 
 /** A condition's lifecycle as sentences (what the builder loads). */
 export function lifecycleSentences(c: Partial<Lifecycle & { duration: Duration }>): Filled[] {
   const out: Filled[] = [c.duration === "equipped" || c.duration === "always" ? { rule: "lasts", for: c.duration } : { rule: "lasts", for: "rounds", rounds: c.rounds ?? 1 }];
-  if (c.apply_save_attr) out.push({ rule: "apply_save", dc: c.apply_save_dc ?? 12, attr: c.apply_save_attr, outcome_save: c.apply_save_outcome ?? "negates" });
-  if (c.save_attr) out.push({ rule: "end_save", dc: c.save_dc ?? 12, attr: c.save_attr, when: c.save_when ?? "end", ...(c.save_action ? { action: 1 } : {}) });
-  for (const [flag, v] of [[c.ends_on_damage, "damage"], [c.ends_on_attack, "attack"], [c.ends_on_trigger, "trigger"], [c.concentration, "concentration"]] as const) if (flag) out.push({ rule: "ends", ends: v });
-  if (c.reapply && c.reapply !== "refresh") out.push({ rule: "again", again: c.reapply, ...(c.reapply === "stack" && c.stack_limit ? { limit: 1, stack_limit: c.stack_limit } : {}) });
+  if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc ?? 12, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome ?? "negates" });
+  if (c.saveAttr) out.push({ rule: "end_save", dc: c.saveDc ?? 12, attr: c.saveAttr, when: c.saveWhen ?? "end", ...(c.saveAction ? { action: 1 } : {}) });
+  for (const [flag, v] of [[c.endsOnDamage, "damage"], [c.endsOnAttack, "attack"], [c.endsOnTrigger, "trigger"], [c.concentration, "concentration"]] as const) if (flag) out.push({ rule: "ends", ends: v });
+  if (c.reapply && c.reapply !== "refresh") out.push({ rule: "again", again: c.reapply, ...(c.reapply === "stack" && c.stackLimit ? { limit: 1, stack_limit: c.stackLimit } : {}) });
   return out;
 }

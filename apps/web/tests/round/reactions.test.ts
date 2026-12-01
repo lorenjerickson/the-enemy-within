@@ -92,7 +92,7 @@ test("a planned reaction (Dodge) spends the reaction, so reaction triggers don't
 
 test("Shield-style ability planned as the round's reaction: a condition with a 'would hit' trigger raises defense in time", () => {
   const shielded = condition(50, "Shielded", [{ kind: "boost", target: "defense", value: "+5" }], { rounds: 1 });
-  const ward = condition(51, "Ward", [trig({ on: "would_hit", condition: 50, condition_on: "self", given: shielded })], { rounds: 1, ends_on_trigger: 1 });
+  const ward = condition(51, "Ward", [trig({ on: "would_hit", condition: 50, condition_on: "self", given: shielded })], { rounds: 1, endsOnTrigger: true });
   const shieldUse = gear({ name: "Shield", kind: "reaction", self: true, seconds: 0.5, damage: null, statuses: { minutes: 0.1, self: { source: "Shield", boosts: [], grants: [], conditions: [ward] } } });
   // Defense reads its statuses: 12 + any defense boosts.
   const me = fighter({ hp: 20 });

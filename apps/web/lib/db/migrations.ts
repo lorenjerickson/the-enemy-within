@@ -22,6 +22,31 @@ let ran = false;
 export function runMigrations(): void {
   if (ran) return;
   ran = true;
+  // Once (E1, 2026-11-30): effects stored as JSON (copies on actions, items, creature kinds; hazards' and statuses'
+  // effects; effects on tokens; a round in progress) get their lifecycle in the domain's words and booleans. An effect
+  // object is one with `rounds` and no `kind` (modifiers have a kind; their own save fields move with E2).
+  once("effect lifecycle in the domain's words (E1)", () => {
+    const FLAGS = new Set(["save_action", "ends_on_damage", "ends_on_attack", "ends_on_trigger", "concentration"]);
+    const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+    const LIFE = new Set(["save_attr", "save_dc", "apply_save_attr", "apply_save_dc", "apply_save_outcome", "save_when", "stack_limit", ...FLAGS]);
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = v as Record<string, unknown>, isEffect = "rounds" in o && !("kind" in o);
+      return Object.fromEntries(Object.entries(o).filter(([k]) => !(isEffect && k === "saves_needed")).map(([k, x]) =>
+        isEffect && LIFE.has(k) ? [camel(k), FLAGS.has(k) && typeof x === "number" ? x === 1 : x] : [k, walk(x)]));
+    };
+    const COLUMNS: [string, string][] = [["actions", "conditions"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
+      ["token_afflictions", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+    for (const [table, column] of COLUMNS) {
+      if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
+        const next = JSON.stringify(walk(JSON.parse(r.v!)));
+        if (next !== r.v) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+      }
+    }
+  });
+
   // Once: the first version's effects (effect_defs) become conditions, each applying an effect of the same name (same
   // ids, so actions and effects already on creatures still point at them); actions' "effects" become "conditions".
   // (Then migrateConditions turns those into effects.)

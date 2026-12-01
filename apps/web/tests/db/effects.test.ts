@@ -52,7 +52,7 @@ test("conditions become effects, and everything that named a condition names its
   // A custom condition with an effect of its own merges into it (keeping the effect's name and id).
   const m = getEffectDef(o.mesmerized)!;
   assert.equal(m.name, "Mesmerized");
-  assert.deepEqual([m.duration, m.rounds, m.save_attr, m.save_dc, m.concentration], ["rounds", 4, "wisdom", 14, 1]);
+  assert.deepEqual([m.duration, m.rounds, m.saveAttr, m.saveDc, m.concentration], ["rounds", 4, "wisdom", 14, true]);
   assert.equal(m.description, "About Mesmerize", "an empty description takes the condition's");
   // One with no effect becomes an effect of its own name; built-ins become single effects with every rule.
   assert.deepEqual(byName("Hold").modifiers, []);
@@ -102,10 +102,10 @@ test("every built-in is seeded once, as a single effect lasting rounds", () => {
 });
 
 test("saving an effect keeps lifecycle fields it isn't given; removing one from the catalog: uses with a copy keep it, older ones without lose it", () => {
-  const id = saveEffectDef(null, { name: "Hasted", description: "", modifiers: [{ kind: "speed", factor: 2 }], rounds: 10, concentration: 1 });
+  const id = saveEffectDef(null, { name: "Hasted", description: "", modifiers: [{ kind: "speed", factor: 2 }], rounds: 10, concentration: true });
   saveEffectDef(id, { name: "Hasted!", description: "Quick", modifiers: [{ kind: "speed", factor: 2 }] });
   const e = getEffectDef(id)!;
-  assert.deepEqual([e.name, e.rounds, e.concentration, e.duration], ["Hasted!", 10, 1, "rounds"]);
+  assert.deepEqual([e.name, e.rounds, e.concentration, e.duration], ["Hasted!", 10, true, "rounds"]);
   const a = action([{ id, on: "self" }]);
   setStandingEffects({ item_id: lantern }, [...getStandingEffects({ item_id: lantern }), id]);
   removeEffectDef(id);

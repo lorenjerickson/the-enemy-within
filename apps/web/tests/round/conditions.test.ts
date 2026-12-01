@@ -4,7 +4,7 @@ import { act, attack, condition, fighter, gear, mover, resolve } from "./harness
 import { saveToEnd, tickAfflictions, SaveNeeded } from "@/lib/resolveRound";
 import type { Affliction } from "@/lib/conditions";
 
-const poisoned = (extra = {}) => condition(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damage_type: "poison" }], { rounds: 3, save_attr: "fortitude", save_dc: 12, ...extra });
+const poisoned = (extra = {}) => condition(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damage_type: "poison" }], { rounds: 3, saveAttr: "fortitude", saveDc: 12, ...extra });
 const on = (c: ReturnType<typeof condition>, left = c.rounds, by: number | null = null): Affliction => ({ condition: c, left, by });
 
 test("damage over time ticks at the end of the round, a round comes off, then the save", () => {
@@ -38,7 +38,7 @@ test("one successful save always shakes a condition off", () => {
   assert.equal(saveToEnd(a, fighter({ save: 15 }), "T2").ended, true);
   assert.deepEqual(saveToEnd(a, fighter({ save: 5 }), "T2"), { ended: false, line: "T2 fails to shake off Poisoned (5 vs DC 12)." });
   const f = fighter({ save: 15 });
-  assert.equal(saveToEnd(on(poisoned({ save_attr: "" })), f, "T2").line, "", "no save, nothing to roll");
+  assert.equal(saveToEnd(on(poisoned({ saveAttr: "" })), f, "T2").line, "", "no save, nothing to roll");
 });
 
 test("tickAfflictions: healing over time stops at full health", () => {
@@ -68,16 +68,16 @@ test("tickAfflictions: a save against damage over time leaves its share", () => 
 });
 
 test("hurt by damage over time, conditions that end when hurt end", () => {
-  const asleep = condition(5, "Asleep", [{ kind: "forbid", what: "actions" }], { rounds: 5, ends_on_damage: 1 });
+  const asleep = condition(5, "Asleep", [{ kind: "forbid", what: "actions" }], { rounds: 5, endsOnDamage: true });
   const hp = new Map([[1, 20]]), log: string[] = [];
-  const afflicted = new Map([[1, [on(poisoned({ save_attr: "" })), on(asleep)]]]);
+  const afflicted = new Map([[1, [on(poisoned({ saveAttr: "" })), on(asleep)]]]);
   tickAfflictions(afflicted, { hp, fighters: new Map([[1, fighter()]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.deepEqual(afflicted.get(1)?.map((a) => a.condition.name), ["Poisoned"]);
   assert.match(log.join("\n"), /no longer asleep \(hurt\)/);
 });
 
 test("a hit puts an action's conditions on the target; a save as it lands can negate it", () => {
-  const weak = condition(6, "Weakened", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 2, apply_save_attr: "fortitude", apply_save_dc: 13 });
+  const weak = condition(6, "Weakened", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 13 });
   const use = gear({ name: "Venom bite", statuses: { minutes: 0.2, target: { source: "Venom bite", boosts: [], grants: [], conditions: [weak] } } });
   const failed = resolve([mover(1, { col: 0, row: 0 }, [attack(2, { use })]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter({ save: 5 }) });
   assert.ok(failed.afflictions.get(2)?.some((a) => a.condition.name === "Weakened"));
@@ -96,7 +96,7 @@ test("a condition put on mid-round counts straight away: Stunned stops the rest 
 });
 
 test("invisibility ends when they attack", () => {
-  const invisible = condition(8, "Invisible", [{ kind: "sense", sense: "invisible" }], { rounds: 10, ends_on_attack: 1 });
+  const invisible = condition(8, "Invisible", [{ kind: "sense", sense: "invisible" }], { rounds: 10, endsOnAttack: true });
   const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter() }, { afflictions: { 1: [on(invisible)] } });
   assert.deepEqual(r.afflictions.get(1), []);
   assert.match(r.text, /T1 is no longer invisible \(they attacked\)/);
@@ -122,8 +122,8 @@ test("in the dark, only darkvision sees", () => {
 });
 
 test("concentration: a second concentration condition ends the first", () => {
-  const bless = condition(10, "Blessed", [{ kind: "boost", target: "attack", value: "+1" }], { rounds: 10, concentration: 1 });
-  const hex = condition(11, "Hexed", [{ kind: "boost", target: "attack", value: "-1" }], { rounds: 10, concentration: 1 });
+  const bless = condition(10, "Blessed", [{ kind: "boost", target: "attack", value: "+1" }], { rounds: 10, concentration: true });
+  const hex = condition(11, "Hexed", [{ kind: "boost", target: "attack", value: "-1" }], { rounds: 10, concentration: true });
   const hexUse = gear({ name: "Hex", damage: null, range: 6, statuses: { minutes: 1, target: { source: "Hex", boosts: [], grants: [], conditions: [hex] } } });
   const r = resolve(
     [mover(1, { col: 0, row: 0 }, [attack(3, { use: hexUse })]), mover(2, { col: 1, row: 0 }), mover(3, { col: 2, row: 0 })],
@@ -135,7 +135,7 @@ test("concentration: a second concentration condition ends the first", () => {
 });
 
 test("concentration: a caster hurt makes a Fortitude save, and loses it on a failure", () => {
-  const bless = condition(10, "Blessed", [{ kind: "boost", target: "attack", value: "+1" }], { rounds: 10, concentration: 1 });
+  const bless = condition(10, "Blessed", [{ kind: "boost", target: "attack", value: "+1" }], { rounds: 10, concentration: true });
   const r = resolve(
     [mover(1, { col: 0, row: 0 }), mover(2, { col: 1, row: 0 }, [attack(1)])],
     { 1: fighter({ save: 5 }), 2: fighter({ dmg: 4 }), 3: fighter() },
@@ -152,7 +152,7 @@ test("concentration: a caster hurt makes a Fortitude save, and loses it on a fai
 });
 
 test("shake off: spending the action rolls the save against conditions that allow it", () => {
-  const grappled = condition(12, "Grappled", [{ kind: "forbid", what: "movement" }], { rounds: 5, save_attr: "might", save_dc: 12, save_action: 1 });
+  const grappled = condition(12, "Grappled", [{ kind: "forbid", what: "movement" }], { rounds: 5, saveAttr: "might", saveDc: 12, saveAction: true });
   const r = resolve([mover(1, { col: 0, row: 0 }, [act("shake")])], { 1: fighter({ save: 14 }) }, { afflictions: { 1: [on(grappled)] } });
   assert.deepEqual(r.afflictions.get(1), []);
   const none = resolve([mover(1, { col: 0, row: 0 }, [act("shake")])], { 1: fighter() });

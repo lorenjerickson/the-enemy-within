@@ -133,8 +133,7 @@ export const sqliteEffects: EffectRepository = {
   effect(scope, id) { assertSingle(scope); const e = getEffectDef(id); return e && toEffect(e); },
   saveEffect(scope, id, e) {
     assertSingle(scope);
-    const row = Object.fromEntries(Object.entries(effectToRow({ ...e, id: (id ?? 0) as EffectId })).map(([k, v]) => [k, typeof v === "boolean" ? (v ? 1 : 0) : v])); // the table keeps its flags as 1 / 0
-    return saveEffectDef(id, row as unknown as Parameters<typeof saveEffectDef>[1]) as EffectId;
+    return saveEffectDef(id, effectToRow({ ...e, id: (id ?? 0) as EffectId }) as unknown as Parameters<typeof saveEffectDef>[1]) as EffectId;
   },
   removeEffect(scope, id) { assertSingle(scope); removeEffectDef(id); },
 };

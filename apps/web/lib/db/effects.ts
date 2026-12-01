@@ -1,4 +1,4 @@
-import { LIFECYCLE_COLUMNS, db } from "@/lib/db/connection";
+import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
 import { asCondition, DEFAULT_LIFECYCLE, reapplied } from "@/lib/conditions";
 import type { Effect, Modifier, Condition, Lifecycle, Duration, Affliction } from "@/lib/conditions";
 import { BUILTIN_PIECES, BUILTIN_CONDITIONS, BUILTIN_EFFECTS } from "@/lib/builtinConditions";
@@ -42,7 +42,12 @@ export function setStandingEffects(owner: { item_id: number } | { creature_kind_
  
 type EffectRow = Omit<Effect, "modifiers"> & { modifiers: string };
 
-const parseEffect = (r: EffectRow): Effect => ({ ...r, modifiers: JSON.parse(r.modifiers) as Modifier[] });
+/** A row of the effects table as an Effect: its lifecycle columns as the domain's fields (flags as booleans). */
+const parseEffect = (r: EffectRow): Effect => {
+  const row = r as unknown as Record<string, unknown>, e: Record<string, unknown> = { id: row.id, name: row.name, description: row.description, builtin: row.builtin };
+  for (const [column] of LIFECYCLE_COLUMNS) e[lifecycleKey(column)] = LIFECYCLE_FLAGS.has(column) ? row[column] === 1 : row[column];
+  return { ...(e as unknown as Effect), modifiers: JSON.parse(row.modifiers as string) as Modifier[] };
+};
 
 /** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). */
 export function listEffectDefs(): Effect[] {
@@ -69,9 +74,12 @@ export function getCondition(effectId: number): Condition | undefined {
  */
 export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: Duration; builtin: string }>): number {
   const was = id === null ? undefined : db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE id = ?").get(id);
-  const life = Object.fromEntries(LIFECYCLE_COLUMNS.map(([k]) => [k, (e as Record<string, unknown>)[k] ?? (was as Record<string, unknown> | undefined)?.[k] ?? (k === "duration" ? "rounds" : DEFAULT_LIFECYCLE[k])]));
+  const life = Object.fromEntries(LIFECYCLE_COLUMNS.map(([column]) => {
+    const key = lifecycleKey(column), v = (e as Record<string, unknown>)[key] ?? (was as Record<string, unknown> | undefined)?.[column] ?? (column === "duration" ? "rounds" : DEFAULT_LIFECYCLE[key as keyof typeof DEFAULT_LIFECYCLE]);
+    return [column, typeof v === "boolean" ? (v ? 1 : 0) : v]; // the table keeps flags as 1 / 0
+  }));
   const params = { ...life, name: e.name, description: e.description, builtin: e.builtin ?? was?.builtin ?? "", modifiers: JSON.stringify(e.modifiers.map((m) => (m.kind === "aura" || m.kind === "trigger" ? { ...m, given: undefined } : m))) };
-  const cols = ["name", "description", "modifiers", "builtin", ...LIFECYCLE_COLUMNS.map(([k]) => k)];
+  const cols = ["name", "description", "modifiers", "builtin", ...LIFECYCLE_COLUMNS.map(([column]) => column)];
   if (id === null) return Number(db.prepare(`INSERT INTO effects (${cols.join(", ")}) VALUES (${cols.map((c) => `@${c}`).join(", ")})`).run(params).lastInsertRowid);
   db.prepare(`UPDATE effects SET ${cols.map((c) => `${c} = @${c}`).join(", ")} WHERE id = @id`).run({ ...params, id });
   return id;
@@ -104,7 +112,7 @@ export const oldModifiers = (o: OldEffectDef): Modifier[] => [
 ];
 
 /** An old effect as the condition it really was, with one effect of the same name holding its modifiers. */
-const oldToCondition = (o: OldEffectDef): Condition => ({ id: o.id, name: o.name, description: o.description, rounds: o.rounds, save_attr: o.save_attr, save_dc: o.save_dc, effects: [{ id: o.id, name: o.name, description: "", modifiers: oldModifiers(o) }] });
+const oldToCondition = (o: OldEffectDef): Condition => ({ id: o.id, name: o.name, description: o.description, rounds: o.rounds, saveAttr: o.save_attr, saveDc: o.save_dc, effects: [{ id: o.id, name: o.name, description: "", modifiers: oldModifiers(o) }] });
 
 /**
  * Turns the retired conditions into effects (once at start-up, and after importing an older campaign export). Each
@@ -125,7 +133,11 @@ export function migrateConditions(): number {
     db.prepare(`UPDATE effects SET builtin = '' WHERE builtin IN (${[...pieceKeys].map(() => "?").join(", ")})`).run(...pieceKeys); // their keys now name the merged built-ins
     const lists = new Map(conds.map((c) => [c.id, (JSON.parse(c.effects) as number[]).filter((id) => effects.some((e) => e.id === id))]));
     const usedBy = (effectId: number) => conds.filter((c) => lists.get(c.id)!.includes(effectId)).length;
-    const lifecycle = (c: CondRow) => Object.fromEntries(LIFECYCLE_COLUMNS.flatMap(([k]) => (k === "duration" ? [] : [[k, c[k] ?? DEFAULT_LIFECYCLE[k]]]))) as unknown as Lifecycle;
+    const lifecycle = (c: CondRow) => Object.fromEntries(LIFECYCLE_COLUMNS.flatMap(([column]) => {
+      if (column === "duration") return [];
+      const key = lifecycleKey(column) as keyof typeof DEFAULT_LIFECYCLE, v = (c as unknown as Record<string, unknown>)[column] ?? DEFAULT_LIFECYCLE[key];
+      return [[key, LIFECYCLE_FLAGS.has(column) ? v === 1 || v === true : v]];
+    })) as unknown as Lifecycle;
     const map = new Map<number, number>(), merged = new Set<number>();
     for (const c of conds) {
       const list = lists.get(c.id)!, only = list.length === 1 ? effects.find((e) => e.id === list[0]) : undefined;
@@ -204,7 +216,7 @@ export function seedCatalogEffects(): void {
     };
     for (const e of todo) {
       if (idOf(e.name) === -1) {
-        const { modifiers, lifecycle } = compileSeed(e, named, (m) => (idOf(m.name) !== -1 ? idOf(m.name) : saveEffectDef(null, { name: m.name, description: "Made by an effect's rule.", modifiers: m.effect, rounds: m.rounds, reapply: m.reapply, stack_limit: m.stack_limit })));
+        const { modifiers, lifecycle } = compileSeed(e, named, (m) => (idOf(m.name) !== -1 ? idOf(m.name) : saveEffectDef(null, { name: m.name, description: "Made by an effect's rule.", modifiers: m.effect, rounds: m.rounds, reapply: m.reapply, stackLimit: m.stack_limit })));
         saveEffectDef(null, { name: e.name, description: e.description, modifiers, ...lifecycle });
       }
       db.prepare("INSERT INTO seeded_effects (name) VALUES (?)").run(e.name);

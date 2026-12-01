@@ -44,24 +44,24 @@ export function answersFromEffect(e: Saved = {}, rules: Filled[] = []): Answers 
   const d = { ...DEFAULT_LIFECYCLE, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== null)) } as Required<Lifecycle> & Saved;
   return {
     name: e.name ?? "", description: e.description ?? "", duration: e.duration ?? "rounds", rounds: d.rounds || 1, rules,
-    resist: !!d.apply_save_attr, resistAttr: (d.apply_save_attr || "fortitude") as Attribute, resistDc: d.apply_save_dc, resistOutcome: d.apply_save_outcome,
-    shake: !!d.save_attr, shakeAttr: (d.save_attr || "fortitude") as Attribute, shakeDc: d.save_dc, shakeWhen: d.save_when, shakeAction: !!d.save_action,
-    endsOn: ENDS_ON.map(([k]) => k).filter((k) => (k === "damage" ? d.ends_on_damage : k === "attack" ? d.ends_on_attack : k === "trigger" ? d.ends_on_trigger : d.concentration)),
-    again: d.reapply, stackLimit: d.stack_limit,
+    resist: !!d.applySaveAttr, resistAttr: (d.applySaveAttr || "fortitude") as Attribute, resistDc: d.applySaveDc, resistOutcome: d.applySaveOutcome,
+    shake: !!d.saveAttr, shakeAttr: (d.saveAttr || "fortitude") as Attribute, shakeDc: d.saveDc, shakeWhen: d.saveWhen, shakeAction: !!d.saveAction,
+    endsOn: ENDS_ON.map(([k]) => k).filter((k) => (k === "damage" ? d.endsOnDamage : k === "attack" ? d.endsOnAttack : k === "trigger" ? d.endsOnTrigger : d.concentration)),
+    again: d.reapply, stackLimit: d.stackLimit,
   };
 }
 
 /** The effect's timing from the answers (only an effect lasting rounds has saves, endings and stacking). */
 export function lifecycleFromAnswers(a: Answers): Required<Lifecycle> & { duration: Duration } {
   const rounds = a.duration === "rounds";
-  const on = (k: EndsOn) => (rounds && a.endsOn.includes(k) ? 1 : 0);
+  const on = (k: EndsOn) => rounds && a.endsOn.includes(k);
   return {
     duration: a.duration, rounds: rounds ? Math.max(1, a.rounds) : 1,
-    apply_save_attr: rounds && a.resist ? a.resistAttr : "", apply_save_dc: rounds && a.resist ? a.resistDc : 12, apply_save_outcome: rounds && a.resist ? a.resistOutcome : "negates",
-    save_attr: rounds && a.shake ? a.shakeAttr : "", save_dc: rounds && a.shake ? a.shakeDc : 12, save_when: rounds && a.shake ? a.shakeWhen : "end",
-    save_action: rounds && a.shake && a.shakeAction ? 1 : 0,
-    ends_on_damage: on("damage"), ends_on_attack: on("attack"), ends_on_trigger: on("trigger"), concentration: on("concentration"),
-    reapply: rounds ? a.again : "refresh", stack_limit: rounds && a.again === "stack" ? a.stackLimit : 0,
+    applySaveAttr: rounds && a.resist ? a.resistAttr : "", applySaveDc: rounds && a.resist ? a.resistDc : 12, applySaveOutcome: rounds && a.resist ? a.resistOutcome : "negates",
+    saveAttr: rounds && a.shake ? a.shakeAttr : "", saveDc: rounds && a.shake ? a.shakeDc : 12, saveWhen: rounds && a.shake ? a.shakeWhen : "end",
+    saveAction: rounds && a.shake && a.shakeAction,
+    endsOnDamage: on("damage"), endsOnAttack: on("attack"), endsOnTrigger: on("trigger"), concentration: on("concentration"),
+    reapply: rounds ? a.again : "refresh", stackLimit: rounds && a.again === "stack" ? a.stackLimit : 0,
   };
 }
 

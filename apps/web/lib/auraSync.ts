@@ -33,10 +33,10 @@ export function syncAurasOn(levelId: number): string[] {
   });
   syncAuras(afflicted, wants, passes,
     (target, c, source) => {
-      if (c.apply_save_attr) {
-        const dc = c.apply_save_dc ?? 12, s = fighters.get(target)?.save(c.apply_save_attr);
-        if (s && s.total >= dc && c.apply_save_outcome !== "halves") {
-          log.push(`${name(target)} comes within ${name(source)}'s aura and resists ${c.name} (${c.apply_save_attr} ${s.total} vs DC ${dc}).`);
+      if (c.applySaveAttr) {
+        const dc = c.applySaveDc ?? 12, s = fighters.get(target)?.save(c.applySaveAttr);
+        if (s && s.total >= dc && c.applySaveOutcome !== "halves") {
+          log.push(`${name(target)} comes within ${name(source)}'s aura and resists ${c.name} (${c.applySaveAttr} ${s.total} vs DC ${dc}).`);
           return false;
         }
       }

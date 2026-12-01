@@ -248,18 +248,18 @@ export function resolveMovement(
   const afflict = (id: number, c: Condition, by: number | null, sec: number, aura?: number, area?: number): boolean => {
     // A save as it lands: a player rolls their own (the round waits for it), the server rolls for the GM's creatures.
     let rounds = c.rounds;
-    if (c.apply_save_attr) {
-      const dc = c.apply_save_dc ?? 12;
-      const total = saveAgainst(id, c.apply_save_attr, dc, `save:${sec}:${c.id}:${id}`, c.name, sec);
+    if (c.applySaveAttr) {
+      const dc = c.applySaveDc ?? 12;
+      const total = saveAgainst(id, c.applySaveAttr, dc, `save:${sec}:${c.id}:${id}`, c.name, sec);
       if (total >= dc) {
-        if (c.apply_save_outcome !== "halves") {
-          log.push(`${sec} s: ${nameOf(id)} resists ${c.name} (${c.apply_save_attr} ${total} vs DC ${dc}).`);
+        if (c.applySaveOutcome !== "halves") {
+          log.push(`${sec} s: ${nameOf(id)} resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}).`);
           story.push({ sec, k: "effectEnds", who: id, name: c.name, why: "resisted" });
           return false;
         }
         rounds = Math.max(1, Math.ceil(c.rounds / 2));
-        log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.apply_save_attr} ${total} vs DC ${dc}): ${rounds} round${rounds === 1 ? "" : "s"}.`);
-      } else log.push(`${sec} s: ${nameOf(id)} fails to resist ${c.name} (${c.apply_save_attr} ${total} vs DC ${dc}).`);
+        log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}): ${rounds} round${rounds === 1 ? "" : "s"}.`);
+      } else log.push(`${sec} s: ${nameOf(id)} fails to resist ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}).`);
     }
     // Instant modifiers happen as it lands (Healing Draught: +1d10 health, up to their full health).
     for (const m of modifiersOf(c)) {
@@ -360,8 +360,8 @@ export function resolveMovement(
   const wasHurt = (id: number, sec: number, amount: number, except?: number, by: number | null = null) => {
     for (const a of [...(afflicted.get(id) ?? [])]) {
       if (a.condition.id === except || whileWithin(a)) continue;
-      if (a.condition.ends_on_damage) release(id, a, "damage", sec);
-      else if (a.condition.save_when === "damaged" && !down.has(id)) endSave(id, a, sec);
+      if (a.condition.endsOnDamage) release(id, a, "damage", sec);
+      else if (a.condition.saveWhen === "damaged" && !down.has(id)) endSave(id, a, sec);
     }
     concentrationCheck(id, sec, amount);
     onDamaged(id, sec, by); // "when you take damage" triggers
@@ -519,7 +519,7 @@ export function resolveMovement(
         rerollAsked = true;
         if (!m.reaction) log.push(`${sec} s: ${t.name} (${nameOf(t.owner)}) makes ${nameOf(t.other)} reroll.`);
       }
-      if (t.a?.condition.ends_on_trigger && (afflicted.get(t.owner) ?? []).includes(t.a)) release(t.owner, t.a, "trigger", sec);
+      if (t.a?.condition.endsOnTrigger && (afflicted.get(t.owner) ?? []).includes(t.a)) release(t.owner, t.a, "trigger", sec);
     } finally {
       inTrigger = was;
     }
@@ -531,14 +531,14 @@ export function resolveMovement(
   };
   /** Attacked someone: conditions that end when they attack end (invisibility). */
   const didAttack = (id: number, sec: number) => {
-    for (const a of [...(afflicted.get(id) ?? [])]) if (a.condition.ends_on_attack && !whileWithin(a)) release(id, a, "attack", sec);
+    for (const a of [...(afflicted.get(id) ?? [])]) if (a.condition.endsOnAttack && !whileWithin(a)) release(id, a, "attack", sec);
   };
   /**
    * Effects hanging off a save against damage (Q): that save decides them, so they roll none of their own; they land
    * if the damage did (a failed save, or one that only halves it). Without a damage save, each effect rolls its own
    * save as it lands.
    */
-  const hanging = (c: Condition): Condition => ({ ...c, apply_save_attr: "" });
+  const hanging = (c: Condition): Condition => ({ ...c, applySaveAttr: "" });
   const hangOff = (s: Status | undefined): Status | undefined => s && { ...s, conditions: s.conditions?.map(hanging) };
   /** Leaves a status on someone (for the rest of this round too), and logs it. */
   const leave = (id: number, status: Status | undefined, minutes: number, sec: number, by: number | null = null): void => {
@@ -857,7 +857,7 @@ export function resolveMovement(
     followNow.clear();
     const logFrom = log.length;
     // The start of the round: saves against conditions rolled then.
-    if (sec === 1) for (const [id, list] of [...afflicted]) for (const a of [...list]) if (a.condition.save_when === "start" && a.condition.save_attr && a.aura == null && !down.has(id)) endSave(id, a, sec);
+    if (sec === 1) for (const [id, list] of [...afflicted]) for (const a of [...list]) if (a.condition.saveWhen === "start" && a.condition.saveAttr && a.aura == null && !down.has(id)) endSave(id, a, sec);
     // The start of the round: triggers that fire then (a burning curse), on whoever has them.
     if (sec === 1) for (const id of [...new Set([...fighters.keys(), ...afflicted.keys()])]) if (where(id)) onOwn(id, "start", sec);
     const fx: Fx[] = [];
@@ -1215,7 +1215,7 @@ export function resolveMovement(
       }
       // Shake off: their action spent fighting off conditions that allow it (a save against each).
       if (step.action === "shake") {
-        const list = (afflicted.get(m.tokenId) ?? []).filter((a) => a.condition.save_action && a.condition.save_attr && !whileWithin(a));
+        const list = (afflicted.get(m.tokenId) ?? []).filter((a) => a.condition.saveAction && a.condition.saveAttr && !whileWithin(a));
         if (!list.length) say(`${m.name} has nothing to shake off.`);
         for (const a of list) endSave(m.tokenId, a, sec);
         continue;
@@ -1504,10 +1504,10 @@ export type SaveRoll = (id: number, attr: Attribute, dc: number, what: string, s
  */
 export function saveToEnd(a: Affliction, f: Combatant | undefined, who: string, roll?: (attr: Attribute, dc: number) => { total: number; text: string }): { ended: boolean; line: string } {
   const c = a.condition;
-  if (!c.save_attr || !f?.save) return { ended: false, line: "" };
-  const s = roll ? roll(c.save_attr, c.save_dc) : f.save(c.save_attr); // one success always ends it (Loren, 2026-11-26)
-  if (s.total < c.save_dc) return { ended: false, line: `${who} fails to shake off ${c.name} (${s.total} vs DC ${c.save_dc}).` };
-  return { ended: true, line: `${who} shakes off ${c.name} (${s.total}: ${s.text} vs DC ${c.save_dc}).` };
+  if (!c.saveAttr || !f?.save) return { ended: false, line: "" };
+  const s = roll ? roll(c.saveAttr, c.saveDc) : f.save(c.saveAttr); // one success always ends it (Loren, 2026-11-26)
+  if (s.total < c.saveDc) return { ended: false, line: `${who} fails to shake off ${c.name} (${s.total} vs DC ${c.saveDc}).` };
+  return { ended: true, line: `${who} shakes off ${c.name} (${s.total}: ${s.text} vs DC ${c.saveDc}).` };
 }
 
 /**
@@ -1569,7 +1569,7 @@ export function tickAfflictions(
         story?.push({ sec, k: "effectEnds", who: id, name: c.name, why: "time" });
         continue;
       }
-      if ((c.save_when ?? "end") === "end" && c.save_attr && f?.save && !down.has(id)) {
+      if ((c.saveWhen ?? "end") === "end" && c.saveAttr && f?.save && !down.has(id)) {
         const s = saveToEnd(a, f, nameOf(id), roll && ((attr, dc) => roll(id, attr, dc, c.name, sec)));
         at(s.line + (s.ended ? "" : ` ${left} round${left === 1 ? "" : "s"} left.`));
         if (s.ended) {
@@ -1582,12 +1582,12 @@ export function tickAfflictions(
     // Hurt by a condition's damage: others that end when hurt end; those saved against when hurt get their save.
     const stays = hurtBy.size ? keep.filter((a) => {
       if (hurtBy.has(a.condition.id) || whileWithin(a)) return true;
-      if (a.condition.ends_on_damage) {
+      if (a.condition.endsOnDamage) {
         at(`${nameOf(id)} is no longer ${a.condition.name.toLowerCase()} (hurt).`);
         story?.push({ sec, k: "effectEnds", who: id, name: a.condition.name, why: "damage" });
         return false;
       }
-      if (a.condition.save_when === "damaged" && !down.has(id)) {
+      if (a.condition.saveWhen === "damaged" && !down.has(id)) {
         const s = saveToEnd(a, f, nameOf(id), roll && ((attr, dc) => roll(id, attr, dc, a.condition.name, sec)));
         at(s.line);
         if (s.ended) story?.push({ sec, k: "effectEnds", who: id, name: a.condition.name, why: "save" });

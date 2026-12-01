@@ -8,7 +8,7 @@ import { answerLine, answersFromEffect, lifecycleFromAnswers, lifecyclePosted, q
 const timing = (e: Record<string, unknown>) => Object.fromEntries([...Object.keys(DEFAULT_LIFECYCLE), "duration"].map((k) => [k, e[k] ?? (DEFAULT_LIFECYCLE as Record<string, unknown>)[k]]));
 
 test("every effect in the catalog opens with its timing as answers and saves back unchanged (lasting rounds)", () => {
-  saveEffectDef(null, { name: "Webbed", description: "", modifiers: [], rounds: 3, apply_save_attr: "might", apply_save_dc: 15, save_attr: "might", save_dc: 15, save_when: "start", save_action: 1, ends_on_damage: 1, reapply: "stack", stack_limit: 3 });
+  saveEffectDef(null, { name: "Webbed", description: "", modifiers: [], rounds: 3, applySaveAttr: "might", applySaveDc: 15, saveAttr: "might", saveDc: 15, saveWhen: "start", saveAction: true, endsOnDamage: true, reapply: "stack", stackLimit: 3 });
   const all = listEffectDefs().filter((e) => e.duration === "rounds");
   assert.ok(all.length > 5, "the built-ins are there");
   for (const e of all) {
@@ -19,10 +19,10 @@ test("every effect in the catalog opens with its timing as answers and saves bac
 });
 
 test("only an effect lasting rounds is asked about saves, endings and stacking; the others drop them", () => {
-  const id = saveEffectDef(null, { name: "Keen edge", description: "", modifiers: [], duration: "equipped", apply_save_attr: "agility" });
+  const id = saveEffectDef(null, { name: "Keen edge", description: "", modifiers: [], duration: "equipped", applySaveAttr: "agility" });
   const a = answersFromEffect(getEffectDef(id)!);
   assert.deepEqual(questions(a), ["name", "duration", "rules"]);
-  assert.equal(lifecycleFromAnswers({ ...a, resist: true }).apply_save_attr, "", "no save on something worn");
+  assert.equal(lifecycleFromAnswers({ ...a, resist: true }).applySaveAttr, "", "no save on something worn");
   assert.deepEqual(questions({ ...a, duration: "rounds" }), ["name", "duration", "rules", "resist", "shake", "ends", "again"]);
 });
 

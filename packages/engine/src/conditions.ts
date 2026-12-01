@@ -1,3 +1,4 @@
+import type { Lifecycle as DomainLifecycle } from "@tew/domain";
 /**
  * Effects and modifiers:
  * - a Modifier is one change while it's active (+2 defense, disadvantage on attacks, 1d2 poison damage a round);
@@ -166,26 +167,16 @@ export interface EffectDef {
 export type Duration = "rounds" | "equipped" | "always";
 export const DURATIONS: [Duration, string][] = [["rounds", "for a number of rounds"], ["equipped", "while equipped"], ["always", "always"]];
 
-/** An effect's lifecycle once it's put on someone: how long it lasts in rounds, the saves against it, what ends it. */
-export interface Lifecycle {
-  rounds: number; // 6 s each; out of an encounter, every 6 s of game time is a round
-  save_attr: Attribute | ""; // rolled at the end of each round; success ends it ('' = none)
-  save_dc: number;
-  apply_save_attr?: Attribute | ""; // rolled as it lands; success negates it or halves its rounds ('' = none)
-  apply_save_dc?: number;
-  apply_save_outcome?: "negates" | "halves";
-  save_when?: "end" | "start" | "damaged"; // when the save to end it is rolled (default: the end of each round)
-  save_action?: number; // 1: they can also spend their action (Shake off) to roll it
-  ends_on_damage?: number; // 1: ends when they take damage (a deep sleep)
-  ends_on_attack?: number; // 1: ends when they attack (invisibility)
-  ends_on_trigger?: number; // 1: ends once one of its triggers fires (a one-off burst)
-  concentration?: number; // 1: whoever put it on must keep concentrating (one at a time; hurt: a Fortitude save; down: it ends)
-  reapply?: "refresh" | "stack" | "ignore"; // put on again while it's on: its rounds start over (default), another runs alongside, or nothing happens
-  stack_limit?: number; // stacking: at most this many at once (0 = no limit); past it, the one with the fewest rounds left starts over
-}
+/**
+ * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): its rounds, the saves
+ * against it (saveAttr '' = none; applySave… as it lands), when the save is rolled, whether Shake off can roll it, what
+ * ends it (damage, attacking, a trigger firing, concentration lost), and what happens when it's put on again. Rounds
+ * and the save to end it are always given; the rest have defaults (DEFAULT_LIFECYCLE).
+ */
+export type Lifecycle = Pick<DomainLifecycle, "rounds" | "saveAttr" | "saveDc"> & Partial<Omit<DomainLifecycle, "rounds" | "saveAttr" | "saveDc">>;
 export const DEFAULT_LIFECYCLE: Required<Lifecycle> = {
-  rounds: 1, save_attr: "", save_dc: 12, apply_save_attr: "", apply_save_dc: 12, apply_save_outcome: "negates", save_when: "end", save_action: 0,
-  ends_on_damage: 0, ends_on_attack: 0, ends_on_trigger: 0, concentration: 0, reapply: "refresh", stack_limit: 0,
+  rounds: 1, saveAttr: "", saveDc: 12, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false,
+  endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0,
 };
 
 /** A catalog effect: its rules, how long it lasts, and (in rounds) its lifecycle. */
@@ -232,7 +223,7 @@ export function reapplied(list: Affliction[], c: Condition, rounds: number, by: 
   if (!same.length) return { list: [...list, fresh], applied: true };
   if (c.reapply === "ignore") return { list, applied: false };
   if (c.reapply === "stack") {
-    if (!c.stack_limit || same.length < c.stack_limit) return { list: [...list, fresh], applied: true };
+    if (!c.stackLimit || same.length < c.stackLimit) return { list: [...list, fresh], applied: true };
     const oldest = same.reduce((a, b) => (b.left < a.left ? b : a));
     return { list: list.map((a) => (a === oldest ? fresh : a)), applied: true };
   }
@@ -310,14 +301,14 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** "Fortitude DC 12 when applied negates · 6 rounds · Fortitude DC 12 ends it". */
 export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
   [
-    c.apply_save_attr && `${cap(c.apply_save_attr)} DC ${c.apply_save_dc ?? 12} when applied ${c.apply_save_outcome === "halves" ? "halves it" : "negates"}`,
+    c.applySaveAttr && `${cap(c.applySaveAttr)} DC ${c.applySaveDc ?? 12} when applied ${c.applySaveOutcome === "halves" ? "halves it" : "negates"}`,
     withRounds && `${c.rounds} round${c.rounds === 1 ? "" : "s"}`,
-    c.save_attr && `${cap(c.save_attr)} DC ${c.save_dc} ${c.save_when === "start" ? "at the start of each round" : c.save_when === "damaged" ? "when hurt" : "each round"}${c.save_action ? " (or as an action)" : ""} ends it`,
-    c.ends_on_damage && "ends when hurt",
-    c.ends_on_attack && "ends when they attack",
-    c.ends_on_trigger && "ends once its trigger fires",
+    c.saveAttr && `${cap(c.saveAttr)} DC ${c.saveDc} ${c.saveWhen === "start" ? "at the start of each round" : c.saveWhen === "damaged" ? "when hurt" : "each round"}${c.saveAction ? " (or as an action)" : ""} ends it`,
+    c.endsOnDamage && "ends when hurt",
+    c.endsOnAttack && "ends when they attack",
+    c.endsOnTrigger && "ends once its trigger fires",
     c.concentration && "needs concentration",
-    c.reapply === "stack" ? `stacks${c.stack_limit ? ` (up to ${c.stack_limit})` : ""}` : c.reapply === "ignore" ? "doesn't renew" : "",
+    c.reapply === "stack" ? `stacks${c.stackLimit ? ` (up to ${c.stackLimit})` : ""}` : c.reapply === "ignore" ? "doesn't renew" : "",
   ].filter(Boolean).join(" · ");
 
 /** "1d2 poison damage a round, disadvantage on their attack rolls · 6 rounds · Fortitude DC 12 ends it" ("heals 1d10" alone for an instant one). */

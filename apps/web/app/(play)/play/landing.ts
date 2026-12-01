@@ -15,7 +15,7 @@ import { addAffliction, addStrain } from "@/lib/db/effects";
 
 /** One check a cause asks of someone, for the roll prompt: "Agility vs DC 12 halves the damage". */
 export type Check = { attr: Attribute; dc: number; decides: string };
-export const effectCheck = (c: Condition): Check[] => (c.apply_save_attr ? [{ attr: c.apply_save_attr, dc: c.apply_save_dc ?? 12, decides: `${c.apply_save_outcome === "halves" ? "halves" : "keeps out"} ${c.name}` }] : []);
+export const effectCheck = (c: Condition): Check[] => (c.applySaveAttr ? [{ attr: c.applySaveAttr, dc: c.applySaveDc ?? 12, decides: `${c.applySaveOutcome === "halves" ? "halves" : "keeps out"} ${c.name}` }] : []);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -62,11 +62,11 @@ export function landEffects(levelId: number, tokenId: number, source: string, ef
  * outright, else the effect to put on (with half its rounds on a "halves" success), and a note for the GM's log.
  */
 export function landsOn(tokenId: number, c: Condition, totalOf?: (attr: Attribute) => number): { c: Condition | null; note: string } {
-  if (!c.apply_save_attr) return { c, note: "" };
-  const dc = c.apply_save_dc ?? 12, total = totalOf ? totalOf(c.apply_save_attr) : rollSpec(saveRollFor(tokenId, c.apply_save_attr, `${c.apply_save_attr} save against ${c.name} (DC ${dc})`)).total;
-  const vs = `${c.apply_save_attr} ${total} vs DC ${dc}`;
+  if (!c.applySaveAttr) return { c, note: "" };
+  const dc = c.applySaveDc ?? 12, total = totalOf ? totalOf(c.applySaveAttr) : rollSpec(saveRollFor(tokenId, c.applySaveAttr, `${c.applySaveAttr} save against ${c.name} (DC ${dc})`)).total;
+  const vs = `${c.applySaveAttr} ${total} vs DC ${dc}`;
   if (total < dc) return { c, note: `fails to resist ${c.name} (${vs})` };
-  if (c.apply_save_outcome !== "halves") return { c: null, note: `resists ${c.name} (${vs})` };
+  if (c.applySaveOutcome !== "halves") return { c: null, note: `resists ${c.name} (${vs})` };
   return { c: { ...c, rounds: Math.max(1, Math.floor(c.rounds / 2)) }, note: `partly resists ${c.name} (${vs})` };
 }
 

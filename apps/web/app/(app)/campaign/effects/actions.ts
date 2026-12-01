@@ -34,7 +34,7 @@ export async function submitEffect(id: number | null, formData: FormData) {
       // A shortcut ("your defense increases by 1 for 3 rounds") makes its stacking effect (or reuses one of that name).
       if (out.creates) {
         const made = out.creates;
-        const madeId = effects.find((e) => e.name === made.name)?.id ?? saveEffectDef(null, { name: made.name, description: "Made by an effect's rule.", modifiers: made.effect, rounds: made.rounds, reapply: made.reapply, stack_limit: made.stack_limit });
+        const madeId = effects.find((e) => e.name === made.name)?.id ?? saveEffectDef(null, { name: made.name, description: "Made by an effect's rule.", modifiers: made.effect, rounds: made.rounds, reapply: made.reapply, stackLimit: made.stack_limit });
         out.modifiers = out.modifiers.map((m) => ("condition" in m && m.condition === MADE_CONDITION ? { ...m, condition: madeId } : m));
       }
       if (out.modifiers.some((m) => "condition" in m && m.condition === -1)) throw new Error(`Rule ${i + 1}: that effect isn't in the catalog`);

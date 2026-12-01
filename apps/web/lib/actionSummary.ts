@@ -105,7 +105,7 @@ export function actionSentence(g: GearAction & { damageType?: string }): string 
     if (theirs.length) out.push(`A hit also ${list(theirs)}.`);
   } else {
     const theirs = does(st?.target, `${who} ${feet(g.range)}`, minutes);
-    const resisted = (st?.target?.conditions ?? []).some((c) => !once(c) && c.apply_save_attr);
+    const resisted = (st?.target?.conditions ?? []).some((c) => !once(c) && c.applySaveAttr);
     const said = cap(list(theirs));
     out.push(!theirs.length ? `Used on ${who} ${feet(g.range)}.` : resisted ? `${said}.` : said.includes(":") ? `${said}. No roll needed.` : `${said}, no roll needed.`);
   }

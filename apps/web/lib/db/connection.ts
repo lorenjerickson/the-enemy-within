@@ -453,7 +453,7 @@ db.exec(`
 // ---------- Later tables (in the order they were added) ----------
 
 // a built-in effect's key (lib/builtinConditions.ts): its rules follow the code
-export const LIFECYCLE_COLUMNS: [keyof Lifecycle | "duration", string][] = [
+export const LIFECYCLE_COLUMNS: [string, string][] = [ // column (snake_case) and its definition; the field is its camelCase (lifecycleKey)
   ["duration", "TEXT NOT NULL DEFAULT 'rounds'"], // rounds | equipped | always
   ["rounds", "INTEGER NOT NULL DEFAULT 1"],
   ["save_attr", "TEXT NOT NULL DEFAULT ''"], // the save that ends it ('' = none)
@@ -470,6 +470,10 @@ export const LIFECYCLE_COLUMNS: [keyof Lifecycle | "duration", string][] = [
   ["reapply", "TEXT NOT NULL DEFAULT 'refresh'"], // put on again: refresh | stack | ignore
   ["stack_limit", "INTEGER NOT NULL DEFAULT 0"], // stacking: at most this many (0 = no limit)
 ];
+
+/** The lifecycle field a column holds (save_attr → saveAttr), and which of them are flags (stored 1 / 0). */
+export const lifecycleKey = (column: string) => column.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+export const LIFECYCLE_FLAGS = new Set(["save_action", "ends_on_damage", "ends_on_attack", "ends_on_trigger", "concentration"]);
 
 // Professions are progressions of ranks: each rank belongs to a profession (`ranks.profession_id`), and a character has
 // one rank (`characters.rank_id`), holding every rank before it too.
