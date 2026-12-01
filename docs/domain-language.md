@@ -22,6 +22,16 @@ The words the domain model (`packages/domain`), the engine, the API and the scre
 | **Position** (`MapPosition`) | Where a token is: location, level, cell, as one value | | | `level_id`, `col`, `row` |
 | **Placeholder** | A stand-in on a level being staged for play, where an individual will appear: not a token, not an actor (backlog) | | | (new) |
 
+## Effects
+
+One word for both (Loren, 2026-11-30): an effect may help or harm, and "affliction" or "condition" would say otherwise.
+
+| Word | Meaning | Responsible for | Not responsible for | Today's code |
+|---|---|---|---|---|
+| **Effect** | A set of beneficial or harmful things that can be applied to a creature (Poisoned, Blessed, Hobbled): its rules (modifiers), how long it lasts, its saves and what ends it. The world's catalogue holds them; an action, item, creature kind or hazard that applies one keeps its own copy | what it does, how long, how it ends | who has it now | `effects` table; also called conditions (`Condition`, `actions.conditions`) |
+| **Effect instance** (`EffectInstance`) | A specific manifestation of an effect on a creature: the effect as it was when it landed (later catalogue edits don't reach it), the rounds left, who put it there, and whether it lasts only while they stay in an aura or a hazard. Players hear it as the effect itself ("Poisoned, 2 rounds left") | this creature, now | the catalogue | `Affliction` (`token_afflictions`), its snapshot a `Condition` |
+| **Condition** | Only what must be true for something to happen: an objective's success or failure condition, a script trigger's `ON` condition, a hazard's activate-when | | effects (never) | `successCheck`, `failureCheck`, a trigger's `condition` |
+
 ## Acting
 
 | Word | Meaning | Responsible for | Not responsible for | Today's code |
@@ -46,7 +56,7 @@ To align in Phase 2, area by area, as the services take over (docs/productizatio
 - [ ] **Token, not "the character on the map":** one token per individual; `MapPosition` (location, level, cell) where the app passes level, col, row.
 - [ ] **Actor and capabilities:** the engine's `Fighter`, `Combatant` and `Mover` become one actor; `gearActions`, `professionStatuses`, `standingEffects` become capability sources.
 - [ ] **Characters are their players':** campaign membership and the Tavern (new screens).
-- [ ] **Effect, condition, affliction:** check the screens say "effect" for what the catalogue holds (the app's code still has `Condition` and `conditions` columns from before effects). Includes the domain's own `Action.conditions` (the effects an action puts on its user or target: `effects`), the `actions.conditions` column, and the stored effect copies' snake_case keys (read through lib/db/effectShape.ts until then). With D5.
+- [ ] **Effects, not conditions or afflictions:** one word, Effect (see Effects above). `Condition` and `Affliction` become `EffectInstance` (its snapshot an `Effect`); "condition", "affliction" mean effects nowhere: `Action.conditions` and the `actions.conditions` column → `effects`; `characters.conditions` → `effects`; `token_afflictions` → `effect_instances`; stored effect copies in the domain's shape (lib/db/effectShape.ts shrinks); `lib/conditions`, `asCondition`, `getCondition`… renamed; screens say effect. Conditions stay only for what must be true (objectives, script triggers, hazards' activate-when). D5b (with D6b), 2026-11-30.
 - [ ] **camelCase and booleans:** the app's snake_case fields and 0 / 1 flags (`save_half`, `ends_on_damage`…) become the domain's names and booleans in code (and in the database: its tables and columns use the same words, in snake_case).
 - [ ] **Actor names in the app:** `Combatant` and `Mover` (lib/combat.ts, play/workOutRound.ts, tests/round/harness.ts) become `Actor` and `ActorPlan`; the engine's deprecated aliases (and `Fighter`) go.
 - [ ] **Capabilities from their sources:** `fightersOn` (lib/combat.ts) gathers capability sources from the database and builds actors; the gathering moves to a service and the combining to a pure engine `capabilitiesOf(sources)`.
