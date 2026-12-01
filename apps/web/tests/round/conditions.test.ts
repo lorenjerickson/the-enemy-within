@@ -61,7 +61,7 @@ test("tickAfflictions: resistance cuts periodic damage, and 0 health is down", (
 
 test("tickAfflictions: a save against damage over time leaves its share", () => {
   const hp = new Map([[1, 20]]), log: string[] = [];
-  const acid = condition(4, "Acid", [{ kind: "periodic", value: "10", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 12, save_pct: 30 }], { rounds: 3 });
+  const acid = condition(4, "Acid", [{ kind: "periodic", value: "10", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 12, savePct: 30 }], { rounds: 3 });
   tickAfflictions(new Map([[1, [on(acid)]]]), { hp, fighters: new Map([[1, fighter({ save: 15 })]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 17);
   assert.match(log[0], /30%/);

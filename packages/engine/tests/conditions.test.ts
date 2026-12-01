@@ -61,8 +61,8 @@ test("invisibility: who sees whom, and what it does to attack rolls", () => {
 
 test("savePct: set percentage, else half or nothing", () => {
   assert.equal(savePct({}), 50);
-  assert.equal(savePct({ save_halves: false }), 0);
-  assert.equal(savePct({ save_pct: 25, save_halves: false }), 25);
+  assert.equal(savePct({ saveHalves: false }), 0);
+  assert.equal(savePct({ savePct: 25, saveHalves: false }), 25);
 });
 
 test("reapplying: refresh starts its rounds over", () => {

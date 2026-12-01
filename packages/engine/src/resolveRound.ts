@@ -485,14 +485,14 @@ export function resolveMovement(
     inTrigger = true;
     try {
       // Who takes it: the other creature, or whoever has it (backwash; healing yourself). How much: dice, plus a modifier.
-      const whom = m.damage_to === "self" ? t.owner : t.other;
-      const roll = () => Math.max(0, (m.damage ? rollDice(m.damage) : 0) + (m.amount_mod ? (fighters.get(m.amount_mod.whose === "self" ? t.owner : t.other)?.attrMod?.(m.amount_mod.attr) ?? 0) : 0));
-      if ((m.damage || m.amount_mod) && m.heal && hp.has(whom) && !down.has(whom)) {
+      const whom = m.damageTo === "self" ? t.owner : t.other;
+      const roll = () => Math.max(0, (m.damage ? rollDice(m.damage) : 0) + (m.amountMod ? (fighters.get(m.amountMod.whose === "self" ? t.owner : t.other)?.attrMod?.(m.amountMod.attr) ?? 0) : 0));
+      if ((m.damage || m.amountMod) && m.heal && hp.has(whom) && !down.has(whom)) {
         const before = hp.get(whom)!, after = Math.min(fighters.get(whom)?.maxHp ?? Infinity, before + roll());
         hp.set(whom, after);
         log.push(`${sec} s: ${t.name}${whom === t.owner ? "" : ` (${nameOf(t.owner)})`} heals ${nameOf(whom)} for ${after - before}; ${after} health.`);
         story.push({ sec, k: "effect", who: whom, name: t.name, much: after - before, heal: true });
-      } else if ((m.damage || m.amount_mod) && !m.heal && hp.has(whom) && !down.has(whom)) {
+      } else if ((m.damage || m.amountMod) && !m.heal && hp.has(whom) && !down.has(whom)) {
         const other = whom; // the creature taking the damage
         let n = roll();
         let saved = "";
@@ -513,8 +513,8 @@ export function resolveMovement(
           story.push({ sec, k: "down", who: other });
           log.push(`${sec} s: ${nameOf(other)} is down.`);
         }
-      } else if (!m.damage && !m.amount_mod && m.on !== "moves" && !m.reaction && !m.reroll) log.push(`${sec} s: ${t.name} (${nameOf(t.owner)}) fires.`);
-      if (m.given) afflict(m.condition_on === "self" ? t.owner : t.other, m.given, t.owner, sec);
+      } else if (!m.damage && !m.amountMod && m.on !== "moves" && !m.reaction && !m.reroll) log.push(`${sec} s: ${t.name} (${nameOf(t.owner)}) fires.`);
+      if (m.given) afflict(m.conditionOn === "self" ? t.owner : t.other, m.given, t.owner, sec);
       if (m.reroll) {
         rerollAsked = true;
         if (!m.reaction) log.push(`${sec} s: ${t.name} (${nameOf(t.owner)}) makes ${nameOf(t.other)} reroll.`);

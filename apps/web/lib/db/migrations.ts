@@ -22,6 +22,12 @@ let ran = false;
 export function runMigrations(): void {
   if (ran) return;
   ran = true;
+  // Once (E2a, 2026-12-01): stored modifiers' trigger fields in the domain's words: the effects table's own modifiers,
+  // and every `modifiers` list inside stored JSON (effect copies, hazards, effects on tokens, encounters), at any depth.
+  once("modifier trigger fields in the domain's words (E2a)", () => renameModifierFields({
+    condition_on: "conditionOn", save_halves: "saveHalves", damage_to: "damageTo", amount_mod: "amountMod", save_pct: "savePct",
+  }));
+
   // Once (E1, 2026-11-30): effects stored as JSON (copies on actions, items, creature kinds; hazards' and statuses'
   // effects; effects on tokens; a round in progress) get their lifecycle in the domain's words and booleans. An effect
   // object is one with `rounds` and no `kind` (modifiers have a kind; their own save fields move with E2).
@@ -135,4 +141,22 @@ export function trapsToHazards(): void {
     }
     db.prepare("DELETE FROM map_traps").run();
   })();
+}
+
+/** Renames fields on every stored modifier (one-time migrations, E2): any object in a `modifiers` list, wherever it sits. */
+function renameModifierFields(names: Record<string, string>) {
+  const walk = (v: unknown, inModifiers = false): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, inModifiers));
+    if (!v || typeof v !== "object") return v;
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [inModifiers && names[k] ? names[k] : k, walk(x, k === "modifiers")]));
+  };
+  const COLUMNS: [string, string, boolean][] = [["effects", "modifiers", true], ["actions", "conditions", false], ["items", "effects", false], ["creature_kinds", "effects", false],
+    ["hazards", "spec", false], ["token_afflictions", "effect", false], ["token_statuses", "status", false], ["encounters", "pending", false], ["encounters", "replay", false], ["encounters", "stories", false]];
+  for (const [table, column, isList] of COLUMNS) {
+    if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
+    for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
+      const next = JSON.stringify(walk(JSON.parse(r.v!), isList));
+      if (next !== r.v) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+    }
+  }
 }

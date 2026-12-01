@@ -12,14 +12,14 @@ const nameOf = (id: number) => CONDITIONS[id] ?? `#${id}`;
 const idOf = (name: string) => Number(Object.entries(CONDITIONS).find(([, n]) => n === name)?.[0] ?? -1);
 const names = Object.values(CONDITIONS);
 
-const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", save_attr: "", save_dc: 12, save_halves: true, condition: 0, condition_on: "other", ...t });
+const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", save_attr: "", save_dc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
 
 /** Modifiers the effect form and builder can make, one of each shape. */
 const SAMPLES: Modifier[] = [
   { kind: "periodic", value: "1d2", heal: false, damage_type: "poison" },
   { kind: "periodic", value: "1d4", heal: true, damage_type: "" },
-  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 13, save_pct: 50 },
-  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 13, save_pct: 25 },
+  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 13, savePct: 50 },
+  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 13, savePct: 25 },
   { kind: "instant", value: "1d10", heal: true, damage_type: "" },
   { kind: "instant", value: "2d6", heal: false, damage_type: "fire" },
   { kind: "temphp", value: "1d4+4" },
@@ -66,22 +66,22 @@ const SAMPLES: Modifier[] = [
   { kind: "strain", attribute: "sanity", points: -1 },
   { kind: "aura", condition: 7, radius: 10, who: "enemy", self: false },
   trig({ on: "hit", reach: "melee", damage: "1d6", damage_type: "fire" }),
-  trig({ on: "hitting", condition: 5, condition_on: "other" }),
+  trig({ on: "hitting", condition: 5, conditionOn: "other" }),
   trig({ on: "start", damage: "1d4", damage_type: "fire" }),
   trig({ on: "moves", damage: "2d8", damage_type: "thunder" }),
   trig({ on: "hit", damage: "2d6", damage_type: "lightning", save_attr: "agility", save_dc: 14 }),
-  trig({ on: "attacked", condition: 7, condition_on: "other", reaction: true }),
-  trig({ on: "would_hit", condition: 6, condition_on: "self", reaction: true }),
+  trig({ on: "attacked", condition: 7, conditionOn: "other", reaction: true }),
+  trig({ on: "would_hit", condition: 6, conditionOn: "self", reaction: true }),
   trig({ on: "would_hit", reroll: true, reaction: true }),
-  trig({ on: "hitting", heal: true, damage: "", amount_mod: { whose: "self", attr: "fortitude" }, damage_to: "self" }),
-  trig({ on: "hitting", heal: true, damage: "1d4", damage_to: "self" }),
+  trig({ on: "hitting", heal: true, damage: "", amountMod: { whose: "self", attr: "fortitude" }, damageTo: "self" }),
+  trig({ on: "hitting", heal: true, damage: "1d4", damageTo: "self" }),
   trig({ on: "hit", from: "source", damage: "1d6", damage_type: "necrotic" }),
 ];
 
 /** Modifiers the engine runs but the sentences can't say yet (the builder can't make them; older data might have them). */
 const GAPS: [Modifier, string][] = [
   [trig({ on: "damaged", damage: "1d4", damage_type: "necrotic" }), "'When you take damage' has no 'you take … damage' outcome: renders as \"your Might increases by ? for ? rounds\""],
-  [trig({ on: "hit", damage: "", amount_mod: { whose: "self", attr: "fortitude" }, damage_type: "psychic" }), "'it takes' uses a dice blank, so an attribute-modifier amount renders as \"your:fortitude\""],
+  [trig({ on: "hit", damage: "", amountMod: { whose: "self", attr: "fortitude" }, damage_type: "psychic" }), "'it takes' uses a dice blank, so an attribute-modifier amount renders as \"your:fortitude\""],
 ];
 
 for (const [m, todo] of [...SAMPLES.map((m) => [m, undefined] as const), ...GAPS]) {
@@ -222,7 +222,7 @@ test("lifecycles: while equipped and always read, render and compile", () => {
 });
 
 test("rules name other effects: 'it gains the Burning effect'", () => {
-  const texts = effectSentences([trig({ on: "hitting", condition: 5, condition_on: "other" })], nameOf);
+  const texts = effectSentences([trig({ on: "hitting", condition: 5, conditionOn: "other" })], nameOf);
   assert.deepEqual(texts, ["When you hit a creature, it gains the Burning effect."]);
 });
 

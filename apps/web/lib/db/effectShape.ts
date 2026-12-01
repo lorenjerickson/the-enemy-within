@@ -23,5 +23,8 @@ export function effectFromRow(raw: unknown): Effect {
   return Effect.parse(keys(toCamel)(r));
 }
 
-/** The domain's Effect as stored: its lifecycle as the domain has it (since E1), its modifiers in snake_case (until E2). */
-export const effectToRow = (e: Effect): Record<string, unknown> => ({ ...e, modifiers: keys(toSnake)(e.modifiers) });
+/** Modifier fields stored the domain's way already (E2 moves them field by field). */
+const STORED_AS_DOMAIN = new Set(["conditionOn", "saveHalves", "damageTo", "amountMod", "savePct"]);
+
+/** The domain's Effect as stored: its lifecycle as the domain has it (since E1), its modifiers' other fields in snake_case (until E2). */
+export const effectToRow = (e: Effect): Record<string, unknown> => ({ ...e, modifiers: keys((k) => (STORED_AS_DOMAIN.has(k) ? k : toSnake(k)))(e.modifiers) });

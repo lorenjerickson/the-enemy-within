@@ -24,7 +24,7 @@ export type RollTweak = { kind: "reroll"; roll: RollKind; at: number } | { kind:
 export type Modifier =
   | { kind: "boost"; target: ModifierTarget; value: string; unit?: string } // add a number or dice (+2, -1d4); unit: a speed change's (unsaid: ft per round)
   | { kind: "roll"; roll: RollKind; mode: "advantage" | "disadvantage" }
-  | { kind: "periodic"; value: string; heal: boolean; damage_type: DamageType | ""; save_attr?: Attribute | ""; save_dc?: number; save_pct?: number } // at the end of each round (a save leaves save_pct % of the damage)
+  | { kind: "periodic"; value: string; heal: boolean; damage_type: DamageType | ""; save_attr?: Attribute | ""; save_dc?: number; savePct?: number } // at the end of each round (a save leaves savePct % of the damage)
   | { kind: "instant"; value: string; heal: boolean; damage_type: DamageType | "" } // once, as the condition lands (a healing draught)
   | { kind: "resist"; damage_type: DamageType; level: Resist } // how they take a kind of damage
   | { kind: "extra"; value: string; damage_type: DamageType | ""; when: "dealing" | "taking" } // extra dice on a hit: on their hits, or on hits against them (by whoever put it on them)
@@ -56,20 +56,20 @@ export type Trigger = {
   damage_type: DamageType | "";
   save_attr: Attribute | ""; // the other creature's save against the damage
   save_dc: number;
-  save_halves: boolean; // a save halves it (else negates it)
+  saveHalves: boolean; // a save halves it (else negates it)
   condition: number; // a catalog condition put on someone (0 = none)
-  condition_on: "other" | "self";
+  conditionOn: "other" | "self";
   given?: Condition; // that condition, filled in when read
-  damage_to?: "other" | "self"; // who takes the damage (or the healing): the other creature (default), or whoever has it (backwash)
+  damageTo?: "other" | "self"; // who takes the damage (or the healing): the other creature (default), or whoever has it (backwash)
   heal?: boolean; // heals instead of damaging
-  amount_mod?: { whose: "self" | "other"; attr: Attribute }; // adds an attribute's modifier (whoever has it, or the other creature) to the amount
+  amountMod?: { whose: "self" | "other"; attr: Attribute }; // adds an attribute's modifier (whoever has it, or the other creature) to the amount
   from?: "anyone" | "source"; // only when the other creature is the one that applied the condition
-  save_pct?: number; // what a successful save leaves of the damage, % (else save_halves: 50 or 0)
+  savePct?: number; // what a successful save leaves of the damage, % (else saveHalves: 50 or 0)
   reroll?: boolean; // the other creature rerolls the attack and uses the lower result (would_hit)
   reaction?: boolean; // uses their reaction: fires only if it's unspent this round (and reactions aren't stopped), then it's spent
 };
 /** What a successful save leaves of some damage, %: set, or half / none. */
-export const savePct = (m: { save_pct?: number; save_halves?: boolean }) => m.save_pct ?? (m.save_halves === false ? 0 : 50);
+export const savePct = (m: { savePct?: number; saveHalves?: boolean }) => m.savePct ?? (m.saveHalves === false ? 0 : 50);
 export const TRIGGER_EVENTS: [TriggerEvent, string][] = [["hit", "when they're hit"], ["hitting", "when they hit someone"], ["moves", "when they move (first time each round)"], ["start", "at the start of each round"]];
 
 /** Senses: blind (sees only within 5 ft), invisible (unseen by those who can't see invisible), sees invisible. */
@@ -262,10 +262,10 @@ export function describeModifier(m: Modifier): string {
   if (m.kind === "crit") return `critical hits on ${m.range}–20`;
   if (m.kind === "nocrit") return "critical hits against them are normal hits";
   if (m.kind === "trigger") {
-    const other = m.damage_to === "self" ? "them" : m.on === "hit" || m.on === "attacked" || m.on === "would_hit" ? "the attacker" : m.on === "hitting" ? "whoever they hit" : m.on === "damaged" ? "whoever hurt them" : "them";
+    const other = m.damageTo === "self" ? "them" : m.on === "hit" || m.on === "attacked" || m.on === "would_hit" ? "the attacker" : m.on === "hitting" ? "whoever they hit" : m.on === "damaged" ? "whoever hurt them" : "them";
     const what = [
-      (m.damage || m.amount_mod) && `${[m.damage, m.amount_mod && `${m.amount_mod.whose === "self" ? "their" : "the other's"} ${m.amount_mod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damage_type ? ` ${m.damage_type}` : ""} damage`} to ${other}${m.save_attr ? ` (${m.save_attr} DC ${m.save_dc}: ${savePct(m)}% on a save)` : ""}`,
-      m.condition && `${m.given?.name ?? "a condition"} on ${m.condition_on === "self" ? "themselves" : other}`,
+      (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damage_type ? ` ${m.damage_type}` : ""} damage`} to ${other}${m.save_attr ? ` (${m.save_attr} DC ${m.save_dc}: ${savePct(m)}% on a save)` : ""}`,
+      m.condition && `${m.given?.name ?? "a condition"} on ${m.conditionOn === "self" ? "themselves" : other}`,
       m.reroll && "the attacker rerolls and uses the lower result",
     ].filter(Boolean).join(" and ");
     const own = m.on === "moves" || m.on === "start";
