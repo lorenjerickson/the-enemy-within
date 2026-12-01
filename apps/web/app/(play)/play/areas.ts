@@ -18,7 +18,7 @@ import { rollDice } from "@/lib/dice";
 import { takeDamage, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { severity } from "@/lib/roundStory";
 import { movementBlockers, type Point, type Segment } from "@/lib/visibility";
-import { applyConditionNow, effectCheck, landsOn, throwFor, type Check } from "./landing";
+import { applyEffectNow, effectCheck, landsOn, throwFor, type Check } from "./landing";
 import { currentScope, services } from "@/lib/services";
 
 const centre = (p: Point) => ({ x: p.x + 0.5, y: p.y + 0.5 }); // a token's corner (col, row) to its centre
@@ -55,7 +55,7 @@ export function catchInArea(levelId: number, l: LastingArea, tokenId: number, le
   if (lands) for (const found of l.effects ?? []) {
     const { c, note } = hangs ? { c: found, note: "" } : landsOn(tokenId, found, totalOf); // else the effect's own save, from the same throw
     if (!c) { gm.push(note); you.push(`you shake off ${found.name.toLowerCase()}`); continue; }
-    const happened = applyConditionNow(levelId, tokenId, c, whileIn ? l.id : undefined);
+    const happened = applyEffectNow(levelId, tokenId, c, whileIn ? l.id : undefined);
     gm.push(`${note || c.name}${happened.length ? ` (${happened.join(", ")})` : ""}`);
     you.push(`you're ${c.name.toLowerCase()}`);
   }

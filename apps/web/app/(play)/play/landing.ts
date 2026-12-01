@@ -50,7 +50,7 @@ export function landEffects(levelId: number, tokenId: number, source: string, ef
   const lines = effects.map((found) => {
     const { c, note } = landsOn(tokenId, found, totalOf);
     if (!c) return note;
-    const happened = applyConditionNow(levelId, tokenId, c);
+    const happened = applyEffectNow(levelId, tokenId, c);
     landed.push({ name: c.name, happened });
     return `${note || c.name}${happened.length ? ` (${happened.join(", ")})` : ""}`;
   });
@@ -74,7 +74,7 @@ export function landsOn(tokenId: number, c: Effect, totalOf?: (attr: Attribute) 
  * A condition put on by hand (the GM's sheet), out of a round: its instant parts happen now (healing, damage,
  * temporary health) and, if there's more to it, it stays on them. Returns what happened, for the log.
  */
-export function applyConditionNow(levelId: number, tokenId: number, c: Effect, area?: number): string[] {
+export function applyEffectNow(levelId: number, tokenId: number, c: Effect, area?: number): string[] {
   const out: string[] = [];
   const h = tokenHealth(tokenId);
   if (h) {

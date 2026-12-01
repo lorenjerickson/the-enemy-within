@@ -17,7 +17,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 const plainly = (s: string) => s.replace(/ \((attribute|skill)\)/g, "").replace(/ on their /g, " on ").replace(/([+-][\dd]+) ([a-z]+)/g, (_, n, w) => `${n} ${w === "defense" || w === "damage" ? w : cap(w)}`);
 
 /** What a named condition does, and its save as it lands (if any), in plain words, for `on` (you / the target / them …). */
-export function conditionParts(c: Effect, on = "them"): { how: string; save: string } {
+export function effectParts(c: Effect, on = "them"): { how: string; save: string } {
   const [effects = "", ...more] = describeEffect(c).split(" · ");
   const you = on === "you";
   const parts = plainly(effects).split(", ").filter(Boolean).map((p) => (you ? p.replace(/\bthem\b/g, "you").replace(/\btheir\b/g, "your").replace(/\bthey\b/g, "you") : p));
@@ -35,8 +35,8 @@ export function conditionParts(c: Effect, on = "them"): { how: string; save: str
 }
 
 /** What a named condition does, in plain words: "-2 Intellect and disadvantage on attack rolls for 10 rounds". */
-export function conditionInWords(c: Effect): string {
-  const { how, save } = conditionParts(c);
+export function effectInWords(c: Effect): string {
+  const { how, save } = effectParts(c);
   return [how, save].filter(Boolean).join(", ");
 }
 
@@ -60,7 +60,7 @@ function does(s: ActionStatuses["self"], on: string, minutes: number): string[] 
   // makes a Might save (DC 15): can't move…".
   const pronoun = on === "you" ? "you" : on === "them" ? "them" : on;
   for (const c of conds.filter((c) => !once(c))) {
-    const { how, save } = conditionParts(c, on === "you" ? "you" : on === "them" ? "them" : "it");
+    const { how, save } = effectParts(c, on === "you" ? "you" : on === "them" ? "them" : "it");
     out.push(`applies ${c.name} to ${pronoun}${save ? ` ${save}` : ""}${how ? `: ${how}` : ""}`);
   }
   return out;
@@ -93,7 +93,7 @@ export function actionSentence(g: GearAction & { damageType?: string }): string 
   } else if (g.self) {
     // A reaction readying one effect whose trigger does the reacting: lead with what sets it off.
     const readied = (st?.self?.effects ?? []).filter((c) => !once(c));
-    const trigger = g.kind === "reaction" && readied.length === 1 && !st?.self?.boosts.length ? conditionParts(readied[0], "you").how : "";
+    const trigger = g.kind === "reaction" && readied.length === 1 && !st?.self?.boosts.length ? effectParts(readied[0], "you").how : "";
     if (/^when /.test(trigger)) {
       return `As a reaction, ${trigger.replace(" (reaction)", "")} (${readied[0].name}). Takes ${seconds(g.seconds)}.`;
     }

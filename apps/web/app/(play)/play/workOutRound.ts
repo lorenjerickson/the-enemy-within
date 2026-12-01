@@ -31,7 +31,7 @@ import { saveTokenHealth, tokenHealth } from "@/lib/health";
 
 import { addStrain } from "@/lib/db/effects";
 import { clearTokenTargets, recordSightingAt } from "@/lib/db/tokens";
-import { openConditionSaveRequest } from "@/lib/db/rolls";
+import { openEffectSaveRequest } from "@/lib/db/rolls";
 
 import { listMapTriggers } from "@/lib/db/traps";
 
@@ -106,8 +106,8 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
       // A player's character must save against a condition landing on it: they're asked to roll; the round waits.
       setPendingRound(levelId, { seed, decisions, save: e.save });
       const t = tokens.find((x) => x.id === e.save.tokenId), player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
-      if (t?.character_id && player && !openConditionSaveRequest(t.id)) {
-        requestRoll(player, t.character_id, helpedSpec(saveRollFor(t.id, e.save.attr, `${e.save.attr[0].toUpperCase()}${e.save.attr.slice(1)} save against ${e.save.condition} (DC ${e.save.dc})`), e.save.helpedBy), { kind: "conditionSave", levelId, tokenId: t.id, key: e.save.key });
+      if (t?.character_id && player && !openEffectSaveRequest(t.id)) {
+        requestRoll(player, t.character_id, helpedSpec(saveRollFor(t.id, e.save.attr, `${e.save.attr[0].toUpperCase()}${e.save.attr.slice(1)} save against ${e.save.condition} (DC ${e.save.dc})`), e.save.helpedBy), { kind: "effectSave", levelId, tokenId: t.id, key: e.save.key });
       }
       return;
     }
@@ -268,7 +268,7 @@ function settleRollOff(levelId: number) {
 }
 
 /** A player's (or, for them, the GM's) save against a condition lands: the round is worked out again with it. */
-export function recordConditionSave(levelId: number, key: string, total: number) {
+export function recordEffectSave(levelId: number, key: string, total: number) {
   const pending = getPendingRound(levelId);
   if (!pending?.save || pending.save.key !== key) return;
   services.gameSessions.log(currentScope(), `${pending.save.name} rolls ${total} to resist ${pending.save.condition} (DC ${pending.save.dc}).`);
@@ -295,15 +295,15 @@ function helpedSpec(spec: RollSpec, by?: string): RollSpec {
 }
 
 /** The GM rolls the waiting condition save for its player (they're away, or slow). */
-export function rollConditionSaveFor(levelId: number) {
+export function rollEffectSaveFor(levelId: number) {
   const pending = getPendingRound(levelId);
   if (!pending?.save) return;
   const { tokenId, attr, condition, dc, key } = pending.save;
-  const req = openConditionSaveRequest(tokenId);
+  const req = openEffectSaveRequest(tokenId);
   const rolled = rollSpec(req?.spec ?? helpedSpec(saveRollFor(tokenId, attr, `${attr} save against ${condition} (DC ${dc})`), pending.save.helpedBy));
   if (req) {
     saveRollResult(req.id, { ...rolled, outcome: `Rolled ${rolled.total} (rolled by the GM).`, success: rolled.total >= dc });
     closeRollRequest(req.id, req.player_id);
   }
-  recordConditionSave(levelId, key, rolled.total);
+  recordEffectSave(levelId, key, rolled.total);
 }

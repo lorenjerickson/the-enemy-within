@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import type { Sheet } from "@/lib/sheet";
 import CharacterSheet from "./CharacterSheet";
-import { gmApplyCondition, gmConditionCatalog, gmHiddenStealth, gmHide, gmRemoveAffliction, gmSetAllegiance, gmSheet } from "./gmActions";
+import { gmApplyEffect, gmEffectCatalog, gmHiddenStealth, gmHide, gmRemoveAffliction, gmSetAllegiance, gmSheet } from "./gmActions";
 import { ALLEGIANCES } from "@/lib/sides";
 import { setSheetToken, useSheetToken } from "./sheetToken";
 import { useGmPlanToken } from "./gmPlanner";
@@ -27,11 +27,11 @@ export function useGmSheet(id: number | null) {
 }
 
 /** Effects on them (Poisoned…): the GM can put one from the catalog on them, or take one off. */
-function GmConditions({ sheet, reload }: { sheet: Sheet; reload?: () => void }) {
+function GmEffects({ sheet, reload }: { sheet: Sheet; reload?: () => void }) {
   const [catalog, setCatalog] = useState<{ id: number; name: string; text: string }[]>([]);
   const [pick, setPick] = useState("");
   const [busy, start] = useTransition();
-  useEffect(() => { gmConditionCatalog().then(setCatalog); }, []);
+  useEffect(() => { gmEffectCatalog().then(setCatalog); }, []);
   const on = sheet.effects.filter((e) => e.affliction !== undefined);
   return (
     <section className="mt-3 space-y-1 text-xs" data-gm-conditions>
@@ -49,7 +49,7 @@ function GmConditions({ sheet, reload }: { sheet: Sheet; reload?: () => void }) 
             <option value="">Put an effect on them…</option>
             {catalog.map((c) => <option key={c.id} value={c.id} title={c.text}>{c.name}</option>)}
           </select>
-          <button type="button" className="btn btn-xs" disabled={!pick || busy} data-apply-condition onClick={() => start(async () => { await gmApplyCondition(sheet.tokenId, Number(pick)); setPick(""); reload?.(); })}>Apply</button>
+          <button type="button" className="btn btn-xs" disabled={!pick || busy} data-apply-condition onClick={() => start(async () => { await gmApplyEffect(sheet.tokenId, Number(pick)); setPick(""); reload?.(); })}>Apply</button>
         </div>
       ) : (
         <p className="opacity-60">No effects that last rounds in the catalog yet (Campaign › Effects).</p>
@@ -63,7 +63,7 @@ export function GmSheet({ sheet, onChange, reload }: { sheet: Sheet; onChange: (
   return (
     <>
       <CharacterSheet sheet={sheet} manage={{ gm: true, onChanged: reload }} />
-      <GmConditions sheet={sheet} reload={reload} />
+      <GmEffects sheet={sheet} reload={reload} />
       <GmHide tokenId={sheet.tokenId} />
       <label className="mt-3 flex items-center gap-2 text-xs" data-allegiance>
         Side

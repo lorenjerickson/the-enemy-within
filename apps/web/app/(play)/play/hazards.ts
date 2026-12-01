@@ -14,7 +14,7 @@ import { takeDamage, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { severity } from "@/lib/roundStory";
 import type { Attribute } from "@/lib/attributes";
 import type { RollAction } from "@/lib/db/rolls";
-import { applyConditionNow, effectCheck, landsOn, throwFor, type Check } from "./landing";
+import { applyEffectNow, effectCheck, landsOn, throwFor, type Check } from "./landing";
 import { NO_SAVE_DC, caughtBy } from "@/lib/aoe";
 import { mayCatch, setsOff, type Hazard } from "@/lib/hazards";
 
@@ -62,7 +62,7 @@ export function landSprung(levelId: number, tokenId: number, t: SpringSpec, acti
   if (lands) for (const found of t.effects) {
     const { c, note } = hangs ? { c: found, note: "" } : landsOn(tokenId, found, totalOf); // else the effect's own save, from the same throw
     if (!c) { gm.push(note); you.push(`you shake off ${found.name.toLowerCase()}`); continue; }
-    const happened = applyConditionNow(levelId, tokenId, c);
+    const happened = applyEffectNow(levelId, tokenId, c);
     gm.push(`${note || c.name}${happened.length ? ` (${happened.join(", ")})` : ""}`);
     you.push(`you're ${c.name.toLowerCase()}`);
   }

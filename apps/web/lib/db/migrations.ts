@@ -124,6 +124,11 @@ export function runMigrations(): void {
       }
     }
   });
+  // Once (E4d-3, 2026-12-01): a save requested against an effect as it lands is an `effectSave` request.
+  once("effect save requests (E4d-3)", () => {
+    db.prepare("UPDATE roll_requests SET action = replace(action, '\"kind\":\"conditionSave\"', '\"kind\":\"effectSave\"') WHERE instr(action, '\"kind\":\"conditionSave\"') > 0").run();
+  });
+
 
   // Last, once every table exists: the built-in effects are seeded.
   settleEffects();

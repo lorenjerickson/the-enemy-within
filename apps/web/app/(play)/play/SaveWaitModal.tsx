@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import type { SaveRequest } from "@/lib/resolveRound";
-import { gmRollConditionSave } from "./gmActions";
+import { gmRollEffectSave } from "./gmActions";
 
 /** The round waits on a player's save against a condition landing on their character; the GM can roll it for them. */
 export default function SaveWaitModal({ save, player }: { save: SaveRequest; player: string | null }) {
@@ -16,7 +16,7 @@ export default function SaveWaitModal({ save, player }: { save: SaveRequest; pla
             <b>{save.name}</b> must make a {save.attr} save (DC {save.dc}) against <b>{save.condition}</b>. Waiting on {player ?? "their player"}&apos;s roll; the round carries on once it&apos;s in.
           </p>
           <div className="flex justify-end">
-            <button className="btn btn-sm" disabled={busy} onClick={() => start(() => gmRollConditionSave())} data-roll-save-for>Roll for them</button>
+            <button className="btn btn-sm" disabled={busy} onClick={() => start(() => gmRollEffectSave())} data-roll-save-for>Roll for them</button>
           </div>
         </div>
       </div>

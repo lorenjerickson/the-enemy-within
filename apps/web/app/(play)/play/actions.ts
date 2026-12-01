@@ -5,7 +5,7 @@ import { has } from "@tew/services/access";
 
 import { timedAction } from "@/lib/timedAction";
 
-import { recordConditionSave, recordRollOff } from "./workOutRound";
+import { recordEffectSave, recordRollOff } from "./workOutRound";
 import { landEffects } from "./landing";
 import { gearActions, useUpItem } from "@/lib/combat";
 import type { Effect } from "@tew/engine/effects";
@@ -224,9 +224,9 @@ async function submitRollNow(requestId: number, thrown: number[][]): Promise<{ e
   const scored = scoreRoll(req.spec, thrown);
   if (!scored) return { error: "Those dice don't fit this roll" };
   const a = req.action;
-  if (a.kind === "conditionSave") {
+  if (a.kind === "effectSave") {
     saveRollResult(req.id, { ...scored, outcome: `You rolled ${scored.total}.`, success: true });
-    recordConditionSave(a.levelId, a.key, scored.total);
+    recordEffectSave(a.levelId, a.key, scored.total);
     revalidatePath("/play");
     return {};
   }

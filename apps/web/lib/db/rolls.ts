@@ -19,7 +19,7 @@ export type RollAction =
   | { kind: "initiative"; levelId: number; tokenId: number }
   | { kind: "hide"; levelId: number; tokenId: number; inRound?: boolean } // inRound: they already hid in a round; the roll only sets the total // Hide: their Stealth total is how hard they are to find (if no enemy sees them as they roll)
   | { kind: "rolloff"; levelId: number; tokenId: number } // a roll-off for a contested spot
-  | { kind: "conditionSave"; levelId: number; tokenId: number; key: string } // a save against a condition as it lands, mid-round
+  | { kind: "effectSave"; levelId: number; tokenId: number; key: string } // a save against an effect as it lands, mid-round
   | { kind: "improvise"; id: number } // the roll an improvisation needs (its outcome shown when it plays out)
   | { kind: "areaSave"; levelId: number; areaId: number; tokenId: number; leaving?: boolean; staying?: boolean }
   | { kind: "trapSave"; levelId: number; trapId: number; tokenId: number } // out of combat: the one throw for a trap that sprang on them
@@ -34,7 +34,7 @@ const parseRequest = (r: RollRequestRow): RollRequest => ({ ...r, spec: JSON.par
 
 /** A roll request for a character who was helped (Assist): advantage on it ("helped by …"), and the help is used up. Not initiative. */
 function withAssist(characterId: number, spec: RollSpec, action: RollAction): RollSpec {
-  if (action.kind === "initiative" || action.kind === "conditionSave") return spec; // a save mid-round: the round counts help itself
+  if (action.kind === "initiative" || action.kind === "effectSave") return spec; // a save mid-round: the round counts help itself
   const help = db.prepare<[number], { token_id: number; by_name: string }>("SELECT a.token_id, a.by_name FROM assists a JOIN map_tokens t ON t.id = a.token_id WHERE t.character_id = ?").get(characterId);
   if (!help) return spec;
   clearAssist(help.token_id);
@@ -93,9 +93,9 @@ export function openRollOffRequest(tokenId: number): RollRequest | undefined {
 }
 
 /** The open condition save asked of whoever plays this token, if they haven't rolled it. */
-export function openConditionSaveRequest(tokenId: number): RollRequest | undefined {
+export function openEffectSaveRequest(tokenId: number): RollRequest | undefined {
   return db.prepare<[], RollRequestRow>("SELECT id, player_id, character_id, spec, action, result FROM roll_requests WHERE done = 0 AND result IS NULL ORDER BY id DESC").all()
-    .map(parseRequest).find((r) => r.action.kind === "conditionSave" && r.action.tokenId === tokenId);
+    .map(parseRequest).find((r) => r.action.kind === "effectSave" && r.action.tokenId === tokenId);
 }
 
 /** Puts away any roll-offs still asked for (the contest was settled another way). */

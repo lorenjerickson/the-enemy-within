@@ -24,8 +24,8 @@ import { withLifecycleDefaults, describeEffect } from "@tew/engine/effects";
 const listTokensById = (id: number) => { const t = getTokenMover(id); return t ? { id: t.token_id, level_id: t.level_id } : undefined; };
 import { hidingPlaces, settleHide, reveal as revealToken } from "./hiding";
 import { planEnd, timeline } from "@/lib/roundPlan";
-import { rollConditionSaveFor, rollOffFor, startRollOff, workOutRound } from "./workOutRound";
-import { applyConditionNow } from "./landing";
+import { rollEffectSaveFor, rollOffFor, startRollOff, workOutRound } from "./workOutRound";
+import { applyEffectNow } from "./landing";
 import { parseHealthForm, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { initiativeRoll, rollSpec } from "@/lib/rolls";
 import { sheetFor, type Sheet } from "@/lib/sheet";
@@ -152,11 +152,11 @@ export async function rollOffContest() {
 }
 
 /** The GM rolls a waiting condition save for its player (they're away, or slow). */
-export async function gmRollConditionSave() {
+export async function gmRollEffectSave() {
   await requireGm();
   const levelId = getGmLevelId();
   if (levelId === undefined) return;
-  rollConditionSaveFor(levelId);
+  rollEffectSaveFor(levelId);
   revalidatePath("/play");
 }
 
@@ -266,17 +266,17 @@ export async function gmHiddenStealth(tokenId: number): Promise<number | null> {
 }
 
 /** The catalog effects that last a number of rounds, for putting one on a token by hand. */
-export async function gmConditionCatalog(): Promise<{ id: number; name: string; text: string }[]> {
+export async function gmEffectCatalog(): Promise<{ id: number; name: string; text: string }[]> {
   await requireGm();
   return listEffectDefs().filter((e) => e.duration === "rounds").map((e) => ({ id: e.id, name: e.name, text: describeEffect(withLifecycleDefaults(e)) }));
 }
 
 /** The GM puts a catalog effect on a token (again: by its rule for being put on again). */
-export async function gmApplyCondition(tokenId: number, conditionId: number) {
+export async function gmApplyEffect(tokenId: number, conditionId: number) {
   await requireGm();
   const t = listTokensById(Number(tokenId)), c = effectToApply(Number(conditionId));
   if (!t || !c) return;
-  const happened = applyConditionNow(t.level_id, t.id, c); // instant parts now (healing, temporary health), the rest stays
+  const happened = applyEffectNow(t.level_id, t.id, c); // instant parts now (healing, temporary health), the rest stays
   services.gameSessions.log(currentScope(), `The GM puts ${c.name} on ${tokenLabels(t.level_id).get(t.id) ?? "someone"}${happened.length ? `: ${happened.join(", ")}` : ""}.`);
   syncAurasOn(t.level_id); // it may carry an aura
   revalidatePath("/play");
