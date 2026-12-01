@@ -25,6 +25,14 @@ export const db = new Database(`${DATA_DIR}/game.db`);
 // other rather than failing with "database is locked".
 db.pragma("busy_timeout = 5000");
 
+// Names brought to the domain's words (docs/productization.md, Governing Principles): one-time renames, run before the
+// tables below are made, so an older database keeps its rows under the new names.
+const tableExists = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+export function renameTable(from: string, to: string): void {
+  if (tableExists(from) && !tableExists(to)) db.exec(`ALTER TABLE ${from} RENAME TO ${to}`);
+}
+renameTable("sessions", "logins"); // login tokens ("session" means a game night)
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
@@ -208,7 +216,7 @@ db.exec(`
     to_id INTEGER NOT NULL REFERENCES professions(id),
     PRIMARY KEY (from_id, to_id)
   );
-  CREATE TABLE IF NOT EXISTS sessions (
+  CREATE TABLE IF NOT EXISTS logins (
     token TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id)
   );
@@ -518,7 +526,6 @@ export const transaction = <T>(fn: () => T): T => db.transaction(fn)();
 
 // ---------- Sessions (game nights) ----------
 
-// Not "sessions": that table holds login tokens.
 db.exec(`CREATE TABLE IF NOT EXISTS game_sessions (
   id INTEGER PRIMARY KEY,
   started_at TEXT NOT NULL,   -- real date and time (ISO)
@@ -569,8 +576,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS session_members (
 
 // A place on the map that does something to whoever is in it: drawn by the GM, left by an action (a fire wall) or an
 // improvisation; gone once game time passes `ends`. Was `lasting_areas` (renamed 2026-11-27, backlog X).
-const tableExists = (t: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
-if (tableExists("lasting_areas") && !tableExists("hazards")) db.exec("ALTER TABLE lasting_areas RENAME TO hazards");
+renameTable("lasting_areas", "hazards");
 db.exec(`CREATE TABLE IF NOT EXISTS hazards (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL,

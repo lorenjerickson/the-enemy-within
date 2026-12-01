@@ -63,7 +63,7 @@ export function updatePlayer(id: number, name: string, contact: string): void {
 export function deletePlayer(id: number): void {
   db.transaction(() => {
     if (!db.prepare<[number], { id: number }>("SELECT id FROM users WHERE id = ? AND role = 'player'").get(id)) return;
-    db.prepare<[number]>("DELETE FROM sessions WHERE user_id = ?").run(id);
+    db.prepare<[number]>("DELETE FROM logins WHERE user_id = ?").run(id);
     db.prepare<[number]>("DELETE FROM session_presence WHERE user_id = ?").run(id);
     db.prepare<[number]>("UPDATE characters SET player_id = NULL WHERE player_id = ?").run(id);
     db.prepare<[number]>("DELETE FROM users WHERE id = ?").run(id);

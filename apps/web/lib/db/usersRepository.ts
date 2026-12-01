@@ -7,7 +7,6 @@ import { hashPassword, verifyPassword, USER_COLUMNS } from "@/lib/db/users";
 /**
  * Users in SQLite. Today's `role` column holds one of two sets of roles: "gm" is the admin GM (["admin", "gm"]),
  * "player" a player (["player"]); other sets (a second GM, a GM who plays) wait for the roles table (Phase 5b).
- * Logins are the `sessions` table (the database keeps its name).
  */
 type Row = { id: number; name: string; username: string; contact: string | null; role: string; must_change_password: number };
 
@@ -47,7 +46,7 @@ export const sqliteUsers: UserRepository = {
   deleteUser(id) {
     db.transaction(() => {
       if (!db.prepare<[number], { id: number }>("SELECT id FROM users WHERE id = ? AND role <> 'gm'").get(id)) return;
-      db.prepare<[number]>("DELETE FROM sessions WHERE user_id = ?").run(id);
+      db.prepare<[number]>("DELETE FROM logins WHERE user_id = ?").run(id);
       db.prepare<[number]>("DELETE FROM session_presence WHERE user_id = ?").run(id);
       db.prepare<[number]>("UPDATE characters SET player_id = NULL WHERE player_id = ?").run(id);
       db.prepare<[number]>("DELETE FROM users WHERE id = ?").run(id);
@@ -55,12 +54,12 @@ export const sqliteUsers: UserRepository = {
   },
   startLogin(id) {
     const token = crypto.randomBytes(32).toString("hex");
-    db.prepare<[string, number]>("INSERT INTO sessions (token, user_id) VALUES (?, ?)").run(token, id);
+    db.prepare<[string, number]>("INSERT INTO logins (token, user_id) VALUES (?, ?)").run(token, id);
     return token;
   },
   userByLogin(token) {
-    const r = db.prepare<[string], Row>(`SELECT ${USER_COLUMNS} FROM users WHERE id = (SELECT user_id FROM sessions WHERE token = ?)`).get(token);
+    const r = db.prepare<[string], Row>(`SELECT ${USER_COLUMNS} FROM users WHERE id = (SELECT user_id FROM logins WHERE token = ?)`).get(token);
     return r && toUser(r);
   },
-  endLogin(token) { db.prepare<[string]>("DELETE FROM sessions WHERE token = ?").run(token); },
+  endLogin(token) { db.prepare<[string]>("DELETE FROM logins WHERE token = ?").run(token); },
 };

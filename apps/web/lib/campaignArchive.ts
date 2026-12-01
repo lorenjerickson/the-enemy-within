@@ -16,7 +16,7 @@ export const ARCHIVE_FORMAT = "the-enemy-within/campaign/1";
 
 /** Tables left out: what happens at the table (and logins), not the campaign. */
 const SESSION_TABLES = new Set([
-  "game_sessions", "session_presence", "session_events", "sessions", // game nights, their log, logins
+  "game_sessions", "session_presence", "session_events", "logins", // game nights, their log, logins
   "pings", "roll_requests", "round_plans", "encounters", "map_fx", "token_statuses", "token_afflictions", "gm_view", "level_ambient", // in play
 ]);
 
@@ -109,7 +109,7 @@ function replaceTables(json: CampaignJson): { tables: number; rows: number } {
           rows++;
         }
       }
-      db.prepare("DELETE FROM sessions").run(); // logins: the accounts behind them were just replaced
+      db.prepare("DELETE FROM logins").run(); // logins: the accounts behind them were just replaced
     })();
   } finally {
     db.pragma("foreign_keys = ON");

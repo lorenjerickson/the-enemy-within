@@ -55,7 +55,7 @@ To align in Phase 2, area by area, as the services take over (docs/productizatio
 - [ ] **Roll purpose:** a roll request's `action` (what its result is for) is the domain's `purpose`.
 - [ ] **Hazard save:** "area save" in code and messages is a hazard save.
 - [ ] **Held at last check:** script triggers' `last` is `heldAtLastCheck`.
-- [ ] **Login, not session:** the cookie kind of session is a login in code (done, B3–B4); the database follows: table `sessions` → `logins`, and the cookie `session` → `login` (signs everyone out once). R2.
+- [x] **Login, not session:** the cookie kind of session is a login in code (done, B3–B4); the database follows: table `sessions` → `logins`, and the cookie `session` → `login` (signs everyone out once). Done 2026-11-30 (R2).
 - [ ] **Profession and rank:** the app's `ProfessionGroup` is a profession (Law Enforcement) and its `Profession` is a rank in one (Detective); an action is granted by a rank (`grantedBy: { kind: "rank" }`), not a profession (Loren, 2026-11-30). Code, screens and database follow: `profession_groups` → `professions`, `professions` → `ranks`, `profession_advancements` / `_modifiers` / `_items` → `rank_…`, `group_id` → `profession_id`, `profession_id` → `rank_id` (R5).
 - [ ] **Creature kinds in the database:** table `creatures` → `creature_kinds`; `creature_id` (tokens, actions) → `creature_kind_id`, on characters → `started_from` (R4).
 - [ ] **User roles:** `users.role` (one role) → a `user_roles` table (the set of roles the domain has), which also lets SQLite store a second GM (R3).

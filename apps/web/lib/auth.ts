@@ -4,7 +4,7 @@ import { has } from "@tew/services/access";
 import { services } from "@/lib/services";
 import { formatActAs, parseActAs, resolveActor, type ActAs, type Viewer } from "@/lib/actor";
 
-const COOKIE = "session";
+const COOKIE = "login"; // the login token (renamed from "session" on 2026-11-30: everyone signed in once more)
 
 export async function login(username: string, password: string): Promise<boolean> {
   const signed = services.users.signIn(username, password);

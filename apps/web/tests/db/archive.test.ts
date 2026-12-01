@@ -36,7 +36,7 @@ test("export then import gives back the same campaign, media included", async ()
 
 test("session data stays out of the export", () => {
   const json = JSON.parse(new TextDecoder().decode(unzipSync(exportCampaign())["campaign.json"]));
-  for (const t of ["sessions", "roll_requests", "round_plans", "token_afflictions", "pings"]) assert.ok(!(t in json.tables), t);
+  for (const t of ["logins", "roll_requests", "round_plans", "token_afflictions", "pings"]) assert.ok(!(t in json.tables), t);
   assert.ok("characters" in json.tables);
 });
 
