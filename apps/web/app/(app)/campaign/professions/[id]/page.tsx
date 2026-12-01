@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getProfessionGroup, listRanks, startingRanks } from "@/lib/db/catalog";
+import { getProfession, listRanks, startingRanks } from "@/lib/db/catalog";
 import { addStartingRank, removeProfessionGroup } from "../actions";
 import RemoveButton from "../RemoveButton";
 import ProfessionFields from "../ProfessionFields";
@@ -11,7 +11,7 @@ import ProfessionFields from "../ProfessionFields";
 export default async function EditProfession({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const group = getProfessionGroup(Number((await params).id));
+  const group = getProfession(Number((await params).id));
   if (!group) notFound();
   const first = startingRanks(group.id), total = listRanks(group.id).length;
 

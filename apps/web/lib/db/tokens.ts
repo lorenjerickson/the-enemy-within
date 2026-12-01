@@ -433,7 +433,6 @@ export function deleteCharacter(id: number): void {
     const tokens = db.prepare<[number], { id: number }>("SELECT id FROM map_tokens WHERE character_id = ?").all(id).map((t) => t.id);
     for (const t of tokens) db.prepare("DELETE FROM round_plans WHERE token_id = ?").run(t);
     db.prepare("DELETE FROM map_tokens WHERE character_id = ?").run(id);
-    db.prepare("DELETE FROM character_professions WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM container_items WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM sightings WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM roll_requests WHERE character_id = ?").run(id);

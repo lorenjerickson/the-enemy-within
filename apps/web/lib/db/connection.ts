@@ -41,6 +41,20 @@ renameTable("creatures", "creature_kinds"); // stat blocks ("Rat"); a creature i
 renameColumn("map_tokens", "creature_id", "creature_kind_id");
 renameColumn("actions", "creature_id", "creature_kind_id");
 renameColumn("characters", "creature_id", "started_from"); // the creature kind a character was made from
+// Professions and ranks: a profession's ranks were the `professions` table and professions were `profession_groups`;
+// `professions` moves to `ranks` first, so `profession_groups` can take its name.
+if (tableExists("profession_groups")) {
+  renameTable("professions", "ranks");
+  renameTable("profession_groups", "professions");
+}
+renameTable("profession_advancements", "rank_advancements");
+renameTable("profession_modifiers", "rank_modifiers");
+renameTable("profession_items", "rank_items");
+renameColumn("ranks", "group_id", "profession_id");
+renameColumn("rank_modifiers", "profession_id", "rank_id");
+renameColumn("rank_items", "profession_id", "rank_id");
+renameColumn("actions", "profession_id", "rank_id");
+db.exec("DROP TABLE IF EXISTS character_professions"); // ticked professions from before ranks (long since a character's rank_id)
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -63,21 +77,22 @@ db.exec(`
     description TEXT NOT NULL DEFAULT '',
     image TEXT
   );
-  CREATE TABLE IF NOT EXISTS professions (
+  -- A rank in a profession (Detective in Law Enforcement); its profession: profession_id, added below.
+  CREATE TABLE IF NOT EXISTS ranks (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT ''
   );
-  CREATE TABLE IF NOT EXISTS profession_modifiers (
+  CREATE TABLE IF NOT EXISTS rank_modifiers (
     id INTEGER PRIMARY KEY,
-    profession_id INTEGER NOT NULL REFERENCES professions(id),
+    rank_id INTEGER NOT NULL REFERENCES ranks(id),
     target TEXT NOT NULL, -- ModifierTarget, e.g. "attribute:might", "skill:stealth", "health"
     value TEXT NOT NULL   -- signed number or dice expression, e.g. "+1", "-2", "1d4"
   );
-  CREATE TABLE IF NOT EXISTS profession_items (
-    profession_id INTEGER NOT NULL REFERENCES professions(id),
+  CREATE TABLE IF NOT EXISTS rank_items (
+    rank_id INTEGER NOT NULL REFERENCES ranks(id),
     item_id INTEGER NOT NULL REFERENCES items(id),
-    PRIMARY KEY (profession_id, item_id)
+    PRIMARY KEY (rank_id, item_id)
   );
   -- A character is a single-instance creature: a copy of a creature template that can then be changed freely.
   CREATE TABLE IF NOT EXISTS characters (
@@ -91,11 +106,6 @@ db.exec(`
     equipment TEXT NOT NULL DEFAULT '{}',
     health TEXT NOT NULL,
     movement TEXT NOT NULL DEFAULT '{}'
-  );
-  CREATE TABLE IF NOT EXISTS character_professions (
-    character_id INTEGER NOT NULL REFERENCES characters(id),
-    profession_id INTEGER NOT NULL REFERENCES professions(id),
-    PRIMARY KEY (character_id, profession_id)
   );
   CREATE TABLE IF NOT EXISTS locations (
     id INTEGER PRIMARY KEY,
@@ -204,10 +214,10 @@ db.exec(`
     usage TEXT NOT NULL, -- AssetUsage, e.g. 'tile'
     url TEXT NOT NULL
   );
-  -- An action belongs to exactly one owner: a profession or an item.
+  -- An action belongs to exactly one owner: a rank, an item or a creature kind.
   CREATE TABLE IF NOT EXISTS actions (
     id INTEGER PRIMARY KEY,
-    profession_id INTEGER REFERENCES professions(id),
+    rank_id INTEGER REFERENCES ranks(id),
     item_id INTEGER REFERENCES items(id),
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
@@ -219,9 +229,9 @@ db.exec(`
     split INTEGER NOT NULL DEFAULT 0     -- 1 = damage divided evenly across everyone in the radius
   );
   -- from_id advances to to_id; to_id's prerequisites are all its from_ids.
-  CREATE TABLE IF NOT EXISTS profession_advancements (
-    from_id INTEGER NOT NULL REFERENCES professions(id),
-    to_id INTEGER NOT NULL REFERENCES professions(id),
+  CREATE TABLE IF NOT EXISTS rank_advancements (
+    from_id INTEGER NOT NULL REFERENCES ranks(id),
+    to_id INTEGER NOT NULL REFERENCES ranks(id),
     PRIMARY KEY (from_id, to_id)
   );
   CREATE TABLE IF NOT EXISTS logins (
@@ -407,31 +417,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS party_start (
   x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL
 )`);
 
-// One-time migration: the old per-profession "ranks" tree becomes linked professions.
-const hasRanks = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ranks'").get();
-if (hasRanks) {
-  db.transaction(() => {
-    type OldRank = { id: number; profession_id: number; parent_id: number | null; name: string; description: string };
-    const ranks = db.prepare<[], OldRank>("SELECT * FROM ranks ORDER BY id").all();
-    const newId = new Map<number, number>();
-    for (const r of ranks) {
-      const id = Number(db.prepare("INSERT INTO professions (name, description) VALUES (?, ?)").run(r.name, r.description).lastInsertRowid);
-      newId.set(r.id, id);
-      const from = r.parent_id === null ? r.profession_id : newId.get(r.parent_id)!;
-      db.prepare("INSERT INTO profession_advancements (from_id, to_id) VALUES (?, ?)").run(from, id);
-    }
-    db.exec("DROP TABLE ranks");
-  })();
-}
-
-// One-time migration: profession_actions became the shared actions table.
-if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'profession_actions'").get()) {
-  db.exec(`
-    INSERT INTO actions (id, profession_id, name, description, roll, attack, damage, damage_type, radius, split)
-      SELECT id, profession_id, name, description, roll, attack, damage, damage_type, radius, split FROM profession_actions;
-    DROP TABLE profession_actions;
-  `);
-}
 
 // One-time migration: per-location map settings became the location's first level.
 if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'location_hidden_layers'").get()) {
@@ -484,13 +469,12 @@ export const LIFECYCLE_COLUMNS: [keyof Lifecycle | "duration", string][] = [
   ["stack_limit", "INTEGER NOT NULL DEFAULT 0"], // stacking: at most this many (0 = no limit)
 ];
 
-// Professions are progressions of ranks: each rank (a `professions` row) belongs to a profession (`profession_groups`),
-// and a character has one rank (`characters.rank_id`), holding every rank before it too.
-db.exec("CREATE TABLE IF NOT EXISTS profession_groups (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '')");
+// Professions are progressions of ranks: each rank belongs to a profession (`ranks.profession_id`), and a character has
+// one rank (`characters.rank_id`), holding every rank before it too.
+db.exec("CREATE TABLE IF NOT EXISTS professions (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '')");
 
-addColumn("professions", "group_id", "INTEGER");
+addColumn("ranks", "profession_id", "INTEGER");
 
- // its profession (profession_groups)
 addColumn("characters", "rank_id", "INTEGER");
 
 db.exec(`CREATE TABLE IF NOT EXISTS token_follows (
@@ -624,7 +608,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS token_statuses (
 )`);
 
 // The catalog: effects. An effect is a name, its rules (modifiers) and how long it lasts: so many rounds (with its
-// saves and what ends it), while equipped, or always. Actions, the GM, items, creatures and professions grant them.
+// saves and what ends it), while equipped, or always. Actions, the GM, items, creature kinds and ranks grant them.
 // See lib/conditions.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS effects (
   id INTEGER PRIMARY KEY,

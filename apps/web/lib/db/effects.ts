@@ -5,7 +5,7 @@ import { BUILTIN_PIECES, BUILTIN_CONDITIONS, BUILTIN_EFFECTS } from "@/lib/built
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
 import { ftPerSec } from "@/lib/speed";
 import type { Attribute } from "@/lib/attributes";
-import { listCharacterProfessionIds } from "@/lib/db/catalog";
+import { listCharacterRankIds } from "@/lib/db/catalog";
 import type { DamageType, Boost, RollGrant } from "@/lib/actions";
 
 // ---------- Conditions, effects and modifiers (Poisoned…) ----------
@@ -334,10 +334,10 @@ export function afflictedLevels(): number[] {
   return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM token_afflictions").all().map((r) => r.level_id);
 }
 
-/** A character's profession modifiers to one target, e.g. "skill:sleight of hand". */
-export function characterModifiers(characterId: number, target: string): { profession: string; value: string }[] {
-  const q = db.prepare<[number, string], { profession: string; value: string }>(
-    "SELECT p.name AS profession, m.value FROM professions p JOIN profession_modifiers m ON m.profession_id = p.id WHERE p.id = ? AND m.target = ?",
+/** A character's rank modifiers to one target, e.g. "skill:sleight of hand", each with the rank that gives it. */
+export function characterModifiers(characterId: number, target: string): { rank: string; value: string }[] {
+  const q = db.prepare<[number, string], { rank: string; value: string }>(
+    "SELECT r.name AS rank, m.value FROM ranks r JOIN rank_modifiers m ON m.rank_id = r.id WHERE r.id = ? AND m.target = ?",
   );
-  return listCharacterProfessionIds(characterId).flatMap((pid) => q.all(pid, target)); // every rank held (cumulative)
+  return listCharacterRankIds(characterId).flatMap((pid) => q.all(pid, target)); // every rank held (cumulative)
 }

@@ -6,7 +6,7 @@ import { asSpeed, feetPerSecond, speedChangeFtPerRound } from "@/lib/speed";
  */
 import { getStrain, getStandingUses, type EffectUse } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
-import { getItem, getProfession, listCharacterProfessionIds, listProfessionModifiers, type Equipment } from "@/lib/db/catalog";
+import { getItem, getRank, listCharacterRankIds, listRankModifiers, type Equipment } from "@/lib/db/catalog";
 import { getStandingEffects, listAfflictions, listEffectDefs } from "@/lib/db/effects";
 import { listTokenStatuses } from "@/lib/db/tokens";
 import { blindRangeOf, sensesFrom, type Senses } from "@/lib/conditions";
@@ -26,9 +26,9 @@ import type { MovementType } from "@/lib/creatureTypes";
 /** A character's profession modifiers, as statuses (one per profession) that never run out. */
 export function professionStatuses(characterId: number | null): Status[] {
   if (!characterId) return [];
-  return listCharacterProfessionIds(characterId).flatMap((pid) => {
-    const boosts = listProfessionModifiers(pid).filter((m) => m.value.trim() && m.value.trim() !== "0").map((m) => ({ target: m.target as ModifierTarget, value: /^[+-]/.test(m.value.trim()) ? m.value.trim() : `+${m.value.trim()}` }));
-    return boosts.length ? [{ source: getProfession(pid)?.name ?? "Profession", boosts, grants: [] }] : [];
+  return listCharacterRankIds(characterId).flatMap((pid) => {
+    const boosts = listRankModifiers(pid).filter((m) => m.value.trim() && m.value.trim() !== "0").map((m) => ({ target: m.target as ModifierTarget, value: /^[+-]/.test(m.value.trim()) ? m.value.trim() : `+${m.value.trim()}` }));
+    return boosts.length ? [{ source: getRank(pid)?.name ?? "Profession", boosts, grants: [] }] : [];
   });
 }
 

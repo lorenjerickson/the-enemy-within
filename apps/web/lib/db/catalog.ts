@@ -145,7 +145,7 @@ export function getCharacterRank(characterId: number): number | null {
  * The ranks a character holds: their rank and every rank before it in its profession (progression is cumulative:
  * a Private Eye keeps what Beat Cop and Detective gave them), first rank first.
  */
-export function listCharacterProfessionIds(characterId: number): number[] {
+export function listCharacterRankIds(characterId: number): number[] {
   const rank = getCharacterRank(characterId);
   return rank === null ? [] : rankChain(rank);
 }
@@ -159,7 +159,7 @@ export function rankChain(rankId: number): number[] {
   const chain: number[] = [];
   for (let at: number | undefined = rankId; at !== undefined && !chain.includes(at); ) {
     chain.unshift(at);
-    at = db.prepare<[number], { from_id: number }>("SELECT from_id FROM profession_advancements WHERE to_id = ? ORDER BY from_id LIMIT 1").get(at)?.from_id;
+    at = db.prepare<[number], { from_id: number }>("SELECT from_id FROM rank_advancements WHERE to_id = ? ORDER BY from_id LIMIT 1").get(at)?.from_id;
   }
   return chain;
 }
@@ -168,78 +168,78 @@ export function rankChain(rankId: number): number[] {
  * A profession (Law Enforcement, Military): a progression of ranks. Its ranks are the rows of `professions` (Beat
  * Cop → Detective → Private Eye); `Profession` below is one rank.
  */
-export interface ProfessionGroup {
-  id: number;
-  name: string;
-  description: string;
-}
-
-export function listProfessionGroups(): ProfessionGroup[] {
-  return db.prepare<[], ProfessionGroup>("SELECT id, name, description FROM profession_groups ORDER BY name").all();
-}
-
-export function getProfessionGroup(id: number): ProfessionGroup | undefined {
-  return db.prepare<[number], ProfessionGroup>("SELECT id, name, description FROM profession_groups WHERE id = ?").get(id);
-}
-
-/** Inserts when id is null, otherwise updates. Returns the id. */
-export function saveProfessionGroup(id: number | null, g: Omit<ProfessionGroup, "id">): number {
-  if (id === null) return Number(db.prepare<Omit<ProfessionGroup, "id">>("INSERT INTO profession_groups (name, description) VALUES (@name, @description)").run(g).lastInsertRowid);
-  db.prepare<ProfessionGroup>("UPDATE profession_groups SET name = @name, description = @description WHERE id = @id").run({ ...g, id });
-  return id;
-}
-
-/** A rank within a profession. */
 export interface Profession {
   id: number;
   name: string;
   description: string;
-  group_id: number | null; // its profession (ProfessionGroup)
 }
 
 export function listProfessions(): Profession[] {
-  return db.prepare<[], Profession>("SELECT id, name, description, group_id FROM professions ORDER BY name").all();
-}
-
-/** A profession's ranks. */
-export function listRanks(groupId: number): Profession[] {
-  return db.prepare<[number], Profession>("SELECT id, name, description, group_id FROM professions WHERE group_id = ? ORDER BY name").all(groupId);
-}
-
-/** A profession's first ranks: those no other rank advances to (usually one: the starting rank). */
-export function startingRanks(groupId: number): Profession[] {
-  return listRanks(groupId).filter((r) => !db.prepare<[number], { n: number }>("SELECT 1 AS n FROM profession_advancements WHERE to_id = ?").get(r.id));
+  return db.prepare<[], Profession>("SELECT id, name, description FROM professions ORDER BY name").all();
 }
 
 export function getProfession(id: number): Profession | undefined {
-  return db.prepare<[number], Profession>("SELECT id, name, description, group_id FROM professions WHERE id = ?").get(id);
+  return db.prepare<[number], Profession>("SELECT id, name, description FROM professions WHERE id = ?").get(id);
+}
+
+/** Inserts when id is null, otherwise updates. Returns the id. */
+export function saveProfession(id: number | null, g: Omit<Profession, "id">): number {
+  if (id === null) return Number(db.prepare<Omit<Profession, "id">>("INSERT INTO professions (name, description) VALUES (@name, @description)").run(g).lastInsertRowid);
+  db.prepare<Profession>("UPDATE professions SET name = @name, description = @description WHERE id = @id").run({ ...g, id });
+  return id;
+}
+
+/** A rank within a profession. */
+export interface Rank {
+  id: number;
+  name: string;
+  description: string;
+  profession_id: number | null; // its profession (Profession)
+}
+
+export function listAllRanks(): Rank[] {
+  return db.prepare<[], Rank>("SELECT id, name, description, profession_id FROM ranks ORDER BY name").all();
+}
+
+/** A profession's ranks. */
+export function listRanks(groupId: number): Rank[] {
+  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id FROM ranks WHERE profession_id = ? ORDER BY name").all(groupId);
+}
+
+/** A profession's first ranks: those no other rank advances to (usually one: the starting rank). */
+export function startingRanks(groupId: number): Rank[] {
+  return listRanks(groupId).filter((r) => !db.prepare<[number], { n: number }>("SELECT 1 AS n FROM rank_advancements WHERE to_id = ?").get(r.id));
+}
+
+export function getRank(id: number): Rank | undefined {
+  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id FROM ranks WHERE id = ?").get(id);
 }
 
 /** Inserts when id is null, otherwise updates (its profession stays). Returns the id. */
-export function saveProfession(id: number | null, p: Omit<Profession, "id">): number {
+export function saveRank(id: number | null, p: Omit<Rank, "id">): number {
   if (id === null) {
-    return Number(db.prepare<Omit<Profession, "id">>("INSERT INTO professions (name, description, group_id) VALUES (@name, @description, @group_id)").run(p).lastInsertRowid);
+    return Number(db.prepare<Omit<Rank, "id">>("INSERT INTO ranks (name, description, profession_id) VALUES (@name, @description, @profession_id)").run(p).lastInsertRowid);
   }
-  db.prepare<Omit<Profession, "group_id">>("UPDATE professions SET name = @name, description = @description WHERE id = @id").run({ name: p.name, description: p.description, id });
+  db.prepare<Omit<Rank, "profession_id">>("UPDATE ranks SET name = @name, description = @description WHERE id = @id").run({ name: p.name, description: p.description, id });
   return id;
 }
 
 /** Professions this one advances to (its next-level advancements). */
-export function listAdvancements(professionId: number): Profession[] {
+export function listNextRanks(professionId: number): Rank[] {
   return db
-    .prepare<[number], Profession>(
-      `SELECT p.id, p.name, p.description, p.group_id FROM profession_advancements a
-       JOIN professions p ON p.id = a.to_id WHERE a.from_id = ? ORDER BY p.name`
+    .prepare<[number], Rank>(
+      `SELECT p.id, p.name, p.description, p.profession_id FROM rank_advancements a
+       JOIN ranks p ON p.id = a.to_id WHERE a.from_id = ? ORDER BY p.name`
     )
     .all(professionId);
 }
 
 /** Professions that advance to this one. */
-export function listPrerequisites(professionId: number): Profession[] {
+export function listPreviousRanks(professionId: number): Rank[] {
   return db
-    .prepare<[number], Profession>(
-      `SELECT p.id, p.name, p.description, p.group_id FROM profession_advancements a
-       JOIN professions p ON p.id = a.from_id WHERE a.to_id = ? ORDER BY p.name`
+    .prepare<[number], Rank>(
+      `SELECT p.id, p.name, p.description, p.profession_id FROM rank_advancements a
+       JOIN ranks p ON p.id = a.from_id WHERE a.to_id = ? ORDER BY p.name`
     )
     .all(professionId);
 }
@@ -249,7 +249,7 @@ export function laterRanks(rankId: number): number[] {
   const out: number[] = [], todo = [rankId];
   while (todo.length) {
     const at = todo.pop()!;
-    for (const { to_id } of db.prepare<[number], { to_id: number }>("SELECT to_id FROM profession_advancements WHERE from_id = ?").all(at))
+    for (const { to_id } of db.prepare<[number], { to_id: number }>("SELECT to_id FROM rank_advancements WHERE from_id = ?").all(at))
       if (to_id !== rankId && !out.includes(to_id)) { out.push(to_id); todo.push(to_id); }
   }
   return out;
@@ -266,13 +266,13 @@ export function moveRank(rankId: number, parentId: number | null, groupId: numbe
   db.transaction(() => {
     const moving = [rankId, ...laterRanks(rankId)];
     if (parentId !== null && moving.includes(parentId)) throw new Error("A rank can't come after itself or a rank it leads to");
-    db.prepare("DELETE FROM profession_advancements WHERE to_id = ?").run(rankId);
-    if (getProfession(rankId)?.group_id !== groupId) {
+    db.prepare("DELETE FROM rank_advancements WHERE to_id = ?").run(rankId);
+    if (getRank(rankId)?.profession_id !== groupId) {
       const marks = moving.map(() => "?").join(", ");
-      db.prepare(`DELETE FROM profession_advancements WHERE to_id IN (${marks}) AND from_id NOT IN (${marks})`).run(...moving, ...moving);
-      db.prepare(`UPDATE professions SET group_id = ? WHERE id IN (${marks})`).run(groupId, ...moving);
+      db.prepare(`DELETE FROM rank_advancements WHERE to_id IN (${marks}) AND from_id NOT IN (${marks})`).run(...moving, ...moving);
+      db.prepare(`UPDATE ranks SET profession_id = ? WHERE id IN (${marks})`).run(groupId, ...moving);
     }
-    if (parentId !== null) linkAdvancement(parentId, rankId);
+    if (parentId !== null) linkRanks(parentId, rankId);
   })();
 }
 
@@ -283,77 +283,76 @@ export function moveRank(rankId: number, parentId: number | null, groupId: numbe
 export function deleteRank(rankId: number): void {
   db.transaction(() => {
     const chain = rankChain(rankId), parent = chain.length > 1 ? chain[chain.length - 2] : null;
-    const next = db.prepare<[number], { to_id: number }>("SELECT to_id FROM profession_advancements WHERE from_id = ?").all(rankId).map((r) => r.to_id);
-    db.prepare("DELETE FROM profession_advancements WHERE from_id = ? OR to_id = ?").run(rankId, rankId);
-    if (parent !== null) for (const n of next) linkAdvancement(parent, n);
+    const next = db.prepare<[number], { to_id: number }>("SELECT to_id FROM rank_advancements WHERE from_id = ?").all(rankId).map((r) => r.to_id);
+    db.prepare("DELETE FROM rank_advancements WHERE from_id = ? OR to_id = ?").run(rankId, rankId);
+    if (parent !== null) for (const n of next) linkRanks(parent, n);
     db.prepare("UPDATE characters SET rank_id = ? WHERE rank_id = ?").run(parent, rankId);
-    db.prepare("DELETE FROM profession_modifiers WHERE profession_id = ?").run(rankId);
-    db.prepare("DELETE FROM profession_items WHERE profession_id = ?").run(rankId);
-    db.prepare("DELETE FROM actions WHERE profession_id = ?").run(rankId);
-    db.prepare("DELETE FROM character_professions WHERE profession_id = ?").run(rankId); // the old ticked professions (before ranks)
-    db.prepare("DELETE FROM professions WHERE id = ?").run(rankId);
+    db.prepare("DELETE FROM rank_modifiers WHERE rank_id = ?").run(rankId);
+    db.prepare("DELETE FROM rank_items WHERE rank_id = ?").run(rankId);
+    db.prepare("DELETE FROM actions WHERE rank_id = ?").run(rankId);
+    db.prepare("DELETE FROM ranks WHERE id = ?").run(rankId);
   })();
 }
 
 /** Removes a profession with no ranks left. */
-export function deleteProfessionGroup(groupId: number): void {
+export function deleteProfession(groupId: number): void {
   if (listRanks(groupId).length) throw new Error("Remove its ranks first");
-  db.prepare("DELETE FROM profession_groups WHERE id = ?").run(groupId);
+  db.prepare("DELETE FROM professions WHERE id = ?").run(groupId);
 }
 
-export function linkAdvancement(fromId: number, toId: number): void {
+export function linkRanks(fromId: number, toId: number): void {
   if (fromId === toId) return;
-  db.prepare<[number, number]>("INSERT OR IGNORE INTO profession_advancements (from_id, to_id) VALUES (?, ?)").run(fromId, toId);
+  db.prepare<[number, number]>("INSERT OR IGNORE INTO rank_advancements (from_id, to_id) VALUES (?, ?)").run(fromId, toId);
 }
 
-export function unlinkAdvancement(fromId: number, toId: number): void {
-  db.prepare<[number, number]>("DELETE FROM profession_advancements WHERE from_id = ? AND to_id = ?").run(fromId, toId);
+export function unlinkRanks(fromId: number, toId: number): void {
+  db.prepare<[number, number]>("DELETE FROM rank_advancements WHERE from_id = ? AND to_id = ?").run(fromId, toId);
 }
 
-export interface ProfessionModifier {
+export interface RankModifier {
   id: number;
-  profession_id: number;
+  rank_id: number;
   target: ModifierTarget;
   value: string;
 }
 
-export function listProfessionModifiers(professionId: number): ProfessionModifier[] {
+export function listRankModifiers(professionId: number): RankModifier[] {
   return db
-    .prepare<[number], ProfessionModifier>("SELECT id, profession_id, target, value FROM profession_modifiers WHERE profession_id = ? ORDER BY id")
+    .prepare<[number], RankModifier>("SELECT id, rank_id, target, value FROM rank_modifiers WHERE rank_id = ? ORDER BY id")
     .all(professionId);
 }
 
-export function addProfessionModifier(m: Omit<ProfessionModifier, "id">): void {
-  db.prepare<Omit<ProfessionModifier, "id">>(
-    "INSERT INTO profession_modifiers (profession_id, target, value) VALUES (@profession_id, @target, @value)"
+export function addRankModifier(m: Omit<RankModifier, "id">): void {
+  db.prepare<Omit<RankModifier, "id">>(
+    "INSERT INTO rank_modifiers (rank_id, target, value) VALUES (@rank_id, @target, @value)"
   ).run(m);
 }
 
-export function removeProfessionModifier(id: number): void {
-  db.prepare<[number]>("DELETE FROM profession_modifiers WHERE id = ?").run(id);
+export function removeRankModifier(id: number): void {
+  db.prepare<[number]>("DELETE FROM rank_modifiers WHERE id = ?").run(id);
 }
 
 /** Items handed to whoever takes this profession. */
-export function listProfessionItems(professionId: number): Item[] {
+export function listRankItems(professionId: number): Item[] {
   return db
     .prepare<[number], ItemRow>(
-      `SELECT ${ITEM_COLUMNS} FROM items WHERE id IN (SELECT item_id FROM profession_items WHERE profession_id = ?) ORDER BY name`
+      `SELECT ${ITEM_COLUMNS} FROM items WHERE id IN (SELECT item_id FROM rank_items WHERE rank_id = ?) ORDER BY name`
     )
     .all(professionId)
     .map(parseItem);
 }
 
 export function grantItem(professionId: number, itemId: number): void {
-  db.prepare<[number, number]>("INSERT OR IGNORE INTO profession_items (profession_id, item_id) VALUES (?, ?)").run(professionId, itemId);
+  db.prepare<[number, number]>("INSERT OR IGNORE INTO rank_items (rank_id, item_id) VALUES (?, ?)").run(professionId, itemId);
 }
 
 export function revokeItem(professionId: number, itemId: number): void {
-  db.prepare<[number, number]>("DELETE FROM profession_items WHERE profession_id = ? AND item_id = ?").run(professionId, itemId);
+  db.prepare<[number, number]>("DELETE FROM rank_items WHERE rank_id = ? AND item_id = ?").run(professionId, itemId);
 }
 
-export type ActionOwnerColumn = "profession_id" | "item_id" | "creature_kind_id";
+export type ActionOwnerColumn = "rank_id" | "item_id" | "creature_kind_id";
 
-/** Who grants an action: exactly one of { profession_id }, { item_id } or { creature_kind_id }. */
+/** Who grants an action: exactly one of { rank_id }, { item_id } or { creature_kind_id }. */
 export type ActionOwner = { [K in ActionOwnerColumn]: Record<K, number> }[ActionOwnerColumn];
 
 export const ownerOf = (owner: ActionOwner) => Object.entries(owner)[0] as [ActionOwnerColumn, number];
@@ -401,7 +400,7 @@ type ActionFields = Omit<Action, "id" | ActionOwnerColumn>;
 type ActionRow = Omit<Action, "boosts" | "roll_grants" | "conditions"> & { boosts: string; roll_grants: string; conditions: string };
 
 const ACTION_COLUMNS =
-  "id, profession_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split, boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, conditions, kind";
+  "id, rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split, boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, conditions, kind";
 
 export function listActions(owner: ActionOwner): Action[] {
   const [column, id] = ownerOf(owner);
@@ -416,11 +415,11 @@ export function saveAction(id: number | null, owner: ActionOwner, a: ActionField
   const params = { ...a, kind: a.kind ?? "action", area_at: a.area_at ?? "", area_fires: a.area_fires ?? "end", boosts: JSON.stringify(a.boosts), roll_grants: JSON.stringify(a.roll_grants), conditions: JSON.stringify(a.conditions) };
   if (id === null) {
     db.prepare<Omit<ActionRow, "id">>(
-      `INSERT INTO actions (profession_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split,
+      `INSERT INTO actions (rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split,
          boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, conditions, kind)
-       VALUES (@profession_id, @item_id, @creature_kind_id, @name, @description, @roll, @attack, @damage, @damage_type, @radius, @split,
+       VALUES (@rank_id, @item_id, @creature_kind_id, @name, @description, @roll, @attack, @damage, @damage_type, @radius, @split,
          @boosts, @roll_grants, @duration_amount, @duration_unit, @seconds, @range_ft, @area_shape, @area_ft, @save_dc, @save_attr, @save_half, @area_lasts, @area_at, @area_fires, @targets, @target_who, @target_count, @target_n, @conditions, @kind)`
-    ).run({ profession_id: null, item_id: null, creature_kind_id: null, ...owner, ...params });
+    ).run({ rank_id: null, item_id: null, creature_kind_id: null, ...owner, ...params });
   } else {
     db.prepare<Omit<ActionRow, ActionOwnerColumn>>(
       `UPDATE actions SET name = @name, description = @description, roll = @roll, attack = @attack,

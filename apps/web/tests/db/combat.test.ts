@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { character, creatureKind, item, level } from "./seed";
 import { addAffliction, getCondition, saveEffectDef, setStandingEffects } from "@/lib/db/effects";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
-import { addProfessionModifier, saveProfession, saveProfessionGroup, setCharacterRank } from "@/lib/db/catalog";
+import { addRankModifier, saveRank, saveProfession, setCharacterRank } from "@/lib/db/catalog";
 import { fightersOn } from "@/lib/combat";
 import { withSeed } from "@/lib/dice";
 
@@ -44,9 +44,9 @@ test("sides default from the token: characters with the party, creatures hostile
 });
 
 test("profession modifiers always count", () => {
-  const g = saveProfessionGroup(null, { name: "Military", description: "" });
-  const grunt = saveProfession(null, { name: "Grunt", description: "", group_id: g });
-  addProfessionModifier({ profession_id: grunt, target: "defense", value: "+1" });
+  const g = saveProfession(null, { name: "Military", description: "" });
+  const grunt = saveRank(null, { name: "Grunt", description: "", profession_id: g });
+  addRankModifier({ rank_id: grunt, target: "defense", value: "+1" });
   setCharacterRank(hero, grunt);
   assert.equal(fightersOn(lv).get(heroTok)!.defense().total, 15);
   setCharacterRank(hero, null);

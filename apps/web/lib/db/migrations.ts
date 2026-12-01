@@ -2,7 +2,7 @@
 // tables exist (lib/db/connection.ts). Each either checks for itself whether there's anything to do, or runs once only
 // (`once`, recorded in migrations_done).
 import { db } from "@/lib/db/connection";
-import { listProfessions, rankChain, saveProfessionGroup, setCharacterRank } from "@/lib/db/catalog";
+
 import { oldModifiers, saveEffectDef, settleEffects, type OldEffectDef } from "@/lib/db/effects";
 import type { Modifier } from "@/lib/conditions";
 import { getCondition, usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
@@ -22,36 +22,6 @@ let ran = false;
 export function runMigrations(): void {
   if (ran) return;
   ran = true;
-  // their rank (professions)
-  // One-time migration: each first rank (no rank advances to it) becomes a profession, with every rank it leads to;
-  // a character's ticked professions become their furthest rank.
-  if (db.prepare("SELECT 1 FROM professions WHERE group_id IS NULL").get()) {
-    db.transaction(() => {
-      db.prepare("UPDATE professions SET name = 'Infantryman' WHERE name = 'Infrantryman'").run();
-      const NAMES: Record<string, string> = { Infantryman: "Military", "Beat Cop": "Law Enforcement", "Fortune Teller": "Mysticism", Nurse: "Medicine", "Lab Technician": "Science", Tinkerer: "Engineering", "School Teacher": "Education", "Street Rat": "Underworld" };
-      const links = db.prepare<[], { from_id: number; to_id: number }>("SELECT from_id, to_id FROM profession_advancements").all();
-      const firsts = listProfessions().filter((p) => p.group_id === null && !links.some((l) => l.to_id === p.id));
-      for (const first of firsts) {
-        const group = saveProfessionGroup(null, { name: NAMES[first.name] ?? first.name, description: "" });
-        const todo = [first.id], seen = new Set<number>();
-        while (todo.length) {
-          const id = todo.pop()!;
-          if (seen.has(id)) continue;
-          seen.add(id);
-          db.prepare("UPDATE professions SET group_id = ? WHERE id = ? AND group_id IS NULL").run(group, id);
-          todo.push(...links.filter((l) => l.from_id === id).map((l) => l.to_id));
-        }
-      }
-      // Anything left (a loop with no first rank): a profession of its own.
-      for (const p of listProfessions().filter((x) => x.group_id === null)) db.prepare("UPDATE professions SET group_id = ? WHERE id = ?").run(saveProfessionGroup(null, { name: p.name, description: "" }), p.id);
-      const held = db.prepare<[], { character_id: number; profession_id: number }>("SELECT character_id, profession_id FROM character_professions").all();
-      for (const c of new Set(held.map((h) => h.character_id))) {
-        const furthest = held.filter((h) => h.character_id === c).map((h) => h.profession_id).sort((a, b) => rankChain(b).length - rankChain(a).length)[0];
-        setCharacterRank(c, furthest);
-      }
-    })();
-  }
-
   // Once: the first version's effects (effect_defs) become conditions, each applying an effect of the same name (same
   // ids, so actions and effects already on creatures still point at them); actions' "effects" become "conditions".
   // (Then migrateConditions turns those into effects.)

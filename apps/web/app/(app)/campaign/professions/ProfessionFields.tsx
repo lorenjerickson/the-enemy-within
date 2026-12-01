@@ -1,8 +1,8 @@
-import type { ProfessionGroup } from "@/lib/db/catalog";
+import type { Profession } from "@/lib/db/catalog";
 import { submitProfessionGroup } from "./actions";
 
 /** A profession's name and description (a new one: its starting rank too). */
-export default function ProfessionFields({ initial }: { initial?: ProfessionGroup }) {
+export default function ProfessionFields({ initial }: { initial?: Profession }) {
   return (
     <form action={submitProfessionGroup.bind(null, initial?.id ?? null)} className="space-y-3 max-w-2xl">
       <input name="name" placeholder="Profession name (e.g. Law Enforcement)" required defaultValue={initial?.name} className="input w-full" />

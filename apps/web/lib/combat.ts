@@ -1,4 +1,4 @@
-import { addToContainer, characterContainers, listCharacterProfessionIds, getCharacter, getCreatureKind, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
 import { listAfflictions, getCondition } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
@@ -197,7 +197,7 @@ export function gearActions(tokenId: number, equipment?: Equipment, opts: { pack
     ...(t.creature_kind_id ? listActions({ creature_kind_id: t.creature_kind_id }).map((a) => ({ a, source: who.name, itemRange: 5 })) : []),
     // A character's professions grant actions too (Fortune Teller: Mesmerize).
     ...(t.character_id
-      ? listCharacterProfessionIds(t.character_id).flatMap((pid) => listActions({ profession_id: pid }).map((a) => ({ a, source: professionName(pid), itemRange: 5 })))
+      ? listCharacterRankIds(t.character_id).flatMap((pid) => listActions({ rank_id: pid }).map((a) => ({ a, source: professionName(pid), itemRange: 5 })))
       : []),
     ...Object.entries(equipment ?? who.equipment ?? {}).flatMap(([slot, id]) => {
       const item = id ? getItem(id) : undefined;
@@ -226,4 +226,4 @@ export function gearActions(tokenId: number, equipment?: Equipment, opts: { pack
   return owned.map(({ a, source, itemRange, item }) => ({ ...(item ? { item } : {}), ...gearOf(a, (id) => getCondition(id), itemRange), source }));
 }
 
-const professionName = (id: number) => db.prepare<[number], { name: string }>("SELECT name FROM professions WHERE id = ?").get(id)?.name ?? "Profession";
+const professionName = (id: number) => db.prepare<[number], { name: string }>("SELECT name FROM ranks WHERE id = ?").get(id)?.name ?? "Profession";

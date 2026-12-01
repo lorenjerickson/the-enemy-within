@@ -3,9 +3,9 @@ import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemReposi
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
 import {
-  deleteProfessionGroup, deleteRank, getCreatureKind, getItem, getProfession, getProfessionGroup, linkAdvancement, listAdvancements, listCreatureKinds, listItems,
-  listPrerequisites, listProfessionGroups, listProfessions, listRanks, moveRank, saveCreatureKind, saveItem, saveProfession, saveProfessionGroup, unlinkAdvancement,
-  type Creature as KindRow, type Item as Row, type Profession as RankRow, type ProfessionGroup,
+  deleteProfession, deleteRank, getCreatureKind, getItem, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listItems, listNextRanks,
+  listPreviousRanks, listProfessions, listRanks, moveRank, saveCreatureKind, saveItem, saveProfession, saveRank, unlinkRanks,
+  type Creature as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow,
 } from "@/lib/db/catalog";
 
 /** The catalogue in SQLite: today's one world (any other is refused until Phase 5). */
@@ -55,22 +55,22 @@ export const sqliteCreatureKinds: CreatureKindRepository = {
   },
 };
 
-/** Professions are the `profession_groups` table, ranks the `professions` table (the database keeps its names). */
-const toRank = (r: RankRow): Rank => ({ id: r.id as RankId, professionId: r.group_id as ProfessionId | null, name: r.name, description: r.description });
-const toProfession = (g: ProfessionGroup): Profession => ({ id: g.id as ProfessionId, name: g.name, description: g.description });
+/** Professions and their ranks: the `professions` and `ranks` tables (rank_advancements: which rank leads to which). */
+const toRank = (r: RankRow): Rank => ({ id: r.id as RankId, professionId: r.profession_id as ProfessionId | null, name: r.name, description: r.description });
+const toProfession = (p: ProfessionRow): Profession => ({ id: p.id as ProfessionId, name: p.name, description: p.description });
 
 export const sqliteProfessions: ProfessionRepository = {
-  professions(scope) { assertSingle(scope); return listProfessionGroups().map(toProfession); },
-  profession(scope, id) { assertSingle(scope); const g = getProfessionGroup(id); return g && toProfession(g); },
-  saveProfession(scope, id, p) { assertSingle(scope); return saveProfessionGroup(id, p) as ProfessionId; },
-  deleteProfession(scope, id) { assertSingle(scope); deleteProfessionGroup(id); },
-  ranks(scope, professionId) { assertSingle(scope); return (professionId === undefined ? listProfessions() : listRanks(professionId)).map(toRank); },
-  rank(scope, id) { assertSingle(scope); const r = getProfession(id); return r && toRank(r); },
-  saveRank(scope, id, r) { assertSingle(scope); return saveProfession(id, { name: r.name, description: r.description, group_id: r.professionId }) as RankId; },
-  nextRanks(scope, id) { assertSingle(scope); return listAdvancements(id).map(toRank); },
-  previousRanks(scope, id) { assertSingle(scope); return listPrerequisites(id).map(toRank); },
-  link(scope, from, to) { assertSingle(scope); linkAdvancement(from, to); },
-  unlink(scope, from, to) { assertSingle(scope); unlinkAdvancement(from, to); },
+  professions(scope) { assertSingle(scope); return listProfessions().map(toProfession); },
+  profession(scope, id) { assertSingle(scope); const p = getProfession(id); return p && toProfession(p); },
+  saveProfession(scope, id, p) { assertSingle(scope); return saveProfession(id, p) as ProfessionId; },
+  deleteProfession(scope, id) { assertSingle(scope); deleteProfession(id); },
+  ranks(scope, professionId) { assertSingle(scope); return (professionId === undefined ? listAllRanks() : listRanks(professionId)).map(toRank); },
+  rank(scope, id) { assertSingle(scope); const r = getRank(id); return r && toRank(r); },
+  saveRank(scope, id, r) { assertSingle(scope); return saveRank(id, { name: r.name, description: r.description, profession_id: r.professionId }) as RankId; },
+  nextRanks(scope, id) { assertSingle(scope); return listNextRanks(id).map(toRank); },
+  previousRanks(scope, id) { assertSingle(scope); return listPreviousRanks(id).map(toRank); },
+  link(scope, from, to) { assertSingle(scope); linkRanks(from, to); },
+  unlink(scope, from, to) { assertSingle(scope); unlinkRanks(from, to); },
   moveRank(scope, id, after, professionId) { assertSingle(scope); moveRank(id, after, professionId); },
   deleteRank(scope, id) { assertSingle(scope); deleteRank(id); },
 };

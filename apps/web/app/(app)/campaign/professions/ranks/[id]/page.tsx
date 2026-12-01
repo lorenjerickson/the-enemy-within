@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { charactersAtRank, getProfession, getProfessionGroup, laterRanks, listActions, listProfessionGroups, listAdvancements, listItems, listPrerequisites, listProfessionItems, listProfessionModifiers, listRanks, rankChain, type Profession } from "@/lib/db/catalog";
+import { charactersAtRank, getRank, getProfession, laterRanks, listActions, listProfessions, listNextRanks, listItems, listPreviousRanks, listRankItems, listRankModifiers, listRanks, rankChain, type Profession } from "@/lib/db/catalog";
 import { MODIFIER_PATTERN } from "@/lib/itemTypes";
 import { MODIFIER_TARGET_GROUPS, targetLabel } from "@/lib/modifiers";
 import { addAdvancement, addGrantedItem, addModifier, deleteModifier, moveRankTo, removeAdvancement, removeGrantedItem, removeRank } from "../../actions";
@@ -33,22 +33,22 @@ function ProfessionLinks({ professions, onRemove }: { professions: Profession[];
 export default async function EditRank({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const profession = getProfession(Number((await params).id));
+  const profession = getRank(Number((await params).id));
   if (!profession) notFound();
-  const advancements = listAdvancements(profession.id);
-  const group = profession.group_id !== null ? getProfessionGroup(profession.group_id) : undefined;
-  const chain = rankChain(profession.id), parent = chain.length > 1 ? getProfession(chain[chain.length - 2]) : undefined;
-  const earlier = chain.slice(0, -1).map((id) => getProfession(id)?.name ?? "?");
+  const advancements = listNextRanks(profession.id);
+  const group = profession.profession_id !== null ? getProfession(profession.profession_id) : undefined;
+  const chain = rankChain(profession.id), parent = chain.length > 1 ? getRank(chain[chain.length - 2]) : undefined;
+  const earlier = chain.slice(0, -1).map((id) => getRank(id)?.name ?? "?");
   const linked = new Set([...chain, ...advancements.map((a) => a.id)]);
-  const candidates = (profession.group_id !== null ? listRanks(profession.group_id) : []).filter((p) => !linked.has(p.id)); // ranks of the same profession (no loops)
-  const otherRoutes = listPrerequisites(profession.id).filter((p) => p.id !== parent?.id);
+  const candidates = (profession.profession_id !== null ? listRanks(profession.profession_id) : []).filter((p) => !linked.has(p.id)); // ranks of the same profession (no loops)
+  const otherRoutes = listPreviousRanks(profession.id).filter((p) => p.id !== parent?.id);
   // Where it can move: after any rank but itself and those it leads to, or to the start of any profession.
   const later = new Set([profession.id, ...laterRanks(profession.id)]);
-  const groups = listProfessionGroups(), here = parent ? `r:${parent.id}` : `start:${profession.group_id}`;
+  const groups = listProfessions(), here = parent ? `r:${parent.id}` : `start:${profession.profession_id}`;
   const held = charactersAtRank(profession.id), nextCount = advancements.length;
   const warning = `Remove ${profession.name} for good? ${nextCount ? `Its next rank${nextCount === 1 ? "" : "s"} (${advancements.map((a) => a.name).join(", ")}) will ${parent ? `come after ${parent.name}` : "become starting ranks"}. ` : ""}${held.length ? `${held.map((c) => c.name).join(", ")} will ${parent ? `drop back to ${parent.name}` : "have no profession"}. ` : ""}Its modifiers, granted items and actions go too.`;
-  const modifiers = listProfessionModifiers(profession.id);
-  const grantedItems = listProfessionItems(profession.id);
+  const modifiers = listRankModifiers(profession.id);
+  const grantedItems = listRankItems(profession.id);
   const grantedIds = new Set(grantedItems.map((i) => i.id));
   const itemCandidates = listItems().filter((i) => !grantedIds.has(i.id));
 
@@ -124,7 +124,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
         </form>
       </div>
 
-      <ActionsSection owner={{ profession_id: profession.id }} actions={listActions({ profession_id: profession.id })} />
+      <ActionsSection owner={{ rank_id: profession.id }} actions={listActions({ rank_id: profession.id })} />
 
       {otherRoutes.length > 0 && (
         <div className="space-y-2">
@@ -152,7 +152,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
       <div className="space-y-2" data-next-ranks>
         <h3 className="font-semibold">Next ranks</h3>
         {advancements.length > 1 && <p className="text-xs opacity-60">Choose one of:</p>}
-        <ProfessionLinks professions={advancements} onRemove={(p) => (listPrerequisites(p.id).length > 1 ? removeAdvancement.bind(null, profession.id, p.id) : null)} />
+        <ProfessionLinks professions={advancements} onRemove={(p) => (listPreviousRanks(p.id).length > 1 ? removeAdvancement.bind(null, profession.id, p.id) : null)} />
         <form key={advancements.length} action={addAdvancement.bind(null, profession.id)} className="flex flex-wrap items-center gap-2 pt-2">
           <select name="to_id" defaultValue="" className="select select-sm">
             <option value="">Link another {group?.name ?? ""} rank…</option>

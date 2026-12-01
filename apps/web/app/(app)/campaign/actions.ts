@@ -58,7 +58,7 @@ export async function generateArtwork(
 
 /** Page that shows an owner's actions, refreshed after changes. */
 const OWNER_PAGES: Record<ActionOwnerColumn, string> = {
-  profession_id: "/campaign/professions/ranks",
+  rank_id: "/campaign/professions/ranks",
   item_id: "/campaign/items",
   creature_kind_id: "/campaign/creatures",
 };

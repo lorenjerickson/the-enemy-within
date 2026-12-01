@@ -2,13 +2,13 @@ import Link from "next/link";
 import FilterableList from "@/app/(app)/FilterableList";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { listProfessionGroups, listRanks, startingRanks } from "@/lib/db/catalog";
+import { listProfessions, listRanks, startingRanks } from "@/lib/db/catalog";
 
 /** Professions (Law Enforcement, Military…); their ranks are on each one's page. */
 export default async function Professions() {
   await connection();
   await requireGm();
-  const groups = listProfessionGroups();
+  const groups = listProfessions();
 
   return (
     <section className="space-y-4 max-w-2xl">
