@@ -8,7 +8,7 @@ import { timedAction } from "@/lib/timedAction";
 import { recordConditionSave, recordRollOff } from "./workOutRound";
 import { landEffects } from "./landing";
 import { gearActions, useUpItem } from "@/lib/combat";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import { blockersFor, skillCheckFor, speedFps } from "@/lib/creatureChanges";
 import { setTokenTarget } from "@/lib/db/tokens";
 import { seenFrom } from "@/lib/sight";

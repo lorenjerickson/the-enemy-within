@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, attack, condition, fighter, gear, move, mover, resolve } from "./harness";
-import type { Trigger } from "@/lib/conditions";
+import type { Trigger } from "@tew/engine/effects";
 
 const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other", ...t });
 

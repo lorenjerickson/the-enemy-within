@@ -4,7 +4,7 @@ import { UNTIL_REMOVED } from "@/lib/aoe";
 
 import { rearmHazard, removeArea, setAreaAlight, switchArea } from "../actions";
 import type { Hazard } from "@/lib/hazards";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import HazardInterview from "./HazardInterview";
 import type { TrapShape } from "./trapDraw";
 

@@ -1,4 +1,4 @@
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import { effectSentences, sentencesOf } from "@/lib/effectGrammar";
 import EffectInterview from "./EffectInterview";
 import { submitEffect } from "./actions";

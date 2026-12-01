@@ -5,7 +5,7 @@ import { db } from "@/lib/db/connection";
 import { getCondition, getEffectDef, getStandingUses, removeEffectDef, saveEffectDef, setStandingEffects, withCopies } from "@/lib/db/effects";
 import { effectCopies } from "@/lib/db/migrations";
 import { gearOf } from "@/lib/actionCard";
-import { modifiersOf, type Modifier } from "@/lib/conditions";
+import { modifiersOf, type Modifier } from "@tew/engine/effects";
 
 const poison = () => saveEffectDef(null, { name: "Poisoned", description: "", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }] as Modifier[], rounds: 3 });
 const valueOf = (m?: Modifier) => (m as { value?: string } | undefined)?.value;

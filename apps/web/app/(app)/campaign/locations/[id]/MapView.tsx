@@ -10,7 +10,7 @@ import { DARK_BELOW, brightEnough } from "@/lib/light";
 import { landingRow, snapHeight } from "@/lib/gravity";
 import { snapWallEnd } from "@/lib/wallSnap";
 import type { MapSecret } from "@/lib/db/story";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import type { MapEffect, LightSource, MapControl, MapNote } from "@/lib/db/mapThings";
 import type { AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
 import type { MapStructure, MapTile } from "@/lib/db/maps";

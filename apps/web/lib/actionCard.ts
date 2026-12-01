@@ -1,7 +1,7 @@
 // Client-safe: turns a saved action into the card a player sees (no database here: the action editor builds it live).
 import { areaFires } from "@/lib/aoe";
 import type { Action } from "@/lib/db/catalog"; // type only
-import { withLifecycleDefaults, type Effect } from "@/lib/conditions";
+import { withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 import type { EffectKind } from "@/lib/effects";
 import type { GearAction } from "@/lib/roundPlan";
 import type { ActionStatuses, Status } from "@/lib/status";

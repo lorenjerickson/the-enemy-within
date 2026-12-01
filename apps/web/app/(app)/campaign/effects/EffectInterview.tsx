@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Duration, Modifier } from "@/lib/conditions";
+import type { Duration, Modifier } from "@tew/engine/effects";
 import { checkRule, render, type Filled } from "@/lib/effectGrammar";
 
 import { ENDS_ON, answerLine, answersFromEffect, effectCard, lifecyclePosted, questions, type Answers, type Question } from "@/lib/effectWizard";

@@ -10,7 +10,7 @@ import type { Attribute } from "@/lib/attributes";
 import type { ModifierTarget } from "@/lib/modifiers";
 import type { RollMode, DamageType, Boost, RollGrant, DurationUnit } from "@/lib/actions";
 import type { AreaShape } from "@/lib/aoe";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import type { TargetWho, TargetCount } from "@/lib/sides";
 import { asSpeed } from "@/lib/speed";
 

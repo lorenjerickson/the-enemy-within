@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { listEffectDefs, saveEffectDef, getEffectDef } from "@/lib/db/effects";
 import { compileLifecycle } from "@/lib/effectGrammar";
-import { DEFAULT_LIFECYCLE } from "@/lib/conditions";
+import { DEFAULT_LIFECYCLE } from "@tew/engine/effects";
 import { answerLine, answersFromEffect, lifecycleFromAnswers, lifecyclePosted, questions } from "@/lib/effectWizard";
 
 const timing = (e: Record<string, unknown>) => Object.fromEntries([...Object.keys(DEFAULT_LIFECYCLE), "duration"].map((k) => [k, e[k] ?? (DEFAULT_LIFECYCLE as Record<string, unknown>)[k]]));

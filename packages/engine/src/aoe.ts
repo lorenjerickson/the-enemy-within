@@ -4,7 +4,7 @@
  */
 import type { Attribute } from "./attributes.ts";
 import type { EffectKind } from "./looks.ts";
-import type { Effect } from "./conditions.ts";
+import type { Effect } from "./effects.ts";
 import { FEET_PER_SQUARE, crosses } from "./movement.ts";
 import { rollDice } from "./dice.ts";
 import type { Point, Segment } from "./visibility.ts";

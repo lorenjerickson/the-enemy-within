@@ -7,7 +7,7 @@ import type { PlayerActionId } from "@/lib/playerActions";
 import type { Allegiance } from "@/lib/sides";
 import type { Segment } from "@/lib/visibility";
 import type { LastingArea } from "@/lib/aoe";
-import type { EffectInstance, Effect, Modifier } from "@/lib/conditions";
+import type { EffectInstance, Effect, Modifier } from "@tew/engine/effects";
 
 export type Pos = { col: number; row: number };
 export type Fake = Combatant & { attacks: { against: string[]; more: string[] }[] };

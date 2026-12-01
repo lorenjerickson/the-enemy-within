@@ -4,7 +4,7 @@ import type { Boost } from "@/lib/actions";
 import { NO_SAVE_DC } from "@/lib/aoe";
 import type { ActionFields } from "@/lib/actionCard";
 import { targetLabel, type ModifierTarget } from "@/lib/modifiers";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 
 export type ActionType = "action" | "bonus" | "reaction" | "free";
 export type Who = "self" | "one" | "several" | "area";

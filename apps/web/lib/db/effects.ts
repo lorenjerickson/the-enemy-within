@@ -1,7 +1,7 @@
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
-import { withLifecycleDefaults, DEFAULT_LIFECYCLE, reapplied } from "@/lib/conditions";
-import type { Effect, Modifier, Lifecycle, Duration, EffectInstance } from "@/lib/conditions";
-import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@/lib/builtinConditions";
+import { withLifecycleDefaults, DEFAULT_LIFECYCLE, reapplied } from "@tew/engine/effects";
+import type { Effect, Modifier, Lifecycle, Duration, EffectInstance } from "@tew/engine/effects";
+import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@tew/engine/builtinEffects";
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
 import { ftPerSec } from "@/lib/speed";
 import type { Attribute } from "@/lib/attributes";

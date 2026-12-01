@@ -17,7 +17,7 @@ import { catchInArea } from "./areas";
 import { UNTIL_REMOVED, inArea } from "@/lib/aoe";
 import { rollDice } from "@/lib/dice";
 import { landEffects } from "./landing";
-import { withLifecycleDefaults } from "@/lib/conditions";
+import { withLifecycleDefaults } from "@tew/engine/effects";
 
 /** One outcome, now, by `tokenId` (the improviser). What each token is told. */
 export function playOutcome(levelId: number, o: ImproviseOutcome, tokenId: number, name: string, placed?: { x: number; y: number }, crit = false): Map<number, string[]> {

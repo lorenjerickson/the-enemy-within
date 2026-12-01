@@ -11,7 +11,7 @@ import { SPEED_CHANGE_UNITS } from "@/lib/speed";
  */
 import { DAMAGE_TYPES, type RollKind } from "@/lib/actions";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
-import { modifiersOf, type Duration, type Lifecycle, type Modifier } from "@/lib/conditions";
+import { modifiersOf, type Duration, type Lifecycle, type Modifier } from "@tew/engine/effects";
 import { MODIFIER_TARGET_GROUPS, SKILLS, type ModifierTarget } from "@/lib/modifiers";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { EFFECT_KINDS, EFFECT_LABELS, type EffectKind } from "@/lib/effects";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import { effectSentences } from "@/lib/effectGrammar";
 import { answersFromEffect, effectCard } from "@/lib/effectWizard";
 import { isTuned, tune, tunablesOf, type Tunable } from "@/lib/effectCopy";

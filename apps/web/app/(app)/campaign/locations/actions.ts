@@ -39,7 +39,7 @@ import { cleanAnswers, type ScriptAnswers } from "@/lib/scriptPrompt";
 import { TRAITS, rearm, type Hazard } from "@/lib/hazards";
 import { effectOfCondition, retune } from "@/lib/effectCopy";
 import { catalogCopy } from "@/lib/db/effects";
-import { withLifecycleDefaults, type Effect } from "@/lib/conditions";
+import { withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 
 const paddingFromForm = (formData: FormData) =>
   Object.fromEntries(EDGES.map((e) => [e, Math.max(0, Math.round(Number(formData.get(`pad_${e}`)) || 0))])) as Padding;

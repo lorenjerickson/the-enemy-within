@@ -3,7 +3,7 @@
  * blocks below. Seeded into the catalog once each (by key); the GM can rename them and change their descriptions,
  * rounds and saves, but their rules follow the code.
  */
-import type { Modifier } from "./conditions.ts";
+import type { Modifier } from "./effects.ts";
 import { DAMAGE_TYPES } from "./actions.ts";
 import { ATTRIBUTES } from "./attributes.ts";
 

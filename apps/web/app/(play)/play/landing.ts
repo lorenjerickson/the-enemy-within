@@ -5,7 +5,7 @@ import { saveRollFor, effectiveMaxHp } from "@/lib/creatureChanges";
 import { rollSpec } from "@/lib/rolls";
 import type { Attribute } from "@/lib/attributes";
 import { saveTokenHealth, tokenHealth } from "@/lib/health";
-import { lingers, modifiersOf, type Effect } from "@/lib/conditions";
+import { lingers, modifiersOf, type Effect } from "@tew/engine/effects";
 import { rollDice } from "@/lib/dice";
 import { addAffliction, addStrain } from "@/lib/db/effects";
 

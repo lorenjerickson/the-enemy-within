@@ -4,7 +4,7 @@
  */
 import type { Boost, RollGrant, RollKind, RollMode } from "./actions.ts";
 import { rollKindLabel } from "./actions.ts";
-import type { Effect } from "./conditions.ts";
+import type { Effect } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
 import { targetLabel, type ModifierTarget } from "./modifiers.ts";
 
@@ -24,8 +24,8 @@ export interface Status {
  * result below `min` as `min` (Reliable Talent: 10 on skill checks); attacks critical on `range`–20 (Improved
  * Critical: 19); critical hits against them are normal hits (adamantine armour).
  */
-export type { RollTweak } from "./conditions.ts"; // defined with the modifiers it is one of (so the two modules don't import each other)
-import type { RollTweak } from "./conditions.ts";
+export type { RollTweak } from "./effects.ts"; // defined with the modifiers it is one of (so the two modules don't import each other)
+import type { RollTweak } from "./effects.ts";
 
 /** The reroll and minimum on a d20 for any of these kinds of roll (the most generous of each), and where they come from. */
 export function d20Tweaks(statuses: Status[], kinds: RollKind[]): { reroll: number; min: number } {

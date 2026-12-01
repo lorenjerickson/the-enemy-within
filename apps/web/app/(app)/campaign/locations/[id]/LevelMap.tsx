@@ -18,7 +18,7 @@ import { scriptNames } from "@/lib/scriptNames";
 import MapView from "./MapView";
 import { listAgreedImprovisations, templateOf } from "@/lib/improvise";
 import { FOG_SIGHT_FT, inFog } from "@/lib/db/areas";
-import { blindRangeOf } from "@/lib/conditions";
+import { blindRangeOf } from "@tew/engine/effects";
 
 import { seenBy, type Hazard } from "@/lib/hazards";
 import { sensesOf } from "@/lib/creatureChanges";

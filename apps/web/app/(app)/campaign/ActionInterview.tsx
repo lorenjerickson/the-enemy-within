@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { gearOf, type ActionFields } from "@/lib/actionCard";
 import { gearSummary } from "@/lib/actionSummary";
 import { answersFromAction, fieldsFromAnswers, questions, type ActionType, type Answers, type Question } from "@/lib/actionWizard";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import { DAMAGE_TYPES, DURATION_UNITS } from "@/lib/actions";
 import { MODIFIER_TARGET_GROUPS, type ModifierTarget } from "@/lib/modifiers";
 

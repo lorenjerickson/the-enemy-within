@@ -10,7 +10,7 @@ import { isDiceFormula } from "@/lib/itemTypes";
 import { Choices, NumberBox } from "../../interviewParts";
 import { saveHazardAnswers } from "../actions";
 import TuneEffect from "../../TuneEffect";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 
 /**
  * A hazard as an interview (backlog X), part 1: the card on top in plain words, the answers so far (click one to go

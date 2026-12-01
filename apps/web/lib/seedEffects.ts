@@ -1,4 +1,4 @@
-import type { Duration, Lifecycle, Modifier } from "@/lib/conditions";
+import type { Duration, Lifecycle, Modifier } from "@tew/engine/effects";
 import { CONDITION_SENTENCE, MADE_EFFECT, compile, compileLifecycle, readRule } from "@/lib/effectGrammar";
 
 /**

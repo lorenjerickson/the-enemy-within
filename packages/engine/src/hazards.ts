@@ -8,7 +8,7 @@
 import { NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, areaPolygon, inArea, type AreaFires, type LastingArea } from "./aoe.ts";
 import type { Segment } from "./visibility.ts";
 import type { Attribute } from "./attributes.ts";
-import type { Effect } from "./conditions.ts";
+import type { Effect } from "./effects.ts";
 import type { Allegiance } from "./sides.ts";
 import { canSpring, type Trap, type TrapOften, type TrapWho } from "./traps.ts";
 

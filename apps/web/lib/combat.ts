@@ -9,7 +9,7 @@ import { type Status } from "@/lib/status";
 import { saveTokenHealth, takeDamage, tokenHealth } from "@/lib/health";
 import type { GearAction, PlanStep, Put, Refit } from "@/lib/roundPlan";
 
-import { modifiersOf, rollChanges, sensesFrom, type Effect } from "@/lib/conditions";
+import { modifiersOf, rollChanges, sensesFrom, type Effect } from "@tew/engine/effects";
 import { strainStatus } from "@/lib/creatureChanges";
 import { effectiveMaxHp, extrasOn, professionStatuses, resistancesOf, restrictionsOn, standingEffects, standingStatuses } from "@/lib/creatureChanges";
 import type { AuraModifier } from "@/lib/auras";

@@ -1,5 +1,5 @@
 import { describeStatus, type ActionStatuses } from "@/lib/status";
-import { describeCondition, lingers, modifiersOf, type Effect } from "@/lib/conditions";
+import { describeCondition, lingers, modifiersOf, type Effect } from "@tew/engine/effects";
 import { describeTargeting } from "@/lib/sides";
 import { NO_SAVE_DC } from "@/lib/aoe";
 import type { GearAction } from "@/lib/roundPlan";

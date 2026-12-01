@@ -9,7 +9,7 @@ import { fightersOn } from "@/lib/combat";
 import { auraAffliction, aurasOf, auraWants, syncAuras } from "@/lib/auras";
 import { NO_SAVE_DC, UNTIL_REMOVED, type LastingArea } from "@/lib/aoe";
 import { FEET_PER_SQUARE } from "@/lib/movement";
-import { describeCondition } from "@/lib/conditions";
+import { describeCondition } from "@tew/engine/effects";
 import { isGridlessLevel, listStructures } from "@/lib/db/maps";
 import { blockingSegments } from "@/lib/visibility";
 import { currentScope, services } from "@/lib/services";

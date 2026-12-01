@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {
   CONDITION_SENTENCE, EFFECT_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, effectSentences, effectText, idsUnder, lifecycleSentences, readRule, render, sentencesOf,
 } from "@/lib/effectGrammar";
-import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@/lib/builtinConditions";
-import type { Modifier, Trigger } from "@/lib/conditions";
+import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
+import type { Modifier, Trigger } from "@tew/engine/effects";
 
 // The catalog the sentences name conditions from.
 const CONDITIONS: Record<number, string> = { 5: "Burning", 6: "Shielded", 7: "Frightened" };

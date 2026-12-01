@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { getEffectDef, listEffectDefs, removeEffectDef, saveEffectDef } from "@/lib/db/effects";
-import type { Modifier } from "@/lib/conditions";
+import type { Modifier } from "@tew/engine/effects";
 import { CONDITION_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, type Filled } from "@/lib/effectGrammar";
 
 const readJson = (text: string, what: string): Filled[] => {

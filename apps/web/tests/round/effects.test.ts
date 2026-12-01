@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, attack, condition, fighter, gear, mover, resolve } from "./harness";
 import { saveToEnd, tickAfflictions, SaveNeeded } from "@/lib/resolveRound";
-import type { EffectInstance } from "@/lib/conditions";
+import type { EffectInstance } from "@tew/engine/effects";
 
 const poisoned = (extra = {}) => condition(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damageType: "poison" }], { rounds: 3, saveAttr: "fortitude", saveDc: 12, ...extra });
 const on = (c: ReturnType<typeof condition>, left = c.rounds, by: number | null = null): EffectInstance => ({ effect: c, roundsLeft: left, by });

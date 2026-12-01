@@ -20,7 +20,7 @@ import type { Attributes } from "@/lib/attributes";
 import { getPendingRound } from "@/lib/db/rounds";
 import { listEffectDefs, getCondition, addAffliction, removeAffliction } from "@/lib/db/effects";
 import { getTokenMover } from "@/lib/db/tokens";
-import { withLifecycleDefaults, describeCondition } from "@/lib/conditions";
+import { withLifecycleDefaults, describeCondition } from "@tew/engine/effects";
 const listTokensById = (id: number) => { const t = getTokenMover(id); return t ? { id: t.token_id, level_id: t.level_id } : undefined; };
 import { hidingPlaces, settleHide, reveal as revealToken } from "./hiding";
 import { planEnd, timeline } from "@/lib/roundPlan";

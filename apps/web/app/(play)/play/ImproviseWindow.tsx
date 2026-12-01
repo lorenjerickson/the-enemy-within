@@ -11,7 +11,7 @@ import { DAMAGE_TYPES } from "@/lib/actions";
 import { EFFECT_KINDS, EFFECT_LABELS } from "@/lib/effects";
 import type { AreaSettings, Template } from "@/lib/improvise";
 import TuneEffect from "@/app/(app)/campaign/TuneEffect";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 
 export type ImproviseChoices = {
   things: TriggerThings; // what map changes can work on

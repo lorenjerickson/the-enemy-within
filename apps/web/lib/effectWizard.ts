@@ -4,7 +4,7 @@
  * they are. Pure: the screen (EffectInterview.tsx) and the tests use it.
  */
 import type { Attribute } from "@/lib/attributes";
-import { DEFAULT_LIFECYCLE, type Duration, type Lifecycle } from "@/lib/conditions";
+import { DEFAULT_LIFECYCLE, type Duration, type Lifecycle } from "@tew/engine/effects";
 import { lifecycleSentences, type Filled } from "@/lib/effectGrammar";
 
 export type EndsOn = "damage" | "attack" | "trigger" | "concentration";

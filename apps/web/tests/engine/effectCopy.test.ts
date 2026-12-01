@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { copyOf, isTuned, tune, tunablesOf } from "@/lib/effectCopy";
-import type { Modifier } from "@/lib/conditions";
+import type { Modifier } from "@tew/engine/effects";
 
 const poisoned = {
   name: "Poisoned", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }, { kind: "boost", target: "attack", value: "-2" }] as Modifier[],
@@ -48,7 +48,7 @@ test("retune: the server keeps only the tunable parts of a copy a form sent", as
 
 test("an effect as a hazard keeps it (put on) tunes the same as the catalog's", async () => {
   const { effectOfCondition } = await import("@/lib/effectCopy");
-  const { withLifecycleDefaults } = await import("@/lib/conditions");
+  const { withLifecycleDefaults } = await import("@tew/engine/effects");
   const e = { id: 4, description: "", ...poisoned } as never;
   const back = effectOfCondition(withLifecycleDefaults(e));
   assert.deepEqual(tunablesOf(back).map((t) => [t.path, t.value]), tunablesOf(poisoned).map((t) => [t.path, t.value]));

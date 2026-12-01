@@ -6,7 +6,7 @@
 import { NO_SAVE_DC, UNTIL_REMOVED, type AreaFires } from "@/lib/aoe";
 import type { Attribute } from "@/lib/attributes";
 import type { EffectKind } from "@/lib/effects";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import { effectOfCondition } from "@/lib/effectCopy";
 import { TRAITS, type Hazard, type SetOffBy, type Trait } from "@/lib/hazards";
 import type { TrapOften, TrapWho } from "@/lib/traps";

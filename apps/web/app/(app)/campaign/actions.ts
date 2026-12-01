@@ -15,7 +15,7 @@ import { isModifierTarget } from "@/lib/modifiers";
 import { isDiceFormula, isModifierFormula } from "@/lib/itemTypes";
 import { withCopies } from "@/lib/db/effects";
 import { retune } from "@/lib/effectCopy";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 
 export type ArtworkKind = "item" | "creature" | "texture" | "map" | "tile" | "overhead token" | "side token";
 

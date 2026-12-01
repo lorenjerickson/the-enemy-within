@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 import { effectText } from "@/lib/effectGrammar";
 import TuneEffect from "./TuneEffect";
 

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { catalogCopy, getStandingUses, listEffectDefs, setStandingEffects } from "@/lib/db/effects";
 import { retune } from "@/lib/effectCopy";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 
 /**
  * Saves the effects an item gives while equipped, or a creature always has: each its own copy (backlog W), the one it

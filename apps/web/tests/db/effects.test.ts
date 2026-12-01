@@ -4,8 +4,8 @@ import { creatureKind, item } from "./seed";
 import { db } from "@/lib/db/connection";
 import { getEffectDef, getStandingEffects, listAfflictions, listAuraPasses, listEffectDefs, removeEffectDef, saveEffectDef, settleEffects, setStandingEffects } from "@/lib/db/effects";
 import { listActions, saveAction } from "@/lib/db/catalog";
-import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@/lib/builtinConditions";
-import type { Modifier } from "@/lib/conditions";
+import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
+import type { Modifier } from "@tew/engine/effects";
 
 const json = (v: unknown) => JSON.stringify(v);
 const insertEffect = (name: string, modifiers: Modifier[], builtin = "") => Number(db.prepare("INSERT INTO effects (name, description, modifiers, builtin) VALUES (?, '', ?, ?)").run(name, json(modifiers), builtin).lastInsertRowid);

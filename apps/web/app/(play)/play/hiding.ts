@@ -6,12 +6,12 @@ import { brightEnough } from "@/lib/light";
 import { FEET_PER_SQUARE, reachableSquares } from "@/lib/movement";
 import { SIGHT } from "@/lib/sight";
 import { blockingSegments, insidePolygon, visibilityPolygon } from "@/lib/visibility";
-import { seesThem } from "@/lib/conditions";
+import { seesThem } from "@tew/engine/effects";
 import { blockersFor, sensesOf } from "@/lib/creatureChanges";
 import { allegianceOf, relation } from "@/lib/sides";
 import { seenFrom } from "@/lib/sight";
 import { FOG_SIGHT_FT, fogOn } from "@/lib/db/areas";
-import { blindRangeOf } from "@/lib/conditions";
+import { blindRangeOf } from "@tew/engine/effects";
 import { currentScope, services } from "@/lib/services";
 
 /** Fog (a fog effect, a smoke hazard) at a spot hides it from anyone further than 15 ft away. */

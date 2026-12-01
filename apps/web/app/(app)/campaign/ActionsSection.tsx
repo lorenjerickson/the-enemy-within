@@ -1,6 +1,6 @@
 import { listEffectDefs } from "@/lib/db/effects";
 import { type Action, type ActionOwner } from "@/lib/db/catalog";
-import { describeCondition, withLifecycleDefaults, type Effect } from "@/lib/conditions";
+import { describeCondition, withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 import { deleteAction, submitAction } from "./actions";
 import type { EffectOption } from "./EffectChips";
 import ActionInterview from "./ActionInterview";

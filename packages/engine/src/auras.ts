@@ -5,7 +5,7 @@
  * leave and come back (a "pass", kept per creature and condition). The same condition from two auras counts once.
  * Walls and closed doors between them block an aura (Q8).
  */
-import { modifiersOf, type EffectInstance, type Effect, type Modifier } from "./conditions.ts";
+import { modifiersOf, type EffectInstance, type Effect, type Modifier } from "./effects.ts";
 import { fits, relation, type Allegiance } from "./sides.ts";
 import { FEET_PER_SQUARE, crosses } from "./movement.ts";
 import type { Segment } from "./visibility.ts";

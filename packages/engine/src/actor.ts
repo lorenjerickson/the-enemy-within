@@ -4,7 +4,7 @@ import type { Allegiance } from "./sides.ts";
 import type { Status } from "./status.ts";
 import type { RollMode } from "./actions.ts";
 import type { GearAction, PlanStep } from "./roundPlan.ts";
-import type { Modifier, Senses, Trigger, Extra, Resist, Restrictions } from "./conditions.ts";
+import type { Modifier, Senses, Trigger, Extra, Resist, Restrictions } from "./effects.ts";
 import type { AuraModifier } from "./auras.ts";
 
 /**

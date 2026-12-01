@@ -8,7 +8,7 @@ import type { z } from "zod";
 import type * as D from "@tew/domain";
 import type { Action, Character, Creature, Item } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
-import type { EffectInstance as AppEffectInstance, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
+import type { EffectInstance as AppEffectInstance, Effect, EffectDef, Lifecycle, Modifier } from "@tew/engine/effects";
 import type { Location, MapLevel, MapStructure, MapTile, PartyStart } from "@/lib/db/maps";
 import type { LightSource, MapControl, MapEffect, MapNote } from "@/lib/db/mapThings";
 import type { MapSecret } from "@/lib/db/story";

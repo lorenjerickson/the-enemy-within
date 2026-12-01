@@ -3,7 +3,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import { timed } from "@/lib/timing";
-import type { Lifecycle } from "@/lib/conditions";
+import type { Lifecycle } from "@tew/engine/effects";
 
 // Where the database and uploaded media live: ./data locally, a mounted volume when deployed (DATA_DIR=/data).
 export const DATA_DIR = process.env.DATA_DIR ?? "data";
@@ -456,7 +456,7 @@ db.exec(`
 
 // ---------- Later tables (in the order they were added) ----------
 
-// a built-in effect's key (lib/builtinConditions.ts): its rules follow the code
+// a built-in effect's key (packages/engine/src/builtinEffects.ts): its rules follow the code
 export const LIFECYCLE_COLUMNS: [string, string][] = [ // column (snake_case) and its definition; the field is its camelCase (lifecycleKey)
   ["duration", "TEXT NOT NULL DEFAULT 'rounds'"], // rounds | equipped | always
   ["rounds", "INTEGER NOT NULL DEFAULT 1"],

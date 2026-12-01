@@ -5,7 +5,7 @@ import { characterPlayers, listTokenStatuses, tokenLabels } from "@/lib/db/token
 import { db } from "@/lib/db/connection";
 import { currentScope, services } from "@/lib/services";
 import { getStrain, listAfflictions } from "@/lib/db/effects";
-import { describeCondition, whileWithin } from "@/lib/conditions";
+import { describeCondition, whileWithin } from "@tew/engine/effects";
 import { effectText } from "@/lib/effectGrammar";
 import { effectiveMaxHp, standingEffects } from "@/lib/creatureChanges";
 import { tokenWho } from "@/lib/combat";

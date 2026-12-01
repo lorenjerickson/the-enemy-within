@@ -8,7 +8,7 @@ import { getLastingArea, listLastingAreas } from "@/lib/db/areas";
 import { listStructures } from "@/lib/db/maps";
 import { listTokens } from "@/lib/db/tokens";
 import { resistancesOf } from "@/lib/creatureChanges";
-import { afterResist, combineResist, type Effect } from "@/lib/conditions";
+import { afterResist, combineResist, type Effect } from "@tew/engine/effects";
 import { rollDice } from "@/lib/dice";
 import { takeDamage, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { severity } from "@/lib/roundStory";

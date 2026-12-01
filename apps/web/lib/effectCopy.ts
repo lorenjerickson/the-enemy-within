@@ -5,7 +5,7 @@
  * which ability a save uses, whether it has one, its damage types, what ends it, stacking, or its rules' wording.
  * Pure: the tune-it form and the tests use it.
  */
-import { modifiersOf, type Effect, type Modifier } from "@/lib/conditions";
+import { modifiersOf, type Effect, type Modifier } from "@tew/engine/effects";
 import { effectSentences } from "@/lib/effectGrammar";
 import { isDiceFormula } from "@/lib/itemTypes";
 

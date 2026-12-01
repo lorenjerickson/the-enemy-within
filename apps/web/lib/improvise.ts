@@ -12,7 +12,7 @@ import type { TriggerOutcome } from "@/lib/triggers";
 import type { Template } from "@/lib/templates";
 export { templateArea, shifted, type Template } from "@/lib/templates";
 import type { AreaAt, LastingArea } from "@/lib/aoe";
-import type { Effect } from "@/lib/conditions";
+import type { Effect } from "@tew/engine/effects";
 
 db.exec(`CREATE TABLE IF NOT EXISTS improvisations (
   id INTEGER PRIMARY KEY,
@@ -39,7 +39,7 @@ export type ImproviseOutcome =
   | { kind: "area"; template: Template; settings: AreaSettings }; // place an area: the player places the template, the GM can move it
 
 /** What a placed area does: as the GM's Areas settings (name, look, damage, save, effects, timings, lingering, flammable, who sees it), lasting `minutes` (0: until removed). */
-export type AreaSettings = Omit<LastingArea, "id" | "area" | "ends" | "conditions"> & { minutes: number; effectIds?: number[] }; // effectIds: catalogue effects put on whoever fails its save
+export type AreaSettings = Omit<LastingArea, "id" | "area" | "ends" | "effects"> & { minutes: number; effectIds?: number[] }; // effectIds: catalogue effects put on whoever fails its save
 
 
 
