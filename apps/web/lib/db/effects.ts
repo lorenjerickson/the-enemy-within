@@ -7,7 +7,7 @@ import { ftPerSec } from "@/lib/speed";
 import type { Attribute } from "@/lib/attributes";
 import { listCharacterRankIds } from "@/lib/db/catalog";
 
-// ---------- Conditions, effects and modifiers (Poisoned…) ----------
+// ---------- Effects and modifiers (Poisoned…) ----------
 
 /** The catalog effects an item gives whoever has it equipped, or a creature always has (its "standing" effects). */
 /** An effect a use holds (backlog W): the catalog effect it came from, and its own copy (tuned, maybe). */
@@ -181,7 +181,7 @@ export function restStrain(kind: "short" | "long"): void {
   })();
 }
 
-/** A level's aura passes, as "token:condition". */
+/** A level's aura passes, as "token:effect". */
 export function listAuraPasses(levelId: number): Set<string> {
   return new Set(db.prepare<[number], { token_id: number; effect_id: number }>("SELECT token_id, effect_id FROM aura_passes WHERE level_id = ?").all(levelId).map((r) => `${r.token_id}:${r.effect_id}`));
 }
@@ -194,7 +194,7 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
   })();
 }
 
-/** The conditions on a level's tokens, by token id. */
+/** The effects on a level's tokens, by token id. */
 export function listAfflictions(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
   for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; saved: number; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, saved, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
@@ -203,7 +203,7 @@ export function listAfflictions(levelId: number): Map<number, EffectInstance[]> 
   return out;
 }
 
-/** Replaces a level's conditions with these (after a round, or time passing). */
+/** Replaces a level's effects with these (after a round, or time passing). */
 export function saveAfflictions(levelId: number, all: Map<number, EffectInstance[]>): void {
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM effect_instances WHERE level_id = ?").run(levelId);
@@ -222,31 +222,31 @@ export function leaveAreaAfflictions(levelId: number, tokenId: number, area: num
   return gone.map((a) => a.effect.name);
 }
 
-/** Puts a condition on a token (again: by its re-application rule); returns whether anything changed. */
-export function addAffliction(levelId: number, tokenId: number, condition: Effect, by: number | null, area?: number): boolean {
+/** Puts an effect on a token (again: by its re-application rule); returns whether anything changed. */
+export function addAffliction(levelId: number, tokenId: number, effect: Effect, by: number | null, area?: number): boolean {
   const all = listAfflictions(levelId);
   if (area != null) { // while in this area: once (no rounds); it comes off as they leave
     const list = all.get(tokenId) ?? [];
-    if (list.some((a) => a.area === area && a.effect.id === condition.id)) return false;
-    all.set(tokenId, [...list, { effect: condition, roundsLeft: 1, by, area }]);
+    if (list.some((a) => a.area === area && a.effect.id === effect.id)) return false;
+    all.set(tokenId, [...list, { effect, roundsLeft: 1, by, area }]);
     saveAfflictions(levelId, all);
     return true;
   }
-  const r = reapplied(all.get(tokenId) ?? [], condition, condition.rounds, by);
+  const r = reapplied(all.get(tokenId) ?? [], effect, effect.rounds, by);
   if (!r.applied) return false;
   all.set(tokenId, r.list);
   saveAfflictions(levelId, all);
   return true;
 }
 
-/** Takes a condition off; returns its level. */
+/** Takes an effect off; returns its level. */
 export function removeAffliction(id: number): number | undefined {
   const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM effect_instances WHERE id = ?").get(id)?.level_id;
   db.prepare<[number]>("DELETE FROM effect_instances WHERE id = ?").run(id);
   return levelId;
 }
 
-/** Levels with conditions on anyone (for time passing out of an encounter). */
+/** Levels with effects on anyone (for time passing out of an encounter). */
 export function afflictedLevels(): number[] {
   return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM effect_instances").all().map((r) => r.level_id);
 }

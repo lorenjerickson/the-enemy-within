@@ -8,7 +8,7 @@ export interface PendingRound {
   seed: number;
   decisions: Record<string, number>;
   contest?: import("@/lib/resolveRound").Contest; // a contested move waiting on the GM's call
-  save?: import("@/lib/resolveRound").SaveRequest; // or a player's save against a condition, waiting on their roll
+  save?: import("@/lib/resolveRound").SaveRequest; // or a player's save against an effect, waiting on their roll
   rolloff?: Record<number, number | null>; // a roll-off under way: each side's d20 (null = their player hasn't rolled yet)
 }
 

@@ -40,7 +40,7 @@ export type StepRequest = { kind: "action"; action: PlayerActionId; target?: num
 export function addPlanStep(p: Planner, step: StepRequest): string | null {
   if (p.rolled) return "The dice are rolled: the plan is set";
   if (p.ready) return "Ready already; undo that to change the plan";
-  // A condition stopping that kind of step (Stunned: anything; Restrained: moving).
+  // An effect stopping that kind of step (Stunned: anything; Restrained: moving).
   const gearKind = step.kind === "action" && step.use !== undefined ? plannedGear(p).find((g) => g.id === Number(step.use))?.kind : undefined; // a gear reaction counts as the reaction (a bonus as the bonus action; a free one as nothing)
   const kind = step.kind === "move" ? "movement" : step.use !== undefined ? (gearKind ?? "action") : actionKind(step.action);
   const stopped = unavailable([], 0, kind, 0, restrictionsOn(p.tok.token_id, p.tok.level_id).forbid) ?? (step.kind === "move" && step.run ? unavailable([], 0, "action", 0, restrictionsOn(p.tok.token_id, p.tok.level_id).forbid) : null);
@@ -362,8 +362,8 @@ export function planView(tokenId: number) {
     puts: putOptions(tokenId, plannedEquipment(p), p.plan), // what Refit could put away / bring onto the belt
     attackRange: attackRange(tokenId, plannedEquipment(p)), // squares a plain Attack reaches (after any refit)
     sees: [...seenFrom(p.tok.level_id, planEnd(p.plan, { col: p.tok.col, row: p.tok.row }), tokenId)], // who they could aim at from where the plan has them
-    forbidden: restrictionsOn(tokenId, p.tok.level_id).forbid, // what conditions stop them doing (Stunned: everything)
-    shakeable: canShakeOff(tokenId, p.tok.level_id), // a condition on them they can spend their action fighting off
+    forbidden: restrictionsOn(tokenId, p.tok.level_id).forbid, // what effects stop them doing (Stunned: everything)
+    shakeable: canShakeOff(tokenId, p.tok.level_id), // an effect on them they can spend their action fighting off
     // Interact: doors and levers / switches / objects within reach of where the plan leaves them.
     ...(() => {
       const from = planEnd(p.plan, { col: p.tok.col, row: p.tok.row }), c = { x: from.col + 0.5, y: from.row + 0.5 };

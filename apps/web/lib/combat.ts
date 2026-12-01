@@ -27,14 +27,14 @@ export function fightersOn(levelId: number): Map<number, Fighter> {
   for (const t of listTokens(levelId)) {
     const c = tokenWho(t.id);
     const h = c && tokenHealth(t.id);
-    // Conditions on them (Poisoned…) count as statuses for their rolls while they last.
+    // Effects on them (Poisoned…) count as statuses for their rolls while they last.
     const fromEffects = (afflictions.get(t.id) ?? []).map((a) => effectStatus(a.effect));
     // Professions' modifiers are always on (attack, damage, defense, attributes).
     // So are what they have on: standing effects of their creature and their equipment, and how they take damage.
     if (!c || !h) continue;
-    const maxHp = effectiveMaxHp(t.id, h.maximum); // professions' and conditions' changes to it
+    const maxHp = effectiveMaxHp(t.id, h.maximum); // professions' and effects' changes to it
     const f: Fighter = { ...fighterOf(c, Math.min(h.current, maxHp) + h.temporary, [...(statuses.get(t.id) ?? []), ...fromEffects, ...standingStatuses(t.id), ...professionStatuses(t.character_id), ...[strainStatus(t.id)].filter((s): s is Status => !!s)]), maxHp, allegiance: allegianceOf(t), resist: resistancesOf(t.id, levelId), extras: extrasOn(t.id, levelId), limits: restrictionsOn(t.id, levelId), auras: standingEffects(t.id).flatMap((e) => e.modifiers).filter((m): m is AuraModifier => m.kind === "aura"), triggers: standingEffects(t.id).flatMap((e) => e.modifiers.flatMap((mod) => (mod.kind === "trigger" ? [{ mod, name: e.name }] : []))), senses: sensesFrom(standingEffects(t.id).flatMap((e) => e.modifiers)), senseMods: standingEffects(t.id).flatMap((e) => e.modifiers).filter((m) => m.kind === "sense" || m.kind === "cap") };
-    // Saves they fail outright (Stunned: Might and Agility), checked when rolled (a condition put on mid-round counts too).
+    // Saves they fail outright (Stunned: Might and Agility), checked when rolled (an effect put on mid-round counts too).
     const roll = f.save;
     f.save = (attr) => (f.limits?.autofail.includes(attr) ? { total: -99, text: "fails automatically" } : roll(attr));
     out.set(t.id, f);
@@ -42,7 +42,7 @@ export function fightersOn(levelId: number): Map<number, Fighter> {
   return out;
 }
 
-/** What a condition's effects do to rolls while it lasts, as a status. */
+/** What an effect's rules do to rolls while it lasts, as a status. */
 export const effectStatus = (c: Effect): Status => ({ source: c.name, ...rollChanges(modifiersOf(c)) });
 
 /** Saves a token's health after a round: the drop from current + temporary comes off temporary first. */

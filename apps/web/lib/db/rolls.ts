@@ -92,7 +92,7 @@ export function openRollOffRequest(tokenId: number): RollRequest | undefined {
     .map(parseRequest).find((r) => r.action.kind === "rolloff" && r.action.tokenId === tokenId);
 }
 
-/** The open condition save asked of whoever plays this token, if they haven't rolled it. */
+/** The open effect save asked of whoever plays this token, if they haven't rolled it. */
 export function openEffectSaveRequest(tokenId: number): RollRequest | undefined {
   return db.prepare<[], RollRequestRow>("SELECT id, player_id, character_id, spec, action, result FROM roll_requests WHERE done = 0 AND result IS NULL ORDER BY id DESC").all()
     .map(parseRequest).find((r) => r.action.kind === "effectSave" && r.action.tokenId === tokenId);

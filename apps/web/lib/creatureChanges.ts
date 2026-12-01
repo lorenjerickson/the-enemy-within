@@ -1,7 +1,7 @@
 import { asSpeed, feetPerSecond, speedChangeFtPerRound } from "@/lib/speed";
 /**
  * Everything that changes a creature's numbers right now, in one place, so every roll and every speed sees the same
- * thing: statuses left by actions, conditions on it (their effects' modifiers), and a character's profession
+ * thing: statuses left by actions, effects on it (their modifiers), and a character's profession
  * modifiers (always on).
  */
 import { getStrain, getStandingUses, type EffectUse } from "@/lib/db/effects";
@@ -54,7 +54,7 @@ export function standingEffects(tokenId: number, equipment?: Equipment): (Effect
 export const standingStatuses = (tokenId: number, equipment?: Equipment): Status[] =>
   standingEffects(tokenId, equipment).map((e) => ({ source: `${e.name} (${e.from})`, ...rollChanges(e.modifiers) })).filter((s) => s.boosts.length || s.grants.length || s.sets.length || s.factors.length || s.tweaks.length || s.caps.length);
 
-/** How a token takes each kind of damage now: its standing effects and the conditions on it. */
+/** How a token takes each kind of damage now: its standing effects and the effects on it. */
 export function resistancesOf(tokenId: number, levelId: number, equipment?: Equipment): Record<string, Resist[]> {
   const out = resistsOf(standingEffects(tokenId, equipment).flatMap((e) => e.modifiers));
   for (const a of listAfflictions(levelId).get(tokenId) ?? []) resistsOf(modifiersOf(a.effect), out);
@@ -62,7 +62,7 @@ export function resistancesOf(tokenId: number, levelId: number, equipment?: Equi
 }
 export const resistanceTo = (r: Record<string, Resist[]>, type: string) => combineResist(r[type]);
 
-/** What a token can see, and whether it can be seen, now: its standing effects and the conditions on it. */
+/** What a token can see, and whether it can be seen, now: its standing effects and the effects on it. */
 export function sensesOf(tokenId: number, levelId?: number): Senses {
   const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
   const s = sensesFrom([...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(level !== undefined ? (listAfflictions(level).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])]);
@@ -72,7 +72,7 @@ export function sensesOf(tokenId: number, levelId?: number): Senses {
   return s;
 }
 
-/** What a token can't do now (conditions on it, its standing effects), and why. */
+/** What a token can't do now (effects on it, its standing effects), and why. */
 export function restrictionsOn(tokenId: number, levelId?: number): Restrictions {
   const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
   const out = noRestrictions();
@@ -82,7 +82,7 @@ export function restrictionsOn(tokenId: number, levelId?: number): Restrictions 
 }
 
 /**
- * A token's maximum health now: the rolled maximum, plus professions' health modifiers (always on) and conditions'
+ * A token's maximum health now: the rolled maximum, plus professions' health modifiers (always on) and effects'
  * or standing effects' changes to it (Aid +5; a necrotic drain); never below 1.
  */
 export function effectiveMaxHp(tokenId: number, stored: number): number {
@@ -93,12 +93,12 @@ export function effectiveMaxHp(tokenId: number, stored: number): number {
   return Math.max(1, stored + fromProfessions + mods.reduce((sum, m) => sum + (m.kind === "maxhp" ? m.value : 0), 0));
 }
 
-/** Whether a token has a condition it can spend its action shaking off (Shake off). */
+/** Whether a token has an effect it can spend its action shaking off (Shake off). */
 export function canShakeOff(tokenId: number, levelId: number): boolean {
   return (listAfflictions(levelId).get(tokenId) ?? []).some((a) => a.effect.saveAction && a.effect.saveAttr);
 }
 
-/** Extra damage on hits a token carries now: from its standing effects (taking: from anyone) and conditions (taking: from whoever put it on them). */
+/** Extra damage on hits a token carries now: from its standing effects (taking: from anyone) and the effects on it (taking: from whoever put each on it). */
 export function extrasOn(tokenId: number, levelId: number): { dealing: Extra[]; taking: Extra[] } {
   const out = { dealing: [] as Extra[], taking: [] as Extra[] };
   const add = (x: { dealing: Extra[]; taking: Extra[] }) => { out.dealing.push(...x.dealing); out.taking.push(...x.taking); };
@@ -107,7 +107,7 @@ export function extrasOn(tokenId: number, levelId: number): { dealing: Extra[]; 
   return out;
 }
 
-/** Every status-like change on a token now: statuses, conditions, standing effects, professions. */
+/** Every status-like change on a token now: statuses, effects, standing effects, professions. */
 /** A token's base attribute scores (its character's or creature's). */
 function baseAttributes(tokenId: number): Partial<Attributes> {
   const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null }>("SELECT character_id, creature_kind_id FROM map_tokens WHERE id = ?").get(tokenId);
@@ -148,7 +148,7 @@ const steady = (value: string) => {
 /** The boosts on one thing, added up as steady numbers. */
 export const steadyBoost = (changes: Status[], target: ModifierTarget) => changes.flatMap((s) => s.boosts.filter((b) => b.target === target)).reduce((sum, b) => sum + steady(b.value), 0);
 
-/** Speed multipliers on a token now (conditions, standing effects): Prone ×½, a haste ×2. */
+/** Speed multipliers on a token now (effects, standing effects): Prone ×½, a haste ×2. */
 export function speedFactor(tokenId: number): number {
   const t = db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId);
   const mods = [...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(t ? (listAfflictions(t.level_id).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])];
@@ -184,14 +184,14 @@ export function speedOf(tokenId: number, movement: string | Record<string, unkno
   return Math.max(0, Math.round(settled(base + steadyBoost(changes, target), changes, target).value * speedFactor(tokenId) * ice * 100) / 100);
 }
 
-/** A token's speed now (boosts, conditions), in feet per second. */
+/** A token's speed now (boosts, effects), in feet per second. */
 export const speedFps = (tokenId: number, movement: string | Record<string, unknown>, type: MovementType = "walking") => speedOf(tokenId, movement, type) / 6;
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /**
  * A skill check for a token: d20 + the best attribute's modifier for the skill (attributes as boosted now) + every
- * boost on the skill (professions, statuses, conditions), with advantage or disadvantage from anything granting it on
+ * boost on the skill (professions, statuses, effects), with advantage or disadvantage from anything granting it on
  * the skill or that attribute's checks.
  */
 export function skillCheckFor(tokenId: number, skill: string, attributes: Attributes): RollSpec {

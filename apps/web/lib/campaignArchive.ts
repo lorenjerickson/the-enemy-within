@@ -78,7 +78,7 @@ export async function importCampaignFile(zipPath: string): Promise<{ tables: num
   if (!jsonParts.length) throw new Error("Not a campaign export: campaign.json is missing");
   const json = JSON.parse(Buffer.concat(jsonParts).toString("utf8")) as CampaignJson;
   const counts = replaceTables(json);
-  settleEffects(); // an older export's conditions become effects
+  settleEffects(); // the built-in and seeded effects
   trapsToHazards(); // and its traps dormant hazards
   effectCopies(); // and its uses of effects copies of them
   return { ...counts, files };

@@ -8,7 +8,7 @@ const lasting = (minutes: number) => (minutes <= 0.1 ? "until the end of the rou
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const feet = (squares: number) => `within ${Math.max(1, squares) * 5} feet`;
 const seconds = (s: number) => (s === 1 ? "1 second" : `${s} seconds`);
-/** A condition that only lands once (an instant heal): read as what it does, not by name. */
+/** An effect that only lands once (an instant heal): read as what it does, not by name. */
 const once = (c: Effect) => !lingers(c) && modifiersOf(c).length > 0;
 const an = (w: string) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`);
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -16,7 +16,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 /** Catalog wording made plain: "+1d4 persuasion (skill)" → "+1d4 Persuasion". */
 const plainly = (s: string) => s.replace(/ \((attribute|skill)\)/g, "").replace(/ on their /g, " on ").replace(/([+-][\dd]+) ([a-z]+)/g, (_, n, w) => `${n} ${w === "defense" || w === "damage" ? w : cap(w)}`);
 
-/** What a named condition does, and its save as it lands (if any), in plain words, for `on` (you / the target / them …). */
+/** What a named effect does, and its save as it lands (if any), in plain words, for `on` (you / the target / them …). */
 export function effectParts(c: Effect, on = "them"): { how: string; save: string } {
   const [effects = "", ...more] = describeEffect(c).split(" · ");
   const you = on === "you";
@@ -34,13 +34,13 @@ export function effectParts(c: Effect, on = "them"): { how: string; save: string
   return { how: [how + (time ? ` for ${time}` : ""), ...other].filter(Boolean).join("; "), save };
 }
 
-/** What a named condition does, in plain words: "-2 Intellect and disadvantage on attack rolls for 10 rounds". */
+/** What a named effect does, in plain words: "-2 Intellect and disadvantage on attack rolls for 10 rounds". */
 export function effectInWords(c: Effect): string {
   const { how, save } = effectParts(c);
   return [how, save].filter(Boolean).join(", ");
 }
 
-/** What a status does to `on` ("you", "the target", "them", "one creature"), as verb phrases: heals, harms, conditions put on, boosts. */
+/** What a status does to `on` ("you", "the target", "them", "one creature"), as verb phrases: heals, harms, effects put on, boosts. */
 function does(s: ActionStatuses["self"], on: string, minutes: number): string[] {
   if (!s) return [];
   const out: string[] = [];
@@ -48,18 +48,18 @@ function does(s: ActionStatuses["self"], on: string, minutes: number): string[] 
   if (heal.length) out.push(`heals ${on} for ${heal.join(" + ")}`);
   const rest = { boosts: s.boosts.filter((x) => x.target !== "health"), grants: s.grants };
   if (rest.boosts.length || rest.grants.length) out.push(`gives ${on} ${plainly(describeStatus(rest))} ${lasting(minutes)}`);
-  const conds = s.effects ?? [];
-  // A condition that only lands once (a healing draught) reads as what it does; one that stays, by its name.
-  for (const c of conds.filter(once)) {
+  const effects = s.effects ?? [];
+  // An effect that only lands once (a healing draught) reads as what it does; one that stays, by its name.
+  for (const c of effects.filter(once)) {
     for (const m of modifiersOf(c)) {
       if (m.kind === "instant") out.push(m.heal ? `heals ${on} for ${m.value}` : `deals ${m.value}${m.damageType ? ` ${m.damageType}` : ""} damage to ${on}`);
       else out.push(`${describeEffect(c)} (${on})`);
     }
   }
-  // A condition that stays reads by name, then its save, then what it does: "applies Webbed to the target unless it
+  // An effect that stays reads by name, then its save, then what it does: "applies Webbed to the target unless it
   // makes a Might save (DC 15): can't move…".
   const pronoun = on === "you" ? "you" : on === "them" ? "them" : on;
-  for (const c of conds.filter((c) => !once(c))) {
+  for (const c of effects.filter((c) => !once(c))) {
     const { how, save } = effectParts(c, on === "you" ? "you" : on === "them" ? "them" : "it");
     out.push(`applies ${c.name} to ${pronoun}${save ? ` ${save}` : ""}${how ? `: ${how}` : ""}`);
   }

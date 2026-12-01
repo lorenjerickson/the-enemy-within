@@ -2,9 +2,9 @@ import { SPEED_CHANGE_UNITS } from "@/lib/speed";
 /**
  * The effect sentence grammar (draft): an effect's rules written as a player's handbook would, in the second person
  * ("you" = whoever has the effect, always), built blank by blank, each choice deciding the blanks that follow. The
- * creature that applied the condition is "the source" ("When the source hits you, add 1d6 necrotic damage."; "You
+ * creature that applied the effect is "the source" ("When the source hits you, add 1d6 necrotic damage."; "You
  * can't attack the source."). A rule with no
- * "When …" / "At the start of …" opening holds while the condition lasts ("You can't take reactions."); one with an
+ * "When …" / "At the start of …" opening holds while the effect lasts ("You can't take reactions."); one with an
  * opening happens then. How long anything lasts is the effect's lifecycle, never a rule's. One tree drives the editor,
  * validation, the text and the modifiers the engine reads; what the engine can't do yet is noted, not dropped.
  * Audit against the current effect form: docs/effect-grammar-audit.md.
@@ -116,7 +116,7 @@ const youGain: Option = { value: "you_gain", text: "you gain the", next: anEffec
 const itGains: Option = { value: "it_gains", text: "it gains the", next: anEffect };
 const strainYour: Option = { value: "strain", text: "strain your", next: [attrs("strain_attr"), word("by"), num("points", "points", 1, 20)] };
 const relieve: Option = { value: "relieve", text: "relieve", next: [num("points", "points", 1, 20), word("strain from your"), attrs("strain_attr")] };
-/** "your [defense] increases by [1] for [3] rounds (up to [5] times)": a stacking condition made for it. */
+/** "your [defense] increases by [1] for [3] rounds (up to [5] times)": a stacking effect made for it. */
 const yourStatFor: Option = { value: "your_stat", text: "your", next: [
   { kind: "choice", id: "stat", label: "what", options: STATS.filter((o) => o.value !== "health") },
   word("increases by"), amountSlot, word("for"), num("rounds", "rounds", 1, 600), word("rounds"),
@@ -126,7 +126,7 @@ const outcome = (options: Option[]): Slot => ({ kind: "choice", id: "outcome", l
 
 export const EFFECT_SENTENCE: Slot[] = [{
   kind: "choice", id: "when", label: "select", options: [
-    // Ongoing (while the condition lasts)
+    // Ongoing (while the effect lasts)
     { value: "you", text: "You can't", next: [YOU_CANT] },
     { value: "are", text: "You are", next: [YOU_ARE] },
     { value: "can", text: "You can see invisible creatures" },
@@ -145,7 +145,7 @@ export const EFFECT_SENTENCE: Slot[] = [{
     { value: "attacks_you", text: "When a creature attacks you", next: [WITH, REACT, outcome([itTakes, itGains, youGain])] }, // before the roll
     { value: "would_hit", text: "When a creature's attack would hit you", next: [WITH, REACT, outcome([{ value: "it_rerolls", text: "it rerolls the attack and uses the lower result" }, youGain, itGains])] }, // after the roll, before it counts (Shield, Silvery Barbs)
     { value: "hit", text: "When a creature hits you", next: [WITH, REACT, outcome([itTakes, addDamage("you_take_extra", false), itGains, youGain])] },
-    { value: "hit_by_source", text: "When the source hits you", next: [outcome([addDamage("add", false)])] }, // the source: whoever applied the condition
+    { value: "hit_by_source", text: "When the source hits you", next: [outcome([addDamage("add", false)])] }, // the source: whoever applied the effect
     { value: "damaged", text: "When you take damage", next: [{ kind: "optional", id: "from", lead: "from", slots: [word("the source")] }, REACT, outcome([yourStatFor, yourHealth, youGain])] },
     { value: "moves", text: "When you move", next: [outcome([youTake, youGain])] },
   ],
@@ -153,10 +153,10 @@ export const EFFECT_SENTENCE: Slot[] = [{
 
 /** A sentence's filled blanks, by slot id (an amount from a modifier: `amount` = "your:fortitude" / "its:might"). */
 export type Filled = Record<string, string | number>;
-/** A condition a shortcut sentence makes for itself (a stacking bonus): its name, its one effect's modifiers and its lifecycle. */
+/** An effect a shortcut sentence makes for itself (a stacking bonus): its name, its modifiers and its lifecycle. */
 export type MadeEffect = { name: string; modifiers: Modifier[]; rounds: number; reapply: "stack"; stack_limit: number };
 export type Compiled = { modifiers: Modifier[]; notes: string[]; creates?: MadeEffect };
-/** Stands for the condition a shortcut sentence makes, until it's saved and has an id. */
+/** Stands for the effect a shortcut sentence makes, until it's saved and has an id. */
 export const MADE_EFFECT = -2;
 
 const signed = (v: string) => (/^[+-]/.test(v) ? v : `+${v}`);
@@ -166,7 +166,7 @@ const rollKinds = (r: string): RollKind[] =>
 
 /**
  * Turns a complete sentence into the modifiers the engine reads (most rules are one; "any d20 roll" and the like are
- * several), with notes on anything it can't do yet. `effectId` looks a catalog condition up by name.
+ * several), with notes on anything it can't do yet. `effectId` looks a catalog effect up by name.
  */
 export function compile(rule: Filled, effectId: (name: string) => number = () => -1): Compiled {
   const f: Filled = rule.type === "untyped" ? { ...rule, type: "" } : rule; // untyped damage
@@ -178,7 +178,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
   const triggered = ["start", "hitting", "hit", "damaged", "moves", "attacks_you", "would_hit"].includes(String(f.when)) && f.outcome !== "your_stat";
   if (typeof f.amount === "string" && f.amount.includes(":") && !triggered) notes.push(`an amount from ${f.amount.split(":")[0]} ${f.amount.split(":")[1]} modifier isn't in the engine yet here (only in rules that happen when something happens)`);
   const amount = String(f.dice ?? f.amount);
-  const cond = f.effect !== undefined ? effectId(String(f.effect)) : 0;
+  const named = f.effect !== undefined ? effectId(String(f.effect)) : 0;
   const trigger = (on: "hit" | "hitting" | "start" | "moves" | "damaged" | "attacked" | "would_hit", extra: Partial<Extract<Modifier, { kind: "trigger" }>> = {}): Modifier => ({
     kind: "trigger", on, reach: f.reach === "melee" ? "melee" : "any", damage: "", damageType: "", saveAttr: save ? (f.save_attr as Attribute) : "", saveDc: save ? Number(f.save_dc) : 12, saveHalves: half, ...pct, effect: 0, effectOn: "other", ...(f.reaction !== undefined ? { reaction: true } : {}), ...extra,
   });
@@ -192,8 +192,8 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
   const triggerOutcome = (on: "hit" | "hitting" | "start" | "moves" | "damaged" | "attacked" | "would_hit"): Compiled => {
     const from = f.from !== undefined ? { from: "source" as const } : {};
     if (f.outcome === "it_takes") return one(trigger(on, { ...amountOf(), damageType: f.type as never, ...from }));
-    if (f.outcome === "it_gains") return one(trigger(on, { effect: cond, effectOn: "other", ...from }));
-    if (f.outcome === "you_gain") return one(trigger(on, { effect: cond, effectOn: "self", ...from }));
+    if (f.outcome === "it_gains") return one(trigger(on, { effect: named, effectOn: "other", ...from }));
+    if (f.outcome === "you_gain") return one(trigger(on, { effect: named, effectOn: "self", ...from }));
     if (f.outcome === "you_take" || f.outcome === "you_take_extra") return one(trigger(on, { ...amountOf(), damageType: f.type as never, damageTo: on === "start" || on === "moves" ? undefined : "self", ...from })); // backwash; more damage on hits against you
     if (f.outcome === "your_health") return one(trigger(on, { ...amountOf(), heal: true, damageTo: "self", ...from }));
     return none("that outcome isn't in the engine yet");
@@ -212,7 +212,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
     case "nocrit":
       return one({ kind: "nocrit" });
     case "aura":
-      return one({ kind: "aura", effect: cond, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, ...(f.look ? { look: f.look as EffectKind } : {}) });
+      return one({ kind: "aura", effect: named, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, ...(f.look ? { look: f.look as EffectKind } : {}) });
     case "your": {
       if (f.stat === "crit") return one({ kind: "crit", range: Number(f.range) });
       if (f.stat === "speed") return one({ kind: "speed", factor: Number(String(f.how).slice(1)) });
@@ -265,7 +265,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
     case "hit_by_source":
       return one({ kind: "extra", value: amount, damageType: f.type as never, when: "taking" });
     case "damaged":
-      // "Your [defense] increases by [1] for [3] rounds": a stacking condition made for it (its id once saved: MADE_EFFECT).
+      // "Your [defense] increases by [1] for [3] rounds": a stacking effect made for it (its id once saved: MADE_EFFECT).
       if (f.outcome === "your_stat") return { modifiers: [trigger("damaged", { effect: MADE_EFFECT, effectOn: "self", ...(f.from !== undefined ? { from: "source" as const } : {}) })], notes, creates: { name: `${signed(amount)} ${f.stat}`, modifiers: [{ kind: "boost", target: f.stat as ModifierTarget, value: signed(amount) }], rounds: Number(f.rounds), reapply: "stack", stack_limit: Number(f.stack_limit ?? 0) } };
       return triggerOutcome("damaged");
     case "moves":
@@ -276,7 +276,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
 
 // ---------- Sentences from modifiers (to show and edit what an effect already has) ----------
 
-/** A blank's text in a sentence: a choice's words, a number, dice, "your Fortitude modifier", a condition's name. */
+/** A blank's text in a sentence: a choice's words, a number, dice, "your Fortitude modifier", an effect's name. */
 function blankText(slot: Slot, v: string | number): string {
   if (slot.kind === "amount" && typeof v === "string" && v.includes(":")) return `${v.split(":")[0]} ${cap(v.split(":")[1])} modifier`;
   return String(v);
@@ -311,7 +311,7 @@ export function render(f: Filled, root: Slot[] = EFFECT_SENTENCE): string {
 /**
  * The sentences that say what a set of modifiers does (most modifiers are one; a group the builder says at once,
  * such as a roll mode on every saving throw or a resistance to every damage type, is one too). The inverse of
- * `compile`: compiling these gives back modifiers that do the same. `effectName` names a catalog condition by id.
+ * `compile`: compiling these gives back modifiers that do the same. `effectName` names a catalog effect by id.
  */
 export function sentencesOf(modifiers: Modifier[], effectName: (id: number) => string = (id) => `#${id}`): Filled[] {
   let left = [...modifiers];
@@ -349,7 +349,7 @@ function saveFilled(m: { saveAttr?: string; saveDc?: number; savePct?: number; s
 /** A speed change's unit, said (ft per round when unsaid); nothing for anything else. */
 const speedUnit = (target: string, unit?: string): Filled => (target.startsWith("movement:") ? { unit: unit ?? "ft/round" } : {});
 
-/** The sentence(s) for one modifier (a trigger with damage and a condition is two). */
+/** The sentence(s) for one modifier (a trigger with damage and an effect is two). */
 function sentenceOf(m: Modifier, effectName: (id: number) => string): Filled[] {
   const sign = (v: string) => (v.startsWith("-") ? "-" : "+"), bare = (v: string) => v.replace(/^[+-]/, "");
   switch (m.kind) {
@@ -387,7 +387,7 @@ function sentenceOf(m: Modifier, effectName: (id: number) => string): Filled[] {
       const from: Filled = { ...(m.from === "source" ? { from: 1 } : {}), ...(m.reaction ? { reaction: 1 } : {}) }; // from the source; using your reaction
       const amount = m.amountMod ? `${m.amountMod.whose === "other" ? "its" : "your"}:${m.amountMod.attr}` : m.damage;
       if (m.heal) return [{ when, ...from, outcome: "your_health", amount }];
-      // A stacking condition a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
+      // A stacking effect a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
       const g = m.given, given = g ? modifiersOf(g) : [], b = given.length === 1 ? given[0] : undefined;
       if (m.on === "damaged" && m.effectOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
         return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
@@ -465,7 +465,7 @@ export type Next = { text: string; hint?: boolean };
  * Reads one rule's text against the grammar (punctuation ignored, case too). Returns the blanks it filled, whether it's a
  * whole rule, a problem if the text goes wrong, and, where it stops, what could come next and the partly typed word.
  */
-export function readRule(text: string, conditions: string[] = [], root: Slot[] = EFFECT_SENTENCE): { filled: Filled; complete: boolean; error?: string; next: Next[]; partial: string } {
+export function readRule(text: string, effectNames: string[] = [], root: Slot[] = EFFECT_SENTENCE): { filled: Filled; complete: boolean; error?: string; next: Next[]; partial: string } {
   let rest = text.replace(/[.,()]/g, " ").replace(/\s+/g, " ").trimStart();
   const filled: Filled = {};
   const lower = (s: string) => s.toLowerCase();
@@ -483,7 +483,7 @@ export function readRule(text: string, conditions: string[] = [], root: Slot[] =
     if (s.kind === "word") return [{ text: s.text }];
     if (s.kind === "optional") return [{ text: s.slots[0]?.kind === "word" ? `${s.lead} ${s.slots[0].text}` : s.lead }, ...(after.length ? offers(after[0], after.slice(1)) : [{ text: "." }])]; // "up to", "or by using your action"
     if (s.kind === "choice") return s.options.filter((o) => o.text).map((o) => ({ text: o.text }));
-    if (s.kind === "effect") return conditions.map((c) => ({ text: `${c} effect` }));
+    if (s.kind === "effect") return effectNames.map((c) => ({ text: `${c} effect` }));
     if (s.kind === "amount") return [{ text: "1d6", hint: true }, { text: "your" }, { text: "its" }];
     if (s.kind === "dice") return [{ text: "2d6", hint: true }];
     return [{ text: s.label, hint: true }];
@@ -507,7 +507,7 @@ export function readRule(text: string, conditions: string[] = [], root: Slot[] =
         return e;
       }
       if (s.kind === "effect") {
-        const name = [...conditions].sort((a, b) => b.length - a.length).find((c) => lower(rest).startsWith(lower(`${c} effect`)));
+        const name = [...effectNames].sort((a, b) => b.length - a.length).find((c) => lower(rest).startsWith(lower(`${c} effect`)));
         if (!name) return { next: offers(s, after), error: "not an effect in the catalog" };
         rest = rest.slice(name.length).trimStart();
         filled[s.id] = name;
@@ -539,9 +539,9 @@ export function readRule(text: string, conditions: string[] = [], root: Slot[] =
   return { filled, complete: false, error: stop.error, next: stop.next, partial: stop.error ? "" : "" };
 }
 
-// ---------- A condition's lifecycle as sentences (how long it lasts, its saves, what ends it, stacking) ----------
+// ---------- An effect's lifecycle as sentences (how long it lasts, its saves, what ends it, stacking) ----------
 
-/** A lifecycle sentence ("you" = whoever has the condition; "the source" = whoever applied it). */
+/** A lifecycle sentence ("you" = whoever has the effect; "the source" = whoever applied it). */
 export const LIFECYCLE_SENTENCE: Slot[] = [{
   kind: "choice", id: "rule", label: "select", options: [
     { value: "lasts", text: "It lasts", next: [{ kind: "choice", id: "for", label: "how long", options: [
@@ -565,7 +565,7 @@ export const LIFECYCLE_SENTENCE: Slot[] = [{
 }];
 
 
-/** A condition's lifecycle from its sentences; a problem if one's missing or said twice. */
+/** An effect's lifecycle from its sentences; a problem if one's missing or said twice. */
 export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecycle> & { duration: Duration }; problem?: string } {
   const count = (v: string) => rules.filter((r) => r.rule === v).length;
   if (count("lasts") !== 1) return { problem: count("lasts") ? `say how long it lasts once, not ${count("lasts")} times` : "say how long it lasts (It lasts … rounds)" };
@@ -583,7 +583,7 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
   } };
 }
 
-/** A condition's lifecycle as sentences (what the builder loads). */
+/** An effect's lifecycle as sentences (what the builder loads). */
 export function lifecycleSentences(c: Partial<Lifecycle & { duration: Duration }>): Filled[] {
   const out: Filled[] = [c.duration === "equipped" || c.duration === "always" ? { rule: "lasts", for: c.duration } : { rule: "lasts", for: "rounds", rounds: c.rounds ?? 1 }];
   if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc ?? 12, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome ?? "negates" });

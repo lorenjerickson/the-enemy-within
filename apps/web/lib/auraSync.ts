@@ -1,6 +1,6 @@
 /**
- * Auras out of a round: after a token moves (the GM drags it, a player walks), a condition is put on or taken off,
- * or sides change, those within an aura get its condition and those out of it lose it. (In a round, the engine does
+ * Auras out of a round: after a token moves (the GM drags it, a player walks), an effect is put on or taken off,
+ * or sides change, those within an aura get its effect and those out of it lose it. (In a round, the engine does
  * this every second.) A save as it lands is rolled here by the server for now (backlog: players roll their own).
  */
 import { downTokens, listTokens, tokenLabels } from "@/lib/db/tokens";
@@ -14,7 +14,7 @@ import { isGridlessLevel, listStructures } from "@/lib/db/maps";
 import { blockingSegments } from "@/lib/visibility";
 import { currentScope, services } from "@/lib/services";
 
-/** Brings a level's aura conditions in line with where everyone is; returns what happened (also logged). */
+/** Brings a level's aura effects in line with where everyone is; returns what happened (also logged). */
 export function syncAurasOn(levelId: number): string[] {
   const afflicted = listAfflictions(levelId), passes = listAuraPasses(levelId), fighters = fightersOn(levelId), tokens = listTokens(levelId);
   const labels = tokenLabels(levelId), name = (id: number) => labels.get(id) ?? "someone";
