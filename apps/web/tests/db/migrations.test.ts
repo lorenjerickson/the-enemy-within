@@ -4,8 +4,7 @@ import { db } from "@/lib/db/connection";
 import { listActions, saveAction } from "@/lib/db/catalog";
 import { runMigrations } from "@/lib/db/migrations";
 
-test("the action-boosts migration ran once and is recorded: boosts the action interview saves (Defend, Aid, Heal) stay", () => {
-  assert.ok(db.prepare("SELECT 1 FROM migrations_done WHERE name = 'action-boosts-to-conditions'").get());
+test("boosts the action interview saves (Defend, Aid, Heal) stay through the start-up migrations", () => {
   db.exec("INSERT INTO creature_kinds (id, name, type, attributes, equipment, health) VALUES (950, 'Medic', 'humanoid', '{}', '{}', '10')");
   saveAction(null, { creature_kind_id: 950 }, {
     name: "Second wind", description: "", roll: "normal", attack: null, damage: null, damage_type: "", radius: 0, split: 0,

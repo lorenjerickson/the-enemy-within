@@ -3,12 +3,9 @@
 // (`once`, recorded in migrations_done).
 import { db } from "@/lib/db/connection";
 
-import { oldModifiers, saveEffectDef, settleEffects, type OldEffectDef } from "@/lib/db/effects";
-import type { Modifier } from "@/lib/conditions";
-import { getCondition, usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
+import { getCondition, settleEffects, usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
 import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
-import type { Boost, RollGrant } from "@/lib/actions";
 
 /** Runs a migration the first time only. */
 function once(name: string, run: () => void): void {
@@ -102,53 +99,7 @@ export function runMigrations(): void {
     }
   });
 
-  // Once: the first version's effects (effect_defs) become conditions, each applying an effect of the same name (same
-  // ids, so actions and effects already on creatures still point at them); actions' "effects" become "conditions".
-  // (Then migrateConditions turns those into effects.)
-  {
-    const hasOld = db.prepare<[], { n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'effect_defs'").get()!.n > 0;
-    if (hasOld) {
-      db.transaction(() => {
-        const old = db.prepare<[], Omit<OldEffectDef, "boosts" | "roll_grants"> & { boosts: string; roll_grants: string }>("SELECT * FROM effect_defs").all()
-          .map((r) => ({ ...r, boosts: JSON.parse(r.boosts), roll_grants: JSON.parse(r.roll_grants) }) as OldEffectDef);
-        for (const o of old) {
-          db.prepare("INSERT INTO effects (id, name, description, modifiers) VALUES (?, ?, '', ?)").run(o.id, o.name, JSON.stringify(oldModifiers(o)));
-          db.prepare("INSERT INTO conditions (id, name, description, effects, rounds, save_attr, save_dc) VALUES (?, ?, ?, ?, ?, ?, ?)").run(o.id, o.name, o.description, JSON.stringify([o.id]), o.rounds, o.save_attr, o.save_dc);
-        }
-        db.prepare("UPDATE actions SET conditions = effects WHERE effects != '[]' AND conditions = '[]'").run();
-        db.exec("ALTER TABLE effect_defs RENAME TO effect_defs_migrated"); // kept, but never migrated again
-      })();
-    }
-  }
-
-  // Once per action: its own boosts and roll effects become a condition (named after it) applying an effect of the
-  // same name, on whoever it was for; health boosts become an instant heal. Its lists are then emptied, so this ran
-  // only for actions saved before conditions existed. (Then migrateConditions turns those into effects.)
-  // Once only: the action interview saves boosts again (Defend, Aid, Heal); left running, it would turn them into effects.
-  once("action-boosts-to-conditions", () => {
-    type Row = { id: number; name: string; boosts: string; roll_grants: string; duration_amount: number; duration_unit: string; conditions: string };
-    const per: Record<string, number> = { round: 1, turn: 1, minute: 10, hour: 600, day: 14400, "short rest": 600, "long rest": 4800 };
-    const rows = db.prepare<[], Row>("SELECT id, name, boosts, roll_grants, duration_amount, duration_unit, conditions FROM actions WHERE boosts != '[]' OR roll_grants != '[]'").all();
-    if (rows.length) db.transaction(() => {
-      for (const r of rows) {
-        const boosts: Boost[] = JSON.parse(r.boosts), grants: RollGrant[] = JSON.parse(r.roll_grants), granted: { id: number; on: "self" | "target" }[] = JSON.parse(r.conditions);
-        const sides = (["target", "self"] as const).filter((on) => boosts.some((b) => (b.on ?? "self") === on) || grants.some((g) => (g.on ?? "self") === on));
-        for (const on of sides) {
-          const modifiers: Modifier[] = [
-            ...boosts.filter((b) => (b.on ?? "self") === on).map((b): Modifier => (b.target === "health" ? { kind: "instant", value: b.value.replace(/^\+/, ""), heal: true, damageType: "" } : { kind: "boost", target: b.target, value: b.value })),
-            ...grants.filter((g) => (g.on ?? "self") === on).map((g): Modifier => ({ kind: "roll", roll: g.roll, mode: g.mode })),
-          ];
-          const name = sides.length > 1 && on === "self" ? `${r.name} (self)` : r.name;
-          const rounds = Math.max(1, (per[r.duration_unit] ?? 1) * Math.max(1, r.duration_amount));
-          const effect = saveEffectDef(null, { name, description: `From ${r.name}.`, modifiers });
-          granted.push({ id: Number(db.prepare("INSERT INTO conditions (name, description, effects, rounds, save_attr, save_dc) VALUES (?, ?, ?, ?, '', 12)").run(name, `From ${r.name}.`, JSON.stringify([effect]), rounds).lastInsertRowid), on });
-        }
-        db.prepare("UPDATE actions SET boosts = '[]', roll_grants = '[]', conditions = ? WHERE id = ?").run(JSON.stringify(granted), r.id);
-      }
-    })();
-  });
-
-  // Last, once every table exists: the retired conditions become effects, and the built-in effects are seeded.
+  // Last, once every table exists: the built-in effects are seeded.
   settleEffects();
   trapsToHazards(); // traps become dormant hazards (backlog X): nothing to do once map_traps is empty
   // Effects copied into each use (backlog W): every action, item and creature gets its own copy of the catalog effects

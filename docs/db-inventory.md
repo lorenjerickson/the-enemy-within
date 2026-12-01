@@ -155,7 +155,7 @@ Generated 2026-11-26 from lib/db.ts (3558 lines, 357 exports). Each export is so
 
 ## Conditions, effects and modifiers (Poisoned…)
 
-- **mixed?**: `getEffectDef` (2488), `getCondition` (2493), `migrateConditions` (2589, 62 lines), `seedCatalogEffects` (2667, 21 lines), `settleEffects` (2690), `leaveAreaAfflictions` (2802), `addAffliction` (2812, 15 lines)
+- **mixed?**: `getEffectDef` (2488), `getCondition` (2493), `seedCatalogEffects` (2667, 21 lines), `settleEffects` (2690), `leaveAreaAfflictions` (2802), `addAffliction` (2812, 15 lines)
 - **storage**: `getStandingEffects` (2422), `setStandingEffects` (2427), `listEffectDefs` (2480), `saveEffectDef` (2502), `removeEffectDef` (2513), `settleSpeeds` (2698), `getStrain` (2723), `addStrain` (2727), `restStrain` (2734), `listAuraPasses` (2766), `saveAuraPasses` (2769), `listAfflictions` (2784), `saveAfflictions` (2793), `removeAffliction` (2829), `afflictedLevels` (2836)
 
 ## Effects played by scripts

@@ -1,12 +1,11 @@
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
 import { withLifecycleDefaults, DEFAULT_LIFECYCLE, reapplied } from "@/lib/conditions";
 import type { Effect, Modifier, Lifecycle, Duration, EffectInstance } from "@/lib/conditions";
-import { BUILTIN_PIECES, BUILTIN_CONDITIONS, BUILTIN_EFFECTS } from "@/lib/builtinConditions";
+import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@/lib/builtinConditions";
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
 import { ftPerSec } from "@/lib/speed";
 import type { Attribute } from "@/lib/attributes";
 import { listCharacterRankIds } from "@/lib/db/catalog";
-import type { DamageType, Boost, RollGrant } from "@/lib/actions";
 
 // ---------- Conditions, effects and modifiers (Poisoned…) ----------
 
@@ -102,93 +101,6 @@ export function removeEffectDef(id: number): void {
   })();
 }
 
-/** An effect as the first version kept it (effect_defs: one row per condition, modifiers inline). */
-export type OldEffectDef = { id: number; name: string; description: string; per_round: string; per_round_kind: string; damage_type: DamageType | ""; rounds: number; save_attr: Attribute | ""; save_dc: number; boosts: Boost[]; roll_grants: RollGrant[] };
-
-export const oldModifiers = (o: OldEffectDef): Modifier[] => [
-  ...(o.per_round ? [{ kind: "periodic" as const, value: o.per_round, heal: o.per_round_kind === "healing", damageType: o.damage_type }] : []),
-  ...o.boosts.map((b) => ({ kind: "boost" as const, target: b.target, value: b.value })),
-  ...o.roll_grants.map((g) => ({ kind: "roll" as const, roll: g.roll, mode: g.mode })),
-];
-
-/** An old effect as the condition it really was (the first version only had effects lasting rounds). */
-const oldToEffect = (o: OldEffectDef): Effect => ({ id: o.id, name: o.name, description: o.description, duration: "rounds", rounds: o.rounds, saveAttr: o.save_attr, saveDc: o.save_dc, modifiers: oldModifiers(o) });
-
-/**
- * Turns the retired conditions into effects (once at start-up, and after importing an older campaign export). Each
- * condition becomes an effect with its lifecycle: a custom condition with one effect of its own merges into that
- * effect (which keeps its name: Mesmerize → Mesmerized); any other (several effects, shared ones, none) becomes a new
- * effect named after it, with all their rules. Everything that pointed at a condition then points at its effect:
- * actions, triggers and auras in effects' rules, effects on tokens now, aura passes. The building blocks the old
- * built-ins were made of go, unless something has one or no built-in effect has its rules. Returns how many conditions it turned into effects.
- */
-export function migrateConditions(): number {
-  type CondRow = Lifecycle & { id: number; name: string; description: string; effects: string; builtin: string };
-  const conds = db.prepare<[], CondRow>("SELECT * FROM conditions ORDER BY id").all();
-  if (!conds.length) return 0;
-  db.transaction(() => {
-    const pieceKeys = new Set(BUILTIN_PIECES.map((p) => p.key));
-    const effects = db.prepare<[], EffectRow>("SELECT * FROM effects").all().map(parseEffect);
-    const pieces = new Set(effects.filter((e) => e.builtin && pieceKeys.has(e.builtin)).map((e) => e.id));
-    db.prepare(`UPDATE effects SET builtin = '' WHERE builtin IN (${[...pieceKeys].map(() => "?").join(", ")})`).run(...pieceKeys); // their keys now name the merged built-ins
-    const lists = new Map(conds.map((c) => [c.id, (JSON.parse(c.effects) as number[]).filter((id) => effects.some((e) => e.id === id))]));
-    const usedBy = (effectId: number) => conds.filter((c) => lists.get(c.id)!.includes(effectId)).length;
-    const lifecycle = (c: CondRow) => Object.fromEntries(LIFECYCLE_COLUMNS.flatMap(([column]) => {
-      if (column === "duration") return [];
-      const key = lifecycleKey(column) as keyof typeof DEFAULT_LIFECYCLE, v = (c as unknown as Record<string, unknown>)[column] ?? DEFAULT_LIFECYCLE[key];
-      return [[key, LIFECYCLE_FLAGS.has(column) ? v === 1 || v === true : v]];
-    })) as unknown as Lifecycle;
-    const map = new Map<number, number>(), merged = new Set<number>();
-    for (const c of conds) {
-      const list = lists.get(c.id)!, only = list.length === 1 ? effects.find((e) => e.id === list[0]) : undefined;
-      if (only && !pieces.has(only.id) && usedBy(only.id) === 1 && !merged.has(only.id)) {
-        saveEffectDef(only.id, { name: only.name, description: only.description || c.description, modifiers: only.modifiers, ...lifecycle(c), duration: "rounds", builtin: c.builtin });
-        merged.add(only.id);
-        map.set(c.id, only.id);
-      } else {
-        const modifiers = list.flatMap((id) => effects.find((e) => e.id === id)!.modifiers);
-        map.set(c.id, saveEffectDef(null, { name: c.name, description: c.description, modifiers, ...lifecycle(c), duration: "rounds", builtin: c.builtin }));
-      }
-    }
-    const to = (id: number) => map.get(id);
-    // Actions grant the effects.
-    for (const a of db.prepare<[], { id: number; conditions: string }>("SELECT id, conditions FROM actions WHERE conditions != '[]'").all()) {
-      const list = (JSON.parse(a.conditions) as { id: number; on: string }[]).flatMap((x) => (to(x.id) ? [{ ...x, id: to(x.id)! }] : []));
-      db.prepare("UPDATE actions SET conditions = ? WHERE id = ?").run(JSON.stringify(list), a.id);
-    }
-    // Rules that give an effect (a trigger's, an aura's) name the effect.
-    for (const e of db.prepare<[], { id: number; modifiers: string }>("SELECT id, modifiers FROM effects").all()) {
-      const mods = JSON.parse(e.modifiers) as Modifier[];
-      if (!mods.some((m) => (m.kind === "trigger" && m.condition) || m.kind === "aura")) continue;
-      const next = mods.map((m) => (m.kind === "trigger" && m.condition ? { ...m, condition: to(m.condition) ?? 0 } : m.kind === "aura" ? { ...m, condition: to(m.condition) ?? m.condition } : m));
-      db.prepare("UPDATE effects SET modifiers = ? WHERE id = ?").run(JSON.stringify(next), e.id);
-    }
-    // Effects on tokens now (their kept copies stay as they were; only what they're known by changes), and aura passes.
-    for (const t of db.prepare<[], { id: number; effect_id: number; effect: string }>("SELECT id, effect_id, effect FROM token_afflictions").all()) {
-      const id = to(t.effect_id);
-      if (id) db.prepare("UPDATE token_afflictions SET effect_id = ?, effect = ? WHERE id = ?").run(id, JSON.stringify({ ...JSON.parse(t.effect), id }), t.id);
-    }
-    for (const p of db.prepare<[], { level_id: number; token_id: number; condition_id: number }>("SELECT * FROM aura_passes").all()) {
-      db.prepare("DELETE FROM aura_passes WHERE level_id = ? AND token_id = ? AND condition_id = ?").run(p.level_id, p.token_id, p.condition_id);
-      const id = to(p.condition_id);
-      if (id) db.prepare("INSERT OR IGNORE INTO aura_passes (level_id, token_id, condition_id) VALUES (?, ?, ?)").run(p.level_id, p.token_id, id);
-    }
-    // What's left that only conditions used: effects merged into nothing are given a duration from what has them now.
-    const standing = (table: string) => new Set(db.prepare<[], { effects: string }>(`SELECT effects FROM ${table}`).all().flatMap((r) => usesOf(r.effects).map((u) => u.id)));
-    const onItems = standing("items"), onCreatures = standing("creature_kinds");
-    const givenByRules = new Set(db.prepare<[], { modifiers: string }>("SELECT modifiers FROM effects").all().flatMap((r) => (JSON.parse(r.modifiers) as Modifier[]).flatMap((m) => (m.kind === "trigger" || m.kind === "aura" ? [m.condition] : []))));
-    for (const e of effects) {
-      if (merged.has(e.id)) continue;
-      const covered = BUILTIN_CONDITIONS.some((c) => c.effects.includes(e.builtin ?? "")); // a built-in effect has its rules now (See invisible isn't in any)
-      if (pieces.has(e.id) && covered && !onItems.has(e.id) && !onCreatures.has(e.id) && !givenByRules.has(e.id)) { db.prepare("DELETE FROM effects WHERE id = ?").run(e.id); continue; }
-      const duration: Duration = onItems.has(e.id) ? "equipped" : onCreatures.has(e.id) ? "always" : "rounds";
-      db.prepare("UPDATE effects SET duration = ? WHERE id = ?").run(duration, e.id);
-    }
-    db.prepare("DELETE FROM conditions").run();
-  })();
-  return conds.length;
-}
-
 /** The built-in effects, each seeded once (by key); one sharing its name with an effect the GM made is left out. Their rules follow the code. */
 function seedBuiltinEffects(): void {
   const have = new Set(db.prepare<[], { builtin: string }>("SELECT builtin FROM effects WHERE builtin != ''").all().map((r) => r.builtin));
@@ -224,9 +136,8 @@ export function seedCatalogEffects(): void {
   })();
 }
 
-/** Conditions to effects, then the built-ins, then the seeded catalog effects: at start-up, and after a campaign import. */
+/** The built-ins, then the seeded catalog effects: at start-up, and after a campaign import. */
 export function settleEffects(): void {
-  migrateConditions();
   seedBuiltinEffects();
   seedCatalogEffects();
   settleSpeeds();
@@ -283,17 +194,11 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
   })();
 }
 
-/** A kept copy as a Effect (one kept by the first version is an old effect). */
-const keptCondition = (json: string): Effect => {
-  const c = JSON.parse(json);
-  return "per_round" in c ? oldToEffect(c) : c;
-};
-
 /** The conditions on a level's tokens, by token id. */
 export function listAfflictions(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
   for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; saved: number; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, saved, aura, area FROM token_afflictions WHERE level_id = ? ORDER BY id").all(levelId)) {
-    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: keptCondition(r.effect), roundsLeft: r.rounds_left, by: r.by_token, saved: r.saved, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
+    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, saved: r.saved, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
   }
   return out;
 }

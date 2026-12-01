@@ -378,7 +378,8 @@ addColumn("actions", "target_who", "TEXT NOT NULL DEFAULT ''"); // TargetWho: ''
 addColumn("actions", "target_count", "TEXT NOT NULL DEFAULT 'one'"); // TargetCount: one, exactly, upto, all
 addColumn("actions", "target_n", "INTEGER NOT NULL DEFAULT 1"); // N for exactly / up to N
 addColumn("actions", "kind", "TEXT NOT NULL DEFAULT 'action'"); // ActionKindOf: an action, or a reaction (planned as the round's reaction; only on themselves)
-addColumn("actions", "effects", "TEXT NOT NULL DEFAULT '[]'"); // the first version's catalog effects (now conditions: see the migration below)
+// The first version's action effects (long since moved to `conditions`) are dropped (E4a-1); only while `conditions` is still there.
+if (hasColumn("actions", "effects") && hasColumn("actions", "conditions")) db.exec("ALTER TABLE actions DROP COLUMN effects");
 addColumn("actions", "conditions", "TEXT NOT NULL DEFAULT '[]'"); // JSON [{ id, on }]: catalog conditions it puts on its user / target
 addColumn("map_tokens", "allegiance", "TEXT"); // Allegiance (party, hostile, neutral); null = by kind (characters party, creatures hostile) // ActionTargets: who it can be used on; '' = worked out from what it does
 addColumn("items", "slots", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of EquipSlot
@@ -627,21 +628,11 @@ addColumn("effects", "builtin", "TEXT NOT NULL DEFAULT ''");
 
 for (const [column, definition] of LIFECYCLE_COLUMNS) addColumn("effects", column, definition);
 
-// Retired 2026-11-13: conditions (an effect's lifecycle lived here, applying effects by id). Kept, empty, so an older
-// campaign export can still be imported: its rows become effects (migrateConditions, below).
-db.exec(`CREATE TABLE IF NOT EXISTS conditions (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  effects TEXT NOT NULL DEFAULT '[]',
-  rounds INTEGER NOT NULL DEFAULT 1,
-  save_attr TEXT NOT NULL DEFAULT '',
-  save_dc INTEGER NOT NULL DEFAULT 12
-)`);
-
-for (const [column, definition] of LIFECYCLE_COLUMNS) if (column !== "duration") addColumn("conditions", column, definition);
-
-addColumn("conditions", "builtin", "TEXT NOT NULL DEFAULT ''");
+// Retired: conditions (2026-11-13) and the first version's effects (effect_defs); older exports aren't imported (E4a-1,
+// no backward compatibility).
+db.exec("DROP TABLE IF EXISTS conditions");
+db.exec("DROP TABLE IF EXISTS effect_defs_migrated");
+db.exec("DROP TABLE IF EXISTS effect_defs");
 
 // Catalog effects added once each (lib/seedEffects.ts), by name: after that they're the GM's to edit, rename or delete.
 db.exec("CREATE TABLE IF NOT EXISTS seeded_effects (name TEXT PRIMARY KEY)");
