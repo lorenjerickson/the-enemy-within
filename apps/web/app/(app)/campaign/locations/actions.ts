@@ -10,7 +10,7 @@ import { setDoorLocked, setLockDc, saveHideWalls, savePartyStart, clearPartyStar
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
 import { renameMapThing, setMapThingOn, moveEffect, addEffect, setEffectIntensity, deleteEffect, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
-import { getCharacter, getCreature } from "@/lib/db/catalog";
+import { getCharacter, getCreatureKind } from "@/lib/db/catalog";
 import { getEncounter } from "@/lib/db/encounters";
 import { walkWithFollowers } from "../../../(play)/play/walk";
 import { speedFps } from "@/lib/creatureChanges";
@@ -248,7 +248,7 @@ export async function placeCharacterTokenAt(locationId: number, levelId: number,
 /** GM's initial placement of a creature token in a grid cell. */
 export async function placeCreatureToken(locationId: number, levelId: number, creatureId: number, col: number, row: number) {
   await requireGm();
-  if (!getCreature(creatureId)) throw new Error("Unknown creature");
+  if (!getCreatureKind(creatureId)) throw new Error("Unknown creature");
   addCreatureToken(levelId, creatureId, across(levelId, col), settle(levelId, across(levelId, col), row));
   revalidatePath(`/campaign/locations/${locationId}`);
 }

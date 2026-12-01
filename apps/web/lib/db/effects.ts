@@ -21,19 +21,19 @@ export const catalogCopy = (id: number): Effect | undefined => { const e = getEf
 export const withCopies = <T extends EffectUse>(next: T[], was: EffectUse[] = [], same: (a: EffectUse, b: T) => boolean = (a, b) => a.id === b.id): (T & { copy?: Effect })[] =>
   next.map((u) => { const had = was.find((w) => same(w, u))?.copy; const copy = u.copy ?? had ?? catalogCopy(u.id); return copy ? { ...u, copy } : u; });
 
-const standingTable = (owner: { item_id: number } | { creature_id: number }) => ("item_id" in owner ? ["items", owner.item_id] : ["creatures", owner.creature_id]) as [string, number];
+const standingTable = (owner: { item_id: number } | { creature_kind_id: number }) => ("item_id" in owner ? ["items", owner.item_id] : ["creature_kinds", owner.creature_kind_id]) as [string, number];
 
 /** An item's (while equipped) or a creature's (always) effects, each with its copy. */
-export function getStandingUses(owner: { item_id: number } | { creature_id: number }): EffectUse[] {
+export function getStandingUses(owner: { item_id: number } | { creature_kind_id: number }): EffectUse[] {
   const [table, id] = standingTable(owner);
   return usesOf(db.prepare<[number], { effects: string }>(`SELECT effects FROM ${table} WHERE id = ?`).get(id)?.effects ?? "[]");
 }
 
 /** Their catalog ids (what the editors pick). */
-export const getStandingEffects = (owner: { item_id: number } | { creature_id: number }): number[] => getStandingUses(owner).map((u) => u.id);
+export const getStandingEffects = (owner: { item_id: number } | { creature_kind_id: number }): number[] => getStandingUses(owner).map((u) => u.id);
 
 /** Sets them by catalog id: kept ones keep their copies, new ones are copied from the catalog now. */
-export function setStandingEffects(owner: { item_id: number } | { creature_id: number }, effects: number[] | EffectUse[]): void {
+export function setStandingEffects(owner: { item_id: number } | { creature_kind_id: number }, effects: number[] | EffectUse[]): void {
   const [table, id] = standingTable(owner);
   const next = (effects as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u));
   db.prepare<[string, number]>(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(next, getStandingUses(owner))), id);
@@ -88,7 +88,7 @@ export function removeEffectDef(id: number): void {
       const list = (JSON.parse(a.conditions) as (EffectUse & { on: string })[]).filter((c) => c.id !== id || c.copy);
       db.prepare("UPDATE actions SET conditions = ? WHERE id = ?").run(JSON.stringify(list), a.id);
     }
-    for (const table of ["items", "creatures"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
+    for (const table of ["items", "creature_kinds"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
       db.prepare(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(usesOf(r.effects).filter((u) => u.id !== id || u.copy)), r.id);
     }
   })();
@@ -163,7 +163,7 @@ export function migrateConditions(): number {
     }
     // What's left that only conditions used: effects merged into nothing are given a duration from what has them now.
     const standing = (table: string) => new Set(db.prepare<[], { effects: string }>(`SELECT effects FROM ${table}`).all().flatMap((r) => usesOf(r.effects).map((u) => u.id)));
-    const onItems = standing("items"), onCreatures = standing("creatures");
+    const onItems = standing("items"), onCreatures = standing("creature_kinds");
     const givenByRules = new Set(db.prepare<[], { modifiers: string }>("SELECT modifiers FROM effects").all().flatMap((r) => (JSON.parse(r.modifiers) as Modifier[]).flatMap((m) => (m.kind === "trigger" || m.kind === "aura" ? [m.condition] : []))));
     for (const e of effects) {
       if (merged.has(e.id)) continue;
@@ -222,7 +222,7 @@ export function settleEffects(): void {
 
 /** Old speeds (plain numbers, feet per round) become distance over time: feet per second (30 → 5 ft/s). Idempotent. */
 export function settleSpeeds(): void {
-  for (const table of ["creatures", "characters"] as const) {
+  for (const table of ["creature_kinds", "characters"] as const) {
     for (const r of db.prepare<[], { id: number; movement: string }>(`SELECT id, movement FROM ${table}`).all()) {
       const raw = JSON.parse(r.movement || "{}") as Record<string, unknown>;
       if (!Object.values(raw).some((v) => typeof v === "number")) continue;

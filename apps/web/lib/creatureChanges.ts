@@ -37,15 +37,15 @@ export function professionStatuses(characterId: number | null): Status[] {
  * comes from ("Giant Rat", "Rubber gloves").
  */
 export function standingEffects(tokenId: number, equipment?: Equipment): (EffectDef & { from: string })[] {
-  const t = db.prepare<[number], { creature_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_id, character_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { creature_kind_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_kind_id, character_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
   if (!t) return [];
   const all = listEffectDefs(), byId = (uses: EffectUse[], from: string) => uses.flatMap((u) => { const e = u.copy ?? all.find((x) => x.id === u.id); return e ? [{ ...e, from }] : []; }); // each use's own copy (backlog W), else the catalog's
-  const creature = t.creature_id ? db.prepare<[number], { name: string; equipment: string }>("SELECT name, equipment FROM creatures WHERE id = ?").get(t.creature_id) : undefined;
+  const creature = t.creature_kind_id ? db.prepare<[number], { name: string; equipment: string }>("SELECT name, equipment FROM creature_kinds WHERE id = ?").get(t.creature_kind_id) : undefined;
   const worn: Equipment = equipment ?? JSON.parse(
     (t.character_id ? db.prepare<[number], { equipment: string }>("SELECT equipment FROM characters WHERE id = ?").get(t.character_id)?.equipment : t.equipment ?? creature?.equipment) ?? "{}",
   );
   return [
-    ...(t.creature_id && creature ? byId(getStandingUses({ creature_id: t.creature_id }), creature.name) : []),
+    ...(t.creature_kind_id && creature ? byId(getStandingUses({ creature_kind_id: t.creature_kind_id }), creature.name) : []),
     ...[...new Set(Object.values(worn).filter((id): id is number => !!id))].flatMap((id) => { const item = getItem(id); return item ? byId(getStandingUses({ item_id: id }), item.name) : []; }),
   ];
 }
@@ -110,10 +110,10 @@ export function extrasOn(tokenId: number, levelId: number): { dealing: Extra[]; 
 /** Every status-like change on a token now: statuses, conditions, standing effects, professions. */
 /** A token's base attribute scores (its character's or creature's). */
 function baseAttributes(tokenId: number): Partial<Attributes> {
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null }>("SELECT character_id, creature_kind_id FROM map_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
     ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM characters WHERE id = ?").get(t.character_id)
-    : t?.creature_id ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM creatures WHERE id = ?").get(t.creature_id) : undefined;
+    : t?.creature_kind_id ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM creature_kinds WHERE id = ?").get(t.creature_kind_id) : undefined;
   return JSON.parse(row?.attributes ?? "{}");
 }
 
@@ -213,10 +213,10 @@ export function skillCheckFor(tokenId: number, skill: string, attributes: Attrib
 /** A saving throw for a token: d20 + the attribute's modifier (as boosted now), with advantage or disadvantage from anything granting it on that save. */
 export function saveRollFor(tokenId: number, attr: Attribute, label: string): RollSpec {
   const changes = changesOn(tokenId);
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null }>("SELECT character_id, creature_kind_id FROM map_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
     ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM characters WHERE id = ?").get(t.character_id)
-    : t?.creature_id ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM creatures WHERE id = ?").get(t.creature_id) : undefined;
+    : t?.creature_kind_id ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM creature_kinds WHERE id = ?").get(t.creature_kind_id) : undefined;
   const score = (JSON.parse(row?.attributes ?? "{}") as Partial<Attributes>)[attr] ?? 10;
   const boosted = settled(score + steadyBoost(changes, `attribute:${attr}`), changes, `attribute:${attr}`).value, m = modifier(boosted);
   const parts: RollPart[] = [{ formula: "1d20", source: `${cap(attr)} save` }];

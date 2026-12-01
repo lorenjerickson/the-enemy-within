@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creature, level } from "./seed";
+import { character, creatureKind, level } from "./seed";
 import { db } from "@/lib/db/connection";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
@@ -40,7 +40,7 @@ test("walking into a dormant hazard springs it: damage, effects, the walk stops;
 test("a once hazard is spent once it has gone off; who it's for counts; passing beside doesn't set it off", () => {
   const lv = level("Hall");
   const id = addLastingArea(lv, pit({ often: "once", who: "party", stops: false }));
-  const rat = addCreatureToken(lv, creature("Rat", { health: "5" }), 2, 0);
+  const rat = addCreatureToken(lv, creatureKind("Rat", { health: "5" }), 2, 0);
   assert.deepEqual(hazardsOnStep(lv, rat, { x: 2, y: 0 }, { x: 3, y: 0 }), [], "only the party sets it off");
   const hero = placeCharacterToken(lv, character("Bram", { health: "20" }), 2, 1);
   assert.deepEqual(hazardsOnStep(lv, hero, { x: 2, y: 1 }, { x: 3, y: 1 }), [], "beside it");

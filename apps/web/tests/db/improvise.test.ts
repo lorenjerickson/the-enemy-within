@@ -71,13 +71,13 @@ test("settled: a player is asked for its roll; out of combat it plays out when t
 });
 
 test("in a round: an agreed (and rolled) improvisation goes into the plan as one step at its cost and time; done, it plays out after the round", async () => {
-  const { creature } = await import("./seed");
+  const { creatureKind } = await import("./seed");
   const { addCreatureToken } = await import("@/lib/db/tokens"), { getRoundPlan } = await import("@/lib/db/rounds"), { saveEncounter } = await import("@/lib/db/encounters"), { db } = await import("@/lib/db/connection");
   const { addPlanStep, tokenPlanner } = await import("@/lib/roundPlanServer");
   const { resolveMovement } = await import("@/lib/resolveRound");
   const lv = level(), pc = character("Quin");
   db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: { value: 5, dist: "ft", per: "s" } }), pc);
-  const me = placeCharacterToken(lv, pc, 0, 0), rat = addCreatureToken(lv, creature("Rat"), 6, 0);
+  const me = placeCharacterToken(lv, pc, 0, 0), rat = addCreatureToken(lv, creatureKind("Rat"), 6, 0);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: me, initiative: 15 }, { token_id: rat, initiative: 8 }] });
   assert.equal(addPlanStep(tokenPlanner(me)!, { kind: "action", action: "improvise" }), "Nothing agreed with the GM yet");
   const id = askImprovise(lv, me, "tip the table for cover");

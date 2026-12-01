@@ -112,7 +112,7 @@ export function effectCopies(): void {
     for (const a of db.prepare<[], { id: number; conditions: string }>("SELECT id, conditions FROM actions WHERE conditions != '[]'").all()) {
       db.prepare("UPDATE actions SET conditions = ? WHERE id = ?").run(JSON.stringify(withCopies(JSON.parse(a.conditions) as EffectUse[])), a.id);
     }
-    for (const table of ["items", "creatures"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
+    for (const table of ["items", "creature_kinds"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
       db.prepare(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(usesOf(r.effects))), r.id);
     }
   })();

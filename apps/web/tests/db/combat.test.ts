@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creature, item, level } from "./seed";
+import { character, creatureKind, item, level } from "./seed";
 import { addAffliction, getCondition, saveEffectDef, setStandingEffects } from "@/lib/db/effects";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { addProfessionModifier, saveProfession, saveProfessionGroup, setCharacterRank } from "@/lib/db/catalog";
@@ -12,7 +12,7 @@ const vest = item({ name: "Vest", type: "armor", defense: "2", slots: ["chest"] 
 const club = item({ name: "Club", type: "weapon", damage: "1d6", attack: "+1", slots: ["main hand"], hands: 1 });
 const hero = character("Hero", { health: "20", attributes: { agility: 14, might: 12 }, equipment: { chest: vest, "main hand": club } });
 const heroTok = placeCharacterToken(lv, hero, 0, 0);
-const rat = creature("Rat", { health: "5" });
+const rat = creatureKind("Rat", { health: "5" });
 const ratTok = addCreatureToken(lv, rat, 1, 0);
 
 test("defense: 10 + agility modifier + armour", () => {
@@ -54,7 +54,7 @@ test("profession modifiers always count", () => {
 
 test("a creature's standing effects: resistances and restrictions", () => {
   const thick = saveEffectDef(null, { name: "Thick hide", description: "", modifiers: [{ kind: "resist", damage_type: "slashing", level: "resistant" }] });
-  setStandingEffects({ creature_id: rat }, [thick]);
+  setStandingEffects({ creature_kind_id: rat }, [thick]);
   assert.deepEqual(fightersOn(lv).get(ratTok)!.resist, { slashing: ["resistant"] });
 });
 

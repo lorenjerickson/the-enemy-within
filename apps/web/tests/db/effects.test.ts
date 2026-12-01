@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { creature, item } from "./seed";
+import { creatureKind, item } from "./seed";
 import { db } from "@/lib/db/connection";
 import { getEffectDef, getStandingEffects, listAfflictions, listAuraPasses, listEffectDefs, migrateConditions, removeEffectDef, saveEffectDef, settleEffects, setStandingEffects } from "@/lib/db/effects";
 import { listActions, saveAction } from "@/lib/db/catalog";
@@ -35,8 +35,8 @@ function oldCatalog() {
   const flaming = insertEffect("Flaming", [{ kind: "trigger", on: "hitting", reach: "any", damage: "", damage_type: "", save_attr: "", save_dc: 12, save_halves: true, condition: burn, condition_on: "other" }]);
   const ward = insertEffect("Ward of fear", [{ kind: "aura", condition: mesmerize, radius: 10, who: "enemy", self: false }]);
   setStandingEffects({ item_id: lantern }, [piece.exposed, flaming]);
-  const rat = creature("Rat");
-  setStandingEffects({ creature_id: rat }, [ward]);
+  const rat = creatureKind("Rat");
+  setStandingEffects({ creature_kind_id: rat }, [ward]);
   const act = action([{ id: mesmerize, on: "target" }, { id: hold, on: "self" }, { id: 999, on: "target" }]);
   db.prepare("INSERT INTO token_afflictions (level_id, token_id, effect_id, effect, rounds_left, by_token) VALUES (1, 7, ?, ?, 2, NULL)").run(burn, json({ id: burn, name: "Burn", description: "", rounds: 2, save_attr: "", save_dc: 12, effects: [{ id: burning, name: "Burning", description: "", modifiers: [] }] }));
   db.prepare("INSERT INTO aura_passes (level_id, token_id, condition_id) VALUES (1, 7, ?)").run(mesmerize);

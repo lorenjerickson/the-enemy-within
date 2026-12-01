@@ -19,8 +19,8 @@ const HANDS: EquipSlot[] = ["main hand", "off hand"];
 function saveEquipment(characterId: number, equipment: Equipment) {
   const c = getCharacter(characterId);
   if (!c) return;
-  const { id: _id, creature_id, template_name: _t, ...rest } = c;
-  saveCharacter(c.id, creature_id, { ...rest, equipment });
+  const { id: _id, started_from, started_from_name: _t, ...rest } = c;
+  saveCharacter(c.id, started_from, { ...rest, equipment });
 }
 
 export function changeInventory(characterId: number, o: InventoryOp): string | null {

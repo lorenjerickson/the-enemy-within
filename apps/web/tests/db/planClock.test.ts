@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creature, level } from "./seed";
+import { character, creatureKind, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
@@ -17,7 +17,7 @@ const owned = (name: string, by: number) => { const id = character(name); db.pre
 test("the countdown: only when just one player's character is left to be ready; out of time, no plan and ready", () => {
   const lv = level("Arena");
   const milo = placeCharacterToken(lv, owned("Milo", player("pm")), 0, 0), tilly = placeCharacterToken(lv, owned("Tilly", player("pt")), 1, 0);
-  const rat = addCreatureToken(lv, creature("Rat"), 5, 5);
+  const rat = addCreatureToken(lv, creatureKind("Rat"), 5, 5);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: milo, initiative: 15 }, { token_id: tilly, initiative: 12 }, { token_id: rat, initiative: 8 }] });
   assert.equal(planClock(lv), null, "three still planning");
   saveRoundPlan(lv, rat, [], true);
@@ -36,7 +36,7 @@ test("the countdown: only when just one player's character is left to be ready; 
 
 test("no countdown when the one left is the GM's", () => {
   const lv = level("Pit");
-  const milo = placeCharacterToken(lv, owned("Milo2", player("pm2")), 0, 0), rat = addCreatureToken(lv, creature("Rat2"), 5, 5);
+  const milo = placeCharacterToken(lv, owned("Milo2", player("pm2")), 0, 0), rat = addCreatureToken(lv, creatureKind("Rat2"), 5, 5);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: milo, initiative: 15 }, { token_id: rat, initiative: 8 }] });
   saveRoundPlan(lv, milo, [], true);
   assert.equal(planClock(lv), null);

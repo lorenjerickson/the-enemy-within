@@ -24,7 +24,7 @@ export function scriptNames(levelId?: number): ScriptNames {
   if (levelId !== undefined) {
     const tokens = listTokens(levelId);
     names.actor = tokens.map((t) => t.name);
-    names.creature = tokens.filter((t) => t.creature_id).map((t) => t.name);
+    names.creature = tokens.filter((t) => t.creature_kind_id).map((t) => t.name);
     names.light = listLights(levelId).map((l) => l.name);
     names.effect = listEffects(levelId).map((e) => e.name);
     names.hazard = listLastingAreas(levelId).map((h) => h.name);

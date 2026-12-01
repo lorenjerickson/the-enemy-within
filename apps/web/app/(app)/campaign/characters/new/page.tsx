@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getCreature, listCreatures } from "@/lib/db/catalog";
+import { getCreatureKind, listCreatureKinds } from "@/lib/db/catalog";
 import CreatureForm from "../../creatures/new/CreatureForm";
 import { submitCharacter } from "../actions";
 import { equippableItems, professionOptions } from "../formOptions";
@@ -13,10 +13,10 @@ import { services } from "@/lib/services";
 export default async function NewCharacter({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
   await connection();
   await requireGm();
-  const template = getCreature(Number((await searchParams).template));
+  const template = getCreatureKind(Number((await searchParams).template));
 
   if (!template) {
-    const creatures = listCreatures();
+    const creatures = listCreatureKinds();
     return (
       <section className="space-y-4 max-w-2xl">
         <h2 className="text-xl font-semibold">New character: choose a creature template</h2>

@@ -10,7 +10,7 @@ import type { Effect } from "@/lib/conditions";
  * Saves the effects an item gives while equipped, or a creature always has: each its own copy (backlog W), the one it
  * had or the catalog's now; a tuned one sent from the form keeps only what a copy may change (retune).
  */
-export async function saveStandingEffects(owner: { item_id: number } | { creature_id: number }, formData: FormData) {
+export async function saveStandingEffects(owner: { item_id: number } | { creature_kind_id: number }, formData: FormData) {
   await requireGm();
   const known = new Set(listEffectDefs().map((e) => e.id)), had = getStandingUses(owner);
   const sent = (() => { try { return JSON.parse(String(formData.get("copies") ?? "{}")) as Record<string, Effect>; } catch { return {}; } })();
@@ -19,5 +19,5 @@ export async function saveStandingEffects(owner: { item_id: number } | { creatur
     const base = had.find((u) => u.id === id)?.copy ?? catalogCopy(id);
     return base && sent[id] ? { id, copy: retune(base, sent[id]) } : { id };
   }));
-  revalidatePath("item_id" in owner ? `/campaign/items/${owner.item_id}` : `/campaign/creatures/${owner.creature_id}`);
+  revalidatePath("item_id" in owner ? `/campaign/items/${owner.item_id}` : `/campaign/creatures/${owner.creature_kind_id}`);
 }

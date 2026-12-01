@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creature, item, level } from "./seed";
+import { character, creatureKind, item, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { saveAction } from "@/lib/db/catalog";
 import { getRoundPlan } from "@/lib/db/rounds";
@@ -15,7 +15,7 @@ saveAction(null, { item_id: torch }, act("Bash", {}));
 
 test("a ranged attack can be aimed at a spot (in range); a melee one can't", () => {
   const lv = level("Cellar"), id = character("Ada", { equipment: { "main hand": torch } });
-  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creature("Rat"), 9, 0);
+  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creatureKind("Rat"), 9, 0);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: me, initiative: 15 }, { token_id: rat, initiative: 8 }] });
   const use = (n: string) => gearActions(me).find((g) => g.name === n)!.id, p = () => tokenPlanner(me)!;
   assert.equal(addPlanStep(p(), { kind: "action", action: "attack", use: use("Bash"), aim: { col: 1.2, row: 0.7 } }), "Only a ranged attack can be aimed at a spot");

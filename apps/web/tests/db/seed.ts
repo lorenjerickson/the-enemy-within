@@ -1,6 +1,6 @@
 // Builders for database tests: each test file has its own empty database (see tests/register.mjs).
 import { db } from "@/lib/db/connection";
-import { saveCharacter, saveCreature, saveItem, type Item } from "@/lib/db/catalog";
+import { saveCharacter, saveCreatureKind, saveItem, type Item } from "@/lib/db/catalog";
 import { saveLocation, addLevel } from "@/lib/db/maps";
 import { defaultAttributes } from "@/lib/attributes";
 import { MOVEMENT_TYPES } from "@/lib/creatureTypes";
@@ -19,9 +19,9 @@ const body = (name: string, o: { attributes?: Partial<ReturnType<typeof defaultA
 });
 
 export const character = (name: string, o: Parameters<typeof body>[1] = {}) => saveCharacter(null, null, body(name, o));
-export function creature(name: string, o: Parameters<typeof body>[1] = {}): number {
-  saveCreature(null, body(name, o));
-  return lastId("creatures");
+export function creatureKind(name: string, o: Parameters<typeof body>[1] = {}): number {
+  saveCreatureKind(null, body(name, o));
+  return lastId("creature_kinds");
 }
 export function level(name = "Ground"): number {
   saveLocation(null, { parent_id: null, name: `Place ${name}`, description: "" });

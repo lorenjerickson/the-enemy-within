@@ -8,7 +8,7 @@ import { MOVEMENT_TYPES, type Movement } from "@/lib/creatureTypes";
 import { ATTRIBUTES, MAX_SCORE, MIN_SCORE, POINT_BUY_BUDGET, pointBuySpent, type Attributes } from "@/lib/attributes";
 
 /** Reads and validates CreatureForm fields (shared by creatures and characters). */
-export async function parseCreatureForm(formData: FormData): Promise<Omit<Creature, "id">> {
+export async function parseCreatureKindForm(formData: FormData): Promise<Omit<Creature, "id">> {
   const text = (k: string) => String(formData.get(k) ?? "").trim();
   const type = text("type") as CreatureType;
   if (!CREATURE_TYPES.includes(type)) throw new Error("Invalid creature type");

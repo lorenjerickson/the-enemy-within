@@ -2,12 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { requireGm } from "@/lib/auth";
-import { saveCreature } from "@/lib/db/catalog";
-import { parseCreatureForm } from "@/lib/creatureForm";
+import { saveCreatureKind } from "@/lib/db/catalog";
+import { parseCreatureKindForm } from "@/lib/creatureKindForm";
 
 /** Creates the creature when id is null, otherwise updates it. */
 export async function submitCreature(id: number | null, formData: FormData) {
   await requireGm();
-  saveCreature(id, await parseCreatureForm(formData));
+  saveCreatureKind(id, await parseCreatureKindForm(formData));
   redirect("/campaign/creatures");
 }

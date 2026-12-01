@@ -1,4 +1,4 @@
-import { addToContainer, characterContainers, listCharacterProfessionIds, getCharacter, getCreature, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, listCharacterProfessionIds, getCharacter, getCreatureKind, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
 import { listAfflictions, getCondition } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
@@ -60,9 +60,9 @@ export function attackRange(tokenId: number, equipment?: Equipment): number {
 
 /** Who a token is (its character or creature), wearing its own equipment: a creature token's refits stay with it. */
 export function tokenWho(tokenId: number) {
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null; equipment: string | null }>("SELECT character_id, creature_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null; equipment: string | null }>("SELECT character_id, creature_kind_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
   if (t?.character_id) return getCharacter(t.character_id);
-  const c = t?.creature_id ? getCreature(t.creature_id) : undefined;
+  const c = t?.creature_kind_id ? getCreatureKind(t.creature_kind_id) : undefined;
   return c && t?.equipment ? { ...c, equipment: JSON.parse(t.equipment) as Equipment } : c;
 }
 
@@ -153,7 +153,7 @@ export function saveRefit(tokenId: number, equipment: Equipment, swap?: Refit, b
   }
   if (t.character_id) {
     const c = getCharacter(t.character_id);
-    if (c) { const { id: _id, creature_id, template_name: _t, ...rest } = c; saveCharacter(c.id, creature_id, { ...rest, equipment }); }
+    if (c) { const { id: _id, started_from, started_from_name: _t, ...rest } = c; saveCharacter(c.id, started_from, { ...rest, equipment }); }
   } else db.prepare<[string, number]>("UPDATE map_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify(equipment), tokenId);
 }
 
@@ -189,12 +189,12 @@ export function useUpItem(tokenId: number, item: NonNullable<GearAction["item"]>
  * needs: time, range (squares), to-hit, damage, roll mode.
  */
 export function gearActions(tokenId: number, equipment?: Equipment, opts: { packs?: boolean; onBelt?: { id: number; name: string; container: number; containerName: string }[] } = {}): (GearAction & { source: string })[] {
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null }>("SELECT character_id, creature_kind_id FROM map_tokens WHERE id = ?").get(tokenId);
   const who = tokenWho(tokenId);
   if (!t || !who) return [];
   type Owned = { a: ReturnType<typeof listActions>[number]; source: string; itemRange: number; item?: GearAction["item"] };
   const owned: Owned[] = [
-    ...(t.creature_id ? listActions({ creature_id: t.creature_id }).map((a) => ({ a, source: who.name, itemRange: 5 })) : []),
+    ...(t.creature_kind_id ? listActions({ creature_kind_id: t.creature_kind_id }).map((a) => ({ a, source: who.name, itemRange: 5 })) : []),
     // A character's professions grant actions too (Fortune Teller: Mesmerize).
     ...(t.character_id
       ? listCharacterProfessionIds(t.character_id).flatMap((pid) => listActions({ profession_id: pid }).map((a) => ({ a, source: professionName(pid), itemRange: 5 })))

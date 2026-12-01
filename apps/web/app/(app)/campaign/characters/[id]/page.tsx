@@ -40,7 +40,7 @@ export default async function EditCharacter({ params }: { params: Promise<{ id: 
         items={equippableItems()}
         initial={character}
         action={submitCharacter.bind(null, character.id, null)}
-        title={`Edit character${character.template_name ? ` (based on ${character.template_name})` : ""}`}
+        title={`Edit character${character.started_from_name ? ` (based on ${character.started_from_name})` : ""}`}
         submitLabel="Save character"
         extra={
           <>

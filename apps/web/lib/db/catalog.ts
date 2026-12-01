@@ -47,15 +47,15 @@ export function saveItem(id: number | null, item: Omit<Item, "id">): void {
   }
 }
 
-type CreatureRow = Omit<Creature, "attributes" | "equipment" | "movement"> & {
+type CreatureKindRow = Omit<Creature, "attributes" | "equipment" | "movement"> & {
   attributes: string;
   equipment: string;
   movement: string;
 };
 
-const CREATURE_COLUMNS = "id, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement";
+const CREATURE_KIND_COLUMNS = "id, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement";
 
-const parseCreature = (row: CreatureRow): Creature => ({
+const parseCreatureKind = (row: CreatureKindRow): Creature => ({
   ...row,
   attributes: JSON.parse(row.attributes),
   equipment: JSON.parse(row.equipment),
@@ -65,13 +65,13 @@ const parseCreature = (row: CreatureRow): Creature => ({
 /** Stored movement as speeds (an old plain number: feet per round). */
 const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
 
-export function listCreatures(): Creature[] {
-  return db.prepare<[], CreatureRow>(`SELECT ${CREATURE_COLUMNS} FROM creatures ORDER BY name`).all().map(parseCreature);
+export function listCreatureKinds(): Creature[] {
+  return db.prepare<[], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds ORDER BY name`).all().map(parseCreatureKind);
 }
 
-export function getCreature(id: number): Creature | undefined {
-  const row = db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_COLUMNS} FROM creatures WHERE id = ?`).get(id);
-  return row && parseCreature(row);
+export function getCreatureKind(id: number): Creature | undefined {
+  const row = db.prepare<[number], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds WHERE id = ?`).get(id);
+  return row && parseCreatureKind(row);
 }
 
 const toParams = (c: Omit<Creature, "id">) => ({
@@ -82,16 +82,16 @@ const toParams = (c: Omit<Creature, "id">) => ({
 });
 
 /** Inserts when id is null, otherwise updates. */
-export function saveCreature(id: number | null, c: Omit<Creature, "id">): void {
+export function saveCreatureKind(id: number | null, c: Omit<Creature, "id">): void {
   const params = toParams(c);
   if (id === null) {
-    db.prepare<Omit<CreatureRow, "id">>(
-      `INSERT INTO creatures (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
+    db.prepare<Omit<CreatureKindRow, "id">>(
+      `INSERT INTO creature_kinds (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
        VALUES (@name, @description, @image, @token_overhead, @token_side, @height, @type, @attributes, @equipment, @health, @movement)`
     ).run(params);
   } else {
-    db.prepare<CreatureRow>(
-      `UPDATE creatures SET name = @name, description = @description, image = @image, token_overhead = @token_overhead,
+    db.prepare<CreatureKindRow>(
+      `UPDATE creature_kinds SET name = @name, description = @description, image = @image, token_overhead = @token_overhead,
          token_side = @token_side, height = @height, type = @type,
          attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
     ).run({ ...params, id });
@@ -99,35 +99,35 @@ export function saveCreature(id: number | null, c: Omit<Creature, "id">): void {
 }
 
 /** A single-instance creature, copied from a creature template. */
-export type Character = Creature & { creature_id: number | null; template_name: string | null };
+export type Character = Creature & { started_from: number | null; started_from_name: string | null };
 
-const CHARACTER_SELECT = `SELECT c.id, c.creature_id, t.name AS template_name, c.name, c.description, c.image,
+const CHARACTER_SELECT = `SELECT c.id, c.started_from, k.name AS started_from_name, c.name, c.description, c.image,
   c.token_overhead, c.token_side, c.height, c.type,
-  c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creatures t ON t.id = c.creature_id`;
+  c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creature_kinds k ON k.id = c.started_from`;
 
-type CharacterRow = CreatureRow & { creature_id: number | null; template_name: string | null };
+type CharacterRow = CreatureKindRow & { started_from: number | null; started_from_name: string | null };
 
 export function listCharacters(): Character[] {
-  return db.prepare<[], CharacterRow>(`${CHARACTER_SELECT} ORDER BY c.name`).all().map((r) => ({ ...r, ...parseCreature(r) }));
+  return db.prepare<[], CharacterRow>(`${CHARACTER_SELECT} ORDER BY c.name`).all().map((r) => ({ ...r, ...parseCreatureKind(r) }));
 }
 
 export function getCharacter(id: number): Character | undefined {
   const row = db.prepare<[number], CharacterRow>(`${CHARACTER_SELECT} WHERE c.id = ?`).get(id);
-  return row && { ...row, ...parseCreature(row) };
+  return row && { ...row, ...parseCreatureKind(row) };
 }
 
 /** Inserts (based on creatureId) when id is null, otherwise updates. Returns the id. */
-export function saveCharacter(id: number | null, creatureId: number | null, c: Omit<Creature, "id">): number {
+export function saveCharacter(id: number | null, startedFrom: number | null, c: Omit<Creature, "id">): number {
   const params = toParams(c);
   if (id === null) {
     return Number(
-      db.prepare<Omit<CreatureRow, "id"> & { creature_id: number | null }>(
-        `INSERT INTO characters (creature_id, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
-         VALUES (@creature_id, @name, @description, @image, @token_overhead, @token_side, @height, @type, @attributes, @equipment, @health, @movement)`
-      ).run({ ...params, creature_id: creatureId }).lastInsertRowid
+      db.prepare<Omit<CreatureKindRow, "id"> & { started_from: number | null }>(
+        `INSERT INTO characters (started_from, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
+         VALUES (@started_from, @name, @description, @image, @token_overhead, @token_side, @height, @type, @attributes, @equipment, @health, @movement)`
+      ).run({ ...params, started_from: startedFrom }).lastInsertRowid
     );
   } else {
-    db.prepare<CreatureRow>(
+    db.prepare<CreatureKindRow>(
       `UPDATE characters SET name = @name, description = @description, image = @image, token_overhead = @token_overhead,
          token_side = @token_side, height = @height, type = @type,
          attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
@@ -351,9 +351,9 @@ export function revokeItem(professionId: number, itemId: number): void {
   db.prepare<[number, number]>("DELETE FROM profession_items WHERE profession_id = ? AND item_id = ?").run(professionId, itemId);
 }
 
-export type ActionOwnerColumn = "profession_id" | "item_id" | "creature_id";
+export type ActionOwnerColumn = "profession_id" | "item_id" | "creature_kind_id";
 
-/** Who grants an action: exactly one of { profession_id }, { item_id } or { creature_id }. */
+/** Who grants an action: exactly one of { profession_id }, { item_id } or { creature_kind_id }. */
 export type ActionOwner = { [K in ActionOwnerColumn]: Record<K, number> }[ActionOwnerColumn];
 
 export const ownerOf = (owner: ActionOwner) => Object.entries(owner)[0] as [ActionOwnerColumn, number];
@@ -401,7 +401,7 @@ type ActionFields = Omit<Action, "id" | ActionOwnerColumn>;
 type ActionRow = Omit<Action, "boosts" | "roll_grants" | "conditions"> & { boosts: string; roll_grants: string; conditions: string };
 
 const ACTION_COLUMNS =
-  "id, profession_id, item_id, creature_id, name, description, roll, attack, damage, damage_type, radius, split, boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, conditions, kind";
+  "id, profession_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split, boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, conditions, kind";
 
 export function listActions(owner: ActionOwner): Action[] {
   const [column, id] = ownerOf(owner);
@@ -416,11 +416,11 @@ export function saveAction(id: number | null, owner: ActionOwner, a: ActionField
   const params = { ...a, kind: a.kind ?? "action", area_at: a.area_at ?? "", area_fires: a.area_fires ?? "end", boosts: JSON.stringify(a.boosts), roll_grants: JSON.stringify(a.roll_grants), conditions: JSON.stringify(a.conditions) };
   if (id === null) {
     db.prepare<Omit<ActionRow, "id">>(
-      `INSERT INTO actions (profession_id, item_id, creature_id, name, description, roll, attack, damage, damage_type, radius, split,
+      `INSERT INTO actions (profession_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split,
          boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, conditions, kind)
-       VALUES (@profession_id, @item_id, @creature_id, @name, @description, @roll, @attack, @damage, @damage_type, @radius, @split,
+       VALUES (@profession_id, @item_id, @creature_kind_id, @name, @description, @roll, @attack, @damage, @damage_type, @radius, @split,
          @boosts, @roll_grants, @duration_amount, @duration_unit, @seconds, @range_ft, @area_shape, @area_ft, @save_dc, @save_attr, @save_half, @area_lasts, @area_at, @area_fires, @targets, @target_who, @target_count, @target_n, @conditions, @kind)`
-    ).run({ profession_id: null, item_id: null, creature_id: null, ...owner, ...params });
+    ).run({ profession_id: null, item_id: null, creature_kind_id: null, ...owner, ...params });
   } else {
     db.prepare<Omit<ActionRow, ActionOwnerColumn>>(
       `UPDATE actions SET name = @name, description = @description, roll = @roll, attack = @attack,

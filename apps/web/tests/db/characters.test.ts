@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creature, level } from "./seed";
+import { character, creatureKind, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { getCharacter, saveCharacter } from "@/lib/db/catalog";
 import { characterHealth, parseHealthForm, saveTokenHealth, tokenHealth } from "@/lib/health";
@@ -10,8 +10,8 @@ test("saving a character and reading it back", () => {
   const c = getCharacter(id)!;
   assert.equal(c.name, "Annis");
   assert.equal(c.attributes.might, 14);
-  const { id: _id, creature_id, template_name: _t, ...rest } = c;
-  saveCharacter(id, creature_id, { ...rest, name: "Annis Vale" });
+  const { id: _id, started_from, started_from_name: _t, ...rest } = c;
+  saveCharacter(id, started_from, { ...rest, name: "Annis Vale" });
   assert.equal(getCharacter(id)!.name, "Annis Vale");
 });
 
@@ -29,7 +29,7 @@ test("a character's token shares the character's health; a creature token keeps 
   const ct = placeCharacterToken(lv, c, 0, 0);
   saveTokenHealth(ct, { current: 4, maximum: 10, temporary: 2 });
   assert.deepEqual(characterHealth(c), { current: 4, maximum: 10, temporary: 2 });
-  const rat = creature("Rat", { health: "6" });
+  const rat = creatureKind("Rat", { health: "6" });
   const a = addCreatureToken(lv, rat, 1, 0), b = addCreatureToken(lv, rat, 2, 0);
   saveTokenHealth(a, { current: 1, maximum: 6, temporary: 0 });
   assert.equal(tokenHealth(a)!.current, 1);

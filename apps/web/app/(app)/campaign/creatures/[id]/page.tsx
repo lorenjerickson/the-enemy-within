@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getCreature, listActions, listItems } from "@/lib/db/catalog";
+import { getCreatureKind, listActions, listItems } from "@/lib/db/catalog";
 import ActionsSection from "../../ActionsSection";
 import StandingEffects from "../../StandingEffects";
 import CreatureForm from "../new/CreatureForm";
@@ -9,7 +9,7 @@ import CreatureForm from "../new/CreatureForm";
 export default async function EditCreature({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const creature = getCreature(Number((await params).id));
+  const creature = getCreatureKind(Number((await params).id));
   if (!creature) notFound();
   const items = listItems()
     .filter((i) => i.slots.length > 0)
@@ -18,10 +18,10 @@ export default async function EditCreature({ params }: { params: Promise<{ id: s
     <div className="space-y-8">
       <CreatureForm items={items} initial={creature} />
       <div className="max-w-2xl">
-        <ActionsSection owner={{ creature_id: creature.id }} actions={listActions({ creature_id: creature.id })} />
+        <ActionsSection owner={{ creature_kind_id: creature.id }} actions={listActions({ creature_kind_id: creature.id })} />
       </div>
       <div className="max-w-2xl">
-        <StandingEffects owner={{ creature_id: creature.id }} />
+        <StandingEffects owner={{ creature_kind_id: creature.id }} />
       </div>
     </div>
   );

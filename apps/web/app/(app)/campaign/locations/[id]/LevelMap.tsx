@@ -10,7 +10,7 @@ import { auraLooks } from "@/lib/auraSync";
 import { listEffectDefs } from "@/lib/db/effects";
 import { getPartyStart, listStructures, listTiles, type MapLevel } from "@/lib/db/maps";
 import { listEffects, listControls, listLights, listNotes } from "@/lib/db/mapThings";
-import { listCharacters, listCreatures } from "@/lib/db/catalog";
+import { listCharacters, listCreatureKinds } from "@/lib/db/catalog";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
 import { listLastingAreas } from "@/lib/db/areas";
 import { allegianceOf, relation } from "@/lib/sides";
@@ -107,7 +107,7 @@ export default function LevelMap({
           kind: "character" as const, id, name, type, image, token_overhead, token_side, height,
           player: players.get(getCharacterPlayer(id) ?? -1) ?? null, // so same-named characters can be told apart
         })),
-        ...listCreatures().map(({ id, name, type, image, token_overhead, token_side, height }) => ({ kind: "creature" as const, id, name, type, image, token_overhead, token_side, height })),
+        ...listCreatureKinds().map(({ id, name, type, image, token_overhead, token_side, height }) => ({ kind: "creature" as const, id, name, type, image, token_overhead, token_side, height })),
       ]}
       toPlace={gm && placement && placement.start.level_id === level.id ? placement.unplaced : []}
       partyStart={start && start.level_id === level.id ? { x: start.x, y: start.y, w: start.w, h: start.h } : null}

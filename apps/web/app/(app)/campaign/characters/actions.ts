@@ -7,7 +7,7 @@ import { requireGm } from "@/lib/auth";
 import { addToContainer, takeFromStack, saveCharacter, setCharacterRank } from "@/lib/db/catalog";
 import { deleteCharacter, setCharacterPlayer, setInParty } from "@/lib/db/tokens";
 import { revalidatePath } from "next/cache";
-import { parseCreatureForm } from "@/lib/creatureForm";
+import { parseCreatureKindForm } from "@/lib/creatureKindForm";
 import { chosenRank } from "./formOptions";
 import { currentScope, services } from "@/lib/services";
 
@@ -15,7 +15,7 @@ import { currentScope, services } from "@/lib/services";
 export async function submitCharacter(id: number | null, creatureId: number | null, formData: FormData) {
   await requireGm();
   const chosen = chosenRank(formData);
-  const saved = saveCharacter(id, creatureId, await parseCreatureForm(formData));
+  const saved = saveCharacter(id, creatureId, await parseCreatureKindForm(formData));
   setCharacterRank(saved, chosen);
   setInParty(saved, formData.get("in_party") === "on");
   const player = Number(formData.get("player_id")) || null;

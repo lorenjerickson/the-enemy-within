@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creature, level } from "./seed";
+import { character, creatureKind, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { beginGameSession, setSessionMember, startGameSession } from "@/lib/db/sessions";
 import type { User } from "@tew/domain";
@@ -22,7 +22,7 @@ test("act-as cookie values round-trip", () => {
 
 test("the GM acting as a token: an absent player's plays them, a present player's watches, a creature's is the GM's own", () => {
   const lv = level();
-  const rat = addCreatureToken(lv, creature("Rat"), 0, 0);
+  const rat = addCreatureToken(lv, creatureKind("Rat"), 0, 0);
   const a = placeCharacterToken(lv, owned("Rex", absent), 1, 0), h = placeCharacterToken(lv, owned("Betty", here), 2, 0), o = placeCharacterToken(lv, owned("Tully", out), 3, 0);
   assert.equal(resolveActor(gm, { token: rat }), gm, "no session under way: the GM");
   const s = startGameSession("{}");

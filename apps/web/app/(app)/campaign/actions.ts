@@ -60,7 +60,7 @@ export async function generateArtwork(
 const OWNER_PAGES: Record<ActionOwnerColumn, string> = {
   profession_id: "/campaign/professions/ranks",
   item_id: "/campaign/items",
-  creature_id: "/campaign/creatures",
+  creature_kind_id: "/campaign/creatures",
 };
 const ownerPath = (owner: ActionOwner) => {
   const [column, id] = ownerOf(owner);

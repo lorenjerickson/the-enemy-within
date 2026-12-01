@@ -31,7 +31,16 @@ const tableExists = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master 
 export function renameTable(from: string, to: string): void {
   if (tableExists(from) && !tableExists(to)) db.exec(`ALTER TABLE ${from} RENAME TO ${to}`);
 }
+const hasColumn = (table: string, column: string) =>
+  tableExists(table) && db.prepare<[], { name: string }>(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+export function renameColumn(table: string, from: string, to: string): void {
+  if (hasColumn(table, from) && !hasColumn(table, to)) db.exec(`ALTER TABLE ${table} RENAME COLUMN ${from} TO ${to}`);
+}
 renameTable("sessions", "logins"); // login tokens ("session" means a game night)
+renameTable("creatures", "creature_kinds"); // stat blocks ("Rat"); a creature is one placed in the world
+renameColumn("map_tokens", "creature_id", "creature_kind_id");
+renameColumn("actions", "creature_id", "creature_kind_id");
+renameColumn("characters", "creature_id", "started_from"); // the creature kind a character was made from
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -48,7 +57,7 @@ db.exec(`
     description TEXT NOT NULL DEFAULT '',
     image TEXT
   );
-  CREATE TABLE IF NOT EXISTS creatures (
+  CREATE TABLE IF NOT EXISTS creature_kinds (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
@@ -73,7 +82,7 @@ db.exec(`
   -- A character is a single-instance creature: a copy of a creature template that can then be changed freely.
   CREATE TABLE IF NOT EXISTS characters (
     id INTEGER PRIMARY KEY,
-    creature_id INTEGER REFERENCES creatures(id), -- template it was based on
+    started_from INTEGER REFERENCES creature_kinds(id), -- the creature kind it was made from
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     image TEXT,
@@ -133,7 +142,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS map_tokens (
     id INTEGER PRIMARY KEY,
     level_id INTEGER NOT NULL REFERENCES map_levels(id),
-    creature_id INTEGER REFERENCES creatures(id),
+    creature_kind_id INTEGER REFERENCES creature_kinds(id),
     character_id INTEGER REFERENCES characters(id),
     col INTEGER NOT NULL,
     row INTEGER NOT NULL
@@ -269,12 +278,12 @@ addColumn("items", "damage", "TEXT");
 addColumn("items", "attack", "TEXT");
 addColumn("items", "max_stack", "INTEGER");
 addColumn("items", "capacity", "INTEGER");
-addColumn("creatures", "type", "TEXT NOT NULL DEFAULT 'beast'");
-addColumn("creatures", "attributes", "TEXT NOT NULL DEFAULT '{}'"); // JSON Attributes
-addColumn("creatures", "equipment", "TEXT NOT NULL DEFAULT '{}'"); // JSON Equipment
-addColumn("creatures", "health", "TEXT NOT NULL DEFAULT '1d8'"); // dice formula for initial health
-addColumn("creatures", "movement", "TEXT NOT NULL DEFAULT '{}'"); // JSON Movement
-addColumn("actions", "creature_id", "INTEGER REFERENCES creatures(id)");
+addColumn("creature_kinds", "type", "TEXT NOT NULL DEFAULT 'beast'");
+addColumn("creature_kinds", "attributes", "TEXT NOT NULL DEFAULT '{}'"); // JSON Attributes
+addColumn("creature_kinds", "equipment", "TEXT NOT NULL DEFAULT '{}'"); // JSON Equipment
+addColumn("creature_kinds", "health", "TEXT NOT NULL DEFAULT '1d8'"); // dice formula for initial health
+addColumn("creature_kinds", "movement", "TEXT NOT NULL DEFAULT '{}'"); // JSON Movement
+addColumn("actions", "creature_kind_id", "INTEGER REFERENCES creature_kinds(id)");
 addColumn("actions", "boosts", "TEXT NOT NULL DEFAULT '[]'"); // JSON Boost[]
 addColumn("actions", "duration_amount", "INTEGER NOT NULL DEFAULT 1");
 addColumn("actions", "duration_unit", "TEXT NOT NULL DEFAULT ''"); // DurationUnit, '' = instant
@@ -288,8 +297,8 @@ addColumn("map_notes", "w", "REAL NOT NULL DEFAULT 1.6"); // size in grid cells
 addColumn("map_notes", "h", "REAL NOT NULL DEFAULT 1.6"); // minimum height; grows to fit text
 addColumn("map_controls", "icon", "TEXT NOT NULL DEFAULT 'GiClick'"); // react-icons Game Icons name
 addColumn("map_controls", "script", "TEXT NOT NULL DEFAULT ''"); // game script run when the button is clicked
-addColumn("creatures", "token_overhead", "TEXT"); // token art seen from above (overhead maps)
-addColumn("creatures", "token_side", "TEXT"); // token art seen side-on (portrait maps)
+addColumn("creature_kinds", "token_overhead", "TEXT"); // token art seen from above (overhead maps)
+addColumn("creature_kinds", "token_side", "TEXT"); // token art seen side-on (portrait maps)
 addColumn("characters", "token_overhead", "TEXT");
 addColumn("characters", "token_side", "TEXT");
 addColumn("map_tokens", "hp", "INTEGER");
@@ -334,7 +343,7 @@ addColumn("map_effects", "h", "REAL");
 // Effects placed as circles (centre + radius) before areas existed become the square around the circle.
 db.exec("UPDATE map_effects SET x = x - radius, y = y - radius, w = 2 * radius, h = 2 * radius WHERE radius IS NOT NULL AND w IS NULL");
 addColumn("positional_sounds", "loop", "INTEGER NOT NULL DEFAULT 0"); // 1 = plays on a loop
-addColumn("creatures", "height", "REAL NOT NULL DEFAULT 1.8"); // metres, for side-on tokens
+addColumn("creature_kinds", "height", "REAL NOT NULL DEFAULT 1.8"); // metres, for side-on tokens
 addColumn("characters", "height", "REAL NOT NULL DEFAULT 1.8");
 addColumn("map_levels", "figure_height", "REAL NOT NULL DEFAULT 1"); // portrait maps: grid cells a 1.8 m figure stands // a creature token's current health; null until first rolled
 addColumn("map_levels", "illumination", "REAL NOT NULL DEFAULT 1"); // global light, 0 = dark .. 1 = full
@@ -364,7 +373,7 @@ addColumn("items", "slots", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of Equi
 addColumn("items", "range_ft", "REAL NOT NULL DEFAULT 5"); // weapons: how far they reach (5 = melee)
 addColumn("items", "hands", "INTEGER NOT NULL DEFAULT 0"); // held in 0 (not held), 1 or 2 hands
 addColumn("items", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: on whoever has it equipped (fire resistance, +1 defense)
-addColumn("creatures", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: always on the creature (immune to poison)
+addColumn("creature_kinds", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: always on the creature (immune to poison)
 addColumn("characters", "hp", "INTEGER"); // current health; null until first rolled from the health formula
 addColumn("characters", "hp_max", "INTEGER"); // maximum health, rolled once from the formula
 addColumn("characters", "hp_temp", "INTEGER"); // temporary health, lost before current
@@ -445,7 +454,7 @@ if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'loc
 db.exec(`
   INSERT INTO assets (name, type, usage, url)
     SELECT name, 'image', 'item', image FROM items WHERE image IS NOT NULL
-    UNION ALL SELECT name, 'image', 'creature', image FROM creatures WHERE image IS NOT NULL
+    UNION ALL SELECT name, 'image', 'creature', image FROM creature_kinds WHERE image IS NOT NULL
     UNION ALL SELECT name, 'image', 'creature', image FROM characters WHERE image IS NOT NULL
     UNION ALL SELECT name || ' background', 'image', 'background', json_extract(background, '$.image') FROM map_levels
       WHERE json_extract(background, '$.image') IS NOT NULL

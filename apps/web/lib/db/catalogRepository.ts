@@ -3,8 +3,8 @@ import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemReposi
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
 import {
-  deleteProfessionGroup, deleteRank, getCreature, getItem, getProfession, getProfessionGroup, linkAdvancement, listAdvancements, listCreatures, listItems,
-  listPrerequisites, listProfessionGroups, listProfessions, listRanks, moveRank, saveCreature, saveItem, saveProfession, saveProfessionGroup, unlinkAdvancement,
+  deleteProfessionGroup, deleteRank, getCreatureKind, getItem, getProfession, getProfessionGroup, linkAdvancement, listAdvancements, listCreatureKinds, listItems,
+  listPrerequisites, listProfessionGroups, listProfessions, listRanks, moveRank, saveCreatureKind, saveItem, saveProfession, saveProfessionGroup, unlinkAdvancement,
   type Creature as KindRow, type Item as Row, type Profession as RankRow, type ProfessionGroup,
 } from "@/lib/db/catalog";
 
@@ -33,7 +33,7 @@ export const sqliteItems: ItemRepository = {
   },
 };
 
-/** Creature kinds are the `creatures` table (the database keeps its name). */
+/** Creature kinds: the `creature_kinds` table. */
 const toKind = (r: KindRow): CreatureKind => ({
   id: r.id as CreatureKindId, name: r.name, description: r.description, image: r.image, tokenOverhead: r.token_overhead,
   tokenSide: r.token_side, height: r.height, type: r.type, attributes: r.attributes, equipment: r.equipment as Equipment,
@@ -46,12 +46,12 @@ const kindRow = (k: CreatureKindFields): Omit<KindRow, "id"> => ({
 const lastId = () => Number(db.prepare<[], { id: number }>("SELECT last_insert_rowid() AS id").get()!.id);
 
 export const sqliteCreatureKinds: CreatureKindRepository = {
-  creatureKinds(scope) { assertSingle(scope); return listCreatures().map(toKind); },
-  creatureKind(scope, id) { assertSingle(scope); const r = getCreature(id); return r && toKind(r); },
+  creatureKinds(scope) { assertSingle(scope); return listCreatureKinds().map(toKind); },
+  creatureKind(scope, id) { assertSingle(scope); const r = getCreatureKind(id); return r && toKind(r); },
   saveCreatureKind(scope, id, kind) {
     assertSingle(scope);
-    if (id !== null) { saveCreature(id, kindRow(kind)); return id; }
-    return db.transaction(() => { saveCreature(null, kindRow(kind)); return lastId() as CreatureKindId; })();
+    if (id !== null) { saveCreatureKind(id, kindRow(kind)); return id; }
+    return db.transaction(() => { saveCreatureKind(null, kindRow(kind)); return lastId() as CreatureKindId; })();
   },
 };
 
