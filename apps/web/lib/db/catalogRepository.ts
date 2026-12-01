@@ -1,9 +1,9 @@
-import type { CreatureKind, CreatureKindId, Equipment, Item, ItemId, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
-import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository } from "@tew/services/catalog";
+import type { CreatureKind, CreatureKindId, Equipment, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
+import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
 import {
-  deleteProfession, deleteRank, getCreatureKind, getItem, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listItems, listNextRanks,
+  addRankModifier, deleteProfession, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getItem, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listItems, listNextRanks,
   listPreviousRanks, listProfessions, listRanks, moveRank, saveCreatureKind, saveItem, saveProfession, saveRank, unlinkRanks,
   type Creature as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow,
 } from "@/lib/db/catalog";
@@ -73,4 +73,17 @@ export const sqliteProfessions: ProfessionRepository = {
   unlink(scope, from, to) { assertSingle(scope); unlinkRanks(from, to); },
   moveRank(scope, id, after, professionId) { assertSingle(scope); moveRank(id, after, professionId); },
   deleteRank(scope, id) { assertSingle(scope); deleteRank(id); },
+};
+
+/** What ranks grant: the `rank_modifiers` and `rank_items` tables. */
+export const sqliteRankGrants: RankGrantRepository = {
+  modifiers(scope, rankId) {
+    assertSingle(scope);
+    return listRankModifiers(rankId).map((m) => ({ id: m.id, rankId: m.rank_id as RankId, target: m.target as ModifierTarget, value: m.value }));
+  },
+  addModifier(scope, rankId, m) { assertSingle(scope); return addRankModifier({ rank_id: rankId, target: m.target, value: m.value }); },
+  removeModifier(scope, id) { assertSingle(scope); removeRankModifier(id); },
+  startingItems(scope, rankId) { assertSingle(scope); return listRankItems(rankId).map(toItem); },
+  grantItem(scope, rankId, itemId) { assertSingle(scope); grantItem(rankId, itemId); },
+  revokeItem(scope, rankId, itemId) { assertSingle(scope); revokeItem(rankId, itemId); },
 };

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository } from "../catalog.ts";
+import type { ItemId, RankId } from "@tew/domain";
+import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
 import type { WorldScope } from "../scope.ts";
 
 /** What every ItemRepository must do. Each test writes items of its own and finds them by id. */
@@ -119,5 +120,33 @@ export function professionsContract(name: string, repo: () => ProfessionReposito
     r.deleteRank(scope, eye);
     r.deleteProfession(scope, law);
     assert.equal(r.profession(scope, law), undefined);
+  });
+}
+
+/** A rank and two items that exist (named "Badge …" and "Notebook …"), fresh for each test. */
+export type RankGrantFixtures = { rank: RankId; badge: ItemId; notebook: ItemId };
+
+/** What every RankGrantRepository must do. `fixtures` gives each test a rank and items of its own. */
+export function rankGrantsContract(name: string, repo: () => RankGrantRepository, scope: WorldScope, fixtures: () => RankGrantFixtures): void {
+  test(`${name}: a rank's modifiers are kept in the order added, and removed one by one`, () => {
+    const r = repo(), { rank } = fixtures();
+    const a = r.addModifier(scope, rank, { target: "skill:investigation", value: "+2" });
+    const b = r.addModifier(scope, rank, { target: "health", value: "1d4" });
+    assert.deepEqual(r.modifiers(scope, rank), [
+      { id: a, rankId: rank, target: "skill:investigation", value: "+2" },
+      { id: b, rankId: rank, target: "health", value: "1d4" },
+    ]);
+    r.removeModifier(scope, a);
+    assert.deepEqual(r.modifiers(scope, rank).map((m) => m.id), [b]);
+  });
+
+  test(`${name}: a rank's starting items, by name; granting twice keeps one; revoking removes it`, () => {
+    const r = repo(), { rank, badge, notebook } = fixtures();
+    r.grantItem(scope, rank, notebook);
+    r.grantItem(scope, rank, badge);
+    r.grantItem(scope, rank, badge);
+    assert.deepEqual(r.startingItems(scope, rank).map((i) => i.id), [badge, notebook]);
+    r.revokeItem(scope, rank, badge);
+    assert.deepEqual(r.startingItems(scope, rank).map((i) => i.id), [notebook]);
   });
 }

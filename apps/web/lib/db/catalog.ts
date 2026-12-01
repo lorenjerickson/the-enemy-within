@@ -316,38 +316,39 @@ export interface RankModifier {
   value: string;
 }
 
-export function listRankModifiers(professionId: number): RankModifier[] {
+export function listRankModifiers(rankId: number): RankModifier[] {
   return db
     .prepare<[number], RankModifier>("SELECT id, rank_id, target, value FROM rank_modifiers WHERE rank_id = ? ORDER BY id")
-    .all(professionId);
+    .all(rankId);
 }
 
-export function addRankModifier(m: Omit<RankModifier, "id">): void {
-  db.prepare<Omit<RankModifier, "id">>(
+/** Returns the new modifier's id. */
+export function addRankModifier(m: Omit<RankModifier, "id">): number {
+  return Number(db.prepare<Omit<RankModifier, "id">>(
     "INSERT INTO rank_modifiers (rank_id, target, value) VALUES (@rank_id, @target, @value)"
-  ).run(m);
+  ).run(m).lastInsertRowid);
 }
 
 export function removeRankModifier(id: number): void {
   db.prepare<[number]>("DELETE FROM rank_modifiers WHERE id = ?").run(id);
 }
 
-/** Items handed to whoever takes this profession. */
-export function listRankItems(professionId: number): Item[] {
+/** Items handed to whoever reaches this rank. */
+export function listRankItems(rankId: number): Item[] {
   return db
     .prepare<[number], ItemRow>(
       `SELECT ${ITEM_COLUMNS} FROM items WHERE id IN (SELECT item_id FROM rank_items WHERE rank_id = ?) ORDER BY name`
     )
-    .all(professionId)
+    .all(rankId)
     .map(parseItem);
 }
 
-export function grantItem(professionId: number, itemId: number): void {
-  db.prepare<[number, number]>("INSERT OR IGNORE INTO rank_items (rank_id, item_id) VALUES (?, ?)").run(professionId, itemId);
+export function grantItem(rankId: number, itemId: number): void {
+  db.prepare<[number, number]>("INSERT OR IGNORE INTO rank_items (rank_id, item_id) VALUES (?, ?)").run(rankId, itemId);
 }
 
-export function revokeItem(professionId: number, itemId: number): void {
-  db.prepare<[number, number]>("DELETE FROM rank_items WHERE rank_id = ? AND item_id = ?").run(professionId, itemId);
+export function revokeItem(rankId: number, itemId: number): void {
+  db.prepare<[number, number]>("DELETE FROM rank_items WHERE rank_id = ? AND item_id = ?").run(rankId, itemId);
 }
 
 export type ActionOwnerColumn = "rank_id" | "item_id" | "creature_kind_id";

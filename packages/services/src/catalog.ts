@@ -1,4 +1,4 @@
-import type { CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
+import type { CreatureKind, CreatureKindId, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
 import type { WorldScope } from "./scope.ts";
 
 /** An item as written by the GM (the repository gives it its id). */
@@ -69,4 +69,18 @@ export interface ProfessionRepository {
    * at it drop back to the rank before it (or have none), and what it granted (modifiers, items, actions) goes.
    */
   deleteRank(scope: WorldScope, id: RankId): void;
+}
+
+/** What a rank grants while held: modifiers, and the items whoever reaches it starts with. Contract: contracts/catalog.ts. */
+export interface RankGrantRepository {
+  /** In the order added. */
+  modifiers(scope: WorldScope, rankId: RankId): RankModifier[];
+  /** Returns the new modifier's id. */
+  addModifier(scope: WorldScope, rankId: RankId, m: { target: ModifierTarget; value: string }): number;
+  removeModifier(scope: WorldScope, id: number): void;
+  /** The items, by name. */
+  startingItems(scope: WorldScope, rankId: RankId): Item[];
+  /** Adds an item to them (once). */
+  grantItem(scope: WorldScope, rankId: RankId, itemId: ItemId): void;
+  revokeItem(scope: WorldScope, rankId: RankId, itemId: ItemId): void;
 }

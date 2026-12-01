@@ -1,5 +1,5 @@
-import type { CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
-import type { CreatureKindRepository, ItemRepository, ProfessionRepository } from "../src/catalog.ts";
+import type { CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
+import type { CreatureKindRepository, ItemRepository, ProfessionRepository, RankGrantRepository } from "../src/catalog.ts";
 
 /** A catalogue in memory, for the service's tests (it keeps the contracts like any other repository). */
 export function memoryItems(): ItemRepository {
@@ -69,4 +69,18 @@ export function memoryProfessions(): ProfessionRepository {
     },
   };
   return self;
+}
+
+/** What ranks grant, in memory (its starting items are looked up in `items`). */
+export function memoryRankGrants(items: ItemRepository): RankGrantRepository {
+  const modifiers: RankModifier[] = [], granted = new Set<string>();
+  let next = 1;
+  return {
+    modifiers: (_s, rankId) => modifiers.filter((m) => m.rankId === rankId).map((m) => ({ ...m })),
+    addModifier(_s, rankId, m) { const id = next++; modifiers.push({ id, rankId, ...m }); return id; },
+    removeModifier: (_s, id) => { const i = modifiers.findIndex((m) => m.id === id); if (i >= 0) modifiers.splice(i, 1); },
+    startingItems: (s, rankId) => items.items(s).filter((i) => granted.has(`${rankId}:${i.id}`)),
+    grantItem: (_s, rankId, itemId) => void granted.add(`${rankId}:${itemId}`),
+    revokeItem: (_s, rankId, itemId) => void granted.delete(`${rankId}:${itemId}`),
+  };
 }
