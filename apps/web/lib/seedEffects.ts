@@ -1,5 +1,5 @@
 import type { Duration, Lifecycle, Modifier } from "@/lib/conditions";
-import { CONDITION_SENTENCE, MADE_CONDITION, compile, compileLifecycle, readRule } from "@/lib/effectGrammar";
+import { CONDITION_SENTENCE, MADE_EFFECT, compile, compileLifecycle, readRule } from "@/lib/effectGrammar";
 
 /**
  * Catalog effects added once at start-up (`seedCatalogEffects` in lib/db.ts), written as the effect builder's
@@ -46,8 +46,8 @@ export function compileSeed(e: (typeof SEEDED_EFFECTS)[number], effectId: (name:
     if (!out.modifiers.length) throw new Error(`${e.name}: "${text}" can't be saved: ${out.notes.join("; ")}`);
     const madeId = out.creates ? make(out.creates as SeedMade) : 0;
     return out.modifiers.map((m) => {
-      if ("condition" in m && m.condition === MADE_CONDITION) return { ...m, condition: madeId };
-      if ("condition" in m && m.condition === -1) throw new Error(`${e.name}: "${text}" names an effect that isn't in the catalog`);
+      if ("effect" in m && m.effect === MADE_EFFECT) return { ...m, effect: madeId };
+      if ("effect" in m && m.effect === -1) throw new Error(`${e.name}: "${text}" names an effect that isn't in the catalog`);
       return m;
     });
   });

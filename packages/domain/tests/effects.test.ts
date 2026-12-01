@@ -10,8 +10,8 @@ test("effects: an effect gets its lifecycle's defaults; modifiers by kind; an ef
   assert.equal(Modifier.safeParse({ kind: "speed", factor: 0.5 }).success, true);
   assert.equal(Modifier.safeParse({ kind: "speed", value: 0.5 }).success, false, "each kind its own fields");
   assert.equal(Modifier.safeParse({ kind: "teleport" }).success, false);
-  assert.equal(Modifier.parse({ kind: "aura", condition: 7, radius: 10, who: "enemy", self: false, look: "poison" }).kind, "aura");
-  assert.equal(Modifier.parse({ kind: "trigger", on: "hit", reach: "melee", damage: "1d6", damageType: "fire", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other" }).kind, "trigger");
+  assert.equal(Modifier.parse({ kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, look: "poison" }).kind, "aura");
+  assert.equal(Modifier.parse({ kind: "trigger", on: "hit", reach: "melee", damage: "1d6", damageType: "fire", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other" }).kind, "trigger");
   const effect = Effect.parse(poisoned);
   assert.equal(EffectInstance.parse({ effect, roundsLeft: 3, by: null }).roundsLeft, 3);
   assert.equal(EffectInstance.safeParse({ effect, roundsLeft: 3, by: 0 }).success, false, "put on by a token, or no one");

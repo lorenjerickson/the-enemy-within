@@ -154,10 +154,10 @@ export const EFFECT_SENTENCE: Slot[] = [{
 /** A sentence's filled blanks, by slot id (an amount from a modifier: `amount` = "your:fortitude" / "its:might"). */
 export type Filled = Record<string, string | number>;
 /** A condition a shortcut sentence makes for itself (a stacking bonus): its name, its one effect's modifiers and its lifecycle. */
-export type MadeCondition = { name: string; effect: Modifier[]; rounds: number; reapply: "stack"; stack_limit: number };
-export type Compiled = { modifiers: Modifier[]; notes: string[]; creates?: MadeCondition };
+export type MadeEffect = { name: string; effect: Modifier[]; rounds: number; reapply: "stack"; stack_limit: number };
+export type Compiled = { modifiers: Modifier[]; notes: string[]; creates?: MadeEffect };
 /** Stands for the condition a shortcut sentence makes, until it's saved and has an id. */
-export const MADE_CONDITION = -2;
+export const MADE_EFFECT = -2;
 
 const signed = (v: string) => (/^[+-]/.test(v) ? v : `+${v}`);
 /** The engine's roll kinds for a "which roll" choice (a group: one per attribute). */
@@ -180,7 +180,7 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
   const amount = String(f.dice ?? f.amount);
   const cond = f.condition !== undefined ? conditionId(String(f.condition)) : 0;
   const trigger = (on: "hit" | "hitting" | "start" | "moves" | "damaged" | "attacked" | "would_hit", extra: Partial<Extract<Modifier, { kind: "trigger" }>> = {}): Modifier => ({
-    kind: "trigger", on, reach: f.reach === "melee" ? "melee" : "any", damage: "", damageType: "", saveAttr: save ? (f.save_attr as Attribute) : "", saveDc: save ? Number(f.save_dc) : 12, saveHalves: half, ...pct, condition: 0, conditionOn: "other", ...(f.reaction !== undefined ? { reaction: true } : {}), ...extra,
+    kind: "trigger", on, reach: f.reach === "melee" ? "melee" : "any", damage: "", damageType: "", saveAttr: save ? (f.save_attr as Attribute) : "", saveDc: save ? Number(f.save_dc) : 12, saveHalves: half, ...pct, effect: 0, effectOn: "other", ...(f.reaction !== undefined ? { reaction: true } : {}), ...extra,
   });
   /** An amount as a trigger has it: dice (or a number), or an attribute's modifier (yours, or the other creature's). */
   const amountOf = (): Partial<Extract<Modifier, { kind: "trigger" }>> => {
@@ -192,8 +192,8 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
   const triggerOutcome = (on: "hit" | "hitting" | "start" | "moves" | "damaged" | "attacked" | "would_hit"): Compiled => {
     const from = f.from !== undefined ? { from: "source" as const } : {};
     if (f.outcome === "it_takes") return one(trigger(on, { ...amountOf(), damageType: f.type as never, ...from }));
-    if (f.outcome === "it_gains") return one(trigger(on, { condition: cond, conditionOn: "other", ...from }));
-    if (f.outcome === "you_gain") return one(trigger(on, { condition: cond, conditionOn: "self", ...from }));
+    if (f.outcome === "it_gains") return one(trigger(on, { effect: cond, effectOn: "other", ...from }));
+    if (f.outcome === "you_gain") return one(trigger(on, { effect: cond, effectOn: "self", ...from }));
     if (f.outcome === "you_take" || f.outcome === "you_take_extra") return one(trigger(on, { ...amountOf(), damageType: f.type as never, damageTo: on === "start" || on === "moves" ? undefined : "self", ...from })); // backwash; more damage on hits against you
     if (f.outcome === "your_health") return one(trigger(on, { ...amountOf(), heal: true, damageTo: "self", ...from }));
     return none("that outcome isn't in the engine yet");
@@ -212,7 +212,7 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
     case "nocrit":
       return one({ kind: "nocrit" });
     case "aura":
-      return one({ kind: "aura", condition: cond, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, ...(f.look ? { look: f.look as EffectKind } : {}) });
+      return one({ kind: "aura", effect: cond, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, ...(f.look ? { look: f.look as EffectKind } : {}) });
     case "your": {
       if (f.stat === "crit") return one({ kind: "crit", range: Number(f.range) });
       if (f.stat === "speed") return one({ kind: "speed", factor: Number(String(f.how).slice(1)) });
@@ -265,8 +265,8 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
     case "hit_by_source":
       return one({ kind: "extra", value: amount, damageType: f.type as never, when: "taking" });
     case "damaged":
-      // "Your [defense] increases by [1] for [3] rounds": a stacking condition made for it (its id once saved: MADE_CONDITION).
-      if (f.outcome === "your_stat") return { modifiers: [trigger("damaged", { condition: MADE_CONDITION, conditionOn: "self", ...(f.from !== undefined ? { from: "source" as const } : {}) })], notes, creates: { name: `${signed(amount)} ${f.stat}`, effect: [{ kind: "boost", target: f.stat as ModifierTarget, value: signed(amount) }], rounds: Number(f.rounds), reapply: "stack", stack_limit: Number(f.stack_limit ?? 0) } };
+      // "Your [defense] increases by [1] for [3] rounds": a stacking condition made for it (its id once saved: MADE_EFFECT).
+      if (f.outcome === "your_stat") return { modifiers: [trigger("damaged", { effect: MADE_EFFECT, effectOn: "self", ...(f.from !== undefined ? { from: "source" as const } : {}) })], notes, creates: { name: `${signed(amount)} ${f.stat}`, effect: [{ kind: "boost", target: f.stat as ModifierTarget, value: signed(amount) }], rounds: Number(f.rounds), reapply: "stack", stack_limit: Number(f.stack_limit ?? 0) } };
       return triggerOutcome("damaged");
     case "moves":
       return triggerOutcome("moves");
@@ -389,7 +389,7 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
       if (m.heal) return [{ when, ...from, outcome: "your_health", amount }];
       // A stacking condition a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
       const g = m.given, given = g ? modifiersOf(g) : [], b = given.length === 1 ? given[0] : undefined;
-      if (m.on === "damaged" && m.conditionOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
+      if (m.on === "damaged" && m.effectOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
         return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
       if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damageType || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];
       const save: Filled = m.saveAttr ? saveFilled(m) : {};
@@ -397,7 +397,7 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
       const out: Filled[] = [];
       if (m.damage || m.amountMod) out.push({ when, ...reach, ...from, outcome: m.on === "hitting" ? "add" : m.on === "hit" || m.on === "attacked" ? "it_takes" : "you_take", dice: amount, type: m.damageType || "untyped", ...save });
       if (m.reroll) out.push({ when, ...reach, ...from, outcome: "it_rerolls" });
-      if (m.condition) out.push({ when, ...reach, ...from, outcome: own || m.on === "damaged" || m.conditionOn === "self" ? "you_gain" : "it_gains", condition: m.given?.name ?? conditionName(m.condition) });
+      if (m.effect) out.push({ when, ...reach, ...from, outcome: own || m.on === "damaged" || m.effectOn === "self" ? "you_gain" : "it_gains", condition: m.given?.name ?? conditionName(m.effect) });
       return out;
     }
     case "reroll":
@@ -415,7 +415,7 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
     case "sense":
       return [m.sense === "blind" ? { when: "you", cant: "see", feet: m.range ?? 5 } : m.sense === "invisible" ? { when: "are", are: "invisible" } : m.sense === "seeinvisible" ? { when: "can" } : { when: "your", stat: "darkvision", how: "min", to: m.range ?? 60 }];
     case "aura":
-      return [{ when: "aura", radius: m.radius, who: m.who, ...(m.self ? { self: 1 } : {}), condition: m.given?.name ?? conditionName(m.condition), ...(m.look ? { look: m.look } : {}) }];
+      return [{ when: "aura", radius: m.radius, who: m.who, ...(m.self ? { self: 1 } : {}), condition: m.given?.name ?? conditionName(m.effect), ...(m.look ? { look: m.look } : {}) }];
   }
 }
 

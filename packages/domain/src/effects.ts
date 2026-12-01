@@ -32,8 +32,8 @@ export const Trigger = z.object({
   saveAttr: NoneOr(Attribute), // the other creature's save against the damage
   saveDc: z.number(),
   saveHalves: z.boolean(), // a save halves it (else negates it)
-  condition: z.union([EffectId, z.literal(0)]), // an effect put on someone (0 = none)
-  conditionOn: z.enum(["other", "self"]),
+  effect: z.union([EffectId, z.literal(0)]), // an effect put on someone (0 = none)
+  effectOn: z.enum(["other", "self"]),
   damageTo: z.enum(["other", "self"]).optional(), // who takes the damage: the other creature (default), or whoever has it
   heal: z.boolean().optional(),
   amountMod: z.object({ whose: z.enum(["self", "other"]), attr: Attribute }).optional(), // adds an attribute's modifier to the amount
@@ -67,7 +67,7 @@ export const Modifier = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("strain"), attribute: Attribute, points: z.number() }), // strain points as it lands
   z.object({ kind: z.literal("sense"), sense: Sense, range: z.number().optional() }),
   z.object({ kind: z.literal("cap"), target: z.union([ModifierTarget, z.literal("darkvision")]), value: z.number(), unit: z.string().optional() }), // at most this
-  z.object({ kind: z.literal("aura"), condition: EffectId, radius: z.number(), who: TargetWho, self: z.boolean(), look: Look.optional() }), // an effect on those within radius ft
+  z.object({ kind: z.literal("aura"), effect: EffectId, radius: z.number(), who: TargetWho, self: z.boolean(), look: Look.optional() }), // an effect on those within radius ft
 ]);
 export type Modifier = z.infer<typeof Modifier>;
 

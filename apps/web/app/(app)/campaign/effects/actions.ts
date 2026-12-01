@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { getEffectDef, listEffectDefs, removeEffectDef, saveEffectDef } from "@/lib/db/effects";
 import type { Modifier } from "@/lib/conditions";
-import { CONDITION_SENTENCE, MADE_CONDITION, checkRule, compile, compileLifecycle, type Filled } from "@/lib/effectGrammar";
+import { CONDITION_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, type Filled } from "@/lib/effectGrammar";
 
 const readJson = (text: string, what: string): Filled[] => {
   let v: unknown;
@@ -35,9 +35,9 @@ export async function submitEffect(id: number | null, formData: FormData) {
       if (out.creates) {
         const made = out.creates;
         const madeId = effects.find((e) => e.name === made.name)?.id ?? saveEffectDef(null, { name: made.name, description: "Made by an effect's rule.", modifiers: made.effect, rounds: made.rounds, reapply: made.reapply, stackLimit: made.stack_limit });
-        out.modifiers = out.modifiers.map((m) => ("condition" in m && m.condition === MADE_CONDITION ? { ...m, condition: madeId } : m));
+        out.modifiers = out.modifiers.map((m) => ("effect" in m && m.effect === MADE_EFFECT ? { ...m, condition: madeId } : m));
       }
-      if (out.modifiers.some((m) => "condition" in m && m.condition === -1)) throw new Error(`Rule ${i + 1}: that effect isn't in the catalog`);
+      if (out.modifiers.some((m) => "effect" in m && m.effect === -1)) throw new Error(`Rule ${i + 1}: that effect isn't in the catalog`);
       return out.modifiers;
     });
   }

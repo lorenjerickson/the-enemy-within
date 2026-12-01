@@ -24,11 +24,11 @@ test("every seeded effect is in the catalog at start-up, with its rules and life
 
 test("rules that name other effects point at them", () => {
   const aura = byName("Miasmic")!.modifiers.find((m) => m.kind === "aura");
-  assert.equal(aura && "condition" in aura && aura.condition, byName("Sickly")!.id); // a built-in piece, added for it in a new campaign
+  assert.equal(aura && "effect" in aura && aura.effect, byName("Sickly")!.id); // a built-in piece, added for it in a new campaign
   const vigil = byName("Vigilant")!.modifiers.find((m) => m.kind === "trigger");
-  assert.equal(vigil && "condition" in vigil && vigil.condition, byName("Hampered")!.id);
+  assert.equal(vigil && "effect" in vigil && vigil.effect, byName("Hampered")!.id);
   const frenzy = byName("Frenzied")!.modifiers.find((m) => m.kind === "trigger");
-  const made = listEffectDefs().find((e) => frenzy && "condition" in frenzy && e.id === frenzy.condition);
+  const made = listEffectDefs().find((e) => frenzy && "effect" in frenzy && e.id === frenzy.effect);
   assert.equal(made?.name, "+1 damage");
   assert.deepEqual([made!.reapply, made!.stackLimit], ["stack", 3]);
 });

@@ -514,7 +514,7 @@ export function resolveMovement(
           log.push(`${sec} s: ${nameOf(other)} is down.`);
         }
       } else if (!m.damage && !m.amountMod && m.on !== "moves" && !m.reaction && !m.reroll) log.push(`${sec} s: ${t.name} (${nameOf(t.owner)}) fires.`);
-      if (m.given) afflict(m.conditionOn === "self" ? t.owner : t.other, m.given, t.owner, sec);
+      if (m.given) afflict(m.effectOn === "self" ? t.owner : t.other, m.given, t.owner, sec);
       if (m.reroll) {
         rerollAsked = true;
         if (!m.reaction) log.push(`${sec} s: ${t.name} (${nameOf(t.owner)}) makes ${nameOf(t.other)} reroll.`);

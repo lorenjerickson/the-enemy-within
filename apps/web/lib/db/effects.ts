@@ -51,10 +51,10 @@ const parseEffect = (r: EffectRow): Effect => {
 /** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). */
 export function listEffectDefs(): Effect[] {
   const raw = db.prepare<[], EffectRow>("SELECT * FROM effects ORDER BY name").all().map(parseEffect);
-  const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.condition);
+  const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.effect);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;
   const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? withLifecycleDefaults(e) : undefined; };
-  return raw.map((e) => ({ ...e, modifiers: e.modifiers.map((m) => (gives(m) ? { ...m, given: given((m as { condition: number }).condition) } : m)) }));
+  return raw.map((e) => ({ ...e, modifiers: e.modifiers.map((m) => (gives(m) ? { ...m, given: given((m as { effect: number }).effect) } : m)) }));
 }
 
 export function getEffectDef(id: number): Effect | undefined {

@@ -99,6 +99,9 @@ export function runMigrations(): void {
     }
   });
 
+  // Once (E4b, 2026-12-01): what a stored trigger or aura puts on someone, in the domain's words (effect, effectOn).
+  once("modifiers give an effect, not a condition (E4b)", () => renameModifierFields({ condition: "effect", conditionOn: "effectOn" }));
+
   // Last, once every table exists: the built-in effects are seeded.
   settleEffects();
   trapsToHazards(); // traps become dormant hazards (backlog X): nothing to do once map_traps is empty

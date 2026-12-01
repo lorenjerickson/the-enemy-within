@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CONDITION_SENTENCE, EFFECT_SENTENCE, MADE_CONDITION, checkRule, compile, compileLifecycle, effectSentences, effectText, idsUnder, lifecycleSentences, readRule, render, sentencesOf,
+  CONDITION_SENTENCE, EFFECT_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, effectSentences, effectText, idsUnder, lifecycleSentences, readRule, render, sentencesOf,
 } from "@/lib/effectGrammar";
 import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@/lib/builtinConditions";
 import type { Modifier, Trigger } from "@/lib/conditions";
@@ -12,7 +12,7 @@ const nameOf = (id: number) => CONDITIONS[id] ?? `#${id}`;
 const idOf = (name: string) => Number(Object.entries(CONDITIONS).find(([, n]) => n === name)?.[0] ?? -1);
 const names = Object.values(CONDITIONS);
 
-const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
+const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other", ...t });
 
 /** Modifiers the effect form and builder can make, one of each shape. */
 const SAMPLES: Modifier[] = [
@@ -64,14 +64,14 @@ const SAMPLES: Modifier[] = [
   { kind: "nocrit" },
   { kind: "strain", attribute: "sanity", points: 2 },
   { kind: "strain", attribute: "sanity", points: -1 },
-  { kind: "aura", condition: 7, radius: 10, who: "enemy", self: false },
+  { kind: "aura", effect: 7, radius: 10, who: "enemy", self: false },
   trig({ on: "hit", reach: "melee", damage: "1d6", damageType: "fire" }),
-  trig({ on: "hitting", condition: 5, conditionOn: "other" }),
+  trig({ on: "hitting", effect: 5, effectOn: "other" }),
   trig({ on: "start", damage: "1d4", damageType: "fire" }),
   trig({ on: "moves", damage: "2d8", damageType: "thunder" }),
   trig({ on: "hit", damage: "2d6", damageType: "lightning", saveAttr: "agility", saveDc: 14 }),
-  trig({ on: "attacked", condition: 7, conditionOn: "other", reaction: true }),
-  trig({ on: "would_hit", condition: 6, conditionOn: "self", reaction: true }),
+  trig({ on: "attacked", effect: 7, effectOn: "other", reaction: true }),
+  trig({ on: "would_hit", effect: 6, effectOn: "self", reaction: true }),
   trig({ on: "would_hit", reroll: true, reaction: true }),
   trig({ on: "hitting", heal: true, damage: "", amountMod: { whose: "self", attr: "fortitude" }, damageTo: "self" }),
   trig({ on: "hitting", heal: true, damage: "1d4", damageTo: "self" }),
@@ -169,7 +169,7 @@ test("'when you take damage, your defense increases' makes a stacking condition 
   const r = readRule(text, names);
   if (!r.complete) return assert.fail(`didn't read: ${r.error}; next: ${r.next.map((n) => n.text).join(" | ")}`);
   const c = compile(r.filled);
-  assert.equal((c.modifiers[0] as Trigger).condition, MADE_CONDITION);
+  assert.equal((c.modifiers[0] as Trigger).effect, MADE_EFFECT);
   assert.equal(c.creates?.rounds, 3);
   assert.equal(c.creates?.reapply, "stack");
   assert.deepEqual(c.creates?.effect, [{ kind: "boost", target: "defense", value: "+1" }]);
@@ -222,7 +222,7 @@ test("lifecycles: while equipped and always read, render and compile", () => {
 });
 
 test("rules name other effects: 'it gains the Burning effect'", () => {
-  const texts = effectSentences([trig({ on: "hitting", condition: 5, conditionOn: "other" })], nameOf);
+  const texts = effectSentences([trig({ on: "hitting", effect: 5, effectOn: "other" })], nameOf);
   assert.deepEqual(texts, ["When you hit a creature, it gains the Burning effect."]);
 });
 

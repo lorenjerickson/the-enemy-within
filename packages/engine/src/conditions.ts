@@ -40,7 +40,7 @@ export type Modifier =
   | { kind: "strain"; attribute: Attribute; points: number } // strain points on an attribute as it lands (each −1; negative: treatment takes them off); they outlast the condition and drain with rest
   | { kind: "sense"; sense: Sense; range?: number } // what they can see, and whether they can be seen (darkvision: range in ft; blind: how far they still perceive, ft, default 5)
   | { kind: "cap"; target: ModifierTarget | "darkvision"; value: number; unit?: string } // at most this ("reduced to"); the lowest cap wins, over boosts and "becomes"
-  | { kind: "aura"; condition: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: EffectKind }; // look: drawn round them on the map (a green haze) // gives a condition to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that condition, filled in when read
+  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: EffectKind }; // look: drawn round them on the map (a green haze) // gives a condition to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that condition, filled in when read
 
 /**
  * Something that fires on an event: when they're hit (the other creature: the attacker) or when they hit someone (the
@@ -57,8 +57,8 @@ export type Trigger = {
   saveAttr: Attribute | ""; // the other creature's save against the damage
   saveDc: number;
   saveHalves: boolean; // a save halves it (else negates it)
-  condition: number; // a catalog condition put on someone (0 = none)
-  conditionOn: "other" | "self";
+  effect: number; // a catalog effect put on someone (0 = none)
+  effectOn: "other" | "self";
   given?: Effect; // that condition, filled in when read
   damageTo?: "other" | "self"; // who takes the damage (or the healing): the other creature (default), or whoever has it (backwash)
   heal?: boolean; // heals instead of damaging
@@ -263,7 +263,7 @@ export function describeModifier(m: Modifier): string {
     const other = m.damageTo === "self" ? "them" : m.on === "hit" || m.on === "attacked" || m.on === "would_hit" ? "the attacker" : m.on === "hitting" ? "whoever they hit" : m.on === "damaged" ? "whoever hurt them" : "them";
     const what = [
       (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damageType ? ` ${m.damageType}` : ""} damage`} to ${other}${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc}: ${savePct(m)}% on a save)` : ""}`,
-      m.condition && `${m.given?.name ?? "a condition"} on ${m.conditionOn === "self" ? "themselves" : other}`,
+      m.effect && `${m.given?.name ?? "a condition"} on ${m.effectOn === "self" ? "themselves" : other}`,
       m.reroll && "the attacker rerolls and uses the lower result",
     ].filter(Boolean).join(" and ");
     const own = m.on === "moves" || m.on === "start";
