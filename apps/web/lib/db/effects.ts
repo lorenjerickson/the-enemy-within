@@ -106,7 +106,7 @@ export function removeEffectDef(id: number): void {
 export type OldEffectDef = { id: number; name: string; description: string; per_round: string; per_round_kind: string; damage_type: DamageType | ""; rounds: number; save_attr: Attribute | ""; save_dc: number; boosts: Boost[]; roll_grants: RollGrant[] };
 
 export const oldModifiers = (o: OldEffectDef): Modifier[] => [
-  ...(o.per_round ? [{ kind: "periodic" as const, value: o.per_round, heal: o.per_round_kind === "healing", damage_type: o.damage_type }] : []),
+  ...(o.per_round ? [{ kind: "periodic" as const, value: o.per_round, heal: o.per_round_kind === "healing", damageType: o.damage_type }] : []),
   ...o.boosts.map((b) => ({ kind: "boost" as const, target: b.target, value: b.value })),
   ...o.roll_grants.map((g) => ({ kind: "roll" as const, roll: g.roll, mode: g.mode })),
 ];

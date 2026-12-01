@@ -24,10 +24,10 @@ export type RollTweak = { kind: "reroll"; roll: RollKind; at: number } | { kind:
 export type Modifier =
   | { kind: "boost"; target: ModifierTarget; value: string; unit?: string } // add a number or dice (+2, -1d4); unit: a speed change's (unsaid: ft per round)
   | { kind: "roll"; roll: RollKind; mode: "advantage" | "disadvantage" }
-  | { kind: "periodic"; value: string; heal: boolean; damage_type: DamageType | ""; saveAttr?: Attribute | ""; saveDc?: number; savePct?: number } // at the end of each round (a save leaves savePct % of the damage)
-  | { kind: "instant"; value: string; heal: boolean; damage_type: DamageType | "" } // once, as the condition lands (a healing draught)
-  | { kind: "resist"; damage_type: DamageType; level: Resist } // how they take a kind of damage
-  | { kind: "extra"; value: string; damage_type: DamageType | ""; when: "dealing" | "taking" } // extra dice on a hit: on their hits, or on hits against them (by whoever put it on them)
+  | { kind: "periodic"; value: string; heal: boolean; damageType: DamageType | ""; saveAttr?: Attribute | ""; saveDc?: number; savePct?: number } // at the end of each round (a save leaves savePct % of the damage)
+  | { kind: "instant"; value: string; heal: boolean; damageType: DamageType | "" } // once, as the condition lands (a healing draught)
+  | { kind: "resist"; damageType: DamageType; level: Resist } // how they take a kind of damage
+  | { kind: "extra"; value: string; damageType: DamageType | ""; when: "dealing" | "taking" } // extra dice on a hit: on their hits, or on hits against them (by whoever put it on them)
   | { kind: "forbid"; what: Forbid } // can't do it at all (Incapacitated: no actions, bonus actions or reactions)
   | { kind: "autofail"; save: Attribute } // fails that kind of save without rolling (Stunned: Might and Agility)
   | { kind: "speed"; factor: number } // their speed multiplied (×½ crawling, ×2 hasted), after any boosts; several multiply together
@@ -53,7 +53,7 @@ export type Trigger = {
   on: TriggerEvent;
   reach: "melee" | "any";
   damage: string; // dice to the other creature ('' = none)
-  damage_type: DamageType | "";
+  damageType: DamageType | "";
   saveAttr: Attribute | ""; // the other creature's save against the damage
   saveDc: number;
   saveHalves: boolean; // a save halves it (else negates it)
@@ -125,8 +125,8 @@ export type Extra = { value: string; damage_type: string; name: string; from?: n
 export function extrasOf(mods: Modifier[], name: string, from: number | null = null): { dealing: Extra[]; taking: Extra[] } {
   const x = mods.filter((m) => m.kind === "extra") as Extract<Modifier, { kind: "extra" }>[];
   return {
-    dealing: x.filter((m) => m.when === "dealing").map((m) => ({ value: m.value, damage_type: m.damage_type, name })),
-    taking: x.filter((m) => m.when === "taking").map((m) => ({ value: m.value, damage_type: m.damage_type, name, from })),
+    dealing: x.filter((m) => m.when === "dealing").map((m) => ({ value: m.value, damage_type: m.damageType, name })),
+    taking: x.filter((m) => m.when === "taking").map((m) => ({ value: m.value, damage_type: m.damageType, name, from })),
   };
 }
 
@@ -147,7 +147,7 @@ export const afterResist = (amount: number, r: Resist | null) => (r === "immune"
 
 /** Resistances from modifiers, by damage type. */
 export function resistsOf(mods: Modifier[], into: Record<string, Resist[]> = {}): Record<string, Resist[]> {
-  for (const m of mods) if (m.kind === "resist") (into[m.damage_type] ??= []).push(m.level);
+  for (const m of mods) if (m.kind === "resist") (into[m.damageType] ??= []).push(m.level);
   return into;
 }
 
@@ -248,8 +248,8 @@ export function rollChanges(c: Condition | Pick<Condition, "effects">): { boosts
 
 /** "1d2 poison damage a round", "disadvantage on their attack rolls", "+2 defense". */
 export function describeModifier(m: Modifier): string {
-  if (m.kind === "periodic") return m.heal ? `heals ${m.value} a round` : `${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage a round${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc ?? 12}: ${savePct(m)}% on a save)` : ""}`;
-  if (m.kind === "instant") return m.heal ? `heals ${m.value}` : `${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage at once`;
+  if (m.kind === "periodic") return m.heal ? `heals ${m.value} a round` : `${m.value}${m.damageType ? ` ${m.damageType}` : ""} damage a round${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc ?? 12}: ${savePct(m)}% on a save)` : ""}`;
+  if (m.kind === "instant") return m.heal ? `heals ${m.value}` : `${m.value}${m.damageType ? ` ${m.damageType}` : ""} damage at once`;
   if (m.kind === "roll") return `${m.mode} on ${rollKindLabel(m.roll).toLowerCase()}`;
   if (m.kind === "forbid") return `can't ${m.what === "actions" ? "take actions" : m.what === "bonus" ? "take bonus actions" : m.what === "reactions" ? "react" : m.what === "movement" ? "move" : "attack whoever caused it"}`;
   if (m.kind === "autofail") return `fails ${m.save} saves`;
@@ -264,7 +264,7 @@ export function describeModifier(m: Modifier): string {
   if (m.kind === "trigger") {
     const other = m.damageTo === "self" ? "them" : m.on === "hit" || m.on === "attacked" || m.on === "would_hit" ? "the attacker" : m.on === "hitting" ? "whoever they hit" : m.on === "damaged" ? "whoever hurt them" : "them";
     const what = [
-      (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damage_type ? ` ${m.damage_type}` : ""} damage`} to ${other}${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc}: ${savePct(m)}% on a save)` : ""}`,
+      (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damageType ? ` ${m.damageType}` : ""} damage`} to ${other}${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc}: ${savePct(m)}% on a save)` : ""}`,
       m.condition && `${m.given?.name ?? "a condition"} on ${m.conditionOn === "self" ? "themselves" : other}`,
       m.reroll && "the attacker rerolls and uses the lower result",
     ].filter(Boolean).join(" and ");
@@ -276,8 +276,8 @@ export function describeModifier(m: Modifier): string {
   if (m.kind === "set") return `${targetLabel(m.target).toLowerCase()} becomes ${m.value}${m.plus ? ` + ${m.plus}` : ""}`;
   if (m.kind === "multiply") return `${targetLabel(m.target).toLowerCase()} ×${m.factor === 0.5 ? "½" : m.factor}`;
   if (m.kind === "speed") return m.factor === 0 ? "speed 0" : m.factor === 0.5 ? "half speed" : `speed ×${m.factor}`;
-  if (m.kind === "extra") return m.when === "dealing" ? `+${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage on their hits` : `takes +${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage when hit by its source`;
-  if (m.kind === "resist") return `${m.level === "immune" ? "immune to" : m.level} ${m.level === "immune" ? "" : "to "}${m.damage_type}`.replace("  ", " ");
+  if (m.kind === "extra") return m.when === "dealing" ? `+${m.value}${m.damageType ? ` ${m.damageType}` : ""} damage on their hits` : `takes +${m.value}${m.damageType ? ` ${m.damageType}` : ""} damage when hit by its source`;
+  if (m.kind === "resist") return `${m.level === "immune" ? "immune to" : m.level} ${m.level === "immune" ? "" : "to "}${m.damageType}`.replace("  ", " ");
   return `${m.value} ${targetLabel(m.target).toLowerCase()}`;
 }
 

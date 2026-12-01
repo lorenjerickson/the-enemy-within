@@ -271,10 +271,10 @@ export function resolveMovement(
         log.push(`${sec} s: ${nameOf(id)} is healed for ${after - before} (${c.name}); ${after} health.`);
         story.push({ sec, k: "healed", who: id, source: c.name, much: after - before });
       } else if (n > 0) {
-        const t = takenBy(id, n, m.damage_type);
+        const t = takenBy(id, n, m.damageType);
         const after = Math.max(0, before - t.n);
         hp.set(id, after);
-        log.push(`${sec} s: ${c.name} deals ${nameOf(id)} ${t.n}${m.damage_type ? ` ${m.damage_type}` : ""} damage${t.note}; ${after} left.`);
+        log.push(`${sec} s: ${c.name} deals ${nameOf(id)} ${t.n}${m.damageType ? ` ${m.damageType}` : ""} damage${t.note}; ${after} left.`);
         story.push({ sec, k: "effect", who: id, name: c.name, much: t.n, heal: false, hurt: hurt(id, t.n) });
         if (t.n > 0) wasHurt(id, sec, t.n, c.id, by);
         if (after <= 0) {
@@ -503,9 +503,9 @@ export function resolveMovement(
             saved = ` (${m.saveAttr} ${total} vs DC ${m.saveDc}: ${pct === 50 ? "halved" : pct === 0 ? "none" : `${pct}%`})`;
           } else saved = ` (${m.saveAttr} ${total} vs DC ${m.saveDc})`;
         }
-        const tk = takenBy(other, n, m.damage_type || undefined), before = hp.get(other)!, after = Math.max(0, before - tk.n);
+        const tk = takenBy(other, n, m.damageType || undefined), before = hp.get(other)!, after = Math.max(0, before - tk.n);
         hp.set(other, after);
-        log.push(`${sec} s: ${t.name}${other === t.owner ? "" : ` (${nameOf(t.owner)})`} deals ${nameOf(other)} ${tk.n}${m.damage_type ? ` ${m.damage_type}` : ""} damage${saved}${tk.note}; ${after} left.`);
+        log.push(`${sec} s: ${t.name}${other === t.owner ? "" : ` (${nameOf(t.owner)})`} deals ${nameOf(other)} ${tk.n}${m.damageType ? ` ${m.damageType}` : ""} damage${saved}${tk.note}; ${after} left.`);
         story.push({ sec, k: "effect", who: other, name: t.name, much: tk.n, heal: false, hurt: hurt(other, tk.n), ...(other !== t.owner ? { from: t.owner } : t.a?.by != null && t.a.by !== t.owner ? { from: t.a.by } : {}) }); // from: whose it was (their own trigger, or whoever put the condition on)
         if (tk.n > 0) wasHurt(other, sec, tk.n, undefined, t.owner);
         if (after <= 0 && before > 0) {
@@ -1544,10 +1544,10 @@ export function tickAfflictions(
             if (s.total >= dc) { rolled = Math.floor((n * pct) / 100); saved = ` (${m.saveAttr} ${s.total} vs DC ${dc}: ${pct === 50 ? "halved" : pct === 0 ? "none" : `${pct}%`})`; }
             else saved = ` (${m.saveAttr} ${s.total} vs DC ${dc})`;
           }
-          const r = m.damage_type ? combineResist(f?.resist?.[m.damage_type]) : null, took = afterResist(rolled, r);
+          const r = m.damageType ? combineResist(f?.resist?.[m.damageType]) : null, took = afterResist(rolled, r);
           const after = Math.max(0, before - took);
           hp.set(id, after);
-          at(`${c.name} deals ${nameOf(id)} ${took}${m.damage_type ? ` ${m.damage_type}` : ""} damage${saved}${r ? ` (${r === "immune" ? "immune" : `${r}: ${took} of ${rolled}`})` : ""}; ${after} left.`);
+          at(`${c.name} deals ${nameOf(id)} ${took}${m.damageType ? ` ${m.damageType}` : ""} damage${saved}${r ? ` (${r === "immune" ? "immune" : `${r}: ${took} of ${rolled}`})` : ""}; ${after} left.`);
           if (took > 0) {
             story?.push({ sec, k: "effect", who: id, name: c.name, much: took, heal: false, hurt: hurt(id, took) });
             hurtBy.add(c.id);

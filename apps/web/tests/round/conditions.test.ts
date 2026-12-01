@@ -4,7 +4,7 @@ import { act, attack, condition, fighter, gear, mover, resolve } from "./harness
 import { saveToEnd, tickAfflictions, SaveNeeded } from "@/lib/resolveRound";
 import type { Affliction } from "@/lib/conditions";
 
-const poisoned = (extra = {}) => condition(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damage_type: "poison" }], { rounds: 3, saveAttr: "fortitude", saveDc: 12, ...extra });
+const poisoned = (extra = {}) => condition(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damageType: "poison" }], { rounds: 3, saveAttr: "fortitude", saveDc: 12, ...extra });
 const on = (c: ReturnType<typeof condition>, left = c.rounds, by: number | null = null): Affliction => ({ condition: c, left, by });
 
 test("damage over time ticks at the end of the round, a round comes off, then the save", () => {
@@ -42,7 +42,7 @@ test("one successful save always shakes a condition off", () => {
 });
 
 test("tickAfflictions: healing over time stops at full health", () => {
-  const regen = condition(2, "Regenerating", [{ kind: "periodic", value: "5", heal: true, damage_type: "" }], { rounds: 3 });
+  const regen = condition(2, "Regenerating", [{ kind: "periodic", value: "5", heal: true, damageType: "" }], { rounds: 3 });
   const hp = new Map([[1, 18]]), f = fighter({ hp: 20 }), log: string[] = [];
   const afflicted = new Map([[1, [on(regen)]]]);
   tickAfflictions(afflicted, { hp, fighters: new Map([[1, f]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
@@ -52,7 +52,7 @@ test("tickAfflictions: healing over time stops at full health", () => {
 
 test("tickAfflictions: resistance cuts periodic damage, and 0 health is down", () => {
   const hp = new Map([[1, 3]]), down = new Set<number>(), log: string[] = [];
-  const burn = condition(3, "Burn", [{ kind: "periodic", value: "8", heal: false, damage_type: "fire" }], { rounds: 3 });
+  const burn = condition(3, "Burn", [{ kind: "periodic", value: "8", heal: false, damageType: "fire" }], { rounds: 3 });
   tickAfflictions(new Map([[1, [on(burn)]]]), { hp, fighters: new Map([[1, fighter({}, { resist: { fire: ["resistant"] } })]]), down, nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 0);
   assert.ok(down.has(1));
@@ -61,7 +61,7 @@ test("tickAfflictions: resistance cuts periodic damage, and 0 health is down", (
 
 test("tickAfflictions: a save against damage over time leaves its share", () => {
   const hp = new Map([[1, 20]]), log: string[] = [];
-  const acid = condition(4, "Acid", [{ kind: "periodic", value: "10", heal: false, damage_type: "acid", saveAttr: "agility", saveDc: 12, savePct: 30 }], { rounds: 3 });
+  const acid = condition(4, "Acid", [{ kind: "periodic", value: "10", heal: false, damageType: "acid", saveAttr: "agility", saveDc: 12, savePct: 30 }], { rounds: 3 });
   tickAfflictions(new Map([[1, [on(acid)]]]), { hp, fighters: new Map([[1, fighter({ save: 15 })]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 17);
   assert.match(log[0], /30%/);
@@ -160,7 +160,7 @@ test("shake off: spending the action rolls the save against conditions that allo
 });
 
 test("extra damage on hits from a condition is added and labelled", () => {
-  const flaming = condition(13, "Flaming weapon", [{ kind: "extra", value: "3", damage_type: "fire", when: "dealing" }], { rounds: 10 });
+  const flaming = condition(13, "Flaming weapon", [{ kind: "extra", value: "3", damageType: "fire", when: "dealing" }], { rounds: 10 });
   const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter({ dmg: 2 }, { extras: { dealing: [{ value: "3", damage_type: "fire", name: "Flaming weapon" }], taking: [] } }), 2: fighter() }, { afflictions: { 1: [on(flaming)] } });
   assert.equal(r.hp.get(2), 15);
   assert.match(r.text, /\+3 fire \(Flaming weapon\)/);

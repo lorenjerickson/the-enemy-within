@@ -4,7 +4,7 @@ import { copyOf, isTuned, tune, tunablesOf } from "@/lib/effectCopy";
 import type { Modifier } from "@/lib/conditions";
 
 const poisoned = {
-  name: "Poisoned", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damage_type: "poison" }, { kind: "boost", target: "attack", value: "-2" }] as Modifier[],
+  name: "Poisoned", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }, { kind: "boost", target: "attack", value: "-2" }] as Modifier[],
   duration: "rounds" as const, rounds: 3, applySaveAttr: "fortitude" as const, applySaveDc: 12, saveAttr: "fortitude" as const, saveDc: 12,
 };
 
@@ -43,7 +43,7 @@ test("retune: the server keeps only the tunable parts of a copy a form sent", as
   const posted = { ...poisoned, name: "Severe poison", rounds: 6, applySaveAttr: "agility" as const, modifiers: [{ ...poisoned.modifiers[0], value: "2d6", damage_type: "fire" }, poisoned.modifiers[1]] as Modifier[] };
   const kept = retune(poisoned, posted);
   assert.deepEqual([kept.name, kept.rounds, kept.applySaveAttr], ["Severe poison", 6, "fortitude"], "the save's ability stays");
-  assert.deepEqual([(kept.modifiers[0] as { value: string }).value, (kept.modifiers[0] as { damage_type: string }).damage_type], ["2d6", "poison"], "the damage type stays");
+  assert.deepEqual([(kept.modifiers[0] as { value: string }).value, (kept.modifiers[0] as { damageType: string }).damageType], ["2d6", "poison"], "the damage type stays");
 });
 
 test("an effect as a hazard keeps it (put on) tunes the same as the catalog's", async () => {

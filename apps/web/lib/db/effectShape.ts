@@ -24,7 +24,7 @@ export function effectFromRow(raw: unknown): Effect {
 }
 
 /** Modifier fields stored the domain's way already (E2 moves them field by field). */
-const STORED_AS_DOMAIN = new Set(["conditionOn", "saveHalves", "damageTo", "amountMod", "savePct", "saveAttr", "saveDc"]);
+const STORED_AS_DOMAIN = new Set(["conditionOn", "saveHalves", "damageTo", "amountMod", "savePct", "saveAttr", "saveDc", "damageType"]);
 
 /** The domain's Effect as stored: its lifecycle as the domain has it (since E1), its modifiers' other fields in snake_case (until E2). */
 export const effectToRow = (e: Effect): Record<string, unknown> => ({ ...e, modifiers: keys((k) => (STORED_AS_DOMAIN.has(k) ? k : toSnake(k)))(e.modifiers) });

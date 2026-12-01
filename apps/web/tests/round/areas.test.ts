@@ -93,7 +93,7 @@ test("'as they come into it' areas catch someone walking in, once a round", () =
 });
 
 test("a lasting area's conditions land on those who fail its save", () => {
-  const burning = condition(9, "Burning", [{ kind: "periodic", value: "1", heal: false, damage_type: "fire" }], { rounds: 2 });
+  const burning = condition(9, "Burning", [{ kind: "periodic", value: "1", heal: false, damageType: "fire" }], { rounds: 2 });
   const r = resolve([mover(2, { col: 5, row: 5 })], { 2: fighter({ save: 5 }) }, { lasting: [lastingAt(5, 5, { conditions: [burning] })] });
   assert.ok(r.afflictions.get(2)?.some((a) => a.condition.name === "Burning"));
 });

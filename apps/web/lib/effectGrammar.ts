@@ -180,7 +180,7 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
   const amount = String(f.dice ?? f.amount);
   const cond = f.condition !== undefined ? conditionId(String(f.condition)) : 0;
   const trigger = (on: "hit" | "hitting" | "start" | "moves" | "damaged" | "attacked" | "would_hit", extra: Partial<Extract<Modifier, { kind: "trigger" }>> = {}): Modifier => ({
-    kind: "trigger", on, reach: f.reach === "melee" ? "melee" : "any", damage: "", damage_type: "", saveAttr: save ? (f.save_attr as Attribute) : "", saveDc: save ? Number(f.save_dc) : 12, saveHalves: half, ...pct, condition: 0, conditionOn: "other", ...(f.reaction !== undefined ? { reaction: true } : {}), ...extra,
+    kind: "trigger", on, reach: f.reach === "melee" ? "melee" : "any", damage: "", damageType: "", saveAttr: save ? (f.save_attr as Attribute) : "", saveDc: save ? Number(f.save_dc) : 12, saveHalves: half, ...pct, condition: 0, conditionOn: "other", ...(f.reaction !== undefined ? { reaction: true } : {}), ...extra,
   });
   /** An amount as a trigger has it: dice (or a number), or an attribute's modifier (yours, or the other creature's). */
   const amountOf = (): Partial<Extract<Modifier, { kind: "trigger" }>> => {
@@ -191,10 +191,10 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
   };
   const triggerOutcome = (on: "hit" | "hitting" | "start" | "moves" | "damaged" | "attacked" | "would_hit"): Compiled => {
     const from = f.from !== undefined ? { from: "source" as const } : {};
-    if (f.outcome === "it_takes") return one(trigger(on, { ...amountOf(), damage_type: f.type as never, ...from }));
+    if (f.outcome === "it_takes") return one(trigger(on, { ...amountOf(), damageType: f.type as never, ...from }));
     if (f.outcome === "it_gains") return one(trigger(on, { condition: cond, conditionOn: "other", ...from }));
     if (f.outcome === "you_gain") return one(trigger(on, { condition: cond, conditionOn: "self", ...from }));
-    if (f.outcome === "you_take" || f.outcome === "you_take_extra") return one(trigger(on, { ...amountOf(), damage_type: f.type as never, damageTo: on === "start" || on === "moves" ? undefined : "self", ...from })); // backwash; more damage on hits against you
+    if (f.outcome === "you_take" || f.outcome === "you_take_extra") return one(trigger(on, { ...amountOf(), damageType: f.type as never, damageTo: on === "start" || on === "moves" ? undefined : "self", ...from })); // backwash; more damage on hits against you
     if (f.outcome === "your_health") return one(trigger(on, { ...amountOf(), heal: true, damageTo: "self", ...from }));
     return none("that outcome isn't in the engine yet");
   };
@@ -204,7 +204,7 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
       return one({ kind: "forbid", what: f.cant as never });
     case "are":
       if (f.are === "invisible") return one({ kind: "sense", sense: "invisible" });
-      return { modifiers: (f.type === "all" ? [...DAMAGE_TYPES] : [f.type as (typeof DAMAGE_TYPES)[number]]).map((damage_type): Modifier => ({ kind: "resist", damage_type, level: f.are as never })), notes };
+      return { modifiers: (f.type === "all" ? [...DAMAGE_TYPES] : [f.type as (typeof DAMAGE_TYPES)[number]]).map((damageType): Modifier => ({ kind: "resist", damageType, level: f.are as never })), notes };
     case "can":
       return one({ kind: "sense", sense: "seeinvisible" });
     case "autofail":
@@ -242,19 +242,19 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
       return one({ kind: "roll", roll: "attacked", mode: f.keep as never });
     case "applied":
       if (f.outcome === "temp") return one({ kind: "temphp", value: amount });
-      if (f.outcome === "your_health") return one({ kind: "instant", value: amount, heal: true, damage_type: "" });
+      if (f.outcome === "your_health") return one({ kind: "instant", value: amount, heal: true, damageType: "" });
       if (f.outcome === "strain") return one({ kind: "strain", attribute: f.strain_attr as Attribute, points: Number(f.points) });
       if (f.outcome === "relieve") return one({ kind: "strain", attribute: f.strain_attr as Attribute, points: -Number(f.points) });
       if (save) notes.push("damage as it's applied has no save in the engine (the condition's own save as it lands covers that)");
-      return one({ kind: "instant", value: amount, heal: false, damage_type: f.type as never });
+      return one({ kind: "instant", value: amount, heal: false, damageType: f.type as never });
     case "start":
       return triggerOutcome("start");
     case "end":
-      if (f.outcome === "your_health") return one({ kind: "periodic", value: amount, heal: true, damage_type: "" });
-      return one({ kind: "periodic", value: amount, heal: false, damage_type: f.type as never, ...(save ? { saveAttr: f.save_attr as Attribute, saveDc: Number(f.save_dc), savePct: f.save_for === "pct" ? Number(f.save_pct) : half ? 50 : 0 } : {}) });
+      if (f.outcome === "your_health") return one({ kind: "periodic", value: amount, heal: true, damageType: "" });
+      return one({ kind: "periodic", value: amount, heal: false, damageType: f.type as never, ...(save ? { saveAttr: f.save_attr as Attribute, saveDc: Number(f.save_dc), savePct: f.save_for === "pct" ? Number(f.save_pct) : half ? 50 : 0 } : {}) });
     case "hitting":
-      if (f.outcome === "add" && !save && f.reach !== "melee") return one({ kind: "extra", value: amount, damage_type: f.type as never, when: "dealing" });
-      if (f.outcome === "add") return one(trigger("hitting", { damage: amount, damage_type: f.type as never })); // with a save, or melee only: a trigger
+      if (f.outcome === "add" && !save && f.reach !== "melee") return one({ kind: "extra", value: amount, damageType: f.type as never, when: "dealing" });
+      if (f.outcome === "add") return one(trigger("hitting", { damage: amount, damageType: f.type as never })); // with a save, or melee only: a trigger
       return triggerOutcome("hitting");
     case "hit":
       return triggerOutcome("hit");
@@ -263,7 +263,7 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
     case "would_hit":
       return f.outcome === "it_rerolls" ? one(trigger("would_hit", { reroll: true })) : triggerOutcome("would_hit");
     case "hit_by_source":
-      return one({ kind: "extra", value: amount, damage_type: f.type as never, when: "taking" });
+      return one({ kind: "extra", value: amount, damageType: f.type as never, when: "taking" });
     case "damaged":
       // "Your [defense] increases by [1] for [3] rounds": a stacking condition made for it (its id once saved: MADE_CONDITION).
       if (f.outcome === "your_stat") return { modifiers: [trigger("damaged", { condition: MADE_CONDITION, conditionOn: "self", ...(f.from !== undefined ? { from: "source" as const } : {}) })], notes, creates: { name: `${signed(amount)} ${f.stat}`, effect: [{ kind: "boost", target: f.stat as ModifierTarget, value: signed(amount) }], rounds: Number(f.rounds), reapply: "stack", stack_limit: Number(f.stack_limit ?? 0) } };
@@ -325,7 +325,7 @@ export function sentencesOf(modifiers: Modifier[], conditionName: (id: number) =
   };
   // Groups first: resistances to all damage; a roll mode, reroll or minimum on a whole group of rolls; dice on any d20 roll.
   for (const level of ["resistant", "vulnerable", "immune"] as const)
-    if (take(DAMAGE_TYPES.map((damage_type): Modifier => ({ kind: "resist", damage_type, level })))) out.push({ when: "are", are: level, type: "all" });
+    if (take(DAMAGE_TYPES.map((damageType): Modifier => ({ kind: "resist", damageType, level })))) out.push({ when: "are", are: level, type: "all" });
   for (const r of ["any", "save", "check"]) {
     for (const mode of ["advantage", "disadvantage"] as const) if (take(rollKinds(r).map((roll): Modifier => ({ kind: "roll", roll, mode })))) out.push({ when: "roll", roll: r, sign: "twice", keep: mode });
     for (const m of left.filter((x) => x.kind === "reroll" && x.roll === rollKinds(r)[0]) as Extract<Modifier, { kind: "reroll" }>[])
@@ -360,13 +360,13 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
     case "roll":
       return m.roll === "attacked" ? [{ when: "attacked", keep: m.mode }] : [{ when: "roll", roll: m.roll, sign: "twice", keep: m.mode }];
     case "periodic":
-      return [m.heal ? { when: "end", outcome: "your_health", amount: m.value } : { when: "end", outcome: "you_take", dice: m.value, type: m.damage_type || "untyped", ...(m.saveAttr ? saveFilled(m) : {}) }];
+      return [m.heal ? { when: "end", outcome: "your_health", amount: m.value } : { when: "end", outcome: "you_take", dice: m.value, type: m.damageType || "untyped", ...(m.saveAttr ? saveFilled(m) : {}) }];
     case "instant":
-      return [m.heal ? { when: "applied", outcome: "your_health", amount: m.value } : { when: "applied", outcome: "you_take", dice: m.value, type: m.damage_type || "untyped" }];
+      return [m.heal ? { when: "applied", outcome: "your_health", amount: m.value } : { when: "applied", outcome: "you_take", dice: m.value, type: m.damageType || "untyped" }];
     case "resist":
-      return [{ when: "are", are: m.level, type: m.damage_type }];
+      return [{ when: "are", are: m.level, type: m.damageType }];
     case "extra":
-      return [m.when === "dealing" ? { when: "hitting", outcome: "add", dice: m.value, type: m.damage_type || "untyped" } : { when: "hit_by_source", outcome: "add", dice: m.value, type: m.damage_type || "untyped" }];
+      return [m.when === "dealing" ? { when: "hitting", outcome: "add", dice: m.value, type: m.damageType || "untyped" } : { when: "hit_by_source", outcome: "add", dice: m.value, type: m.damageType || "untyped" }];
     case "forbid":
       return [{ when: "you", cant: m.what }];
     case "autofail":
@@ -391,11 +391,11 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
       const g = m.given, b = g?.effects.length === 1 && g.effects[0].modifiers.length === 1 ? g.effects[0].modifiers[0] : undefined;
       if (m.on === "damaged" && m.conditionOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
         return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
-      if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damage_type || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];
+      if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damageType || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];
       const save: Filled = m.saveAttr ? saveFilled(m) : {};
       const reach: Filled = !own && m.reach === "melee" ? { with: 1, reach: "melee" } : {};
       const out: Filled[] = [];
-      if (m.damage || m.amountMod) out.push({ when, ...reach, ...from, outcome: m.on === "hitting" ? "add" : m.on === "hit" || m.on === "attacked" ? "it_takes" : "you_take", dice: amount, type: m.damage_type || "untyped", ...save });
+      if (m.damage || m.amountMod) out.push({ when, ...reach, ...from, outcome: m.on === "hitting" ? "add" : m.on === "hit" || m.on === "attacked" ? "it_takes" : "you_take", dice: amount, type: m.damageType || "untyped", ...save });
       if (m.reroll) out.push({ when, ...reach, ...from, outcome: "it_rerolls" });
       if (m.condition) out.push({ when, ...reach, ...from, outcome: own || m.on === "damaged" || m.conditionOn === "self" ? "you_gain" : "it_gains", condition: m.given?.name ?? conditionName(m.condition) });
       return out;

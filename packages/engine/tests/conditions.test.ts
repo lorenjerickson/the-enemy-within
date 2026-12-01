@@ -19,7 +19,7 @@ test("resistances: immune wins, resistant and vulnerable cancel", () => {
   assert.equal(afterResist(7, "vulnerable"), 14);
   assert.equal(afterResist(7, "immune"), 0);
   assert.equal(afterResist(7, null), 7);
-  assert.deepEqual(resistsOf([{ kind: "resist", damage_type: "fire", level: "resistant" }, { kind: "resist", damage_type: "fire", level: "vulnerable" }]), { fire: ["resistant", "vulnerable"] });
+  assert.deepEqual(resistsOf([{ kind: "resist", damageType: "fire", level: "resistant" }, { kind: "resist", damageType: "fire", level: "vulnerable" }]), { fire: ["resistant", "vulnerable"] });
 });
 
 test("restrictions: forbids by step kind, autofail saves, sparing the source", () => {
@@ -34,7 +34,7 @@ test("restrictions: forbids by step kind, autofail saves, sparing the source", (
 });
 
 test("extras: dealing on their hits, taking from the one who put it on", () => {
-  const x = extrasOf([{ kind: "extra", value: "1d6", damage_type: "fire", when: "dealing" }, { kind: "extra", value: "1d4", damage_type: "necrotic", when: "taking" }], "Hex", 4);
+  const x = extrasOf([{ kind: "extra", value: "1d6", damageType: "fire", when: "dealing" }, { kind: "extra", value: "1d4", damageType: "necrotic", when: "taking" }], "Hex", 4);
   assert.deepEqual(x.dealing, [{ value: "1d6", damage_type: "fire", name: "Hex" }]);
   assert.deepEqual(x.taking, [{ value: "1d4", damage_type: "necrotic", name: "Hex", from: 4 }]);
 });
@@ -96,9 +96,9 @@ test("reapplying leaves an aura's copy alone", () => {
 });
 
 test("lingers: an instant heal doesn't stay; anything ongoing does", () => {
-  assert.ok(!lingers(cond(5, [{ kind: "instant", value: "1d10", heal: true, damage_type: "" }])));
+  assert.ok(!lingers(cond(5, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])));
   assert.ok(!lingers(cond(5, [{ kind: "temphp", value: "5" }])));
-  assert.ok(lingers(cond(5, [{ kind: "periodic", value: "1d2", heal: false, damage_type: "poison" }])));
+  assert.ok(lingers(cond(5, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }])));
 });
 
 test("rollChanges turns modifiers into status pieces", () => {
@@ -120,13 +120,13 @@ test("rollChanges turns modifiers into status pieces", () => {
 });
 
 test("descriptions read like the handbook", () => {
-  assert.equal(describeModifier({ kind: "periodic", value: "1d2", heal: false, damage_type: "poison" }), "1d2 poison damage a round");
+  assert.equal(describeModifier({ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }), "1d2 poison damage a round");
   assert.equal(describeModifier({ kind: "forbid", what: "reactions" }), "can't react");
   assert.equal(describeModifier({ kind: "speed", factor: 0.5 }), "half speed");
-  assert.equal(describeModifier({ kind: "resist", damage_type: "fire", level: "immune" }), "immune to fire");
-  assert.equal(describeModifier({ kind: "resist", damage_type: "cold", level: "resistant" }), "resistant to cold");
+  assert.equal(describeModifier({ kind: "resist", damageType: "fire", level: "immune" }), "immune to fire");
+  assert.equal(describeModifier({ kind: "resist", damageType: "cold", level: "resistant" }), "resistant to cold");
   assert.equal(describeLifecycle({ rounds: 1, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
-  const poisoned = cond(7, [{ kind: "periodic", value: "1d2", heal: false, damage_type: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
+  const poisoned = cond(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
   assert.equal(describeCondition(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
-  assert.equal(describeCondition(cond(8, [{ kind: "instant", value: "1d10", heal: true, damage_type: "" }])), "heals 1d10");
+  assert.equal(describeCondition(cond(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
 });

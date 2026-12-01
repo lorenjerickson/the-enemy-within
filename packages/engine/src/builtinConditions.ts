@@ -22,7 +22,7 @@ export const BUILTIN_PIECES: { key: string; name: string; description: string; m
   { key: "see-invisible", name: "See invisible", description: "Sees invisible creatures as if they were visible.", modifiers: [{ kind: "sense", sense: "seeinvisible" }] },
   { key: "spellbound", name: "Spellbound", description: "Can't attack whoever put them in this state.", modifiers: [{ kind: "forbid", what: "attack-source" }] },
   { key: "crawling", name: "Crawling", description: "Moves at half speed.", modifiers: [{ kind: "speed", factor: 0.5 }] },
-  { key: "rigid", name: "Rigid", description: "Resistant to all damage.", modifiers: DAMAGE_TYPES.map((t): Modifier => ({ kind: "resist", damage_type: t, level: "resistant" })) },
+  { key: "rigid", name: "Rigid", description: "Resistant to all damage.", modifiers: DAMAGE_TYPES.map((t): Modifier => ({ kind: "resist", damageType: t, level: "resistant" })) },
 ];
 
 /** The built-ins as the pieces they're made of. */

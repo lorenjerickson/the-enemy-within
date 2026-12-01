@@ -52,7 +52,7 @@ function does(s: ActionStatuses["self"], on: string, minutes: number): string[] 
   // A condition that only lands once (a healing draught) reads as what it does; one that stays, by its name.
   for (const c of conds.filter(once)) {
     for (const m of modifiersOf(c)) {
-      if (m.kind === "instant") out.push(m.heal ? `heals ${on} for ${m.value}` : `deals ${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage to ${on}`);
+      if (m.kind === "instant") out.push(m.heal ? `heals ${on} for ${m.value}` : `deals ${m.value}${m.damageType ? ` ${m.damageType}` : ""} damage to ${on}`);
       else out.push(`${describeCondition(c)} (${on})`);
     }
   }

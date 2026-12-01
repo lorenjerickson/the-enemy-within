@@ -7,14 +7,14 @@ import { effectCopies } from "@/lib/db/migrations";
 import { gearOf } from "@/lib/actionCard";
 import type { Modifier } from "@/lib/conditions";
 
-const poison = () => saveEffectDef(null, { name: "Poisoned", description: "", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damage_type: "poison" }] as Modifier[], rounds: 3 });
+const poison = () => saveEffectDef(null, { name: "Poisoned", description: "", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }] as Modifier[], rounds: 3 });
 const valueOf = (m?: Modifier) => (m as { value?: string } | undefined)?.value;
 
 test("a use added now holds a copy: a later catalog edit doesn't reach it; a kept use keeps its copy", () => {
   const id = poison();
   const [use] = withCopies([{ id, on: "target" as const }]);
   assert.equal(use.copy?.rounds, 3);
-  saveEffectDef(id, { name: "Poisoned", description: "", modifiers: [{ kind: "periodic", value: "3d6", heal: false, damage_type: "poison" }] as Modifier[], rounds: 9 });
+  saveEffectDef(id, { name: "Poisoned", description: "", modifiers: [{ kind: "periodic", value: "3d6", heal: false, damageType: "poison" }] as Modifier[], rounds: 9 });
   const g = gearOf({ name: "Dart", kind: "action", seconds: 2, boosts: [], roll_grants: [], conditions: [use], duration_amount: 1, duration_unit: "round", damage: null, attack: null, targets: "others" } as never, (x) => getCondition(x));
   const c = g.statuses?.target?.conditions?.[0];
   assert.equal(c?.rounds, 3, "the dart's own copy, not the catalog's 9 rounds");

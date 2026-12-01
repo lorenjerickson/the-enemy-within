@@ -12,20 +12,20 @@ const nameOf = (id: number) => CONDITIONS[id] ?? `#${id}`;
 const idOf = (name: string) => Number(Object.entries(CONDITIONS).find(([, n]) => n === name)?.[0] ?? -1);
 const names = Object.values(CONDITIONS);
 
-const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
+const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
 
 /** Modifiers the effect form and builder can make, one of each shape. */
 const SAMPLES: Modifier[] = [
-  { kind: "periodic", value: "1d2", heal: false, damage_type: "poison" },
-  { kind: "periodic", value: "1d4", heal: true, damage_type: "" },
-  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", saveAttr: "agility", saveDc: 13, savePct: 50 },
-  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", saveAttr: "agility", saveDc: 13, savePct: 25 },
-  { kind: "instant", value: "1d10", heal: true, damage_type: "" },
-  { kind: "instant", value: "2d6", heal: false, damage_type: "fire" },
+  { kind: "periodic", value: "1d2", heal: false, damageType: "poison" },
+  { kind: "periodic", value: "1d4", heal: true, damageType: "" },
+  { kind: "periodic", value: "2d6", heal: false, damageType: "acid", saveAttr: "agility", saveDc: 13, savePct: 50 },
+  { kind: "periodic", value: "2d6", heal: false, damageType: "acid", saveAttr: "agility", saveDc: 13, savePct: 25 },
+  { kind: "instant", value: "1d10", heal: true, damageType: "" },
+  { kind: "instant", value: "2d6", heal: false, damageType: "fire" },
   { kind: "temphp", value: "1d4+4" },
   { kind: "maxhp", value: 5 },
-  { kind: "extra", value: "1d6", damage_type: "fire", when: "dealing" },
-  { kind: "extra", value: "1d6", damage_type: "necrotic", when: "taking" },
+  { kind: "extra", value: "1d6", damageType: "fire", when: "dealing" },
+  { kind: "extra", value: "1d6", damageType: "necrotic", when: "taking" },
   { kind: "forbid", what: "actions" },
   { kind: "forbid", what: "bonus" },
   { kind: "forbid", what: "reactions" },
@@ -52,9 +52,9 @@ const SAMPLES: Modifier[] = [
   { kind: "sense", sense: "blind", range: 10 },
   { kind: "sense", sense: "invisible" },
   { kind: "sense", sense: "seeinvisible" },
-  { kind: "resist", damage_type: "fire", level: "resistant" },
-  { kind: "resist", damage_type: "cold", level: "vulnerable" },
-  { kind: "resist", damage_type: "poison", level: "immune" },
+  { kind: "resist", damageType: "fire", level: "resistant" },
+  { kind: "resist", damageType: "cold", level: "vulnerable" },
+  { kind: "resist", damageType: "poison", level: "immune" },
   { kind: "roll", roll: "attack", mode: "disadvantage" },
   { kind: "roll", roll: "attacked", mode: "advantage" },
   { kind: "roll", roll: "save:agility", mode: "disadvantage" },
@@ -65,23 +65,23 @@ const SAMPLES: Modifier[] = [
   { kind: "strain", attribute: "sanity", points: 2 },
   { kind: "strain", attribute: "sanity", points: -1 },
   { kind: "aura", condition: 7, radius: 10, who: "enemy", self: false },
-  trig({ on: "hit", reach: "melee", damage: "1d6", damage_type: "fire" }),
+  trig({ on: "hit", reach: "melee", damage: "1d6", damageType: "fire" }),
   trig({ on: "hitting", condition: 5, conditionOn: "other" }),
-  trig({ on: "start", damage: "1d4", damage_type: "fire" }),
-  trig({ on: "moves", damage: "2d8", damage_type: "thunder" }),
-  trig({ on: "hit", damage: "2d6", damage_type: "lightning", saveAttr: "agility", saveDc: 14 }),
+  trig({ on: "start", damage: "1d4", damageType: "fire" }),
+  trig({ on: "moves", damage: "2d8", damageType: "thunder" }),
+  trig({ on: "hit", damage: "2d6", damageType: "lightning", saveAttr: "agility", saveDc: 14 }),
   trig({ on: "attacked", condition: 7, conditionOn: "other", reaction: true }),
   trig({ on: "would_hit", condition: 6, conditionOn: "self", reaction: true }),
   trig({ on: "would_hit", reroll: true, reaction: true }),
   trig({ on: "hitting", heal: true, damage: "", amountMod: { whose: "self", attr: "fortitude" }, damageTo: "self" }),
   trig({ on: "hitting", heal: true, damage: "1d4", damageTo: "self" }),
-  trig({ on: "hit", from: "source", damage: "1d6", damage_type: "necrotic" }),
+  trig({ on: "hit", from: "source", damage: "1d6", damageType: "necrotic" }),
 ];
 
 /** Modifiers the engine runs but the sentences can't say yet (the builder can't make them; older data might have them). */
 const GAPS: [Modifier, string][] = [
-  [trig({ on: "damaged", damage: "1d4", damage_type: "necrotic" }), "'When you take damage' has no 'you take … damage' outcome: renders as \"your Might increases by ? for ? rounds\""],
-  [trig({ on: "hit", damage: "", amountMod: { whose: "self", attr: "fortitude" }, damage_type: "psychic" }), "'it takes' uses a dice blank, so an attribute-modifier amount renders as \"your:fortitude\""],
+  [trig({ on: "damaged", damage: "1d4", damageType: "necrotic" }), "'When you take damage' has no 'you take … damage' outcome: renders as \"your Might increases by ? for ? rounds\""],
+  [trig({ on: "hit", damage: "", amountMod: { whose: "self", attr: "fortitude" }, damageType: "psychic" }), "'it takes' uses a dice blank, so an attribute-modifier amount renders as \"your:fortitude\""],
 ];
 
 for (const [m, todo] of [...SAMPLES.map((m) => [m, undefined] as const), ...GAPS]) {

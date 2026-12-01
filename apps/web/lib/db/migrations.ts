@@ -22,6 +22,9 @@ let ran = false;
 export function runMigrations(): void {
   if (ran) return;
   ran = true;
+  // Once (E2c, 2026-12-01): stored modifiers' damage types in the domain's words (actions, items and hazards keep theirs).
+  once("modifier damage types in the domain's words (E2c)", () => renameModifierFields({ damage_type: "damageType" }));
+
   // Once (E2b, 2026-12-01): stored modifiers' own saves (periodic and trigger) in the domain's words.
   once("modifier saves in the domain's words (E2b)", () => renameModifierFields({ save_attr: "saveAttr", save_dc: "saveDc" }));
 
@@ -89,7 +92,7 @@ export function runMigrations(): void {
         const sides = (["target", "self"] as const).filter((on) => boosts.some((b) => (b.on ?? "self") === on) || grants.some((g) => (g.on ?? "self") === on));
         for (const on of sides) {
           const modifiers: Modifier[] = [
-            ...boosts.filter((b) => (b.on ?? "self") === on).map((b): Modifier => (b.target === "health" ? { kind: "instant", value: b.value.replace(/^\+/, ""), heal: true, damage_type: "" } : { kind: "boost", target: b.target, value: b.value })),
+            ...boosts.filter((b) => (b.on ?? "self") === on).map((b): Modifier => (b.target === "health" ? { kind: "instant", value: b.value.replace(/^\+/, ""), heal: true, damageType: "" } : { kind: "boost", target: b.target, value: b.value })),
             ...grants.filter((g) => (g.on ?? "self") === on).map((g): Modifier => ({ kind: "roll", roll: g.roll, mode: g.mode })),
           ];
           const name = sides.length > 1 && on === "self" ? `${r.name} (self)` : r.name;

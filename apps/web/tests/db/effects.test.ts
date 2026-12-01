@@ -30,9 +30,9 @@ function oldCatalog() {
   const mesmerized = insertEffect("Mesmerized", [{ kind: "roll", roll: "attack", mode: "disadvantage" }]);
   const mesmerize = insertCondition("Mesmerize", [mesmerized], { rounds: 4, save_attr: "wisdom", save_dc: 14, concentration: 1 });
   const hold = insertCondition("Hold", [], { rounds: 2 });
-  const burning = insertEffect("Burning", [{ kind: "periodic", value: "1d4", heal: false, damage_type: "fire" }]);
+  const burning = insertEffect("Burning", [{ kind: "periodic", value: "1d4", heal: false, damageType: "fire" }]);
   const burn = insertCondition("Burn", [burning], { rounds: 2 });
-  const flaming = insertEffect("Flaming", [{ kind: "trigger", on: "hitting", reach: "any", damage: "", damage_type: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: burn, conditionOn: "other" }]);
+  const flaming = insertEffect("Flaming", [{ kind: "trigger", on: "hitting", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: burn, conditionOn: "other" }]);
   const ward = insertEffect("Ward of fear", [{ kind: "aura", condition: mesmerize, radius: 10, who: "enemy", self: false }]);
   setStandingEffects({ item_id: lantern }, [piece.exposed, flaming]);
   const rat = creatureKind("Rat");

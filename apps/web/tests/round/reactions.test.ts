@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { act, attack, condition, fighter, gear, move, mover, resolve } from "./harness";
 import type { Trigger } from "@/lib/conditions";
 
-const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
+const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
 
 test("Dodge declared first: attacks against them have disadvantage", () => {
   const attacker = fighter();
@@ -67,7 +67,7 @@ test("a trigger's damage allows a save for half", () => {
 test("'when you hit' triggers fire on the target", () => {
   const r = resolve(
     [mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })],
-    { 1: fighter({ dmg: 2 }, { triggers: [{ mod: trig({ on: "hitting", damage: "4", damage_type: "fire" }), name: "Flame tongue" }] }), 2: fighter() },
+    { 1: fighter({ dmg: 2 }, { triggers: [{ mod: trig({ on: "hitting", damage: "4", damageType: "fire" }), name: "Flame tongue" }] }), 2: fighter() },
   );
   assert.equal(r.hp.get(2), 14);
 });
