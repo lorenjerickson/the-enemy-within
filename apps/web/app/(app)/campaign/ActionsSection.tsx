@@ -1,4 +1,3 @@
-import { listEffectDefs } from "@/lib/db/effects";
 import { type Action, type ActionOwner } from "@/lib/db/catalog";
 import { describeEffect, withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 import { deleteAction, submitAction } from "./actions";
@@ -6,6 +5,7 @@ import type { EffectOption } from "./EffectChips";
 import ActionInterview from "./ActionInterview";
 import { gearOf } from "@/lib/actionCard";
 import { actionSentence } from "@/lib/actionSummary";
+import { currentScope, services } from "@/lib/services";
 
 /** Every catalog effect; an action can put on only those lasting rounds (and keeps any it already grants), the rest
  * are listed greyed out with why (they're for items or creatures). */
@@ -18,8 +18,8 @@ function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOptio
 
 /** Lists, adds and edits the actions an owner (profession, item or creature) grants. */
 export default function ActionsSection({ owner, actions }: { owner: ActionOwner; actions: Action[] }) {
-  const effects = listEffectDefs();
-  const toApply = new Map(effects.map((e) => [e.id, withLifecycleDefaults(e)]));
+  const effects = services.effects.effects(currentScope());
+  const toApply = new Map(effects.map((e) => [e.id as number, withLifecycleDefaults(e)]));
   return (
     <div className="space-y-2">
       <h3 className="font-semibold">Actions</h3>

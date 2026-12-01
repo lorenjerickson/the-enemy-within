@@ -40,7 +40,6 @@ import type { ImproviseChoices } from "./ImproviseWindow";
 import { listLights, listEffects } from "@/lib/db/mapThings";
 import { listSecrets } from "@/lib/db/story";
 
-import { listEffectDefs } from "@/lib/db/effects";
 import { listLibraryScripts } from "@/lib/scriptLibrary";
 import type { PlanStep } from "@/lib/roundPlan";
 import { agreedImprovisation, improvisationResult, listAgreedImprovisations, listMissedImprovisations, listOpenImprovisations, openImprovisation, templateOf, waitingOnTemplate } from "@/lib/improvise";
@@ -343,7 +342,7 @@ function improviseChoices(levelId: number): ImproviseChoices {
       area: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),
     },
     scripts: listLibraryScripts().map((x) => x.name),
-    effects: listEffectDefs().filter((e) => e.duration === "rounds"), // whole: an agreed effect is tuned in place (backlog W)
+    effects: services.effects.effects(currentScope()).filter((e) => e.duration === "rounds"), // whole: an agreed effect is tuned in place (backlog W)
     tokens: listTokens(levelId).map((t) => ({ id: t.id, name: labels.get(t.id) ?? t.name })),
   };
 }

@@ -36,7 +36,6 @@ import { SEARCH_DC, SEARCH_RANGE } from "@/lib/playerActions";
 
 import { hazardRolled } from "./hazards";
 import type { Hazard } from "@/lib/hazards";
-import { effectToApply } from "@/lib/db/effects";
 
 import { interactablesNear } from "@/lib/triggers";
 import { fireTrigger } from "./mapTriggers";
@@ -55,6 +54,7 @@ import { getLastingArea, listHazards, listLastingAreas, setLastingAreaFound } fr
 import { inArea, type LastingArea } from "@/lib/aoe";
 import { currentScope, services } from "@/lib/services";
 import { revealAndRun } from "@/lib/game";
+import type { EffectId } from "@tew/domain";
 
 /** Whether a Search from `p` reaches an area: within 10 ft of it (inside it, or near its middle or edge). */
 const caughtByNear = (l: LastingArea, p: { x: number; y: number }) => inArea(l.area, p) || Math.hypot(p.x - l.area.origin.x, p.y - l.area.origin.y) <= l.area.size + SEARCH_RANGE + 0.5;
@@ -309,7 +309,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
   }
   if (a.kind === "landSave") {
     // Effects landing on them from an item or improvisation (out of combat): their own saves, with this throw.
-    const effects = a.effects.flatMap((id) => { const c = effectToApply(id); return c ? [c] : []; });
+    const effects = a.effects.flatMap((id) => { const c = services.effects.effect(currentScope(), id as EffectId); return c ? [c] : []; });
     const lines = landEffects(a.levelId, a.tokenId, a.source, effects, scored.total).lines;
     success = true;
     outcome = `${a.source}: ${lines.join("; ") || "no effect"}.`;

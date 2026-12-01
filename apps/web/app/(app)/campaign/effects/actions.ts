@@ -3,7 +3,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
-import { getEffectDef, removeEffectDef, rulesToModifiers, saveEffectDef } from "@/lib/db/effects";
+import type { EffectId } from "@tew/domain";
+import type { EffectFields } from "@tew/services/catalog";
+import { rulesToModifiers } from "@/lib/effectRules";
+import { currentScope, services } from "@/lib/services";
 import type { Modifier } from "@tew/engine/effects";
 import { LIFECYCLE_SENTENCE, checkRule, compileLifecycle, type Filled } from "@/lib/effectGrammar";
 
@@ -22,7 +25,7 @@ const readJson = (text: string, what: string): Filled[] => {
 export async function submitEffect(id: number | null, formData: FormData) {
   await requireGm();
   const text = (k: string) => String(formData.get(k) ?? "").trim();
-  const was = id === null ? undefined : getEffectDef(id);
+  const was = id === null ? undefined : services.effects.effect(currentScope(), id as EffectId);
   let modifiers: Modifier[] = was?.modifiers ?? [];
   if (!was?.builtin) {
     modifiers = rulesToModifiers(readJson(text("rules"), "rules"));
@@ -32,15 +35,14 @@ export async function submitEffect(id: number | null, formData: FormData) {
   life.forEach((r, i) => { const p = checkRule(r, LIFECYCLE_SENTENCE); if (p) throw new Error(`"How long it lasts" sentence ${i + 1} isn't finished: ${p}`); });
   const { lifecycle, problem } = compileLifecycle(life);
   if (!lifecycle) throw new Error(problem);
-  const saved = saveEffectDef(id, { name: text("name"), description: text("description"), modifiers, ...lifecycle });
+  const saved = services.effects.save(currentScope(), id as EffectId | null, { name: text("name"), description: text("description"), modifiers: modifiers as EffectFields["modifiers"], ...lifecycle }); // a built-in keeps its rules (the service)
   revalidatePath("/campaign/effects");
   if (id === null) redirect(`/campaign/effects/${saved}`);
 }
 
 export async function deleteEffect(id: number) {
   await requireGm();
-  if (getEffectDef(Number(id))?.builtin) throw new Error("Built-in effects can't be deleted");
-  removeEffectDef(Number(id));
+  services.effects.remove(currentScope(), Number(id) as EffectId); // refuses a built-in
   revalidatePath("/campaign/effects");
   redirect("/campaign/effects");
 }

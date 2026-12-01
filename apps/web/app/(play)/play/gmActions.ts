@@ -18,7 +18,7 @@ import { skillCheckFor } from "@/lib/creatureChanges";
 import { tokenWho } from "@/lib/combat";
 import type { Attributes } from "@/lib/attributes";
 import { getPendingRound } from "@/lib/db/rounds";
-import { listEffectDefs, effectToApply, addEffectInstance, removeEffectInstance } from "@/lib/db/effects";
+import { addEffectInstance, removeEffectInstance } from "@/lib/db/effects";
 import { getTokenMover } from "@/lib/db/tokens";
 import { withLifecycleDefaults, describeEffect } from "@tew/engine/effects";
 const listTokensById = (id: number) => { const t = getTokenMover(id); return t ? { id: t.token_id, level_id: t.level_id } : undefined; };
@@ -33,9 +33,9 @@ import { ALLEGIANCES } from "@/lib/sides";
 import { setTokenAllegiance } from "@/lib/db/tokens";
 import { syncAurasOn } from "@/lib/auraSync";
 import { addPlanStep, setReady, tokenPlanner, removePlanStep, type StepRequest } from "@/lib/roundPlanServer";
-import { catalogCopy } from "@/lib/db/effects";
 import { retune } from "@/lib/effectCopy";
 import { currentScope, services } from "@/lib/services";
+import type { EffectId } from "@tew/domain";
 
 /**
  * Starts an encounter on the party's map: every player character there is asked to roll initiative, and the GM's
@@ -268,13 +268,13 @@ export async function gmHiddenStealth(tokenId: number): Promise<number | null> {
 /** The catalog effects that last a number of rounds, for putting one on a token by hand. */
 export async function gmEffectCatalog(): Promise<{ id: number; name: string; text: string }[]> {
   await requireGm();
-  return listEffectDefs().filter((e) => e.duration === "rounds").map((e) => ({ id: e.id, name: e.name, text: describeEffect(withLifecycleDefaults(e)) }));
+  return services.effects.effects(currentScope()).filter((e) => e.duration === "rounds").map((e) => ({ id: e.id, name: e.name, text: describeEffect(withLifecycleDefaults(e)) }));
 }
 
 /** The GM puts a catalog effect on a token (again: by its rule for being put on again). */
 export async function gmApplyEffect(tokenId: number, conditionId: number) {
   await requireGm();
-  const t = listTokensById(Number(tokenId)), c = effectToApply(Number(conditionId));
+  const t = listTokensById(Number(tokenId)), c = services.effects.effect(currentScope(), Number(conditionId) as EffectId);
   if (!t || !c) return;
   const happened = applyEffectNow(t.level_id, t.id, c); // instant parts now (healing, temporary health), the rest stays
   services.gameSessions.log(currentScope(), `The GM puts ${c.name} on ${tokenLabels(t.level_id).get(t.id) ?? "someone"}${happened.length ? `: ${happened.join(", ")}` : ""}.`);
@@ -312,7 +312,7 @@ async function gmAgreeImprovisationNow(id: number, agreed: Agreed): Promise<{ er
   // An agreed effect is its own copy (backlog W): the catalog's now, with only what a copy may change taken from a tuned one.
   const copied = (o: Agreed["success"] | undefined) => {
     if (o?.kind !== "effect") return o;
-    const base = catalogCopy(o.effect);
+    const base = services.effects.effect(currentScope(), o.effect as EffectId);
     return base ? { ...o, copy: o.copy ? retune(base, o.copy) : base } : o;
   };
   agreeImprovisation(Number(id), { ...agreed, success: copied(agreed.success)!, failure: copied(agreed.failure), seconds: Math.max(0, Math.min(6, Number(agreed.seconds) || 0)) });

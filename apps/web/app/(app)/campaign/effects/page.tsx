@@ -3,12 +3,12 @@ import Link from "next/link";
 import { connection } from "next/server";
 import FilterableList from "@/app/(app)/FilterableList";
 import { requireGm } from "@/lib/auth";
-import { listEffectDefs } from "@/lib/db/effects";
+import { currentScope, services } from "@/lib/services";
 
 export default async function Effects() {
   await connection();
   await requireGm();
-  const effects = listEffectDefs();
+  const effects = services.effects.effects(currentScope());
   return (
     <section className="max-w-2xl space-y-4">
       <div className="flex items-center justify-between">
