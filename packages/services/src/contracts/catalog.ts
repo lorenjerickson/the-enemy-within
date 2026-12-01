@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ActionGrantor, CreatureKindId, EffectId, ItemId, RankId } from "@tew/domain";
-import type { ActionFields, ActionRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
+import type { ActionFields, ActionRepository, EffectFields, EffectRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
 import type { WorldScope } from "../scope.ts";
 
 /** What every ItemRepository must do. Each test writes items of its own and finds them by id. */
@@ -196,5 +196,33 @@ export function actionsContract(name: string, repo: () => ActionRepository, scop
     assert.deepEqual(r.actions(scope, byKind), []);
     r.removeAction(scope, cuff);
     assert.deepEqual(r.actions(scope, byRank).map((a) => a.id), [arrest]);
+  });
+}
+
+/** What every EffectRepository must do. Each test writes effects of its own and finds them by id. */
+export function effectsContract(name: string, repo: () => EffectRepository, scope: WorldScope): void {
+  const poisoned = (more: Partial<EffectFields> = {}): EffectFields => ({
+    name: "Poisoned", description: "Sick to the stomach.",
+    modifiers: [{ kind: "boost", target: "attack", value: "-2" }, { kind: "boost", target: "save:fortitude", value: "-1" }],
+    duration: "rounds", rounds: 3, saveAttr: "fortitude", saveDc: 12, applySaveAttr: "fortitude", applySaveDc: 11, applySaveOutcome: "halves",
+    saveWhen: "start", saveAction: true, endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false,
+    reapply: "stack", stackLimit: 3, ...more,
+  });
+
+  test(`${name}: an effect is saved and read back as written (rules, duration, lifecycle), then updated`, () => {
+    const r = repo();
+    const id = r.saveEffect(scope, null, poisoned());
+    assert.deepEqual(r.effect(scope, id), { ...poisoned(), id });
+    r.saveEffect(scope, id, poisoned({ name: "Badly poisoned", rounds: 6, endsOnDamage: true, duration: "always" }));
+    assert.deepEqual(r.effect(scope, id), { ...poisoned({ name: "Badly poisoned", rounds: 6, endsOnDamage: true, duration: "always" }), id });
+  });
+
+  test(`${name}: effects are listed by name, and removed`, () => {
+    const r = repo();
+    const z = r.saveEffect(scope, null, poisoned({ name: "Zz last" })), a = r.saveEffect(scope, null, poisoned({ name: "Aa first" }));
+    const ids = r.effects(scope).map((e) => e.id);
+    assert.ok(ids.indexOf(a) < ids.indexOf(z));
+    r.removeEffect(scope, z);
+    assert.equal(r.effect(scope, z), undefined);
   });
 }

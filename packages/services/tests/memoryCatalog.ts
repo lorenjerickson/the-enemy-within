@@ -1,5 +1,5 @@
-import type { Action, ActionId, CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
-import type { ActionRepository, CreatureKindRepository, ItemRepository, ProfessionRepository, RankGrantRepository } from "../src/catalog.ts";
+import type { Action, ActionId, Effect, EffectId, CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
+import type { ActionRepository, EffectRepository, CreatureKindRepository, ItemRepository, ProfessionRepository, RankGrantRepository } from "../src/catalog.ts";
 
 /** A catalogue in memory, for the service's tests (it keeps the contracts like any other repository). */
 export function memoryItems(): ItemRepository {
@@ -98,5 +98,17 @@ export function memoryActions(): ActionRepository {
       return at;
     },
     removeAction: (_s, id) => void actions.delete(id),
+  };
+}
+
+/** The effect catalogue in memory. */
+export function memoryEffects(): EffectRepository {
+  const effects = new Map<number, Effect>();
+  let next = 1;
+  return {
+    effects: () => [...effects.values()].sort((a, b) => a.name.localeCompare(b.name)).map((e) => structuredClone(e)),
+    effect: (_s, id) => { const e = effects.get(id); return e && structuredClone(e); },
+    saveEffect(_s, id, e) { const at = (id ?? next++) as EffectId; effects.set(at, structuredClone({ ...e, id: at })); return at; },
+    removeEffect: (_s, id) => void effects.delete(id),
   };
 }

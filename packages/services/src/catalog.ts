@@ -1,4 +1,4 @@
-import type { Action, ActionGrantor, ActionId, CreatureKind, CreatureKindId, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
+import type { Action, ActionGrantor, ActionId, Effect, EffectId, CreatureKind, CreatureKindId, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
 import type { WorldScope } from "./scope.ts";
 
 /** An item as written by the GM (the repository gives it its id). */
@@ -95,4 +95,19 @@ export interface ActionRepository {
   /** Adds (id null) an action granted by `grantedBy`, or replaces one (who grants it stays); returns its id. */
   saveAction(scope: WorldScope, id: ActionId | null, grantedBy: ActionGrantor, a: ActionFields): ActionId;
   removeAction(scope: WorldScope, id: ActionId): void;
+}
+
+/** A catalogue effect as written by the GM. */
+export type EffectFields = Omit<Effect, "id">;
+
+/**
+ * The world's effect catalogue (Poisoned, Hobbled): rules, duration and lifecycle. Actions, items and creature kinds that
+ * use one keep their own copy, so editing or removing it here doesn't change them. Contract: contracts/catalog.ts.
+ */
+export interface EffectRepository {
+  /** By name. */
+  effects(scope: WorldScope): Effect[];
+  effect(scope: WorldScope, id: EffectId): Effect | undefined;
+  saveEffect(scope: WorldScope, id: EffectId | null, e: EffectFields): EffectId;
+  removeEffect(scope: WorldScope, id: EffectId): void;
 }

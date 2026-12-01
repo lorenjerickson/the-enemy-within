@@ -1,7 +1,8 @@
-import type { Action, ActionGrantor, ActionId, CreatureKind, CreatureKindId, EffectId, Equipment, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
-import type { ActionFields, ActionRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
+import type { Action, ActionGrantor, ActionId, CreatureKind, CreatureKindId, Effect, EffectId, Equipment, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
+import type { ActionFields, ActionRepository, EffectRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
 import { assertSingle } from "@tew/services/scope";
 import { effectFromRow, effectToRow } from "@/lib/db/effectShape";
+import { getEffectDef, listEffectDefs, removeEffectDef, saveEffectDef } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
 import {
   addRankModifier, deleteProfession, listActions, removeAction, saveAction, type Action as ActionRow, type ActionOwner, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getItem, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listItems, listNextRanks,
@@ -119,4 +120,21 @@ export const sqliteActions: ActionRepository = {
     return db.transaction(() => { saveAction(null, ownerOf(by), actionRow(a)); return lastId() as ActionId; })();
   },
   removeAction(scope, id) { assertSingle(scope); removeAction(id); },
+};
+
+/** The effect catalogue: the `effects` table (its lifecycle as columns, its rules as JSON). */
+const toEffect = (e: object): Effect => {
+  const { builtin, ...rest } = e as { builtin?: string };
+  return effectFromRow(builtin ? { ...rest, builtin } : rest); // "" in the table: not a built-in
+};
+
+export const sqliteEffects: EffectRepository = {
+  effects(scope) { assertSingle(scope); return listEffectDefs().map(toEffect); },
+  effect(scope, id) { assertSingle(scope); const e = getEffectDef(id); return e && toEffect(e); },
+  saveEffect(scope, id, e) {
+    assertSingle(scope);
+    const row = Object.fromEntries(Object.entries(effectToRow({ ...e, id: (id ?? 0) as EffectId })).map(([k, v]) => [k, typeof v === "boolean" ? (v ? 1 : 0) : v])); // the table keeps its flags as 1 / 0
+    return saveEffectDef(id, row as unknown as Parameters<typeof saveEffectDef>[1]) as EffectId;
+  },
+  removeEffect(scope, id) { assertSingle(scope); removeEffectDef(id); },
 };

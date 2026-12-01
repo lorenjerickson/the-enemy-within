@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { WorldId } from "@tew/domain";
-import { actionsContract, creatureKindsContract, itemsContract, professionsContract, rankGrantsContract } from "@tew/services/contracts/catalog";
+import { actionsContract, effectsContract, creatureKindsContract, itemsContract, professionsContract, rankGrantsContract } from "@tew/services/contracts/catalog";
 import { SINGLE } from "@tew/services/scope";
-import { sqliteActions, sqliteCreatureKinds, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
+import { sqliteActions, sqliteEffects, sqliteCreatureKinds, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
 
 itemsContract("SQLite items", () => sqliteItems, { worldId: SINGLE.worldId });
 creatureKindsContract("SQLite creature kinds", () => sqliteCreatureKinds, { worldId: SINGLE.worldId });
@@ -36,3 +36,5 @@ actionsContract("SQLite actions", () => sqliteActions, world, () => {
     }),
   };
 });
+
+effectsContract("SQLite effects", () => sqliteEffects, world);
