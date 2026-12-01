@@ -4,7 +4,7 @@ import { characterContainers, getItem } from "@/lib/db/catalog";
 import { characterPlayers, listTokenStatuses, tokenLabels } from "@/lib/db/tokens";
 import { db } from "@/lib/db/connection";
 import { currentScope, services } from "@/lib/services";
-import { getStrain, listAfflictions } from "@/lib/db/effects";
+import { getStrain, listEffectInstances } from "@/lib/db/effects";
 import { describeEffect, whileWithin } from "@tew/engine/effects";
 import { effectText } from "@/lib/effectGrammar";
 import { effectiveMaxHp, standingEffects } from "@/lib/creatureChanges";
@@ -56,14 +56,14 @@ export function sheetFor(tokenId: number): Sheet | null {
     effects: [
       // What they keep up by concentrating (on whoever it's on).
       ...(() => {
-        const kept = [...listAfflictions(t.level_id)].flatMap(([id, list]) => list.filter((a) => a.by === t.id && a.effect.concentration && !whileWithin(a)).map((a) => ({ id, a })));
+        const kept = [...listEffectInstances(t.level_id)].flatMap(([id, list]) => list.filter((a) => a.by === t.id && a.effect.concentration && !whileWithin(a)).map((a) => ({ id, a })));
         const names = tokenLabels(t.level_id);
         return [...new Set(kept.map((k) => k.a.effect.name))].map((name) => ({ source: "Concentrating", text: `${name} on ${kept.filter((k) => k.a.effect.name === name).map((k) => names.get(k.id) ?? "someone").join(", ")}`, left: `${Math.max(...kept.filter((k) => k.a.effect.name === name).map((k) => k.a.roundsLeft))} rounds` }));
       })(),
       // Strain on their attributes (outlasts what caused it; drains with rest).
       ...(Object.entries(getStrain(t.id)) as [string, number][]).map(([a, n]) => ({ source: "Strain", text: `${n} ${a} strain (−${n} ${a}, never below half)`, left: "until rested" })),
       ...standingEffects(t.id).filter((e) => e.modifiers.length).map((e) => ({ source: e.name, text: `${effectText(e)} (from ${e.from})`, left: "always" })),
-      ...(listAfflictions(t.level_id).get(t.id) ?? []).map((a) => a.aura != null
+      ...(listEffectInstances(t.level_id).get(t.id) ?? []).map((a) => a.aura != null
         ? { source: a.effect.name, text: describeEffect(a.effect, false), left: `while within ${tokenLabels(t.level_id).get(a.aura) ?? "someone"}'s aura` } // ends as they leave it (nothing to remove)
         : a.area != null ? { source: a.effect.name, text: describeEffect(a.effect, false), left: "while in the area" } // ends as they step out
         : { source: a.effect.name, text: describeEffect(a.effect, false), left: `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`, affliction: a.id }),

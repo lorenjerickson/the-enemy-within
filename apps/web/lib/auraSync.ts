@@ -4,9 +4,9 @@
  * this every second.) A save as it lands is rolled here by the server for now (backlog: players roll their own).
  */
 import { downTokens, listTokens, tokenLabels } from "@/lib/db/tokens";
-import { listAfflictions, listAuraPasses, saveAfflictions, saveAuraPasses } from "@/lib/db/effects";
+import { listEffectInstances, listAuraPasses, saveEffectInstances, saveAuraPasses } from "@/lib/db/effects";
 import { fightersOn } from "@/lib/combat";
-import { auraAffliction, aurasOf, auraWants, syncAuras } from "@/lib/auras";
+import { auraEffectInstance, aurasOf, auraWants, syncAuras } from "@/lib/auras";
 import { NO_SAVE_DC, UNTIL_REMOVED, type LastingArea } from "@/lib/aoe";
 import { FEET_PER_SQUARE } from "@/lib/movement";
 import { describeEffect } from "@tew/engine/effects";
@@ -16,7 +16,7 @@ import { currentScope, services } from "@/lib/services";
 
 /** Brings a level's aura effects in line with where everyone is; returns what happened (also logged). */
 export function syncAurasOn(levelId: number): string[] {
-  const afflicted = listAfflictions(levelId), passes = listAuraPasses(levelId), fighters = fightersOn(levelId), tokens = listTokens(levelId);
+  const afflicted = listEffectInstances(levelId), passes = listAuraPasses(levelId), fighters = fightersOn(levelId), tokens = listTokens(levelId);
   const labels = tokenLabels(levelId), name = (id: number) => labels.get(id) ?? "someone";
   const before = [...passes].sort().join();
   const log: string[] = [];
@@ -40,7 +40,7 @@ export function syncAurasOn(levelId: number): string[] {
           return false;
         }
       }
-      afflicted.set(target, [...(afflicted.get(target) ?? []), auraAffliction(c, source)]);
+      afflicted.set(target, [...(afflicted.get(target) ?? []), auraEffectInstance(c, source)]);
       log.push(`${name(target)} comes within ${name(source)}'s aura: ${c.name} (${describeEffect(c, false)}) while there.`);
       changed = true;
       return true;
@@ -50,7 +50,7 @@ export function syncAurasOn(levelId: number): string[] {
       log.push(`${name(target)} is out of ${name(a.aura ?? -1)}'s aura: no longer ${a.effect.name.toLowerCase()}.`);
       changed = true;
     });
-  if (changed) saveAfflictions(levelId, afflicted);
+  if (changed) saveEffectInstances(levelId, afflicted);
   if ([...passes].sort().join() !== before) saveAuraPasses(levelId, passes);
   if (log.length) services.gameSessions.log(currentScope(), log.join(" "));
   return log;
@@ -58,7 +58,7 @@ export function syncAurasOn(levelId: number): string[] {
 
 /** Auras with a look, drawn round whoever gives them off (a ghoul's green haze): circles following their tokens, as areas to draw (not stored). */
 export function auraLooks(levelId: number, tokenIds?: number[]): LastingArea[] {
-  const afflicted = listAfflictions(levelId), fighters = fightersOn(levelId), down = downTokens(levelId);
+  const afflicted = listEffectInstances(levelId), fighters = fightersOn(levelId), down = downTokens(levelId);
   return listTokens(levelId).filter((t) => !down.has(t.id) && (!tokenIds || tokenIds.includes(t.id))).flatMap((t) =>
     aurasOf(fighters.get(t.id)?.auras ?? [], afflicted.get(t.id)).filter((a) => a.look).map((a, i): LastingArea => ({
       id: -(1_000_000 + t.id * 100 + i), name: `${a.given.name} (aura)`, look: a.look!, ends: UNTIL_REMOVED, damage: null, dc: NO_SAVE_DC, save: "agility", half: false,

@@ -19,9 +19,9 @@ import { withSeed } from "@/lib/dice";
 import { attackRange, fightersOn, saveHp, saveRefit, tokenWho, useUpItem } from "@/lib/combat";
 import { blockingSegments } from "@/lib/visibility";
 import { rollSpec, type RollSpec } from "@/lib/rolls";
-import { afflictedLevels, listAfflictions, listAuraPasses, saveAfflictions, saveAuraPasses } from "@/lib/db/effects";
+import { levelsWithEffectInstances, listEffectInstances, listAuraPasses, saveEffectInstances, saveAuraPasses } from "@/lib/db/effects";
 import { litOn } from "@/lib/sight";
-import { tickAfflictions } from "@/lib/resolveRound";
+import { tickEffectInstances } from "@/lib/resolveRound";
 import { saveRollFor, skillCheckFor, speedFps } from "@/lib/creatureChanges";
 import { SEARCH_DC, SEARCH_RANGE } from "@/lib/playerActions";
 import { allegianceOf, relation } from "@/lib/sides";
@@ -53,18 +53,18 @@ const roundTraps = (levelId: number): RoundTrap[] => (listLastingAreas(levelId) 
 export function passTimeForEffects(minutes: number) {
   const rounds = Math.min(600, Math.floor(minutes * 10 + 1e-9));
   if (rounds <= 0) return;
-  for (const levelId of afflictedLevels()) {
+  for (const levelId of levelsWithEffectInstances()) {
     if (getEncounter(levelId)) continue;
-    const afflicted = listAfflictions(levelId), fighters = fightersOn(levelId), labels = tokenLabels(levelId);
+    const afflicted = listEffectInstances(levelId), fighters = fightersOn(levelId), labels = tokenLabels(levelId);
     const hp = new Map([...fighters].map(([id, f]) => [id, f.hp])), start = new Map(hp);
     const down = new Set([...hp].filter(([, h]) => h <= 0).map(([id]) => id));
     const log: string[] = [];
     const nameOf = (id: number) => labels.get(id) ?? "someone";
     for (let i = 0; i < rounds && [...afflicted.values()].some((l) => l.length); i++) {
-      tickAfflictions(afflicted, { hp, fighters, down, nameOf, log, sec: i + 1, hurt: () => 0 });
+      tickEffectInstances(afflicted, { hp, fighters, down, nameOf, log, sec: i + 1, hurt: () => 0 });
     }
     for (const [id, h] of hp) if (h !== start.get(id)) saveHp(id, h);
-    saveAfflictions(levelId, afflicted);
+    saveEffectInstances(levelId, afflicted);
     if (log.length) services.gameSessions.log(currentScope(), `Time passes: ${log.join(" ")}`);
   }
 }
@@ -100,14 +100,14 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   const rollers = new Set(tokens.filter((t) => t.character_id !== null && getCharacterPlayer(t.character_id) !== null).map((t) => t.id));
   let result: ReturnType<typeof resolveMovement>;
   try {
-    result = withSeed(seed, () => timed("engine", "resolveRound", () => resolveMovement(movers, bystanders, moveBlockers(levelId), isGridlessLevel(levelId), fighters, blockingSegments(listStructures(levelId)), lasting, decisions, listAfflictions(levelId), rollers, listAuraPasses(levelId), litOn(levelId), roundTraps(levelId), listMapTriggers(levelId), listStructures(levelId), new Map(listAssists(levelId).map((a) => [a.tokenId, { by: a.byToken, name: a.byName }])), listHidden(levelId), getExposures(levelId), fogOn(levelId), smokeTrapsOn(levelId))));
+    result = withSeed(seed, () => timed("engine", "resolveRound", () => resolveMovement(movers, bystanders, moveBlockers(levelId), isGridlessLevel(levelId), fighters, blockingSegments(listStructures(levelId)), lasting, decisions, listEffectInstances(levelId), rollers, listAuraPasses(levelId), litOn(levelId), roundTraps(levelId), listMapTriggers(levelId), listStructures(levelId), new Map(listAssists(levelId).map((a) => [a.tokenId, { by: a.byToken, name: a.byName }])), listHidden(levelId), getExposures(levelId), fogOn(levelId), smokeTrapsOn(levelId))));
   } catch (e) {
     if (e instanceof SaveNeeded) {
       // A player's character must save against an effect landing on it: they're asked to roll; the round waits.
       setPendingRound(levelId, { seed, decisions, save: e.save });
       const t = tokens.find((x) => x.id === e.save.tokenId), player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
       if (t?.character_id && player && !openEffectSaveRequest(t.id)) {
-        requestRoll(player, t.character_id, helpedSpec(saveRollFor(t.id, e.save.attr, `${e.save.attr[0].toUpperCase()}${e.save.attr.slice(1)} save against ${e.save.condition} (DC ${e.save.dc})`), e.save.helpedBy), { kind: "effectSave", levelId, tokenId: t.id, key: e.save.key });
+        requestRoll(player, t.character_id, helpedSpec(saveRollFor(t.id, e.save.attr, `${e.save.attr[0].toUpperCase()}${e.save.attr.slice(1)} save against ${e.save.effectName} (DC ${e.save.dc})`), e.save.helpedBy), { kind: "effectSave", levelId, tokenId: t.id, key: e.save.key });
       }
       return;
     }
@@ -144,7 +144,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   // Hidden areas someone ended the round in: found (they know it's there now).
   for (const l of lasting) if (l.visibility === "hidden" && !l.found && isActive(l as Hazard, services.calendar.now(currentScope())) && [...final.values()].some((p) => inArea(l.area, { x: p.col + 0.5, y: p.row + 0.5 }))) setLastingAreaFound(l.id); // an active one found by being in it (a dormant one: by those who see it go off)
   for (const [id, h] of hp) saveHp(id, h);
-  saveAfflictions(levelId, result.afflictions); // effects put on, ticked, worn off or shaken off
+  saveEffectInstances(levelId, result.afflictions); // effects put on, ticked, worn off or shaken off
   saveAuraPasses(levelId, result.passes); // who passed an aura's save and is still within it
   for (const s of result.strains) addStrain(s.tokenId, s.attribute, s.points); // strain outlasts the round (and the effect)
   // Spent (for them), and no secret any more to whoever saw it go off (from where they ended the round).
@@ -271,7 +271,7 @@ function settleRollOff(levelId: number) {
 export function recordEffectSave(levelId: number, key: string, total: number) {
   const pending = getPendingRound(levelId);
   if (!pending?.save || pending.save.key !== key) return;
-  services.gameSessions.log(currentScope(), `${pending.save.name} rolls ${total} to resist ${pending.save.condition} (DC ${pending.save.dc}).`);
+  services.gameSessions.log(currentScope(), `${pending.save.name} rolls ${total} to resist ${pending.save.effectName} (DC ${pending.save.dc}).`);
   workOutRound(levelId, pending.seed, { ...pending.decisions, [key]: total });
 }
 
@@ -298,9 +298,9 @@ function helpedSpec(spec: RollSpec, by?: string): RollSpec {
 export function rollEffectSaveFor(levelId: number) {
   const pending = getPendingRound(levelId);
   if (!pending?.save) return;
-  const { tokenId, attr, condition, dc, key } = pending.save;
+  const { tokenId, attr, effectName, dc, key } = pending.save;
   const req = openEffectSaveRequest(tokenId);
-  const rolled = rollSpec(req?.spec ?? helpedSpec(saveRollFor(tokenId, attr, `${attr} save against ${condition} (DC ${dc})`), pending.save.helpedBy));
+  const rolled = rollSpec(req?.spec ?? helpedSpec(saveRollFor(tokenId, attr, `${attr} save against ${effectName} (DC ${dc})`), pending.save.helpedBy));
   if (req) {
     saveRollResult(req.id, { ...rolled, outcome: `Rolled ${rolled.total} (rolled by the GM).`, success: rolled.total >= dc });
     closeRollRequest(req.id, req.player_id);

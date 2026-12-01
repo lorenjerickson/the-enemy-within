@@ -22,7 +22,7 @@ import type { Segment } from "./visibility.ts";
 import type { EquipSlot } from "./itemTypes.ts";
 import type { Intent, StoryEvent } from "./roundStory.ts";
 import { fits, relation } from "./sides.ts";
-import { auraAffliction, auraWants, syncAuras } from "./auras.ts";
+import { auraEffectInstance, auraWants, syncAuras } from "./auras.ts";
 import { canSpring, entersTrap, inTrap, type Trap } from "./traps.ts";
 import type { MapTrigger } from "./triggers.ts";
 import { linkEntered, type LevelLink } from "./levelLinks.ts";
@@ -44,10 +44,10 @@ export interface Contest {
 /** A player's character must save against an effect landing on it mid-round: resolving waits for their roll. */
 export interface SaveRequest {
   sec: number;
-  key: string; // "save:sec:conditionId:tokenId", where their roll's total is kept among the decisions
+  key: string; // "save:sec:effectId:tokenId", where their roll's total is kept among the decisions
   tokenId: number;
   name: string; // their character's name
-  condition: string;
+  effectName: string; // the effect it saves against
   attr: Attribute;
   dc: number;
   helpedBy?: string; // helped (Assist) by then: they roll it with advantage (the help is spent on it)
@@ -236,7 +236,7 @@ export function resolveMovement(
       // Helped by then: this is their next roll, so the help is spent on it (the same on every re-run of the round).
       const help = helped.get(id);
       helped.delete(id);
-      if (decisions[key] === undefined) throw new SaveNeeded({ sec, key, tokenId: id, name: nameOf(id), condition: what, attr, dc, ...(help ? { helpedBy: help.name } : {}) });
+      if (decisions[key] === undefined) throw new SaveNeeded({ sec, key, tokenId: id, name: nameOf(id), effectName: what, attr, dc, ...(help ? { helpedBy: help.name } : {}) });
       return { total: decisions[key], text: "their roll" };
     }
     return fighters.get(id)?.save?.(attr, helpMode(id)) ?? { total: 0, text: "no save" };
@@ -315,7 +315,7 @@ export function resolveMovement(
       const was = f.limits ?? noRestrictions();
       f.limits = restrictionsOf(modifiersOf(c), c.name, by, { forbid: { ...was.forbid }, autofail: [...was.autofail], spare: [...was.spare] });
     }
-    if (aura != null) afflicted.set(id, [...(afflicted.get(id) ?? []), auraAffliction(c, aura)]);
+    if (aura != null) afflicted.set(id, [...(afflicted.get(id) ?? []), auraEffectInstance(c, aura)]);
     else if (area != null) { // while in that area: once, no rounds; it comes off as they leave
       if ((afflicted.get(id) ?? []).some((a) => a.area === area && a.effect.id === c.id)) return false;
       afflicted.set(id, [...(afflicted.get(id) ?? []), { effect: c, roundsLeft: 1, by, area }]);
@@ -1473,7 +1473,7 @@ export function resolveMovement(
       triggersFor("end", sec, (t, id) => inTrap(t.area, centreOf(where(id)!)));
       // Effects tick: damage or healing, a round off each, then a save to shake it off.
       const beforeTick = new Map(hp);
-      tickAfflictions(afflicted, { hp, fighters, down, nameOf, log, story, sec, hurt, roll: endRoll, damageRoll: (id, attr, dc, what, s) => saveRoll(id, attr, dc, `dmg:${s}:${what}:${id}`, `${what} damage`, s) }); // players roll their own saves (to end effects, against their damage)
+      tickEffectInstances(afflicted, { hp, fighters, down, nameOf, log, story, sec, hurt, roll: endRoll, damageRoll: (id, attr, dc, what, s) => saveRoll(id, attr, dc, `dmg:${s}:${what}:${id}`, `${what} damage`, s) }); // players roll their own saves (to end effects, against their damage)
       for (const [id, h] of hp) if (h < (beforeTick.get(id) ?? h)) { concentrationCheck(id, sec, beforeTick.get(id)! - h); onDamaged(id, sec, null); } // hurt by damage over time
     }
     frames.push({ sec, pos: Object.fromEntries([...pos].map(([id, p]) => [id, p])), down: [...down], lines: log.slice(logFrom).map((l) => l.replace(/^\d+ s: /, "")), ...(fx.length ? { fx } : {}) });
@@ -1514,7 +1514,7 @@ export function saveToEnd(a: EffectInstance, f: Combatant | undefined, who: stri
  * The end of a round for everyone's effects: each effect's periodic modifiers do their damage (or healing), the
  * effect loses a round, and unless that was its last, its creature rolls the save to end it. Also used for rounds passing out of an encounter (the clock).
  */
-export function tickAfflictions(
+export function tickEffectInstances(
   afflicted: Map<number, EffectInstance[]>,
   { hp, fighters, down, nameOf, log, story, sec, hurt, roll, damageRoll }: { hp: Map<number, number>; fighters: Map<number, Combatant>; down: Set<number>; nameOf: (id: number) => string; log: string[]; story?: StoryEvent[]; sec: number; hurt: (id: number, dmg: number) => number; roll?: SaveRoll; damageRoll?: SaveRoll },
 ) {

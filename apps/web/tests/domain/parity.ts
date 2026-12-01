@@ -82,8 +82,8 @@ export type Checks = [
   Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers">>, Partial<Omit<Effect, "modifiers">>>>,
   // An effect as it landed is the same Effect (since E3b-3: the app's Condition is gone).
   Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
-  // An effect instance: the domain's fields (since E3a); its effect is the Effect above. The app's row id and old save count aren't the domain's.
-  Expect<Same<Omit<Unbrand<D.EffectInstance>, "effect">, Omit<AppEffectInstance, "effect" | "id" | "saved">>>,
+  // An effect instance: the domain's fields (since E3a); its effect is the Effect above. The app's row id isn't the domain's.
+  Expect<Same<Omit<Unbrand<D.EffectInstance>, "effect">, Omit<AppEffectInstance, "effect" | "id">>>,
   // Maps: a world definition plus the campaign overlay's state (without its link ids) is the app's one record. Booleans for 0 / 1;
   // the domain's level and owner links; the app's joined-in names and urls.
   Expect<Parity<D.Location, Location, never, "world_id">>,

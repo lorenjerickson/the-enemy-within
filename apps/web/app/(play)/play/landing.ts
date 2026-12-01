@@ -7,7 +7,7 @@ import type { Attribute } from "@/lib/attributes";
 import { saveTokenHealth, tokenHealth } from "@/lib/health";
 import { lingers, modifiersOf, type Effect } from "@tew/engine/effects";
 import { rollDice } from "@/lib/dice";
-import { addAffliction, addStrain } from "@/lib/db/effects";
+import { addEffectInstance, addStrain } from "@/lib/db/effects";
 
 // Effects landing on someone out of a round (an item used, an improvisation, a hazard or area they step into, the GM's
 // sheet): the saves they ask for (one throw per cause) and what happens as they land. Used by the round and by the
@@ -90,7 +90,7 @@ export function applyEffectNow(levelId: number, tokenId: number, c: Effect, area
     }
     if (next.current !== h.current || next.temporary !== h.temporary) saveTokenHealth(tokenId, next);
   }
-  if (lingers(c) && !addAffliction(levelId, tokenId, c, null, area)) out.push(`already ${c.name.toLowerCase()}: no change`); // area: while in it
+  if (lingers(c) && !addEffectInstance(levelId, tokenId, c, null, area)) out.push(`already ${c.name.toLowerCase()}: no change`); // area: while in it
   return out;
 }
 

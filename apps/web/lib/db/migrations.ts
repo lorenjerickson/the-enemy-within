@@ -128,6 +128,23 @@ export function runMigrations(): void {
   once("effect save requests (E4d-3)", () => {
     db.prepare("UPDATE roll_requests SET action = replace(action, '\"kind\":\"conditionSave\"', '\"kind\":\"effectSave\"') WHERE instr(action, '\"kind\":\"conditionSave\"') > 0").run();
   });
+  // Once (E4e, 2026-12-01): a save waiting on a player's roll names the effect it's against `effectName` (was `condition`).
+  once("waiting saves name their effect (E4e)", () => {
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = v as Record<string, unknown>, save = typeof o.condition === "string" && "key" in o && "attr" in o && "dc" in o && "tokenId" in o;
+      return Object.fromEntries(Object.entries(o).map(([k, x]) => [save && k === "condition" ? "effectName" : k, walk(x)]));
+    };
+    for (const column of ["pending", "replay"]) {
+      if (!db.prepare<[string], { n: number }>("SELECT 1 AS n FROM pragma_table_info('encounters') WHERE name = ?").get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM encounters WHERE ${column} IS NOT NULL`).all()) {
+        const next = JSON.stringify(walk(JSON.parse(r.v!)));
+        if (next !== r.v) db.prepare(`UPDATE encounters SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+      }
+    }
+  });
+
 
 
   // Last, once every table exists: the built-in effects are seeded.

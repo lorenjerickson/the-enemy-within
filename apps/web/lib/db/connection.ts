@@ -662,9 +662,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS effect_instances (
   by_token INTEGER
 )`);
 
-addColumn("effect_instances", "saved", "INTEGER NOT NULL DEFAULT 0");
-
- // successful saves so far
+if (hasColumn("effect_instances", "saved")) db.exec("ALTER TABLE effect_instances DROP COLUMN saved"); // an old save count nothing read (E4e)
 addColumn("effect_instances", "aura", "INTEGER");
 
  // given by this token's aura (while within it)

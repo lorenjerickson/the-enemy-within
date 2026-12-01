@@ -76,4 +76,4 @@ export function syncAuras(
 }
 
 /** An aura effect as it sits on a creature: no rounds of its own (kept at 1; it never ticks down). */
-export const auraAffliction = (c: Effect, source: number): EffectInstance => ({ effect: c, roundsLeft: 1, by: source, aura: source });
+export const auraEffectInstance = (c: Effect, source: number): EffectInstance => ({ effect: c, roundsLeft: 1, by: source, aura: source });

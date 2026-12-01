@@ -7,7 +7,7 @@
 import { exposedLevels, setLastingAreaFound, getExposures, listHazards, saveExposures } from "@/lib/db/areas";
 import { getEncounter } from "@/lib/db/encounters";
 import { getCharacterPlayer, listTokens } from "@/lib/db/tokens";
-import { leaveAreaAfflictions } from "@/lib/db/effects";
+import { leaveAreaEffectInstances } from "@/lib/db/effects";
 import { listStructures } from "@/lib/db/maps";
 import { requestRoll } from "@/lib/db/rolls";
 import { saveRollFor } from "@/lib/creatureChanges";
@@ -81,7 +81,7 @@ export function areasOnStep(levelId: number, tokenId: number, from: Point, to: P
     if (stepsInto(l, from, to, walls)) {
       if (fires.some((f) => f !== "leave")) told.push(catchInArea(levelId, l, tokenId));
     } else if (caughtBy(l.area, centre(from), walls) && !caughtBy(l.area, centre(to), walls)) {
-      const off = leaveAreaAfflictions(levelId, tokenId, l.id);
+      const off = leaveAreaEffectInstances(levelId, tokenId, l.id);
       if (off.length) told.push(`Out of ${l.name}, you're no longer ${off.map((n) => n.toLowerCase()).join(" or ")}.`);
       if (fires.includes("leave")) told.push(catchInArea(levelId, l, tokenId, true));
     }

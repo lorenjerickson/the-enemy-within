@@ -1,6 +1,6 @@
 import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
-import { listAfflictions, effectToApply } from "@/lib/db/effects";
+import { listEffectInstances, effectToApply } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
 import type { EquipSlot } from "@/lib/itemTypes";
 import { allegianceOf } from "@/lib/sides";
@@ -23,7 +23,7 @@ export { lookOf };
 /** Fighters for every token on a level; their hp is current plus temporary health (temporary goes first). */
 export function fightersOn(levelId: number): Map<number, Fighter> {
   const out = new Map<number, Fighter>();
-  const statuses = listTokenStatuses(levelId), afflictions = listAfflictions(levelId);
+  const statuses = listTokenStatuses(levelId), afflictions = listEffectInstances(levelId);
   for (const t of listTokens(levelId)) {
     const c = tokenWho(t.id);
     const h = c && tokenHealth(t.id);

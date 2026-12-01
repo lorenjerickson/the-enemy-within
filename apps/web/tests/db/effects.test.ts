@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { creatureKind, item } from "./seed";
 import { db } from "@/lib/db/connection";
-import { getEffectDef, getStandingEffects, listAfflictions, listAuraPasses, listEffectDefs, removeEffectDef, saveEffectDef, settleEffects, setStandingEffects } from "@/lib/db/effects";
+import { getEffectDef, getStandingEffects, listEffectInstances, listAuraPasses, listEffectDefs, removeEffectDef, saveEffectDef, settleEffects, setStandingEffects } from "@/lib/db/effects";
 import { listActions, saveAction } from "@/lib/db/catalog";
 import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
 import type { Modifier } from "@tew/engine/effects";

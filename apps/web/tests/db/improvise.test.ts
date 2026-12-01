@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
-import { effectToApply, listAfflictions, saveEffectDef } from "@/lib/db/effects";
+import { effectToApply, listEffectInstances, saveEffectDef } from "@/lib/db/effects";
 import { getVars } from "@/lib/db/story";
 import { placeCharacterToken } from "@/lib/db/tokens";
 import { agreeImprovisation, agreedImprovisation, askImprovise, dropImprovisation, getImprovisation, listOpenImprovisations, openImprovisation, rollSucceeds, setImproviseRolled } from "@/lib/improvise";
@@ -45,7 +45,7 @@ test("an effect outcome on the improviser (or someone else)", () => {
   const id = askImprovise(lv, tok, "a rousing yell");
   agreeImprovisation(id, { name: "Rousing yell", cost: "bonus", seconds: 1, roll: null, success: { kind: "effect", effect: brave, on: "self" } });
   const told = playImprovisation(getImprovisation(id)!);
-  assert.ok(listAfflictions(lv).get(tok)?.some((a) => a.effect.name === "Emboldened"));
+  assert.ok(listEffectInstances(lv).get(tok)?.some((a) => a.effect.name === "Emboldened"));
   assert.match(told.get(tok)?.[0] ?? "", /You're emboldened/);
   void effectToApply;
 });

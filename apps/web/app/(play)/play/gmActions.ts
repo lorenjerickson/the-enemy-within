@@ -18,7 +18,7 @@ import { skillCheckFor } from "@/lib/creatureChanges";
 import { tokenWho } from "@/lib/combat";
 import type { Attributes } from "@/lib/attributes";
 import { getPendingRound } from "@/lib/db/rounds";
-import { listEffectDefs, effectToApply, addAffliction, removeAffliction } from "@/lib/db/effects";
+import { listEffectDefs, effectToApply, addEffectInstance, removeEffectInstance } from "@/lib/db/effects";
 import { getTokenMover } from "@/lib/db/tokens";
 import { withLifecycleDefaults, describeEffect } from "@tew/engine/effects";
 const listTokensById = (id: number) => { const t = getTokenMover(id); return t ? { id: t.token_id, level_id: t.level_id } : undefined; };
@@ -283,9 +283,9 @@ export async function gmApplyEffect(tokenId: number, conditionId: number) {
 }
 
 /** The GM takes an effect off. */
-export async function gmRemoveAffliction(id: number) {
+export async function gmRemoveEffectInstance(id: number) {
   await requireGm();
-  const levelId = removeAffliction(Number(id));
+  const levelId = removeEffectInstance(Number(id));
   if (levelId !== undefined) syncAurasOn(levelId); // it may have carried an aura
   revalidatePath("/play");
 }

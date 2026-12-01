@@ -54,7 +54,7 @@ test("a player's character rolls their own save against a trap: the round waits 
   let key = "";
   assert.throws(() => resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter() }, { traps: [pit({ save_attr: "agility" })], rollers: [1] }), (e: unknown) => {
     assert.ok(e instanceof SaveNeeded);
-    assert.equal(e.save.condition, "Spike pit");
+    assert.equal(e.save.effectName, "Spike pit");
     key = e.save.key;
     return true;
   });

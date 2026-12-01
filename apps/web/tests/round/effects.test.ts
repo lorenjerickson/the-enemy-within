@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, attack, anEffect, fighter, gear, mover, resolve } from "./harness";
-import { saveToEnd, tickAfflictions, SaveNeeded } from "@/lib/resolveRound";
+import { saveToEnd, tickEffectInstances, SaveNeeded } from "@/lib/resolveRound";
 import type { EffectInstance } from "@tew/engine/effects";
 
 const poisoned = (extra = {}) => anEffect(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damageType: "poison" }], { rounds: 3, saveAttr: "fortitude", saveDc: 12, ...extra });
@@ -41,28 +41,28 @@ test("one successful save always shakes an effect off", () => {
   assert.equal(saveToEnd(on(poisoned({ saveAttr: "" })), f, "T2").line, "", "no save, nothing to roll");
 });
 
-test("tickAfflictions: healing over time stops at full health", () => {
+test("tickEffectInstances: healing over time stops at full health", () => {
   const regen = anEffect(2, "Regenerating", [{ kind: "periodic", value: "5", heal: true, damageType: "" }], { rounds: 3 });
   const hp = new Map([[1, 18]]), f = fighter({ hp: 20 }), log: string[] = [];
   const afflicted = new Map([[1, [on(regen)]]]);
-  tickAfflictions(afflicted, { hp, fighters: new Map([[1, f]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
+  tickEffectInstances(afflicted, { hp, fighters: new Map([[1, f]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 20);
   assert.equal(afflicted.get(1)?.[0].roundsLeft, 2);
 });
 
-test("tickAfflictions: resistance cuts periodic damage, and 0 health is down", () => {
+test("tickEffectInstances: resistance cuts periodic damage, and 0 health is down", () => {
   const hp = new Map([[1, 3]]), down = new Set<number>(), log: string[] = [];
   const burn = anEffect(3, "Burn", [{ kind: "periodic", value: "8", heal: false, damageType: "fire" }], { rounds: 3 });
-  tickAfflictions(new Map([[1, [on(burn)]]]), { hp, fighters: new Map([[1, fighter({}, { resist: { fire: ["resistant"] } })]]), down, nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
+  tickEffectInstances(new Map([[1, [on(burn)]]]), { hp, fighters: new Map([[1, fighter({}, { resist: { fire: ["resistant"] } })]]), down, nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 0);
   assert.ok(down.has(1));
   assert.match(log.join("\n"), /resistant: 4 of 8/);
 });
 
-test("tickAfflictions: a save against damage over time leaves its share", () => {
+test("tickEffectInstances: a save against damage over time leaves its share", () => {
   const hp = new Map([[1, 20]]), log: string[] = [];
   const acid = anEffect(4, "Acid", [{ kind: "periodic", value: "10", heal: false, damageType: "acid", saveAttr: "agility", saveDc: 12, savePct: 30 }], { rounds: 3 });
-  tickAfflictions(new Map([[1, [on(acid)]]]), { hp, fighters: new Map([[1, fighter({ save: 15 })]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
+  tickEffectInstances(new Map([[1, [on(acid)]]]), { hp, fighters: new Map([[1, fighter({ save: 15 })]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 17);
   assert.match(log[0], /30%/);
 });
@@ -71,7 +71,7 @@ test("hurt by damage over time, effects that end when hurt end", () => {
   const asleep = anEffect(5, "Asleep", [{ kind: "forbid", what: "actions" }], { rounds: 5, endsOnDamage: true });
   const hp = new Map([[1, 20]]), log: string[] = [];
   const afflicted = new Map([[1, [on(poisoned({ saveAttr: "" })), on(asleep)]]]);
-  tickAfflictions(afflicted, { hp, fighters: new Map([[1, fighter()]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
+  tickEffectInstances(afflicted, { hp, fighters: new Map([[1, fighter()]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.deepEqual(afflicted.get(1)?.map((a) => a.effect.name), ["Poisoned"]);
   assert.match(log.join("\n"), /no longer asleep \(hurt\)/);
 });

@@ -219,59 +219,59 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
 }
 
 /** The effects on a level's tokens, by token id. */
-export function listAfflictions(levelId: number): Map<number, EffectInstance[]> {
+export function listEffectInstances(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
-  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; saved: number; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, saved, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
-    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, saved: r.saved, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
+  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
+    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
   }
   return out;
 }
 
 /** Replaces a level's effects with these (after a round, or time passing). */
-export function saveAfflictions(levelId: number, all: Map<number, EffectInstance[]>): void {
+export function saveEffectInstances(levelId: number, all: Map<number, EffectInstance[]>): void {
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM effect_instances WHERE level_id = ?").run(levelId);
-    const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, saved, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.saved ?? 0, a.aura ?? null, a.area ?? null);
+    const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null);
   })();
 }
 
 /** Takes off what an area put on a token while it was in it (it has left); returns the names taken off. */
-export function leaveAreaAfflictions(levelId: number, tokenId: number, area: number): string[] {
-  const all = listAfflictions(levelId), list = all.get(tokenId) ?? [];
+export function leaveAreaEffectInstances(levelId: number, tokenId: number, area: number): string[] {
+  const all = listEffectInstances(levelId), list = all.get(tokenId) ?? [];
   const gone = list.filter((a) => a.area === area);
   if (!gone.length) return [];
   all.set(tokenId, list.filter((a) => a.area !== area));
-  saveAfflictions(levelId, all);
+  saveEffectInstances(levelId, all);
   return gone.map((a) => a.effect.name);
 }
 
 /** Puts an effect on a token (again: by its re-application rule); returns whether anything changed. */
-export function addAffliction(levelId: number, tokenId: number, effect: Effect, by: number | null, area?: number): boolean {
-  const all = listAfflictions(levelId);
+export function addEffectInstance(levelId: number, tokenId: number, effect: Effect, by: number | null, area?: number): boolean {
+  const all = listEffectInstances(levelId);
   if (area != null) { // while in this area: once (no rounds); it comes off as they leave
     const list = all.get(tokenId) ?? [];
     if (list.some((a) => a.area === area && a.effect.id === effect.id)) return false;
     all.set(tokenId, [...list, { effect, roundsLeft: 1, by, area }]);
-    saveAfflictions(levelId, all);
+    saveEffectInstances(levelId, all);
     return true;
   }
   const r = reapplied(all.get(tokenId) ?? [], effect, effect.rounds, by);
   if (!r.applied) return false;
   all.set(tokenId, r.list);
-  saveAfflictions(levelId, all);
+  saveEffectInstances(levelId, all);
   return true;
 }
 
 /** Takes an effect off; returns its level. */
-export function removeAffliction(id: number): number | undefined {
+export function removeEffectInstance(id: number): number | undefined {
   const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM effect_instances WHERE id = ?").get(id)?.level_id;
   db.prepare<[number]>("DELETE FROM effect_instances WHERE id = ?").run(id);
   return levelId;
 }
 
 /** Levels with effects on anyone (for time passing out of an encounter). */
-export function afflictedLevels(): number[] {
+export function levelsWithEffectInstances(): number[] {
   return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM effect_instances").all().map((r) => r.level_id);
 }
 

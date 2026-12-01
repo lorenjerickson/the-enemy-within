@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creatureKind, item, level } from "./seed";
-import { addAffliction, effectToApply, saveEffectDef, setStandingEffects } from "@/lib/db/effects";
+import { addEffectInstance, effectToApply, saveEffectDef, setStandingEffects } from "@/lib/db/effects";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { addRankModifier, saveRank, saveProfession, setCharacterRank } from "@/lib/db/catalog";
 import { fightersOn } from "@/lib/combat";
@@ -60,10 +60,10 @@ test("a creature's standing effects: resistances and restrictions", () => {
 
 test("effects on a token count for its rolls and limits", () => {
   const cid = saveEffectDef(null, { name: "Dazed", description: "", modifiers: [{ kind: "forbid", what: "actions" }, { kind: "autofail", save: "agility" }, { kind: "boost", target: "defense", value: "-2" }], rounds: 2 });
-  assert.equal(addAffliction(lv, heroTok, effectToApply(cid)!, null), true);
+  assert.equal(addEffectInstance(lv, heroTok, effectToApply(cid)!, null), true);
   const f = fightersOn(lv).get(heroTok)!;
   assert.equal(f.limits?.forbid.action, "Dazed");
   assert.equal(f.save("agility").total, -99);
   assert.equal(f.defense().total, 12);
-  assert.equal(addAffliction(lv, heroTok, { ...effectToApply(cid)!, reapply: "ignore" }, null), false, "ignore: no change");
+  assert.equal(addEffectInstance(lv, heroTok, { ...effectToApply(cid)!, reapply: "ignore" }, null), false, "ignore: no change");
 });

@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import type { Sheet } from "@/lib/sheet";
 import CharacterSheet from "./CharacterSheet";
-import { gmApplyEffect, gmEffectCatalog, gmHiddenStealth, gmHide, gmRemoveAffliction, gmSetAllegiance, gmSheet } from "./gmActions";
+import { gmApplyEffect, gmEffectCatalog, gmHiddenStealth, gmHide, gmRemoveEffectInstance, gmSetAllegiance, gmSheet } from "./gmActions";
 import { ALLEGIANCES } from "@/lib/sides";
 import { setSheetToken, useSheetToken } from "./sheetToken";
 import { useGmPlanToken } from "./gmPlanner";
@@ -40,7 +40,7 @@ function GmEffects({ sheet, reload }: { sheet: Sheet; reload?: () => void }) {
         <div key={e.affliction} className="flex items-center gap-2">
           <span className="badge badge-warning badge-sm">{e.source}</span>
           <span className="flex-1 opacity-70">{e.left} left</span>
-          <button type="button" className="btn btn-ghost btn-xs" disabled={busy} data-remove-affliction={e.affliction} onClick={() => start(async () => { await gmRemoveAffliction(e.affliction!); reload?.(); })}>Remove</button>
+          <button type="button" className="btn btn-ghost btn-xs" disabled={busy} data-remove-affliction={e.affliction} onClick={() => start(async () => { await gmRemoveEffectInstance(e.affliction!); reload?.(); })}>Remove</button>
         </div>
       ))}
       {catalog.length ? (

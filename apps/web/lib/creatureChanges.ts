@@ -7,7 +7,7 @@ import { asSpeed, feetPerSecond, speedChangeFtPerRound } from "@/lib/speed";
 import { getStrain, getStandingUses, type EffectUse } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
 import { getItem, getRank, listCharacterRankIds, listRankModifiers, type Equipment } from "@/lib/db/catalog";
-import { getStandingEffects, listAfflictions, listEffectDefs } from "@/lib/db/effects";
+import { getStandingEffects, listEffectInstances, listEffectDefs } from "@/lib/db/effects";
 import { listTokenStatuses } from "@/lib/db/tokens";
 import { blindRangeOf, sensesFrom, type Senses } from "@tew/engine/effects";
 import { FOG_SIGHT_FT, inFog, listLastingAreas, moveBlockers } from "@/lib/db/areas";
@@ -57,7 +57,7 @@ export const standingStatuses = (tokenId: number, equipment?: Equipment): Status
 /** How a token takes each kind of damage now: its standing effects and the effects on it. */
 export function resistancesOf(tokenId: number, levelId: number, equipment?: Equipment): Record<string, Resist[]> {
   const out = resistsOf(standingEffects(tokenId, equipment).flatMap((e) => e.modifiers));
-  for (const a of listAfflictions(levelId).get(tokenId) ?? []) resistsOf(modifiersOf(a.effect), out);
+  for (const a of listEffectInstances(levelId).get(tokenId) ?? []) resistsOf(modifiersOf(a.effect), out);
   return out;
 }
 export const resistanceTo = (r: Record<string, Resist[]>, type: string) => combineResist(r[type]);
@@ -65,7 +65,7 @@ export const resistanceTo = (r: Record<string, Resist[]>, type: string) => combi
 /** What a token can see, and whether it can be seen, now: its standing effects and the effects on it. */
 export function sensesOf(tokenId: number, levelId?: number): Senses {
   const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
-  const s = sensesFrom([...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(level !== undefined ? (listAfflictions(level).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])]);
+  const s = sensesFrom([...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(level !== undefined ? (listEffectInstances(level).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])]);
   // In fog: they see no further than 15 ft (as a blind creature perceives, at that range).
   const t = level !== undefined ? db.prepare<[number], { col: number; row: number }>("SELECT col, row FROM map_tokens WHERE id = ?").get(tokenId) : undefined;
   if (t && level !== undefined && inFog(level, { x: t.col + 0.5, y: t.row + 0.5 })) return { ...s, blind: true, blindRange: Math.min(s.blind ? s.blindRange : Infinity, blindRangeOf(FOG_SIGHT_FT)) };
@@ -77,7 +77,7 @@ export function restrictionsOn(tokenId: number, levelId?: number): Restrictions 
   const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
   const out = noRestrictions();
   for (const e of standingEffects(tokenId)) restrictionsOf(e.modifiers, e.name, null, out);
-  if (level !== undefined) for (const a of listAfflictions(level).get(tokenId) ?? []) restrictionsOf(modifiersOf(a.effect), a.effect.name, a.by, out);
+  if (level !== undefined) for (const a of listEffectInstances(level).get(tokenId) ?? []) restrictionsOf(modifiersOf(a.effect), a.effect.name, a.by, out);
   return out;
 }
 
@@ -89,13 +89,13 @@ export function effectiveMaxHp(tokenId: number, stored: number): number {
   const t = db.prepare<[number], { level_id: number; character_id: number | null }>("SELECT level_id, character_id FROM map_tokens WHERE id = ?").get(tokenId);
   if (!t) return stored;
   const fromProfessions = steadyBoost(professionStatuses(t.character_id), "health");
-  const mods = [...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(listAfflictions(t.level_id).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect))];
+  const mods = [...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(listEffectInstances(t.level_id).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect))];
   return Math.max(1, stored + fromProfessions + mods.reduce((sum, m) => sum + (m.kind === "maxhp" ? m.value : 0), 0));
 }
 
 /** Whether a token has an effect it can spend its action shaking off (Shake off). */
 export function canShakeOff(tokenId: number, levelId: number): boolean {
-  return (listAfflictions(levelId).get(tokenId) ?? []).some((a) => a.effect.saveAction && a.effect.saveAttr);
+  return (listEffectInstances(levelId).get(tokenId) ?? []).some((a) => a.effect.saveAction && a.effect.saveAttr);
 }
 
 /** Extra damage on hits a token carries now: from its standing effects (taking: from anyone) and the effects on it (taking: from whoever put each on it). */
@@ -103,7 +103,7 @@ export function extrasOn(tokenId: number, levelId: number): { dealing: Extra[]; 
   const out = { dealing: [] as Extra[], taking: [] as Extra[] };
   const add = (x: { dealing: Extra[]; taking: Extra[] }) => { out.dealing.push(...x.dealing); out.taking.push(...x.taking); };
   for (const e of standingEffects(tokenId)) add(extrasOf(e.modifiers, e.name));
-  for (const a of listAfflictions(levelId).get(tokenId) ?? []) add(extrasOf(modifiersOf(a.effect), a.effect.name, a.by));
+  for (const a of listEffectInstances(levelId).get(tokenId) ?? []) add(extrasOf(modifiersOf(a.effect), a.effect.name, a.by));
   return out;
 }
 
@@ -132,7 +132,7 @@ export function changesOn(tokenId: number): Status[] {
   if (!t) return [];
   return [
     ...(listTokenStatuses(t.level_id).get(tokenId) ?? []),
-    ...(listAfflictions(t.level_id).get(tokenId) ?? []).map((a) => ({ source: a.effect.name, ...rollChanges(modifiersOf(a.effect)) })),
+    ...(listEffectInstances(t.level_id).get(tokenId) ?? []).map((a) => ({ source: a.effect.name, ...rollChanges(modifiersOf(a.effect)) })),
     ...standingStatuses(tokenId),
     ...professionStatuses(t.character_id),
     ...(strainStatus(tokenId) ? [strainStatus(tokenId)!] : []),
@@ -151,7 +151,7 @@ export const steadyBoost = (changes: Status[], target: ModifierTarget) => change
 /** Speed multipliers on a token now (effects, standing effects): Prone ×½, a haste ×2. */
 export function speedFactor(tokenId: number): number {
   const t = db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId);
-  const mods = [...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(t ? (listAfflictions(t.level_id).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])];
+  const mods = [...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(t ? (listEffectInstances(t.level_id).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])];
   return mods.reduce((f, m) => (m.kind === "speed" ? f * m.factor : f), 1);
 }
 

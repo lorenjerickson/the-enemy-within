@@ -13,7 +13,7 @@ export default function SaveWaitModal({ save, player }: { save: SaveRequest; pla
         <div className="card-body gap-2 p-4">
           <h2 className="card-title text-base">Waiting on a save — second {save.sec}</h2>
           <p className="text-sm">
-            <b>{save.name}</b> must make a {save.attr} save (DC {save.dc}) against <b>{save.condition}</b>. Waiting on {player ?? "their player"}&apos;s roll; the round carries on once it&apos;s in.
+            <b>{save.name}</b> must make a {save.attr} save (DC {save.dc}) against <b>{save.effectName}</b>. Waiting on {player ?? "their player"}&apos;s roll; the round carries on once it&apos;s in.
           </p>
           <div className="flex justify-end">
             <button className="btn btn-sm" disabled={busy} onClick={() => start(() => gmRollEffectSave())} data-roll-save-for>Roll for them</button>
