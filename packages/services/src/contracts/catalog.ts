@@ -160,7 +160,7 @@ export function actionsContract(name: string, repo: () => ActionRepository, scop
     name: "Bite", description: "Sharp teeth.", roll: "advantage", attack: "+2", damage: "1d4", damageType: "piercing", radius: 0, split: false,
     boosts: [{ target: "health", value: "+1", on: "self" }], rollGrants: [], durationAmount: 0, durationUnit: "", seconds: 2, rangeFt: 5,
     areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "fortitude", saveHalf: false, areaLasts: false, areaAt: "", areaFires: "end",
-    targetWho: "enemy", targetCount: "one", targetN: 1, targets: "others", conditions: [], kind: "action", ...more,
+    targetWho: "enemy", targetCount: "one", targetN: 1, targets: "others", effects: [], kind: "action", ...more,
   });
 
   test(`${name}: an action is saved under who grants it and read back as written, then updated (its grantor stays)`, () => {
@@ -181,9 +181,9 @@ export function actionsContract(name: string, repo: () => ActionRepository, scop
       applySaveOutcome: "negates" as const, saveWhen: "end" as const, saveAction: true, endsOnDamage: false, endsOnAttack: false,
       endsOnTrigger: false, concentration: false, reapply: "refresh" as const, stackLimit: 0,
     };
-    const conditions: ActionFields["conditions"] = [{ id: 7 as EffectId, on: "target", copy: dazed }, { id: 8 as EffectId, on: "self" }];
-    const id = r.saveAction(scope, null, by, bite({ name: "Bonk", conditions }));
-    assert.deepEqual(r.actions(scope, by).find((a) => a.id === id)?.conditions, conditions);
+    const effects: ActionFields["effects"] = [{ id: 7 as EffectId, on: "target", copy: dazed }, { id: 8 as EffectId, on: "self" }];
+    const id = r.saveAction(scope, null, by, bite({ name: "Bonk", effects }));
+    assert.deepEqual(r.actions(scope, by).find((a) => a.id === id)?.effects, effects);
   });
 
   test(`${name}: each grantor sees only its own actions, by name; removing takes one away`, () => {

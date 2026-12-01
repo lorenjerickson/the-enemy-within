@@ -15,7 +15,7 @@ test("catalogue: an item, a creature kind and an action parse; a wrong slot, han
   assert.equal(CreatureKind.parse(rat).equipment["main hand"], null);
   const bite = { id: 3, grantedBy: { kind: "creatureKind", id: 2 }, name: "Bite", description: "", roll: "normal", attack: "+4", damage: "1d4", damageType: "piercing", radius: 0, split: false,
     boosts: [{ target: "skill:stealth", value: "+2" }], rollGrants: [{ roll: "save:agility", mode: "advantage" }], durationAmount: 0, durationUnit: "", seconds: 2, rangeFt: 5,
-    areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", saveHalf: true, areaLasts: false, areaFires: "end", targetWho: "enemy", targetCount: "one", targetN: 1, targets: "", conditions: [{ id: 4, on: "target" }] };
+    areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", saveHalf: true, areaLasts: false, areaFires: "end", targetWho: "enemy", targetCount: "one", targetN: 1, targets: "", effects: [{ id: 4, on: "target" }] };
   assert.equal(Action.parse(bite).grantedBy.kind, "creatureKind");
   assert.equal(Action.safeParse({ ...bite, grantedBy: { kind: "spell", id: 1 } }).success, false);
   assert.equal(Boost.safeParse({ target: "movement:teleport", value: "+1" }).success, false, "only real targets");

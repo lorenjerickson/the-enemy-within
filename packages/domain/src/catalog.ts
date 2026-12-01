@@ -120,7 +120,7 @@ export const Action = z.object({
   targetCount: TargetCount,
   targetN: z.number(),
   targets: ActionTargets,
-  conditions: z.array(z.object({ id: EffectId, on: z.enum(["self", "target"]), copy: Effect.optional() })), // the effects it puts on its user / target; `copy`: its own copy of the effect (backlog W)
+  effects: z.array(z.object({ id: EffectId, on: z.enum(["self", "target"]), copy: Effect.optional() })), // the effects it puts on its user / target; `copy`: its own copy of the effect (backlog W)
   kind: z.enum(["action", "bonus", "reaction", "free"]).optional(),
 });
 export type Action = z.infer<typeof Action>;

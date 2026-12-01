@@ -109,7 +109,7 @@ export const Template = z.discriminatedUnion("shape", [
 export type Template = z.infer<typeof Template>;
 
 /** What a placed area does: a hazard's settings, lasting `minutes` (0: until removed), with catalogue effects to copy on. */
-export const PlacedHazardSettings = Hazard.omit({ id: true, owner: true, place: true, ends: true, conditions: true }).partial().extend({ minutes: z.number(), effectIds: z.array(EffectId).optional() });
+export const PlacedHazardSettings = Hazard.omit({ id: true, owner: true, place: true, ends: true, effects: true }).partial().extend({ minutes: z.number(), effectIds: z.array(EffectId).optional() });
 export type PlacedHazardSettings = z.infer<typeof PlacedHazardSettings>;
 
 /** How an improvisation plays out: described, a script, map changes, an effect on someone, or a hazard placed. */

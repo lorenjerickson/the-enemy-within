@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AssetId, CampaignId, CharacterId, DiscoveryId, HazardId, LevelId, LightId, LocationId, MapEffectId, SecretId, StructureId, TokenId, TriggerId } from "./ids.ts";
 import { Attribute, Look } from "./basics.ts";
-import { Condition } from "./effects.ts";
+import { Effect } from "./effects.ts";
 import { Owner } from "./ownership.ts";
 import { Point } from "./tokens.ts";
 
@@ -68,7 +68,7 @@ export const Hazard = z.object({
   save: Attribute,
   dc: z.number(), // its save's DC (99: no save)
   half: z.boolean(), // a save halves the damage (else negates it)
-  conditions: z.array(Condition).optional(), // effects on whoever it catches (its own copies)
+  effects: z.array(Effect).optional(), // effects on whoever it catches (its own copies)
   lingers: z.boolean().default(false), // its harm builds while they stay, and keeps landing after they leave
   buildUp: z.number().default(1),
   decay: z.number().default(2),

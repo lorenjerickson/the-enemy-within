@@ -102,16 +102,16 @@ export type Lifecycle = z.infer<typeof Lifecycle>;
 export const Effect = EffectRules.extend(Lifecycle.shape).extend({ duration: Duration });
 export type Effect = z.infer<typeof Effect>;
 
-/** An effect as it's put on a creature: its lifecycle and rules as they were then (later catalogue edits don't reach it). */
-export const Condition = Lifecycle.extend({ id: EffectId, name: z.string(), description: z.string(), builtin: z.string().optional(), effects: z.array(EffectRules) });
-export type Condition = z.infer<typeof Condition>;
-
-/** An effect on a creature: rounds left, who put it there, and whether it lasts only while they're in an aura or a hazard. */
-export const Affliction = z.object({
-  condition: Condition,
-  left: z.number(),
+/**
+ * An effect instance: a specific manifestation of an effect on a creature (docs/domain-language.md, Effects). The effect
+ * as it was when it landed (later catalogue edits don't reach it), rounds left, who put it there, and whether it lasts
+ * only while they stay in an aura or a hazard.
+ */
+export const EffectInstance = z.object({
+  effect: Effect,
+  roundsLeft: z.number(),
   by: TokenId.nullable(),
   aura: TokenId.optional(), // given by this creature's aura while they're within it
   area: HazardId.optional(), // given by this hazard while they stay in it
 });
-export type Affliction = z.infer<typeof Affliction>;
+export type EffectInstance = z.infer<typeof EffectInstance>;

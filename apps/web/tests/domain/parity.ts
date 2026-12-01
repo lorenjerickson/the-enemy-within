@@ -71,17 +71,19 @@ export type Checks = [
   Expect<Parity<D.CreatureKind, Creature>>, // the app's "creature" is the catalogue's creature kind
   // A character: the domain's player and world; `startedFrom` is the app's `started_from` (with its joined name).
   Expect<Parity<D.Character, Character, never, "player_id" | "world_id", "started_from_name">>,
-  // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `conditions` until effects are in the domain.
-  Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts" | "conditions", "granted_by", ActionOwnerColumn>>,
+  // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `effects` where the app still says `conditions` (D5b).
+  Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts", "granted_by" | "effects", ActionOwnerColumn | "conditions">>,
   // Effects. Modifiers member by member (the app's `given`, the effect filled in when read, isn't the domain's).
   Expect<SameByKind<Deep<D.Modifier>, DistOmit<Modifier, "given">>>,
   // The lifecycle: booleans for the app's 0 / 1 flags; defaults in the domain where the app leaves fields out (so compared field by field, not by optionality).
   Expect<Same<Partial<Omit<Deep<D.Lifecycle>, Flags>>, Partial<Omit<Lifecycle, Flags>>>>,
   Expect<Same<Partial<Omit<Deep<D.Effect>, Flags | "modifiers">>, Partial<Omit<Effect, Flags | "modifiers">>>>,
-  Expect<Same<Partial<Omit<Deep<D.Condition>, Flags | "effects">>, Partial<Omit<Condition, Flags | "effects">>>>,
+  // The app's Condition (an effect as it landed, its rules as a list) is the domain's Effect (one list of modifiers): its lifecycle as checked above.
+  Expect<Same<Partial<Omit<Deep<D.Effect>, Flags | "modifiers" | "duration">>, Partial<Omit<Condition, Flags | "effects">>>>,
   Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
-  // An effect on a creature: the app's row id and its old save count aren't the domain's.
-  Expect<Parity<D.Affliction, Affliction, "condition", never, "id" | "saved">>,
+  // An effect instance (the app's Affliction): its effect (the app's Condition, above) and rounds left; the app's row id and its old save count aren't the domain's.
+  Expect<Parity<D.EffectInstance, Affliction, never, "effect" | "rounds_left", "id" | "saved" | "condition" | "left">>,
+  Expect<Same<D.EffectInstance["roundsLeft"], Affliction["left"]>>,
   // Maps: a world definition plus the campaign overlay's state (without its link ids) is the app's one record. Booleans for 0 / 1;
   // the domain's level and owner links; the app's joined-in names and urls.
   Expect<Parity<D.Location, Location, never, "world_id">>,
@@ -104,14 +106,14 @@ export type Checks = [
   Expect<Same<D.Allegiance, Allegiance>>,
   Expect<Same<D.StandingOrder["mode"], StandingMode>>,
   Expect<SameByKind<Deep<D.RollTweak>, RollTweak>>,
-  Expect<Parity<D.Status, Status, "conditions">>,
+  Expect<Parity<D.Status, Status, never, "effects", "conditions">>,
   // Hazards and map triggers (the app keeps these in camelCase already). Compared field by field (the domain's defaults
   // make optional fields required). The domain's place (location, level, shape as one value) and owner for the app's
   // area and `drawn`; a trigger's area in the hazards' shape (AreaAt) where the app keeps its drawn shape; effects with
   // booleans; null for "not activated yet" where the app leaves it out; a "hazard" outcome (activate / deactivate) where
   // the app says "area" (on / off / set off). The activate vocabulary (Loren) where the app says set off, sprung, off,
   // springs: the same values under the domain's names, checked one by one below.
-  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "conditions" | "activeUntil", "owner" | "place" | HazardRenamed, "area" | "drawn" | "setOffBy" | "byTrigger" | "off" | "sprung">>,
+  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "activeUntil", "owner" | "place" | "effects" | HazardRenamed, "area" | "drawn" | "setOffBy" | "byTrigger" | "off" | "sprung" | "conditions">>,
   Expect<Same<D.Hazard["activatedBy"], NonNullable<Hazard["setOffBy"]>>>, Expect<Same<D.HazardState["deactivated"], NonNullable<Hazard["off"]>>>, Expect<Same<Unbrand<D.HazardState["activatedOn"]>, NonNullable<Hazard["sprung"]>>>,
   Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place" | "firesWhen" | "firedFor", "area" | "springs" | "sprung">>,
   Expect<Same<D.MapTrigger["firesWhen"], MapTrigger["springs"]>>, Expect<Same<Unbrand<D.TriggerState["firedFor"]>, MapTrigger["sprung"]>>,

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CampaignId, CharacterId, CreatureId, CreatureKindId, LevelId, LocationId, TokenId, UserId } from "./ids.ts";
 import { Attribute, Boost, ModifierTarget, RollGrant, RollKind } from "./basics.ts";
 import { Equipment } from "./catalog.ts";
-import { Condition } from "./effects.ts";
+import { Effect } from "./effects.ts";
 
 /**
  * Creatures, tokens and what play puts on them (docs/domain-language.md). A creature is an individual the GM places in
@@ -80,7 +80,7 @@ export const Status = z.object({
   source: z.string(), // the action's name
   boosts: z.array(Boost),
   grants: z.array(RollGrant),
-  conditions: z.array(Condition).optional(), // effects it puts on them (these run on by rounds, apart from the status)
+  effects: z.array(Effect).optional(), // effects it puts on them (these run on by rounds, apart from the status)
   sets: z.array(z.object({ target: ModifierTarget, value: z.number(), plus: Attribute.optional(), unit: z.string().optional() })).optional(), // becomes at least
   factors: z.array(z.object({ target: ModifierTarget, factor: z.number() })).optional(), // multiplied
   caps: z.array(z.object({ target: ModifierTarget, value: z.number(), unit: z.string().optional() })).optional(), // at most
