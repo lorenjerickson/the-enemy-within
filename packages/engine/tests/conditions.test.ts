@@ -7,7 +7,7 @@ import {
 
 export const cond = (id: number, modifiers: Modifier[], extra: Partial<Condition> = {}): Condition => ({
   id, name: `Cond ${id}`, description: "", rounds: 3, saveAttr: "", saveDc: 12,
-  effects: [{ id: id * 10, name: `Effect ${id}`, description: "", modifiers }], ...extra,
+  modifiers, ...extra,
 });
 
 test("resistances: immune wins, resistant and vulnerable cancel", () => {

@@ -41,7 +41,7 @@ export const gear = (g: Partial<GearAction> = {}): GearAction => ({ id: 100, nam
 export const wall = (x1: number, y1: number, x2: number, y2: number): Segment => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
 
 export const condition = (id: number, name: string, modifiers: Modifier[], extra: Partial<Condition> = {}): Condition => ({
-  id, name, description: "", rounds: 3, saveAttr: "", saveDc: 12, effects: [{ id: id * 10, name, description: "", modifiers }], ...extra,
+  id, name, description: "", rounds: 3, saveAttr: "", saveDc: 12, modifiers, ...extra,
 });
 
 export function resolve(

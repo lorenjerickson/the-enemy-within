@@ -22,6 +22,28 @@ let ran = false;
 export function runMigrations(): void {
   if (ran) return;
   ran = true;
+  // Once (E3b-2, 2026-12-01): an effect as it landed (on a token, in a status, a hazard, a trigger's given effect…) kept its
+  // rules per catalog effect (`effects: [{ id, name, description, modifiers }]`); now one `modifiers` list, as the domain's.
+  once("an effect's rules in one list (E3b-2)", () => {
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = v as Record<string, unknown>, list = o.effects;
+      const nested = "rounds" in o && Array.isArray(list) && list.length > 0 && list.every((e) => e && typeof e === "object" && "modifiers" in e);
+      const out = Object.fromEntries(Object.entries(o).filter(([k]) => !(nested && k === "effects")).map(([k, x]) => [k, walk(x)]));
+      return nested ? { ...out, modifiers: (list as { modifiers: unknown[] }[]).flatMap((e) => walk(e.modifiers) as unknown[]) } : out;
+    };
+    const COLUMNS: [string, string][] = [["actions", "conditions"], ["actions", "statuses"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
+      ["token_afflictions", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+    for (const [table, column] of COLUMNS) {
+      if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
+        const next = JSON.stringify(walk(JSON.parse(r.v!)));
+        if (next !== r.v) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+      }
+    }
+  });
+
   // Once (E2c, 2026-12-01): stored modifiers' damage types in the domain's words (actions, items and hazards keep theirs).
   once("modifier damage types in the domain's words (E2c)", () => renameModifierFields({ damage_type: "damageType" }));
 

@@ -186,15 +186,15 @@ export interface Effect extends EffectDef, Lifecycle {
 
 /**
  * An effect as it's put on a creature (the engine's view): its lifecycle and its rules, kept as they were when it was
- * put on (later catalog edits don't reach it). `effects` holds the rules (one entry for a catalog effect).
+ * put on (later catalog edits don't reach it). Its rules are one list of modifiers, as the domain's Effect has them (E3b-2).
  */
-export type Condition = Lifecycle & { id: number; name: string; description: string; builtin?: string; effects: EffectDef[] };
+export type Condition = Lifecycle & { id: number; name: string; description: string; builtin?: string; modifiers: Modifier[] };
 
 /** A catalog effect as it's put on someone. */
 export const asCondition = (e: Effect): Condition => ({
   ...Object.fromEntries(Object.keys(DEFAULT_LIFECYCLE).map((k) => [k, e[k as keyof Lifecycle] ?? DEFAULT_LIFECYCLE[k as keyof Lifecycle]])) as unknown as Required<Lifecycle>,
   id: e.id, name: e.name, description: e.description, ...(e.builtin ? { builtin: e.builtin } : {}),
-  effects: [{ id: e.id, name: e.name, description: e.description, modifiers: e.modifiers }],
+  modifiers: e.modifiers,
 });
 
 /** An effect on a creature (the domain's EffectInstance): the effect as it landed, its rounds left, and who put it there. */
@@ -211,8 +211,8 @@ export interface EffectInstance {
 /** Lasts while they're within something (an aura, an area), not for rounds: no ticking down, no saves to end it. */
 export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != null;
 
-/** Its rules: the one place that knows a Condition keeps them per catalog effect (one list, the domain's, from E3b-2). */
-export const modifiersOf = (c: Condition): Modifier[] => (c.effects ?? []).flatMap((e) => e.modifiers ?? []);
+/** Its rules (an older stored copy without any: none). */
+export const modifiersOf = (c: Condition): Modifier[] => c.modifiers ?? [];
 
 /**
  * A creature's conditions with `c` put on again (lasting `rounds`, by `by`), by its re-application rule: refresh (its

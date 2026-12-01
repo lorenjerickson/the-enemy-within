@@ -111,8 +111,8 @@ export const oldModifiers = (o: OldEffectDef): Modifier[] => [
   ...o.roll_grants.map((g) => ({ kind: "roll" as const, roll: g.roll, mode: g.mode })),
 ];
 
-/** An old effect as the condition it really was, with one effect of the same name holding its modifiers. */
-const oldToCondition = (o: OldEffectDef): Condition => ({ id: o.id, name: o.name, description: o.description, rounds: o.rounds, saveAttr: o.save_attr, saveDc: o.save_dc, effects: [{ id: o.id, name: o.name, description: "", modifiers: oldModifiers(o) }] });
+/** An old effect as the condition it really was. */
+const oldToCondition = (o: OldEffectDef): Condition => ({ id: o.id, name: o.name, description: o.description, rounds: o.rounds, saveAttr: o.save_attr, saveDc: o.save_dc, modifiers: oldModifiers(o) });
 
 /**
  * Turns the retired conditions into effects (once at start-up, and after importing an older campaign export). Each

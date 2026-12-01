@@ -79,8 +79,8 @@ export type Checks = [
   // The lifecycle is the domain's (since E1); field by field, since the app's Lifecycle leaves defaulted fields optional.
   Expect<Same<Partial<Unbrand<D.Lifecycle>>, Partial<Lifecycle>>>,
   Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers">>, Partial<Omit<Effect, "modifiers">>>>,
-  // The app's Condition (an effect as it landed, its rules as a list) is the domain's Effect (one list of modifiers).
-  Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers" | "duration">>, Partial<Omit<Condition, "effects">>>>,
+  // The app's Condition (an effect as it landed) is the domain's Effect; its rules one list since E3b-2.
+  Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers" | "duration">>, Partial<Omit<Condition, "modifiers">>>>,
   Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
   // An effect instance: the domain's fields (since E3a); its effect is the app's Condition (above) until E3b. The app's row id and old save count aren't the domain's.
   Expect<Same<Omit<Unbrand<D.EffectInstance>, "effect">, Omit<AppEffectInstance, "effect" | "id" | "saved">>>,

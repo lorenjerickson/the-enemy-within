@@ -35,7 +35,7 @@ test("a plain melee attack reads in one sentence", () => {
 });
 
 test("a named effect is said in plain words, once", () => {
-  const mesmerized = { name: "Mesmerized", id: 5, rounds: 10, duration: "rounds", effects: [{ id: 5, name: "Mesmerized", description: "", modifiers: [{ kind: "boost", target: "attribute:intellect", value: "-2" }, { kind: "roll", roll: "attack", mode: "disadvantage" }] }] };
+  const mesmerized = { name: "Mesmerized", id: 5, rounds: 10, duration: "rounds", modifiers: [{ kind: "boost", target: "attribute:intellect", value: "-2" }, { kind: "roll", roll: "attack", mode: "disadvantage" }] };
   const g = { ...base, name: "Mesmerize", range: 6, statuses: { minutes: 1, target: status({ conditions: [mesmerized] }) } };
   assert.equal(actionSentence(g), "Applies Mesmerized to one creature within 30 feet: -2 Intellect and disadvantage on attack rolls for 10 rounds. No roll needed. Takes 2 seconds.");
 });
@@ -66,7 +66,7 @@ test("bonus and free actions say so", () => {
 
 test("an effect's own save reads plainly (a spider's bite)", () => {
   const poisoned = { name: "Poisoned", id: 12, rounds: 3, duration: "rounds", applySaveAttr: "fortitude", applySaveDc: 12, applySaveOutcome: "negates",
-    effects: [{ id: 12, name: "Poisoned", description: "", modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] }] };
+    modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] };
   const g = { ...base, name: "Bite", damage: "1d4", damageType: "piercing", statuses: { minutes: 0.1, target: status({ conditions: [poisoned] }) } };
   assert.match(actionSentence(g), /A hit also applies Poisoned to the target unless it makes a Fortitude save \(DC 12\): disadvantage on attack rolls for 3 rounds\./);
 });
@@ -79,15 +79,15 @@ test("an area's damage always lands; its effects carry the saves", () => {
 
 test("a web: an effect with its own save, no attack", () => {
   const webbed = { name: "Webbed", id: 40, rounds: 1, duration: "rounds", applySaveAttr: "might", applySaveDc: 15, applySaveOutcome: "negates",
-    effects: [{ id: 40, name: "Webbed", description: "", modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] }] };
+    modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] };
   const g = { ...base, name: "Web", range: 6, statuses: { minutes: 0.1, target: status({ conditions: [webbed] }) } };
   assert.match(actionSentence(g), /^Applies Webbed to one creature within 30 feet unless it makes a Might save \(DC 15\)/);
   assert.doesNotMatch(actionSentence(g), /no roll/);
 });
 
 test("a reaction leads with what sets it off", () => {
-  const shielded = { name: "Shielded", id: 41, rounds: 1, duration: "rounds", effects: [{ id: 41, name: "Shielded", description: "", modifiers: [
-    { kind: "trigger", on: "would_hit", reach: "any", damage: "1d4", damageType: "force", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", reaction: true }] }] };
+  const shielded = { name: "Shielded", id: 41, rounds: 1, duration: "rounds", modifiers: [
+    { kind: "trigger", on: "would_hit", reach: "any", damage: "1d4", damageType: "force", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", reaction: true }] };
   const g = { ...base, name: "Shield", self: true, kind: "reaction" as const, seconds: 1, statuses: { minutes: 0.1, self: status({ conditions: [shielded] }) } };
   assert.match(actionSentence(g), /^As a reaction, when an attack would hit you: .* \(Shielded\)\. Takes 1 second\.$/);
 });
