@@ -45,7 +45,7 @@ test("an effect outcome on the improviser (or someone else)", () => {
   const id = askImprovise(lv, tok, "a rousing yell");
   agreeImprovisation(id, { name: "Rousing yell", cost: "bonus", seconds: 1, roll: null, success: { kind: "effect", effect: brave, on: "self" } });
   const told = playImprovisation(getImprovisation(id)!);
-  assert.ok(listAfflictions(lv).get(tok)?.some((a) => a.condition.name === "Emboldened"));
+  assert.ok(listAfflictions(lv).get(tok)?.some((a) => a.effect.name === "Emboldened"));
   assert.match(told.get(tok)?.[0] ?? "", /You're emboldened/);
   void getCondition;
 });

@@ -28,7 +28,7 @@ export function fightersOn(levelId: number): Map<number, Fighter> {
     const c = tokenWho(t.id);
     const h = c && tokenHealth(t.id);
     // Conditions on them (Poisoned…) count as statuses for their rolls while they last.
-    const fromEffects = (afflictions.get(t.id) ?? []).map((a) => conditionStatus(a.condition));
+    const fromEffects = (afflictions.get(t.id) ?? []).map((a) => conditionStatus(a.effect));
     // Professions' modifiers are always on (attack, damage, defense, attributes).
     // So are what they have on: standing effects of their creature and their equipment, and how they take damage.
     if (!c || !h) continue;

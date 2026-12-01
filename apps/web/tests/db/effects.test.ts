@@ -71,7 +71,7 @@ test("conditions become effects, and everything that named a condition names its
   const aura = getEffectDef(o.ward)!.modifiers[0];
   assert.equal(aura.kind === "aura" && aura.condition, o.mesmerized);
   // Effects on tokens now, and aura passes.
-  assert.equal(listAfflictions(1).get(7)![0].condition.id, o.burning);
+  assert.equal(listAfflictions(1).get(7)![0].effect.id, o.burning);
   assert.deepEqual([...listAuraPasses(1)], [`7:${o.mesmerized}`]);
 
   // The old building blocks go, unless something still has one; durations follow what has them.

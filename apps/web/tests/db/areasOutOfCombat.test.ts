@@ -28,7 +28,7 @@ test("out of combat, walking into a lasting area (a fire wall left after a fight
   const w = walkRoute(lv, tok, row(1, 1, 6));
   assert.equal(tokenHealth(tok)!.current, 14, "caught once crossing it (DC 40: no save)");
   assert.ok(w.told.some((t) => /You walk into Fire wall! You're hurt: moderate \(-6\), you're scorched/.test(t)), w.told.join(" | "));
-  assert.ok(listAfflictions(lv).get(tok)?.some((a) => a.condition.name === "Scorched"));
+  assert.ok(listAfflictions(lv).get(tok)?.some((a) => a.effect.name === "Scorched"));
 });
 
 test("a save for half; starting inside it or walking along inside it isn't coming into it; an expired one does nothing", () => {
@@ -68,9 +68,9 @@ test("out of combat: a 'stays in it' area's effects come off as they walk out; a
   addLastingArea(lv, { name: "Oil slick", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: null, dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], conditions: [slippery], drawn: true });
   const tok = placeCharacterToken(lv, character("Finn", { health: "20" }), 0, 1);
   walkRoute(lv, tok, row(1, 0, 2));
-  assert.ok(listAfflictions(lv).get(tok)?.some((a) => a.condition.name === "Slippery" && a.area != null), "in it: slippery");
+  assert.ok(listAfflictions(lv).get(tok)?.some((a) => a.effect.name === "Slippery" && a.area != null), "in it: slippery");
   const w = walkRoute(lv, tok, row(1, 2, 5));
-  assert.ok(!listAfflictions(lv).get(tok)?.some((a) => a.condition.name === "Slippery"), "out of it: not");
+  assert.ok(!listAfflictions(lv).get(tok)?.some((a) => a.effect.name === "Slippery"), "out of it: not");
   assert.ok(w.told.some((t) => /Out of Oil slick, you're no longer slippery/.test(t)), w.told.join(" | "));
   const lv2 = level();
   addLastingArea(lv2, { name: "Thorns", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: "4", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["leave"], drawn: true });
@@ -173,6 +173,6 @@ test("an effect a lasting area puts on rolls its own save as it lands, out of co
   const id = addLastingArea(lv, wall({ damage: null, dc: 99, conditions: [choke] }));
   const tok = placeCharacterToken(lv, nimble, 1, 1);
   const told = catchInArea(lv, getLastingArea(id)!, tok);
-  assert.ok(!listAfflictions(lv).get(tok)?.some((a) => a.condition.name === "Choking"));
+  assert.ok(!listAfflictions(lv).get(tok)?.some((a) => a.effect.name === "Choking"));
   assert.match(told, /shake off choking/i);
 });

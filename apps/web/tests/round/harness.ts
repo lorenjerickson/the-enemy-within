@@ -7,7 +7,7 @@ import type { PlayerActionId } from "@/lib/playerActions";
 import type { Allegiance } from "@/lib/sides";
 import type { Segment } from "@/lib/visibility";
 import type { LastingArea } from "@/lib/aoe";
-import type { Affliction, Condition, Modifier } from "@/lib/conditions";
+import type { EffectInstance, Condition, Modifier } from "@/lib/conditions";
 
 export type Pos = { col: number; row: number };
 export type Fake = Combatant & { attacks: { against: string[]; more: string[] }[] };
@@ -47,7 +47,7 @@ export const condition = (id: number, name: string, modifiers: Modifier[], extra
 export function resolve(
   movers: Mover[],
   fighters: Record<number, Combatant>,
-  o: { bystanders?: { tokenId: number; name: string; at: Pos }[]; walls?: Segment[]; lasting?: LastingArea[]; decisions?: Record<string, number>; afflictions?: Record<number, Affliction[]>; rollers?: number[]; gridless?: boolean; lit?: (p: Pos) => boolean; traps?: RoundTrap[]; triggers?: MapTrigger[]; links?: LevelLink[]; assists?: Map<number, { by: number; name: string }>; hidden?: Map<number, number> ; exposure?: import("@/lib/exposure").Exposures; fogAt?: (p: { x: number; y: number }) => boolean; smokeTraps?: Map<number, import("@/lib/aoe").AreaAt> } = {},
+  o: { bystanders?: { tokenId: number; name: string; at: Pos }[]; walls?: Segment[]; lasting?: LastingArea[]; decisions?: Record<string, number>; afflictions?: Record<number, EffectInstance[]>; rollers?: number[]; gridless?: boolean; lit?: (p: Pos) => boolean; traps?: RoundTrap[]; triggers?: MapTrigger[]; links?: LevelLink[]; assists?: Map<number, { by: number; name: string }>; hidden?: Map<number, number> ; exposure?: import("@/lib/exposure").Exposures; fogAt?: (p: { x: number; y: number }) => boolean; smokeTraps?: Map<number, import("@/lib/aoe").AreaAt> } = {},
 ) {
   const r = resolveMovement(
     movers, o.bystanders ?? [], o.walls ?? [], o.gridless ?? false,

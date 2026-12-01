@@ -197,11 +197,11 @@ export const asCondition = (e: Effect): Condition => ({
   effects: [{ id: e.id, name: e.name, description: e.description, modifiers: e.modifiers }],
 });
 
-/** A condition on a creature: how many rounds it has left, and who put it there. */
-export interface Affliction {
+/** An effect on a creature (the domain's EffectInstance): the effect as it landed, its rounds left, and who put it there. */
+export interface EffectInstance {
   id?: number;
-  condition: Condition;
-  left: number;
+  effect: Condition;
+  roundsLeft: number;
   by: number | null;
   saved?: number; // successful saves so far (when it takes more than one)
   aura?: number; // given by this creature's aura: lasts while they're within it (no rounds, no saves to end it)
@@ -209,7 +209,7 @@ export interface Affliction {
 }
 
 /** Lasts while they're within something (an aura, an area), not for rounds: no ticking down, no saves to end it. */
-export const whileWithin = (a: Affliction) => a.aura != null || a.area != null;
+export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != null;
 
 export const modifiersOf = (c: Condition): Modifier[] => c.effects.flatMap((e) => e.modifiers);
 
@@ -218,13 +218,13 @@ export const modifiersOf = (c: Condition): Modifier[] => c.effects.flatMap((e) =
  * rounds start over), stack (another alongside, up to its limit; past that the one with fewest rounds left starts
  * over) or ignore (no change). `applied` says whether anything changed.
  */
-export function reapplied(list: Affliction[], c: Condition, rounds: number, by: number | null): { list: Affliction[]; applied: boolean } {
-  const same = list.filter((a) => a.condition.id === c.id && !whileWithin(a)), fresh: Affliction = { condition: c, left: rounds, by };
+export function reapplied(list: EffectInstance[], c: Condition, rounds: number, by: number | null): { list: EffectInstance[]; applied: boolean } {
+  const same = list.filter((a) => a.effect.id === c.id && !whileWithin(a)), fresh: EffectInstance = { effect: c, roundsLeft: rounds, by };
   if (!same.length) return { list: [...list, fresh], applied: true };
   if (c.reapply === "ignore") return { list, applied: false };
   if (c.reapply === "stack") {
     if (!c.stackLimit || same.length < c.stackLimit) return { list: [...list, fresh], applied: true };
-    const oldest = same.reduce((a, b) => (b.left < a.left ? b : a));
+    const oldest = same.reduce((a, b) => (b.roundsLeft < a.roundsLeft ? b : a));
     return { list: list.map((a) => (a === oldest ? fresh : a)), applied: true };
   }
   return { list: [...list.filter((a) => !same.includes(a)), fresh], applied: true }; // (one from an aura stays, for as long as they're within it)

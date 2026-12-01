@@ -8,7 +8,7 @@ import type { z } from "zod";
 import type * as D from "@tew/domain";
 import type { Action, Character, Creature, Item } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
-import type { Affliction, Condition, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
+import type { EffectInstance as AppEffectInstance, Condition, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
 import type { Location, MapLevel, MapStructure, MapTile, PartyStart } from "@/lib/db/maps";
 import type { LightSource, MapControl, MapEffect, MapNote } from "@/lib/db/mapThings";
 import type { MapSecret } from "@/lib/db/story";
@@ -82,9 +82,8 @@ export type Checks = [
   // The app's Condition (an effect as it landed, its rules as a list) is the domain's Effect (one list of modifiers).
   Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers" | "duration">>, Partial<Omit<Condition, "effects">>>>,
   Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
-  // An effect instance (the app's Affliction): its effect (the app's Condition, above) and rounds left; the app's row id and its old save count aren't the domain's.
-  Expect<Parity<D.EffectInstance, Affliction, never, "effect" | "rounds_left", "id" | "saved" | "condition" | "left">>,
-  Expect<Same<D.EffectInstance["roundsLeft"], Affliction["left"]>>,
+  // An effect instance: the domain's fields (since E3a); its effect is the app's Condition (above) until E3b. The app's row id and old save count aren't the domain's.
+  Expect<Same<Omit<Unbrand<D.EffectInstance>, "effect">, Omit<AppEffectInstance, "effect" | "id" | "saved">>>,
   // Maps: a world definition plus the campaign overlay's state (without its link ids) is the app's one record. Booleans for 0 / 1;
   // the domain's level and owner links; the app's joined-in names and urls.
   Expect<Parity<D.Location, Location, never, "world_id">>,

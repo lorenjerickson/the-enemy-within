@@ -69,10 +69,10 @@ test("reapplying: refresh starts its rounds over", () => {
   const c = cond(1, [{ kind: "boost", target: "defense", value: "-2" }]);
   const once = reapplied([], c, 3, null);
   assert.equal(once.list.length, 1);
-  const worn = [{ ...once.list[0], left: 1 }];
+  const worn = [{ ...once.list[0], roundsLeft: 1 }];
   const again = reapplied(worn, c, 3, 9);
   assert.equal(again.list.length, 1);
-  assert.equal(again.list[0].left, 3);
+  assert.equal(again.list[0].roundsLeft, 3);
   assert.equal(again.list[0].by, 9);
 });
 
@@ -83,15 +83,15 @@ test("reapplying: ignore leaves it be; stack adds up to the limit, then renews t
 
   const stack = cond(3, [], { reapply: "stack", stackLimit: 2 });
   let list = reapplied([], stack, 3, null).list;
-  list = reapplied(list.map((a) => ({ ...a, left: 1 })), stack, 3, null).list;
-  assert.deepEqual(list.map((a) => a.left), [1, 3]);
+  list = reapplied(list.map((a) => ({ ...a, roundsLeft: 1 })), stack, 3, null).list;
+  assert.deepEqual(list.map((a) => a.roundsLeft), [1, 3]);
   list = reapplied(list, stack, 4, null).list;
-  assert.deepEqual(list.map((a) => a.left).sort(), [3, 4], "the one with fewest rounds left started over");
+  assert.deepEqual(list.map((a) => a.roundsLeft).sort(), [3, 4], "the one with fewest rounds left started over");
 });
 
 test("reapplying leaves an aura's copy alone", () => {
   const c = cond(4, []);
-  const list = reapplied([{ condition: c, left: 0, by: 2, aura: 2 }], c, 3, null).list;
+  const list = reapplied([{ effect: c, roundsLeft: 0, by: 2, aura: 2 }], c, 3, null).list;
   assert.equal(list.length, 2);
 });
 

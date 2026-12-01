@@ -1,6 +1,6 @@
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
 import { asCondition, DEFAULT_LIFECYCLE, reapplied } from "@/lib/conditions";
-import type { Effect, Modifier, Condition, Lifecycle, Duration, Affliction } from "@/lib/conditions";
+import type { Effect, Modifier, Condition, Lifecycle, Duration, EffectInstance } from "@/lib/conditions";
 import { BUILTIN_PIECES, BUILTIN_CONDITIONS, BUILTIN_EFFECTS } from "@/lib/builtinConditions";
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
 import { ftPerSec } from "@/lib/speed";
@@ -290,20 +290,20 @@ const keptCondition = (json: string): Condition => {
 };
 
 /** The conditions on a level's tokens, by token id. */
-export function listAfflictions(levelId: number): Map<number, Affliction[]> {
-  const out = new Map<number, Affliction[]>();
+export function listAfflictions(levelId: number): Map<number, EffectInstance[]> {
+  const out = new Map<number, EffectInstance[]>();
   for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; saved: number; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, saved, aura, area FROM token_afflictions WHERE level_id = ? ORDER BY id").all(levelId)) {
-    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, condition: keptCondition(r.effect), left: r.rounds_left, by: r.by_token, saved: r.saved, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
+    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: keptCondition(r.effect), roundsLeft: r.rounds_left, by: r.by_token, saved: r.saved, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
   }
   return out;
 }
 
 /** Replaces a level's conditions with these (after a round, or time passing). */
-export function saveAfflictions(levelId: number, all: Map<number, Affliction[]>): void {
+export function saveAfflictions(levelId: number, all: Map<number, EffectInstance[]>): void {
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM token_afflictions WHERE level_id = ?").run(levelId);
     const insert = db.prepare("INSERT INTO token_afflictions (level_id, token_id, effect_id, effect, rounds_left, by_token, saved, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const [tokenId, list] of all) for (const a of list) if (a.left > 0) insert.run(levelId, tokenId, a.condition.id, JSON.stringify(a.condition), a.left, a.by, a.saved ?? 0, a.aura ?? null, a.area ?? null);
+    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.saved ?? 0, a.aura ?? null, a.area ?? null);
   })();
 }
 
@@ -314,7 +314,7 @@ export function leaveAreaAfflictions(levelId: number, tokenId: number, area: num
   if (!gone.length) return [];
   all.set(tokenId, list.filter((a) => a.area !== area));
   saveAfflictions(levelId, all);
-  return gone.map((a) => a.condition.name);
+  return gone.map((a) => a.effect.name);
 }
 
 /** Puts a condition on a token (again: by its re-application rule); returns whether anything changed. */
@@ -322,8 +322,8 @@ export function addAffliction(levelId: number, tokenId: number, condition: Condi
   const all = listAfflictions(levelId);
   if (area != null) { // while in this area: once (no rounds); it comes off as they leave
     const list = all.get(tokenId) ?? [];
-    if (list.some((a) => a.area === area && a.condition.id === condition.id)) return false;
-    all.set(tokenId, [...list, { condition, left: 1, by, area }]);
+    if (list.some((a) => a.area === area && a.effect.id === condition.id)) return false;
+    all.set(tokenId, [...list, { effect: condition, roundsLeft: 1, by, area }]);
     saveAfflictions(levelId, all);
     return true;
   }

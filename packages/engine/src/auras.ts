@@ -5,7 +5,7 @@
  * leave and come back (a "pass", kept per creature and condition). The same condition from two auras counts once.
  * Walls and closed doors between them block an aura (Q8).
  */
-import { modifiersOf, type Affliction, type Condition, type Modifier } from "./conditions.ts";
+import { modifiersOf, type EffectInstance, type Condition, type Modifier } from "./conditions.ts";
 import { fits, relation, type Allegiance } from "./sides.ts";
 import { FEET_PER_SQUARE, crosses } from "./movement.ts";
 import type { Segment } from "./visibility.ts";
@@ -14,8 +14,8 @@ export type AuraModifier = Extract<Modifier, { kind: "aura" }>;
 type Pos = { col: number; row: number };
 
 /** Auras a creature gives off now: its standing ones, and those of conditions on it (not ones it only has from another's aura). */
-export const aurasOf = (standing: AuraModifier[], list: Affliction[] = []): (AuraModifier & { given: Condition })[] =>
-  [...standing, ...list.filter((a) => a.aura == null).flatMap((a) => modifiersOf(a.condition))].filter(
+export const aurasOf = (standing: AuraModifier[], list: EffectInstance[] = []): (AuraModifier & { given: Condition })[] =>
+  [...standing, ...list.filter((a) => a.aura == null).flatMap((a) => modifiersOf(a.effect))].filter(
     (m): m is AuraModifier & { given: Condition } => m.kind === "aura" && !!m.given,
   );
 
@@ -32,7 +32,7 @@ export function auraWants(o: {
   allegiance: (id: number) => Allegiance;
   down: Set<number>;
   standing: (id: number) => AuraModifier[];
-  afflicted: Map<number, Affliction[]>;
+  afflicted: Map<number, EffectInstance[]>;
   gridless: boolean;
   walls?: Segment[]; // what blocks an aura (walls, closed doors; not windows)
 }): Map<string, { target: number; source: number; condition: Condition }> {
@@ -61,19 +61,19 @@ export function auraWants(o: {
  * pass its save: they're safe until they leave).
  */
 export function syncAuras(
-  afflicted: Map<number, Affliction[]>,
+  afflicted: Map<number, EffectInstance[]>,
   wants: Map<string, { target: number; source: number; condition: Condition }>,
   passes: Set<string>,
   enter: (target: number, c: Condition, source: number) => boolean,
-  leave: (target: number, a: Affliction) => void,
+  leave: (target: number, a: EffectInstance) => void,
 ) {
-  for (const [id, list] of [...afflicted]) for (const a of [...list]) if (a.aura != null && !wants.has(`${id}:${a.condition.id}`)) leave(id, a);
+  for (const [id, list] of [...afflicted]) for (const a of [...list]) if (a.aura != null && !wants.has(`${id}:${a.effect.id}`)) leave(id, a);
   for (const key of [...passes]) if (!wants.has(key)) passes.delete(key);
   for (const [key, w] of wants) {
-    if (passes.has(key) || (afflicted.get(w.target) ?? []).some((a) => a.aura != null && a.condition.id === w.condition.id)) continue;
+    if (passes.has(key) || (afflicted.get(w.target) ?? []).some((a) => a.aura != null && a.effect.id === w.condition.id)) continue;
     if (!enter(w.target, w.condition, w.source)) passes.add(key);
   }
 }
 
 /** An aura condition as it sits on a creature: no rounds of its own (kept at 1; it never ticks down). */
-export const auraAffliction = (c: Condition, source: number): Affliction => ({ condition: c, left: 1, by: source, aura: source });
+export const auraAffliction = (c: Condition, source: number): EffectInstance => ({ effect: c, roundsLeft: 1, by: source, aura: source });

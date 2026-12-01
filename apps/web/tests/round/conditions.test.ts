@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, attack, condition, fighter, gear, mover, resolve } from "./harness";
 import { saveToEnd, tickAfflictions, SaveNeeded } from "@/lib/resolveRound";
-import type { Affliction } from "@/lib/conditions";
+import type { EffectInstance } from "@/lib/conditions";
 
 const poisoned = (extra = {}) => condition(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damageType: "poison" }], { rounds: 3, saveAttr: "fortitude", saveDc: 12, ...extra });
-const on = (c: ReturnType<typeof condition>, left = c.rounds, by: number | null = null): Affliction => ({ condition: c, left, by });
+const on = (c: ReturnType<typeof condition>, left = c.rounds, by: number | null = null): EffectInstance => ({ effect: c, roundsLeft: left, by });
 
 test("damage over time ticks at the end of the round, a round comes off, then the save", () => {
   const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 5 }) }, { afflictions: { 2: [on(poisoned())] } });
   assert.equal(r.hp.get(2), 18);
-  assert.equal(r.afflictions.get(2)?.[0].left, 2);
+  assert.equal(r.afflictions.get(2)?.[0].roundsLeft, 2);
   assert.match(r.at(6), /Poisoned deals T2 2 poison damage; 18 left/);
   assert.match(r.at(6), /fails to shake off Poisoned \(5 vs DC 12\)/);
 });
@@ -47,7 +47,7 @@ test("tickAfflictions: healing over time stops at full health", () => {
   const afflicted = new Map([[1, [on(regen)]]]);
   tickAfflictions(afflicted, { hp, fighters: new Map([[1, f]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 20);
-  assert.equal(afflicted.get(1)?.[0].left, 2);
+  assert.equal(afflicted.get(1)?.[0].roundsLeft, 2);
 });
 
 test("tickAfflictions: resistance cuts periodic damage, and 0 health is down", () => {
@@ -72,7 +72,7 @@ test("hurt by damage over time, conditions that end when hurt end", () => {
   const hp = new Map([[1, 20]]), log: string[] = [];
   const afflicted = new Map([[1, [on(poisoned({ saveAttr: "" })), on(asleep)]]]);
   tickAfflictions(afflicted, { hp, fighters: new Map([[1, fighter()]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
-  assert.deepEqual(afflicted.get(1)?.map((a) => a.condition.name), ["Poisoned"]);
+  assert.deepEqual(afflicted.get(1)?.map((a) => a.effect.name), ["Poisoned"]);
   assert.match(log.join("\n"), /no longer asleep \(hurt\)/);
 });
 
@@ -80,10 +80,10 @@ test("a hit puts an action's conditions on the target; a save as it lands can ne
   const weak = condition(6, "Weakened", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 13 });
   const use = gear({ name: "Venom bite", statuses: { minutes: 0.2, target: { source: "Venom bite", boosts: [], grants: [], conditions: [weak] } } });
   const failed = resolve([mover(1, { col: 0, row: 0 }, [attack(2, { use })]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter({ save: 5 }) });
-  assert.ok(failed.afflictions.get(2)?.some((a) => a.condition.name === "Weakened"));
+  assert.ok(failed.afflictions.get(2)?.some((a) => a.effect.name === "Weakened"));
   assert.match(failed.text, /fails to resist Weakened/);
   const resisted = resolve([mover(1, { col: 0, row: 0 }, [attack(2, { use })]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter({ save: 15 }) });
-  assert.ok(!resisted.afflictions.get(2)?.some((a) => a.condition.name === "Weakened"));
+  assert.ok(!resisted.afflictions.get(2)?.some((a) => a.effect.name === "Weakened"));
   assert.match(resisted.text, /T2 resists Weakened/);
 });
 
@@ -179,6 +179,6 @@ test("an aura gives its condition to those within it, but not through a wall", a
   const stench = condition(70, "Sickened", [{ kind: "roll", roll: "attack", mode: "disadvantage" }]);
   const ghoul = fighter({ side: "hostile" }, { auras: [{ kind: "aura", condition: 70, radius: 10, who: "enemy", self: false, given: stench }] });
   const run = (walls: ReturnType<typeof wall>[] = []) => resolve([mover(1, { col: 0, row: 0 }), mover(2, { col: 2, row: 0 })], { 1: ghoul, 2: fighter({ side: "party" }) }, { walls });
-  assert.deepEqual(run().afflictions.get(2)?.map((a) => a.condition.name), ["Sickened"]);
-  assert.deepEqual(run([wall(1, -3, 1, 3)]).afflictions.get(2)?.map((a) => a.condition.name) ?? [], [], "a wall between them");
+  assert.deepEqual(run().afflictions.get(2)?.map((a) => a.effect.name), ["Sickened"]);
+  assert.deepEqual(run([wall(1, -3, 1, 3)]).afflictions.get(2)?.map((a) => a.effect.name) ?? [], [], "a wall between them");
 });

@@ -47,7 +47,7 @@ export function syncAurasOn(levelId: number): string[] {
     },
     (target, a) => {
       afflicted.set(target, (afflicted.get(target) ?? []).filter((x) => x !== a));
-      log.push(`${name(target)} is out of ${name(a.aura ?? -1)}'s aura: no longer ${a.condition.name.toLowerCase()}.`);
+      log.push(`${name(target)} is out of ${name(a.aura ?? -1)}'s aura: no longer ${a.effect.name.toLowerCase()}.`);
       changed = true;
     });
   if (changed) saveAfflictions(levelId, afflicted);
