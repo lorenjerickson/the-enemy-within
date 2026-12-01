@@ -8,29 +8,29 @@ const poisoned = (extra = {}) => anEffect(1, "Poisoned", [{ kind: "periodic", va
 const on = (c: ReturnType<typeof anEffect>, left = c.rounds, by: number | null = null): EffectInstance => ({ effect: c, roundsLeft: left, by });
 
 test("damage over time ticks at the end of the round, a round comes off, then the save", () => {
-  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 5 }) }, { afflictions: { 2: [on(poisoned())] } });
+  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 5 }) }, { effectInstances: { 2: [on(poisoned())] } });
   assert.equal(r.hp.get(2), 18);
-  assert.equal(r.afflictions.get(2)?.[0].roundsLeft, 2);
+  assert.equal(r.effectInstances.get(2)?.[0].roundsLeft, 2);
   assert.match(r.at(6), /Poisoned deals T2 2 poison damage; 18 left/);
   assert.match(r.at(6), /fails to shake off Poisoned \(5 vs DC 12\)/);
 });
 
 test("a successful save at the end of the round ends it", () => {
-  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 15 }) }, { afflictions: { 2: [on(poisoned())] } });
-  assert.deepEqual(r.afflictions.get(2), []);
+  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 15 }) }, { effectInstances: { 2: [on(poisoned())] } });
+  assert.deepEqual(r.effectInstances.get(2), []);
   assert.match(r.text, /shakes off Poisoned/);
 });
 
 test("the last round wears off without a save", () => {
-  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 1 }) }, { afflictions: { 2: [on(poisoned(), 1)] } });
-  assert.deepEqual(r.afflictions.get(2), []);
+  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 1 }) }, { effectInstances: { 2: [on(poisoned(), 1)] } });
+  assert.deepEqual(r.effectInstances.get(2), []);
   assert.match(r.text, /Poisoned wears off T2/);
 });
 
 test("a player's save to end an effect waits for their roll", () => {
-  assert.throws(() => resolve([mover(2, { col: 0, row: 0 })], { 2: fighter() }, { afflictions: { 2: [on(poisoned())] }, rollers: [2] }), SaveNeeded);
-  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter() }, { afflictions: { 2: [on(poisoned())] }, rollers: [2], decisions: { "end:6:Poisoned:2": 14 } });
-  assert.deepEqual(r.afflictions.get(2), []);
+  assert.throws(() => resolve([mover(2, { col: 0, row: 0 })], { 2: fighter() }, { effectInstances: { 2: [on(poisoned())] }, rollers: [2] }), SaveNeeded);
+  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter() }, { effectInstances: { 2: [on(poisoned())] }, rollers: [2], decisions: { "end:6:Poisoned:2": 14 } });
+  assert.deepEqual(r.effectInstances.get(2), []);
 });
 
 test("one successful save always shakes an effect off", () => {
@@ -44,10 +44,10 @@ test("one successful save always shakes an effect off", () => {
 test("tickEffectInstances: healing over time stops at full health", () => {
   const regen = anEffect(2, "Regenerating", [{ kind: "periodic", value: "5", heal: true, damageType: "" }], { rounds: 3 });
   const hp = new Map([[1, 18]]), f = fighter({ hp: 20 }), log: string[] = [];
-  const afflicted = new Map([[1, [on(regen)]]]);
-  tickEffectInstances(afflicted, { hp, fighters: new Map([[1, f]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
+  const effectsOn = new Map([[1, [on(regen)]]]);
+  tickEffectInstances(effectsOn, { hp, fighters: new Map([[1, f]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
   assert.equal(hp.get(1), 20);
-  assert.equal(afflicted.get(1)?.[0].roundsLeft, 2);
+  assert.equal(effectsOn.get(1)?.[0].roundsLeft, 2);
 });
 
 test("tickEffectInstances: resistance cuts periodic damage, and 0 health is down", () => {
@@ -70,9 +70,9 @@ test("tickEffectInstances: a save against damage over time leaves its share", ()
 test("hurt by damage over time, effects that end when hurt end", () => {
   const asleep = anEffect(5, "Asleep", [{ kind: "forbid", what: "actions" }], { rounds: 5, endsOnDamage: true });
   const hp = new Map([[1, 20]]), log: string[] = [];
-  const afflicted = new Map([[1, [on(poisoned({ saveAttr: "" })), on(asleep)]]]);
-  tickEffectInstances(afflicted, { hp, fighters: new Map([[1, fighter()]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
-  assert.deepEqual(afflicted.get(1)?.map((a) => a.effect.name), ["Poisoned"]);
+  const effectsOn = new Map([[1, [on(poisoned({ saveAttr: "" })), on(asleep)]]]);
+  tickEffectInstances(effectsOn, { hp, fighters: new Map([[1, fighter()]]), down: new Set(), nameOf: () => "T1", log, sec: 6, hurt: () => 0 });
+  assert.deepEqual(effectsOn.get(1)?.map((a) => a.effect.name), ["Poisoned"]);
   assert.match(log.join("\n"), /no longer asleep \(hurt\)/);
 });
 
@@ -80,10 +80,10 @@ test("a hit puts an action's effects on the target; a save as it lands can negat
   const weak = anEffect(6, "Weakened", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 13 });
   const use = gear({ name: "Venom bite", statuses: { minutes: 0.2, target: { source: "Venom bite", boosts: [], grants: [], effects: [weak] } } });
   const failed = resolve([mover(1, { col: 0, row: 0 }, [attack(2, { use })]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter({ save: 5 }) });
-  assert.ok(failed.afflictions.get(2)?.some((a) => a.effect.name === "Weakened"));
+  assert.ok(failed.effectInstances.get(2)?.some((a) => a.effect.name === "Weakened"));
   assert.match(failed.text, /fails to resist Weakened/);
   const resisted = resolve([mover(1, { col: 0, row: 0 }, [attack(2, { use })]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter({ save: 15 }) });
-  assert.ok(!resisted.afflictions.get(2)?.some((a) => a.effect.name === "Weakened"));
+  assert.ok(!resisted.effectInstances.get(2)?.some((a) => a.effect.name === "Weakened"));
   assert.match(resisted.text, /T2 resists Weakened/);
 });
 
@@ -97,18 +97,18 @@ test("an effect put on mid-round counts straight away: Stunned stops the rest of
 
 test("invisibility ends when they attack", () => {
   const invisible = anEffect(8, "Invisible", [{ kind: "sense", sense: "invisible" }], { rounds: 10, endsOnAttack: true });
-  const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter() }, { afflictions: { 1: [on(invisible)] } });
-  assert.deepEqual(r.afflictions.get(1), []);
+  const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter() }, { effectInstances: { 1: [on(invisible)] } });
+  assert.deepEqual(r.effectInstances.get(1), []);
   assert.match(r.text, /T1 is no longer invisible \(they attacked\)/);
 });
 
 test("attacking unseen gives advantage; attacking someone you can't see, disadvantage", () => {
   const invisible = anEffect(8, "Invisible", [{ kind: "sense", sense: "invisible" }], { rounds: 10 });
   const sneak = fighter();
-  resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: sneak, 2: fighter() }, { afflictions: { 1: [on(invisible)] } });
+  resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: sneak, 2: fighter() }, { effectInstances: { 1: [on(invisible)] } });
   assert.deepEqual(sneak.attacks[0].more, ["advantage"]);
   const blindly = fighter();
-  resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: blindly, 2: fighter() }, { afflictions: { 2: [on(invisible)] } });
+  resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: blindly, 2: fighter() }, { effectInstances: { 2: [on(invisible)] } });
   assert.deepEqual(blindly.attacks[0].more, ["disadvantage"]);
 });
 
@@ -128,9 +128,9 @@ test("concentration: a second concentration effect ends the first", () => {
   const r = resolve(
     [mover(1, { col: 0, row: 0 }, [attack(3, { use: hexUse })]), mover(2, { col: 1, row: 0 }), mover(3, { col: 2, row: 0 })],
     { 1: fighter(), 2: fighter(), 3: fighter() },
-    { afflictions: { 2: [on(bless, 10, 1)] } },
+    { effectInstances: { 2: [on(bless, 10, 1)] } },
   );
-  assert.deepEqual(r.afflictions.get(2), []);
+  assert.deepEqual(r.effectInstances.get(2), []);
   assert.match(r.text, /T1 turns their concentration to Hexed: Blessed ends/);
 });
 
@@ -139,29 +139,29 @@ test("concentration: a caster hurt makes a Fortitude save, and loses it on a fai
   const r = resolve(
     [mover(1, { col: 0, row: 0 }), mover(2, { col: 1, row: 0 }, [attack(1)])],
     { 1: fighter({ save: 5 }), 2: fighter({ dmg: 4 }), 3: fighter() },
-    { afflictions: { 3: [on(bless, 10, 1)] } },
+    { effectInstances: { 3: [on(bless, 10, 1)] } },
   );
   assert.match(r.text, /T1's concentration breaks \(Fortitude 5 vs DC 10\)/);
-  assert.deepEqual(r.afflictions.get(3), []);
+  assert.deepEqual(r.effectInstances.get(3), []);
   const kept = resolve(
     [mover(1, { col: 0, row: 0 }), mover(2, { col: 1, row: 0 }, [attack(1)])],
     { 1: fighter({ save: 12 }), 2: fighter({ dmg: 4 }), 3: fighter() },
-    { afflictions: { 3: [on(bless, 10, 1)] } },
+    { effectInstances: { 3: [on(bless, 10, 1)] } },
   );
   assert.match(kept.text, /T1 keeps concentrating/);
 });
 
 test("shake off: spending the action rolls the save against effects that allow it", () => {
   const grappled = anEffect(12, "Grappled", [{ kind: "forbid", what: "movement" }], { rounds: 5, saveAttr: "might", saveDc: 12, saveAction: true });
-  const r = resolve([mover(1, { col: 0, row: 0 }, [act("shake")])], { 1: fighter({ save: 14 }) }, { afflictions: { 1: [on(grappled)] } });
-  assert.deepEqual(r.afflictions.get(1), []);
+  const r = resolve([mover(1, { col: 0, row: 0 }, [act("shake")])], { 1: fighter({ save: 14 }) }, { effectInstances: { 1: [on(grappled)] } });
+  assert.deepEqual(r.effectInstances.get(1), []);
   const none = resolve([mover(1, { col: 0, row: 0 }, [act("shake")])], { 1: fighter() });
   assert.match(none.text, /nothing to shake off/);
 });
 
 test("extra damage on hits from an effect is added and labelled", () => {
   const flaming = anEffect(13, "Flaming weapon", [{ kind: "extra", value: "3", damageType: "fire", when: "dealing" }], { rounds: 10 });
-  const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter({ dmg: 2 }, { extras: { dealing: [{ value: "3", damage_type: "fire", name: "Flaming weapon" }], taking: [] } }), 2: fighter() }, { afflictions: { 1: [on(flaming)] } });
+  const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter({ dmg: 2 }, { extras: { dealing: [{ value: "3", damage_type: "fire", name: "Flaming weapon" }], taking: [] } }), 2: fighter() }, { effectInstances: { 1: [on(flaming)] } });
   assert.equal(r.hp.get(2), 15);
   assert.match(r.text, /\+3 fire \(Flaming weapon\)/);
 });
@@ -179,6 +179,6 @@ test("an aura gives its effect to those within it, but not through a wall", asyn
   const stench = anEffect(70, "Sickened", [{ kind: "roll", roll: "attack", mode: "disadvantage" }]);
   const ghoul = fighter({ side: "hostile" }, { auras: [{ kind: "aura", effect: 70, radius: 10, who: "enemy", self: false, given: stench }] });
   const run = (walls: ReturnType<typeof wall>[] = []) => resolve([mover(1, { col: 0, row: 0 }), mover(2, { col: 2, row: 0 })], { 1: ghoul, 2: fighter({ side: "party" }) }, { walls });
-  assert.deepEqual(run().afflictions.get(2)?.map((a) => a.effect.name), ["Sickened"]);
-  assert.deepEqual(run([wall(1, -3, 1, 3)]).afflictions.get(2)?.map((a) => a.effect.name) ?? [], [], "a wall between them");
+  assert.deepEqual(run().effectInstances.get(2)?.map((a) => a.effect.name), ["Sickened"]);
+  assert.deepEqual(run([wall(1, -3, 1, 3)]).effectInstances.get(2)?.map((a) => a.effect.name) ?? [], [], "a wall between them");
 });

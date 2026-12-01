@@ -25,7 +25,7 @@ export interface Sheet {
   token: string | null; // their map token, if there's no artwork
   health: { current: number; maximum: number; temporary: number } | null;
   down: boolean;
-  effects: { source: string; text: string; left: string; affliction?: number }[]; // active statuses and effects, with time left (affliction: a catalog effect's id on them, for the GM to remove)
+  effects: { source: string; text: string; left: string; instanceId?: number }[]; // active statuses and effects, with time left (instanceId: the effect instance's row, for the GM to remove)
   equipment: { slot: EquipSlot; name: string; id: number; container: boolean }[];
   containers: { id: number; slot: EquipSlot; name: string; capacity: number; stacks: { id: number; name: string; qty: number; slots: EquipSlot[] }[] }[];
   characterId: number | null; // for changing what they carry (characters only)
@@ -66,7 +66,7 @@ export function sheetFor(tokenId: number): Sheet | null {
       ...(listEffectInstances(t.level_id).get(t.id) ?? []).map((a) => a.aura != null
         ? { source: a.effect.name, text: describeEffect(a.effect, false), left: `while within ${tokenLabels(t.level_id).get(a.aura) ?? "someone"}'s aura` } // ends as they leave it (nothing to remove)
         : a.area != null ? { source: a.effect.name, text: describeEffect(a.effect, false), left: "while in the area" } // ends as they step out
-        : { source: a.effect.name, text: describeEffect(a.effect, false), left: `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`, affliction: a.id }),
+        : { source: a.effect.name, text: describeEffect(a.effect, false), left: `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`, instanceId: a.id }),
       ...(listTokenStatuses(t.level_id).get(t.id) ?? []).filter((s) => s.boosts.length || s.grants.length).map((s) => ({ source: s.source, text: describeStatus(s), left: timeLeft(s.ends - now) })),
     ],
     equipment: (Object.entries(who.equipment ?? {}) as [EquipSlot, number | null][]).flatMap(([slot, id]) => {

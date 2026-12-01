@@ -23,12 +23,12 @@ export { lookOf };
 /** Fighters for every token on a level; their hp is current plus temporary health (temporary goes first). */
 export function fightersOn(levelId: number): Map<number, Fighter> {
   const out = new Map<number, Fighter>();
-  const statuses = listTokenStatuses(levelId), afflictions = listEffectInstances(levelId);
+  const statuses = listTokenStatuses(levelId), effectInstances = listEffectInstances(levelId);
   for (const t of listTokens(levelId)) {
     const c = tokenWho(t.id);
     const h = c && tokenHealth(t.id);
     // Effects on them (Poisoned…) count as statuses for their rolls while they last.
-    const fromEffects = (afflictions.get(t.id) ?? []).map((a) => effectStatus(a.effect));
+    const fromEffects = (effectInstances.get(t.id) ?? []).map((a) => effectStatus(a.effect));
     // Professions' modifiers are always on (attack, damage, defense, attributes).
     // So are what they have on: standing effects of their creature and their equipment, and how they take damage.
     if (!c || !h) continue;

@@ -55,16 +55,16 @@ export function passTimeForEffects(minutes: number) {
   if (rounds <= 0) return;
   for (const levelId of levelsWithEffectInstances()) {
     if (getEncounter(levelId)) continue;
-    const afflicted = listEffectInstances(levelId), fighters = fightersOn(levelId), labels = tokenLabels(levelId);
+    const effectsOn = listEffectInstances(levelId), fighters = fightersOn(levelId), labels = tokenLabels(levelId);
     const hp = new Map([...fighters].map(([id, f]) => [id, f.hp])), start = new Map(hp);
     const down = new Set([...hp].filter(([, h]) => h <= 0).map(([id]) => id));
     const log: string[] = [];
     const nameOf = (id: number) => labels.get(id) ?? "someone";
-    for (let i = 0; i < rounds && [...afflicted.values()].some((l) => l.length); i++) {
-      tickEffectInstances(afflicted, { hp, fighters, down, nameOf, log, sec: i + 1, hurt: () => 0 });
+    for (let i = 0; i < rounds && [...effectsOn.values()].some((l) => l.length); i++) {
+      tickEffectInstances(effectsOn, { hp, fighters, down, nameOf, log, sec: i + 1, hurt: () => 0 });
     }
     for (const [id, h] of hp) if (h !== start.get(id)) saveHp(id, h);
-    saveEffectInstances(levelId, afflicted);
+    saveEffectInstances(levelId, effectsOn);
     if (log.length) services.gameSessions.log(currentScope(), `Time passes: ${log.join(" ")}`);
   }
 }
@@ -144,7 +144,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   // Hidden areas someone ended the round in: found (they know it's there now).
   for (const l of lasting) if (l.visibility === "hidden" && !l.found && isActive(l as Hazard, services.calendar.now(currentScope())) && [...final.values()].some((p) => inArea(l.area, { x: p.col + 0.5, y: p.row + 0.5 }))) setLastingAreaFound(l.id); // an active one found by being in it (a dormant one: by those who see it go off)
   for (const [id, h] of hp) saveHp(id, h);
-  saveEffectInstances(levelId, result.afflictions); // effects put on, ticked, worn off or shaken off
+  saveEffectInstances(levelId, result.effectInstances); // effects put on, ticked, worn off or shaken off
   saveAuraPasses(levelId, result.passes); // who passed an aura's save and is still within it
   for (const s of result.strains) addStrain(s.tokenId, s.attribute, s.points); // strain outlasts the round (and the effect)
   // Spent (for them), and no secret any more to whoever saw it go off (from where they ended the round).

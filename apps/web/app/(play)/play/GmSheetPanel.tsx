@@ -32,15 +32,15 @@ function GmEffects({ sheet, reload }: { sheet: Sheet; reload?: () => void }) {
   const [pick, setPick] = useState("");
   const [busy, start] = useTransition();
   useEffect(() => { gmEffectCatalog().then(setCatalog); }, []);
-  const on = sheet.effects.filter((e) => e.affliction !== undefined);
+  const on = sheet.effects.filter((e) => e.instanceId !== undefined);
   return (
     <section className="mt-3 space-y-1 text-xs" data-gm-effects>
       <div className="font-semibold opacity-80">Effects</div>
       {on.map((e) => (
-        <div key={e.affliction} className="flex items-center gap-2">
+        <div key={e.instanceId} className="flex items-center gap-2">
           <span className="badge badge-warning badge-sm">{e.source}</span>
           <span className="flex-1 opacity-70">{e.left} left</span>
-          <button type="button" className="btn btn-ghost btn-xs" disabled={busy} data-remove-affliction={e.affliction} onClick={() => start(async () => { await gmRemoveEffectInstance(e.affliction!); reload?.(); })}>Remove</button>
+          <button type="button" className="btn btn-ghost btn-xs" disabled={busy} data-remove-effect={e.instanceId} onClick={() => start(async () => { await gmRemoveEffectInstance(e.instanceId!); reload?.(); })}>Remove</button>
         </div>
       ))}
       {catalog.length ? (

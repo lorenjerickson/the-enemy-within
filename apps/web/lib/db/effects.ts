@@ -62,7 +62,7 @@ export function getEffectDef(id: number): Effect | undefined {
   return listEffectDefs().find((e) => e.id === id);
 }
 
-/** A catalog effect as it's put on a creature (what the round engine and afflictions keep). */
+/** A catalog effect as it's put on a creature (what the round engine and effectInstances keep). */
 export function effectToApply(effectId: number): Effect | undefined {
   const e = getEffectDef(effectId);
   return e ? withLifecycleDefaults(e) : undefined;

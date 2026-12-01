@@ -31,7 +31,7 @@ export type StoryEvent = { sec: number } & (
   | { k: "status"; who: number; source: string }
   | { k: "healed"; who: number; source: string; much: number }
   | { k: "late"; who: number; action: string; heldBy?: number | null; target?: number | null }
-  | { k: "afflicted"; who: number; name: string; by: number | null; aura?: boolean } // an effect (Poisoned…) put on them (aura: by `by`'s aura, while within it)
+  | { k: "effectLands"; who: number; name: string; by: number | null; aura?: boolean } // an effect (Poisoned…) put on them (aura: by `by`'s aura, while within it)
   | { k: "stopped"; who: number; action: string; target: number | null; why: string } // an effect stopped it (why: its name, or "spare": they can't attack whoever hypnotized them)
   | { k: "strain"; who: number; attribute: string; points: number; source: string } // strain points on an attribute (negative: relieved)
   | { k: "effect"; who: number; name: string; much: number; heal: boolean; hurt?: number; from?: number } // an effect's round of damage or healing (from: whose trigger it was)
@@ -51,7 +51,7 @@ const ACTION_WORD: Record<string, string> = { attack: "attack", use: "use your i
 
 /** Whether this event involves the token (they did it, or it was done to them). */
 const involves = (e: StoryEvent, id: number) =>
-  e.who === id || (e.k === "chase" && e.next === id) || (e.k !== "late" && e.k !== "skip" && "target" in e && e.target === id) || (e.k === "blocked" && (e.by === id || (e.intent && "target" in e.intent && e.intent.target === id))) || (e.k === "caught" && e.by === id) || (e.k === "afflicted" && e.by === id) || (e.k === "effect" && e.from === id);
+  e.who === id || (e.k === "chase" && e.next === id) || (e.k !== "late" && e.k !== "skip" && "target" in e && e.target === id) || (e.k === "blocked" && (e.by === id || (e.intent && "target" in e.intent && e.intent.target === id))) || (e.k === "caught" && e.by === id) || (e.k === "effectLands" && e.by === id) || (e.k === "effect" && e.from === id);
 
 /** "attack", "use Bite", "search"… as something to do. */
 const deed = (action: string) => (action.startsWith("use ") ? action : ACTION_WORD[action] ?? action);
@@ -157,7 +157,7 @@ export function storyFor(events: StoryEvent[], me: number, name: (id: number) =>
         if (mine) add(e.sec, e.why === "spare" ? `You can't bring yourself to ${deed(e.action)} ${e.target !== null ? name(e.target) : "them"}.` : `You're ${e.why.toLowerCase()} and can't ${deed(e.action)}.`);
         else if (e.why === "spare") add(e.sec, `${subj} can't bring themselves to ${deed(e.action)} you.`);
         break;
-      case "afflicted":
+      case "effectLands":
         if (e.aura) add(e.sec, !mine ? `Your aura leaves ${name(e.who)} ${e.name.toLowerCase()}.` : e.by !== null && e.by !== me ? `Within ${name(e.by)}'s aura, you're ${e.name.toLowerCase()}.` : `Your own aura leaves you ${e.name.toLowerCase()}.`);
         else if (mine) add(e.sec, e.by !== null && e.by !== me ? `${cap(name(e.by))} leaves you ${e.name.toLowerCase()}.` : `You're ${e.name.toLowerCase()}.`);
         else add(e.sec, `You leave ${name(e.who)} ${e.name.toLowerCase()}.`);
@@ -229,7 +229,7 @@ export function gmStory(events: StoryEvent[] | undefined, name: (id: number) => 
       case "status": add(e.sec, `${who} is affected by ${e.source}.`); break;
       case "healed": add(e.sec, e.much > 0 ? `${who} is healed for ${e.much} (${e.source}).` : `${who} gets nothing from ${e.source} (already well).`); break;
       case "stopped": add(e.sec, e.why === "spare" ? `${who} can't bring themselves to ${does(e.action)} ${n(e.target)}.` : `${who} is ${e.why.toLowerCase()} and can't ${does(e.action)}.`); break;
-      case "afflicted": add(e.sec, `${who} is ${e.name.toLowerCase()}${e.by !== null && e.by !== e.who ? ` by ${n(e.by)}${e.aura ? "'s aura" : ""}` : ""}.`); break;
+      case "effectLands": add(e.sec, `${who} is ${e.name.toLowerCase()}${e.by !== null && e.by !== e.who ? ` by ${n(e.by)}${e.aura ? "'s aura" : ""}` : ""}.`); break;
       case "temphp": add(e.sec, `${who} gains ${e.much} temporary health (${e.source}).`); break;
       case "strain": add(e.sec, e.points > 0 ? `${who} takes ${e.points} ${e.attribute} strain (${e.source}).` : `${who} is relieved of ${-e.points} ${e.attribute} strain (${e.source}).`); break;
       case "effect": add(e.sec, e.heal ? `${e.name} heals ${who} for ${e.much}.` : `${e.name} deals ${who} ${e.much} damage.`); break;

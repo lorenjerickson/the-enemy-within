@@ -144,6 +144,23 @@ export function runMigrations(): void {
       }
     }
   });
+  // Once (E4e-2, 2026-12-01): in stored round stories, an effect put on someone is an `effectLands` event (was `afflicted`).
+  once("effects land in round stories (E4e-2)", () => {
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
+      return o.k === "afflicted" ? { ...o, k: "effectLands" } : o;
+    };
+    for (const column of ["stories", "replay", "pending"]) {
+      if (!db.prepare<[string], { n: number }>("SELECT 1 AS n FROM pragma_table_info('encounters') WHERE name = ?").get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM encounters WHERE ${column} IS NOT NULL`).all()) {
+        const next = JSON.stringify(walk(JSON.parse(r.v!)));
+        if (next !== r.v) db.prepare(`UPDATE encounters SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+      }
+    }
+  });
+
 
 
 

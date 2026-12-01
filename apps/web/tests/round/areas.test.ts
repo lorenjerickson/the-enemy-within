@@ -95,7 +95,7 @@ test("'as they come into it' areas catch someone walking in, once a round", () =
 test("a lasting area's effects land on those who fail its save", () => {
   const burning = anEffect(9, "Burning", [{ kind: "periodic", value: "1", heal: false, damageType: "fire" }], { rounds: 2 });
   const r = resolve([mover(2, { col: 5, row: 5 })], { 2: fighter({ save: 5 }) }, { lasting: [lastingAt(5, 5, { effects: [burning] })] });
-  assert.ok(r.afflictions.get(2)?.some((a) => a.effect.name === "Burning"));
+  assert.ok(r.effectInstances.get(2)?.some((a) => a.effect.name === "Burning"));
 });
 
 test("a player's character rolls their own area save: the round waits for it, then uses it", () => {
@@ -121,9 +121,9 @@ test("'stays in it' areas: their effects last only while inside (off as they lea
   const r = resolve(through, { 2: fighter({ save: 5 }) }, { lasting: [slick] });
   assert.match(r.text, /T2 is affected by Slippery/);
   assert.match(r.text, /T2 is out of Oil slick: no longer slippery/);
-  assert.ok(!r.afflictions.get(2)?.some((a) => a.effect.name === "Slippery"), "off once out");
+  assert.ok(!r.effectInstances.get(2)?.some((a) => a.effect.name === "Slippery"), "off once out");
   const stay = resolve([mover(2, { col: 5, row: 5 })], { 2: fighter({ save: 5 }) }, { lasting: [slick] });
-  assert.ok(stay.afflictions.get(2)?.some((a) => a.effect.name === "Slippery" && a.area === 1), "still in it: still slippery, while inside");
+  assert.ok(stay.effectInstances.get(2)?.some((a) => a.effect.name === "Slippery" && a.area === 1), "still in it: still slippery, while inside");
   const out = resolve(through, { 2: fighter({ save: 5 }) }, { lasting: [lastingAt(5, 5, { name: "Thorns", fires: ["leave"] })] });
   assert.equal(out.hp.get(2), 16);
   assert.match(out.text, /Thorns catches T2 leaving it/);
@@ -222,10 +222,10 @@ test("an area attack's effects hang off its damage save: half lands them without
     { 1: fighter({ dmg: 8 }), 2: fighter({ save: 15 }), 3: fighter({ save: 5 }) },
   );
   const h = run(true);
-  assert.ok(h.afflictions.get(2)?.some((a) => a.effect.name === "Poisoned"), "saved for half: the poison still landed");
-  assert.ok(h.afflictions.get(3)?.some((a) => a.effect.name === "Poisoned"), "failed: landed");
+  assert.ok(h.effectInstances.get(2)?.some((a) => a.effect.name === "Poisoned"), "saved for half: the poison still landed");
+  assert.ok(h.effectInstances.get(3)?.some((a) => a.effect.name === "Poisoned"), "failed: landed");
   const n = run(false);
   assert.equal(n.hp.get(2), 20);
-  assert.ok(!n.afflictions.get(2)?.some((a) => a.effect.name === "Poisoned"), "the save stopped the damage: no poison");
-  assert.ok(n.afflictions.get(3)?.some((a) => a.effect.name === "Poisoned"));
+  assert.ok(!n.effectInstances.get(2)?.some((a) => a.effect.name === "Poisoned"), "the save stopped the damage: no poison");
+  assert.ok(n.effectInstances.get(3)?.some((a) => a.effect.name === "Poisoned"));
 });

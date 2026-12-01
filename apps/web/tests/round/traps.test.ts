@@ -33,21 +33,21 @@ test("a save for half; its effects hang off the damage: half lands them (no save
   const slow = anEffect(5, "Hobbled", [{ kind: "speed", factor: 0.5 }], { rounds: 2, applySaveAttr: "agility", applySaveDc: 1 }); // would always resist on its own
   const half = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ save_attr: "agility", given: [slow] })] });
   assert.equal(half.hp.get(1), 17);
-  assert.ok(half.afflictions.get(1)?.some((a) => a.effect.name === "Hobbled"), "half the damage landed, so Hobbled did");
+  assert.ok(half.effectInstances.get(1)?.some((a) => a.effect.name === "Hobbled"), "half the damage landed, so Hobbled did");
   const none = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ save_attr: "agility", save_half: 0, given: [slow] })] });
   assert.equal(none.hp.get(1), 20);
-  assert.ok(!none.afflictions.get(1)?.length);
+  assert.ok(!none.effectInstances.get(1)?.length);
   const failed = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 5 }) }, { traps: [pit({ save_attr: "agility", given: [slow] })] });
   assert.equal(failed.hp.get(1), 14);
-  assert.ok(failed.afflictions.get(1)?.some((a) => a.effect.name === "Hobbled"));
+  assert.ok(failed.effectInstances.get(1)?.some((a) => a.effect.name === "Hobbled"));
 });
 
 test("a trap with no damage save (or no damage): each effect stands alone, rolling its own save as it lands (Enervate)", () => {
   const enervated = anEffect(7, "Enervated", [{ kind: "speed", factor: 0.5 }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 12 });
   const tough = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ damage: null, given: [enervated] })] });
-  assert.ok(!tough.afflictions.get(1)?.length, "beat DC 12 on its own save");
+  assert.ok(!tough.effectInstances.get(1)?.length, "beat DC 12 on its own save");
   const weak = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 5 }) }, { traps: [pit({ damage: null, given: [enervated] })] });
-  assert.ok(weak.afflictions.get(1)?.some((a) => a.effect.name === "Enervated"));
+  assert.ok(weak.effectInstances.get(1)?.some((a) => a.effect.name === "Enervated"));
 });
 
 test("a player's character rolls their own save against a trap: the round waits for it", () => {
@@ -104,7 +104,7 @@ test("one d20 per interaction: a trap's two effects with saves of different kind
   let key = "";
   assert.throws(() => run(), (e: unknown) => { assert.ok(e instanceof SaveNeeded); assert.equal(e.save.attr, "agility"); key = e.save.key; return true; });
   const r = run({ [key]: 13 }); // asked once: 13 with Agility +2, so 10 with Fortitude −1
-  const on = r.afflictions.get(1) ?? [];
+  const on = r.effectInstances.get(1) ?? [];
   assert.ok(!on.some((a) => a.effect.name === "Netted"), "13 vs 12: resisted");
   assert.ok(on.some((a) => a.effect.name === "Poisoned"), "the same throw, 10 vs 12: not");
   assert.ok(r.log.some((l) => /fails to resist Poisoned \(fortitude 10 vs DC 12\)/.test(l)), r.log.join("\n"));
@@ -117,8 +117,8 @@ test("one d20 per interaction for the GM's creatures too: rolled once, each save
   const rat = fighter({ hp: 20 }, { save: () => { rolls++; return { total: 12, text: "rolled" }; }, saveMod: (a) => (a === "agility" ? 0 : -3) });
   const r = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: rat }, { traps: [pit({ damage: null, given: [net, venom] })] });
   assert.equal(rolls, 1);
-  assert.ok(!r.afflictions.get(1)?.some((a) => a.effect.name === "Netted"));
-  assert.ok(r.afflictions.get(1)?.some((a) => a.effect.name === "Poisoned"), "12 − 3 = 9");
+  assert.ok(!r.effectInstances.get(1)?.some((a) => a.effect.name === "Netted"));
+  assert.ok(r.effectInstances.get(1)?.some((a) => a.effect.name === "Poisoned"), "12 − 3 = 9");
 });
 
 test("a dormant hazard springs in a round like the trap it was: damage, stopped, once per creature; it goes back to its hazard (negative id)", async () => {
