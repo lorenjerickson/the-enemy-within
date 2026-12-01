@@ -105,7 +105,7 @@ export function hazardFromTrap(t: Trap, conditionOf: (id: number) => Effect | un
   return {
     name: t.name, look: "fog", noLook: true, area: areaFromDrawn(t.area), drawn: true, ends: UNTIL_REMOVED,
     damage: t.damage || null, damageType: t.damage_type || undefined, save: (t.save_attr || "agility") as Attribute, dc: t.save_attr ? t.save_dc : NO_SAVE_DC, half: !!t.save_half,
-    conditions: t.effects.flatMap((id) => { const c = conditionOf(id); return c ? [c] : []; }),
+    effects: t.effects.flatMap((id) => { const c = conditionOf(id); return c ? [c] : []; }),
     activation: "dormant", setOffBy, byTrigger: true, activeFor: "instant", fires: ["enter"],
     who: t.who, often: t.often, sprung: [...t.sprung], stops: !!t.stops,
     visibility: "hidden", findDc: t.find_dc, found: !!t.found, seenBy: [...(t.seen_by ?? [])],
@@ -128,6 +128,6 @@ export function asRoundTrap(h: Hazard): Trap & { given: Effect[] } {
   return {
     id: -h.id, name: h.name, area: trapAreaOf(h.area), springs: h.setOffBy ?? [], who: h.who ?? "", often: h.often ?? "always",
     damage: h.damage, damage_type: h.damageType ?? "", save_attr: h.dc < NO_SAVE_DC ? h.save : "", save_dc: h.dc, save_half: h.half ? 1 : 0,
-    effects: [], stops: h.stops ? 1 : 0, find_dc: h.findDc ?? 14, found: h.found ? 1 : 0, seen_by: h.seenBy ?? [], sprung: h.sprung ?? [], given: h.conditions ?? [],
+    effects: [], stops: h.stops ? 1 : 0, find_dc: h.findDc ?? 14, found: h.found ? 1 : 0, seen_by: h.seenBy ?? [], sprung: h.sprung ?? [], given: h.effects ?? [],
   };
 }

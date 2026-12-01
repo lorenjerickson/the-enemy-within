@@ -35,7 +35,7 @@ test("traps become dormant hazards: what set them off, who, how often, stops, fo
   assert.equal(p.stops, true);
   assert.equal(p.found, true);
   assert.deepEqual([p.damage, p.damageType, p.save, p.dc, p.half], ["2d6", "piercing", "agility", 13, true]);
-  assert.deepEqual(p.conditions?.map((c) => c.name), ["Netted"]);
+  assert.deepEqual(p.effects?.map((c) => c.name), ["Netted"]);
   const b = hz.find((h) => h.name === "Blade")!;
   assert.ok(!setsOff(b, "enter") && b.byTrigger, "only a map trigger sets it off");
   assert.equal(b.dc, 99, "no save against its damage");

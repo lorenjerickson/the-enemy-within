@@ -78,7 +78,7 @@ test("hurt by damage over time, conditions that end when hurt end", () => {
 
 test("a hit puts an action's conditions on the target; a save as it lands can negate it", () => {
   const weak = condition(6, "Weakened", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 13 });
-  const use = gear({ name: "Venom bite", statuses: { minutes: 0.2, target: { source: "Venom bite", boosts: [], grants: [], conditions: [weak] } } });
+  const use = gear({ name: "Venom bite", statuses: { minutes: 0.2, target: { source: "Venom bite", boosts: [], grants: [], effects: [weak] } } });
   const failed = resolve([mover(1, { col: 0, row: 0 }, [attack(2, { use })]), mover(2, { col: 1, row: 0 })], { 1: fighter(), 2: fighter({ save: 5 }) });
   assert.ok(failed.afflictions.get(2)?.some((a) => a.effect.name === "Weakened"));
   assert.match(failed.text, /fails to resist Weakened/);
@@ -89,7 +89,7 @@ test("a hit puts an action's conditions on the target; a save as it lands can ne
 
 test("a condition put on mid-round counts straight away: Stunned stops the rest of their round", () => {
   const stun = condition(7, "Stunned", [{ kind: "forbid", what: "actions" }], { rounds: 1 });
-  const use = gear({ name: "Stun baton", seconds: 1, statuses: { minutes: 0.1, target: { source: "Stun baton", boosts: [], grants: [], conditions: [stun] } } });
+  const use = gear({ name: "Stun baton", seconds: 1, statuses: { minutes: 0.1, target: { source: "Stun baton", boosts: [], grants: [], effects: [stun] } } });
   const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2, { use })]), mover(2, { col: 1, row: 0 }, [attack(1, { use: gear({ seconds: 3 }) })])], { 1: fighter({ dmg: 1 }), 2: fighter() });
   assert.equal(r.hp.get(1), 20);
   assert.match(r.text, /T2 can't (use Strike|attack) \(Stunned\)|interrupted/);
@@ -124,7 +124,7 @@ test("in the dark, only darkvision sees", () => {
 test("concentration: a second concentration condition ends the first", () => {
   const bless = condition(10, "Blessed", [{ kind: "boost", target: "attack", value: "+1" }], { rounds: 10, concentration: true });
   const hex = condition(11, "Hexed", [{ kind: "boost", target: "attack", value: "-1" }], { rounds: 10, concentration: true });
-  const hexUse = gear({ name: "Hex", damage: null, range: 6, statuses: { minutes: 1, target: { source: "Hex", boosts: [], grants: [], conditions: [hex] } } });
+  const hexUse = gear({ name: "Hex", damage: null, range: 6, statuses: { minutes: 1, target: { source: "Hex", boosts: [], grants: [], effects: [hex] } } });
   const r = resolve(
     [mover(1, { col: 0, row: 0 }, [attack(3, { use: hexUse })]), mover(2, { col: 1, row: 0 }), mover(3, { col: 2, row: 0 })],
     { 1: fighter(), 2: fighter(), 3: fighter() },
@@ -168,7 +168,7 @@ test("extra damage on hits from a condition is added and labelled", () => {
 
 test("temporary health and strain from a condition come back with the round", () => {
   const shielding = condition(14, "Bolstered", [{ kind: "temphp", value: "6" }, { kind: "strain", attribute: "might", points: 1 }], { rounds: 1 });
-  const use = gear({ name: "Bolster", damage: null, self: true, statuses: { minutes: 0.1, self: { source: "Bolster", boosts: [], grants: [], conditions: [shielding] } } });
+  const use = gear({ name: "Bolster", damage: null, self: true, statuses: { minutes: 0.1, self: { source: "Bolster", boosts: [], grants: [], effects: [shielding] } } });
   const r = resolve([mover(1, { col: 0, row: 0 }, [act("use", { use })])], { 1: fighter() });
   assert.equal(r.temps.get(1), 6);
   assert.deepEqual(r.strains, [{ tokenId: 1, attribute: "might", points: 1 }]);

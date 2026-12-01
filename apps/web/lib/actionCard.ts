@@ -23,10 +23,10 @@ export type ActionFields = Omit<Action, "id" | "rank_id" | "item_id" | "creature
 /** The statuses an action leaves (on whoever uses it, and on its target), lasting its duration (instant: 1 round). */
 function statusesOf(a: ActionFields, conditionOf: (id: number) => Effect | undefined): { statuses?: ActionStatuses } {
   const on = (who: "self" | "target"): Status | undefined => {
-    // (Actions' own boosts and roll effects were folded into catalog conditions; any left over still count.)
+    // (Actions' own boosts and roll effects were folded into catalog effects; any left over still count.)
     const boosts = a.boosts.filter((b) => (b.on ?? "self") === who), grants = a.roll_grants.filter((g) => (g.on ?? "self") === who);
-    const conditions = (a.effects ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : conditionOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
-    return boosts.length || grants.length || conditions.length ? { source: a.name, boosts, grants, ...(conditions.length ? { conditions } : {}) } : undefined;
+    const effects = (a.effects ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : conditionOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
+    return boosts.length || grants.length || effects.length ? { source: a.name, boosts, grants, ...(effects.length ? { effects } : {}) } : undefined;
   };
   const self = on("self"), target = on("target");
   if (!self && !target) return {};

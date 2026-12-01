@@ -151,6 +151,7 @@ Today's database has exactly one world and one campaign. The migration in Phase 
        1. Lifecycle defaults filled in when read (`DEFAULT_LIFECYCLE`, `asCondition`, the domain's zod defaults): the same implied interpretation; stored effects get every field explicitly → E6.
        2. The effect sentences' own blank names (`save_dc`, `save_pct`, `stack_limit`, `condition`), `conditionId` and `CONDITION_SENTENCE` (the lifecycle's sentence), and `MadeEffect` (named in E4b; its `effect` field holds modifiers, its `stack_limit`) → E4d (code names) and Wording (what the GM reads).
        7. Found in E4b: the pending save's `condition` (the effect's name: `SaveNeeded`, the save-wait screen, the session log) → E4e; the auras' working field `condition` (`auras.ts`) → E4d.
+       8. Found in E4c: props and parameters naming lists of effects `conditions` (the effect builder and interview, the action interview, `readRule`), and comments that still say condition for an effect → E4d (with the files and functions).
        3. `damage_type` and other snake_case fields outside effects: the engine's `Extra`, traps, hazards' own fields, actions, items → items (2) and actions (4).
        4. The modifier field `condition` and `MADE_CONDITION`, `afflictions` names (`tickAfflictions`, `listAfflictions`, `data-remove-affliction`), `token_afflictions` → E4.
        5. `EffectInstance`'s app-only `id` (the row) and `saved` (an old save count) → decide in E4.

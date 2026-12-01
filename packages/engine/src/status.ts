@@ -12,7 +12,7 @@ export interface Status {
   source: string; // the action's name
   boosts: Boost[];
   grants: RollGrant[];
-  conditions?: Effect[]; // catalog conditions it puts on them (Poisoned…): these run on by rounds, apart from the status
+  effects?: Effect[]; // catalog effects it puts on them (Poisoned…): these run on by rounds, apart from the status
   sets?: { target: ModifierTarget; value: number; plus?: Attribute; unit?: string }[]; // "becomes" (at least): Strength 19, defense 13 + Agility
   factors?: { target: ModifierTarget; factor: number }[]; // multiplied: damage ×2, defense ×½
   caps?: { target: ModifierTarget; value: number; unit?: string }[]; // at most: "Might is reduced to 8" (the lowest wins, after "becomes")

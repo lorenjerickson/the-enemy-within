@@ -36,7 +36,7 @@ export default function AreasEditor({ locationId, shape, onShape, areas, effects
                   {a.flammable && <button type="button" className="btn btn-warning btn-xs" onClick={(e) => { e.preventDefault(); setAreaAlight(locationId, a.id); }} data-set-alight={a.id}>Set alight</button>}
                   <button type="button" className="btn btn-ghost btn-xs" onClick={(e) => { e.preventDefault(); removeArea(locationId, a.id); }} data-remove-area={a.id}>Remove</button>
                 </summary>
-                <HazardInterview locationId={locationId} hazard={a} isNew={(a.name === "Hazard" || a.name === "Area") && !a.damage && !a.conditions?.length} effects={effects} sounds={sounds} now={now} />
+                <HazardInterview locationId={locationId} hazard={a} isNew={(a.name === "Hazard" || a.name === "Area") && !a.damage && !a.effects?.length} effects={effects} sounds={sounds} now={now} />
               </details>
             </li>
           ))}

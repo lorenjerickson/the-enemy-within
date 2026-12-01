@@ -22,7 +22,7 @@ const row = (y: number, from: number, to: number) => Array.from({ length: to - f
 test("walking into a dormant hazard springs it: damage, effects, the walk stops; remembered once per creature, seen by whoever set it off", () => {
   const lv = level();
   const hobbled = getCondition(saveEffectDef(null, { name: "Hobbled", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 3 }))!;
-  const id = addLastingArea(lv, pit({ conditions: [hobbled] }));
+  const id = addLastingArea(lv, pit({ effects: [hobbled] }));
   const tok = placeCharacterToken(lv, character("Annis", { health: "20" }), 1, 0);
   const w = walkRoute(lv, tok, row(0, 1, 6));
   assert.equal(w.stopped, true);

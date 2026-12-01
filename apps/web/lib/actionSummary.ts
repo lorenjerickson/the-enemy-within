@@ -48,7 +48,7 @@ function does(s: ActionStatuses["self"], on: string, minutes: number): string[] 
   if (heal.length) out.push(`heals ${on} for ${heal.join(" + ")}`);
   const rest = { boosts: s.boosts.filter((x) => x.target !== "health"), grants: s.grants };
   if (rest.boosts.length || rest.grants.length) out.push(`gives ${on} ${plainly(describeStatus(rest))} ${lasting(minutes)}`);
-  const conds = s.conditions ?? [];
+  const conds = s.effects ?? [];
   // A condition that only lands once (a healing draught) reads as what it does; one that stays, by its name.
   for (const c of conds.filter(once)) {
     for (const m of modifiersOf(c)) {
@@ -92,7 +92,7 @@ export function actionSentence(g: GearAction & { damageType?: string }): string 
     if (g.area.minutes) out.push(`The area stays ${lasting(g.area.minutes)}, catching whoever is in it.`);
   } else if (g.self) {
     // A reaction readying one effect whose trigger does the reacting: lead with what sets it off.
-    const readied = (st?.self?.conditions ?? []).filter((c) => !once(c));
+    const readied = (st?.self?.effects ?? []).filter((c) => !once(c));
     const trigger = g.kind === "reaction" && readied.length === 1 && !st?.self?.boosts.length ? conditionParts(readied[0], "you").how : "";
     if (/^when /.test(trigger)) {
       return `As a reaction, ${trigger.replace(" (reaction)", "")} (${readied[0].name}). Takes ${seconds(g.seconds)}.`;
@@ -105,7 +105,7 @@ export function actionSentence(g: GearAction & { damageType?: string }): string 
     if (theirs.length) out.push(`A hit also ${list(theirs)}.`);
   } else {
     const theirs = does(st?.target, `${who} ${feet(g.range)}`, minutes);
-    const resisted = (st?.target?.conditions ?? []).some((c) => !once(c) && c.applySaveAttr);
+    const resisted = (st?.target?.effects ?? []).some((c) => !once(c) && c.applySaveAttr);
     const said = cap(list(theirs));
     out.push(!theirs.length ? `Used on ${who} ${feet(g.range)}.` : resisted ? `${said}.` : said.includes(":") ? `${said}. No roll needed.` : `${said}, no roll needed.`);
   }

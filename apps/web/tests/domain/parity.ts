@@ -106,14 +106,14 @@ export type Checks = [
   Expect<Same<D.Allegiance, Allegiance>>,
   Expect<Same<D.StandingOrder["mode"], StandingMode>>,
   Expect<SameByKind<Deep<D.RollTweak>, RollTweak>>,
-  Expect<Parity<D.Status, Status, never, "effects", "conditions">>,
+  Expect<Parity<D.Status, Status, "effects">>, // its effects: the app's Effect (above), ids unbranded
   // Hazards and map triggers (the app keeps these in camelCase already). Compared field by field (the domain's defaults
   // make optional fields required). The domain's place (location, level, shape as one value) and owner for the app's
   // area and `drawn`; a trigger's area in the hazards' shape (AreaAt) where the app keeps its drawn shape; effects with
   // booleans; null for "not activated yet" where the app leaves it out; a "hazard" outcome (activate / deactivate) where
   // the app says "area" (on / off / set off). The activate vocabulary (Loren) where the app says set off, sprung, off,
   // springs: the same values under the domain's names, checked one by one below.
-  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "activeUntil", "owner" | "place" | "effects" | HazardRenamed, "area" | "drawn" | "setOffBy" | "byTrigger" | "off" | "sprung" | "conditions">>,
+  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "activeUntil" | "effects", "owner" | "place" | HazardRenamed, "area" | "drawn" | "setOffBy" | "byTrigger" | "off" | "sprung">>,
   Expect<Same<D.Hazard["activatedBy"], NonNullable<Hazard["setOffBy"]>>>, Expect<Same<D.HazardState["deactivated"], NonNullable<Hazard["off"]>>>, Expect<Same<Unbrand<D.HazardState["activatedOn"]>, NonNullable<Hazard["sprung"]>>>,
   Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place" | "firesWhen" | "firedFor", "area" | "springs" | "sprung">>,
   Expect<Same<D.MapTrigger["firesWhen"], MapTrigger["springs"]>>, Expect<Same<Unbrand<D.TriggerState["firedFor"]>, MapTrigger["sprung"]>>,

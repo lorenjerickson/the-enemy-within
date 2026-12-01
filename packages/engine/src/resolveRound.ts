@@ -539,7 +539,7 @@ export function resolveMovement(
    * save as it lands.
    */
   const hanging = (c: Effect): Effect => ({ ...c, applySaveAttr: "" });
-  const hangOff = (s: Status | undefined): Status | undefined => s && { ...s, conditions: s.conditions?.map(hanging) };
+  const hangOff = (s: Status | undefined): Status | undefined => s && { ...s, effects: s.effects?.map(hanging) };
   /** Leaves a status on someone (for the rest of this round too), and logs it. */
   const leave = (id: number, status: Status | undefined, minutes: number, sec: number, by: number | null = null): void => {
     if (!cause) return asOne(`leave:${by}`, () => leave(id, status, minutes, sec, by)); // one action's effects on someone: one interaction
@@ -553,7 +553,7 @@ export function resolveMovement(
       story.push({ sec, k: "healed", who: id, source: status.source, much: after - before });
     }
     // Catalog effects (Poisoned…) run on by rounds of their own.
-    for (const c of status.conditions ?? []) afflict(id, c, by, sec);
+    for (const c of status.effects ?? []) afflict(id, c, by, sec);
     // Nothing more to it than healing (and effects): done (it doesn't linger as a status).
     if (status.boosts.every((b) => b.target === "health") && !status.grants.length) return;
     fighters.get(id)?.statuses?.push(status);
@@ -617,7 +617,7 @@ export function resolveMovement(
     for (const h of hits) {
       caughtIn.add(key(h.id));
       const hangs = !!l.damage && l.dc < NO_SAVE_DC; // its effects hang off its damage save (else each has its own)
-      if (h.outcome === "hit" || h.outcome === "half" || (!hangs && h.outcome === "save")) for (const c of l.conditions ?? []) afflict(h.id, hangs ? hanging(c) : c, l.by ?? null, sec, undefined, inside && when !== "leave" ? l.id : undefined);
+      if (h.outcome === "hit" || h.outcome === "half" || (!hangs && h.outcome === "save")) for (const c of l.effects ?? []) afflict(h.id, hangs ? hanging(c) : c, l.by ?? null, sec, undefined, inside && when !== "leave" ? l.id : undefined);
     }
     fx.push({ look: "area", from: 0, area: l.area, hits, lasting: true });
   };
@@ -1341,7 +1341,7 @@ export function resolveMovement(
         }
         // A lasting one stays on the map, catching whoever is in it at the end of each round.
         if (area.minutes) {
-          created.push({ name: step.use.name, look: area.look ?? "fog", area: at, damage: step.use.damage, dc: area.dc, save: area.save, half: area.half, minutes: area.minutes, fires: area.fires, conditions: step.use.statuses?.target?.conditions, by: m.tokenId, sec });
+          created.push({ name: step.use.name, look: area.look ?? "fog", area: at, damage: step.use.damage, dc: area.dc, save: area.save, half: area.half, minutes: area.minutes, fires: area.fires, effects: step.use.statuses?.target?.effects, by: m.tokenId, sec });
           say(`${step.use.name} stays for ${area.minutes < 1 ? `${Math.round(area.minutes * 10)} round(s)` : `${area.minutes} min`}.`);
         }
         fx.push({ look: "area", from: m.tokenId, area: at, hits });

@@ -43,7 +43,7 @@ export function playOutcome(levelId: number, o: ImproviseOutcome, tokenId: numbe
     const { minutes, effectIds, ...s } = o.settings;
     const id = addLastingArea(levelId, {
       ...s, name: s.name || name, area: templateArea(o.template, at, from), drawn: true,
-      conditions: (effectIds ?? []).flatMap((e) => { const c = getCondition(e); return c ? [c] : []; }),
+      effects: (effectIds ?? []).flatMap((e) => { const c = getCondition(e); return c ? [c] : []; }),
       ends: minutes > 0 ? services.calendar.later(currentScope(), minutes) : UNTIL_REMOVED,
     });
     // Like an area switched on: whoever is in it now is caught (coming in), and fire spreads.

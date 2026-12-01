@@ -9,7 +9,7 @@ const cond = (name: string) => ({ name, effects: [] }) as never;
 
 test("an attack reads as a strike, with what a hit leaves", () => {
   const g = { ...base, name: "Aimed shot", range: 12, attack: "2", damage: "1d8", damageType: "piercing",
-    targeting: { who: "enemy" as const, count: "one" as const, n: 1 }, statuses: { minutes: 1, target: status({ conditions: [cond("Bleeding")] }) } };
+    targeting: { who: "enemy" as const, count: "one" as const, n: 1 }, statuses: { minutes: 1, target: status({ effects: [cond("Bleeding")] }) } };
   assert.equal(actionSentence(g), "On a successful attack roll (+2), strikes one enemy within 60 feet for 1d8 piercing damage. A hit also applies Bleeding to the target. Takes 2 seconds.");
   assert.equal(gearSummary(g)[0], actionSentence(g));
 });
@@ -20,7 +20,7 @@ test("an area reads as who it hits, the save and the damage", () => {
 });
 
 test("a condition with no damage says there's no roll", () => {
-  const g = { ...base, name: "Mesmerize", range: 6, statuses: { minutes: 1, target: status({ conditions: [cond("Mesmerized")] }) } };
+  const g = { ...base, name: "Mesmerize", range: 6, statuses: { minutes: 1, target: status({ effects: [cond("Mesmerized")] }) } };
   assert.equal(actionSentence(g), "Applies Mesmerized to one creature within 30 feet, no roll needed. Takes 2 seconds.");
 });
 
@@ -36,12 +36,12 @@ test("a plain melee attack reads in one sentence", () => {
 
 test("a named effect is said in plain words, once", () => {
   const mesmerized = { name: "Mesmerized", id: 5, rounds: 10, duration: "rounds", modifiers: [{ kind: "boost", target: "attribute:intellect", value: "-2" }, { kind: "roll", roll: "attack", mode: "disadvantage" }] };
-  const g = { ...base, name: "Mesmerize", range: 6, statuses: { minutes: 1, target: status({ conditions: [mesmerized] }) } };
+  const g = { ...base, name: "Mesmerize", range: 6, statuses: { minutes: 1, target: status({ effects: [mesmerized] }) } };
   assert.equal(actionSentence(g), "Applies Mesmerized to one creature within 30 feet: -2 Intellect and disadvantage on attack rolls for 10 rounds. No roll needed. Takes 2 seconds.");
 });
 
 test("a reaction on yourself", () => {
-  const g = { ...base, name: "Shield", self: true, kind: "reaction" as const, statuses: { minutes: 0.1, self: status({ conditions: [cond("Shielded")] }) } };
+  const g = { ...base, name: "Shield", self: true, kind: "reaction" as const, statuses: { minutes: 0.1, self: status({ effects: [cond("Shielded")] }) } };
   assert.equal(actionSentence(g), "As a reaction: applies Shielded to you. Takes 2 seconds.");
 });
 
@@ -67,20 +67,20 @@ test("bonus and free actions say so", () => {
 test("an effect's own save reads plainly (a spider's bite)", () => {
   const poisoned = { name: "Poisoned", id: 12, rounds: 3, duration: "rounds", applySaveAttr: "fortitude", applySaveDc: 12, applySaveOutcome: "negates",
     modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] };
-  const g = { ...base, name: "Bite", damage: "1d4", damageType: "piercing", statuses: { minutes: 0.1, target: status({ conditions: [poisoned] }) } };
+  const g = { ...base, name: "Bite", damage: "1d4", damageType: "piercing", statuses: { minutes: 0.1, target: status({ effects: [poisoned] }) } };
   assert.match(actionSentence(g), /A hit also applies Poisoned to the target unless it makes a Fortitude save \(DC 12\): disadvantage on attack rolls for 3 rounds\./);
 });
 
 test("an area's damage always lands; its effects carry the saves", () => {
   const g = { ...base, name: "Fireball", range: 30, damage: "1d10", damageType: "fire", area: { shape: "circle" as const, ft: 20, dc: 99, save: "agility" as const, half: false },
-    statuses: { minutes: 0.1, target: status({ conditions: [{ name: "Burning", id: 4, effects: [] }] }) } };
+    statuses: { minutes: 0.1, target: status({ effects: [{ name: "Burning", id: 4, effects: [] }] }) } };
   assert.equal(actionSentence(g), "Fills a 20-foot radius up to 150 feet away. Everyone in it takes 1d10 fire damage. It also applies Burning to them. Takes 2 seconds.");
 });
 
 test("a web: an effect with its own save, no attack", () => {
   const webbed = { name: "Webbed", id: 40, rounds: 1, duration: "rounds", applySaveAttr: "might", applySaveDc: 15, applySaveOutcome: "negates",
     modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] };
-  const g = { ...base, name: "Web", range: 6, statuses: { minutes: 0.1, target: status({ conditions: [webbed] }) } };
+  const g = { ...base, name: "Web", range: 6, statuses: { minutes: 0.1, target: status({ effects: [webbed] }) } };
   assert.match(actionSentence(g), /^Applies Webbed to one creature within 30 feet unless it makes a Might save \(DC 15\)/);
   assert.doesNotMatch(actionSentence(g), /no roll/);
 });
@@ -88,6 +88,6 @@ test("a web: an effect with its own save, no attack", () => {
 test("a reaction leads with what sets it off", () => {
   const shielded = { name: "Shielded", id: 41, rounds: 1, duration: "rounds", modifiers: [
     { kind: "trigger", on: "would_hit", reach: "any", damage: "1d4", damageType: "force", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other", reaction: true }] };
-  const g = { ...base, name: "Shield", self: true, kind: "reaction" as const, seconds: 1, statuses: { minutes: 0.1, self: status({ conditions: [shielded] }) } };
+  const g = { ...base, name: "Shield", self: true, kind: "reaction" as const, seconds: 1, statuses: { minutes: 0.1, self: status({ effects: [shielded] }) } };
   assert.match(actionSentence(g), /^As a reaction, when an attack would hit you: .* \(Shielded\)\. Takes 1 second\.$/);
 });

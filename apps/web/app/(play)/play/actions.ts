@@ -559,8 +559,8 @@ async function useItemNowNow(actionId: number, targetId?: number): Promise<{ err
   const land = (who: number, list: Effect[]) => {
     for (const line of landEffects(me.level_id, who, g.name, list).lines) told.push(`${labels.get(who) ?? "they"}: ${line}`);
   };
-  land(me.token_id, g.statuses?.self?.conditions ?? []);
-  land(target, g.statuses?.target?.conditions ?? []);
+  land(me.token_id, g.statuses?.self?.effects ?? []);
+  land(target, g.statuses?.target?.effects ?? []);
   const usedUp = useUpItem(me.token_id, g.item);
   if (target !== me.token_id) reveal(me.level_id, me.token_id, `used ${g.name} on someone`); // acting on someone gives a hidden one away
   const line = `${me.name} uses ${g.name}${target !== me.token_id ? ` on ${labels.get(target)}` : ""}: ${told.join("; ") || "no effect"}${usedUp ? " (used up)" : ""}`;

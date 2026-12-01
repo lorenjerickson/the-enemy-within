@@ -102,6 +102,29 @@ export function runMigrations(): void {
   // Once (E4b, 2026-12-01): what a stored trigger or aura puts on someone, in the domain's words (effect, effectOn).
   once("modifiers give an effect, not a condition (E4b)", () => renameModifierFields({ condition: "effect", conditionOn: "effectOn" }));
 
+  // Once (E4c, 2026-12-01): the effects a hazard (or lasting area) and a status put on someone are `effects`, not
+  // `conditions`: a hazard's spec and a status as stored; in a round in progress, any list of effects so named.
+  once("hazards and statuses list effects (E4c)", () => {
+    const top = (v: unknown) => { const o = v as Record<string, unknown>; if (!o || typeof o !== "object" || Array.isArray(o) || !("conditions" in o)) return v; const { conditions, ...rest } = o; return { ...rest, effects: conditions }; };
+    const anyDepth = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(anyDepth);
+      if (!v || typeof v !== "object") return v;
+      return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => {
+        const effects = k === "conditions" && Array.isArray(x) && x.length > 0 && x.every((e) => e && typeof e === "object" && "modifiers" in e);
+        return [effects ? "effects" : k, anyDepth(x)];
+      }));
+    };
+    const COLUMNS: [string, string, (v: unknown) => unknown][] = [["hazards", "spec", top], ["token_statuses", "status", top],
+      ["encounters", "pending", anyDepth], ["encounters", "replay", anyDepth], ["encounters", "stories", anyDepth]];
+    for (const [table, column, rewrite] of COLUMNS) {
+      if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
+        const next = JSON.stringify(rewrite(JSON.parse(r.v!)));
+        if (next !== r.v) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+      }
+    }
+  });
+
   // Last, once every table exists: the built-in effects are seeded.
   settleEffects();
   trapsToHazards(); // traps become dormant hazards (backlog X): nothing to do once map_traps is empty

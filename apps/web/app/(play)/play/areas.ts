@@ -30,7 +30,7 @@ export function catchInArea(levelId: number, l: LastingArea, tokenId: number, le
   // Its checks (its damage save; or, without one, its effects' own saves) are one throw: a player's character is asked
   // for it, settled when the roll comes in (this again, with its total); the GM's creatures roll now.
   const hasSave = !!l.damage && l.dc < NO_SAVE_DC;
-  const checks: Check[] = hasSave ? [{ attr: l.save, dc: l.dc, decides: l.half ? "halves the damage" : "avoids the damage" }] : (l.conditions ?? []).flatMap(effectCheck);
+  const checks: Check[] = hasSave ? [{ attr: l.save, dc: l.dc, decides: l.half ? "halves the damage" : "avoids the damage" }] : (l.effects ?? []).flatMap(effectCheck);
   const totalOf = throwFor(levelId, tokenId, l.name, checks, { kind: "areaSave", levelId, areaId: l.id, tokenId, ...(leaving ? { leaving } : {}), ...(staying ? { staying } : {}) }, saveTotal);
   if (!totalOf) return `You ${doing[1]} ${l.name}! Roll your ${checks[0].attr} save.`;
   const exposures = l.lingers && !leaving ? getExposures(levelId) : null, extra = exposures ? exposureExtra(exposures, tokenId, harmOf(l)) : 0; // lingering: plus the build-up so far
@@ -52,7 +52,7 @@ export function catchInArea(levelId: number, l: LastingArea, tokenId: number, le
   } else if (saved) you.push("you get clear");
   // Effects hang off its damage save when it has one (they land if the damage did, no saves of their own); else each rolls its own.
   const hangs = hasSave, lands = !hangs || !saved || !!l.half;
-  if (lands) for (const found of l.conditions ?? []) {
+  if (lands) for (const found of l.effects ?? []) {
     const { c, note } = hangs ? { c: found, note: "" } : landsOn(tokenId, found, totalOf); // else the effect's own save, from the same throw
     if (!c) { gm.push(note); you.push(`you shake off ${found.name.toLowerCase()}`); continue; }
     const happened = applyConditionNow(levelId, tokenId, c, whileIn ? l.id : undefined);

@@ -49,7 +49,7 @@ export interface LastingArea {
   half: boolean;
   ends: number; // game minutes
   fires?: AreaFires[]; // when it catches someone (default: the end of each round)
-  conditions?: Effect[]; // put on whoever fails its save (as the action that left it did)
+  effects?: Effect[]; // put on whoever fails its save (as the action that left it did)
   by?: number | null; // whose it is
   damageType?: string; // fire, poison… (the GM's areas; an action's carries its look instead)
   drawn?: boolean; // drawn by the GM (Areas layer), not left by an action
@@ -74,7 +74,7 @@ export function areasOverlap(a: AreaAt, b: AreaAt): boolean {
 
 /** Fire reaches a flammable area: it burns (fire, 1d6 a round inside, lingering, no save) for 3 rounds, then it's spent. */
 export function ignite<A extends LastingArea>(l: A, now: number): A {
-  return { ...l, name: `${l.name} (burning)`, flammable: false, damage: "1d6", damageType: "fire", look: "fire", dc: NO_SAVE_DC, half: false, fires: ["inside"], lingers: true, buildUp: l.buildUp ?? 1, decay: l.decay ?? 2, conditions: [], ends: Math.round((now + BURN_MINUTES) * 1e6) / 1e6, visibility: "shown", found: undefined };
+  return { ...l, name: `${l.name} (burning)`, flammable: false, damage: "1d6", damageType: "fire", look: "fire", dc: NO_SAVE_DC, half: false, fires: ["inside"], lingers: true, buildUp: l.buildUp ?? 1, decay: l.decay ?? 2, effects: [], ends: Math.round((now + BURN_MINUTES) * 1e6) / 1e6, visibility: "shown", found: undefined };
 }
 
 /** A fire area (its damage is fire): it lights flammable ones it touches. */

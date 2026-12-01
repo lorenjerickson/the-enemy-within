@@ -37,7 +37,7 @@ test("the card and the answer lines in plain words", () => {
 });
 
 test("part 2: what it does, who sees and hears it, how long, to settings and back", () => {
-  const h = { name: "Fire wall", look: "fire" as const, damage: "2d6", damageType: "fire", save: "agility" as const, dc: 13, half: true, lingers: true, buildUp: 2, decay: 3, flammable: true, visibility: "hidden" as const, findDc: 16, sound: 9, soundHidden: true, ends: 105, conditions: [{ id: 4 } as never] };
+  const h = { name: "Fire wall", look: "fire" as const, damage: "2d6", damageType: "fire", save: "agility" as const, dc: 13, half: true, lingers: true, buildUp: 2, decay: 3, flammable: true, visibility: "hidden" as const, findDc: 16, sound: 9, soundHidden: true, ends: 105, effects: [{ id: 4 } as never] };
   const a = answersFromHazard(h, 100);
   assert.deepEqual([a.damageSave, a.saveDc, a.lasts, a.effectIds, a.look], [true, 13, 5, [4], "fire"]);
   const p = hazardPatch(a);

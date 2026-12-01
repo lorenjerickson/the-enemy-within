@@ -690,8 +690,8 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
     ...("buildUp" in p ? { buildUp: clampInt(p.buildUp, 0, 20, 1), decay: clampInt(p.decay, 1, 20, 2), flammable: p.flammable === true } : {}),
     // Each effect the hazard's own copy (backlog W): the one it had, or the catalog's now; a tuned one sent from the
     // interview keeps only what a copy may change (retune).
-    ...(Array.isArray(p.effectIds) ? { conditions: [...new Set(p.effectIds.map(Number))].flatMap((e) => {
-      const had = (h.conditions ?? []).find((c) => c.id === e), base = had ? effectOfCondition(had) : catalogCopy(e);
+    ...(Array.isArray(p.effectIds) ? { effects: [...new Set(p.effectIds.map(Number))].flatMap((e) => {
+      const had = (h.effects ?? []).find((c) => c.id === e), base = had ? effectOfCondition(had) : catalogCopy(e);
       if (!base) return [];
       const sent = (p.effectCopies as Record<string, Effect> | undefined)?.[e];
       return [withLifecycleDefaults(sent ? retune(base, sent) : base)];
