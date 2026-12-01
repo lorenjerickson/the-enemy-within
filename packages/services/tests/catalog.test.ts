@@ -1,7 +1,7 @@
-import type { RankId } from "@tew/domain";
-import { creatureKindsContract, itemsContract, professionsContract, rankGrantsContract } from "../src/contracts/catalog.ts";
+import type { CreatureKindId, ItemId, RankId } from "@tew/domain";
+import { actionsContract, creatureKindsContract, itemsContract, professionsContract, rankGrantsContract } from "../src/contracts/catalog.ts";
 import { SINGLE } from "../src/scope.ts";
-import { memoryCreatureKinds, memoryItems, memoryProfessions, memoryRankGrants } from "./memoryCatalog.ts";
+import { memoryActions, memoryCreatureKinds, memoryItems, memoryProfessions, memoryRankGrants } from "./memoryCatalog.ts";
 
 itemsContract("memory items", memoryItems, { worldId: SINGLE.worldId });
 creatureKindsContract("memory creature kinds", memoryCreatureKinds, { worldId: SINGLE.worldId });
@@ -14,3 +14,4 @@ const item = (name: string) => shared.saveItem(world, null, {
   attack: null, maxStack: null, capacity: null, slots: [], rangeFt: 5, hands: 0,
 });
 rankGrantsContract("memory rank grants", () => memoryRankGrants(shared), world, () => ({ rank: ++n as RankId, badge: item(`Badge ${n}`), notebook: item(`Notebook ${n}`) }));
+actionsContract("memory actions", memoryActions, world, () => ({ rank: ++n as RankId, item: ++n as ItemId, creatureKind: ++n as CreatureKindId }));

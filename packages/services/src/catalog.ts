@@ -1,4 +1,4 @@
-import type { CreatureKind, CreatureKindId, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
+import type { Action, ActionGrantor, ActionId, CreatureKind, CreatureKindId, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
 import type { WorldScope } from "./scope.ts";
 
 /** An item as written by the GM (the repository gives it its id). */
@@ -83,4 +83,16 @@ export interface RankGrantRepository {
   /** Adds an item to them (once). */
   grantItem(scope: WorldScope, rankId: RankId, itemId: ItemId): void;
   revokeItem(scope: WorldScope, rankId: RankId, itemId: ItemId): void;
+}
+
+/** An action as written by the GM (who grants it is given separately and never changes). */
+export type ActionFields = Omit<Action, "id" | "grantedBy">;
+
+/** Actions: each granted by exactly one rank, item or creature kind. Contract: contracts/catalog.ts. */
+export interface ActionRepository {
+  /** What this rank, item or creature kind grants, by name. */
+  actions(scope: WorldScope, grantedBy: ActionGrantor): Action[];
+  /** Adds (id null) an action granted by `grantedBy`, or replaces one (who grants it stays); returns its id. */
+  saveAction(scope: WorldScope, id: ActionId | null, grantedBy: ActionGrantor, a: ActionFields): ActionId;
+  removeAction(scope: WorldScope, id: ActionId): void;
 }

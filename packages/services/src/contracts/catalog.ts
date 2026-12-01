@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { ItemId, RankId } from "@tew/domain";
-import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
+import type { ActionGrantor, CreatureKindId, EffectId, ItemId, RankId } from "@tew/domain";
+import type { ActionFields, ActionRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
 import type { WorldScope } from "../scope.ts";
 
 /** What every ItemRepository must do. Each test writes items of its own and finds them by id. */
@@ -148,5 +148,53 @@ export function rankGrantsContract(name: string, repo: () => RankGrantRepository
     assert.deepEqual(r.startingItems(scope, rank).map((i) => i.id), [badge, notebook]);
     r.revokeItem(scope, rank, badge);
     assert.deepEqual(r.startingItems(scope, rank).map((i) => i.id), [notebook]);
+  });
+}
+
+/** One grantor of each kind that exists (actions refer to them), fresh for each test. */
+export type ActionFixtures = { rank: RankId; item: ItemId; creatureKind: CreatureKindId };
+
+/** What every ActionRepository must do. `fixtures` gives each test a rank, an item and a creature kind of its own. */
+export function actionsContract(name: string, repo: () => ActionRepository, scope: WorldScope, fixtures: () => ActionFixtures): void {
+  const bite = (more: Partial<ActionFields> = {}): ActionFields => ({
+    name: "Bite", description: "Sharp teeth.", roll: "advantage", attack: "+2", damage: "1d4", damageType: "piercing", radius: 0, split: false,
+    boosts: [{ target: "health", value: "+1", on: "self" }], rollGrants: [], durationAmount: 0, durationUnit: "", seconds: 2, rangeFt: 5,
+    areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "fortitude", saveHalf: false, areaLasts: false, areaAt: "", areaFires: "end",
+    targetWho: "enemy", targetCount: "one", targetN: 1, targets: "others", conditions: [], kind: "action", ...more,
+  });
+
+  test(`${name}: an action is saved under who grants it and read back as written, then updated (its grantor stays)`, () => {
+    const r = repo(), { creatureKind } = fixtures();
+    const by: ActionGrantor = { kind: "creatureKind", id: creatureKind };
+    const id = r.saveAction(scope, null, by, bite());
+    assert.deepEqual(r.actions(scope, by), [{ ...bite(), id, grantedBy: by }]);
+    r.saveAction(scope, id, by, bite({ name: "Gnaw", split: true, saveHalf: true, areaLasts: true, areaShape: "circle", areaFt: 10, rollGrants: [{ roll: "attack", mode: "disadvantage" }] }));
+    assert.deepEqual(r.actions(scope, by), [{ ...bite({ name: "Gnaw", split: true, saveHalf: true, areaLasts: true, areaShape: "circle", areaFt: 10, rollGrants: [{ roll: "attack", mode: "disadvantage" }] }), id, grantedBy: by }]);
+  });
+
+  test(`${name}: an action's effects keep their own copy of the effect exactly (its lifecycle and modifiers)`, () => {
+    const r = repo(), { item } = fixtures();
+    const by: ActionGrantor = { kind: "item", id: item };
+    const dazed = {
+      id: 7 as EffectId, name: "Dazed", description: "Seeing stars.", modifiers: [{ kind: "boost" as const, target: "attack" as const, value: "-2" }],
+      duration: "rounds" as const, rounds: 2, saveAttr: "fortitude" as const, saveDc: 13, applySaveAttr: "" as const, applySaveDc: 12,
+      applySaveOutcome: "negates" as const, saveWhen: "end" as const, saveAction: true, endsOnDamage: false, endsOnAttack: false,
+      endsOnTrigger: false, concentration: false, reapply: "refresh" as const, stackLimit: 0,
+    };
+    const conditions: ActionFields["conditions"] = [{ id: 7 as EffectId, on: "target", copy: dazed }, { id: 8 as EffectId, on: "self" }];
+    const id = r.saveAction(scope, null, by, bite({ name: "Bonk", conditions }));
+    assert.deepEqual(r.actions(scope, by).find((a) => a.id === id)?.conditions, conditions);
+  });
+
+  test(`${name}: each grantor sees only its own actions, by name; removing takes one away`, () => {
+    const r = repo(), { rank, item, creatureKind } = fixtures();
+    const byRank: ActionGrantor = { kind: "rank", id: rank }, byItem: ActionGrantor = { kind: "item", id: item }, byKind: ActionGrantor = { kind: "creatureKind", id: creatureKind };
+    const arrest = r.saveAction(scope, null, byRank, bite({ name: "Arrest" })), cuff = r.saveAction(scope, null, byRank, bite({ name: "Apprehend" }));
+    const swing = r.saveAction(scope, null, byItem, bite({ name: "Swing" }));
+    assert.deepEqual(r.actions(scope, byRank).map((a) => a.id), [cuff, arrest]);
+    assert.deepEqual(r.actions(scope, byItem).map((a) => a.id), [swing]);
+    assert.deepEqual(r.actions(scope, byKind), []);
+    r.removeAction(scope, cuff);
+    assert.deepEqual(r.actions(scope, byRank).map((a) => a.id), [arrest]);
   });
 }

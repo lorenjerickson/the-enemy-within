@@ -1,5 +1,5 @@
-import type { CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
-import type { CreatureKindRepository, ItemRepository, ProfessionRepository, RankGrantRepository } from "../src/catalog.ts";
+import type { Action, ActionId, CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
+import type { ActionRepository, CreatureKindRepository, ItemRepository, ProfessionRepository, RankGrantRepository } from "../src/catalog.ts";
 
 /** A catalogue in memory, for the service's tests (it keeps the contracts like any other repository). */
 export function memoryItems(): ItemRepository {
@@ -82,5 +82,21 @@ export function memoryRankGrants(items: ItemRepository): RankGrantRepository {
     startingItems: (s, rankId) => items.items(s).filter((i) => granted.has(`${rankId}:${i.id}`)),
     grantItem: (_s, rankId, itemId) => void granted.add(`${rankId}:${itemId}`),
     revokeItem: (_s, rankId, itemId) => void granted.delete(`${rankId}:${itemId}`),
+  };
+}
+
+/** Actions in memory. */
+export function memoryActions(): ActionRepository {
+  const actions = new Map<number, Action>();
+  let next = 1;
+  return {
+    actions: (_s, by) => [...actions.values()].filter((a) => a.grantedBy.kind === by.kind && a.grantedBy.id === by.id)
+      .sort((a, b) => a.name.localeCompare(b.name)).map((a) => structuredClone(a)),
+    saveAction(_s, id, by, a) {
+      const at = (id ?? next++) as ActionId;
+      actions.set(at, structuredClone({ ...a, id: at, grantedBy: actions.get(at)?.grantedBy ?? by }));
+      return at;
+    },
+    removeAction: (_s, id) => void actions.delete(id),
   };
 }

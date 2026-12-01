@@ -1,9 +1,10 @@
-import type { CreatureKind, CreatureKindId, Equipment, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
-import type { CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
+import type { Action, ActionGrantor, ActionId, CreatureKind, CreatureKindId, EffectId, Equipment, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
+import type { ActionFields, ActionRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
 import { assertSingle } from "@tew/services/scope";
+import { effectFromRow, effectToRow } from "@/lib/db/effectShape";
 import { db } from "@/lib/db/connection";
 import {
-  addRankModifier, deleteProfession, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getItem, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listItems, listNextRanks,
+  addRankModifier, deleteProfession, listActions, removeAction, saveAction, type Action as ActionRow, type ActionOwner, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getItem, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listItems, listNextRanks,
   listPreviousRanks, listProfessions, listRanks, moveRank, saveCreatureKind, saveItem, saveProfession, saveRank, unlinkRanks,
   type Creature as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow,
 } from "@/lib/db/catalog";
@@ -86,4 +87,36 @@ export const sqliteRankGrants: RankGrantRepository = {
   startingItems(scope, rankId) { assertSingle(scope); return listRankItems(rankId).map(toItem); },
   grantItem(scope, rankId, itemId) { assertSingle(scope); grantItem(rankId, itemId); },
   revokeItem(scope, rankId, itemId) { assertSingle(scope); revokeItem(rankId, itemId); },
+};
+
+/** Actions: the `actions` table; who grants one is its rank_id, item_id or creature_kind_id. */
+const ownerOf = (by: ActionGrantor): ActionOwner =>
+  by.kind === "rank" ? { rank_id: by.id } : by.kind === "item" ? { item_id: by.id } : { creature_kind_id: by.id };
+const grantorOf = (r: ActionRow): ActionGrantor =>
+  r.rank_id !== null ? { kind: "rank", id: r.rank_id as RankId } : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId } : { kind: "creatureKind", id: r.creature_kind_id as CreatureKindId };
+const toAction = (r: ActionRow): Action => ({
+  id: r.id as ActionId, grantedBy: grantorOf(r), name: r.name, description: r.description, roll: r.roll, attack: r.attack, damage: r.damage,
+  damageType: r.damage_type, radius: r.radius, split: r.split === 1, boosts: r.boosts, rollGrants: r.roll_grants, durationAmount: r.duration_amount,
+  durationUnit: r.duration_unit, seconds: r.seconds, rangeFt: r.range_ft, areaShape: r.area_shape, areaFt: r.area_ft, saveDc: r.save_dc,
+  saveAttr: r.save_attr, saveHalf: r.save_half === 1, areaLasts: r.area_lasts === 1, areaAt: r.area_at ?? "", areaFires: r.area_fires,
+  targetWho: r.target_who, targetCount: r.target_count, targetN: r.target_n, targets: r.targets,
+  conditions: r.conditions.map(({ copy, ...c }) => ({ ...c, id: c.id as EffectId, ...(copy ? { copy: effectFromRow(copy) } : {}) })), kind: r.kind ?? "action",
+});
+const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id" | "creature_kind_id"> => ({
+  name: a.name, description: a.description, roll: a.roll, attack: a.attack, damage: a.damage, damage_type: a.damageType, radius: a.radius,
+  split: a.split ? 1 : 0, boosts: a.boosts, roll_grants: a.rollGrants, duration_amount: a.durationAmount, duration_unit: a.durationUnit,
+  seconds: a.seconds, range_ft: a.rangeFt, area_shape: a.areaShape, area_ft: a.areaFt, save_dc: a.saveDc, save_attr: a.saveAttr,
+  save_half: a.saveHalf ? 1 : 0, area_lasts: a.areaLasts ? 1 : 0, area_at: a.areaAt, area_fires: a.areaFires, target_who: a.targetWho,
+  target_count: a.targetCount, target_n: a.targetN, targets: a.targets, kind: a.kind,
+  conditions: a.conditions.map(({ copy, ...c }) => ({ ...c, ...(copy ? { copy: effectToRow(copy) } : {}) })) as ActionRow["conditions"],
+});
+
+export const sqliteActions: ActionRepository = {
+  actions(scope, by) { assertSingle(scope); return listActions(ownerOf(by)).map(toAction); },
+  saveAction(scope, id, by, a) {
+    assertSingle(scope);
+    if (id !== null) { saveAction(id, ownerOf(by), actionRow(a)); return id; }
+    return db.transaction(() => { saveAction(null, ownerOf(by), actionRow(a)); return lastId() as ActionId; })();
+  },
+  removeAction(scope, id) { assertSingle(scope); removeAction(id); },
 };
