@@ -1,5 +1,5 @@
 import type { Duration, Lifecycle, Modifier } from "@tew/engine/effects";
-import { CONDITION_SENTENCE, MADE_EFFECT, compile, compileLifecycle, readRule } from "@/lib/effectGrammar";
+import { LIFECYCLE_SENTENCE, MADE_EFFECT, compile, compileLifecycle, readRule, type MadeEffect } from "@/lib/effectGrammar";
 
 /**
  * Catalog effects added once at start-up (`seedCatalogEffects` in lib/db.ts), written as the effect builder's
@@ -30,21 +30,19 @@ export const SEEDED_EFFECTS: { name: string; description: string; rules: string[
   { name: "Lacerated", description: "Scalpel, Sever, Slash.", rules: ["At the end of each round, you take 1 slashing damage"], lasts: ["It lasts 5 rounds", "You can end it with a DC 10 Fortitude save at the end of each round or by using your action", "If it's applied again, another copy runs alongside up to 3 copies"] },
 ];
 
-export type SeedMade = { name: string; effect: Modifier[]; rounds: number; reapply: "stack"; stack_limit: number };
-
 /**
  * A seeded effect's modifiers and lifecycle. `effectId` finds a catalog effect by name (-1: none); `make` adds an
  * effect a shortcut sentence makes ("your damage increases by 1 for 3 rounds") and returns its id. Throws on a
  * sentence that doesn't read or compile, or names an effect that isn't there.
  */
-export function compileSeed(e: (typeof SEEDED_EFFECTS)[number], effectId: (name: string) => number, make: (m: SeedMade) => number): { modifiers: Modifier[]; lifecycle: Required<Lifecycle> & { duration: Duration } } {
+export function compileSeed(e: (typeof SEEDED_EFFECTS)[number], effectId: (name: string) => number, make: (m: MadeEffect) => number): { modifiers: Modifier[]; lifecycle: Required<Lifecycle> & { duration: Duration } } {
   const names = [...e.rules.join(" ").matchAll(/the (\w+) effect/g)].map((m) => m[1]);
   const modifiers = e.rules.flatMap((text) => {
     const r = readRule(text, names);
     if (!r.complete) throw new Error(`${e.name}: "${text}" doesn't read (${r.error ?? "unfinished"})`);
     const out = compile(r.filled, effectId);
     if (!out.modifiers.length) throw new Error(`${e.name}: "${text}" can't be saved: ${out.notes.join("; ")}`);
-    const madeId = out.creates ? make(out.creates as SeedMade) : 0;
+    const madeId = out.creates ? make(out.creates) : 0;
     return out.modifiers.map((m) => {
       if ("effect" in m && m.effect === MADE_EFFECT) return { ...m, effect: madeId };
       if ("effect" in m && m.effect === -1) throw new Error(`${e.name}: "${text}" names an effect that isn't in the catalog`);
@@ -52,7 +50,7 @@ export function compileSeed(e: (typeof SEEDED_EFFECTS)[number], effectId: (name:
     });
   });
   const { lifecycle, problem } = compileLifecycle(e.lasts.map((text) => {
-    const r = readRule(text, [], CONDITION_SENTENCE);
+    const r = readRule(text, [], LIFECYCLE_SENTENCE);
     if (!r.complete) throw new Error(`${e.name}: "${text}" doesn't read (${r.error ?? "unfinished"})`);
     return r.filled;
   }));

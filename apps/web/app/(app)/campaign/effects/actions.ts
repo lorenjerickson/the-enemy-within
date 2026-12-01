@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { getEffectDef, listEffectDefs, removeEffectDef, saveEffectDef } from "@/lib/db/effects";
 import type { Modifier } from "@tew/engine/effects";
-import { CONDITION_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, type Filled } from "@/lib/effectGrammar";
+import { LIFECYCLE_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, type Filled } from "@/lib/effectGrammar";
 
 const readJson = (text: string, what: string): Filled[] => {
   let v: unknown;
@@ -34,8 +34,8 @@ export async function submitEffect(id: number | null, formData: FormData) {
       // A shortcut ("your defense increases by 1 for 3 rounds") makes its stacking effect (or reuses one of that name).
       if (out.creates) {
         const made = out.creates;
-        const madeId = effects.find((e) => e.name === made.name)?.id ?? saveEffectDef(null, { name: made.name, description: "Made by an effect's rule.", modifiers: made.effect, rounds: made.rounds, reapply: made.reapply, stackLimit: made.stack_limit });
-        out.modifiers = out.modifiers.map((m) => ("effect" in m && m.effect === MADE_EFFECT ? { ...m, condition: madeId } : m));
+        const madeId = effects.find((e) => e.name === made.name)?.id ?? saveEffectDef(null, { name: made.name, description: "Made by an effect's rule.", modifiers: made.modifiers, rounds: made.rounds, reapply: made.reapply, stackLimit: made.stack_limit });
+        out.modifiers = out.modifiers.map((m) => ("effect" in m && m.effect === MADE_EFFECT ? { ...m, effect: madeId } : m));
       }
       if (out.modifiers.some((m) => "effect" in m && m.effect === -1)) throw new Error(`Rule ${i + 1}: that effect isn't in the catalog`);
       return out.modifiers;
@@ -43,7 +43,7 @@ export async function submitEffect(id: number | null, formData: FormData) {
   }
   // How long it lasts: its lifecycle sentences, each checked, then put together (once each).
   const life = readJson(text("lifecycle"), "lifecycle");
-  life.forEach((r, i) => { const p = checkRule(r, CONDITION_SENTENCE); if (p) throw new Error(`"How long it lasts" sentence ${i + 1} isn't finished: ${p}`); });
+  life.forEach((r, i) => { const p = checkRule(r, LIFECYCLE_SENTENCE); if (p) throw new Error(`"How long it lasts" sentence ${i + 1} isn't finished: ${p}`); });
   const { lifecycle, problem } = compileLifecycle(life);
   if (!lifecycle) throw new Error(problem);
   const saved = saveEffectDef(id, { name: text("name"), description: text("description"), modifiers, ...lifecycle });

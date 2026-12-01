@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CONDITION_SENTENCE, EFFECT_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, effectSentences, effectText, idsUnder, lifecycleSentences, readRule, render, sentencesOf,
+  LIFECYCLE_SENTENCE, EFFECT_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, effectSentences, effectText, idsUnder, lifecycleSentences, readRule, render, sentencesOf,
 } from "@/lib/effectGrammar";
 import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
 import type { Modifier, Trigger } from "@tew/engine/effects";
@@ -172,7 +172,7 @@ test("'when you take damage, your defense increases' makes a stacking condition 
   assert.equal((c.modifiers[0] as Trigger).effect, MADE_EFFECT);
   assert.equal(c.creates?.rounds, 3);
   assert.equal(c.creates?.reapply, "stack");
-  assert.deepEqual(c.creates?.effect, [{ kind: "boost", target: "defense", value: "+1" }]);
+  assert.deepEqual(c.creates?.modifiers, [{ kind: "boost", target: "defense", value: "+1" }]);
 });
 
 test("idsUnder lists every blank under a choice (cleared when it changes)", () => {
@@ -185,10 +185,10 @@ test("idsUnder lists every blank under a choice (cleared when it changes)", () =
 test("lifecycles: sentences and back", () => {
   const lc = { duration: "rounds" as const, rounds: 6, saveAttr: "fortitude" as const, saveDc: 13, saveWhen: "start" as const, saveAction: true, applySaveAttr: "wisdom" as const, applySaveDc: 14, applySaveOutcome: "halves" as const, endsOnDamage: true, endsOnAttack: false, endsOnTrigger: false, concentration: true, reapply: "stack" as const, stackLimit: 3 };
   const sentences = lifecycleSentences(lc);
-  const texts = sentences.map((f) => render(f, CONDITION_SENTENCE));
+  const texts = sentences.map((f) => render(f, LIFECYCLE_SENTENCE));
   assert.ok(texts.includes("It lasts 6 rounds."));
   const reread = texts.map((t) => {
-    const r = readRule(t, names, CONDITION_SENTENCE);
+    const r = readRule(t, names, LIFECYCLE_SENTENCE);
     assert.ok(r.complete, `"${t}": ${r.error}`);
     return r.filled;
   });
@@ -199,8 +199,8 @@ test("lifecycles: rounds said once, other rules at most once", () => {
   assert.match(compileLifecycle([]).problem!, /how long it lasts/);
   assert.match(compileLifecycle([{ rule: "lasts", for: "rounds", rounds: 1 }, { rule: "lasts", for: "rounds", rounds: 2 }]).problem!, /once, not 2 times/);
   assert.match(compileLifecycle([{ rule: "lasts", for: "rounds", rounds: 1 }, { rule: "again", again: "ignore" }, { rule: "again", again: "stack" }]).problem!, /said twice/);
-  assert.equal(render({ rule: "lasts", for: "rounds", rounds: 1 }, CONDITION_SENTENCE), "It lasts 1 round.");
-  const one = readRule("It lasts 1 round.", [], CONDITION_SENTENCE);
+  assert.equal(render({ rule: "lasts", for: "rounds", rounds: 1 }, LIFECYCLE_SENTENCE), "It lasts 1 round.");
+  const one = readRule("It lasts 1 round.", [], LIFECYCLE_SENTENCE);
   assert.ok(one.complete, "singular reads too");
 });
 
@@ -212,13 +212,13 @@ test("sentencesOf gives one sentence per rule (or group)", () => {
 test("lifecycles: while equipped and always read, render and compile", () => {
   for (const duration of ["equipped", "always"] as const) {
     const [lasts] = lifecycleSentences({ duration });
-    const text = render(lasts, CONDITION_SENTENCE);
+    const text = render(lasts, LIFECYCLE_SENTENCE);
     assert.equal(text, duration === "equipped" ? "It lasts while equipped." : "It lasts always.");
-    const r = readRule(text, [], CONDITION_SENTENCE);
+    const r = readRule(text, [], LIFECYCLE_SENTENCE);
     assert.ok(r.complete, r.error);
     assert.equal(compileLifecycle([r.filled]).lifecycle?.duration, duration);
   }
-  assert.equal(compileLifecycle([readRule("It lasts 3 rounds.", [], CONDITION_SENTENCE).filled]).lifecycle?.duration, "rounds");
+  assert.equal(compileLifecycle([readRule("It lasts 3 rounds.", [], LIFECYCLE_SENTENCE).filled]).lifecycle?.duration, "rounds");
 });
 
 test("rules name other effects: 'it gains the Burning effect'", () => {
