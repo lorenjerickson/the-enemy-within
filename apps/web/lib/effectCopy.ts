@@ -17,7 +17,7 @@ type Tuned = Pick<Effect, "name" | "modifiers"> & Partial<Pick<Effect, "rounds" 
 /** The magnitude fields of a rule, by kind (dice / amounts / how much; never what kind, which target, or damage types). */
 const FIELDS: Partial<Record<Modifier["kind"], [string, Tunable["kind"], string, number?, number?][]>> = {
   boost: [["value", "dice", "by how much"]],
-  periodic: [["value", "dice", "each round"], ["save_dc", "number", "its save DC", 1, 40]],
+  periodic: [["value", "dice", "each round"], ["saveDc", "number", "its save DC", 1, 40]],
   instant: [["value", "dice", "as it lands"]],
   extra: [["value", "dice", "extra dice"]],
   speed: [["factor", "number", "speed multiplied by", 0, 10]],
@@ -29,7 +29,7 @@ const FIELDS: Partial<Record<Modifier["kind"], [string, Tunable["kind"], string,
   sense: [["range", "number", "range (ft)", 0, 1000]],
   cap: [["value", "number", "at most", -100, 1000]],
   aura: [["radius", "number", "radius (ft)", 0, 300]],
-  trigger: [["damage", "dice", "damage"], ["save_dc", "number", "its save DC", 1, 40]],
+  trigger: [["damage", "dice", "damage"], ["saveDc", "number", "its save DC", 1, 40]],
 };
 
 /** What this effect's copy may change, each labelled with the rule it sits in. */
@@ -42,7 +42,7 @@ export function tunablesOf(e: Tuned): Tunable[] {
     const said = effectSentences([m])[0] ?? m.kind;
     for (const [field, kind, what, min, max] of FIELDS[m.kind] ?? []) {
       const v = (m as Record<string, unknown>)[field];
-      if (v === undefined || v === "" || (field === "save_dc" && !(m as { save_attr?: string }).save_attr)) continue; // no save there: no DC to tune
+      if (v === undefined || v === "" || (field === "saveDc" && !(m as { saveAttr?: string }).saveAttr)) continue; // no save there: no DC to tune
       out.push({ path: `modifiers.${i}.${field}`, label: `${said.replace(/\.$/, "")} (${what})`, kind, value: v as string | number, min, max });
     }
   });

@@ -496,12 +496,12 @@ export function resolveMovement(
         const other = whom; // the creature taking the damage
         let n = roll();
         let saved = "";
-        if (m.save_attr) {
-          const total = saveAgainst(other, m.save_attr, m.save_dc, key, t.name, sec), pct = savePct(m);
-          if (total >= m.save_dc) {
+        if (m.saveAttr) {
+          const total = saveAgainst(other, m.saveAttr, m.saveDc, key, t.name, sec), pct = savePct(m);
+          if (total >= m.saveDc) {
             n = Math.floor((n * pct) / 100);
-            saved = ` (${m.save_attr} ${total} vs DC ${m.save_dc}: ${pct === 50 ? "halved" : pct === 0 ? "none" : `${pct}%`})`;
-          } else saved = ` (${m.save_attr} ${total} vs DC ${m.save_dc})`;
+            saved = ` (${m.saveAttr} ${total} vs DC ${m.saveDc}: ${pct === 50 ? "halved" : pct === 0 ? "none" : `${pct}%`})`;
+          } else saved = ` (${m.saveAttr} ${total} vs DC ${m.saveDc})`;
         }
         const tk = takenBy(other, n, m.damage_type || undefined), before = hp.get(other)!, after = Math.max(0, before - tk.n);
         hp.set(other, after);
@@ -1539,10 +1539,10 @@ export function tickAfflictions(
         } else if (n > 0) {
           // A save against it (end of round: a player rolls their own in a round), leaving its share of the damage.
           let rolled = n, saved = "";
-          if (m.save_attr && !down.has(id)) {
-            const dc = m.save_dc ?? 12, s = damageRoll ? damageRoll(id, m.save_attr, dc, c.name, sec) : f?.save ? f.save(m.save_attr) : { total: -99, text: "" }, pct = savePct(m);
-            if (s.total >= dc) { rolled = Math.floor((n * pct) / 100); saved = ` (${m.save_attr} ${s.total} vs DC ${dc}: ${pct === 50 ? "halved" : pct === 0 ? "none" : `${pct}%`})`; }
-            else saved = ` (${m.save_attr} ${s.total} vs DC ${dc})`;
+          if (m.saveAttr && !down.has(id)) {
+            const dc = m.saveDc ?? 12, s = damageRoll ? damageRoll(id, m.saveAttr, dc, c.name, sec) : f?.save ? f.save(m.saveAttr) : { total: -99, text: "" }, pct = savePct(m);
+            if (s.total >= dc) { rolled = Math.floor((n * pct) / 100); saved = ` (${m.saveAttr} ${s.total} vs DC ${dc}: ${pct === 50 ? "halved" : pct === 0 ? "none" : `${pct}%`})`; }
+            else saved = ` (${m.saveAttr} ${s.total} vs DC ${dc})`;
           }
           const r = m.damage_type ? combineResist(f?.resist?.[m.damage_type]) : null, took = afterResist(rolled, r);
           const after = Math.max(0, before - took);

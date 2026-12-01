@@ -79,8 +79,8 @@ export type Checks = [
   // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `effects` where the app still says `conditions` (D5b).
   Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts", "granted_by" | "effects", ActionOwnerColumn | "conditions">>,
   // Effects. Modifiers member by member (the app's `given`, the effect filled in when read, isn't the domain's).
-  // Since E2a their trigger fields are the domain's (conditionOn, saveHalves, damageTo, amountMod, savePct).
-  Expect<SameByKind<DeepKeeping<D.Modifier, "conditionOn" | "saveHalves" | "damageTo" | "amountMod" | "savePct">, DistOmit<Modifier, "given">>>,
+  // Fields the app already says the domain's way: trigger fields (E2a), modifiers' own saves (E2b).
+  Expect<SameByKind<DeepKeeping<D.Modifier, "conditionOn" | "saveHalves" | "damageTo" | "amountMod" | "savePct" | "saveAttr" | "saveDc">, DistOmit<Modifier, "given">>>,
   // The lifecycle is the domain's (since E1); field by field, since the app's Lifecycle leaves defaulted fields optional.
   Expect<Same<Partial<Unbrand<D.Lifecycle>>, Partial<Lifecycle>>>,
   Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers">>, Partial<Omit<Effect, "modifiers">>>>,

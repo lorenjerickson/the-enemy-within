@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { act, attack, condition, fighter, gear, move, mover, resolve } from "./harness";
 import type { Trigger } from "@/lib/conditions";
 
-const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", save_attr: "", save_dc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
+const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
 
 test("Dodge declared first: attacks against them have disadvantage", () => {
   const attacker = fighter();
@@ -58,7 +58,7 @@ test("'when hit' triggers hurt the attacker; melee-only ones ignore ranged hits"
 });
 
 test("a trigger's damage allows a save for half", () => {
-  const shock = fighter({ hp: 30 }, { triggers: [{ mod: trig({ on: "hit", damage: "8", save_attr: "agility", save_dc: 12 }), name: "Shock" }] });
+  const shock = fighter({ hp: 30 }, { triggers: [{ mod: trig({ on: "hit", damage: "8", saveAttr: "agility", saveDc: 12 }), name: "Shock" }] });
   const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter({ save: 14 }), 2: shock });
   assert.equal(r.hp.get(1), 16);
   assert.match(r.text, /halved/);

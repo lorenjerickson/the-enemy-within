@@ -12,14 +12,14 @@ const nameOf = (id: number) => CONDITIONS[id] ?? `#${id}`;
 const idOf = (name: string) => Number(Object.entries(CONDITIONS).find(([, n]) => n === name)?.[0] ?? -1);
 const names = Object.values(CONDITIONS);
 
-const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", save_attr: "", save_dc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
+const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damage_type: "", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", ...t });
 
 /** Modifiers the effect form and builder can make, one of each shape. */
 const SAMPLES: Modifier[] = [
   { kind: "periodic", value: "1d2", heal: false, damage_type: "poison" },
   { kind: "periodic", value: "1d4", heal: true, damage_type: "" },
-  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 13, savePct: 50 },
-  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", save_attr: "agility", save_dc: 13, savePct: 25 },
+  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", saveAttr: "agility", saveDc: 13, savePct: 50 },
+  { kind: "periodic", value: "2d6", heal: false, damage_type: "acid", saveAttr: "agility", saveDc: 13, savePct: 25 },
   { kind: "instant", value: "1d10", heal: true, damage_type: "" },
   { kind: "instant", value: "2d6", heal: false, damage_type: "fire" },
   { kind: "temphp", value: "1d4+4" },
@@ -69,7 +69,7 @@ const SAMPLES: Modifier[] = [
   trig({ on: "hitting", condition: 5, conditionOn: "other" }),
   trig({ on: "start", damage: "1d4", damage_type: "fire" }),
   trig({ on: "moves", damage: "2d8", damage_type: "thunder" }),
-  trig({ on: "hit", damage: "2d6", damage_type: "lightning", save_attr: "agility", save_dc: 14 }),
+  trig({ on: "hit", damage: "2d6", damage_type: "lightning", saveAttr: "agility", saveDc: 14 }),
   trig({ on: "attacked", condition: 7, conditionOn: "other", reaction: true }),
   trig({ on: "would_hit", condition: 6, conditionOn: "self", reaction: true }),
   trig({ on: "would_hit", reroll: true, reaction: true }),

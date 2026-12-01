@@ -180,7 +180,7 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
   const amount = String(f.dice ?? f.amount);
   const cond = f.condition !== undefined ? conditionId(String(f.condition)) : 0;
   const trigger = (on: "hit" | "hitting" | "start" | "moves" | "damaged" | "attacked" | "would_hit", extra: Partial<Extract<Modifier, { kind: "trigger" }>> = {}): Modifier => ({
-    kind: "trigger", on, reach: f.reach === "melee" ? "melee" : "any", damage: "", damage_type: "", save_attr: save ? (f.save_attr as Attribute) : "", save_dc: save ? Number(f.save_dc) : 12, saveHalves: half, ...pct, condition: 0, conditionOn: "other", ...(f.reaction !== undefined ? { reaction: true } : {}), ...extra,
+    kind: "trigger", on, reach: f.reach === "melee" ? "melee" : "any", damage: "", damage_type: "", saveAttr: save ? (f.save_attr as Attribute) : "", saveDc: save ? Number(f.save_dc) : 12, saveHalves: half, ...pct, condition: 0, conditionOn: "other", ...(f.reaction !== undefined ? { reaction: true } : {}), ...extra,
   });
   /** An amount as a trigger has it: dice (or a number), or an attribute's modifier (yours, or the other creature's). */
   const amountOf = (): Partial<Extract<Modifier, { kind: "trigger" }>> => {
@@ -251,7 +251,7 @@ export function compile(rule: Filled, conditionId: (name: string) => number = ()
       return triggerOutcome("start");
     case "end":
       if (f.outcome === "your_health") return one({ kind: "periodic", value: amount, heal: true, damage_type: "" });
-      return one({ kind: "periodic", value: amount, heal: false, damage_type: f.type as never, ...(save ? { save_attr: f.save_attr as Attribute, save_dc: Number(f.save_dc), savePct: f.save_for === "pct" ? Number(f.save_pct) : half ? 50 : 0 } : {}) });
+      return one({ kind: "periodic", value: amount, heal: false, damage_type: f.type as never, ...(save ? { saveAttr: f.save_attr as Attribute, saveDc: Number(f.save_dc), savePct: f.save_for === "pct" ? Number(f.save_pct) : half ? 50 : 0 } : {}) });
     case "hitting":
       if (f.outcome === "add" && !save && f.reach !== "melee") return one({ kind: "extra", value: amount, damage_type: f.type as never, when: "dealing" });
       if (f.outcome === "add") return one(trigger("hitting", { damage: amount, damage_type: f.type as never })); // with a save, or melee only: a trigger
@@ -341,9 +341,9 @@ export function sentencesOf(modifiers: Modifier[], conditionName: (id: number) =
 }
 
 /** A save's blanks from a modifier's save ("save for half", "none", or "25 percent"). */
-function saveFilled(m: { save_attr?: string; save_dc?: number; savePct?: number; saveHalves?: boolean }): Filled {
+function saveFilled(m: { saveAttr?: string; saveDc?: number; savePct?: number; saveHalves?: boolean }): Filled {
   const pct = m.savePct ?? (m.saveHalves === false ? 0 : 50);
-  return { save: 1, save_dc: m.save_dc ?? 12, save_attr: m.save_attr!, ...(pct === 50 ? { save_for: "half" } : pct === 0 ? { save_for: "none" } : { save_for: "pct", save_pct: pct }) };
+  return { save: 1, save_dc: m.saveDc ?? 12, save_attr: m.saveAttr!, ...(pct === 50 ? { save_for: "half" } : pct === 0 ? { save_for: "none" } : { save_for: "pct", save_pct: pct }) };
 }
 
 /** A speed change's unit, said (ft per round when unsaid); nothing for anything else. */
@@ -360,7 +360,7 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
     case "roll":
       return m.roll === "attacked" ? [{ when: "attacked", keep: m.mode }] : [{ when: "roll", roll: m.roll, sign: "twice", keep: m.mode }];
     case "periodic":
-      return [m.heal ? { when: "end", outcome: "your_health", amount: m.value } : { when: "end", outcome: "you_take", dice: m.value, type: m.damage_type || "untyped", ...(m.save_attr ? saveFilled(m) : {}) }];
+      return [m.heal ? { when: "end", outcome: "your_health", amount: m.value } : { when: "end", outcome: "you_take", dice: m.value, type: m.damage_type || "untyped", ...(m.saveAttr ? saveFilled(m) : {}) }];
     case "instant":
       return [m.heal ? { when: "applied", outcome: "your_health", amount: m.value } : { when: "applied", outcome: "you_take", dice: m.value, type: m.damage_type || "untyped" }];
     case "resist":
@@ -391,8 +391,8 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
       const g = m.given, b = g?.effects.length === 1 && g.effects[0].modifiers.length === 1 ? g.effects[0].modifiers[0] : undefined;
       if (m.on === "damaged" && m.conditionOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
         return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
-      if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damage_type || "untyped", ...(m.save_attr && m.on === "hitting" ? saveFilled(m) : {}) }];
-      const save: Filled = m.save_attr ? saveFilled(m) : {};
+      if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damage_type || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];
+      const save: Filled = m.saveAttr ? saveFilled(m) : {};
       const reach: Filled = !own && m.reach === "melee" ? { with: 1, reach: "melee" } : {};
       const out: Filled[] = [];
       if (m.damage || m.amountMod) out.push({ when, ...reach, ...from, outcome: m.on === "hitting" ? "add" : m.on === "hit" || m.on === "attacked" ? "it_takes" : "you_take", dice: amount, type: m.damage_type || "untyped", ...save });

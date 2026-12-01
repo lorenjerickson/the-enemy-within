@@ -22,6 +22,9 @@ let ran = false;
 export function runMigrations(): void {
   if (ran) return;
   ran = true;
+  // Once (E2b, 2026-12-01): stored modifiers' own saves (periodic and trigger) in the domain's words.
+  once("modifier saves in the domain's words (E2b)", () => renameModifierFields({ save_attr: "saveAttr", save_dc: "saveDc" }));
+
   // Once (E2a, 2026-12-01): stored modifiers' trigger fields in the domain's words: the effects table's own modifiers,
   // and every `modifiers` list inside stored JSON (effect copies, hazards, effects on tokens, encounters), at any depth.
   once("modifier trigger fields in the domain's words (E2a)", () => renameModifierFields({

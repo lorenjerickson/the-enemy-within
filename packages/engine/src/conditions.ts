@@ -24,7 +24,7 @@ export type RollTweak = { kind: "reroll"; roll: RollKind; at: number } | { kind:
 export type Modifier =
   | { kind: "boost"; target: ModifierTarget; value: string; unit?: string } // add a number or dice (+2, -1d4); unit: a speed change's (unsaid: ft per round)
   | { kind: "roll"; roll: RollKind; mode: "advantage" | "disadvantage" }
-  | { kind: "periodic"; value: string; heal: boolean; damage_type: DamageType | ""; save_attr?: Attribute | ""; save_dc?: number; savePct?: number } // at the end of each round (a save leaves savePct % of the damage)
+  | { kind: "periodic"; value: string; heal: boolean; damage_type: DamageType | ""; saveAttr?: Attribute | ""; saveDc?: number; savePct?: number } // at the end of each round (a save leaves savePct % of the damage)
   | { kind: "instant"; value: string; heal: boolean; damage_type: DamageType | "" } // once, as the condition lands (a healing draught)
   | { kind: "resist"; damage_type: DamageType; level: Resist } // how they take a kind of damage
   | { kind: "extra"; value: string; damage_type: DamageType | ""; when: "dealing" | "taking" } // extra dice on a hit: on their hits, or on hits against them (by whoever put it on them)
@@ -54,8 +54,8 @@ export type Trigger = {
   reach: "melee" | "any";
   damage: string; // dice to the other creature ('' = none)
   damage_type: DamageType | "";
-  save_attr: Attribute | ""; // the other creature's save against the damage
-  save_dc: number;
+  saveAttr: Attribute | ""; // the other creature's save against the damage
+  saveDc: number;
   saveHalves: boolean; // a save halves it (else negates it)
   condition: number; // a catalog condition put on someone (0 = none)
   conditionOn: "other" | "self";
@@ -248,7 +248,7 @@ export function rollChanges(c: Condition | Pick<Condition, "effects">): { boosts
 
 /** "1d2 poison damage a round", "disadvantage on their attack rolls", "+2 defense". */
 export function describeModifier(m: Modifier): string {
-  if (m.kind === "periodic") return m.heal ? `heals ${m.value} a round` : `${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage a round${m.save_attr ? ` (${m.save_attr} DC ${m.save_dc ?? 12}: ${savePct(m)}% on a save)` : ""}`;
+  if (m.kind === "periodic") return m.heal ? `heals ${m.value} a round` : `${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage a round${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc ?? 12}: ${savePct(m)}% on a save)` : ""}`;
   if (m.kind === "instant") return m.heal ? `heals ${m.value}` : `${m.value}${m.damage_type ? ` ${m.damage_type}` : ""} damage at once`;
   if (m.kind === "roll") return `${m.mode} on ${rollKindLabel(m.roll).toLowerCase()}`;
   if (m.kind === "forbid") return `can't ${m.what === "actions" ? "take actions" : m.what === "bonus" ? "take bonus actions" : m.what === "reactions" ? "react" : m.what === "movement" ? "move" : "attack whoever caused it"}`;
@@ -264,7 +264,7 @@ export function describeModifier(m: Modifier): string {
   if (m.kind === "trigger") {
     const other = m.damageTo === "self" ? "them" : m.on === "hit" || m.on === "attacked" || m.on === "would_hit" ? "the attacker" : m.on === "hitting" ? "whoever they hit" : m.on === "damaged" ? "whoever hurt them" : "them";
     const what = [
-      (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damage_type ? ` ${m.damage_type}` : ""} damage`} to ${other}${m.save_attr ? ` (${m.save_attr} DC ${m.save_dc}: ${savePct(m)}% on a save)` : ""}`,
+      (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damage_type ? ` ${m.damage_type}` : ""} damage`} to ${other}${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc}: ${savePct(m)}% on a save)` : ""}`,
       m.condition && `${m.given?.name ?? "a condition"} on ${m.conditionOn === "self" ? "themselves" : other}`,
       m.reroll && "the attacker rerolls and uses the lower result",
     ].filter(Boolean).join(" and ");

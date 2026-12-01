@@ -87,7 +87,7 @@ test("a web: an effect with its own save, no attack", () => {
 
 test("a reaction leads with what sets it off", () => {
   const shielded = { name: "Shielded", id: 41, rounds: 1, duration: "rounds", effects: [{ id: 41, name: "Shielded", description: "", modifiers: [
-    { kind: "trigger", on: "would_hit", reach: "any", damage: "1d4", damage_type: "force", save_attr: "", save_dc: 12, saveHalves: true, condition: 0, conditionOn: "other", reaction: true }] }] };
+    { kind: "trigger", on: "would_hit", reach: "any", damage: "1d4", damage_type: "force", saveAttr: "", saveDc: 12, saveHalves: true, condition: 0, conditionOn: "other", reaction: true }] }] };
   const g = { ...base, name: "Shield", self: true, kind: "reaction" as const, seconds: 1, statuses: { minutes: 0.1, self: status({ conditions: [shielded] }) } };
   assert.match(actionSentence(g), /^As a reaction, when an attack would hit you: .* \(Shielded\)\. Takes 1 second\.$/);
 });
