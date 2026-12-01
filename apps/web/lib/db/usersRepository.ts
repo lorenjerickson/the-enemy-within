@@ -1,34 +1,31 @@
 import crypto from "node:crypto";
-import type { Role, User, UserId } from "@tew/domain";
+import { Role, type User, type UserId } from "@tew/domain";
 import type { UserRepository } from "@tew/services/users";
 import { db } from "@/lib/db/connection";
-import { hashPassword, verifyPassword, USER_COLUMNS } from "@/lib/db/users";
+import { hashPassword, verifyPassword } from "@/lib/db/users";
 
-/**
- * Users in SQLite. Today's `role` column holds one of two sets of roles: "gm" is the admin GM (["admin", "gm"]),
- * "player" a player (["player"]); other sets (a second GM, a GM who plays) wait for the roles table (Phase 5b).
- */
-type Row = { id: number; name: string; username: string; contact: string | null; role: string; must_change_password: number };
+/** Users in SQLite: the users table, their roles (user_roles) and their logins. */
+const USER_COLUMNS = "id, name, username, contact, must_change_password";
+type Row = { id: number; name: string; username: string; contact: string | null; must_change_password: number };
 
-const roles = (role: string): Role[] => (role === "gm" ? ["admin", "gm"] : ["player"]);
+const rolesOf = (id: number): Role[] =>
+  db.prepare<[number], { role: string }>("SELECT role FROM user_roles WHERE user_id = ? ORDER BY rowid").all(id).map((r) => Role.parse(r.role));
 const toUser = (r: Row): User => ({
-  id: r.id as UserId, name: r.name, username: r.username, contact: r.contact, roles: roles(r.role), mustChangePassword: r.must_change_password === 1,
+  id: r.id as UserId, name: r.name, username: r.username, contact: r.contact, roles: rolesOf(r.id), mustChangePassword: r.must_change_password === 1,
 });
-function column(rs: Role[]): "gm" | "player" {
-  const set = [...rs].sort().join(",");
-  if (set === "admin,gm") return "gm";
-  if (set === "player") return "player";
-  throw new Error(`Roles ${JSON.stringify(rs)} can't be stored until the roles table (Phase 5b)`);
-}
 const byId = (id: number) => db.prepare<[number], Row>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).get(id);
+const isAdmin = (id: number) => !!db.prepare<[number], { n: number }>("SELECT 1 AS n FROM user_roles WHERE user_id = ? AND role = 'admin'").get(id);
 
 export const sqliteUsers: UserRepository = {
   create(u, password) {
-    const role = column(u.roles);
-    const id = Number(db.prepare<[string, string, string | null, string, string, number]>(
-      "INSERT INTO users (name, username, contact, password_hash, role, must_change_password) VALUES (?, ?, ?, ?, ?, ?)"
-    ).run(u.name, u.username, u.contact, hashPassword(password), role, role === "gm" ? 0 : 1).lastInsertRowid);
-    return toUser(byId(id)!);
+    return db.transaction(() => {
+      const id = Number(db.prepare<[string, string, string | null, string, number]>(
+        "INSERT INTO users (name, username, contact, password_hash, must_change_password) VALUES (?, ?, ?, ?, ?)"
+      ).run(u.name, u.username, u.contact, hashPassword(password), u.roles.includes("gm") ? 0 : 1).lastInsertRowid);
+      const grant = db.prepare<[number, string]>("INSERT OR IGNORE INTO user_roles (user_id, role) VALUES (?, ?)");
+      for (const role of u.roles) grant.run(id, role);
+      return toUser(byId(id)!);
+    })();
   },
   byCredentials(username, password) {
     const row = db.prepare<[string], Row & { password_hash: string }>(`SELECT ${USER_COLUMNS}, password_hash FROM users WHERE username = ?`).get(username);
@@ -37,18 +34,23 @@ export const sqliteUsers: UserRepository = {
   setPassword(id, password) {
     db.prepare<[string, number]>("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?").run(hashPassword(password), id);
   },
-  admin() { const r = db.prepare<[], Row>(`SELECT ${USER_COLUMNS} FROM users WHERE role = 'gm' ORDER BY id`).get(); return r && toUser(r); },
+  admin() {
+    const r = db.prepare<[], Row>(`SELECT ${USER_COLUMNS} FROM users WHERE id IN (SELECT user_id FROM user_roles WHERE role = 'admin') ORDER BY id`).get();
+    return r && toUser(r);
+  },
   user(id) { const r = byId(id); return r && toUser(r); },
   users: () => db.prepare<[], Row>(`SELECT ${USER_COLUMNS} FROM users ORDER BY name`).all().map(toUser),
   updateUser(id, { name, contact }) {
-    db.prepare<[string, string, string, number]>("UPDATE users SET name = ?, username = ?, contact = ? WHERE id = ? AND role <> 'gm'").run(name, name, contact, id);
+    if (isAdmin(id)) return;
+    db.prepare<[string, string, string, number]>("UPDATE users SET name = ?, username = ?, contact = ? WHERE id = ?").run(name, name, contact, id);
   },
   deleteUser(id) {
     db.transaction(() => {
-      if (!db.prepare<[number], { id: number }>("SELECT id FROM users WHERE id = ? AND role <> 'gm'").get(id)) return;
+      if (!byId(id) || isAdmin(id)) return;
       db.prepare<[number]>("DELETE FROM logins WHERE user_id = ?").run(id);
       db.prepare<[number]>("DELETE FROM session_presence WHERE user_id = ?").run(id);
       db.prepare<[number]>("UPDATE characters SET player_id = NULL WHERE player_id = ?").run(id);
+      db.prepare<[number]>("DELETE FROM user_roles WHERE user_id = ?").run(id);
       db.prepare<[number]>("DELETE FROM users WHERE id = ?").run(id);
     })();
   },

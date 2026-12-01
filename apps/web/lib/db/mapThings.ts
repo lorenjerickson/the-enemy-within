@@ -2,7 +2,6 @@ import type { LightKind, ControlEdge } from "@/lib/maps";
 import { db, nameUnnamed } from "@/lib/db/connection";
 import type { EffectKind } from "@/lib/effects";
 import type { Fx } from "@/lib/vfx";
-import type { Role } from "@/lib/db/users";
 
 export interface LightSource {
   id: number;
@@ -174,11 +173,11 @@ export function listMapFx(levelId: number, afterId: number): { id: number; start
 
 export interface Ping { id: number; x: number; y: number; user_id: number; name: string; gm: 0 | 1 }
 
-export function addPing(levelId: number, x: number, y: number, user: { id: number; name: string; role: Role }): void {
+export function addPing(levelId: number, x: number, y: number, user: { id: number; name: string; gm: boolean }): void {
   const now = Date.now();
   db.prepare("DELETE FROM pings WHERE created < ?").run(now - 60_000);
   db.prepare("INSERT INTO pings (level_id, x, y, user_id, name, gm, created) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
-    levelId, x, y, user.id, user.name, user.role === "gm" ? 1 : 0, now
+    levelId, x, y, user.id, user.name, user.gm ? 1 : 0, now
   );
 }
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { character, level } from "./seed";
 import { addEffect } from "@/lib/db/mapThings";
 import { addLastingArea, listHazards, spreadFire, getLastingArea, listLastingAreas } from "@/lib/db/areas";
-import { createUser } from "@/lib/db/users";
+import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
 import { getCondition, listAfflictions, saveEffectDef } from "@/lib/db/effects";
 import { getOpenRollRequest } from "@/lib/db/rolls";
@@ -93,7 +93,7 @@ test("out of combat, lingering harm lands every 6 s walked: after walking out of
 });
 
 test("a player's character rolls its own save against an area: asked as they walk in; it lands when the roll comes in", () => {
-  createUser({ name: "areaP", username: "areaP", contact: "", role: "player" } as never, "pw");
+  sqliteUsers.create({ name: "areaP", username: "areaP", contact: "", roles: ["player"] }, "pw");
   const pid = db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get("areaP")!.id;
   const lv = level();
   const id = addLastingArea(lv, wall({ dc: 15 }));

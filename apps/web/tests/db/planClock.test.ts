@@ -2,14 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creature, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
-import { createUser } from "@/lib/db/users";
+import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
 import { getRoundPlan, readyTokens, saveRoundPlan } from "@/lib/db/rounds";
 import { saveEncounter } from "@/lib/db/encounters";
 import { planClock } from "../../app/(play)/play/planClock";
 
 const player = (username: string) => {
-  createUser({ name: username, username, contact: "", role: "player" } as never, "pw");
+  sqliteUsers.create({ name: username, username, contact: "", roles: ["player"] }, "pw");
   return db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get(username)!.id;
 };
 const owned = (name: string, by: number) => { const id = character(name); db.prepare("UPDATE characters SET player_id = ? WHERE id = ?").run(by, id); return id; };

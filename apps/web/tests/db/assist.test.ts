@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
 import { assistOpenRequest, getOpenRollRequest, requestRoll } from "@/lib/db/rolls";
-import { createUser } from "@/lib/db/users";
+import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
 import { listAssists, placeCharacterToken, setAssist } from "@/lib/db/tokens";
 
 const player = (username: string) => {
-  createUser({ name: username, username, contact: "", role: "player" } as never, "pw");
+  sqliteUsers.create({ name: username, username, contact: "", roles: ["player"] }, "pw");
   return db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get(username)!.id;
 };
 const p1 = player("p1"), p2 = player("p2"), p3 = player("p3");

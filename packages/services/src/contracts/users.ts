@@ -55,4 +55,15 @@ export function usersContract(name: string, repo: () => UserRepository): void {
     assert.equal(r.userByLogin(b), undefined);
     assert.equal(r.userByLogin("no-such-token"), undefined);
   });
+
+  test(`${name}: any set of roles is kept: a second GM, a GM who also plays, someone with none yet`, () => {
+    const r = repo();
+    const gm2 = r.create({ name: "Second GM", username: "gm-two", contact: null, roles: ["gm"] }, "pw");
+    const both = r.create({ name: "Playing GM", username: "gm-plays", contact: null, roles: ["gm", "player"] }, "pw");
+    const none = r.create({ name: "Newcomer", username: "newcomer", contact: null, roles: [] }, "pw");
+    assert.deepEqual([r.user(gm2.id)?.roles, r.user(both.id)?.roles, r.user(none.id)?.roles], [["gm"], ["gm", "player"], []]);
+    assert.equal(gm2.mustChangePassword, false, "a GM's password is their own");
+    r.deleteUser(gm2.id);
+    assert.equal(r.user(gm2.id), undefined, "a GM who isn't an admin can be removed");
+  });
 }

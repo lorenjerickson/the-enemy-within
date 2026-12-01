@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creature, level } from "./seed";
 import { db } from "@/lib/db/connection";
-import { createUser } from "@/lib/db/users";
+import { sqliteUsers } from "@/lib/db/usersRepository";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { addLastingArea, getLastingArea, listHazards } from "@/lib/db/areas";
 import { getCondition, listAfflictions, saveEffectDef } from "@/lib/db/effects";
@@ -51,7 +51,7 @@ test("a once hazard is spent once it has gone off; who it's for counts; passing 
 });
 
 test("a player's character rolls its own throw for a hazard (one prompt); it lands when the roll comes in", () => {
-  createUser({ name: "hzP", username: "hzP", contact: "", role: "player" } as never, "pw");
+  sqliteUsers.create({ name: "hzP", username: "hzP", contact: "", roles: ["player"] }, "pw");
   const pid = db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get("hzP")!.id;
   const lv = level("Crypt");
   const id = addLastingArea(lv, pit({ dc: 12, half: true, stops: false }));

@@ -348,7 +348,7 @@ export async function sendPing(levelId: number, x: number, y: number): Promise<v
 async function sendPingNow(levelId: number, x: number, y: number): Promise<void> {
   const user = await requireUser();
   if (!services.gameSessions.open(currentScope())?.beganAt || user.watching) return;
-  addPing(Number(levelId), Number(x), Number(y), { id: user.id, name: user.name, role: has(user, "gm") ? "gm" : "player" }); // lib/db's shape until maps move
+  addPing(Number(levelId), Number(x), Number(y), { id: user.id, name: user.name, gm: has(user, "gm") });
 }
 
 /** Recent pings on this level after `afterId` (the caller's own are marked, as it has already shown them). */

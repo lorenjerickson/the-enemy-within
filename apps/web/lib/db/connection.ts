@@ -40,7 +40,6 @@ db.exec(`
     username TEXT NOT NULL UNIQUE,
     contact TEXT,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL,
     must_change_password INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS items (
@@ -221,6 +220,22 @@ db.exec(`
     user_id INTEGER NOT NULL REFERENCES users(id)
   );
 `);
+
+// A user's roles (domain: User.roles): any set of player, gm, admin, each once. Until 2026-11-30 users had one `role`
+// column: "gm" (the first GM: admin and GM) or "player"; moved here once, and the column dropped.
+db.exec(`CREATE TABLE IF NOT EXISTS user_roles (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  PRIMARY KEY (user_id, role)
+)`);
+if (db.prepare<[], { name: string }>("PRAGMA table_info(users)").all().some((c) => c.name === "role")) {
+  db.transaction(() => {
+    db.exec("INSERT OR IGNORE INTO user_roles (user_id, role) SELECT id, 'admin' FROM users WHERE role = 'gm'");
+    db.exec("INSERT OR IGNORE INTO user_roles (user_id, role) SELECT id, 'gm' FROM users WHERE role = 'gm'");
+    db.exec("INSERT OR IGNORE INTO user_roles (user_id, role) SELECT id, 'player' FROM users WHERE role = 'player'");
+    db.exec("ALTER TABLE users DROP COLUMN role");
+  })();
+}
 
 /** Gives new (or old, unnamed) lights, effects and doors a default name such as "Light 3" or "Fire 7". */
 export function nameUnnamed(): void {

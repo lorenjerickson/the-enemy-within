@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character } from "./seed";
-import { createUser } from "@/lib/db/users";
+import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
 import { closeRollRequest, getOpenRollRequest, requestRoll, rollsWaiting, saveRollResult } from "@/lib/db/rolls";
 import type { RollSpec } from "@/lib/rolls";
@@ -9,7 +9,7 @@ import type { RollSpec } from "@/lib/rolls";
 const spec = (label: string) => ({ label, parts: [{ formula: "1d20", source: "d20" }], mode: "normal", dc: 10 }) as unknown as RollSpec;
 
 test("roll prompts queue: the first asked first, one rolled stays until closed; asking the same again replaces it", () => {
-  createUser({ name: "Q", username: "rollq", contact: "", role: "player" } as never, "pw");
+  sqliteUsers.create({ name: "Q", username: "rollq", contact: "", roles: ["player"] }, "pw");
   const pid = db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get("rollq")!.id, ch = character("Quill");
   requestRoll(pid, ch, spec("Search"), { kind: "search", dc: 12 });
   requestRoll(pid, ch, spec("Agility save"), { kind: "search", dc: 15 });

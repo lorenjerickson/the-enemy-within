@@ -51,9 +51,9 @@ test("an effect outcome on the improviser (or someone else)", () => {
 });
 
 test("settled: a player is asked for its roll; out of combat it plays out when the roll comes in; with no roll, at once", async () => {
-  const { createUser } = await import("@/lib/db/users"), { db } = await import("@/lib/db/connection"), { getOpenRollRequest } = await import("@/lib/db/rolls");
+  const { sqliteUsers } = await import("@/lib/db/usersRepository"), { db } = await import("@/lib/db/connection"), { getOpenRollRequest } = await import("@/lib/db/rolls");
   const { startImprovisation, improvisationRolled } = await import("@/app/(play)/play/improvising");
-  createUser({ name: "impP", username: "impP", contact: "", role: "player" } as never, "pw");
+  sqliteUsers.create({ name: "impP", username: "impP", contact: "", roles: ["player"] }, "pw");
   const pid = db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get("impP")!.id;
   const lv = level(), pc = character("Pip");
   db.prepare("UPDATE characters SET player_id = ? WHERE id = ?").run(pid, pc);
