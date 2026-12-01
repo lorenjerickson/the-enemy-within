@@ -30,6 +30,7 @@ One word for both (Loren, 2026-11-30): an effect may help or harm, and "afflicti
 |---|---|---|---|---|
 | **Effect** | A set of beneficial or harmful things that can be applied to a creature (Poisoned, Blessed, Hobbled): its rules (modifiers), how long it lasts, its saves and what ends it. The world's catalogue holds them; an action, item, creature kind or hazard that applies one keeps its own copy | what it does, how long, how it ends | who has it now | `effects` table; also called conditions (`Condition`, `actions.conditions`) |
 | **Effect instance** (`EffectInstance`) | A specific manifestation of an effect on a creature: the effect as it was when it landed (later catalogue edits don't reach it), the rounds left, who put it there, and whether it lasts only while they stay in an aura or a hazard. Players hear it as the effect itself ("Poisoned, 2 rounds left") | this creature, now | the catalogue | `Affliction` (`token_afflictions`), its snapshot a `Condition` |
+| **VFX**, **SFX** | Visual and audio effects: the map's animated looks (fire, fog, a green haze) and sounds. Never "effects" alone, which always means Effect (Loren, 2026-12-01) | | | `lib/effects.ts`, `EffectKind`, `map_fx` (to be renamed) |
 | **Condition** | Only what must be true for something to happen: an objective's success or failure condition, a script trigger's `ON` condition, a hazard's activate-when | | effects (never) | `successCheck`, `failureCheck`, a trigger's `condition` |
 
 ## Acting
