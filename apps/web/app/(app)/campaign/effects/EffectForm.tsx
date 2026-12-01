@@ -18,7 +18,7 @@ export default function EffectForm({ initial, effects = [] }: { initial?: Effect
       initial={initial as never}
       initialRules={initial && !initial.builtin ? sentencesOf(initial.modifiers, nameOf) : []}
       builtinRules={initial?.builtin ? { sentences: effectSentences(initial.modifiers, nameOf), modifiers: initial.modifiers } : undefined}
-      conditions={named}
+      effects={named}
     />
   );
 }

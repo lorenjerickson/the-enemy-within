@@ -28,12 +28,12 @@ function Ability({ value, onChange }: { value: Attribute; onChange: (a: Attribut
  * one to go back), then one question at a time. Posts what the old form posted: name, description, rules (from the
  * sentence builder) and the "how long it lasts" sentences.
  */
-export default function EffectInterview({ action, initial, initialRules, builtinRules, conditions }: {
+export default function EffectInterview({ action, initial, initialRules, builtinRules, effects }: {
   action: (f: FormData) => void;
   initial?: Saved;
   initialRules: Filled[];
   builtinRules?: { sentences: string[]; modifiers: Modifier[] }; // a built-in effect's rules: shown, not changed
-  conditions: { id: number; name: string }[];
+  effects: { id: number; name: string }[];
 }) {
   const [a, setA] = useState<Answers>(() => answersFromEffect(initial as never, initialRules));
   const [at, go] = useState<Question>("name");
@@ -172,7 +172,7 @@ export default function EffectInterview({ action, initial, initialRules, builtin
       {!builtinRules && (
         <div className={at === "rules" ? "space-y-2" : "hidden"}>
           <div className="text-sm font-semibold">What does it do while it lasts, or when something happens?</div>
-          <EffectBuilder initial={initialRules} conditions={conditions} onChange={(rules) => set({ rules })} />
+          <EffectBuilder initial={initialRules} effects={effects} onChange={(rules) => set({ rules })} />
         </div>
       )}
       <div className="flex items-center gap-2">

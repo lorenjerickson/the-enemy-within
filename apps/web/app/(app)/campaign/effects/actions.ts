@@ -3,9 +3,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
-import { getEffectDef, listEffectDefs, removeEffectDef, saveEffectDef } from "@/lib/db/effects";
+import { getEffectDef, removeEffectDef, rulesToModifiers, saveEffectDef } from "@/lib/db/effects";
 import type { Modifier } from "@tew/engine/effects";
-import { LIFECYCLE_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, type Filled } from "@/lib/effectGrammar";
+import { LIFECYCLE_SENTENCE, checkRule, compileLifecycle, type Filled } from "@/lib/effectGrammar";
 
 const readJson = (text: string, what: string): Filled[] => {
   let v: unknown;
@@ -25,21 +25,7 @@ export async function submitEffect(id: number | null, formData: FormData) {
   const was = id === null ? undefined : getEffectDef(id);
   let modifiers: Modifier[] = was?.modifiers ?? [];
   if (!was?.builtin) {
-    const effects = listEffectDefs(), effectId = (name: string) => effects.find((e) => e.name === name)?.id ?? -1;
-    modifiers = readJson(text("rules"), "rules").flatMap((rule, i) => {
-      const problem = checkRule(rule);
-      if (problem) throw new Error(`Rule ${i + 1} isn't finished: ${problem}`);
-      const out = compile(rule, effectId);
-      if (!out.modifiers.length) throw new Error(`Rule ${i + 1} can't be saved yet: ${out.notes.join("; ") || "the engine can't run it"}`);
-      // A shortcut ("your defense increases by 1 for 3 rounds") makes its stacking effect (or reuses one of that name).
-      if (out.creates) {
-        const made = out.creates;
-        const madeId = effects.find((e) => e.name === made.name)?.id ?? saveEffectDef(null, { name: made.name, description: "Made by an effect's rule.", modifiers: made.modifiers, rounds: made.rounds, reapply: made.reapply, stackLimit: made.stack_limit });
-        out.modifiers = out.modifiers.map((m) => ("effect" in m && m.effect === MADE_EFFECT ? { ...m, effect: madeId } : m));
-      }
-      if (out.modifiers.some((m) => "effect" in m && m.effect === -1)) throw new Error(`Rule ${i + 1}: that effect isn't in the catalog`);
-      return out.modifiers;
-    });
+    modifiers = rulesToModifiers(readJson(text("rules"), "rules"));
   }
   // How long it lasts: its lifecycle sentences, each checked, then put together (once each).
   const life = readJson(text("lifecycle"), "lifecycle");

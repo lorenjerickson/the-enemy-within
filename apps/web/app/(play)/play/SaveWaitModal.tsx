@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import type { SaveRequest } from "@/lib/resolveRound";
 import { gmRollEffectSave } from "./gmActions";
 
-/** The round waits on a player's save against a condition landing on their character; the GM can roll it for them. */
+/** The round waits on a player's save against an effect landing on their character; the GM can roll it for them. */
 export default function SaveWaitModal({ save, player }: { save: SaveRequest; player: string | null }) {
   const [busy, start] = useTransition();
   return (

@@ -40,7 +40,7 @@ export const attack = (id: number, extra: Partial<Extract<PlanStep, { kind: "act
 export const gear = (g: Partial<GearAction> = {}): GearAction => ({ id: 100, name: "Strike", seconds: 2, range: 1, attack: "+0", damage: "1d6", roll: "normal", ...g });
 export const wall = (x1: number, y1: number, x2: number, y2: number): Segment => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
 
-export const condition = (id: number, name: string, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
+export const anEffect = (id: number, name: string, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
   id, name, description: "", duration: "rounds", rounds: 3, saveAttr: "", saveDc: 12, modifiers, ...extra,
 });
 

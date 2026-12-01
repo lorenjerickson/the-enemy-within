@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, attack, condition, fighter, gear, move, mover, resolve } from "./harness";
+import { act, attack, anEffect, fighter, gear, move, mover, resolve } from "./harness";
 import type { Trigger } from "@tew/engine/effects";
 
 const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other", ...t });
@@ -28,7 +28,7 @@ test("Dodge after a move only works from its second: an attack during the move i
   assert.deepEqual(attacker.attacks[0].against, []);
 });
 
-test("a condition stopping reactions stops a planned Dodge", () => {
+test("an effect stopping reactions stops a planned Dodge", () => {
   const r = resolve(
     [mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 }, [act("dodge")])],
     { 1: fighter(), 2: fighter({ save: 15 }, { limits: { forbid: { reaction: "Dazed" }, autofail: [], spare: [] } }) },
@@ -90,9 +90,9 @@ test("a planned reaction (Dodge) spends the reaction, so reaction triggers don't
   assert.equal(r.hp.get(1), 20);
 });
 
-test("Shield-style ability planned as the round's reaction: a condition with a 'would hit' trigger raises defense in time", () => {
-  const shielded = condition(50, "Shielded", [{ kind: "boost", target: "defense", value: "+5" }], { rounds: 1 });
-  const ward = condition(51, "Ward", [trig({ on: "would_hit", effect: 50, effectOn: "self", given: shielded })], { rounds: 1, endsOnTrigger: true });
+test("Shield-style ability planned as the round's reaction: an effect with a 'would hit' trigger raises defense in time", () => {
+  const shielded = anEffect(50, "Shielded", [{ kind: "boost", target: "defense", value: "+5" }], { rounds: 1 });
+  const ward = anEffect(51, "Ward", [trig({ on: "would_hit", effect: 50, effectOn: "self", given: shielded })], { rounds: 1, endsOnTrigger: true });
   const shieldUse = gear({ name: "Shield", kind: "reaction", self: true, seconds: 0.5, damage: null, statuses: { minutes: 0.1, self: { source: "Shield", boosts: [], grants: [], effects: [ward] } } });
   // Defense reads its statuses: 12 + any defense boosts.
   const me = fighter({ hp: 20 });

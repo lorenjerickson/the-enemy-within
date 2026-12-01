@@ -64,7 +64,7 @@ function HiddenFields({ f }: { f: ActionFields }) {
 }
 
 /** One question at a time, the player's card on top filling in as it's answered; Save at the end. */
-export default function ActionInterview({ action, initial, conditions, effectOptions, itemOwned, catalog = [] }: { action: (f: FormData) => void; initial?: ActionFields; conditions: Effect[]; effectOptions: EffectOption[]; itemOwned?: boolean; catalog?: Effect[] }) {
+export default function ActionInterview({ action, initial, catalogEffects, effectOptions, itemOwned, catalog = [] }: { action: (f: FormData) => void; initial?: ActionFields; catalogEffects: Effect[]; effectOptions: EffectOption[]; itemOwned?: boolean; catalog?: Effect[] }) {
   const [a, setA] = useState<Answers>(() => answersFromAction(initial));
   const [at, go] = useState<Question>("name");
   // Answered so far: everything for a saved action; for a new one, each question once it's been reached.
@@ -74,7 +74,7 @@ export default function ActionInterview({ action, initial, conditions, effectOpt
   const qs = questions(a);
   const i = Math.max(0, qs.indexOf(at));
   const fields = fieldsFromAnswers(a);
-  const byId = useMemo(() => new Map(conditions.map((c) => [c.id, c])), [conditions]);
+  const byId = useMemo(() => new Map(catalogEffects.map((c) => [c.id, c])), [catalogEffects]);
   const card = gearSummary(gearOf(fields, (id) => byId.get(id)));
   const nameOf = (id: number) => byId.get(id)?.name ?? `#${id}`;
   const last = i === qs.length - 1;

@@ -71,7 +71,7 @@ export function landsOn(tokenId: number, c: Effect, totalOf?: (attr: Attribute) 
 }
 
 /**
- * A condition put on by hand (the GM's sheet), out of a round: its instant parts happen now (healing, damage,
+ * An effect put on by hand (the GM's sheet), out of a round: its instant parts happen now (healing, damage,
  * temporary health) and, if there's more to it, it stays on them. Returns what happened, for the log.
  */
 export function applyEffectNow(levelId: number, tokenId: number, c: Effect, area?: number): string[] {

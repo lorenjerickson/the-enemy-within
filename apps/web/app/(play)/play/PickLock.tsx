@@ -44,8 +44,8 @@ export default function PickLock({
   freeMovement: boolean;
   plan: { steps: TimedStep[]; used: number; ready: boolean } | null; // set while an encounter runs
   targets?: { id: number; name: string; allegiance?: string | null; character_id?: number | null }[]; // who they can see, to aim at
-  forbidden?: Partial<Record<string, string>>; // what conditions on them stop them doing (by step kind), and which condition
-  shakeable?: boolean; // a condition on them they can spend their action fighting off (Shake off)
+  forbidden?: Partial<Record<string, string>>; // what effects on them stop them doing (by step kind), and which effect
+  shakeable?: boolean; // an effect on them they can spend their action fighting off (Shake off)
   history?: { round: number; showAt: number; lines: string[] }[]; // every round of the encounter so far, told from their side
   selected?: number | null; // their selected target (kept from last round): used for a targeted action straight away
   gear?: (GearAction & { source: string })[]; // actions from their equipped gear and professions

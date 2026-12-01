@@ -151,7 +151,7 @@ export async function rollOffContest() {
   revalidatePath("/play");
 }
 
-/** The GM rolls a waiting condition save for its player (they're away, or slow). */
+/** The GM rolls a waiting effect save for its player (they're away, or slow). */
 export async function gmRollEffectSave() {
   await requireGm();
   const levelId = getGmLevelId();
@@ -282,7 +282,7 @@ export async function gmApplyEffect(tokenId: number, conditionId: number) {
   revalidatePath("/play");
 }
 
-/** The GM takes a condition off. */
+/** The GM takes an effect off. */
 export async function gmRemoveAffliction(id: number) {
   await requireGm();
   const levelId = removeAffliction(Number(id));

@@ -59,7 +59,7 @@ test("two left in one spot: the round stops for the GM's call, which then holds"
   assert.deepEqual(t2.final.get(1), { col: 0, row: 0 }, "T1 steps back where it was");
 });
 
-test("a condition that stops movement keeps them in place", () => {
+test("an effect that stops movement keeps them in place", () => {
   const r = resolve([mover(1, { col: 0, row: 0 }, [move(2, 0, 10)])], { 1: fighter({}, { limits: { forbid: { movement: "Grappled" }, autofail: [], spare: [] } }) });
   assert.deepEqual(r.final.get(1), { col: 0, row: 0 });
   assert.match(r.text, /T1 can't move \(Grappled\)/);

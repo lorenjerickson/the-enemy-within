@@ -34,8 +34,8 @@ export interface CreaturePlan {
   allegiance: Allegiance; // whose side it's on (actions aimed at friendlies or enemies)
   attackRange?: number; // squares its plain Attack reaches
   sees?: number[]; // who it could see (and so aim at) from where its plan has it
-  forbidden?: Partial<Record<string, string>>; // what conditions stop it doing (by step kind), and which condition
-  shakeable?: boolean; // a condition on it that it can spend its action fighting off
+  forbidden?: Partial<Record<string, string>>; // what effects stop it doing (by step kind), and which effect
+  shakeable?: boolean; // an effect on it that it can spend its action fighting off
 }
 
 /** The GM plans a round for whoever they picked in the initiative order: their creatures, or a player's character. */

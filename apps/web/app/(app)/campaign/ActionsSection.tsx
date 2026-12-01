@@ -19,7 +19,7 @@ function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOptio
 /** Lists, adds and edits the actions an owner (profession, item or creature) grants. */
 export default function ActionsSection({ owner, actions }: { owner: ActionOwner; actions: Action[] }) {
   const effects = listEffectDefs();
-  const conditions = new Map(effects.map((e) => [e.id, withLifecycleDefaults(e)]));
+  const toApply = new Map(effects.map((e) => [e.id, withLifecycleDefaults(e)]));
   return (
     <div className="space-y-2">
       <h3 className="font-semibold">Actions</h3>
@@ -29,10 +29,10 @@ export default function ActionsSection({ owner, actions }: { owner: ActionOwner;
           <details className="flex-1">
             <summary className="link link-hover list-none">
               <span className="font-medium">{a.name}</span>{" "}
-              <span className="text-sm opacity-70">{actionSentence(gearOf(a, (id) => conditions.get(id)))}</span>
+              <span className="text-sm opacity-70">{actionSentence(gearOf(a, (id) => toApply.get(id)))}</span>
               {a.description && <div className="text-sm opacity-60">{a.description}</div>}
             </summary>
-            <ActionInterview action={submitAction.bind(null, owner, a.id)} initial={a} conditions={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, a.effects)} itemOwned={"item_id" in owner} catalog={effects} />
+            <ActionInterview action={submitAction.bind(null, owner, a.id)} initial={a} catalogEffects={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, a.effects)} itemOwned={"item_id" in owner} catalog={effects} />
           </details>
           <form action={deleteAction.bind(null, owner, a.id)}>
             <button className="btn btn-ghost btn-xs">Remove</button>
@@ -41,7 +41,7 @@ export default function ActionsSection({ owner, actions }: { owner: ActionOwner;
       ))}
       <details key={actions.length}>
         <summary className="btn btn-ghost btn-xs">+ Add action</summary>
-        <ActionInterview action={submitAction.bind(null, owner, null)} conditions={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, [])} itemOwned={"item_id" in owner} catalog={effects} />
+        <ActionInterview action={submitAction.bind(null, owner, null)} catalogEffects={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, [])} itemOwned={"item_id" in owner} catalog={effects} />
       </details>
     </div>
   );

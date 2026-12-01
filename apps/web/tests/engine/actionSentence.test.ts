@@ -19,7 +19,7 @@ test("an area reads as who it hits, the save and the damage", () => {
   assert.equal(actionSentence(g), "Fills a 20-foot radius up to 150 feet away. Everyone in it makes an Agility save (DC 15) or takes 8d6 fire damage, half on a success. Takes 2 seconds.");
 });
 
-test("a condition with no damage says there's no roll", () => {
+test("an effect with no damage says there's no roll", () => {
   const g = { ...base, name: "Mesmerize", range: 6, statuses: { minutes: 1, target: status({ effects: [cond("Mesmerized")] }) } };
   assert.equal(actionSentence(g), "Applies Mesmerized to one creature within 30 feet, no roll needed. Takes 2 seconds.");
 });

@@ -34,7 +34,7 @@ function GmEffects({ sheet, reload }: { sheet: Sheet; reload?: () => void }) {
   useEffect(() => { gmEffectCatalog().then(setCatalog); }, []);
   const on = sheet.effects.filter((e) => e.affliction !== undefined);
   return (
-    <section className="mt-3 space-y-1 text-xs" data-gm-conditions>
+    <section className="mt-3 space-y-1 text-xs" data-gm-effects>
       <div className="font-semibold opacity-80">Effects</div>
       {on.map((e) => (
         <div key={e.affliction} className="flex items-center gap-2">
@@ -45,11 +45,11 @@ function GmEffects({ sheet, reload }: { sheet: Sheet; reload?: () => void }) {
       ))}
       {catalog.length ? (
         <div className="flex items-center gap-2">
-          <select className="select select-xs flex-1" value={pick} onChange={(ev) => setPick(ev.target.value)} data-condition-pick>
+          <select className="select select-xs flex-1" value={pick} onChange={(ev) => setPick(ev.target.value)} data-effect-pick>
             <option value="">Put an effect on them…</option>
             {catalog.map((c) => <option key={c.id} value={c.id} title={c.text}>{c.name}</option>)}
           </select>
-          <button type="button" className="btn btn-xs" disabled={!pick || busy} data-apply-condition onClick={() => start(async () => { await gmApplyEffect(sheet.tokenId, Number(pick)); setPick(""); reload?.(); })}>Apply</button>
+          <button type="button" className="btn btn-xs" disabled={!pick || busy} data-apply-effect onClick={() => start(async () => { await gmApplyEffect(sheet.tokenId, Number(pick)); setPick(""); reload?.(); })}>Apply</button>
         </div>
       ) : (
         <p className="opacity-60">No effects that last rounds in the catalog yet (Campaign › Effects).</p>
@@ -58,7 +58,7 @@ function GmEffects({ sheet, reload }: { sheet: Sheet; reload?: () => void }) {
   );
 }
 
-/** The sheet, plus whose side they're on (the GM can change it), and the conditions on them. */
+/** The sheet, plus whose side they're on (the GM can change it), and the effects on them. */
 export function GmSheet({ sheet, onChange, reload }: { sheet: Sheet; onChange: (s: Sheet) => void; reload?: () => void }) {
   return (
     <>

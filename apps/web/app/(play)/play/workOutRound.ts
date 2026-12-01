@@ -96,14 +96,14 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   const fighters = fightersOn(levelId);
   const startDown = [...downTokens(levelId)]; // before the round (for the replay's opening frame)
   const lasting = listHazards(levelId); // lasting areas, and fire map effects (they burn)
-  // Players' characters roll their own saves against conditions (the round waits for them).
+  // Players' characters roll their own saves against effects (the round waits for them).
   const rollers = new Set(tokens.filter((t) => t.character_id !== null && getCharacterPlayer(t.character_id) !== null).map((t) => t.id));
   let result: ReturnType<typeof resolveMovement>;
   try {
     result = withSeed(seed, () => timed("engine", "resolveRound", () => resolveMovement(movers, bystanders, moveBlockers(levelId), isGridlessLevel(levelId), fighters, blockingSegments(listStructures(levelId)), lasting, decisions, listAfflictions(levelId), rollers, listAuraPasses(levelId), litOn(levelId), roundTraps(levelId), listMapTriggers(levelId), listStructures(levelId), new Map(listAssists(levelId).map((a) => [a.tokenId, { by: a.byToken, name: a.byName }])), listHidden(levelId), getExposures(levelId), fogOn(levelId), smokeTrapsOn(levelId))));
   } catch (e) {
     if (e instanceof SaveNeeded) {
-      // A player's character must save against a condition landing on it: they're asked to roll; the round waits.
+      // A player's character must save against an effect landing on it: they're asked to roll; the round waits.
       setPendingRound(levelId, { seed, decisions, save: e.save });
       const t = tokens.find((x) => x.id === e.save.tokenId), player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
       if (t?.character_id && player && !openEffectSaveRequest(t.id)) {
@@ -146,7 +146,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   for (const [id, h] of hp) saveHp(id, h);
   saveAfflictions(levelId, result.afflictions); // effects put on, ticked, worn off or shaken off
   saveAuraPasses(levelId, result.passes); // who passed an aura's save and is still within it
-  for (const s of result.strains) addStrain(s.tokenId, s.attribute, s.points); // strain outlasts the round (and the condition)
+  for (const s of result.strains) addStrain(s.tokenId, s.attribute, s.points); // strain outlasts the round (and the effect)
   // Spent (for them), and no secret any more to whoever saw it go off (from where they ended the round).
   for (const t of result.trapsSprung) {
     const h = getLastingArea(-t.trapId) as Hazard | undefined; // a dormant hazard (the engine's trap ids are negated)
@@ -267,7 +267,7 @@ function settleRollOff(levelId: number) {
   workOutRound(levelId, pending.seed, { ...pending.decisions, [key]: ra > rb ? a.id : b.id });
 }
 
-/** A player's (or, for them, the GM's) save against a condition lands: the round is worked out again with it. */
+/** A player's (or, for them, the GM's) save against an effect lands: the round is worked out again with it. */
 export function recordEffectSave(levelId: number, key: string, total: number) {
   const pending = getPendingRound(levelId);
   if (!pending?.save || pending.save.key !== key) return;
@@ -294,7 +294,7 @@ function helpedSpec(spec: RollSpec, by?: string): RollSpec {
   return by ? { ...spec, mode: spec.mode === "disadvantage" ? "normal" : "advantage", label: `${spec.label} (helped by ${by})` } : spec;
 }
 
-/** The GM rolls the waiting condition save for its player (they're away, or slow). */
+/** The GM rolls the waiting effect save for its player (they're away, or slow). */
 export function rollEffectSaveFor(levelId: number) {
   const pending = getPendingRound(levelId);
   if (!pending?.save) return;

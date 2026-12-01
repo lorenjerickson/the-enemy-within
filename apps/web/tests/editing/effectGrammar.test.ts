@@ -6,7 +6,7 @@ import {
 import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
 import type { Modifier, Trigger } from "@tew/engine/effects";
 
-// The catalog the sentences name conditions from.
+// The catalog the sentences name effects from.
 const CONDITIONS: Record<number, string> = { 5: "Burning", 6: "Shielded", 7: "Frightened" };
 const nameOf = (id: number) => CONDITIONS[id] ?? `#${id}`;
 const idOf = (name: string) => Number(Object.entries(CONDITIONS).find(([, n]) => n === name)?.[0] ?? -1);
@@ -164,7 +164,7 @@ test("compile notes what the engine can't do instead of dropping it silently", (
   assert.equal(c.notes.length, 1);
 });
 
-test("'when you take damage, your defense increases' makes a stacking condition of its own", () => {
+test("'when you take damage, your defense increases' makes a stacking effect of its own", () => {
   const text = "When you take damage, your defense increases by 1 for 3 rounds.";
   const r = readRule(text, names);
   if (!r.complete) return assert.fail(`didn't read: ${r.error}; next: ${r.next.map((n) => n.text).join(" | ")}`);

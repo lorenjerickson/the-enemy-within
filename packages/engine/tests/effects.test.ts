@@ -5,7 +5,7 @@ import {
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
 
-export const cond = (id: number, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
+export const anEffect = (id: number, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
   id, name: `Cond ${id}`, description: "", duration: "rounds", rounds: 3, saveAttr: "", saveDc: 12,
   modifiers, ...extra,
 });
@@ -66,7 +66,7 @@ test("savePct: set percentage, else half or nothing", () => {
 });
 
 test("reapplying: refresh starts its rounds over", () => {
-  const c = cond(1, [{ kind: "boost", target: "defense", value: "-2" }]);
+  const c = anEffect(1, [{ kind: "boost", target: "defense", value: "-2" }]);
   const once = reapplied([], c, 3, null);
   assert.equal(once.list.length, 1);
   const worn = [{ ...once.list[0], roundsLeft: 1 }];
@@ -77,11 +77,11 @@ test("reapplying: refresh starts its rounds over", () => {
 });
 
 test("reapplying: ignore leaves it be; stack adds up to the limit, then renews the oldest", () => {
-  const ignore = cond(2, [], { reapply: "ignore" });
+  const ignore = anEffect(2, [], { reapply: "ignore" });
   const first = reapplied([], ignore, 3, null).list;
   assert.deepEqual(reapplied(first, ignore, 5, null), { list: first, applied: false });
 
-  const stack = cond(3, [], { reapply: "stack", stackLimit: 2 });
+  const stack = anEffect(3, [], { reapply: "stack", stackLimit: 2 });
   let list = reapplied([], stack, 3, null).list;
   list = reapplied(list.map((a) => ({ ...a, roundsLeft: 1 })), stack, 3, null).list;
   assert.deepEqual(list.map((a) => a.roundsLeft), [1, 3]);
@@ -90,15 +90,15 @@ test("reapplying: ignore leaves it be; stack adds up to the limit, then renews t
 });
 
 test("reapplying leaves an aura's copy alone", () => {
-  const c = cond(4, []);
+  const c = anEffect(4, []);
   const list = reapplied([{ effect: c, roundsLeft: 0, by: 2, aura: 2 }], c, 3, null).list;
   assert.equal(list.length, 2);
 });
 
 test("lingers: an instant heal doesn't stay; anything ongoing does", () => {
-  assert.ok(!lingers(cond(5, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])));
-  assert.ok(!lingers(cond(5, [{ kind: "temphp", value: "5" }])));
-  assert.ok(lingers(cond(5, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }])));
+  assert.ok(!lingers(anEffect(5, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])));
+  assert.ok(!lingers(anEffect(5, [{ kind: "temphp", value: "5" }])));
+  assert.ok(lingers(anEffect(5, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }])));
 });
 
 test("rollChanges turns modifiers into status pieces", () => {
@@ -126,7 +126,7 @@ test("descriptions read like the handbook", () => {
   assert.equal(describeModifier({ kind: "resist", damageType: "fire", level: "immune" }), "immune to fire");
   assert.equal(describeModifier({ kind: "resist", damageType: "cold", level: "resistant" }), "resistant to cold");
   assert.equal(describeLifecycle({ rounds: 1, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
-  const poisoned = cond(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
+  const poisoned = anEffect(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
   assert.equal(describeEffect(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
-  assert.equal(describeEffect(cond(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
+  assert.equal(describeEffect(anEffect(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
 });

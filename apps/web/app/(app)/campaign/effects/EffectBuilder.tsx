@@ -18,14 +18,14 @@ const OPTIONAL_HINTS: Record<string, string> = { save: "a save", with: "melee on
  * An effect's rules as handbook sentences built blank by blank: each choice decides the blanks that follow, and a
  * sentence shows only as far as its first empty blank. Saved as the rules' blanks (JSON); the server compiles them.
  */
-export default function EffectBuilder({ initial, conditions = [], grammar = "effect", onChange }: { initial: Filled[]; conditions?: { id: number; name: string }[]; grammar?: "effect" | "lifecycle"; onChange?: (rules: Filled[]) => void }) {
+export default function EffectBuilder({ initial, effects = [], grammar = "effect", onChange }: { initial: Filled[]; effects?: { id: number; name: string }[]; grammar?: "effect" | "lifecycle"; onChange?: (rules: Filled[]) => void }) {
   const root = grammar === "lifecycle" ? LIFECYCLE_SENTENCE : EFFECT_SENTENCE;
   const [rules, setRules] = useState<Filled[]>(initial.length ? initial : [{}]);
   const [view, setView] = useState<"sentences" | "text">("sentences");
   const [text, setText] = useState("");
   const update = (i: number, next: Filled) => setRules((rs) => rs.map((r, j) => (j === i ? next : r)));
-  const effectId = (name: string) => conditions.find((c) => c.name === name)?.id ?? -1;
-  const names = conditions.map((c) => c.name);
+  const effectId = (name: string) => effects.find((c) => c.name === name)?.id ?? -1;
+  const names = effects.map((c) => c.name);
   /** The rules a text says, a line each (a line that isn't a whole rule yet keeps what it has, so saving says what's missing). */
   const fromText = (t: string) => t.split("\n").filter((l) => l.trim()).map((l) => readRule(l, names, root).filled);
   const switchTo = (v: "sentences" | "text") => {
@@ -46,7 +46,7 @@ export default function EffectBuilder({ initial, conditions = [], grammar = "eff
           <button key={v} type="button" className={`btn join-item btn-xs ${view === v ? "btn-active" : ""}`} data-view={v} onClick={() => switchTo(v)}>{v === "sentences" ? "Sentences" : "Text"}</button>
         ))}
       </div>
-      {view === "text" ? <TextView text={text} setText={setText} conditions={names} effectId={effectId} root={root} /> : rules.map((rule, i) => {
+      {view === "text" ? <TextView text={text} setText={setText} effectNames={names} effectId={effectId} root={root} /> : rules.map((rule, i) => {
         const problem = Object.keys(rule).length ? checkRule(rule, root) : null;
         const notes = grammar === "effect" && Object.keys(rule).length && !problem ? compile(rule, effectId) : null;
         const nothing = notes && !notes.modifiers.length && !notes.creates;
@@ -54,7 +54,7 @@ export default function EffectBuilder({ initial, conditions = [], grammar = "eff
           <div key={i} className="rounded-box bg-base-200 p-2" data-rule={i}>
             <div className="flex items-start gap-2">
               <div className="flex flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm leading-8">
-                <Blanks slots={root} rule={rule} set={(r) => update(i, r)} conditions={conditions} />
+                <Blanks slots={root} rule={rule} set={(r) => update(i, r)} effects={effects} />
               </div>
               <button type="button" className="btn btn-ghost btn-xs" aria-label="Remove rule" data-remove-rule onClick={() => setRules((rs) => rs.filter((_, j) => j !== i))}>✕</button>
             </div>
@@ -73,7 +73,7 @@ export default function EffectBuilder({ initial, conditions = [], grammar = "eff
  * The blanks of a sentence in order, stopping after the first one still empty (what comes next depends on it).
  * Returns whether it got to the end.
  */
-function Blanks({ slots, rule, set, conditions }: { slots: Slot[]; rule: Filled; set: (r: Filled) => void; conditions: { id: number; name: string }[] }) {
+function Blanks({ slots, rule, set, effects }: { slots: Slot[]; rule: Filled; set: (r: Filled) => void; effects: { id: number; name: string }[] }) {
   const out: React.ReactNode[] = [];
   const walk = (list: Slot[]): boolean => {
     for (const s of list) {
@@ -104,7 +104,7 @@ function Blanks({ slots, rule, set, conditions }: { slots: Slot[]; rule: Filled;
         out.push(
           <select key={key} className="select select-xs w-auto" value={v === undefined ? "" : String(v)} data-blank={s.id} onChange={(e) => set({ ...rule, [s.id]: e.target.value })}>
             <option value="" disabled>{s.label}…</option>
-            {conditions.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+            {effects.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
           </select>,
         );
         if (v === undefined || v === "") return false;
@@ -166,7 +166,7 @@ function ChoiceBlank({ slot, value, first, onPick }: { slot: Extract<Slot, { kin
  * The rules as text, a line each, with autocomplete: where the line the cursor is on stops, what could come next
  * (Tab or Enter takes the highlighted one, arrows move, Escape closes). Each line is read against the same grammar.
  */
-function TextView({ text, setText, conditions, effectId, root }: { text: string; setText: (t: string) => void; conditions: string[]; effectId: (n: string) => number; root: Slot[] }) {
+function TextView({ text, setText, effectNames, effectId, root }: { text: string; setText: (t: string) => void; effectNames: string[]; effectId: (n: string) => number; root: Slot[] }) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [cursor, setCursor] = useState(text.length);
   const [pick, setPick] = useState(0);
@@ -178,7 +178,7 @@ function TextView({ text, setText, conditions, effectId, root }: { text: string;
     caret.current = null;
   }, [text]);
   /** The line the caret is on, up to the caret, read against the grammar. */
-  const at = (pos: number) => { const start = text.lastIndexOf("\n", pos - 1) + 1; return { start, read: readRule(text.slice(start, pos), conditions, root) }; };
+  const at = (pos: number) => { const start = text.lastIndexOf("\n", pos - 1) + 1; return { start, read: readRule(text.slice(start, pos), effectNames, root) }; };
   const { read } = at(cursor);
   const offers: Next[] = closed ? [] : read.next.filter((n) => !n.hint).slice(0, 12);
   const hints = read.next.filter((n) => n.hint).map((n) => n.text);
@@ -218,7 +218,7 @@ function TextView({ text, setText, conditions, effectId, root }: { text: string;
       <ul className="space-y-0.5 text-xs" data-line-status>
         {lines.map((l, i) => {
           if (!l.trim()) return null;
-          const r = readRule(l, conditions, root), out = r.complete ? (root === EFFECT_SENTENCE ? compile(r.filled, effectId) : { modifiers: [1], notes: [] as string[], creates: undefined }) : null;
+          const r = readRule(l, effectNames, root), out = r.complete ? (root === EFFECT_SENTENCE ? compile(r.filled, effectId) : { modifiers: [1], notes: [] as string[], creates: undefined }) : null;
           const bad = !r.complete ? (r.error ?? "unfinished") : !out!.modifiers.length && !out!.creates ? `can't be saved yet: ${out!.notes.join("; ")}` : "";
           return <li key={i} className={bad ? "text-error" : out!.notes.length ? "text-warning" : "opacity-60"}>Line {i + 1}: {bad || (out!.notes.length ? `note: ${out!.notes.join("; ")}` : "✓")}</li>;
         })}
