@@ -1,7 +1,6 @@
-import type { Action, ActionGrantor, ActionId, CreatureKind, CreatureKindId, Effect, EffectId, Equipment, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId } from "@tew/domain";
+import { Effect, type Action, type ActionGrantor, type ActionId, type CreatureKind, type CreatureKindId, type EffectId, type Equipment, type Item, type ItemId, type ModifierTarget, type Profession, type ProfessionId, type Rank, type RankId } from "@tew/domain";
 import type { ActionFields, ActionRepository, EffectRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
 import { assertSingle } from "@tew/services/scope";
-import { effectFromRow, effectToRow } from "@/lib/db/effectShape";
 import { getEffectDef, listEffectDefs, removeEffectDef, saveEffectDef } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
 import {
@@ -101,7 +100,7 @@ const toAction = (r: ActionRow): Action => ({
   durationUnit: r.duration_unit, seconds: r.seconds, rangeFt: r.range_ft, areaShape: r.area_shape, areaFt: r.area_ft, saveDc: r.save_dc,
   saveAttr: r.save_attr, saveHalf: r.save_half === 1, areaLasts: r.area_lasts === 1, areaAt: r.area_at ?? "", areaFires: r.area_fires,
   targetWho: r.target_who, targetCount: r.target_count, targetN: r.target_n, targets: r.targets,
-  effects: r.conditions.map(({ copy, ...c }) => ({ ...c, id: c.id as EffectId, ...(copy ? { copy: effectFromRow(copy) } : {}) })), kind: r.kind ?? "action", // the column is still `conditions` (D5b-4)
+  effects: r.conditions.map(({ copy, ...c }) => ({ ...c, id: c.id as EffectId, ...(copy ? { copy: Effect.parse(copy) } : {}) })), kind: r.kind ?? "action", // the column is still `conditions` (D5b-4)
 });
 const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id" | "creature_kind_id"> => ({
   name: a.name, description: a.description, roll: a.roll, attack: a.attack, damage: a.damage, damage_type: a.damageType, radius: a.radius,
@@ -109,7 +108,7 @@ const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id
   seconds: a.seconds, range_ft: a.rangeFt, area_shape: a.areaShape, area_ft: a.areaFt, save_dc: a.saveDc, save_attr: a.saveAttr,
   save_half: a.saveHalf ? 1 : 0, area_lasts: a.areaLasts ? 1 : 0, area_at: a.areaAt, area_fires: a.areaFires, target_who: a.targetWho,
   target_count: a.targetCount, target_n: a.targetN, targets: a.targets, kind: a.kind,
-  conditions: a.effects.map(({ copy, ...c }) => ({ ...c, ...(copy ? { copy: effectToRow(copy) } : {}) })) as ActionRow["conditions"],
+  conditions: a.effects.map(({ copy, ...c }) => ({ ...c, ...(copy ? { copy } : {}) })) as ActionRow["conditions"],
 });
 
 export const sqliteActions: ActionRepository = {
@@ -125,7 +124,7 @@ export const sqliteActions: ActionRepository = {
 /** The effect catalogue: the `effects` table (its lifecycle as columns, its rules as JSON). */
 const toEffect = (e: object): Effect => {
   const { builtin, ...rest } = e as { builtin?: string };
-  return effectFromRow(builtin ? { ...rest, builtin } : rest); // "" in the table: not a built-in
+  return Effect.parse(builtin ? { ...rest, builtin } : rest); // "" in the table: not a built-in
 };
 
 export const sqliteEffects: EffectRepository = {
@@ -133,7 +132,7 @@ export const sqliteEffects: EffectRepository = {
   effect(scope, id) { assertSingle(scope); const e = getEffectDef(id); return e && toEffect(e); },
   saveEffect(scope, id, e) {
     assertSingle(scope);
-    return saveEffectDef(id, effectToRow({ ...e, id: (id ?? 0) as EffectId }) as unknown as Parameters<typeof saveEffectDef>[1]) as EffectId;
+    return saveEffectDef(id, e as unknown as Parameters<typeof saveEffectDef>[1]) as EffectId;
   },
   removeEffect(scope, id) { assertSingle(scope); removeEffectDef(id); },
 };

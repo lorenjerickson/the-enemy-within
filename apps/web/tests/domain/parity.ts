@@ -50,11 +50,6 @@ type Deep<T> = T extends z.core.$brand<string> ? (T extends number ? number : T 
   : T extends (infer E)[] ? Deep<E>[]
   : T extends object ? { [K in keyof T as K extends string ? CamelToSnake<K> : K]: Deep<T[K]> }
   : T;
-/** Deep, but keeping the camelCase of fields the app already says the domain's way (modifiers move field by field, E2). */
-type DeepKeeping<T, Keep extends string> = T extends z.core.$brand<string> ? (T extends number ? number : T extends string ? string : T)
-  : T extends (infer E)[] ? DeepKeeping<E, Keep>[]
-  : T extends object ? { [K in keyof T as K extends Keep ? K : K extends string ? CamelToSnake<K> : K]: DeepKeeping<T[K], Keep> }
-  : T;
 /** Omits a key from every member of a union. */
 type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /** Every member of two unions (by `kind`) the same. */
@@ -79,8 +74,8 @@ export type Checks = [
   // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `effects` where the app still says `conditions` (D5b).
   Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts", "granted_by" | "effects", ActionOwnerColumn | "conditions">>,
   // Effects. Modifiers member by member (the app's `given`, the effect filled in when read, isn't the domain's).
-  // Fields the app already says the domain's way: trigger fields (E2a), modifiers' own saves (E2b), damage types (E2c).
-  Expect<SameByKind<DeepKeeping<D.Modifier, "conditionOn" | "saveHalves" | "damageTo" | "amountMod" | "savePct" | "saveAttr" | "saveDc" | "damageType">, DistOmit<Modifier, "given">>>,
+  // Every modifier field is the domain's (E2).
+  Expect<SameByKind<Unbrand<D.Modifier>, DistOmit<Modifier, "given">>>,
   // The lifecycle is the domain's (since E1); field by field, since the app's Lifecycle leaves defaulted fields optional.
   Expect<Same<Partial<Unbrand<D.Lifecycle>>, Partial<Lifecycle>>>,
   Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers">>, Partial<Omit<Effect, "modifiers">>>>,
