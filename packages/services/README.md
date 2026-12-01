@@ -19,7 +19,10 @@ The calendar is the worked example: `src/calendar.ts`, `src/contracts/calendar.t
    tests any implementation must pass (exported from src so apps can run it; it cleans up after itself).
 2. **SQLite repository.** `apps/web/lib/db/<area>Repository.ts`: wraps today's `lib/db/<area>` functions, calls
    `assertSingle(scope)`, and turns rows into domain types (camelCase, booleans, branded ids). A web test runs the
-   contract against it, plus one test that another campaign is refused.
+   contract against it, plus one test that another campaign is refused. **The database uses the domain's words too**
+   (docs/productization.md, Governing Principles): any table, column or `lib/db` name that says something else is
+   renamed in this step (a one-time start-up migration: `ALTER TABLE … RENAME TO`, `RENAME COLUMN`), so the mapping
+   is spelling only (snake_case ↔ camelCase), never a translation.
 3. **Service.** In `src/<area>.ts`: an interface and a factory taking the repositories. The rules that callers repeat
    today (rounding, defaults, clamping) move here. Tests run on an in-memory repository, which also runs the contract.
    Register it in `apps/web/lib/services.ts`.

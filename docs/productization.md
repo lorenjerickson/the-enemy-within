@@ -58,6 +58,8 @@ The following principles must be followed during the course of the refactoring.
 - All well-understood design patterns (GRASP, Gang of Four) are aggressively leveraged where they fit, never for their own sake.
 - Code smells are actively rooted out and corrected incrementally as work progresses (red, green, refactor).
 - The ubiquitous language permeates all tiers of the application and should reinforce intent, if not understanding by non-technical stakeholders.
+  - **Every tier, the database included** (Loren, 2026-11-30): tables, columns, code names, cookies and messages all use the domain's words (`creature_kinds`, `ranks`, `logins`). Whatever renaming that takes is part of the work, in whatever tier, even when it adds work. Spelling may follow each tier's convention (snake_case in SQL, camelCase in TypeScript); the words may not differ. No "the database keeps its old name" exceptions.
+  - Renames are breaking changes: no backward compatibility with campaign archives exported before them (Loren, 2026-11-30: no export until the refactoring is wrapped up).
 - The final solution must be: human-readable, highly modular, exhibit very high cohesion and low coupling.
   - Coupling is judged by the surface area between modules, which should be as small as possible: each module exposes a narrow public interface and hides the rest. Indicators, checked by tooling in CI (e.g. dependency-cruiser): imports across packages (the engine package imports nothing from web, API or database code); no import cycles; how many modules each module imports and how many import it (a module everything depends on, or one that depends on everything, is a smell); and how many exports a module has (a module with hundreds, like today's `lib/db.ts`, is many modules in one).
 
