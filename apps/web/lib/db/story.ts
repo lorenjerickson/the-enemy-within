@@ -13,9 +13,9 @@ export function saveVars(vars: Record<string, VarValue>): void {
   for (const [k, v] of Object.entries(vars)) if (v !== null) insert.run(k, JSON.stringify(v));
 }
 
-// ---------- Triggers ----------
+// ---------- Script triggers (ON … DO, left waiting by scripts) ----------
 
-export interface Trigger {
+export interface ScriptTrigger {
   id: number;
   prelude: string[]; // WITH lines naming what the trigger refers to
   condition: string;
@@ -24,42 +24,42 @@ export interface Trigger {
   watches: Record<string, VarValue>;
   level_id: number | null; // the map level it was made on (game.locations.current)
   created: number; // game time
-  last: boolean; // the condition held at the last check (it goes off when this turns true)
+  held_at_last_check: boolean; // it goes off as this turns true
   fired: number | null; // game time it last went off
   error: string | null;
 }
 
-type TriggerRow = Omit<Trigger, "prelude" | "watches" | "last"> & { prelude: string; watches: string; last: number };
+type ScriptTriggerRow = Omit<ScriptTrigger, "prelude" | "watches" | "held_at_last_check"> & { prelude: string; watches: string; held_at_last_check: number };
 
-const toTrigger = (r: TriggerRow): Trigger => ({ ...r, prelude: JSON.parse(r.prelude), watches: JSON.parse(r.watches), last: !!r.last });
+const toScriptTrigger = (r: ScriptTriggerRow): ScriptTrigger => ({ ...r, prelude: JSON.parse(r.prelude), watches: JSON.parse(r.watches), held_at_last_check: !!r.held_at_last_check });
 
-export function addTrigger(t: Pick<Trigger, "prelude" | "condition" | "action" | "level_id" | "created"> & { watches: Record<string, unknown> }): void {
+export function addScriptTrigger(t: Pick<ScriptTrigger, "prelude" | "condition" | "action" | "level_id" | "created"> & { watches: Record<string, unknown> }): void {
   db.prepare<[string, string, string, string, number | null, number]>(
-    "INSERT INTO triggers (prelude, condition, action, watches, level_id, created) VALUES (?, ?, ?, ?, ?, ?)"
+    "INSERT INTO script_triggers (prelude, condition, action, watches, level_id, created) VALUES (?, ?, ?, ?, ?, ?)"
   ).run(JSON.stringify(t.prelude), t.condition, t.action, JSON.stringify(t.watches), t.level_id, t.created);
 }
 
 /** Triggers still watching (not failed), oldest first. */
-export function listActiveTriggers(): Trigger[] {
-  return db.prepare<[], TriggerRow>("SELECT * FROM triggers WHERE error IS NULL ORDER BY id").all().map(toTrigger);
+export function listActiveScriptTriggers(): ScriptTrigger[] {
+  return db.prepare<[], ScriptTriggerRow>("SELECT * FROM script_triggers WHERE error IS NULL ORDER BY id").all().map(toScriptTrigger);
 }
 
-export function listTriggers(): Trigger[] {
-  return db.prepare<[], TriggerRow>("SELECT * FROM triggers ORDER BY id").all().map(toTrigger);
+export function listScriptTriggers(): ScriptTrigger[] {
+  return db.prepare<[], ScriptTriggerRow>("SELECT * FROM script_triggers ORDER BY id").all().map(toScriptTrigger);
 }
 
 /** Records a check: whether the condition held, the watched values seen, and the time if it went off. */
-export function setTriggerState(id: number, last: boolean, watches: Record<string, VarValue>, firedAt: number | null): void {
-  db.prepare<[number, string, number | null, number]>("UPDATE triggers SET last = ?, watches = ?, fired = COALESCE(?, fired) WHERE id = ?")
-    .run(last ? 1 : 0, JSON.stringify(watches), firedAt, id);
+export function recordScriptTriggerCheck(id: number, held: boolean, watches: Record<string, VarValue>, firedAt: number | null): void {
+  db.prepare<[number, string, number | null, number]>("UPDATE script_triggers SET held_at_last_check = ?, watches = ?, fired = COALESCE(?, fired) WHERE id = ?")
+    .run(held ? 1 : 0, JSON.stringify(watches), firedAt, id);
 }
 
-export function setTriggerError(id: number, error: string): void {
-  db.prepare<[string, number]>("UPDATE triggers SET error = ? WHERE id = ?").run(error, id);
+export function failScriptTrigger(id: number, error: string): void {
+  db.prepare<[string, number]>("UPDATE script_triggers SET error = ? WHERE id = ?").run(error, id);
 }
 
-export function deleteTrigger(id: number): void {
-  db.prepare<[number]>("DELETE FROM triggers WHERE id = ?").run(id);
+export function deleteScriptTrigger(id: number): void {
+  db.prepare<[number]>("DELETE FROM script_triggers WHERE id = ?").run(id);
 }
 
 export interface MapSecret {

@@ -54,6 +54,8 @@ renameColumn("ranks", "group_id", "profession_id");
 renameColumn("rank_modifiers", "profession_id", "rank_id");
 renameColumn("rank_items", "profession_id", "rank_id");
 renameColumn("actions", "profession_id", "rank_id");
+renameTable("triggers", "script_triggers"); // ON triggers scripts leave waiting (not the map's triggers)
+renameColumn("script_triggers", "last", "held_at_last_check");
 db.exec("DROP TABLE IF EXISTS character_professions"); // ticked professions from before ranks (long since a character's rank_id)
 
 db.exec(`
@@ -320,7 +322,7 @@ db.exec("INSERT OR IGNORE INTO calendar (id, now) VALUES (1, 0)");
 db.exec(`CREATE TABLE IF NOT EXISTS timers (name TEXT PRIMARY KEY, started REAL NOT NULL)`);
 addColumn("timers", "duration", "REAL"); // minutes until it expires; null = never
 // ON … THEN triggers made by scripts: checked whenever game state changes, run once when the condition holds.
-db.exec(`CREATE TABLE IF NOT EXISTS triggers (
+db.exec(`CREATE TABLE IF NOT EXISTS script_triggers (
   id INTEGER PRIMARY KEY,
   prelude TEXT NOT NULL DEFAULT '[]',
   condition TEXT NOT NULL,
@@ -330,8 +332,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS triggers (
   fired REAL,
   error TEXT
 )`);
-addColumn("triggers", "watches", "TEXT NOT NULL DEFAULT '{}'"); // JSON: watched WITH names -> value at the last check
-addColumn("triggers", "last", "INTEGER NOT NULL DEFAULT 0"); // 1 = the condition held at the last check
+addColumn("script_triggers", "watches", "TEXT NOT NULL DEFAULT '{}'"); // JSON: watched WITH names -> value at the last check
+addColumn("script_triggers", "held_at_last_check", "INTEGER NOT NULL DEFAULT 0"); // 1 = the condition held at the last check
 // Animated effects on a level, drawn in the order added. No position = covers the whole map.
 db.exec(`CREATE TABLE IF NOT EXISTS map_effects (
   id INTEGER PRIMARY KEY,

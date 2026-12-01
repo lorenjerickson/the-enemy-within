@@ -12,9 +12,9 @@ import {
 const STORY = 1 as StoryId;
 
 const foundWith = (r: DiscoveryRow): FoundWith | null =>
-  r.location_id !== null ? { kind: "location", id: r.location_id as LocationId }
-  : r.character_id !== null ? { kind: "character", id: r.character_id as CharacterId }
-  : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId }
+  r.found_with_location_id !== null ? { kind: "location", id: r.found_with_location_id as LocationId }
+  : r.found_with_character_id !== null ? { kind: "character", id: r.found_with_character_id as CharacterId }
+  : r.found_with_item_id !== null ? { kind: "item", id: r.found_with_item_id as ItemId }
   : null;
 const toDiscovery = (r: DiscoveryRow): Discovery => ({
   id: r.id as DiscoveryId, storyId: STORY, title: r.title, text: r.text, kind: r.kind, foundWith: foundWith(r),
@@ -23,9 +23,9 @@ const toDiscovery = (r: DiscoveryRow): Discovery => ({
 });
 const discoveryRow = (d: DiscoveryFields): Omit<DiscoveryRow, "id" | "owner_name"> => ({
   title: d.title, text: d.text, kind: d.kind,
-  location_id: d.foundWith?.kind === "location" ? d.foundWith.id : null,
-  character_id: d.foundWith?.kind === "character" ? d.foundWith.id : null,
-  item_id: d.foundWith?.kind === "item" ? d.foundWith.id : null,
+  found_with_location_id: d.foundWith?.kind === "location" ? d.foundWith.id : null,
+  found_with_character_id: d.foundWith?.kind === "character" ? d.foundWith.id : null,
+  found_with_item_id: d.foundWith?.kind === "item" ? d.foundWith.id : null,
   objective_id: d.objectiveId, found: d.found ? 1 : 0, reveal: d.reveal, reveal_skill: d.revealSkill, reveal_dc: d.revealDc, on_found: d.onFound,
 });
 const toObjective = (r: ObjectiveRow): Objective => ({

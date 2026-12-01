@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character } from "./seed";
 import { getCharacter } from "@/lib/db/catalog";
-import { getVars, listActiveTriggers } from "@/lib/db/story";
+import { getVars, listActiveScriptTriggers } from "@/lib/db/story";
 import { setGameTime } from "@/lib/db/calendar";
 import { characterHealth } from "@/lib/health";
 import { checkGameState, fireTriggers, tryGameScript } from "@/lib/game";
@@ -55,7 +55,7 @@ test("select() in a script asks the GM, then carries on with the answer", () => 
 
 test("ON triggers go off once when their condition becomes true", () => {
   assert.equal(tryGameScript("ON game.vars.door == 'open' DO\n   game.vars.ambush += 1").ok, true);
-  assert.equal(listActiveTriggers().length, 1);
+  assert.equal(listActiveScriptTriggers().length, 1);
   tryGameScript("game.vars.door = 'open'");
   assert.equal(getVars().ambush, 1);
   tryGameScript("game.vars.other = 1");

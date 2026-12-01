@@ -1,4 +1,4 @@
-import { addColumn, db } from "@/lib/db/connection";
+import { addColumn, db, renameColumn } from "@/lib/db/connection";
 import { getGameTime } from "@/lib/db/calendar"; // storage reads the clock from storage (lib/services builds on this module)
 import { listPartyMembers } from "@/lib/db/tokens";
 
@@ -15,15 +15,20 @@ export type Relation = (typeof RELATIONS)[number];
 export const OBJECTIVE_STATUSES = ["open", "succeeded", "failed"] as const;
 export type ObjectiveStatus = (typeof OBJECTIVE_STATUSES)[number];
 
+// Where a discovery is found (2026-11-30: was location_id, character_id, item_id).
+renameColumn("discoveries", "location_id", "found_with_location_id");
+renameColumn("discoveries", "character_id", "found_with_character_id");
+renameColumn("discoveries", "item_id", "found_with_item_id");
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS discoveries (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
     text TEXT NOT NULL DEFAULT '',
     kind TEXT NOT NULL DEFAULT 'truth',        -- DiscoveryKind, GM only
-    location_id INTEGER REFERENCES locations(id),   -- owner: a location, a character or an item (or none)
-    character_id INTEGER REFERENCES characters(id),
-    item_id INTEGER REFERENCES items(id),
+    found_with_location_id INTEGER REFERENCES locations(id),   -- where it's found: at a location, from a character, on an item (or none)
+    found_with_character_id INTEGER REFERENCES characters(id),
+    found_with_item_id INTEGER REFERENCES items(id),
     objective_id INTEGER REFERENCES objectives(id), -- the objective this discovery assigns
     found INTEGER NOT NULL DEFAULT 0,             -- 1 = the party has learned it
     reveal TEXT NOT NULL DEFAULT '',              -- how it's found, e.g. "searching the desk"
@@ -86,9 +91,9 @@ export interface Discovery {
   title: string;
   text: string;
   kind: DiscoveryKind;
-  location_id: number | null;
-  character_id: number | null;
-  item_id: number | null;
+  found_with_location_id: number | null;
+  found_with_character_id: number | null;
+  found_with_item_id: number | null;
   objective_id: number | null;
   found: 0 | 1;
   reveal: string; // how it's found
@@ -98,10 +103,10 @@ export interface Discovery {
   owner_name: string | null; // the location's, character's or item's name
 }
 
-const DISCOVERY_SELECT = `SELECT d.id, d.title, d.text, d.kind, d.location_id, d.character_id, d.item_id, d.objective_id, d.found,
+const DISCOVERY_SELECT = `SELECT d.id, d.title, d.text, d.kind, d.found_with_location_id, d.found_with_character_id, d.found_with_item_id, d.objective_id, d.found,
   d.reveal, d.reveal_skill, d.reveal_dc, d.on_found, COALESCE(l.name, c.name, i.name) AS owner_name
-  FROM discoveries d LEFT JOIN locations l ON l.id = d.location_id LEFT JOIN characters c ON c.id = d.character_id
-  LEFT JOIN items i ON i.id = d.item_id`;
+  FROM discoveries d LEFT JOIN locations l ON l.id = d.found_with_location_id LEFT JOIN characters c ON c.id = d.found_with_character_id
+  LEFT JOIN items i ON i.id = d.found_with_item_id`;
 
 export function listDiscoveries(): Discovery[] {
   return db.prepare<[], Discovery>(`${DISCOVERY_SELECT} ORDER BY d.title`).all();
@@ -116,14 +121,14 @@ export function saveDiscovery(id: number | null, d: Omit<Discovery, "id" | "owne
   if (id === null) {
     return Number(
       db.prepare<Omit<Discovery, "id" | "owner_name">>(
-        `INSERT INTO discoveries (title, text, kind, location_id, character_id, item_id, objective_id, found, reveal, reveal_skill, reveal_dc, on_found)
-         VALUES (@title, @text, @kind, @location_id, @character_id, @item_id, @objective_id, @found, @reveal, @reveal_skill, @reveal_dc, @on_found)`
+        `INSERT INTO discoveries (title, text, kind, found_with_location_id, found_with_character_id, found_with_item_id, objective_id, found, reveal, reveal_skill, reveal_dc, on_found)
+         VALUES (@title, @text, @kind, @found_with_location_id, @found_with_character_id, @found_with_item_id, @objective_id, @found, @reveal, @reveal_skill, @reveal_dc, @on_found)`
       ).run(d).lastInsertRowid
     );
   }
   db.prepare<Omit<Discovery, "owner_name">>(
-    `UPDATE discoveries SET title = @title, text = @text, kind = @kind, location_id = @location_id, character_id = @character_id,
-       item_id = @item_id, objective_id = @objective_id, found = @found, reveal = @reveal, reveal_skill = @reveal_skill,
+    `UPDATE discoveries SET title = @title, text = @text, kind = @kind, found_with_location_id = @found_with_location_id, found_with_character_id = @found_with_character_id,
+       found_with_item_id = @found_with_item_id, objective_id = @objective_id, found = @found, reveal = @reveal, reveal_skill = @reveal_skill,
        reveal_dc = @reveal_dc, on_found = @on_found WHERE id = @id`
   ).run({ ...d, id });
   return id;
