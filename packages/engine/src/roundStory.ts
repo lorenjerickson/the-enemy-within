@@ -32,7 +32,7 @@ export type StoryEvent = { sec: number } & (
   | { k: "healed"; who: number; source: string; much: number }
   | { k: "late"; who: number; action: string; heldBy?: number | null; target?: number | null }
   | { k: "afflicted"; who: number; name: string; by: number | null; aura?: boolean } // an effect (Poisoned…) put on them (aura: by `by`'s aura, while within it)
-  | { k: "stopped"; who: number; action: string; target: number | null; why: string } // a condition stopped it (why: its name, or "spare": they can't attack whoever hypnotized them)
+  | { k: "stopped"; who: number; action: string; target: number | null; why: string } // an effect stopped it (why: its name, or "spare": they can't attack whoever hypnotized them)
   | { k: "strain"; who: number; attribute: string; points: number; source: string } // strain points on an attribute (negative: relieved)
   | { k: "effect"; who: number; name: string; much: number; heal: boolean; hurt?: number; from?: number } // an effect's round of damage or healing (from: whose trigger it was)
   | { k: "temphp"; who: number; source: string; much: number } // temporary health granted

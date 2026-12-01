@@ -25,7 +25,7 @@ export type Modifier =
   | { kind: "boost"; target: ModifierTarget; value: string; unit?: string } // add a number or dice (+2, -1d4); unit: a speed change's (unsaid: ft per round)
   | { kind: "roll"; roll: RollKind; mode: "advantage" | "disadvantage" }
   | { kind: "periodic"; value: string; heal: boolean; damageType: DamageType | ""; saveAttr?: Attribute | ""; saveDc?: number; savePct?: number } // at the end of each round (a save leaves savePct % of the damage)
-  | { kind: "instant"; value: string; heal: boolean; damageType: DamageType | "" } // once, as the condition lands (a healing draught)
+  | { kind: "instant"; value: string; heal: boolean; damageType: DamageType | "" } // once, as the effect lands (a healing draught)
   | { kind: "resist"; damageType: DamageType; level: Resist } // how they take a kind of damage
   | { kind: "extra"; value: string; damageType: DamageType | ""; when: "dealing" | "taking" } // extra dice on a hit: on their hits, or on hits against them (by whoever put it on them)
   | { kind: "forbid"; what: Forbid } // can't do it at all (Incapacitated: no actions, bonus actions or reactions)
@@ -37,15 +37,15 @@ export type Modifier =
   | { kind: "maxhp"; value: number } // maximum health raised (or lowered) while it lasts
   | Trigger
   | RollTweak // reroll / minroll / crit / nocrit: what happens to the dice
-  | { kind: "strain"; attribute: Attribute; points: number } // strain points on an attribute as it lands (each −1; negative: treatment takes them off); they outlast the condition and drain with rest
+  | { kind: "strain"; attribute: Attribute; points: number } // strain points on an attribute as it lands (each −1; negative: treatment takes them off); they outlast the effect and drain with rest
   | { kind: "sense"; sense: Sense; range?: number } // what they can see, and whether they can be seen (darkvision: range in ft; blind: how far they still perceive, ft, default 5)
   | { kind: "cap"; target: ModifierTarget | "darkvision"; value: number; unit?: string } // at most this ("reduced to"); the lowest cap wins, over boosts and "becomes"
-  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: EffectKind }; // look: drawn round them on the map (a green haze) // gives a condition to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that condition, filled in when read
+  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: EffectKind }; // look: drawn round them on the map (a green haze) // gives an effect to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that effect, filled in when read
 
 /**
  * Something that fires on an event: when they're hit (the other creature: the attacker) or when they hit someone (the
  * other: whoever they hit), in melee or by any attack. It can damage the other creature (a save may halve or negate it)
- * and put a condition on the other creature or on themselves. Their condition can end as it fires (its lifecycle says).
+ * and put an effect on the other creature or on themselves. Their effect can end as it fires (its lifecycle says).
  */
 export type TriggerEvent = "hit" | "hitting" | "moves" | "start" | "damaged" | "attacked" | "would_hit"; // would_hit: an attack roll against them would hit, before it counts (the other: the attacker) // attacked: a creature attacks them, before the roll (the other: the attacker) // damaged: any damage they take (the other: whoever dealt it, if anyone) // moves / start: no one else in it (they take its damage; "the other" is themselves)
 export type Trigger = {
@@ -59,11 +59,11 @@ export type Trigger = {
   saveHalves: boolean; // a save halves it (else negates it)
   effect: number; // a catalog effect put on someone (0 = none)
   effectOn: "other" | "self";
-  given?: Effect; // that condition, filled in when read
+  given?: Effect; // that effect, filled in when read
   damageTo?: "other" | "self"; // who takes the damage (or the healing): the other creature (default), or whoever has it (backwash)
   heal?: boolean; // heals instead of damaging
   amountMod?: { whose: "self" | "other"; attr: Attribute }; // adds an attribute's modifier (whoever has it, or the other creature) to the amount
-  from?: "anyone" | "source"; // only when the other creature is the one that applied the condition
+  from?: "anyone" | "source"; // only when the other creature is the one that applied the effect
   savePct?: number; // what a successful save leaves of the damage, % (else saveHalves: 50 or 0)
   reroll?: boolean; // the other creature rerolls the attack and uses the lower result (would_hit)
   reaction?: boolean; // uses their reaction: fires only if it's unspent this round (and reactions aren't stopped), then it's spent
@@ -96,11 +96,11 @@ export function unseenModes(attacker: Senses, target: Senses): ("advantage" | "d
   return [...(!seesThem(attacker, target) ? (["disadvantage"] as const) : []), ...(!seesThem(target, attacker) ? (["advantage"] as const) : [])];
 }
 
-/** What a modifier can forbid: a kind of step, moving, or attacking whoever put the condition on them (Hypnotized). */
+/** What a modifier can forbid: a kind of step, moving, or attacking whoever put the effect on them (Hypnotized). */
 export type Forbid = "actions" | "bonus" | "reactions" | "movement" | "attack-source";
 export const FORBIDS: [Forbid, string][] = [["actions", "actions"], ["bonus", "bonus actions"], ["reactions", "reactions"], ["movement", "moving"], ["attack-source", "attacking whoever caused it"]];
 
-/** What a creature can't do now, and why (the condition or effect's name), plus saves it fails and who it can't attack. */
+/** What a creature can't do now, and why (the effect's name), plus saves it fails and who it can't attack. */
 export interface Restrictions {
   forbid: Partial<Record<"action" | "bonus" | "reaction" | "movement", string>>; // by step kind (as stepKind names them)
   autofail: Attribute[];
@@ -108,7 +108,7 @@ export interface Restrictions {
 }
 export const noRestrictions = (): Restrictions => ({ forbid: {}, autofail: [], spare: [] });
 const STEP_KIND: Record<Exclude<Forbid, "attack-source">, "action" | "bonus" | "reaction" | "movement"> = { actions: "action", bonus: "bonus", reactions: "reaction", movement: "movement" };
-/** Adds a set of modifiers' restrictions (from a condition named `name`, put on by `by`). */
+/** Adds a set of modifiers' restrictions (from an effect named `name`, put on by `by`). */
 export function restrictionsOf(mods: Modifier[], name: string, by: number | null, into: Restrictions = noRestrictions()): Restrictions {
   for (const m of mods) {
     if (m.kind === "forbid") {
@@ -213,7 +213,7 @@ export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != nu
 export const modifiersOf = (c: Effect): Modifier[] => c.modifiers ?? [];
 
 /**
- * A creature's conditions with `c` put on again (lasting `rounds`, by `by`), by its re-application rule: refresh (its
+ * A creature's effects with `c` put on again (lasting `rounds`, by `by`), by its re-application rule: refresh (its
  * rounds start over), stack (another alongside, up to its limit; past that the one with fewest rounds left starts
  * over) or ignore (no change). `applied` says whether anything changed.
  */
@@ -229,10 +229,10 @@ export function reapplied(list: EffectInstance[], c: Effect, rounds: number, by:
   return { list: [...list.filter((a) => !same.includes(a)), fresh], applied: true }; // (one from an aura stays, for as long as they're within it)
 }
 
-/** Whether a condition stays on once it has landed (an instant heal and nothing else doesn't). */
+/** Whether an effect stays on once it has landed (an instant heal and nothing else doesn't). */
 export const lingers = (c: Effect) => modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
 
-/** What a condition's modifiers do to rolls, as a status's boosts and roll grants. */
+/** What an effect's modifiers do to rolls, as a status's boosts and roll grants. */
 export function rollChanges(mods: Modifier[]): { boosts: Boost[]; grants: RollGrant[]; sets: { target: ModifierTarget; value: number; plus?: Attribute }[]; factors: { target: ModifierTarget; factor: number }[]; tweaks: RollTweak[]; caps: { target: ModifierTarget; value: number }[] } {
   return {
     boosts: mods.flatMap((m) => (m.kind === "boost" ? [{ target: m.target, value: m.value, ...(m.unit ? { unit: m.unit } : {}) }] : [])),

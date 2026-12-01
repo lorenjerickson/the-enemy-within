@@ -41,7 +41,7 @@ export interface Contest {
   b: { id: number; name: string; from: Pos };
   spot: Pos;
 }
-/** A player's character must save against a condition landing on it mid-round: resolving waits for their roll. */
+/** A player's character must save against an effect landing on it mid-round: resolving waits for their roll. */
 export interface SaveRequest {
   sec: number;
   key: string; // "save:sec:conditionId:tokenId", where their roll's total is kept among the decisions
@@ -140,9 +140,9 @@ export function resolveMovement(
   effectWalls: Segment[] = walls, // what stops an area (walls, closed doors; not windows)
   lasting: LastingArea[] = [], // areas already on the map: whoever is in one at the end of the round rolls its save
   decisions: Record<string, number> = {}, // the GM's calls on contested moves: "lowId:highId@col,row" → who gets the spot
-  afflictions: Map<number, EffectInstance[]> = new Map(), // conditions on anyone (Poisoned…): ticked at the end of the round
+  afflictions: Map<number, EffectInstance[]> = new Map(), // effects on anyone (Poisoned…): ticked at the end of the round
   rollers: Set<number> = new Set(), // players' characters: they roll their own saves (kept in `decisions` as "save:…")
-  auraPasses: Set<string> = new Set(), // who passed the save against an aura's condition ("token:condition"): safe until they leave it
+  auraPasses: Set<string> = new Set(), // who passed the save against an aura's effect ("token:effect"): safe until they leave it
   lit: (p: Pos) => boolean = () => true, // whether a spot is lit (light sources, the level's overall light): in the dark, only darkvision sees
   traps: RoundTrap[] = [], // the GM's traps on the level: they spring on whoever comes into one (each second), starts the round in one, or ends it in one
   triggers: MapTrigger[] = [], // the GM's map triggers: noted the second they fire (their outcomes happen after the round), stopping the mover at once
@@ -242,9 +242,9 @@ export function resolveMovement(
     return fighters.get(id)?.save?.(attr, helpMode(id)) ?? { total: 0, text: "no save" };
   };
   const saveAgainst = (id: number, attr: Attribute, dc: number, key: string, what: string, sec: number): number => saveRoll(id, attr, dc, key, what, sec).total;
-  /** A save to end a condition, rolled by its player (the round waits) or the server. */
+  /** A save to end an effect, rolled by its player (the round waits) or the server. */
   const endRoll: SaveRoll = (id, attr, dc, what, sec) => saveRoll(id, attr, dc, `end:${sec}:${what}:${id}`, `${what} (to shake it off)`, sec);
-  /** Puts a condition on someone mid-round (`aura`: from that creature's aura, while they're within it); false if they resist it or nothing changes. */
+  /** Puts an effect on someone mid-round (`aura`: from that creature's aura, while they're within it); false if they resist it or nothing changes. */
   const afflict = (id: number, c: Effect, by: number | null, sec: number, aura?: number, area?: number): boolean => {
     // A save as it lands: a player rolls their own (the round waits for it), the server rolls for the GM's creatures.
     let rounds = c.rounds;
@@ -284,7 +284,7 @@ export function resolveMovement(
         }
       }
     }
-    // Strain as it lands: points on an attribute that outlast the condition (kept after the round; they count from now on).
+    // Strain as it lands: points on an attribute that outlast the effect (kept after the round; they count from now on).
     for (const m of modifiersOf(c)) if (m.kind === "strain" && m.points) {
       strains.push({ tokenId: id, attribute: m.attribute, points: m.points });
       if (m.points > 0) fighters.get(id)?.statuses?.push({ source: `${c.name} (strain)`, boosts: [{ target: `attribute:${m.attribute}`, value: `-${m.points}` }], grants: [] });
@@ -299,7 +299,7 @@ export function resolveMovement(
       story.push({ sec, k: "temphp", who: id, source: c.name, much: n });
     }
     if (!lingers(c)) return false; // nothing more to it
-    // Concentration: a caster keeps up one concentration condition at a time; a different one ends the old.
+    // Concentration: a caster keeps up one concentration effect at a time; a different one ends the old.
     if (c.concentration && by !== null && aura == null && area == null) {
       const old = keptUpBy(by).filter((k) => k.a.effect.id !== c.id);
       if (old.length) {
@@ -320,7 +320,7 @@ export function resolveMovement(
       if ((afflicted.get(id) ?? []).some((a) => a.area === area && a.effect.id === c.id)) return false;
       afflicted.set(id, [...(afflicted.get(id) ?? []), { effect: c, roundsLeft: 1, by, area }]);
     } else {
-      const r = reapplied(afflicted.get(id) ?? [], c, rounds, by); // refresh, stack or ignore (the condition says)
+      const r = reapplied(afflicted.get(id) ?? [], c, rounds, by); // refresh, stack or ignore (the effect says)
       if (!r.applied) {
         log.push(`${sec} s: ${nameOf(id)} is already ${c.name.toLowerCase()}: no change.`);
         return false;
@@ -333,7 +333,7 @@ export function resolveMovement(
     log.push(aura != null ? `${sec} s: ${nameOf(id)} comes within ${nameOf(aura)}'s aura: ${c.name} (${describeEffect(c, false)}) while there.` : `${sec} s: ${nameOf(id)} is affected by ${c.name} (${describeEffect(c)}).`);
     return true;
   };
-  /** A condition ends mid-round: off them, and what it did (rolls, limits, extras) stops counting from now on. */
+  /** An effect ends mid-round: off them, and what it did (rolls, limits, extras) stops counting from now on. */
   const release = (id: number, a: EffectInstance, why: "save" | "damage" | "attack" | "concentration" | "left" | "trigger", sec: number) => {
     const c = a.effect, f = fighters.get(id);
     afflicted.set(id, (afflicted.get(id) ?? []).filter((x) => x !== a));
@@ -350,13 +350,13 @@ export function resolveMovement(
     if (why === "damage" || why === "attack") log.push(`${sec} s: ${nameOf(id)} is no longer ${c.name.toLowerCase()} (${why === "damage" ? "hurt" : "they attacked"}).`);
     story.push({ sec, k: "effectEnds", who: id, name: c.name, why });
   };
-  /** A save to end a condition, now (start of the round, when hurt, or spending an action on it). */
+  /** A save to end an effect, now (start of the round, when hurt, or spending an action on it). */
   const endSave = (id: number, a: EffectInstance, sec: number) => {
     const s = saveToEnd(a, fighters.get(id), nameOf(id), (attr, dc) => endRoll(id, attr, dc, a.effect.name, sec));
     if (s.line) log.push(`${sec} s: ${s.line}`);
     if (s.ended) release(id, a, "save", sec);
   };
-  /** Hurt: conditions that end when hurt end; those saved against when hurt get their save (not `except`, the one hurting them). */
+  /** Hurt: effects that end when hurt end; those saved against when hurt get their save (not `except`, the one hurting them). */
   const wasHurt = (id: number, sec: number, amount: number, except?: number, by: number | null = null) => {
     for (const a of [...(afflicted.get(id) ?? [])]) {
       if (a.effect.id === except || whileWithin(a)) continue;
@@ -366,7 +366,7 @@ export function resolveMovement(
     concentrationCheck(id, sec, amount);
     onDamaged(id, sec, by); // "when you take damage" triggers
   };
-  /** Everything a caster keeps up by concentrating (their concentration conditions on anyone). */
+  /** Everything a caster keeps up by concentrating (their concentration effects on anyone). */
   const keptUpBy = (caster: number) => [...afflicted].flatMap(([id, list]) => list.filter((a) => a.by === caster && a.effect.concentration && !whileWithin(a)).map((a) => ({ id, a })));
   /** Their concentration breaks: everything they kept up ends, on everyone. */
   const breakConcentration = (caster: number, sec: number, why: string) => {
@@ -387,7 +387,7 @@ export function resolveMovement(
   /** Whether a spot is in fog now: as the round began, or smoke a hazard let out this round (from the second it went off). */
   const smokeOut: AreaAt[] = []; // smoke let out this round (pushed as its hazard goes off)
   const foggy = (p: { x: number; y: number }) => fogAt(p) || smokeOut.some((a) => inArea(a, p));
-  /** What someone can see and whether they can be seen, now: their own senses and the conditions on them as they stand this second. */
+  /** What someone can see and whether they can be seen, now: their own senses and the effects on them as they stand this second. */
   const sensesNow = (id: number): Senses => sensesFrom([...(fighters.get(id)?.senseMods ?? []), ...(afflicted.get(id) ?? []).flatMap((a) => modifiersOf(a.effect))]); // every source at once (best darkvision, then caps; shortest blindness)
 
   /** Whether `viewer` can see `target` now: not invisible to them, within 5 ft if they're blind, and lit or within their darkvision. */
@@ -411,14 +411,14 @@ export function resolveMovement(
   const unseen = (attacker: number, target: number): RollMode[] => {
     return [...(!sightOf(attacker, target) ? (["disadvantage"] as const) : []), ...(!sightOf(target, attacker) ? (["advantage"] as const) : []), ...helpMode(attacker)]; // helped (Assist): advantage, then spent
   };
-  /** A creature's triggers: its own (and its gear's), and those of conditions on it. */
+  /** A creature's triggers: its own (and its gear's), and those of effects on it. */
   const triggersOf = (id: number) => [
     ...(fighters.get(id)?.triggers ?? []).map((t) => ({ ...t, a: undefined as EffectInstance | undefined })),
     ...(afflicted.get(id) ?? []).flatMap((a) => modifiersOf(a.effect).flatMap((mod) => (mod.kind === "trigger" ? [{ mod, name: a.effect.name, a }] : []))),
   ];
   /**
    * A hit landed: the target's "when hit" triggers fire (on the attacker) and the attacker's "when they hit" ones (on
-   * the target): damage to the other (a save may halve or negate it), a condition on someone, and a condition that
+   * the target): damage to the other (a save may halve or negate it), an effect on someone, and an effect that
    * ends once its trigger fires ends. Triggered damage isn't a hit, so it doesn't set off more.
    */
   const onHit = (attacker: number, target: number, melee: boolean, sec: number) => {
@@ -438,7 +438,7 @@ export function resolveMovement(
   };
   /**
    * An attack roll against someone would hit: their "when an attack would hit you" triggers fire first (Shield: a
-   * condition raising their defense; Silvery Barbs: the attacker rerolls and uses the lower result). Returns the roll
+   * effect raising their defense; Silvery Barbs: the attacker rerolls and uses the lower result). Returns the roll
    * that stands; the caller checks it against their defense as it is now.
    */
   let rerollAsked = false;
@@ -475,7 +475,7 @@ export function resolveMovement(
       fireTrigger({ ...t, owner: id, other: id }, `tsave:${sec}:${on}:${id}:${i}`, sec);
     });
   };
-  /** A trigger fires: damage to the other creature (a save may halve or negate it), a condition on someone, and its condition may end. */
+  /** A trigger fires: damage to the other creature (a save may halve or negate it), an effect on someone, and its effect may end. */
   let inTrigger = false; // a trigger is firing: the damage it deals doesn't set off "when you take damage" ones (no loops)
   const fireTrigger = (t: { mod: Trigger; name: string; a?: EffectInstance; owner: number; other: number }, key: string, sec: number) => {
     const m = t.mod;
@@ -506,7 +506,7 @@ export function resolveMovement(
         const tk = takenBy(other, n, m.damageType || undefined), before = hp.get(other)!, after = Math.max(0, before - tk.n);
         hp.set(other, after);
         log.push(`${sec} s: ${t.name}${other === t.owner ? "" : ` (${nameOf(t.owner)})`} deals ${nameOf(other)} ${tk.n}${m.damageType ? ` ${m.damageType}` : ""} damage${saved}${tk.note}; ${after} left.`);
-        story.push({ sec, k: "effect", who: other, name: t.name, much: tk.n, heal: false, hurt: hurt(other, tk.n), ...(other !== t.owner ? { from: t.owner } : t.a?.by != null && t.a.by !== t.owner ? { from: t.a.by } : {}) }); // from: whose it was (their own trigger, or whoever put the condition on)
+        story.push({ sec, k: "effect", who: other, name: t.name, much: tk.n, heal: false, hurt: hurt(other, tk.n), ...(other !== t.owner ? { from: t.owner } : t.a?.by != null && t.a.by !== t.owner ? { from: t.a.by } : {}) }); // from: whose it was (their own trigger, or whoever put the effect on)
         if (tk.n > 0) wasHurt(other, sec, tk.n, undefined, t.owner);
         if (after <= 0 && before > 0) {
           down.add(other);
@@ -529,7 +529,7 @@ export function resolveMovement(
     if (inTrigger || down.has(id)) return;
     triggersOf(id).filter((t) => t.mod.on === "damaged").forEach((t, i) => fireTrigger({ ...t, owner: id, other: by ?? id }, `tsave:${sec}:damaged:${id}:${i}`, sec));
   };
-  /** Attacked someone: conditions that end when they attack end (invisibility). */
+  /** Attacked someone: effects that end when they attack end (invisibility). */
   const didAttack = (id: number, sec: number) => {
     for (const a of [...(afflicted.get(id) ?? [])]) if (a.effect.endsOnAttack && !whileWithin(a)) release(id, a, "attack", sec);
   };
@@ -599,7 +599,7 @@ export function resolveMovement(
   /**
    * A lasting area catches whoever is in it (or `only` those) when it fires: as they come in, at the start of the
    * round or at its end (as the area says). Each rolls the save (the damage dice rolled once for all); a failed save
-   * puts its conditions on them too.
+   * puts its effects on them too.
    */
   const areaCatch = (l: LastingArea, sec: number, when: AreaFires, fx: Fx[], only?: Set<number>): void => {
     if (!cause) return asOne(`area:${l.id}:${when}`, () => areaCatch(l, sec, when, fx, only)); // one interaction per creature caught
@@ -842,7 +842,7 @@ export function resolveMovement(
   const closingFor = new Map<number, { target: number; means: string }>();
   const lastHitBy = new Map<number, number>();
   const heldBy = new Map<number, number>();
-  const frozen = new Set<number>(); // told they can't move this round (a condition)
+  const frozen = new Set<number>(); // told they can't move this round (an effect)
   const movedYet = new Set<number>(); // who has moved of their own accord this round (for "when they move" triggers)
   const detoured = new Set<number>(); // told they went around a body this round
   const gaveWay = new Set<string>(); // contested moves already settled this round (told once)
@@ -856,7 +856,7 @@ export function resolveMovement(
   for (let sec = 1; sec <= ROUND_SECONDS; sec++) {
     followNow.clear();
     const logFrom = log.length;
-    // The start of the round: saves against conditions rolled then.
+    // The start of the round: saves against effects rolled then.
     if (sec === 1) for (const [id, list] of [...afflicted]) for (const a of [...list]) if (a.effect.saveWhen === "start" && a.effect.saveAttr && a.aura == null && !down.has(id)) endSave(id, a, sec);
     // The start of the round: triggers that fire then (a burning curse), on whoever has them.
     if (sec === 1) for (const id of [...new Set([...fighters.keys(), ...afflicted.keys()])]) if (where(id)) onOwn(id, "start", sec);
@@ -1066,7 +1066,7 @@ export function resolveMovement(
       const seer = moved ? enemies.find((o) => spots(o, id)) : undefined;
       if (near !== undefined || seer !== undefined) reveal(id, sec, near !== undefined ? `${nameOf(near)} is right next to them` : `${nameOf(seer!)} sees them move`);
     }
-    // Auras follow whoever gives them off: those now within one get its condition (a save as it lands, on entering), those out of it lose it.
+    // Auras follow whoever gives them off: those now within one get its effect (a save as it lands, on entering), those out of it lose it.
     syncAuras(afflicted, auraWants({ ids: [...fighters.keys()], where, allegiance: (id) => fighters.get(id)?.allegiance ?? "hostile", down, standing: (id) => fighters.get(id)?.auras ?? [], afflicted, gridless, walls: effectWalls }), passes,
       (target, c, source) => afflict(target, c, source, sec, source), (target, a) => release(target, a, "left", sec));
     // Reactions get ready in the second they're planned for (after anything planned before them): Dodge gives
@@ -1113,7 +1113,7 @@ export function resolveMovement(
       const say = (text: string) => log.push(`${sec} s: ${text}`);
       if (down.has(m.tokenId)) continue; // down: the rest of their plan is gone
       if (stepKind(step) === "reaction") continue; // reactions: readied above (and stopped there, if they're stopped)
-      // A condition stopping that kind of step (Stunned, Incapacitated): it doesn't happen.
+      // An effect stopping that kind of step (Stunned, Incapacitated): it doesn't happen.
       const k = stepKind(step), stopped = k === "free" ? undefined : fighters.get(m.tokenId)?.limits?.forbid[k];
       if (stopped) {
         say(`${m.name} can't ${step.use ? `use ${step.use.name}` : step.action} (${stopped}).`);
@@ -1213,7 +1213,7 @@ export function resolveMovement(
         leave(m.tokenId, step.use.statuses?.self, step.use.statuses?.minutes ?? 0, sec, m.tokenId);
         continue;
       }
-      // Shake off: their action spent fighting off conditions that allow it (a save against each).
+      // Shake off: their action spent fighting off effects that allow it (a save against each).
       if (step.action === "shake") {
         const list = (afflicted.get(m.tokenId) ?? []).filter((a) => a.effect.saveAction && a.effect.saveAttr && !whileWithin(a));
         if (!list.length) say(`${m.name} has nothing to shake off.`);
@@ -1473,7 +1473,7 @@ export function resolveMovement(
       triggersFor("end", sec, (t, id) => inTrap(t.area, centreOf(where(id)!)));
       // Effects tick: damage or healing, a round off each, then a save to shake it off.
       const beforeTick = new Map(hp);
-      tickAfflictions(afflicted, { hp, fighters, down, nameOf, log, story, sec, hurt, roll: endRoll, damageRoll: (id, attr, dc, what, s) => saveRoll(id, attr, dc, `dmg:${s}:${what}:${id}`, `${what} damage`, s) }); // players roll their own saves (to end conditions, against their damage)
+      tickAfflictions(afflicted, { hp, fighters, down, nameOf, log, story, sec, hurt, roll: endRoll, damageRoll: (id, attr, dc, what, s) => saveRoll(id, attr, dc, `dmg:${s}:${what}:${id}`, `${what} damage`, s) }); // players roll their own saves (to end effects, against their damage)
       for (const [id, h] of hp) if (h < (beforeTick.get(id) ?? h)) { concentrationCheck(id, sec, beforeTick.get(id)! - h); onDamaged(id, sec, null); } // hurt by damage over time
     }
     frames.push({ sec, pos: Object.fromEntries([...pos].map(([id, p]) => [id, p])), down: [...down], lines: log.slice(logFrom).map((l) => l.replace(/^\d+ s: /, "")), ...(fx.length ? { fx } : {}) });
@@ -1499,7 +1499,7 @@ export function resolveMovement(
 export type SaveRoll = (id: number, attr: Attribute, dc: number, what: string, sec: number) => { total: number; text: string };
 
 /**
- * A creature's save to end a condition: a success counts towards the saves it takes (one, unless it says more);
+ * A creature's save to end an effect: a success counts towards the saves it takes (one, unless it says more);
  * returns whether that ended it, and a line for the log. `roll`: who rolls it (default: the server).
  */
 export function saveToEnd(a: EffectInstance, f: Combatant | undefined, who: string, roll?: (attr: Attribute, dc: number) => { total: number; text: string }): { ended: boolean; line: string } {
@@ -1511,8 +1511,8 @@ export function saveToEnd(a: EffectInstance, f: Combatant | undefined, who: stri
 }
 
 /**
- * The end of a round for everyone's conditions: each effect's periodic modifiers do their damage (or healing), the
- * condition loses a round, and unless that was its last, its creature rolls the save to end it. Also used for rounds passing out of an encounter (the clock).
+ * The end of a round for everyone's effects: each effect's periodic modifiers do their damage (or healing), the
+ * effect loses a round, and unless that was its last, its creature rolls the save to end it. Also used for rounds passing out of an encounter (the clock).
  */
 export function tickAfflictions(
   afflicted: Map<number, EffectInstance[]>,
@@ -1521,7 +1521,7 @@ export function tickAfflictions(
   const at = (line: string) => log.push(story ? `${sec} s: ${line}` : line);
   for (const [id, list] of afflicted) {
     const f = fighters.get(id), keep: EffectInstance[] = [];
-    const hurtBy = new Set<number>(); // conditions whose damage hurt them this tick
+    const hurtBy = new Set<number>(); // effects whose damage hurt them this tick
     for (const a of list) {
       const c = a.effect;
       // Each of its effects' periodic modifiers: damage or healing.
@@ -1579,7 +1579,7 @@ export function tickAfflictions(
       }
       keep.push({ ...a, roundsLeft: left });
     }
-    // Hurt by a condition's damage: others that end when hurt end; those saved against when hurt get their save.
+    // Hurt by an effect's damage: others that end when hurt end; those saved against when hurt get their save.
     const stays = hurtBy.size ? keep.filter((a) => {
       if (hurtBy.has(a.effect.id) || whileWithin(a)) return true;
       if (a.effect.endsOnDamage) {

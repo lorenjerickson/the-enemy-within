@@ -31,7 +31,7 @@ export interface GearAction {
   targeting?: Targeting; // friendlies / enemies; one, exactly N, up to N or all (in range, or in its area)
   description?: string; // what it is, in the GM's words
   damageType?: string; // acid, fire…
-  kind?: "action" | "bonus" | "reaction" | "free"; // planned as that kind (none: an action). A reaction: planned as the round's reaction, on themselves (it readies conditions whose triggers react)
+  kind?: "action" | "bonus" | "reaction" | "free"; // planned as that kind (none: an action). A reaction: planned as the round's reaction, on themselves (it readies effects whose triggers react)
 }
 
 /** A gear action that does damage (an attack roll and a damage roll); one that doesn't just takes effect. */
