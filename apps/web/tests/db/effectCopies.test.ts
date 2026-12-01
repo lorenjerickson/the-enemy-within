@@ -5,7 +5,7 @@ import { db } from "@/lib/db/connection";
 import { getCondition, getEffectDef, getStandingUses, removeEffectDef, saveEffectDef, setStandingEffects, withCopies } from "@/lib/db/effects";
 import { effectCopies } from "@/lib/db/migrations";
 import { gearOf } from "@/lib/actionCard";
-import type { Modifier } from "@/lib/conditions";
+import { modifiersOf, type Modifier } from "@/lib/conditions";
 
 const poison = () => saveEffectDef(null, { name: "Poisoned", description: "", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }] as Modifier[], rounds: 3 });
 const valueOf = (m?: Modifier) => (m as { value?: string } | undefined)?.value;
@@ -18,7 +18,7 @@ test("a use added now holds a copy: a later catalog edit doesn't reach it; a kep
   const g = gearOf({ name: "Dart", kind: "action", seconds: 2, boosts: [], roll_grants: [], conditions: [use], duration_amount: 1, duration_unit: "round", damage: null, attack: null, targets: "others" } as never, (x) => getCondition(x));
   const c = g.statuses?.target?.conditions?.[0];
   assert.equal(c?.rounds, 3, "the dart's own copy, not the catalog's 9 rounds");
-  assert.equal(valueOf(c?.effects[0].modifiers[0]), "1d4");
+  assert.equal(valueOf(c && modifiersOf(c)[0]), "1d4");
   const [kept] = withCopies([{ id, on: "target" as const }], [use], (a, b) => a.id === b.id);
   assert.equal(kept.copy?.rounds, 3, "saving the action again keeps its copy");
 });

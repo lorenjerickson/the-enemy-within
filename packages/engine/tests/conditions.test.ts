@@ -102,7 +102,7 @@ test("lingers: an instant heal doesn't stay; anything ongoing does", () => {
 });
 
 test("rollChanges turns modifiers into status pieces", () => {
-  const r = rollChanges(cond(6, [
+  const r = rollChanges([
     { kind: "boost", target: "attack", value: "+1" },
     { kind: "roll", roll: "attack", mode: "disadvantage" },
     { kind: "set", target: "attribute:might", value: 19 },
@@ -110,7 +110,7 @@ test("rollChanges turns modifiers into status pieces", () => {
     { kind: "crit", range: 19 },
     { kind: "cap", target: "attribute:might", value: 8 },
     { kind: "cap", target: "darkvision", value: 0 },
-  ]));
+  ]);
   assert.deepEqual(r.boosts, [{ target: "attack", value: "+1" }]);
   assert.deepEqual(r.grants, [{ roll: "attack", mode: "disadvantage" }]);
   assert.deepEqual(r.sets, [{ target: "attribute:might", value: 19 }]);

@@ -52,7 +52,7 @@ export function standingEffects(tokenId: number, equipment?: Equipment): (Effect
 
 /** Standing effects as statuses (their boosts and roll effects). */
 export const standingStatuses = (tokenId: number, equipment?: Equipment): Status[] =>
-  standingEffects(tokenId, equipment).map((e) => ({ source: `${e.name} (${e.from})`, ...rollChanges({ effects: [e] }) })).filter((s) => s.boosts.length || s.grants.length || s.sets.length || s.factors.length || s.tweaks.length || s.caps.length);
+  standingEffects(tokenId, equipment).map((e) => ({ source: `${e.name} (${e.from})`, ...rollChanges(e.modifiers) })).filter((s) => s.boosts.length || s.grants.length || s.sets.length || s.factors.length || s.tweaks.length || s.caps.length);
 
 /** How a token takes each kind of damage now: its standing effects and the conditions on it. */
 export function resistancesOf(tokenId: number, levelId: number, equipment?: Equipment): Record<string, Resist[]> {
@@ -132,7 +132,7 @@ export function changesOn(tokenId: number): Status[] {
   if (!t) return [];
   return [
     ...(listTokenStatuses(t.level_id).get(tokenId) ?? []),
-    ...(listAfflictions(t.level_id).get(tokenId) ?? []).map((a) => ({ source: a.effect.name, ...rollChanges(a.effect) })),
+    ...(listAfflictions(t.level_id).get(tokenId) ?? []).map((a) => ({ source: a.effect.name, ...rollChanges(modifiersOf(a.effect)) })),
     ...standingStatuses(tokenId),
     ...professionStatuses(t.character_id),
     ...(strainStatus(tokenId) ? [strainStatus(tokenId)!] : []),

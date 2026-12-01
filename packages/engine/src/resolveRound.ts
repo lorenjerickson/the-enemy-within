@@ -327,7 +327,7 @@ export function resolveMovement(
       }
       afflicted.set(id, r.list);
     }
-    const rolls = rollChanges(c);
+    const rolls = rollChanges(modifiersOf(c));
     if (rolls.boosts.length || rolls.grants.length || rolls.sets.length || rolls.factors.length || rolls.tweaks.length || rolls.caps.length) fighters.get(id)?.statuses?.push({ source: c.name, ...rolls });
     story.push({ sec, k: "afflicted", who: id, name: c.name, by, ...(aura != null ? { aura: true } : {}) });
     log.push(aura != null ? `${sec} s: ${nameOf(id)} comes within ${nameOf(aura)}'s aura: ${c.name} (${describeCondition(c, false)}) while there.` : `${sec} s: ${nameOf(id)} is affected by ${c.name} (${describeCondition(c)}).`);

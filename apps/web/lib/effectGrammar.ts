@@ -11,7 +11,7 @@ import { SPEED_CHANGE_UNITS } from "@/lib/speed";
  */
 import { DAMAGE_TYPES, type RollKind } from "@/lib/actions";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
-import type { Duration, Lifecycle, Modifier } from "@/lib/conditions";
+import { modifiersOf, type Duration, type Lifecycle, type Modifier } from "@/lib/conditions";
 import { MODIFIER_TARGET_GROUPS, SKILLS, type ModifierTarget } from "@/lib/modifiers";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { EFFECT_KINDS, EFFECT_LABELS, type EffectKind } from "@/lib/effects";
@@ -388,7 +388,7 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
       const amount = m.amountMod ? `${m.amountMod.whose === "other" ? "its" : "your"}:${m.amountMod.attr}` : m.damage;
       if (m.heal) return [{ when, ...from, outcome: "your_health", amount }];
       // A stacking condition a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
-      const g = m.given, b = g?.effects.length === 1 && g.effects[0].modifiers.length === 1 ? g.effects[0].modifiers[0] : undefined;
+      const g = m.given, given = g ? modifiersOf(g) : [], b = given.length === 1 ? given[0] : undefined;
       if (m.on === "damaged" && m.conditionOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
         return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
       if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damageType || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];

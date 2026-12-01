@@ -211,7 +211,8 @@ export interface EffectInstance {
 /** Lasts while they're within something (an aura, an area), not for rounds: no ticking down, no saves to end it. */
 export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != null;
 
-export const modifiersOf = (c: Condition): Modifier[] => c.effects.flatMap((e) => e.modifiers);
+/** Its rules: the one place that knows a Condition keeps them per catalog effect (one list, the domain's, from E3b-2). */
+export const modifiersOf = (c: Condition): Modifier[] => (c.effects ?? []).flatMap((e) => e.modifiers ?? []);
 
 /**
  * A creature's conditions with `c` put on again (lasting `rounds`, by `by`), by its re-application rule: refresh (its
@@ -234,8 +235,7 @@ export function reapplied(list: EffectInstance[], c: Condition, rounds: number, 
 export const lingers = (c: Condition) => modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
 
 /** What a condition's modifiers do to rolls, as a status's boosts and roll grants. */
-export function rollChanges(c: Condition | Pick<Condition, "effects">): { boosts: Boost[]; grants: RollGrant[]; sets: { target: ModifierTarget; value: number; plus?: Attribute }[]; factors: { target: ModifierTarget; factor: number }[]; tweaks: RollTweak[]; caps: { target: ModifierTarget; value: number }[] } {
-  const mods = c.effects.flatMap((e) => e.modifiers);
+export function rollChanges(mods: Modifier[]): { boosts: Boost[]; grants: RollGrant[]; sets: { target: ModifierTarget; value: number; plus?: Attribute }[]; factors: { target: ModifierTarget; factor: number }[]; tweaks: RollTweak[]; caps: { target: ModifierTarget; value: number }[] } {
   return {
     boosts: mods.flatMap((m) => (m.kind === "boost" ? [{ target: m.target, value: m.value, ...(m.unit ? { unit: m.unit } : {}) }] : [])),
     grants: mods.flatMap((m) => (m.kind === "roll" ? [{ roll: m.roll, mode: m.mode }] : [])),
@@ -313,4 +313,4 @@ export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
 
 /** "1d2 poison damage a round, disadvantage on their attack rolls · 6 rounds · Fortitude DC 12 ends it" ("heals 1d10" alone for an instant one). */
 export const describeCondition = (c: Condition, withRounds = true) =>
-  [c.effects.map(describeEffect).filter(Boolean).join(", "), lingers(c) && describeLifecycle(c, withRounds)].filter(Boolean).join(" · ");
+  [describeEffect({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withRounds)].filter(Boolean).join(" · ");

@@ -5,7 +5,7 @@
  * which ability a save uses, whether it has one, its damage types, what ends it, stacking, or its rules' wording.
  * Pure: the tune-it form and the tests use it.
  */
-import type { Condition, Effect, Modifier } from "@/lib/conditions";
+import { modifiersOf, type Condition, type Effect, type Modifier } from "@/lib/conditions";
 import { effectSentences } from "@/lib/effectGrammar";
 import { isDiceFormula } from "@/lib/itemTypes";
 
@@ -89,6 +89,6 @@ export function retune<T extends Tuned>(base: T, posted: Tuned): T {
 
 /** An effect as it was put on (a hazard keeps these) back as the catalog shape that tuning works on. */
 export function effectOfCondition(c: Condition): Effect {
-  const { effects, builtin: _b, ...rest } = c;
-  return { ...rest, duration: "rounds", modifiers: (effects ?? []).flatMap((e) => e.modifiers ?? []) } as Effect;
+  const { effects: _e, builtin: _b, ...rest } = c;
+  return { ...rest, duration: "rounds", modifiers: modifiersOf(c) } as Effect;
 }
