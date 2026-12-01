@@ -1,7 +1,7 @@
 // Client-safe: turns a saved action into the card a player sees (no database here: the action editor builds it live).
 import { areaFires } from "@/lib/aoe";
 import type { Action } from "@/lib/db/catalog"; // type only
-import { asCondition, type Condition } from "@/lib/conditions";
+import { withLifecycleDefaults, type Effect } from "@/lib/conditions";
 import type { EffectKind } from "@/lib/effects";
 import type { GearAction } from "@/lib/roundPlan";
 import type { ActionStatuses, Status } from "@/lib/status";
@@ -21,11 +21,11 @@ export const lookOf = (type: string): EffectKind =>
 export type ActionFields = Omit<Action, "id" | "rank_id" | "item_id" | "creature_kind_id"> & { id?: number };
 
 /** The statuses an action leaves (on whoever uses it, and on its target), lasting its duration (instant: 1 round). */
-function statusesOf(a: ActionFields, conditionOf: (id: number) => Condition | undefined): { statuses?: ActionStatuses } {
+function statusesOf(a: ActionFields, conditionOf: (id: number) => Effect | undefined): { statuses?: ActionStatuses } {
   const on = (who: "self" | "target"): Status | undefined => {
     // (Actions' own boosts and roll effects were folded into catalog conditions; any left over still count.)
     const boosts = a.boosts.filter((b) => (b.on ?? "self") === who), grants = a.roll_grants.filter((g) => (g.on ?? "self") === who);
-    const conditions = (a.conditions ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [asCondition(c.copy)] : conditionOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
+    const conditions = (a.conditions ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : conditionOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
     return boosts.length || grants.length || conditions.length ? { source: a.name, boosts, grants, ...(conditions.length ? { conditions } : {}) } : undefined;
   };
   const self = on("self"), target = on("target");
@@ -34,7 +34,7 @@ function statusesOf(a: ActionFields, conditionOf: (id: number) => Condition | un
 }
 
 /** An action as a plan (and the player's card) needs it. itemRange: an item's reach, for an action with no range of its own. */
-export function gearOf(a: ActionFields, conditionOf: (id: number) => Condition | undefined, itemRange = 5): GearAction {
+export function gearOf(a: ActionFields, conditionOf: (id: number) => Effect | undefined, itemRange = 5): GearAction {
   return {
     id: a.id ?? 0, name: a.name, description: a.description, damageType: a.damage_type || undefined, ...(a.kind && a.kind !== "action" ? { kind: a.kind } : {}), seconds: a.seconds, range: Math.max(1, Math.round((a.range_ft || itemRange) / 5)), attack: a.attack, damage: a.damage, roll: a.roll,
     ...(a.area_shape && a.area_ft > 0

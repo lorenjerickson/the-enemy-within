@@ -1,6 +1,6 @@
 import { listEffectDefs } from "@/lib/db/effects";
 import { type Action, type ActionOwner } from "@/lib/db/catalog";
-import { describeCondition, asCondition, type Effect } from "@/lib/conditions";
+import { describeCondition, withLifecycleDefaults, type Effect } from "@/lib/conditions";
 import { deleteAction, submitAction } from "./actions";
 import type { EffectOption } from "./EffectChips";
 import ActionInterview from "./ActionInterview";
@@ -11,7 +11,7 @@ import { actionSentence } from "@/lib/actionSummary";
  * are listed greyed out with why (they're for items or creatures). */
 function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOption[] {
   return effects.map((e) => ({
-    id: e.id, name: e.name, about: describeCondition(asCondition(e)) || e.description, description: e.description,
+    id: e.id, name: e.name, about: describeCondition(withLifecycleDefaults(e)) || e.description, description: e.description,
     unavailable: e.duration === "rounds" || grants.some((x) => x.id === e.id) ? undefined : e.duration === "always" ? "lasts always: for creatures" : "while equipped: for items",
   }));
 }
@@ -19,7 +19,7 @@ function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOptio
 /** Lists, adds and edits the actions an owner (profession, item or creature) grants. */
 export default function ActionsSection({ owner, actions }: { owner: ActionOwner; actions: Action[] }) {
   const effects = listEffectDefs();
-  const conditions = new Map(effects.map((e) => [e.id, asCondition(e)]));
+  const conditions = new Map(effects.map((e) => [e.id, withLifecycleDefaults(e)]));
   return (
     <div className="space-y-2">
       <h3 className="font-semibold">Actions</h3>
@@ -32,7 +32,7 @@ export default function ActionsSection({ owner, actions }: { owner: ActionOwner;
               <span className="text-sm opacity-70">{actionSentence(gearOf(a, (id) => conditions.get(id)))}</span>
               {a.description && <div className="text-sm opacity-60">{a.description}</div>}
             </summary>
-            <ActionInterview action={submitAction.bind(null, owner, a.id)} initial={a} conditions={effects.map(asCondition)} effectOptions={effectOptions(effects, a.conditions)} itemOwned={"item_id" in owner} catalog={effects} />
+            <ActionInterview action={submitAction.bind(null, owner, a.id)} initial={a} conditions={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, a.conditions)} itemOwned={"item_id" in owner} catalog={effects} />
           </details>
           <form action={deleteAction.bind(null, owner, a.id)}>
             <button className="btn btn-ghost btn-xs">Remove</button>
@@ -41,7 +41,7 @@ export default function ActionsSection({ owner, actions }: { owner: ActionOwner;
       ))}
       <details key={actions.length}>
         <summary className="btn btn-ghost btn-xs">+ Add action</summary>
-        <ActionInterview action={submitAction.bind(null, owner, null)} conditions={effects.map(asCondition)} effectOptions={effectOptions(effects, [])} itemOwned={"item_id" in owner} catalog={effects} />
+        <ActionInterview action={submitAction.bind(null, owner, null)} conditions={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, [])} itemOwned={"item_id" in owner} catalog={effects} />
       </details>
     </div>
   );

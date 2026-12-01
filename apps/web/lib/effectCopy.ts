@@ -5,7 +5,7 @@
  * which ability a save uses, whether it has one, its damage types, what ends it, stacking, or its rules' wording.
  * Pure: the tune-it form and the tests use it.
  */
-import { modifiersOf, type Condition, type Effect, type Modifier } from "@/lib/conditions";
+import { modifiersOf, type Effect, type Modifier } from "@/lib/conditions";
 import { effectSentences } from "@/lib/effectGrammar";
 import { isDiceFormula } from "@/lib/itemTypes";
 
@@ -50,7 +50,7 @@ export function tunablesOf(e: Tuned): Tunable[] {
 }
 
 /** A literal copy (nothing shared with the catalog's). */
-export const copyOf = <T extends Tuned | Condition>(e: T): T => JSON.parse(JSON.stringify(e));
+export const copyOf = <T extends Tuned | Effect>(e: T): T => JSON.parse(JSON.stringify(e));
 
 /**
  * A copy with these changes (path → new value), each checked: only what `tunablesOf` lists, of its kind (dice a dice
@@ -88,7 +88,7 @@ export function retune<T extends Tuned>(base: T, posted: Tuned): T {
 }
 
 /** An effect as it was put on (a hazard keeps these) back as the catalog shape that tuning works on. */
-export function effectOfCondition(c: Condition): Effect {
+export function effectOfCondition(c: Effect): Effect {
   const { builtin: _b, ...rest } = c;
   return { ...rest, duration: "rounds", modifiers: modifiersOf(c) } as Effect;
 }

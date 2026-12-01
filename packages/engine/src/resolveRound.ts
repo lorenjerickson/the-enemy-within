@@ -7,7 +7,7 @@ import { critImmune, describeStatus, type Status } from "./status.ts";
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
 import { blindRangeOf, savePct, whileWithin } from "./conditions.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
-import { afterResist, combineResist, describeCondition, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Condition, type Trigger, type Senses, seesThem, sensesFrom } from "./conditions.ts";
+import { afterResist, combineResist, describeCondition, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./conditions.ts";
 import type { Attribute } from "./attributes.ts";
 import type { RollMode } from "./actions.ts";
 import { FEET_PER_SQUARE, clearPath, crosses, reachableSquares, routeTo, shortestPath, squareKey } from "./movement.ts";
@@ -28,7 +28,7 @@ import type { MapTrigger } from "./triggers.ts";
 import { linkEntered, type LevelLink } from "./levelLinks.ts";
 
 /** A trap as a round needs it: the effects it puts on, filled in from the catalog. */
-export type RoundTrap = Trap & { given: Condition[] };
+export type RoundTrap = Trap & { given: Effect[] };
 
 type Pos = { col: number; row: number };
 
@@ -245,7 +245,7 @@ export function resolveMovement(
   /** A save to end a condition, rolled by its player (the round waits) or the server. */
   const endRoll: SaveRoll = (id, attr, dc, what, sec) => saveRoll(id, attr, dc, `end:${sec}:${what}:${id}`, `${what} (to shake it off)`, sec);
   /** Puts a condition on someone mid-round (`aura`: from that creature's aura, while they're within it); false if they resist it or nothing changes. */
-  const afflict = (id: number, c: Condition, by: number | null, sec: number, aura?: number, area?: number): boolean => {
+  const afflict = (id: number, c: Effect, by: number | null, sec: number, aura?: number, area?: number): boolean => {
     // A save as it lands: a player rolls their own (the round waits for it), the server rolls for the GM's creatures.
     let rounds = c.rounds;
     if (c.applySaveAttr) {
@@ -538,7 +538,7 @@ export function resolveMovement(
    * if the damage did (a failed save, or one that only halves it). Without a damage save, each effect rolls its own
    * save as it lands.
    */
-  const hanging = (c: Condition): Condition => ({ ...c, applySaveAttr: "" });
+  const hanging = (c: Effect): Effect => ({ ...c, applySaveAttr: "" });
   const hangOff = (s: Status | undefined): Status | undefined => s && { ...s, conditions: s.conditions?.map(hanging) };
   /** Leaves a status on someone (for the rest of this round too), and logs it. */
   const leave = (id: number, status: Status | undefined, minutes: number, sec: number, by: number | null = null): void => {

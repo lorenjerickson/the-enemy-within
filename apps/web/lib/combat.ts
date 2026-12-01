@@ -9,7 +9,7 @@ import { type Status } from "@/lib/status";
 import { saveTokenHealth, takeDamage, tokenHealth } from "@/lib/health";
 import type { GearAction, PlanStep, Put, Refit } from "@/lib/roundPlan";
 
-import { modifiersOf, rollChanges, sensesFrom, type Condition } from "@/lib/conditions";
+import { modifiersOf, rollChanges, sensesFrom, type Effect } from "@/lib/conditions";
 import { strainStatus } from "@/lib/creatureChanges";
 import { effectiveMaxHp, extrasOn, professionStatuses, resistancesOf, restrictionsOn, standingEffects, standingStatuses } from "@/lib/creatureChanges";
 import type { AuraModifier } from "@/lib/auras";
@@ -43,7 +43,7 @@ export function fightersOn(levelId: number): Map<number, Fighter> {
 }
 
 /** What a condition's effects do to rolls while it lasts, as a status. */
-export const conditionStatus = (c: Condition): Status => ({ source: c.name, ...rollChanges(modifiersOf(c)) });
+export const conditionStatus = (c: Effect): Status => ({ source: c.name, ...rollChanges(modifiersOf(c)) });
 
 /** Saves a token's health after a round: the drop from current + temporary comes off temporary first. */
 export function saveHp(tokenId: number, hp: number): void {

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { gearOf, type ActionFields } from "@/lib/actionCard";
 import { gearSummary } from "@/lib/actionSummary";
 import { answersFromAction, fieldsFromAnswers, questions, type ActionType, type Answers, type Question } from "@/lib/actionWizard";
-import type { Condition } from "@/lib/conditions";
+import type { Effect } from "@/lib/conditions";
 import { DAMAGE_TYPES, DURATION_UNITS } from "@/lib/actions";
 import { MODIFIER_TARGET_GROUPS, type ModifierTarget } from "@/lib/modifiers";
 
@@ -16,7 +16,6 @@ import { ATTRIBUTES } from "@/lib/attributes";
 import EffectChips, { type EffectOption } from "./EffectChips";
 import { Choices, NumberBox } from "./interviewParts";
 import TuneEffect from "./TuneEffect";
-import type { Effect } from "@/lib/conditions";
 
 const AFFECT_LABELS: Record<Affect, [string, string]> = {
   attack: ["Attack", "Deals damage"],
@@ -65,7 +64,7 @@ function HiddenFields({ f }: { f: ActionFields }) {
 }
 
 /** One question at a time, the player's card on top filling in as it's answered; Save at the end. */
-export default function ActionInterview({ action, initial, conditions, effectOptions, itemOwned, catalog = [] }: { action: (f: FormData) => void; initial?: ActionFields; conditions: Condition[]; effectOptions: EffectOption[]; itemOwned?: boolean; catalog?: Effect[] }) {
+export default function ActionInterview({ action, initial, conditions, effectOptions, itemOwned, catalog = [] }: { action: (f: FormData) => void; initial?: ActionFields; conditions: Effect[]; effectOptions: EffectOption[]; itemOwned?: boolean; catalog?: Effect[] }) {
   const [a, setA] = useState<Answers>(() => answersFromAction(initial));
   const [at, go] = useState<Question>("name");
   // Answered so far: everything for a saved action; for a new one, each question once it's been reached.

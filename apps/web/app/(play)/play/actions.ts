@@ -8,7 +8,7 @@ import { timedAction } from "@/lib/timedAction";
 import { recordConditionSave, recordRollOff } from "./workOutRound";
 import { landEffects } from "./landing";
 import { gearActions, useUpItem } from "@/lib/combat";
-import type { Condition } from "@/lib/conditions";
+import type { Effect } from "@/lib/conditions";
 import { blockersFor, skillCheckFor, speedFps } from "@/lib/creatureChanges";
 import { setTokenTarget } from "@/lib/db/tokens";
 import { seenFrom } from "@/lib/sight";
@@ -556,7 +556,7 @@ async function useItemNowNow(actionId: number, targetId?: number): Promise<{ err
   }
   const told: string[] = [];
   // Each one's effects: their own saves as one throw (a player's character is asked; it lands when they roll).
-  const land = (who: number, list: Condition[]) => {
+  const land = (who: number, list: Effect[]) => {
     for (const line of landEffects(me.level_id, who, g.name, list).lines) told.push(`${labels.get(who) ?? "they"}: ${line}`);
   };
   land(me.token_id, g.statuses?.self?.conditions ?? []);

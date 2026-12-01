@@ -1,5 +1,5 @@
 import { describeStatus, type ActionStatuses } from "@/lib/status";
-import { describeCondition, lingers, modifiersOf, type Condition } from "@/lib/conditions";
+import { describeCondition, lingers, modifiersOf, type Effect } from "@/lib/conditions";
 import { describeTargeting } from "@/lib/sides";
 import { NO_SAVE_DC } from "@/lib/aoe";
 import type { GearAction } from "@/lib/roundPlan";
@@ -9,7 +9,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const feet = (squares: number) => `within ${Math.max(1, squares) * 5} feet`;
 const seconds = (s: number) => (s === 1 ? "1 second" : `${s} seconds`);
 /** A condition that only lands once (an instant heal): read as what it does, not by name. */
-const once = (c: Condition) => !lingers(c) && modifiersOf(c).length > 0;
+const once = (c: Effect) => !lingers(c) && modifiersOf(c).length > 0;
 const an = (w: string) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`);
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
@@ -17,7 +17,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 const plainly = (s: string) => s.replace(/ \((attribute|skill)\)/g, "").replace(/ on their /g, " on ").replace(/([+-][\dd]+) ([a-z]+)/g, (_, n, w) => `${n} ${w === "defense" || w === "damage" ? w : cap(w)}`);
 
 /** What a named condition does, and its save as it lands (if any), in plain words, for `on` (you / the target / them …). */
-export function conditionParts(c: Condition, on = "them"): { how: string; save: string } {
+export function conditionParts(c: Effect, on = "them"): { how: string; save: string } {
   const [effects = "", ...more] = describeCondition(c).split(" · ");
   const you = on === "you";
   const parts = plainly(effects).split(", ").filter(Boolean).map((p) => (you ? p.replace(/\bthem\b/g, "you").replace(/\btheir\b/g, "your").replace(/\bthey\b/g, "you") : p));
@@ -35,7 +35,7 @@ export function conditionParts(c: Condition, on = "them"): { how: string; save: 
 }
 
 /** What a named condition does, in plain words: "-2 Intellect and disadvantage on attack rolls for 10 rounds". */
-export function conditionInWords(c: Condition): string {
+export function conditionInWords(c: Effect): string {
   const { how, save } = conditionParts(c);
   return [how, save].filter(Boolean).join(", ");
 }

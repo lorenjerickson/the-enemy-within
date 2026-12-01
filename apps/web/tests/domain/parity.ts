@@ -8,7 +8,7 @@ import type { z } from "zod";
 import type * as D from "@tew/domain";
 import type { Action, Character, Creature, Item } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
-import type { EffectInstance as AppEffectInstance, Condition, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
+import type { EffectInstance as AppEffectInstance, Effect, EffectDef, Lifecycle, Modifier } from "@/lib/conditions";
 import type { Location, MapLevel, MapStructure, MapTile, PartyStart } from "@/lib/db/maps";
 import type { LightSource, MapControl, MapEffect, MapNote } from "@/lib/db/mapThings";
 import type { MapSecret } from "@/lib/db/story";
@@ -79,10 +79,9 @@ export type Checks = [
   // The lifecycle is the domain's (since E1); field by field, since the app's Lifecycle leaves defaulted fields optional.
   Expect<Same<Partial<Unbrand<D.Lifecycle>>, Partial<Lifecycle>>>,
   Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers">>, Partial<Omit<Effect, "modifiers">>>>,
-  // The app's Condition (an effect as it landed) is the domain's Effect; its rules one list since E3b-2.
-  Expect<Same<Partial<Omit<Unbrand<D.Effect>, "modifiers" | "duration">>, Partial<Omit<Condition, "modifiers">>>>,
+  // An effect as it landed is the same Effect (since E3b-3: the app's Condition is gone).
   Expect<Parity<D.EffectRules, EffectDef, "modifiers">>,
-  // An effect instance: the domain's fields (since E3a); its effect is the app's Condition (above) until E3b. The app's row id and old save count aren't the domain's.
+  // An effect instance: the domain's fields (since E3a); its effect is the Effect above. The app's row id and old save count aren't the domain's.
   Expect<Same<Omit<Unbrand<D.EffectInstance>, "effect">, Omit<AppEffectInstance, "effect" | "id" | "saved">>>,
   // Maps: a world definition plus the campaign overlay's state (without its link ids) is the app's one record. Booleans for 0 / 1;
   // the domain's level and owner links; the app's joined-in names and urls.
@@ -102,7 +101,7 @@ export type Checks = [
   Expect<Parity<D.AmbientClip, AmbientClip, never, never, "name" | "url">>,
   Expect<Parity<D.PositionalSound, PositionalSound, "loop", "level_id", "name" | "url">>,
   // Tokens. The app's MapToken is a read model (names and art joined from creatures and characters), so only what it's made of is checked here;
-  // Phase 2's token repository maps it. A status's effects are the app's own Condition (0 / 1 flags; checked above).
+  // Phase 2's token repository maps it. A status's effects are Effects (checked above).
   Expect<Same<D.Allegiance, Allegiance>>,
   Expect<Same<D.StandingOrder["mode"], StandingMode>>,
   Expect<SameByKind<Deep<D.RollTweak>, RollTweak>>,

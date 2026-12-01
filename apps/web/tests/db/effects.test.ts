@@ -38,7 +38,7 @@ function oldCatalog() {
   const rat = creatureKind("Rat");
   setStandingEffects({ creature_kind_id: rat }, [ward]);
   const act = action([{ id: mesmerize, on: "target" }, { id: hold, on: "self" }, { id: 999, on: "target" }]);
-  db.prepare("INSERT INTO token_afflictions (level_id, token_id, effect_id, effect, rounds_left, by_token) VALUES (1, 7, ?, ?, 2, NULL)").run(burn, json({ id: burn, name: "Burn", description: "", rounds: 2, save_attr: "", save_dc: 12, modifiers: [] }));
+  db.prepare("INSERT INTO token_afflictions (level_id, token_id, effect_id, effect, rounds_left, by_token) VALUES (1, 7, ?, ?, 2, NULL)").run(burn, json({ id: burn, name: "Burn", description: "", duration: "rounds", rounds: 2, saveAttr: "", saveDc: 12, modifiers: [] }));
   db.prepare("INSERT INTO aura_passes (level_id, token_id, condition_id) VALUES (1, 7, ?)").run(mesmerize);
   return { piece, stunned, grappled, mesmerized, mesmerize, hold, burning, burn, flaming, ward, rat, act };
 }

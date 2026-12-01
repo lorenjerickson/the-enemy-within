@@ -4,7 +4,7 @@
  */
 import type { Attribute } from "./attributes.ts";
 import type { EffectKind } from "./looks.ts";
-import type { Condition } from "./conditions.ts";
+import type { Effect } from "./conditions.ts";
 import { FEET_PER_SQUARE, crosses } from "./movement.ts";
 import { rollDice } from "./dice.ts";
 import type { Point, Segment } from "./visibility.ts";
@@ -49,7 +49,7 @@ export interface LastingArea {
   half: boolean;
   ends: number; // game minutes
   fires?: AreaFires[]; // when it catches someone (default: the end of each round)
-  conditions?: Condition[]; // put on whoever fails its save (as the action that left it did)
+  conditions?: Effect[]; // put on whoever fails its save (as the action that left it did)
   by?: number | null; // whose it is
   damageType?: string; // fire, poison… (the GM's areas; an action's carries its look instead)
   drawn?: boolean; // drawn by the GM (Areas layer), not left by an action

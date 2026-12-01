@@ -4,7 +4,7 @@ import type { Lifecycle as DomainLifecycle } from "@tew/domain";
  * - a Modifier is one change while it's active (+2 defense, disadvantage on attacks, 1d2 poison damage a round);
  * - an Effect is what the GM makes: a name, its rules (modifiers) and how long it lasts (rounds, with its saves and
  *   what ends it; while equipped; always). Actions, the GM, items, creatures and professions grant effects.
- * - a Condition is the engine's word for an effect as it was put on a creature (a kept copy, with rounds left); the
+ * - a Effect is the engine's word for an effect as it was put on a creature (a kept copy, with rounds left); the
  *   engine only ever reads modifiers.
  */
 import type { Boost, DamageType, RollGrant, RollKind } from "./actions.ts";
@@ -40,7 +40,7 @@ export type Modifier =
   | { kind: "strain"; attribute: Attribute; points: number } // strain points on an attribute as it lands (each −1; negative: treatment takes them off); they outlast the condition and drain with rest
   | { kind: "sense"; sense: Sense; range?: number } // what they can see, and whether they can be seen (darkvision: range in ft; blind: how far they still perceive, ft, default 5)
   | { kind: "cap"; target: ModifierTarget | "darkvision"; value: number; unit?: string } // at most this ("reduced to"); the lowest cap wins, over boosts and "becomes"
-  | { kind: "aura"; condition: number; radius: number; who: TargetWho; self: boolean; given?: Condition; look?: EffectKind }; // look: drawn round them on the map (a green haze) // gives a condition to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that condition, filled in when read
+  | { kind: "aura"; condition: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: EffectKind }; // look: drawn round them on the map (a green haze) // gives a condition to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that condition, filled in when read
 
 /**
  * Something that fires on an event: when they're hit (the other creature: the attacker) or when they hit someone (the
@@ -59,7 +59,7 @@ export type Trigger = {
   saveHalves: boolean; // a save halves it (else negates it)
   condition: number; // a catalog condition put on someone (0 = none)
   conditionOn: "other" | "self";
-  given?: Condition; // that condition, filled in when read
+  given?: Effect; // that condition, filled in when read
   damageTo?: "other" | "self"; // who takes the damage (or the healing): the other creature (default), or whoever has it (backwash)
   heal?: boolean; // heals instead of damaging
   amountMod?: { whose: "self" | "other"; attr: Attribute }; // adds an attribute's modifier (whoever has it, or the other creature) to the amount
@@ -185,22 +185,20 @@ export interface Effect extends EffectDef, Lifecycle {
 }
 
 /**
- * An effect as it's put on a creature (the engine's view): its lifecycle and its rules, kept as they were when it was
- * put on (later catalog edits don't reach it). Its rules are one list of modifiers, as the domain's Effect has them (E3b-2).
+ * An effect with every lifecycle field given (what isn't falls back to DEFAULT_LIFECYCLE): how an effect is put on a
+ * creature, kept as it was then (later catalog edits don't reach it). Filling defaults in at read is deferred
+ * cleanup (productization, effects deferred 1: E6 stores every field).
  */
-export type Condition = Lifecycle & { id: number; name: string; description: string; builtin?: string; modifiers: Modifier[] };
-
-/** A catalog effect as it's put on someone. */
-export const asCondition = (e: Effect): Condition => ({
+export const withLifecycleDefaults = (e: Effect): Effect => ({
   ...Object.fromEntries(Object.keys(DEFAULT_LIFECYCLE).map((k) => [k, e[k as keyof Lifecycle] ?? DEFAULT_LIFECYCLE[k as keyof Lifecycle]])) as unknown as Required<Lifecycle>,
   id: e.id, name: e.name, description: e.description, ...(e.builtin ? { builtin: e.builtin } : {}),
-  modifiers: e.modifiers,
+  modifiers: e.modifiers, duration: e.duration,
 });
 
 /** An effect on a creature (the domain's EffectInstance): the effect as it landed, its rounds left, and who put it there. */
 export interface EffectInstance {
   id?: number;
-  effect: Condition;
+  effect: Effect;
   roundsLeft: number;
   by: number | null;
   saved?: number; // successful saves so far (when it takes more than one)
@@ -212,14 +210,14 @@ export interface EffectInstance {
 export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != null;
 
 /** Its rules (an older stored copy without any: none). */
-export const modifiersOf = (c: Condition): Modifier[] => c.modifiers ?? [];
+export const modifiersOf = (c: Effect): Modifier[] => c.modifiers ?? [];
 
 /**
  * A creature's conditions with `c` put on again (lasting `rounds`, by `by`), by its re-application rule: refresh (its
  * rounds start over), stack (another alongside, up to its limit; past that the one with fewest rounds left starts
  * over) or ignore (no change). `applied` says whether anything changed.
  */
-export function reapplied(list: EffectInstance[], c: Condition, rounds: number, by: number | null): { list: EffectInstance[]; applied: boolean } {
+export function reapplied(list: EffectInstance[], c: Effect, rounds: number, by: number | null): { list: EffectInstance[]; applied: boolean } {
   const same = list.filter((a) => a.effect.id === c.id && !whileWithin(a)), fresh: EffectInstance = { effect: c, roundsLeft: rounds, by };
   if (!same.length) return { list: [...list, fresh], applied: true };
   if (c.reapply === "ignore") return { list, applied: false };
@@ -232,7 +230,7 @@ export function reapplied(list: EffectInstance[], c: Condition, rounds: number, 
 }
 
 /** Whether a condition stays on once it has landed (an instant heal and nothing else doesn't). */
-export const lingers = (c: Condition) => modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
+export const lingers = (c: Effect) => modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
 
 /** What a condition's modifiers do to rolls, as a status's boosts and roll grants. */
 export function rollChanges(mods: Modifier[]): { boosts: Boost[]; grants: RollGrant[]; sets: { target: ModifierTarget; value: number; plus?: Attribute }[]; factors: { target: ModifierTarget; factor: number }[]; tweaks: RollTweak[]; caps: { target: ModifierTarget; value: number }[] } {
@@ -312,5 +310,5 @@ export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
   ].filter(Boolean).join(" · ");
 
 /** "1d2 poison damage a round, disadvantage on their attack rolls · 6 rounds · Fortitude DC 12 ends it" ("heals 1d10" alone for an instant one). */
-export const describeCondition = (c: Condition, withRounds = true) =>
+export const describeCondition = (c: Effect, withRounds = true) =>
   [describeEffect({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withRounds)].filter(Boolean).join(" · ");

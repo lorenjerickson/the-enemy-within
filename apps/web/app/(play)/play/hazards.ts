@@ -8,7 +8,7 @@ import { getLastingArea, listLastingAreas } from "@/lib/db/areas";
 import { listStructures } from "@/lib/db/maps";
 import { listTokens } from "@/lib/db/tokens";
 import { resistancesOf } from "@/lib/creatureChanges";
-import { afterResist, combineResist, type Condition } from "@/lib/conditions";
+import { afterResist, combineResist, type Effect } from "@/lib/conditions";
 import { rollDice } from "@/lib/dice";
 import { takeDamage, saveTokenHealth, tokenHealth } from "@/lib/health";
 import { severity } from "@/lib/roundStory";
@@ -25,7 +25,7 @@ import { markHazardSprung } from "./hazardSprung";
 import { currentScope, services } from "@/lib/services";
 
 /** What springing does, whatever sprang (a trap, a dormant hazard): its damage and save against it, its effects, whether it stops them. */
-export type SpringSpec = { name: string; damage: string | null; damageType: string; saveAttr: string; dc: number; half: boolean; effects: Condition[]; stops: boolean };
+export type SpringSpec = { name: string; damage: string | null; damageType: string; saveAttr: string; dc: number; half: boolean; effects: Effect[]; stops: boolean };
 
 /**
  * Something sprang on a token: its checks (its damage save; or, without one, its effects' own saves) are one throw (a

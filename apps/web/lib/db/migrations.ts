@@ -22,6 +22,44 @@ let ran = false;
 export function runMigrations(): void {
   if (ran) return;
   ran = true;
+  // These run in the order they were written (each may rely on the one before: E3b-3 on E3b-2's single list).
+  // Once (E1, 2026-11-30): effects stored as JSON (copies on actions, items, creature kinds; hazards' and statuses'
+  // effects; effects on tokens; a round in progress) get their lifecycle in the domain's words and booleans. An effect
+  // object is one with `rounds` and no `kind` (modifiers have a kind; their own save fields move with E2).
+  once("effect lifecycle in the domain's words (E1)", () => {
+    const FLAGS = new Set(["save_action", "ends_on_damage", "ends_on_attack", "ends_on_trigger", "concentration"]);
+    const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+    const LIFE = new Set(["save_attr", "save_dc", "apply_save_attr", "apply_save_dc", "apply_save_outcome", "save_when", "stack_limit", ...FLAGS]);
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = v as Record<string, unknown>, isEffect = "rounds" in o && !("kind" in o);
+      return Object.fromEntries(Object.entries(o).filter(([k]) => !(isEffect && k === "saves_needed")).map(([k, x]) =>
+        isEffect && LIFE.has(k) ? [camel(k), FLAGS.has(k) && typeof x === "number" ? x === 1 : x] : [k, walk(x)]));
+    };
+    const COLUMNS: [string, string][] = [["actions", "conditions"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
+      ["token_afflictions", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+    for (const [table, column] of COLUMNS) {
+      if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
+        const next = JSON.stringify(walk(JSON.parse(r.v!)));
+        if (next !== r.v) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+      }
+    }
+  });
+
+  // Once (E2a, 2026-12-01): stored modifiers' trigger fields in the domain's words: the effects table's own modifiers,
+  // and every `modifiers` list inside stored JSON (effect copies, hazards, effects on tokens, encounters), at any depth.
+  once("modifier trigger fields in the domain's words (E2a)", () => renameModifierFields({
+    condition_on: "conditionOn", save_halves: "saveHalves", damage_to: "damageTo", amount_mod: "amountMod", save_pct: "savePct",
+  }));
+
+  // Once (E2b, 2026-12-01): stored modifiers' own saves (periodic and trigger) in the domain's words.
+  once("modifier saves in the domain's words (E2b)", () => renameModifierFields({ save_attr: "saveAttr", save_dc: "saveDc" }));
+
+  // Once (E2c, 2026-12-01): stored modifiers' damage types in the domain's words (actions, items and hazards keep theirs).
+  once("modifier damage types in the domain's words (E2c)", () => renameModifierFields({ damage_type: "damageType" }));
+
   // Once (E3b-2, 2026-12-01): an effect as it landed (on a token, in a status, a hazard, a trigger's given effect…) kept its
   // rules per catalog effect (`effects: [{ id, name, description, modifiers }]`); now one `modifiers` list, as the domain's.
   once("an effect's rules in one list (E3b-2)", () => {
@@ -44,31 +82,14 @@ export function runMigrations(): void {
     }
   });
 
-  // Once (E2c, 2026-12-01): stored modifiers' damage types in the domain's words (actions, items and hazards keep theirs).
-  once("modifier damage types in the domain's words (E2c)", () => renameModifierFields({ damage_type: "damageType" }));
-
-  // Once (E2b, 2026-12-01): stored modifiers' own saves (periodic and trigger) in the domain's words.
-  once("modifier saves in the domain's words (E2b)", () => renameModifierFields({ save_attr: "saveAttr", save_dc: "saveDc" }));
-
-  // Once (E2a, 2026-12-01): stored modifiers' trigger fields in the domain's words: the effects table's own modifiers,
-  // and every `modifiers` list inside stored JSON (effect copies, hazards, effects on tokens, encounters), at any depth.
-  once("modifier trigger fields in the domain's words (E2a)", () => renameModifierFields({
-    condition_on: "conditionOn", save_halves: "saveHalves", damage_to: "damageTo", amount_mod: "amountMod", save_pct: "savePct",
-  }));
-
-  // Once (E1, 2026-11-30): effects stored as JSON (copies on actions, items, creature kinds; hazards' and statuses'
-  // effects; effects on tokens; a round in progress) get their lifecycle in the domain's words and booleans. An effect
-  // object is one with `rounds` and no `kind` (modifiers have a kind; their own save fields move with E2).
-  once("effect lifecycle in the domain's words (E1)", () => {
-    const FLAGS = new Set(["save_action", "ends_on_damage", "ends_on_attack", "ends_on_trigger", "concentration"]);
-    const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-    const LIFE = new Set(["save_attr", "save_dc", "apply_save_attr", "apply_save_dc", "apply_save_outcome", "save_when", "stack_limit", ...FLAGS]);
+  // Once (E3b-3, 2026-12-01): an effect as it landed (on a token, in a status, a hazard, a trigger's given effect…) didn't say
+  // how long it lasts: only effects lasting rounds land, so each now says so (`duration: "rounds"`), explicitly; E6 replaces the form.
+  once("landed effects say their duration (E3b-3)", () => {
     const walk = (v: unknown): unknown => {
       if (Array.isArray(v)) return v.map(walk);
       if (!v || typeof v !== "object") return v;
-      const o = v as Record<string, unknown>, isEffect = "rounds" in o && !("kind" in o);
-      return Object.fromEntries(Object.entries(o).filter(([k]) => !(isEffect && k === "saves_needed")).map(([k, x]) =>
-        isEffect && LIFE.has(k) ? [camel(k), FLAGS.has(k) && typeof x === "number" ? x === 1 : x] : [k, walk(x)]));
+      const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
+      return "rounds" in o && Array.isArray(o.modifiers) && !("duration" in o) ? { ...o, duration: "rounds" } : o;
     };
     const COLUMNS: [string, string][] = [["actions", "conditions"], ["items", "effects"], ["creature_kinds", "effects"], ["hazards", "spec"],
       ["token_afflictions", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];

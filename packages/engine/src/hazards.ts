@@ -8,7 +8,7 @@
 import { NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, areaPolygon, inArea, type AreaFires, type LastingArea } from "./aoe.ts";
 import type { Segment } from "./visibility.ts";
 import type { Attribute } from "./attributes.ts";
-import type { Condition } from "./conditions.ts";
+import type { Effect } from "./conditions.ts";
 import type { Allegiance } from "./sides.ts";
 import { canSpring, type Trap, type TrapOften, type TrapWho } from "./traps.ts";
 
@@ -99,7 +99,7 @@ export const heardBy = (h: Hazard, tokenId: number, now: number): boolean => !!h
  * trigger), an instant, the same who / how often / stops, found as it was, its damage and save, its effects (copies,
  * from `conditionOf`). Null for a "once" trap that has already gone off: it's spent.
  */
-export function hazardFromTrap(t: Trap, conditionOf: (id: number) => Condition | undefined): Omit<Hazard, "id"> | null {
+export function hazardFromTrap(t: Trap, conditionOf: (id: number) => Effect | undefined): Omit<Hazard, "id"> | null {
   if (t.often === "once" && t.sprung.length) return null;
   const setOffBy = t.springs.filter((s): s is SetOffBy => s === "enter" || s === "start" || s === "end");
   return {
@@ -124,7 +124,7 @@ export function trapAreaOf(a: Hazard["area"]): Trap["area"] {
  * each / every time, stops, its damage and save, its effects (`given`). Its id is the hazard's, negated, so what sprang
  * in the round goes back to the hazard.
  */
-export function asRoundTrap(h: Hazard): Trap & { given: Condition[] } {
+export function asRoundTrap(h: Hazard): Trap & { given: Effect[] } {
   return {
     id: -h.id, name: h.name, area: trapAreaOf(h.area), springs: h.setOffBy ?? [], who: h.who ?? "", often: h.often ?? "always",
     damage: h.damage, damage_type: h.damageType ?? "", save_attr: h.dc < NO_SAVE_DC ? h.save : "", save_dc: h.dc, save_half: h.half ? 1 : 0,

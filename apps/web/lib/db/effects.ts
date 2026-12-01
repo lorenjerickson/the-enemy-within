@@ -1,6 +1,6 @@
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
-import { asCondition, DEFAULT_LIFECYCLE, reapplied } from "@/lib/conditions";
-import type { Effect, Modifier, Condition, Lifecycle, Duration, EffectInstance } from "@/lib/conditions";
+import { withLifecycleDefaults, DEFAULT_LIFECYCLE, reapplied } from "@/lib/conditions";
+import type { Effect, Modifier, Lifecycle, Duration, EffectInstance } from "@/lib/conditions";
 import { BUILTIN_PIECES, BUILTIN_CONDITIONS, BUILTIN_EFFECTS } from "@/lib/builtinConditions";
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
 import { ftPerSec } from "@/lib/speed";
@@ -54,7 +54,7 @@ export function listEffectDefs(): Effect[] {
   const raw = db.prepare<[], EffectRow>("SELECT * FROM effects ORDER BY name").all().map(parseEffect);
   const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.condition);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;
-  const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? asCondition(e) : undefined; };
+  const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? withLifecycleDefaults(e) : undefined; };
   return raw.map((e) => ({ ...e, modifiers: e.modifiers.map((m) => (gives(m) ? { ...m, given: given((m as { condition: number }).condition) } : m)) }));
 }
 
@@ -63,9 +63,9 @@ export function getEffectDef(id: number): Effect | undefined {
 }
 
 /** A catalog effect as it's put on a creature (what the round engine and afflictions keep). */
-export function getCondition(effectId: number): Condition | undefined {
+export function getCondition(effectId: number): Effect | undefined {
   const e = getEffectDef(effectId);
-  return e ? asCondition(e) : undefined;
+  return e ? withLifecycleDefaults(e) : undefined;
 }
 
 /**
@@ -111,8 +111,8 @@ export const oldModifiers = (o: OldEffectDef): Modifier[] => [
   ...o.roll_grants.map((g) => ({ kind: "roll" as const, roll: g.roll, mode: g.mode })),
 ];
 
-/** An old effect as the condition it really was. */
-const oldToCondition = (o: OldEffectDef): Condition => ({ id: o.id, name: o.name, description: o.description, rounds: o.rounds, saveAttr: o.save_attr, saveDc: o.save_dc, modifiers: oldModifiers(o) });
+/** An old effect as the condition it really was (the first version only had effects lasting rounds). */
+const oldToEffect = (o: OldEffectDef): Effect => ({ id: o.id, name: o.name, description: o.description, duration: "rounds", rounds: o.rounds, saveAttr: o.save_attr, saveDc: o.save_dc, modifiers: oldModifiers(o) });
 
 /**
  * Turns the retired conditions into effects (once at start-up, and after importing an older campaign export). Each
@@ -283,10 +283,10 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
   })();
 }
 
-/** A kept copy as a Condition (one kept by the first version is an old effect). */
-const keptCondition = (json: string): Condition => {
+/** A kept copy as a Effect (one kept by the first version is an old effect). */
+const keptCondition = (json: string): Effect => {
   const c = JSON.parse(json);
-  return "per_round" in c ? oldToCondition(c) : c;
+  return "per_round" in c ? oldToEffect(c) : c;
 };
 
 /** The conditions on a level's tokens, by token id. */
@@ -318,7 +318,7 @@ export function leaveAreaAfflictions(levelId: number, tokenId: number, area: num
 }
 
 /** Puts a condition on a token (again: by its re-application rule); returns whether anything changed. */
-export function addAffliction(levelId: number, tokenId: number, condition: Condition, by: number | null, area?: number): boolean {
+export function addAffliction(levelId: number, tokenId: number, condition: Effect, by: number | null, area?: number): boolean {
   const all = listAfflictions(levelId);
   if (area != null) { // while in this area: once (no rounds); it comes off as they leave
     const list = all.get(tokenId) ?? [];

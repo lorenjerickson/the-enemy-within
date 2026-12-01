@@ -663,7 +663,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS token_afflictions (
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
   effect_id INTEGER NOT NULL, -- the condition's id
-  effect TEXT NOT NULL, -- JSON Condition
+  effect TEXT NOT NULL, -- JSON Effect
   rounds_left INTEGER NOT NULL,
   by_token INTEGER
 )`);

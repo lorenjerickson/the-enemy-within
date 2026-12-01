@@ -5,7 +5,7 @@ import { saveRollFor, effectiveMaxHp } from "@/lib/creatureChanges";
 import { rollSpec } from "@/lib/rolls";
 import type { Attribute } from "@/lib/attributes";
 import { saveTokenHealth, tokenHealth } from "@/lib/health";
-import { lingers, modifiersOf, type Condition } from "@/lib/conditions";
+import { lingers, modifiersOf, type Effect } from "@/lib/conditions";
 import { rollDice } from "@/lib/dice";
 import { addAffliction, addStrain } from "@/lib/db/effects";
 
@@ -15,7 +15,7 @@ import { addAffliction, addStrain } from "@/lib/db/effects";
 
 /** One check a cause asks of someone, for the roll prompt: "Agility vs DC 12 halves the damage". */
 export type Check = { attr: Attribute; dc: number; decides: string };
-export const effectCheck = (c: Condition): Check[] => (c.applySaveAttr ? [{ attr: c.applySaveAttr, dc: c.applySaveDc ?? 12, decides: `${c.applySaveOutcome === "halves" ? "halves" : "keeps out"} ${c.name}` }] : []);
+export const effectCheck = (c: Effect): Check[] => (c.applySaveAttr ? [{ attr: c.applySaveAttr, dc: c.applySaveDc ?? 12, decides: `${c.applySaveOutcome === "halves" ? "halves" : "keeps out"} ${c.name}` }] : []);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -42,7 +42,7 @@ export function throwFor(levelId: number, tokenId: number, name: string, checks:
  * land are one throw (`throwFor`): a player's character is asked (`waiting`; it lands when the roll comes in, with
  * `rolled`), the GM's creatures roll now. What happened, a line each, for the log.
  */
-export function landEffects(levelId: number, tokenId: number, source: string, effects: Condition[], rolled?: number): { lines: string[]; waiting: boolean; landed: { name: string; happened: string[] }[] } {
+export function landEffects(levelId: number, tokenId: number, source: string, effects: Effect[], rolled?: number): { lines: string[]; waiting: boolean; landed: { name: string; happened: string[] }[] } {
   if (!effects.length) return { lines: [], waiting: false, landed: [] };
   const totalOf = throwFor(levelId, tokenId, source, effects.flatMap(effectCheck), { kind: "landSave", levelId, tokenId, source, effects: effects.map((c) => c.id) }, rolled);
   if (!totalOf) return { lines: [`must roll to resist ${effects.map((c) => c.name).join(", ")}`], waiting: true, landed: [] };
@@ -61,7 +61,7 @@ export function landEffects(levelId: number, tokenId: number, source: string, ef
  * An effect's own save as it lands, outside rounds (rolled by the server with their numbers): null if they resist it
  * outright, else the effect to put on (with half its rounds on a "halves" success), and a note for the GM's log.
  */
-export function landsOn(tokenId: number, c: Condition, totalOf?: (attr: Attribute) => number): { c: Condition | null; note: string } {
+export function landsOn(tokenId: number, c: Effect, totalOf?: (attr: Attribute) => number): { c: Effect | null; note: string } {
   if (!c.applySaveAttr) return { c, note: "" };
   const dc = c.applySaveDc ?? 12, total = totalOf ? totalOf(c.applySaveAttr) : rollSpec(saveRollFor(tokenId, c.applySaveAttr, `${c.applySaveAttr} save against ${c.name} (DC ${dc})`)).total;
   const vs = `${c.applySaveAttr} ${total} vs DC ${dc}`;
@@ -74,7 +74,7 @@ export function landsOn(tokenId: number, c: Condition, totalOf?: (attr: Attribut
  * A condition put on by hand (the GM's sheet), out of a round: its instant parts happen now (healing, damage,
  * temporary health) and, if there's more to it, it stays on them. Returns what happened, for the log.
  */
-export function applyConditionNow(levelId: number, tokenId: number, c: Condition, area?: number): string[] {
+export function applyConditionNow(levelId: number, tokenId: number, c: Effect, area?: number): string[] {
   const out: string[] = [];
   const h = tokenHealth(tokenId);
   if (h) {
