@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { EffectId } from "@tew/domain";
+import { effectsService } from "../src/effects.ts";
+import type { EffectFields } from "../src/catalog.ts";
+import { SINGLE } from "../src/scope.ts";
+import { NotAllowed } from "../src/users.ts";
+import { memoryEffects } from "./memoryCatalog.ts";
+
+const world = { worldId: SINGLE.worldId };
+const fields = (o: Partial<EffectFields> = {}): EffectFields => ({
+  name: "Hobbled", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], duration: "rounds", rounds: 2, saveAttr: "", saveDc: 12,
+  applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false, endsOnDamage: false, endsOnAttack: false,
+  endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0, ...o,
+});
+
+test("effects are added, saved and removed", () => {
+  const s = effectsService(memoryEffects());
+  const id = s.save(world, null, fields());
+  s.save(world, id, fields({ name: "Hobbled!", rounds: 4 }));
+  assert.deepEqual([s.effect(world, id)?.name, s.effect(world, id)?.rounds], ["Hobbled!", 4]);
+  s.remove(world, id);
+  assert.equal(s.effect(world, id), undefined);
+});
+
+test("a built-in keeps its rules and key; its lifecycle is the GM's; it can't be deleted", () => {
+  const repo = memoryEffects(), s = effectsService(repo);
+  const id = repo.saveEffect(world, null, fields({ name: "Prone", builtin: "prone" }));
+  s.save(world, id, fields({ name: "Knocked down", rounds: 1, modifiers: [], builtin: "" }));
+  const e = s.effect(world, id)!;
+  assert.deepEqual([e.name, e.rounds, e.builtin, e.modifiers], ["Knocked down", 1, "prone", [{ kind: "speed", factor: 0.5 }]]);
+  assert.throws(() => s.remove(world, id), NotAllowed);
+});
+
+test("a new effect can't claim a built-in's key", () => {
+  const s = effectsService(memoryEffects());
+  const id = s.save(world, null, fields({ builtin: "stunned" }));
+  assert.equal(s.effect(world, id as EffectId)?.builtin, undefined);
+});
