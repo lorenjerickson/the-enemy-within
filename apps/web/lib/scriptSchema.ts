@@ -31,7 +31,7 @@ const TYPES: Record<string, Member[]> = {
     text("name", "read-only"), text("type", "read-only"),
     { label: "attributes", type: "attributes", detail: "might, intellect …" },
     { label: "health", type: "health", detail: "current (plain health), maximum, temporary" }, flag("alive", "read-only: health above 0"),
-    { label: "conditions", type: "tags", detail: "add / remove / has" },
+    { label: "tags", type: "tags", detail: "add / remove / has" },
     { label: "rolls", type: "rolls", detail: "d20 + modifier, fresh each read" },
   ],
   attributes: ATTRIBUTES.map((a) => num(a, "score, 1–20")),

@@ -9,7 +9,7 @@ import type { ScriptNames } from "@/lib/scriptSchema";
 
 const EXAMPLE = `with game.players['annis'] as A
    IF A.attributes.might > 12
-      THEN A.conditions.add('strong')
+      THEN A.tags.add('strong')
 A.health += 10`;
 
 /** Run a game script and see its result. Changes to game state are saved. */

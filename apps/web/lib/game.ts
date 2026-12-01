@@ -35,7 +35,7 @@ export interface Player {
   attributes: Attributes;
   /** health.current, .maximum, .temporary; plain "health" is the current value. */
   health: Health;
-  conditions: Tags;
+  tags: Tags;
   /** Read-only: health above 0. */
   readonly alive: boolean;
   /** Fresh d20 rolls with modifiers: rolls.investigation, rolls.might, rolls.initiative … */
@@ -279,7 +279,7 @@ function loadGame(levelId?: number): [Game, ActorChanges | null] {
     attributes: { ...c.attributes },
     // Maximum health is rolled once from the character's formula; current starts there.
     health: ((h) => new Health(h.current, h.maximum, h.temporary))(characterHealth(c.id)!),
-    conditions: new Tags(new Set(c.conditions)),
+    tags: new Tags(new Set(c.tags)),
   })) as unknown as Player[]; // `alive` and `rolls` are added just below
   const inParty = new Set(listCharacterStates().filter((c) => c.in_party).map((c) => c.id));
   for (const p of players) {
@@ -405,7 +405,7 @@ function saveGame(game: Game, changes: ActorChanges | null, triggers: TriggerDef
     }
     for (const p of game.players.items) {
       const attributes = Object.fromEntries(Object.entries(p.attributes).map(([k, v]) => [k, clamp(v)])) as Attributes;
-      saveCharacterState({ id: p.id, attributes, conditions: [...p.conditions.set] });
+      saveCharacterState({ id: p.id, attributes, tags: [...p.tags.set] });
       saveCharacterHealth(p.id, p.health);
     }
     services.scriptState.saveVars(scope, { ...game.vars });

@@ -5,7 +5,7 @@ import { checkScript } from "@/lib/script";
 
 const SCRIPTS = [
   "game.players.annis.health+=10",
-  "IF a>b THEN x.conditions.add('grappled') ELSE y",
+  "IF a>b THEN x.tags.add('grappled') ELSE y",
   "with game.players as P\n  with P.annis\n      IF attributes.might > 12\n         THEN health += roll('1d6')",
   "WITH game.players.each.health as H   # comment\n IF sum(H)<20 THEN game.vars.retreat = true",
   "x = -1 + -y\ngame.vars['a b'] = !done",

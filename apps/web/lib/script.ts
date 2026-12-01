@@ -17,7 +17,7 @@ export class Collection<T extends { id: number; name: string }> {
   extras: Record<string, () => unknown> = {};
   constructor(public kind: string, public items: T[], public adder?: (name: string, count: number) => unknown) {}
 }
-/** A set of words, e.g. conditions: add, remove, has, count. */
+/** A set of words, e.g. a character's tags: add, remove, has, count. */
 export class Tags {
   constructor(public set: Set<string>) {}
 }
@@ -112,7 +112,7 @@ class OneRoll {
   constructor(public members: unknown[]) {}
 }
 
-/** A callable: a helper like roll() or a method like conditions.add. */
+/** A callable: a helper like roll() or a method like tags.add. */
 export class Method {
   constructor(public fn: (...args: unknown[]) => unknown) {}
 }

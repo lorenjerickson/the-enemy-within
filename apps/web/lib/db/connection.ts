@@ -397,7 +397,8 @@ addColumn("map_tokens", "hp_max", "INTEGER");
 addColumn("map_tokens", "target", "INTEGER"); // the token it has selected as its target (kept from round to round)
 addColumn("map_tokens", "hp_temp", "INTEGER");
 addColumn("map_tokens", "equipment", "TEXT"); // a creature token's own equipment once refitted (JSON); null = its template's
-addColumn("characters", "conditions", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of condition names
+renameColumn("characters", "conditions", "tags"); // E4f
+addColumn("characters", "tags", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of words scripts put on a character (tags.add('strong'))
 db.exec("CREATE TABLE IF NOT EXISTS game_vars (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); // script variables, JSON values
 // The running encounter on a map level; turn_order is JSON [{ token_id, initiative }], highest first.
 db.exec(`CREATE TABLE IF NOT EXISTS encounters (
@@ -619,7 +620,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS token_statuses (
 
 // The catalog: effects. An effect is a name, its rules (modifiers) and how long it lasts: so many rounds (with its
 // saves and what ends it), while equipped, or always. Actions, the GM, items, creature kinds and ranks grant them.
-// See lib/conditions.ts.
+// See packages/engine/src/effects.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS effects (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
@@ -640,7 +641,7 @@ db.exec("DROP TABLE IF EXISTS effect_defs");
 // Catalog effects added once each (lib/seedEffects.ts), by name: after that they're the GM's to edit, rename or delete.
 db.exec("CREATE TABLE IF NOT EXISTS seeded_effects (name TEXT PRIMARY KEY)");
 
-// Strain: points on a creature's attributes (each −1 to it, never below half), left by conditions; they outlast them
+// Strain: points on a creature's attributes (each −1 to it, never below half), left by effects; they outlast them
 // and drain with rest. A character's follow them from map to map ("c:<character id>"); a creature's stay with its
 // token ("t:<token id>").
 db.exec(`CREATE TABLE IF NOT EXISTS strain (

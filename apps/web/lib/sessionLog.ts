@@ -11,7 +11,7 @@ import { listCharacterStates } from "@/lib/db/tokens";
 
 interface Snapshot {
   time: number;
-  characters: { id: number; name: string; hp: number | null; conditions: string[] }[];
+  characters: { id: number; name: string; hp: number | null; tags: string[] }[];
   vars: Record<string, VarValue>;
   timers: { name: string; started: number; duration: number | null }[];
   objectives: { id: number; title: string; status: string; revealed: number }[];
@@ -21,7 +21,7 @@ interface Snapshot {
 function snapshot(): Snapshot {
   return {
     time: services.calendar.now(currentScope()),
-    characters: listCharacterStates().map((c) => ({ id: c.id, name: c.name, hp: c.hp, conditions: c.conditions })),
+    characters: listCharacterStates().map((c) => ({ id: c.id, name: c.name, hp: c.hp, tags: c.tags })),
     vars: services.scriptState.vars(currentScope()),
     timers: services.calendar.timers(currentScope()).map(({ campaignId: _, ...t }) => t), // as saved before campaigns (the summary compares them)
     objectives: services.story.objectives(currentScope()).map((o) => ({ id: o.id, title: o.title, status: o.status, revealed: o.revealed ? 1 : 0 })), // 0 / 1, as saved before (summaries compare start and end)
@@ -66,8 +66,8 @@ function summarize(before: Snapshot, after: Snapshot, events: { gameTime: number
     if (b.hp !== null && c.hp !== null && b.hp !== c.hp) {
       lines.push(c.hp <= 0 && b.hp > 0 ? `${c.name} fell (health ${b.hp} to ${c.hp}).` : `${c.name}: health ${b.hp} to ${c.hp}.`);
     }
-    const gained = c.conditions.filter((x) => !b.conditions.includes(x));
-    const lost = b.conditions.filter((x) => !c.conditions.includes(x));
+    const gained = c.tags.filter((x) => !b.tags.includes(x));
+    const lost = b.tags.filter((x) => !c.tags.includes(x));
     if (gained.length) lines.push(`${c.name} is now ${list(gained)}.`);
     if (lost.length) lines.push(`${c.name} is no longer ${list(lost)}.`);
     return lines;

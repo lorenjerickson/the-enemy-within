@@ -5,7 +5,7 @@ Scripts read and change game state. They're run by an interpreter (`lib/script.t
 ## State (`lib/game.ts`)
 
 - `game.players` (also `game.characters`): characters, by name or id: `game.players['annis']`, `game.players.annis`.
-  Each has `name`, `type` (read-only), `attributes.might` …, `health`, `alive` (read-only: health above 0), `conditions`.
+  Each has `name`, `type` (read-only), `attributes.might` …, `health`, `alive` (read-only: health above 0), `tags`.
 - **Health** has `health.current`, `health.maximum` (rolled once from the health formula) and `health.temporary` (lost before current).
   Plain `health` is the current value, so `x.health < 5` and `x.health -= 3` work; a loss assigned to `x.health` comes off temporary first,
   while `x.health.current = 4` sets current exactly. Restore: `x.health = x.health.maximum`. Temporary health: `x.health.temporary = 5`.
@@ -16,7 +16,7 @@ Scripts read and change game state. They're run by an interpreter (`lib/script.t
 - `WITH coll.each AS X` (or `.all`) runs its block once per item, so every `roll()`, `IF` and value inside is that item's own.
   `WITH coll.each.health AS H` (a property) stays one list, for `sum(H)` and the like.
 - `coll.count`.
-- `conditions.add('grappled')`, `.remove(...)`, `.has(...)`, `.count`.
+- `tags.add('grappled')`, `.remove(...)`, `.has(...)`, `.count`: words a script puts on a character.
 - `game.locations`: every location by name. `game.locations.current` is the map the party is on (in the script console), or the button's location (map buttons), with `level`, `creatures` (everyone on that level: creature tokens and characters, players' and NPCs) and `actors` (the same).
   Each actor has `name`, `type`, `position` (`{col, row}`) and `health` (a character's is the player's; see Health below). `creatures.add('giant rat')` adds a creature from the templates (`add('giant rat', 3)` adds a group); it must then be placed.
 - From the map's layers, on `game.locations.current`, each named in its layer's list (rename them there):
@@ -43,7 +43,7 @@ Changes are saved when the script finishes. A failing script saves nothing.
 
 ```
 game.players.annis.health += 10            # = += -= *= /= ++ --
-a > b ? x.conditions.add('grappled')       # ternary, ": else" optional
+a > b ? x.tags.add('grappled')       # ternary, ": else" optional
 IF a > b THEN x ELSE y                     # one line, or with indented blocks:
 
 with game.players as P                     # WITH ... AS name: a short name

@@ -254,22 +254,22 @@ export interface CharacterState {
   attributes: Attributes;
   health: string; // formula
   hp: number | null;
-  conditions: string[];
+  tags: string[];
   in_party: 0 | 1;
 }
 
 export function listCharacterStates(): CharacterState[] {
   return db
-    .prepare<[], Omit<CharacterState, "attributes" | "conditions"> & { attributes: string; conditions: string }>(
-      "SELECT id, name, type, attributes, health, hp, conditions, in_party FROM characters ORDER BY name"
+    .prepare<[], Omit<CharacterState, "attributes" | "tags"> & { attributes: string; tags: string }>(
+      "SELECT id, name, type, attributes, health, hp, tags, in_party FROM characters ORDER BY name"
     )
     .all()
-    .map((r) => ({ ...r, attributes: JSON.parse(r.attributes), conditions: JSON.parse(r.conditions) }));
+    .map((r) => ({ ...r, attributes: JSON.parse(r.attributes), tags: JSON.parse(r.tags) }));
 }
 
 /** Saves what a script may change on a character (health is saved separately, with saveCharacterHealth). */
-export function saveCharacterState(s: Pick<CharacterState, "id" | "attributes" | "conditions">): void {
-  db.prepare<[string, string, number]>("UPDATE characters SET attributes = ?, conditions = ? WHERE id = ?").run(JSON.stringify(s.attributes), JSON.stringify(s.conditions), s.id);
+export function saveCharacterState(s: Pick<CharacterState, "id" | "attributes" | "tags">): void {
+  db.prepare<[string, string, number]>("UPDATE characters SET attributes = ?, tags = ? WHERE id = ?").run(JSON.stringify(s.attributes), JSON.stringify(s.tags), s.id);
 }
 
 export function isInParty(characterId: number): boolean {

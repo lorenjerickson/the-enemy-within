@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Collection, FREEFORM, Health, Method, PromptNeeded, ScriptError, Tags, checkScript, promptHelpers, runScript, spread, toPlain, type TriggerDef } from "@/lib/script";
 
-type P = { id: number; name: string; health: Health; attributes: { might: number }; conditions: Tags };
-const person = (id: number, name: string, hp: number, might = 10): P => ({ id, name, health: new Health(hp, 25, 0), attributes: { might }, conditions: new Tags(new Set()) });
+type P = { id: number; name: string; health: Health; attributes: { might: number }; tags: Tags };
+const person = (id: number, name: string, hp: number, might = 10): P => ({ id, name, health: new Health(hp, 25, 0), attributes: { might }, tags: new Tags(new Set()) });
 
 function world() {
   const players = new Collection<P>("character", [person(1, "Annis", 20, 14), person(2, "Bram", 7, 8)]);
@@ -63,8 +63,8 @@ test("IF / THEN / ELSE, one line and as blocks", () => {
   assert.equal(w.vars.weak, "bram");
   w.run(["if game.players.annis.attributes.might > 12", "   then game.vars.strong = true", "   else game.vars.strong = false"].join("\n"));
   assert.equal(w.vars.strong, true);
-  w.run("game.players.annis.attributes.might > 12 ? game.players.annis.conditions.add('proud') : game.players.annis.conditions.add('meek')");
-  assert.equal(w.run("game.players.annis.conditions.has('proud')"), true);
+  w.run("game.players.annis.attributes.might > 12 ? game.players.annis.tags.add('proud') : game.players.annis.tags.add('meek')");
+  assert.equal(w.run("game.players.annis.tags.has('proud')"), true);
 });
 
 test("a ternary's branches can assign", { todo: "\"a ? x = 1 : x = 2\" fails with 'can only assign to a property' (the ternary is an expression; docs only show a method call in it)" }, () => {
@@ -88,13 +88,13 @@ test("WITH coll.each AS X runs its block once per item", () => {
   assert.deepEqual(w.players.items.map((p) => p.health.current), [21, 7]);
 });
 
-test("conditions: add, has, remove, count", () => {
+test("tags: add, has, remove, count", () => {
   const w = world();
-  w.run("game.players.annis.conditions.add('grappled')");
-  assert.equal(w.run("game.players.annis.conditions.has('grappled')"), true);
-  assert.equal(w.run("game.players.annis.conditions.count"), 1);
-  w.run("game.players.annis.conditions.remove('grappled')");
-  assert.equal(w.run("game.players.annis.conditions.has('grappled')"), false);
+  w.run("game.players.annis.tags.add('grappled')");
+  assert.equal(w.run("game.players.annis.tags.has('grappled')"), true);
+  assert.equal(w.run("game.players.annis.tags.count"), 1);
+  w.run("game.players.annis.tags.remove('grappled')");
+  assert.equal(w.run("game.players.annis.tags.has('grappled')"), false);
 });
 
 test("collections: count, find, missing names are errors", () => {

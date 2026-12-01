@@ -160,6 +160,15 @@ export function runMigrations(): void {
       }
     }
   });
+  // Once (E4f, 2026-12-01): the words scripts put on characters are `tags` (were `conditions`), in each game night's start snapshot.
+  once("character tags in game nights' snapshots (E4f)", () => {
+    for (const r of db.prepare<[], { id: number; v: string }>("SELECT id, start_state AS v FROM game_sessions WHERE start_state IS NOT NULL AND instr(start_state, '\"conditions\"') > 0").all()) {
+      const snap = JSON.parse(r.v) as { characters?: Record<string, unknown>[] };
+      snap.characters = (snap.characters ?? []).map(({ conditions, ...c }) => ({ ...c, tags: conditions ?? [] }));
+      db.prepare("UPDATE game_sessions SET start_state = ? WHERE id = ?").run(JSON.stringify(snap), r.id);
+    }
+  });
+
 
 
 
