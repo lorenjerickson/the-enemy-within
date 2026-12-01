@@ -21,11 +21,11 @@ export const lookOf = (type: string): EffectKind =>
 export type ActionFields = Omit<Action, "id" | "rank_id" | "item_id" | "creature_kind_id"> & { id?: number };
 
 /** The statuses an action leaves (on whoever uses it, and on its target), lasting its duration (instant: 1 round). */
-function statusesOf(a: ActionFields, conditionOf: (id: number) => Effect | undefined): { statuses?: ActionStatuses } {
+function statusesOf(a: ActionFields, effectOf: (id: number) => Effect | undefined): { statuses?: ActionStatuses } {
   const on = (who: "self" | "target"): Status | undefined => {
     // (Actions' own boosts and roll effects were folded into catalog effects; any left over still count.)
     const boosts = a.boosts.filter((b) => (b.on ?? "self") === who), grants = a.roll_grants.filter((g) => (g.on ?? "self") === who);
-    const effects = (a.effects ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : conditionOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
+    const effects = (a.effects ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : effectOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
     return boosts.length || grants.length || effects.length ? { source: a.name, boosts, grants, ...(effects.length ? { effects } : {}) } : undefined;
   };
   const self = on("self"), target = on("target");
@@ -34,13 +34,13 @@ function statusesOf(a: ActionFields, conditionOf: (id: number) => Effect | undef
 }
 
 /** An action as a plan (and the player's card) needs it. itemRange: an item's reach, for an action with no range of its own. */
-export function gearOf(a: ActionFields, conditionOf: (id: number) => Effect | undefined, itemRange = 5): GearAction {
+export function gearOf(a: ActionFields, effectOf: (id: number) => Effect | undefined, itemRange = 5): GearAction {
   return {
     id: a.id ?? 0, name: a.name, description: a.description, damageType: a.damage_type || undefined, ...(a.kind && a.kind !== "action" ? { kind: a.kind } : {}), seconds: a.seconds, range: Math.max(1, Math.round((a.range_ft || itemRange) / 5)), attack: a.attack, damage: a.damage, roll: a.roll,
     ...(a.area_shape && a.area_ft > 0
       ? { area: { shape: a.area_shape, ft: a.area_ft, dc: a.save_dc, save: a.save_attr, half: !!a.save_half, minutes: a.area_lasts ? durationMinutes(a.duration_amount, a.duration_unit) || 0.1 : 0, look: lookOf(a.damage_type), fires: areaFires(a.area_fires), ...(a.area_shape === "circle" && a.area_at === "self" ? { at: "self" as const } : {}) } }
       : {}),
-    ...statusesOf(a, conditionOf),
+    ...statusesOf(a, effectOf),
     ...((): { targets: "self" | "others" | "anyone"; self?: true } => {
       // Who it can be used on: as the GM set it, else others if it does damage or affects a target, else themselves.
       const auto = !a.damage && !a.boosts.some((b) => b.on === "target") && !a.roll_grants.some((g) => g.on === "target") && !a.effects.some((c) => c.on === "target") ? "self" : "others";

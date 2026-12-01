@@ -1,6 +1,6 @@
 import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
-import { listAfflictions, getCondition } from "@/lib/db/effects";
+import { listAfflictions, effectToApply } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
 import type { EquipSlot } from "@/lib/itemTypes";
 import { allegianceOf } from "@/lib/sides";
@@ -28,7 +28,7 @@ export function fightersOn(levelId: number): Map<number, Fighter> {
     const c = tokenWho(t.id);
     const h = c && tokenHealth(t.id);
     // Conditions on them (Poisoned…) count as statuses for their rolls while they last.
-    const fromEffects = (afflictions.get(t.id) ?? []).map((a) => conditionStatus(a.effect));
+    const fromEffects = (afflictions.get(t.id) ?? []).map((a) => effectStatus(a.effect));
     // Professions' modifiers are always on (attack, damage, defense, attributes).
     // So are what they have on: standing effects of their creature and their equipment, and how they take damage.
     if (!c || !h) continue;
@@ -43,7 +43,7 @@ export function fightersOn(levelId: number): Map<number, Fighter> {
 }
 
 /** What a condition's effects do to rolls while it lasts, as a status. */
-export const conditionStatus = (c: Effect): Status => ({ source: c.name, ...rollChanges(modifiersOf(c)) });
+export const effectStatus = (c: Effect): Status => ({ source: c.name, ...rollChanges(modifiersOf(c)) });
 
 /** Saves a token's health after a round: the drop from current + temporary comes off temporary first. */
 export function saveHp(tokenId: number, hp: number): void {
@@ -223,7 +223,7 @@ export function gearActions(tokenId: number, equipment?: Equipment, opts: { pack
     for (const a of listActions({ item_id: item.id })) if (!owned.some((o) => o.a.id === a.id)) owned.push({ a, source: `${item.name}, on ${b.containerName}`, itemRange: item.range_ft, item: { id: item.id, where: "belt", container: b.container } });
   }
   // An item's action with no range of its own (0) reaches as far as the item does.
-  return owned.map(({ a, source, itemRange, item }) => ({ ...(item ? { item } : {}), ...gearOf(a, (id) => getCondition(id), itemRange), source }));
+  return owned.map(({ a, source, itemRange, item }) => ({ ...(item ? { item } : {}), ...gearOf(a, (id) => effectToApply(id), itemRange), source }));
 }
 
 const professionName = (id: number) => db.prepare<[number], { name: string }>("SELECT name FROM ranks WHERE id = ?").get(id)?.name ?? "Profession";

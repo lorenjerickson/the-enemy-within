@@ -5,7 +5,7 @@ import { addEffect } from "@/lib/db/mapThings";
 import { addLastingArea, listHazards, spreadFire, getLastingArea, listLastingAreas } from "@/lib/db/areas";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
-import { getCondition, listAfflictions, saveEffectDef } from "@/lib/db/effects";
+import { effectToApply, listAfflictions, saveEffectDef } from "@/lib/db/effects";
 import { getOpenRollRequest } from "@/lib/db/rolls";
 import { getGameTime } from "@/lib/db/calendar";
 import { placeCharacterToken } from "@/lib/db/tokens";
@@ -22,7 +22,7 @@ const row = (y: number, from: number, to: number) => Array.from({ length: to - f
 
 test("out of combat, walking into a lasting area (a fire wall left after a fight) burns: its save, damage, effects; told how bad", () => {
   const lv = level();
-  const slowed = getCondition(saveEffectDef(null, { name: "Scorched", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 3 }))!;
+  const slowed = effectToApply(saveEffectDef(null, { name: "Scorched", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 3 }))!;
   addLastingArea(lv, wall({ effects: [slowed] }));
   const tok = placeCharacterToken(lv, character("Annis", { health: "20" }), 1, 1);
   const w = walkRoute(lv, tok, row(1, 1, 6));
@@ -64,7 +64,7 @@ test("areas the GM draws: a rectangle, circle or line drawn as on the Traps laye
 
 test("out of combat: a 'stays in it' area's effects come off as they walk out; a 'leaves it' area catches them leaving, not coming in", () => {
   const lv = level();
-  const slippery = getCondition(saveEffectDef(null, { name: "Slippery", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 5 }))!;
+  const slippery = effectToApply(saveEffectDef(null, { name: "Slippery", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 5 }))!;
   addLastingArea(lv, { name: "Oil slick", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: null, dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], effects: [slippery], drawn: true });
   const tok = placeCharacterToken(lv, character("Finn", { health: "20" }), 0, 1);
   walkRoute(lv, tok, row(1, 0, 2));
@@ -169,7 +169,7 @@ test("a trigger outcome sets an area off (it catches whoever is in it now) or sw
 test("an effect a lasting area puts on rolls its own save as it lands, out of combat", () => {
   const lv = level();
   const nimble = character("Esme", { health: "20", attributes: { agility: 30 } }); // always beats DC 5
-  const choke = getCondition(saveEffectDef(null, { name: "Choking", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 3, applySaveAttr: "agility", applySaveDc: 5 }))!;
+  const choke = effectToApply(saveEffectDef(null, { name: "Choking", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 3, applySaveAttr: "agility", applySaveDc: 5 }))!;
   const id = addLastingArea(lv, wall({ damage: null, dc: 99, effects: [choke] }));
   const tok = placeCharacterToken(lv, nimble, 1, 1);
   const told = catchInArea(lv, getLastingArea(id)!, tok);

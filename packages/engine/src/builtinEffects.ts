@@ -25,25 +25,25 @@ export const BUILTIN_PIECES: { key: string; name: string; description: string; m
   { key: "rigid", name: "Rigid", description: "Resistant to all damage.", modifiers: DAMAGE_TYPES.map((t): Modifier => ({ kind: "resist", damageType: t, level: "resistant" })) },
 ];
 
-/** The built-ins as the pieces they're made of. */
-export const BUILTIN_CONDITIONS: { key: string; name: string; description: string; effects: string[] }[] = [
-  { key: "incapacitated", name: "Incapacitated", description: "Can't act or react.", effects: ["incapacitated"] },
-  { key: "prone", name: "Prone", description: "On the ground: half speed; their attacks have disadvantage, attacks against them advantage.", effects: ["crawling", "hampered", "exposed"] },
-  { key: "restrained", name: "Restrained", description: "Held fast: can't move, attacks hampered, easy to hit, clumsy.", effects: ["immobile", "hampered", "exposed", "clumsy"] },
-  { key: "grappled", name: "Grappled", description: "Held: can't move.", effects: ["immobile"] },
-  { key: "stunned", name: "Stunned", description: "Reeling: can't act, react or move; fails Might and Agility saves; easy to hit.", effects: ["incapacitated", "immobile", "limp", "exposed"] },
-  { key: "paralyzed", name: "Paralyzed", description: "Frozen: can't act, react or move; fails Might and Agility saves; easy to hit.", effects: ["incapacitated", "immobile", "limp", "exposed"] },
-  { key: "unconscious", name: "Unconscious", description: "Out cold: can't act, react or move; fails Might and Agility saves; easy to hit.", effects: ["incapacitated", "immobile", "limp", "exposed"] },
-  { key: "frightened", name: "Frightened", description: "Terrified: disadvantage on attacks and ability checks.", effects: ["fear"] },
-  { key: "blinded", name: "Blinded", description: "Can't see: only perceives what's within 5 ft; their attacks have disadvantage, attacks against them advantage.", effects: ["sightless", "hampered", "exposed"] },
-  { key: "deafened", name: "Deafened", description: "Can't hear (no rules effect yet).", effects: [] },
-  { key: "invisible", name: "Invisible", description: "Unseen: advantage on attacks, attacks against them have disadvantage.", effects: ["unseen"] },
-  { key: "poisoned", name: "Poisoned", description: "Disadvantage on attacks and ability checks.", effects: ["sickly"] },
-  { key: "hypnotized", name: "Hypnotized", description: "Entranced (5e Charmed): can't attack whoever hypnotized them.", effects: ["spellbound"] },
-  { key: "catatonic", name: "Catatonic", description: "Locked rigid (5e Petrified, minus the stone): can't act, react or move; fails Might and Agility saves; easy to hit; resists all damage.", effects: ["incapacitated", "immobile", "limp", "exposed", "rigid"] },
+/** The built-in effects as the pieces they're made of (each piece's key). */
+export const BUILTIN_EFFECT_PIECES: { key: string; name: string; description: string; pieces: string[] }[] = [
+  { key: "incapacitated", name: "Incapacitated", description: "Can't act or react.", pieces: ["incapacitated"] },
+  { key: "prone", name: "Prone", description: "On the ground: half speed; their attacks have disadvantage, attacks against them advantage.", pieces: ["crawling", "hampered", "exposed"] },
+  { key: "restrained", name: "Restrained", description: "Held fast: can't move, attacks hampered, easy to hit, clumsy.", pieces: ["immobile", "hampered", "exposed", "clumsy"] },
+  { key: "grappled", name: "Grappled", description: "Held: can't move.", pieces: ["immobile"] },
+  { key: "stunned", name: "Stunned", description: "Reeling: can't act, react or move; fails Might and Agility saves; easy to hit.", pieces: ["incapacitated", "immobile", "limp", "exposed"] },
+  { key: "paralyzed", name: "Paralyzed", description: "Frozen: can't act, react or move; fails Might and Agility saves; easy to hit.", pieces: ["incapacitated", "immobile", "limp", "exposed"] },
+  { key: "unconscious", name: "Unconscious", description: "Out cold: can't act, react or move; fails Might and Agility saves; easy to hit.", pieces: ["incapacitated", "immobile", "limp", "exposed"] },
+  { key: "frightened", name: "Frightened", description: "Terrified: disadvantage on attacks and ability checks.", pieces: ["fear"] },
+  { key: "blinded", name: "Blinded", description: "Can't see: only perceives what's within 5 ft; their attacks have disadvantage, attacks against them advantage.", pieces: ["sightless", "hampered", "exposed"] },
+  { key: "deafened", name: "Deafened", description: "Can't hear (no rules effect yet).", pieces: [] },
+  { key: "invisible", name: "Invisible", description: "Unseen: advantage on attacks, attacks against them have disadvantage.", pieces: ["unseen"] },
+  { key: "poisoned", name: "Poisoned", description: "Disadvantage on attacks and ability checks.", pieces: ["sickly"] },
+  { key: "hypnotized", name: "Hypnotized", description: "Entranced (5e Charmed): can't attack whoever hypnotized them.", pieces: ["spellbound"] },
+  { key: "catatonic", name: "Catatonic", description: "Locked rigid (5e Petrified, minus the stone): can't act, react or move; fails Might and Agility saves; easy to hit; resists all damage.", pieces: ["incapacitated", "immobile", "limp", "exposed", "rigid"] },
 ];
 
 /** The built-in effects, each with every rule of its pieces. */
-export const BUILTIN_EFFECTS: { key: string; name: string; description: string; modifiers: Modifier[] }[] = BUILTIN_CONDITIONS.map((c) => ({
-  key: c.key, name: c.name, description: c.description, modifiers: c.effects.flatMap((k) => BUILTIN_PIECES.find((p) => p.key === k)?.modifiers ?? []),
+export const BUILTIN_EFFECTS: { key: string; name: string; description: string; modifiers: Modifier[] }[] = BUILTIN_EFFECT_PIECES.map((c) => ({
+  key: c.key, name: c.name, description: c.description, modifiers: c.pieces.flatMap((k) => BUILTIN_PIECES.find((p) => p.key === k)?.modifiers ?? []),
 }));

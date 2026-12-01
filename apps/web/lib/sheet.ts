@@ -5,7 +5,7 @@ import { characterPlayers, listTokenStatuses, tokenLabels } from "@/lib/db/token
 import { db } from "@/lib/db/connection";
 import { currentScope, services } from "@/lib/services";
 import { getStrain, listAfflictions } from "@/lib/db/effects";
-import { describeCondition, whileWithin } from "@tew/engine/effects";
+import { describeEffect, whileWithin } from "@tew/engine/effects";
 import { effectText } from "@/lib/effectGrammar";
 import { effectiveMaxHp, standingEffects } from "@/lib/creatureChanges";
 import { tokenWho } from "@/lib/combat";
@@ -64,9 +64,9 @@ export function sheetFor(tokenId: number): Sheet | null {
       ...(Object.entries(getStrain(t.id)) as [string, number][]).map(([a, n]) => ({ source: "Strain", text: `${n} ${a} strain (−${n} ${a}, never below half)`, left: "until rested" })),
       ...standingEffects(t.id).filter((e) => e.modifiers.length).map((e) => ({ source: e.name, text: `${effectText(e)} (from ${e.from})`, left: "always" })),
       ...(listAfflictions(t.level_id).get(t.id) ?? []).map((a) => a.aura != null
-        ? { source: a.effect.name, text: describeCondition(a.effect, false), left: `while within ${tokenLabels(t.level_id).get(a.aura) ?? "someone"}'s aura` } // ends as they leave it (nothing to remove)
-        : a.area != null ? { source: a.effect.name, text: describeCondition(a.effect, false), left: "while in the area" } // ends as they step out
-        : { source: a.effect.name, text: describeCondition(a.effect, false), left: `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`, affliction: a.id }),
+        ? { source: a.effect.name, text: describeEffect(a.effect, false), left: `while within ${tokenLabels(t.level_id).get(a.aura) ?? "someone"}'s aura` } // ends as they leave it (nothing to remove)
+        : a.area != null ? { source: a.effect.name, text: describeEffect(a.effect, false), left: "while in the area" } // ends as they step out
+        : { source: a.effect.name, text: describeEffect(a.effect, false), left: `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`, affliction: a.id }),
       ...(listTokenStatuses(t.level_id).get(t.id) ?? []).filter((s) => s.boosts.length || s.grants.length).map((s) => ({ source: s.source, text: describeStatus(s), left: timeLeft(s.ends - now) })),
     ],
     equipment: (Object.entries(who.equipment ?? {}) as [EquipSlot, number | null][]).flatMap(([slot, id]) => {

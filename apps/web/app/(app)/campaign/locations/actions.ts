@@ -21,7 +21,7 @@ import { addMapTrigger, deleteMapTrigger, getMapTrigger, resetMapTrigger, saveMa
 import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/lib/aoe";
 import { db } from "@/lib/db/connection";
 import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/db/areas";
-import { getCondition } from "@/lib/db/effects";
+import { effectToApply } from "@/lib/db/effects";
 import { currentScope, services } from "@/lib/services";
 import { catchInArea } from "../../../(play)/play/areas";
 
@@ -37,7 +37,7 @@ import { landingRow, snapHeight } from "@/lib/gravity";
 import { revealAndRun, tryGameScript, type ScriptResult } from "@/lib/game";
 import { cleanAnswers, type ScriptAnswers } from "@/lib/scriptPrompt";
 import { TRAITS, rearm, type Hazard } from "@/lib/hazards";
-import { effectOfCondition, retune } from "@/lib/effectCopy";
+import { tunableCopy, retune } from "@/lib/effectCopy";
 import { catalogCopy } from "@/lib/db/effects";
 import { withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 
@@ -691,7 +691,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
     // Each effect the hazard's own copy (backlog W): the one it had, or the catalog's now; a tuned one sent from the
     // interview keeps only what a copy may change (retune).
     ...(Array.isArray(p.effectIds) ? { effects: [...new Set(p.effectIds.map(Number))].flatMap((e) => {
-      const had = (h.effects ?? []).find((c) => c.id === e), base = had ? effectOfCondition(had) : catalogCopy(e);
+      const had = (h.effects ?? []).find((c) => c.id === e), base = had ? tunableCopy(had) : catalogCopy(e);
       if (!base) return [];
       const sent = (p.effectCopies as Record<string, Effect> | undefined)?.[e];
       return [withLifecycleDefaults(sent ? retune(base, sent) : base)];

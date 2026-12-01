@@ -97,15 +97,15 @@ export const heardBy = (h: Hazard, tokenId: number, now: number): boolean => !!h
 /**
  * A trap as a hazard (the one-time move from the Traps layer): dormant, set off by what set it off (none: only a map
  * trigger), an instant, the same who / how often / stops, found as it was, its damage and save, its effects (copies,
- * from `conditionOf`). Null for a "once" trap that has already gone off: it's spent.
+ * from `effectOf`). Null for a "once" trap that has already gone off: it's spent.
  */
-export function hazardFromTrap(t: Trap, conditionOf: (id: number) => Effect | undefined): Omit<Hazard, "id"> | null {
+export function hazardFromTrap(t: Trap, effectOf: (id: number) => Effect | undefined): Omit<Hazard, "id"> | null {
   if (t.often === "once" && t.sprung.length) return null;
   const setOffBy = t.springs.filter((s): s is SetOffBy => s === "enter" || s === "start" || s === "end");
   return {
     name: t.name, look: "fog", noLook: true, area: areaFromDrawn(t.area), drawn: true, ends: UNTIL_REMOVED,
     damage: t.damage || null, damageType: t.damage_type || undefined, save: (t.save_attr || "agility") as Attribute, dc: t.save_attr ? t.save_dc : NO_SAVE_DC, half: !!t.save_half,
-    effects: t.effects.flatMap((id) => { const c = conditionOf(id); return c ? [c] : []; }),
+    effects: t.effects.flatMap((id) => { const c = effectOf(id); return c ? [c] : []; }),
     activation: "dormant", setOffBy, byTrigger: true, activeFor: "instant", fires: ["enter"],
     who: t.who, often: t.often, sprung: [...t.sprung], stops: !!t.stops,
     visibility: "hidden", findDc: t.find_dc, found: !!t.found, seenBy: [...(t.seen_by ?? [])],

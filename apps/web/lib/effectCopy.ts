@@ -88,7 +88,7 @@ export function retune<T extends Tuned>(base: T, posted: Tuned): T {
 }
 
 /** An effect as it was put on (a hazard keeps these) back as the catalog shape that tuning works on. */
-export function effectOfCondition(c: Effect): Effect {
+export function tunableCopy(c: Effect): Effect {
   const { builtin: _b, ...rest } = c;
   return { ...rest, duration: "rounds", modifiers: modifiersOf(c) } as Effect;
 }

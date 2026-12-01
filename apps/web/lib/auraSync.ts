@@ -9,7 +9,7 @@ import { fightersOn } from "@/lib/combat";
 import { auraAffliction, aurasOf, auraWants, syncAuras } from "@/lib/auras";
 import { NO_SAVE_DC, UNTIL_REMOVED, type LastingArea } from "@/lib/aoe";
 import { FEET_PER_SQUARE } from "@/lib/movement";
-import { describeCondition } from "@tew/engine/effects";
+import { describeEffect } from "@tew/engine/effects";
 import { isGridlessLevel, listStructures } from "@/lib/db/maps";
 import { blockingSegments } from "@/lib/visibility";
 import { currentScope, services } from "@/lib/services";
@@ -41,7 +41,7 @@ export function syncAurasOn(levelId: number): string[] {
         }
       }
       afflicted.set(target, [...(afflicted.get(target) ?? []), auraAffliction(c, source)]);
-      log.push(`${name(target)} comes within ${name(source)}'s aura: ${c.name} (${describeCondition(c, false)}) while there.`);
+      log.push(`${name(target)} comes within ${name(source)}'s aura: ${c.name} (${describeEffect(c, false)}) while there.`);
       changed = true;
       return true;
     },

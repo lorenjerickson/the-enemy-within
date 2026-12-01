@@ -1,5 +1,5 @@
 import { describeStatus, type ActionStatuses } from "@/lib/status";
-import { describeCondition, lingers, modifiersOf, type Effect } from "@tew/engine/effects";
+import { describeEffect, lingers, modifiersOf, type Effect } from "@tew/engine/effects";
 import { describeTargeting } from "@/lib/sides";
 import { NO_SAVE_DC } from "@/lib/aoe";
 import type { GearAction } from "@/lib/roundPlan";
@@ -18,7 +18,7 @@ const plainly = (s: string) => s.replace(/ \((attribute|skill)\)/g, "").replace(
 
 /** What a named condition does, and its save as it lands (if any), in plain words, for `on` (you / the target / them …). */
 export function conditionParts(c: Effect, on = "them"): { how: string; save: string } {
-  const [effects = "", ...more] = describeCondition(c).split(" · ");
+  const [effects = "", ...more] = describeEffect(c).split(" · ");
   const you = on === "you";
   const parts = plainly(effects).split(", ").filter(Boolean).map((p) => (you ? p.replace(/\bthem\b/g, "you").replace(/\btheir\b/g, "your").replace(/\bthey\b/g, "you") : p));
   const how = parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
@@ -53,7 +53,7 @@ function does(s: ActionStatuses["self"], on: string, minutes: number): string[] 
   for (const c of conds.filter(once)) {
     for (const m of modifiersOf(c)) {
       if (m.kind === "instant") out.push(m.heal ? `heals ${on} for ${m.value}` : `deals ${m.value}${m.damageType ? ` ${m.damageType}` : ""} damage to ${on}`);
-      else out.push(`${describeCondition(c)} (${on})`);
+      else out.push(`${describeEffect(c)} (${on})`);
     }
   }
   // A condition that stays reads by name, then its save, then what it does: "applies Webbed to the target unless it

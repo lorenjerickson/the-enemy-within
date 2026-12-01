@@ -280,7 +280,7 @@ export function describeModifier(m: Modifier): string {
 }
 
 /** An effect's modifiers in words, with a full set said once ("resistant to all damage", "disadvantage on ability checks"). */
-export function describeEffect(e: Pick<EffectDef, "modifiers">): string {
+export function describeRules(e: Pick<EffectDef, "modifiers">): string {
   let mods = e.modifiers;
   const out: string[] = [];
   for (const level of RESISTS) {
@@ -310,5 +310,5 @@ export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
   ].filter(Boolean).join(" · ");
 
 /** "1d2 poison damage a round, disadvantage on their attack rolls · 6 rounds · Fortitude DC 12 ends it" ("heals 1d10" alone for an instant one). */
-export const describeCondition = (c: Effect, withRounds = true) =>
-  [describeEffect({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withRounds)].filter(Boolean).join(" · ");
+export const describeEffect = (c: Effect, withRounds = true) =>
+  [describeRules({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withRounds)].filter(Boolean).join(" · ");

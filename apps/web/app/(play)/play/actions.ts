@@ -36,7 +36,7 @@ import { SEARCH_DC, SEARCH_RANGE } from "@/lib/playerActions";
 
 import { hazardRolled } from "./hazards";
 import type { Hazard } from "@/lib/hazards";
-import { getCondition } from "@/lib/db/effects";
+import { effectToApply } from "@/lib/db/effects";
 
 import { interactablesNear } from "@/lib/triggers";
 import { fireTrigger } from "./mapTriggers";
@@ -309,7 +309,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
   }
   if (a.kind === "landSave") {
     // Effects landing on them from an item or improvisation (out of combat): their own saves, with this throw.
-    const effects = a.effects.flatMap((id) => { const c = getCondition(id); return c ? [c] : []; });
+    const effects = a.effects.flatMap((id) => { const c = effectToApply(id); return c ? [c] : []; });
     const lines = landEffects(a.levelId, a.tokenId, a.source, effects, scored.total).lines;
     success = true;
     outcome = `${a.source}: ${lines.join("; ") || "no effect"}.`;

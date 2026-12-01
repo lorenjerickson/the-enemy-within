@@ -7,7 +7,7 @@ import { NO_SAVE_DC, UNTIL_REMOVED, type AreaFires } from "@/lib/aoe";
 import type { Attribute } from "@/lib/attributes";
 import type { EffectKind } from "@/lib/effects";
 import type { Effect } from "@tew/engine/effects";
-import { effectOfCondition } from "@/lib/effectCopy";
+import { tunableCopy } from "@/lib/effectCopy";
 import { TRAITS, type Hazard, type SetOffBy, type Trait } from "@/lib/hazards";
 import type { TrapOften, TrapWho } from "@/lib/traps";
 
@@ -70,7 +70,7 @@ export function answersFromHazard(h: Partial<Hazard>, now = 0): Answers {
     fires: h.fires ?? ["enter"], who: h.who ?? "", often: h.often ?? "always", stops: !!h.stops,
     visibility: h.visibility ?? "shown", findDc: h.findDc ?? 14, look: h.noLook ? "none" : h.look ?? "fog", sound: h.sound ?? null, soundHidden: !!h.soundHidden, obscures: !!h.obscures, traits: h.traits ?? [],
     damage: h.damage ?? "", damageType: h.damageType ?? "", damageSave: !!h.damage && (h.dc ?? NO_SAVE_DC) < NO_SAVE_DC, saveAttr: h.save ?? "agility", saveDc: (h.dc ?? NO_SAVE_DC) < NO_SAVE_DC ? h.dc! : 12, half: h.half ?? true,
-    effectIds: (h.effects ?? []).map((c) => c.id), effectCopies: Object.fromEntries((h.effects ?? []).map((c) => [c.id, effectOfCondition(c)])), lingers: !!h.lingers, buildUp: h.buildUp ?? 1, decay: h.decay ?? 2, flammable: !!h.flammable,
+    effectIds: (h.effects ?? []).map((c) => c.id), effectCopies: Object.fromEntries((h.effects ?? []).map((c) => [c.id, tunableCopy(c)])), lingers: !!h.lingers, buildUp: h.buildUp ?? 1, decay: h.decay ?? 2, flammable: !!h.flammable,
     lasts: h.ends === undefined || h.ends >= UNTIL_REMOVED ? 0 : Math.max(0.1, Math.round((h.ends - now) * 10) / 10),
     activatesWhen: h.activatesWhen ?? "", deactivatesWhen: h.deactivatesWhen ?? "",
   };

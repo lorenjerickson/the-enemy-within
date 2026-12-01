@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterResist, blindRangeOf, combineResist, describeCondition, describeLifecycle, describeModifier, extrasOf, lingers, reapplied,
+  afterResist, blindRangeOf, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, lingers, reapplied,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
 
@@ -127,6 +127,6 @@ test("descriptions read like the handbook", () => {
   assert.equal(describeModifier({ kind: "resist", damageType: "cold", level: "resistant" }), "resistant to cold");
   assert.equal(describeLifecycle({ rounds: 1, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
   const poisoned = cond(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
-  assert.equal(describeCondition(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
-  assert.equal(describeCondition(cond(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
+  assert.equal(describeEffect(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
+  assert.equal(describeEffect(cond(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
 });

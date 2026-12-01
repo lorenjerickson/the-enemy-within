@@ -7,7 +7,7 @@ import { critImmune, describeStatus, type Status } from "./status.ts";
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
 import { blindRangeOf, savePct, whileWithin } from "./effects.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
-import { afterResist, combineResist, describeCondition, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
+import { afterResist, combineResist, describeEffect, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
 import type { RollMode } from "./actions.ts";
 import { FEET_PER_SQUARE, clearPath, crosses, reachableSquares, routeTo, shortestPath, squareKey } from "./movement.ts";
@@ -330,7 +330,7 @@ export function resolveMovement(
     const rolls = rollChanges(modifiersOf(c));
     if (rolls.boosts.length || rolls.grants.length || rolls.sets.length || rolls.factors.length || rolls.tweaks.length || rolls.caps.length) fighters.get(id)?.statuses?.push({ source: c.name, ...rolls });
     story.push({ sec, k: "afflicted", who: id, name: c.name, by, ...(aura != null ? { aura: true } : {}) });
-    log.push(aura != null ? `${sec} s: ${nameOf(id)} comes within ${nameOf(aura)}'s aura: ${c.name} (${describeCondition(c, false)}) while there.` : `${sec} s: ${nameOf(id)} is affected by ${c.name} (${describeCondition(c)}).`);
+    log.push(aura != null ? `${sec} s: ${nameOf(id)} comes within ${nameOf(aura)}'s aura: ${c.name} (${describeEffect(c, false)}) while there.` : `${sec} s: ${nameOf(id)} is affected by ${c.name} (${describeEffect(c)}).`);
     return true;
   };
   /** A condition ends mid-round: off them, and what it did (rolls, limits, extras) stops counting from now on. */

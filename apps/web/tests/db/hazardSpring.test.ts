@@ -5,7 +5,7 @@ import { db } from "@/lib/db/connection";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { addLastingArea, getLastingArea, listHazards } from "@/lib/db/areas";
-import { getCondition, listAfflictions, saveEffectDef } from "@/lib/db/effects";
+import { effectToApply, listAfflictions, saveEffectDef } from "@/lib/db/effects";
 import { getOpenRollRequest } from "@/lib/db/rolls";
 import { tokenHealth } from "@/lib/health";
 import { UNTIL_REMOVED, areaFromDrawn } from "@/lib/aoe";
@@ -21,7 +21,7 @@ const row = (y: number, from: number, to: number) => Array.from({ length: to - f
 
 test("walking into a dormant hazard springs it: damage, effects, the walk stops; remembered once per creature, seen by whoever set it off", () => {
   const lv = level();
-  const hobbled = getCondition(saveEffectDef(null, { name: "Hobbled", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 3 }))!;
+  const hobbled = effectToApply(saveEffectDef(null, { name: "Hobbled", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 3 }))!;
   const id = addLastingArea(lv, pit({ effects: [hobbled] }));
   const tok = placeCharacterToken(lv, character("Annis", { health: "20" }), 1, 0);
   const w = walkRoute(lv, tok, row(0, 1, 6));

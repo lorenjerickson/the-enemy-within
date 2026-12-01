@@ -3,7 +3,7 @@
 // (`once`, recorded in migrations_done).
 import { db } from "@/lib/db/connection";
 
-import { getCondition, settleEffects, usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
+import { effectToApply, settleEffects, usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
 import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
 
@@ -156,7 +156,7 @@ export function trapsToHazards(): void {
     const moved = new Map<number, number>();
     for (const r of rows) {
       const t = { ...r, area: JSON.parse(String(r.area)), springs: String(r.springs).split(",").filter(Boolean), effects: JSON.parse(String(r.effects)), sprung: JSON.parse(String(r.sprung)), seen_by: JSON.parse(String(r.seen_by ?? "[]")) } as unknown as Trap & { level_id: number };
-      const h = hazardFromTrap(t, getCondition);
+      const h = hazardFromTrap(t, effectToApply);
       if (!h) continue;
       const { name, ends, ...spec } = h;
       moved.set(t.id, Number(db.prepare("INSERT INTO hazards (level_id, name, ends, spec) VALUES (?, ?, ?, ?)").run(t.level_id, name, ends, JSON.stringify(spec)).lastInsertRowid));

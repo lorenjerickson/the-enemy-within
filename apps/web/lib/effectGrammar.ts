@@ -311,9 +311,9 @@ export function render(f: Filled, root: Slot[] = EFFECT_SENTENCE): string {
 /**
  * The sentences that say what a set of modifiers does (most modifiers are one; a group the builder says at once,
  * such as a roll mode on every saving throw or a resistance to every damage type, is one too). The inverse of
- * `compile`: compiling these gives back modifiers that do the same. `conditionName` names a catalog condition by id.
+ * `compile`: compiling these gives back modifiers that do the same. `effectName` names a catalog condition by id.
  */
-export function sentencesOf(modifiers: Modifier[], conditionName: (id: number) => string = (id) => `#${id}`): Filled[] {
+export function sentencesOf(modifiers: Modifier[], effectName: (id: number) => string = (id) => `#${id}`): Filled[] {
   let left = [...modifiers];
   const out: Filled[] = [];
   /** Takes a group of modifiers out if every one is there; returns whether it did. */
@@ -336,7 +336,7 @@ export function sentencesOf(modifiers: Modifier[], conditionName: (id: number) =
   for (const m of left.filter((x) => x.kind === "boost" && x.target === "attack") as Extract<Modifier, { kind: "boost" }>[])
     if (take((["attack", "save", "check"] as const).map((target): Modifier => ({ kind: "boost", target, value: m.value })))) out.push({ when: "roll", roll: "any", sign: m.value.startsWith("-") ? "-" : "+", dice: m.value.replace(/^[+-]/, "") });
   // Then one sentence per modifier.
-  for (const m of left) out.push(...sentenceOf(m, conditionName));
+  for (const m of left) out.push(...sentenceOf(m, effectName));
   return out;
 }
 
@@ -350,7 +350,7 @@ function saveFilled(m: { saveAttr?: string; saveDc?: number; savePct?: number; s
 const speedUnit = (target: string, unit?: string): Filled => (target.startsWith("movement:") ? { unit: unit ?? "ft/round" } : {});
 
 /** The sentence(s) for one modifier (a trigger with damage and a condition is two). */
-function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[] {
+function sentenceOf(m: Modifier, effectName: (id: number) => string): Filled[] {
   const sign = (v: string) => (v.startsWith("-") ? "-" : "+"), bare = (v: string) => v.replace(/^[+-]/, "");
   switch (m.kind) {
     case "boost":
@@ -397,7 +397,7 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
       const out: Filled[] = [];
       if (m.damage || m.amountMod) out.push({ when, ...reach, ...from, outcome: m.on === "hitting" ? "add" : m.on === "hit" || m.on === "attacked" ? "it_takes" : "you_take", dice: amount, type: m.damageType || "untyped", ...save });
       if (m.reroll) out.push({ when, ...reach, ...from, outcome: "it_rerolls" });
-      if (m.effect) out.push({ when, ...reach, ...from, outcome: own || m.on === "damaged" || m.effectOn === "self" ? "you_gain" : "it_gains", condition: m.given?.name ?? conditionName(m.effect) });
+      if (m.effect) out.push({ when, ...reach, ...from, outcome: own || m.on === "damaged" || m.effectOn === "self" ? "you_gain" : "it_gains", condition: m.given?.name ?? effectName(m.effect) });
       return out;
     }
     case "reroll":
@@ -415,14 +415,14 @@ function sentenceOf(m: Modifier, conditionName: (id: number) => string): Filled[
     case "sense":
       return [m.sense === "blind" ? { when: "you", cant: "see", feet: m.range ?? 5 } : m.sense === "invisible" ? { when: "are", are: "invisible" } : m.sense === "seeinvisible" ? { when: "can" } : { when: "your", stat: "darkvision", how: "min", to: m.range ?? 60 }];
     case "aura":
-      return [{ when: "aura", radius: m.radius, who: m.who, ...(m.self ? { self: 1 } : {}), condition: m.given?.name ?? conditionName(m.effect), ...(m.look ? { look: m.look } : {}) }];
+      return [{ when: "aura", radius: m.radius, who: m.who, ...(m.self ? { self: 1 } : {}), condition: m.given?.name ?? effectName(m.effect), ...(m.look ? { look: m.look } : {}) }];
   }
 }
 
 /** An effect's rules as handbook sentences. */
-export const effectSentences = (modifiers: Modifier[], conditionName?: (id: number) => string) => sentencesOf(modifiers, conditionName).map((f) => render(f));
+export const effectSentences = (modifiers: Modifier[], effectName?: (id: number) => string) => sentencesOf(modifiers, effectName).map((f) => render(f));
 /** An effect's rules as one line of text (for lists). */
-export const effectText = (e: { modifiers: Modifier[] }, conditionName?: (id: number) => string) => effectSentences(e.modifiers, conditionName).join(" ");
+export const effectText = (e: { modifiers: Modifier[] }, effectName?: (id: number) => string) => effectSentences(e.modifiers, effectName).join(" ");
 
 // ---------- Checking a rule (the builder and the server agree on what's complete) ----------
 
