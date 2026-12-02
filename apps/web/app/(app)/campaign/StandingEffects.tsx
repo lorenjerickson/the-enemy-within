@@ -4,13 +4,13 @@ import { saveStandingEffects } from "./standingActions";
 import StandingEffectsForm from "./StandingEffectsForm";
 
 /**
- * The effects an item gives whoever has it equipped (effects that last "while equipped"), or a creature always has
- * (effects that last "always"): fire resistance, immune to poison, +1 defense. No rounds, no saves. Each is the item's
- * or creature's own copy, tunable in place (backlog W).
+ * The effects an item gives whoever has it equipped, or a creature always has: fire resistance, immune to poison,
+ * +1 defense. Any catalog effect can be granted (E6-4): when it's active is the grant's (while equipped, innately), not
+ * the effect's duration. Each is the item's or creature's own copy, tunable in place (backlog W).
  */
 export default function StandingEffects({ owner }: { owner: { item_id: number } | { creature_id: number } }) {
   const uses = getStandingUses(owner);
-  const effects = services.effects.effects(currentScope()).filter((e) => e.duration === "permanent" || uses.some((u) => u.id === e.id)); // (and any it already has)
+  const effects = services.effects.effects(currentScope());
   return (
     <div className="space-y-2" data-standing-effects>
       <h3 className="font-semibold">{"item_id" in owner ? "Effects while equipped" : "Always has these effects"}</h3>
