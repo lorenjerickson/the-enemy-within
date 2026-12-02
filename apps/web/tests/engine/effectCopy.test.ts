@@ -40,7 +40,7 @@ test("locked parts can't change: which save, damage types, what kind of rule; ba
 
 test("retune: the server keeps only the tunable parts of a copy a form sent", async () => {
   const { retune } = await import("@/lib/effectCopy");
-  const posted = { ...poisoned, name: "Severe poison", rounds: 6, applySaveAttr: "agility" as const, modifiers: [{ ...poisoned.modifiers[0], value: "2d6", damage_type: "fire" }, poisoned.modifiers[1]] as Modifier[] };
+  const posted = { ...poisoned, name: "Severe poison", rounds: 6, applySaveAttr: "agility" as const, modifiers: [{ ...poisoned.modifiers[0], value: "2d6", damageType: "fire" }, poisoned.modifiers[1]] as Modifier[] };
   const kept = retune(poisoned, posted);
   assert.deepEqual([kept.name, kept.rounds, kept.applySaveAttr], ["Severe poison", 6, "fortitude"], "the save's ability stays");
   assert.deepEqual([(kept.modifiers[0] as { value: string }).value, (kept.modifiers[0] as { damageType: string }).damageType], ["2d6", "poison"], "the damage type stays");

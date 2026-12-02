@@ -11,7 +11,7 @@ import type { Modifier } from "@tew/engine/effects";
 const json = (v: unknown) => JSON.stringify(v);
 const insertEffect = (name: string, modifiers: Modifier[], builtin = "") => Number(db.prepare("INSERT INTO effects (name, description, modifiers, builtin) VALUES (?, '', ?, ?)").run(name, json(modifiers), builtin).lastInsertRowid);
 const action = (effects: { id: number; on: "self" | "target" }[]) => {
-  saveAction(null, { item_id: lantern }, { name: "Flash", description: "", roll: "normal", attack: null, damage: null, damage_type: "", radius: 0, split: 0, boosts: [], roll_grants: [], duration_amount: 1, duration_unit: "", seconds: 2, range_ft: 5, area_shape: "", area_ft: 0, save_dc: 12, save_attr: "agility", save_half: 1, area_lasts: 0, area_fires: "end", targets: "anyone", target_who: "", target_count: "one", target_n: 1, effects, kind: "action" } as never);
+  saveAction(null, { item_id: lantern }, { name: "Flash", description: "", roll: "normal", attack: null, damage: null, damageType: "", radius: 0, split: 0, boosts: [], rollGrants: [], durationAmount: 1, durationUnit: "", seconds: 2, rangeFt: 5, areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", save_half: 1, area_lasts: 0, areaFires: "end", targets: "anyone", targetWho: "", targetCount: "one", targetN: 1, effects, kind: "action" } as never);
   return listActions({ item_id: lantern }).at(-1)!.id;
 };
 const lantern = item({ name: "Lantern", slots: ["off hand"] });

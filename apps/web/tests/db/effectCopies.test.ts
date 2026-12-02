@@ -16,7 +16,7 @@ test("a use added now holds a copy: a later catalog edit doesn't reach it; a kep
   const [use] = withCopies([{ id, on: "target" as const }]);
   assert.equal(use.copy?.rounds, 3);
   saveEffectDef(id, { name: "Poisoned", description: "", modifiers: [{ kind: "periodic", value: "3d6", heal: false, damageType: "poison" }] as Modifier[], rounds: 9 });
-  const g = gearOf({ name: "Dart", kind: "action", seconds: 2, boosts: [], roll_grants: [], effects: [use], duration_amount: 1, duration_unit: "round", damage: null, attack: null, targets: "others" } as never, (x) => effectToApply(x));
+  const g = gearOf({ name: "Dart", kind: "action", seconds: 2, boosts: [], rollGrants: [], effects: [use], durationAmount: 1, durationUnit: "round", damage: null, attack: null, targets: "others" } as never, (x) => effectToApply(x));
   const c = g.statuses?.target?.effects?.[0];
   assert.equal(c?.rounds, 3, "the dart's own copy, not the catalog's 9 rounds");
   assert.equal(valueOf(c && modifiersOf(c)[0]), "1d4");

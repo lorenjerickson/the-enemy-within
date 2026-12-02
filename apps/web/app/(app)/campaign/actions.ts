@@ -95,22 +95,22 @@ export async function submitAction(owner: ActionOwner, actionId: number | null, 
     roll,
     attack,
     damage,
-    damage_type,
+    damageType: damage_type,
     radius: Math.max(0, Number(formData.get("radius")) || 0),
     split: formData.get("split") === "on" ? 1 : 0,
     seconds: Math.min(6, Math.max(0.5, Number(formData.get("seconds")) || 2)),
-    range_ft: Math.max(0, Number(formData.get("range_ft")) || 0), // 0: an item's action uses the item's range (else within reach)
-    target_who: (["", "friendly", "enemy"] as const).find((w) => w === formData.get("target_who")) ?? "",
-    target_count: (["one", "exactly", "upto", "all"] as const).find((c) => c === formData.get("target_count")) ?? "one",
-    target_n: Math.max(1, Math.round(Number(formData.get("target_n")) || 1)),
+    rangeFt: Math.max(0, Number(formData.get("range_ft")) || 0), // 0: an item's action uses the item's range (else within reach)
+    targetWho: (["", "friendly", "enemy"] as const).find((w) => w === formData.get("target_who")) ?? "",
+    targetCount: (["one", "exactly", "upto", "all"] as const).find((c) => c === formData.get("target_count")) ?? "one",
+    targetN: Math.max(1, Math.round(Number(formData.get("target_n")) || 1)),
     kind: (["bonus", "reaction", "free"] as const).find((k) => k === formData.get("kind")) ?? "action",
     targets: (ACTION_TARGETS as readonly string[]).includes(String(formData.get("targets"))) ? (String(formData.get("targets")) as ActionTargets) : "",
     ...areaFields(formData),
-    area_at: formData.get("area_at") === "self" ? "self" : "",
+    areaAt: formData.get("area_at") === "self" ? "self" : "",
     boosts,
-    roll_grants,
-    duration_amount,
-    duration_unit,
+    rollGrants: roll_grants,
+    durationAmount: duration_amount,
+    durationUnit: duration_unit,
     // Each effect a copy (backlog W): kept ones keep theirs, new ones are copied from the catalog as it is now.
     // A copy tuned in the form: only what a copy may change is taken from it (retune), onto the copy so far.
     effects: withCopies((["self", "target"] as const).flatMap((on) => formData.getAll(`effect_${on}`).map((v) => ({ id: Number(v), on })).filter((c) => Number.isInteger(c.id) && c.id > 0)),
@@ -131,13 +131,13 @@ function areaFields(formData: FormData) {
   const shape = String(formData.get("area_shape") ?? "");
   const attr = String(formData.get("save_attr") ?? "agility");
   return {
-    area_shape: (AREA_SHAPES as readonly string[]).includes(shape) ? (shape as AreaShape) : ("" as const),
-    area_ft: Math.max(0, Number(formData.get("area_ft")) || 0),
-    save_dc: Math.max(1, Math.round(Number(formData.get("save_dc")) || 12)),
-    save_attr: (ATTRIBUTES as readonly string[]).includes(attr) ? (attr as Attribute) : ("agility" as const),
+    areaShape: (AREA_SHAPES as readonly string[]).includes(shape) ? (shape as AreaShape) : ("" as const),
+    areaFt: Math.max(0, Number(formData.get("area_ft")) || 0),
+    saveDc: Math.max(1, Math.round(Number(formData.get("save_dc")) || 12)),
+    saveAttr: (ATTRIBUTES as readonly string[]).includes(attr) ? (attr as Attribute) : ("agility" as const),
     save_half: (formData.get("save_half") === "on" ? 1 : 0) as 0 | 1,
     area_lasts: (formData.get("area_lasts") === "on" ? 1 : 0) as 0 | 1,
-    area_fires: areaFires(formData.getAll("area_fires").map(String).join(",")).join(","),
+    areaFires: areaFires(formData.getAll("area_fires").map(String).join(",")).join(","),
   };
 }
 

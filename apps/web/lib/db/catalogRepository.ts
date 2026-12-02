@@ -87,18 +87,18 @@ const grantorOf = (r: ActionRow): ActionGrantor =>
   r.rank_id !== null ? { kind: "rank", id: r.rank_id as RankId } : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId } : { kind: "creatureKind", id: r.creature_kind_id as CreatureKindId };
 const toAction = (r: ActionRow): Action => ({
   id: r.id as ActionId, grantedBy: grantorOf(r), name: r.name, description: r.description, roll: r.roll, attack: r.attack, damage: r.damage,
-  damageType: r.damage_type, radius: r.radius, split: r.split === 1, boosts: r.boosts, rollGrants: r.roll_grants, durationAmount: r.duration_amount,
-  durationUnit: r.duration_unit, seconds: r.seconds, rangeFt: r.range_ft, areaShape: r.area_shape, areaFt: r.area_ft, saveDc: r.save_dc,
-  saveAttr: r.save_attr, saveHalf: r.save_half === 1, areaLasts: r.area_lasts === 1, areaAt: r.area_at ?? "", areaFires: r.area_fires,
-  targetWho: r.target_who, targetCount: r.target_count, targetN: r.target_n, targets: r.targets,
+  damageType: r.damageType, radius: r.radius, split: r.split === 1, boosts: r.boosts, rollGrants: r.rollGrants, durationAmount: r.durationAmount,
+  durationUnit: r.durationUnit, seconds: r.seconds, rangeFt: r.rangeFt, areaShape: r.areaShape, areaFt: r.areaFt, saveDc: r.saveDc,
+  saveAttr: r.saveAttr, saveHalf: r.save_half === 1, areaLasts: r.area_lasts === 1, areaAt: r.areaAt ?? "", areaFires: r.areaFires,
+  targetWho: r.targetWho, targetCount: r.targetCount, targetN: r.targetN, targets: r.targets,
   effects: r.effects.map(({ copy, ...c }) => ({ ...c, id: c.id as EffectId, ...(copy ? { copy: Effect.parse(copy) } : {}) })), kind: r.kind ?? "action",
 });
 const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id" | "creature_kind_id"> => ({
-  name: a.name, description: a.description, roll: a.roll, attack: a.attack, damage: a.damage, damage_type: a.damageType, radius: a.radius,
-  split: a.split ? 1 : 0, boosts: a.boosts, roll_grants: a.rollGrants, duration_amount: a.durationAmount, duration_unit: a.durationUnit,
-  seconds: a.seconds, range_ft: a.rangeFt, area_shape: a.areaShape, area_ft: a.areaFt, save_dc: a.saveDc, save_attr: a.saveAttr,
-  save_half: a.saveHalf ? 1 : 0, area_lasts: a.areaLasts ? 1 : 0, area_at: a.areaAt, area_fires: a.areaFires, target_who: a.targetWho,
-  target_count: a.targetCount, target_n: a.targetN, targets: a.targets, kind: a.kind,
+  name: a.name, description: a.description, roll: a.roll, attack: a.attack, damage: a.damage, damageType: a.damageType, radius: a.radius,
+  split: a.split ? 1 : 0, boosts: a.boosts, rollGrants: a.rollGrants, durationAmount: a.durationAmount, durationUnit: a.durationUnit,
+  seconds: a.seconds, rangeFt: a.rangeFt, areaShape: a.areaShape, areaFt: a.areaFt, saveDc: a.saveDc, saveAttr: a.saveAttr,
+  save_half: a.saveHalf ? 1 : 0, area_lasts: a.areaLasts ? 1 : 0, areaAt: a.areaAt, areaFires: a.areaFires, targetWho: a.targetWho,
+  targetCount: a.targetCount, targetN: a.targetN, targets: a.targets, kind: a.kind,
   effects: a.effects.map(({ copy, ...c }) => ({ ...c, ...(copy ? { copy } : {}) })) as ActionRow["effects"],
 });
 

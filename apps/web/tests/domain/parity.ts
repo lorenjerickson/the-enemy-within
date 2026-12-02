@@ -72,8 +72,8 @@ export type Checks = [
   // A character: a creature kind's fields (the domain's, since C1), plus where it started from (the app's `started_from`, with its joined name).
   Expect<Same<Pick<Unbrand<D.Character>, Exclude<keyof CreatureKind, "id">>, Pick<Character, Exclude<keyof CreatureKind, "id">>>>,
   Expect<Same<Unbrand<D.Character>["startedFrom"], Character["started_from"]>>,
-  // Action: booleans for the app's 0 / 1; one `grantedBy` for the app's three owner columns; `effects` since E4a-2.
-  Expect<Parity<D.Action, Action, "split" | "save_half" | "area_lasts" | "effects", "granted_by", ActionOwnerColumn>>,
+  // Action: the domain's fields (since A1), but booleans for the app's 0 / 1 flags (A1b) and one `grantedBy` for its three owner columns (A2).
+  Expect<Same<Omit<Unbrand<D.Action>, "split" | "saveHalf" | "areaLasts" | "effects" | "grantedBy">, Omit<Action, "split" | "save_half" | "area_lasts" | "effects" | ActionOwnerColumn>>>,
   Expect<Same<keyof D.Action["effects"][number], keyof Action["effects"][number]>>, // its effects' fields (ids branded, copies the domain's Effect)
   // Effects. Modifiers member by member (the app's `given`, the effect filled in when read, isn't the domain's).
   // Every modifier field is the domain's (E2).
