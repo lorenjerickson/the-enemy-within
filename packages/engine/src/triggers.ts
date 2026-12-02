@@ -38,7 +38,7 @@ export interface MapTrigger {
 export const triggerSeen = (t: Pick<MapTrigger, "visibility" | "found">) => t.visibility === "shown" || (t.visibility === "hidden" && !!t.found);
 
 export const OUTCOME_KINDS: [TriggerOutcome["kind"], string][] = [
-  ["door", "a door"], ["light", "a light"], ["vfx", "a map effect"], ["secret", "reveal a secret"], ["discovery", "reveal a discovery"],
+  ["door", "a door"], ["light", "a light"], ["vfx", "a VFX"], ["secret", "reveal a secret"], ["discovery", "reveal a discovery"],
   ["area", "a hazard"], ["stop", "stop them"], ["script", "run a script"],
 ];
 

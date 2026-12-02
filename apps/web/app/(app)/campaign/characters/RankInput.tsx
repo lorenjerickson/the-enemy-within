@@ -17,7 +17,7 @@ export default function RankInput({ professions, initial = null, startingOnly = 
   const group = professions.find((g) => g.ranks.some((r) => r.id === rank));
   return (
     <fieldset className="fieldset" data-rank-input>
-      <legend className="fieldset-legend">Profession</legend>
+      <legend className="fieldset-legend">Profession and rank</legend>
       <input type="hidden" name="rank_id" value={rank ?? ""} />
       {professions.length === 0 ? <p className="text-sm opacity-60">No professions defined.</p> : (
         <div className="flex flex-wrap items-center gap-2">

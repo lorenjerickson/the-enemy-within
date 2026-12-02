@@ -187,7 +187,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   // a downed player character. add('giant rat') returns the new creature; add('giant rat', 3) returns a group of them.
   const creatures = new Collection("creature", [...actors], (name, count) => {
     const template = templates.find((c) => c.name.toLowerCase() === name.toLowerCase());
-    if (!template) throw new ScriptError(`No creature named "${name}" (see Campaign › Creatures)`);
+    if (!template) throw new ScriptError(`No creature named "${name}" (see Campaign › Bestiary)`);
     const added = Array.from({ length: count }, (): Actor => {
       const a: Actor = {
         id: nextId--, name: template.name, type: "creature", position: null,

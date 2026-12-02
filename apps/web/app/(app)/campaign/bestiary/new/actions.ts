@@ -11,5 +11,5 @@ import type { CreatureFields } from "@tew/services/catalog";
 export async function submitCreature(id: number | null, formData: FormData) {
   await requireGm();
   services.creatures.save(currentScope(), id as CreatureId | null, (await parseCreatureForm(formData)) as CreatureFields); // the form's ids, as the domain's
-  redirect("/campaign/creatures");
+  redirect("/campaign/bestiary");
 }

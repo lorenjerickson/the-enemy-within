@@ -2,7 +2,7 @@
 
 import { impassableEdges, type Hazard } from "@/lib/hazards";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
-import { MAP_LAYERS, type MapBackground, type MapGrid, type MapImage, type MapLayer, type TemplateColors } from "@/lib/maps";
+import { MAP_LAYERS, layerName, type MapBackground, type MapGrid, type MapImage, type MapLayer, type TemplateColors } from "@/lib/maps";
 import TemplatesEditor from "./TemplatesEditor";
 import TilesEditor from "./TilesEditor";
 import { blockingSegments, insidePolygon, movementBlockers, visibilityPolygon, type Point } from "@/lib/visibility";
@@ -57,7 +57,7 @@ import GridEditor from "./GridEditor";
 import BackgroundEditor from "./BackgroundEditor";
 import MapImageEditor from "./MapImageEditor";
 import { placeArea as drawArea, placeTrigger, removeTrigger, placeSecret, removeSecret, revealSecret, lockDoor, changeLockDc, setWallsHidden, placeInStartArea, setPartyStart, removePartyStart, renameThing, switchThing, moveVfxTo, placeVfx, changeVfxIntensity, removeVfx, movePositionalSoundTo, changeFigureHeight, placeCharacterTokenAt, runControl, changeNoteSize, editNote, placeNote, removeNote, toggleDoor, changeIllumination, placeLight, removeLight, placePositionalSound, moveTileTo, moveTokenTo, placeCreatureToken, placeStructure, placeTile, removeStructure, removeAllStructures, moveStructureEnds, breakStructure, removeTile, removeToken, toggleLayer } from "../actions";
-import { GM_ONLY_LAYERS, capitalize, type Area, EyeIcon, type MapState, type CellRect, useImage, noteLayout, SCENE, JOIN_DISTANCE, fitScene, gridOrigin, figureCells, HOLD_MS, LIFT_MS, PING_MS, FX_MS, SIGHT, LAYER_RENDERERS } from "./mapLayers";
+import { GM_ONLY_LAYERS, type Area, EyeIcon, type MapState, type CellRect, useImage, noteLayout, SCENE, JOIN_DISTANCE, fitScene, gridOrigin, figureCells, HOLD_MS, LIFT_MS, PING_MS, FX_MS, SIGHT, LAYER_RENDERERS } from "./mapLayers";
 
 /**
  * The location's map, drawn on a single canvas layer by layer (base first, controls last),
@@ -84,7 +84,7 @@ export default function MapView({
   figureHeight,
   lights,
   notes,
-  effects,
+  vfx,
   controls,
   scriptNames,
   partyStart,
@@ -168,7 +168,7 @@ export default function MapView({
   dockOpposite?: { tools: DockTool[]; initial?: string | null }; // a second dock on the other edge (players: their sheet on the left)
   lights: LightSource[];
   notes: MapNote[];
-  effects: MapVfx[];
+  vfx: MapVfx[];
   controls: MapControl[];
   scriptNames: ScriptNames; // names for the script editor's suggestions (this level's lights, doors …)
 }) {
@@ -360,9 +360,9 @@ export default function MapView({
   // Animate: ~25 frames a second while effects are showing, ~8 while any light flickers.
   const [, setFlickerTick] = useState(0);
   const anyFlicker = optimisticLights.some((l) => l.flicker) && !hiddenSet.has("lighting");
-  const anyVfx = (effects.length > 0 || lasting.length > 0) && !hiddenSet.has("effects");
+  const anyVfx = (vfx.length > 0 || lasting.length > 0) && !hiddenSet.has("vfx");
   // Placed effects, with moves shown straight away (optimistic) and the one being dragged offset by the drag.
-  const [optimisticVfx, moveVfxLocally] = useOptimistic(effects, (es: MapVfx[], m: { id: number; x: number; y: number }) =>
+  const [optimisticVfx, moveVfxLocally] = useOptimistic(vfx, (es: MapVfx[], m: { id: number; x: number; y: number }) =>
     es.map((e) => (e.id === m.id ? { ...e, x: m.x, y: m.y } : e))
   );
   const [draggingVfx, setDraggingVfx] = useState<{ id: number; grab: { x: number; y: number }; dx: number; dy: number } | null>(null);
@@ -674,7 +674,7 @@ export default function MapView({
       return { ...t, col: at.x, row: at.y };
     }), tokenImages: loadedTileImages, positional: drawnPositional, illumination: readOnly ? shownIllumination : 1, figureHeight,
     lights: optimisticLights, showLightAreas: selected === "lighting", notes: drawnNotes, secrets: optimisticSecrets, triggers: readOnly ? [] : optimisticTriggers, seenTriggers: readOnly ? optimisticTriggers : [],
-    effects: drawnVfx, lasting: [...(replayFrame ? lasting.filter((l) => !(replay?.newAreas ?? []).some((n) => n.id === l.id && n.sec > replayFrame.sec)) : lasting), ...(replayFrame ? [] : auraLooks)], time: performance.now() / 1000, showVfxAreas: selected === "effects",
+    vfx: drawnVfx, lasting: [...(replayFrame ? lasting.filter((l) => !(replay?.newAreas ?? []).some((n) => n.id === l.id && n.sec > replayFrame.sec)) : lasting), ...(replayFrame ? [] : auraLooks)], time: performance.now() / 1000, showVfxAreas: selected === "vfx",
   };
 
   /** The select() option at a point (grid units): a token, a door (near its line), a light, or a placed effect. */
@@ -689,7 +689,7 @@ export default function MapView({
     }
     if (pickEntity === "light") return state.lights.find((l) => pickIds.has(l.id) && Math.hypot(l.x - gx, l.y - gy) < 0.6)?.id;
     if (pickEntity === "vfx") {
-      return state.effects.find((f) => pickIds.has(f.id) && f.x !== null && f.y !== null && gx >= f.x && gx <= f.x + (f.w ?? 0) && gy >= f.y && gy <= f.y + (f.h ?? 0))?.id;
+      return state.vfx.find((f) => pickIds.has(f.id) && f.x !== null && f.y !== null && gx >= f.x && gx <= f.x + (f.w ?? 0) && gy >= f.y && gy <= f.y + (f.h ?? 0))?.id;
     }
   };
 
@@ -1059,7 +1059,7 @@ export default function MapView({
       });
       return;
     }
-    if (e.button === 0 && selected === "effects") {
+    if (e.button === 0 && selected === "vfx") {
       const { gx, gy } = gridAt(e);
       // Pressing inside a placed effect (topmost first) picks it up to move it.
       const hit = [...optimisticVfx].reverse().find(
@@ -1673,7 +1673,7 @@ export default function MapView({
                 <button
                   type="button"
                   aria-pressed={!hiddenSet.has(layer)}
-                  title={hiddenSet.has(layer) ? `Show ${layer}` : `Hide ${layer}`}
+                  title={hiddenSet.has(layer) ? `Show ${layerName(layer)}` : `Hide ${layerName(layer)}`}
                   onClick={() => onToggle(layer, hiddenSet.has(layer))}
                   className={`p-1 rounded ${hoverBg(layer)} ${hiddenSet.has(layer) ? "opacity-30" : ""}`}
                 >
@@ -1685,7 +1685,7 @@ export default function MapView({
                   onClick={() => setSelected(selected === layer ? null : layer)} // again: put the editor away
                   className={`flex-1 text-left px-1 py-0.5 rounded ${hoverBg(layer)} ${hiddenSet.has(layer) ? "opacity-30" : ""}`}
                 >
-                  {capitalize(layer)}
+                  {layerName(layer)}
                 </button>
               </div>
             </li>
@@ -1693,7 +1693,7 @@ export default function MapView({
         </ul>
         {selected && (
           <div className="2xl:flex-1 2xl:min-h-0 overflow-y-auto rounded-box bg-base-200 p-3" data-editor={selected}>
-            <div className="font-semibold mb-2">{capitalize(selected)} layer</div>
+            <div className="font-semibold mb-2">{layerName(selected)} layer</div>
             {selected === "background" ? (
               <BackgroundEditor key={JSON.stringify(background)} locationId={locationId} levelId={levelId} background={background} />
             ) : selected === "controls" ? (
@@ -1756,11 +1756,11 @@ export default function MapView({
                   })
                 }
               />
-            ) : selected === "effects" ? (
+            ) : selected === "vfx" ? (
               <VfxEditor
                 tool={effectTool}
                 onToolChange={setVfxTool}
-                effects={optimisticVfx}
+                vfx={optimisticVfx}
                 onAddToMap={() =>
                   startTransition(() =>
                     placeVfx(locationId, levelId, { kind: effectTool.kind, x: null, y: null, w: null, h: null, intensity: effectTool.intensity })

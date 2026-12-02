@@ -20,5 +20,5 @@ export async function saveStandingEffects(owner: { item_id: number } | { creatur
     const base = had.find((u) => u.id === id)?.copy ?? catalogCopy(id);
     return base && sent[id] ? { id, copy: retune(base, sent[id]) } : { id };
   }));
-  revalidatePath("item_id" in owner ? `/campaign/items/${owner.item_id}` : `/campaign/creatures/${owner.creature_id}`);
+  revalidatePath("item_id" in owner ? `/campaign/items/${owner.item_id}` : `/campaign/bestiary/${owner.creature_id}`);
 }

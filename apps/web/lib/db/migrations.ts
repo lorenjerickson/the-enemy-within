@@ -188,6 +188,8 @@ export function runMigrations(): void {
           if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
         }
   });
+  // The map's Effects layer is the VFX layer (Wording, B3): levels that hid it keep it hidden.
+  once("VFX layer (B3)", () => db.prepare("UPDATE level_hidden_layers SET layer = 'vfx' WHERE layer = 'effects'").run());
 
 
 

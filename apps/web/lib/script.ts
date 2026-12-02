@@ -39,7 +39,7 @@ export class PromptNeeded extends Error {
 }
 
 const PICK_ENTITY: Record<string, PickEntity> = { actor: "token", creature: "token", door: "door", light: "light", vfx: "vfx" };
-const PICK_TEXT: Record<PickEntity, string> = { token: "Choose a token", door: "Choose a door", light: "Choose a light", vfx: "Choose an effect" };
+const PICK_TEXT: Record<PickEntity, string> = { token: "Choose a token", door: "Choose a door", light: "Choose a light", vfx: "Choose a VFX" };
 
 /**
  * The prompt helpers for one run, given the answers so far (none, e.g. in an ON trigger: there's no one to ask).

@@ -63,7 +63,7 @@ export async function generateArtwork(
 const GRANTOR_PAGES: Record<ActionGrantor["kind"], string> = {
   rank: "/campaign/professions/ranks",
   item: "/campaign/items",
-  creature: "/campaign/creatures",
+  creature: "/campaign/bestiary",
 };
 const grantorPath = (by: ActionGrantor) => `${GRANTOR_PAGES[by.kind]}/${by.id}`;
 

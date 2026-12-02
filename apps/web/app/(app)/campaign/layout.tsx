@@ -6,7 +6,7 @@ import { requireGm } from "@/lib/auth";
 const CAMPAIGN_NAV = [
   { href: "/campaign", label: "Overview" },
   { href: "/campaign/items", label: "Items" },
-  { href: "/campaign/creatures", label: "Creatures" },
+  { href: "/campaign/bestiary", label: "Bestiary" },
   { href: "/campaign/professions", label: "Professions" },
   { href: "/campaign/effects", label: "Effects" },
   { href: "/campaign/scripts", label: "Scripts" },

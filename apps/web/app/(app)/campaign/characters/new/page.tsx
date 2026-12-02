@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import CreatureForm from "../../creatures/new/CreatureForm";
+import CreatureForm from "../../bestiary/new/CreatureForm";
 import { submitCharacter } from "../actions";
 import { equippableItems, professionOptions } from "../formOptions";
 import RankInput from "../RankInput";
@@ -19,8 +19,8 @@ export default async function NewCharacter({ searchParams }: { searchParams: Pro
     const creatures = services.creatures.creatures(currentScope());
     return (
       <section className="space-y-4 max-w-2xl">
-        <h2 className="text-xl font-semibold">New character: choose a creature template</h2>
-        {creatures.length === 0 && <p className="opacity-70">Define a creature first.</p>}
+        <h2 className="text-xl font-semibold">New character: choose a creature</h2>
+        {creatures.length === 0 && <p className="opacity-70">Add a creature to the bestiary first.</p>}
         <ul className="list bg-base-200 rounded-box">
           {creatures.map((c) => (
             <li key={c.id}>

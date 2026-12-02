@@ -435,7 +435,7 @@ export function drawSessionOverlays(ctx: CanvasRenderingContext2D, state: MapSta
           const l = state.lights.find((x) => x.id === id);
           if (l) shape(() => ctx.arc(...at(l.x, l.y), size * 0.5, 0, Math.PI * 2));
         } else {
-          const f = state.effects.find((x) => x.id === id);
+          const f = state.vfx.find((x) => x.id === id);
           if (f && f.x !== null && f.y !== null) shape(() => ctx.rect(...at(f.x!, f.y!), (f.w ?? 0) * size, (f.h ?? 0) * size));
         }
       }

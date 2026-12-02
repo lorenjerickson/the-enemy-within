@@ -262,13 +262,13 @@ export function describeModifier(m: Modifier): string {
     const other = m.damageTo === "self" ? "them" : m.on === "hit" || m.on === "attacked" || m.on === "would_hit" ? "the attacker" : m.on === "hitting" ? "whoever they hit" : m.on === "damaged" ? "whoever hurt them" : "them";
     const what = [
       (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damageType ? ` ${m.damageType}` : ""} damage`} to ${other}${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc}: ${savePct(m)}% on a save)` : ""}`,
-      m.effect && `${m.given?.name ?? "a condition"} on ${m.effectOn === "self" ? "themselves" : other}`,
+      m.effect && `${m.given?.name ?? "an effect"} on ${m.effectOn === "self" ? "themselves" : other}`,
       m.reroll && "the attacker rerolls and uses the lower result",
     ].filter(Boolean).join(" and ");
     const own = m.on === "moves" || m.on === "start";
     return `${m.on === "would_hit" ? "when an attack would hit them" : m.on === "attacked" ? "when attacked" : m.on === "hit" ? "when hit" : m.on === "hitting" ? "when they hit" : m.on === "moves" ? "when they move" : m.on === "damaged" ? "when they take damage" : "at the start of each round"}${m.from === "source" ? " (by the source)" : ""}${!own && m.reach === "melee" ? " in melee" : ""}${m.reaction ? " (reaction)" : ""}: ${what.replace(" on themselves", " on them") || "nothing"}`;
   }
-  if (m.kind === "aura") return `aura ${m.radius} ft: ${m.given?.name ?? "a condition"} on ${m.who === "friendly" ? "allies" : m.who === "enemy" ? "enemies" : "everyone"}${m.self ? " (itself too)" : ""} within it`;
+  if (m.kind === "aura") return `aura ${m.radius} ft: ${m.given?.name ?? "an effect"} on ${m.who === "friendly" ? "allies" : m.who === "enemy" ? "enemies" : "everyone"}${m.self ? " (itself too)" : ""} within it`;
   if (m.kind === "maxhp") return `${m.value >= 0 ? "+" : ""}${m.value} maximum health`;
   if (m.kind === "set") return `${targetLabel(m.target).toLowerCase()} becomes ${m.value}${m.plus ? ` + ${m.plus}` : ""}`;
   if (m.kind === "multiply") return `${targetLabel(m.target).toLowerCase()} ×${m.factor === 0.5 ? "½" : m.factor}`;

@@ -1,9 +1,11 @@
 /** A location's map layers, bottom to top. */
 export const MAP_LAYERS = [
   "base", "background", "map", "grid", "templates", "tiles", "structure",
-  "tokens", "secrets", "triggers", "hazards", "sounds", "lighting", "effects", "notes", "controls",
+  "tokens", "secrets", "triggers", "hazards", "sounds", "lighting", "vfx", "notes", "controls",
 ] as const;
 export type MapLayer = (typeof MAP_LAYERS)[number];
+/** A layer's name on screen: "Tokens", "VFX". */
+export const layerName = (layer: MapLayer): string => (layer === "vfx" ? "VFX" : layer[0].toUpperCase() + layer.slice(1));
 
 export type Padding = { top: number; right: number; bottom: number; left: number };
 export const EDGES = ["top", "right", "bottom", "left"] as const;

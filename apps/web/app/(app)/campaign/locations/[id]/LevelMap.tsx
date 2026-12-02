@@ -97,7 +97,7 @@ export default function LevelMap({
       figureHeight={level.figure_height}
       lights={listLights(level.id)}
       notes={gm ? listNotes(level.id) : []}
-      effects={listVfx(level.id)}
+      vfx={listVfx(level.id)}
       scriptNames={gm ? scriptNames(level.id) : {}}
       controls={gm ? listControls(level.id) : []}
       audioAssets={gm ? listAssets({ type: "audio", usage: "ambient" }) : []}

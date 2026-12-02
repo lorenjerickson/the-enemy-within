@@ -245,7 +245,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
       if (f.outcome === "your_health") return one({ kind: "instant", value: amount, heal: true, damageType: "" });
       if (f.outcome === "strain") return one({ kind: "strain", attribute: f.strain_attr as Attribute, points: Number(f.points) });
       if (f.outcome === "relieve") return one({ kind: "strain", attribute: f.strain_attr as Attribute, points: -Number(f.points) });
-      if (save) notes.push("damage as it's applied has no save in the engine (the condition's own save as it lands covers that)");
+      if (save) notes.push("damage as it's applied has no save in the engine (the effect's own save as it lands covers that)");
       return one({ kind: "instant", value: amount, heal: false, damageType: f.type as never });
     case "start":
       return triggerOutcome("start");
