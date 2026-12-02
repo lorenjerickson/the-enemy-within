@@ -97,6 +97,8 @@ test("reapplying leaves an aura's copy alone", () => {
 });
 
 test("lingers: an instant heal doesn't stay; anything ongoing does", () => {
+  assert.ok(!lingers(anEffect(6, [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }], { duration: "instant" })), "an instant effect doesn't stay (E6-3)");
+  assert.ok(lingers(anEffect(6, [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }], { duration: "permanent" })));
   assert.ok(!lingers(anEffect(5, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])));
   assert.ok(!lingers(anEffect(5, [{ kind: "temphp", value: "5" }])));
   assert.ok(lingers(anEffect(5, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }])));

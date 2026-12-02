@@ -244,8 +244,11 @@ export function reapplied(list: EffectInstance[], c: Effect, rounds: number | nu
   return { list: [...list.filter((a) => !same.includes(a)), fresh], applied: true }; // (one from an aura stays, for as long as they're within it)
 }
 
-/** Whether an effect stays on once it has landed (an instant heal and nothing else doesn't). */
-export const lingers = (c: Effect) => modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
+/**
+ * Whether an effect stays on once it has landed: not an instant one (E6-3: it does what it does as it lands, then it's
+ * gone), nor one with only instant parts (an instant heal and nothing else).
+ */
+export const lingers = (c: Effect) => c.duration !== "instant" && modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
 
 /** What an effect's modifiers do to rolls, as a status's boosts and roll grants. */
 export function rollChanges(mods: Modifier[]): { boosts: Boost[]; grants: RollGrant[]; sets: { target: ModifierTarget; value: number; plus?: Attribute }[]; factors: { target: ModifierTarget; factor: number }[]; tweaks: RollTweak[]; caps: { target: ModifierTarget; value: number }[] } {
