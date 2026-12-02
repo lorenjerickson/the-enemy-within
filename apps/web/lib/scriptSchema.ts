@@ -5,7 +5,7 @@ import { ATTRIBUTES, SKILLS_BY_ATTRIBUTE } from "./attributes";
  * anything missing here still runs, it just isn't suggested). Types are names like "character" or
  * "coll:light" (a collection of lights); a collection's items are also reachable by name, from ScriptNames.
  */
-export type ItemKind = "character" | "location" | "actor" | "creature" | "light" | "effect" | "door" | "hazard" | "timer" | "objective";
+export type ItemKind = "character" | "location" | "actor" | "creature" | "light" | "vfx" | "door" | "hazard" | "timer" | "objective";
 
 /** Real names to suggest: characters, locations, the level's lights … and game.vars keys. */
 export type ScriptNames = Partial<Record<ItemKind | "var" | "script", string[]>> & { about?: Record<string, string> }; // script: the library's names (about: their descriptions)
@@ -48,7 +48,7 @@ const TYPES: Record<string, Member[]> = {
     { label: "encounter", type: "encounter", detail: "begin / next / end" },
     num("illumination", "overall light, 0 to 100 (%)"),
     { label: "lights", type: "coll:light", detail: "light sources" },
-    { label: "effects", type: "coll:effect", detail: "animated effects" },
+    { label: "vfx", type: "coll:vfx", detail: "visual effects (rain, fog, fire …)" },
     { label: "doors", type: "coll:door", detail: "doors" },
     { label: "hazards", type: "coll:hazard", detail: "hazards (fire, fog, traps…)" },
   ],
@@ -66,7 +66,7 @@ const TYPES: Record<string, Member[]> = {
     { label: "end", detail: "end()", method: true },
   ],
   light: [text("name", "read-only"), text("kind", "point / directional"), num("range", "cells"), flag("flicker", ""), flag("on", "switched on")],
-  effect: [text("name", "read-only"), text("kind", "rain, fire …"), num("intensity", "0 to 1"), flag("on", "switched on")],
+  vfx: [text("name", "read-only"), text("kind", "rain, fire …"), num("intensity", "0 to 1"), flag("on", "switched on")],
   door: [text("name", "read-only"), flag("open", "")],
   hazard: [text("name", "read-only"), flag("on", "switched on (on: catches whoever is in it)"), { label: "inside", type: "coll:actor", detail: "who's in it now" }, { label: "activate", detail: "activate(): switches it on; a trap springs", method: true }],
   calendar: [

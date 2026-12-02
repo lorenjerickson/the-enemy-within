@@ -22,7 +22,7 @@ Scripts read and change game state. They're run by an interpreter (`lib/script.t
 - From the map's layers, on `game.locations.current`, each named in its layer's list (rename them there):
   - `illumination`: the level's overall light in percent, 0 (dark) to 100 (full). e.g. `game.locations.current.illumination = 25`.
   - `lights`: `name`, `kind`, `range` (cells), `flicker`, `on`. e.g. `L.lights.all.on = false`, `L.lights['lamp'].range = 2`
-  - `effects`: `name`, `kind`, `intensity` (0 to 1), `on`. e.g. `L.effects['storm'].on = true`
+  - `vfx` (visual effects: rain, fog, fire …): `name`, `kind`, `intensity` (0 to 1), `on`. e.g. `L.vfx['storm'].on = true`
   - `doors`: `name`, `open`, `locked` (locking shuts it; a locked door won't open). e.g. `L.doors['cellar door'].locked = true`
 - Actors have `rolls.initiative` (1d20 + agility modifier, rolled fresh each read).
 - `L.encounter` on the current location: `active`, `round`, `actor` (whose turn), `order`;

@@ -169,6 +169,26 @@ export function runMigrations(): void {
       db.prepare("UPDATE game_sessions SET start_state = ? WHERE id = ?").run(JSON.stringify(snap), r.id);
     }
   });
+  // Once (V2, 2026-12-01): an outcome that turns a placed VFX on or off (a map trigger's, a hazard's, an improvisation's)
+  // is `{ kind: "vfx", vfx, on }` (was `effect`). Only that shape is touched: a game effect's outcome has `on` "self" / "target".
+  once("VFX outcomes (V2)", () => {
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
+      if (o.kind !== "effect" || typeof o.on !== "boolean" || typeof o.effect !== "number") return o;
+      const { effect, ...rest } = o;
+      return { ...rest, kind: "vfx", vfx: effect };
+    };
+    for (const { name: table } of db.prepare<[], { name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").all())
+      for (const { name: column } of db.prepare<[], { name: string }>(`SELECT name FROM pragma_table_info('${table}')`).all())
+        for (const r of db.prepare<[], { id: unknown; v: string }>(`SELECT rowid AS id, "${column}" AS v FROM "${table}" WHERE typeof("${column}") = 'text' AND instr("${column}", '"kind":"effect"') > 0`).all()) {
+          let next: string;
+          try { next = JSON.stringify(walk(JSON.parse(r.v))); } catch { continue; }
+          if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
+        }
+  });
+
 
 
 

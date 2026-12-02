@@ -87,7 +87,7 @@ export interface CurrentLocation extends GameLocation {
   /** The level's overall light as a percentage, 0 (dark) to 100 (full): the Lighting layer's global illumination. */
   illumination: number;
   lights: Collection<ScriptLight>;
-  effects: Collection<ScriptEffect>;
+  vfx: Collection<ScriptVfx>;
   doors: Collection<ScriptDoor>;
   hazards: Collection<ScriptHazard>;
 }
@@ -95,7 +95,7 @@ export interface CurrentLocation extends GameLocation {
 /** A light source as scripts see it (by name, e.g. lights['lamp']). */
 export interface ScriptLight { id: number; name: string; kind: string; range: number; flicker: boolean; on: boolean }
 /** An effect as scripts see it. */
-export interface ScriptEffect { id: number; name: string; kind: string; intensity: number; on: boolean }
+export interface ScriptVfx { id: number; name: string; kind: string; intensity: number; on: boolean }
 /** A hazard as scripts see it (by name, e.g. hazards['fog']): on switches it; inside is who's in it now; activate() switches it on and sets it off. */
 export interface ScriptHazard { id: number; name: string; on: boolean; readonly inside: Collection<Actor> }
 /** What a script did to a hazard, done after it's saved (by the play code: catching whoever is in it, fire spreading). */
@@ -216,7 +216,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   const lights = listLights(levelId).map((l): ScriptLight => ({
     id: l.id, name: l.name, kind: l.kind, range: l.radius, flicker: !!l.flicker, on: !!l.enabled,
   }));
-  const effects = listVfx(levelId).map((e): ScriptEffect => ({ id: e.id, name: e.name, kind: e.kind, intensity: e.intensity, on: !!e.enabled }));
+  const vfx = listVfx(levelId).map((e): ScriptVfx => ({ id: e.id, name: e.name, kind: e.kind, intensity: e.intensity, on: !!e.enabled }));
   const doors = changes.structures
     .filter((s) => s.kind === "door")
     .map((s): ScriptDoor => ({ id: s.id, name: s.name ?? `Door ${s.id}`, open: !!s.open, locked: !!s.locked }));
@@ -232,7 +232,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
       id: place.location_id, name: place.location, level: place.level, actors: actorsColl, creatures, encounter,
       illumination: Math.round(getIllumination(levelId) * 100),
       lights: new Collection("light", lights),
-      effects: new Collection("effect", effects),
+      vfx: new Collection("vfx", vfx),
       doors: new Collection("door", doors),
       hazards: new Collection("hazard", hazards),
     },
@@ -261,10 +261,10 @@ function saveActors(changes: ActorChanges, location: CurrentLocation): void {
   const starts = Date.now() + FX_LEAD_MS;
   for (const make of changes.fx) addMapFx(changes.levelId, starts, make());
   saveEncounter(changes.levelId, e && { round: e.round, turn: e.turn, order: e.order.map((o) => ({ token_id: o.actor.id, initiative: o.initiative })) });
-  // Lighting, effects and doors (small lists, so simply written back).
+  // Lighting, VFX and doors (small lists, so simply written back).
   saveIllumination(changes.levelId, Number(location.illumination) / 100); // scripts use percent; stored as 0..1
   for (const l of location.lights.items) updateLight(l.id, { radius: l.range, flicker: l.flicker, on: l.on });
-  for (const f of location.effects.items) updateVfx(f.id, { intensity: f.intensity, on: f.on });
+  for (const f of location.vfx.items) updateVfx(f.id, { intensity: f.intensity, on: f.on });
   for (const d of location.doors.items) {
     setDoorLocked(d.id, d.locked); // locking shuts it; unlock before opening
     setDoorOpen(d.id, d.open && !d.locked);
@@ -306,7 +306,7 @@ function loadGame(levelId?: number): [Game, ActorChanges | null] {
   if (current) setRef(current, "game.locations.current"); // before the list names it by name
   refCollection(locations, "game.locations");
   if (current) {
-    for (const key of ["actors", "creatures", "lights", "effects", "doors", "hazards"] as const) {
+    for (const key of ["actors", "creatures", "lights", "vfx", "doors", "hazards"] as const) {
       refCollection(current[key] as Collection<{ id: number; name: string }>, `game.locations.current.${key}`);
     }
   }

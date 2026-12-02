@@ -1,7 +1,7 @@
 /** Questions a running script puts to the GM: select() and ask(). Shared by server and client. */
 
 /** What a choice is on the map, so it can be highlighted and clicked there (null: only from the list). */
-export type PickEntity = "token" | "door" | "light" | "effect";
+export type PickEntity = "token" | "door" | "light" | "vfx";
 
 export interface SelectPrompt {
   kind: "select";

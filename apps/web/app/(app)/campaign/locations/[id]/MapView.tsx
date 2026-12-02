@@ -688,7 +688,7 @@ export default function MapView({
       return near && near.d < 0.4 ? near.id : undefined;
     }
     if (pickEntity === "light") return state.lights.find((l) => pickIds.has(l.id) && Math.hypot(l.x - gx, l.y - gy) < 0.6)?.id;
-    if (pickEntity === "effect") {
+    if (pickEntity === "vfx") {
       return state.effects.find((f) => pickIds.has(f.id) && f.x !== null && f.y !== null && gx >= f.x && gx <= f.x + (f.w ?? 0) && gy >= f.y && gy <= f.y + (f.h ?? 0))?.id;
     }
   };
@@ -1705,7 +1705,7 @@ export default function MapView({
                 things={{
                   door: optimisticStructures.filter((x) => x.kind === "door").map((x) => ({ id: x.id, name: x.name || `Door ${x.id}` })),
                   light: optimisticLights.map((x) => ({ id: x.id, name: x.name })),
-                  effect: optimisticEffects.map((x) => ({ id: x.id, name: x.name })),
+                  vfx: optimisticEffects.map((x) => ({ id: x.id, name: x.name })),
                   secret: optimisticSecrets.map((x) => ({ id: x.id, name: x.name })),
                   discovery: discoveries.map((x) => ({ id: x.id, name: x.title })),
                   area: lasting.map((x) => ({ id: x.id, name: x.name })),

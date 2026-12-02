@@ -740,7 +740,7 @@ function cleanOutcome(v: unknown): TriggerOutcome | null {
   switch (o?.kind) {
     case "door": return id("door") && ["open", "close", "lock", "unlock"].includes(String(o.to)) ? { kind: "door", door: id("door")!, to: o.to as "open" } : null;
     case "light": return id("light") ? { kind: "light", light: id("light")!, on: !!o.on } : null;
-    case "effect": return id("effect") ? { kind: "effect", effect: id("effect")!, on: !!o.on } : null;
+    case "vfx": return id("vfx") ? { kind: "vfx", vfx: id("vfx")!, on: !!o.on } : null;
     case "secret": return id("secret") ? { kind: "secret", secret: id("secret")! } : null;
     case "discovery": return id("discovery") ? { kind: "discovery", discovery: id("discovery")! } : null;
     case "stop": return { kind: "stop" };

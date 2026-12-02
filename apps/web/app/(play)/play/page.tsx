@@ -336,7 +336,7 @@ function improviseChoices(levelId: number): ImproviseChoices {
     things: {
       door: listStructures(levelId).filter((x) => x.kind === "door").map((x) => ({ id: x.id, name: x.name || `Door ${x.id}` })),
       light: listLights(levelId).map((x) => ({ id: x.id, name: x.name ?? `Light ${x.id}` })),
-      effect: listVfx(levelId).map((x) => ({ id: x.id, name: x.name })),
+      vfx: listVfx(levelId).map((x) => ({ id: x.id, name: x.name })),
       secret: listSecrets(levelId).map((x) => ({ id: x.id, name: x.name })),
       discovery: services.story.discoveries(currentScope()).map((x) => ({ id: x.id, name: x.title })),
       area: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),

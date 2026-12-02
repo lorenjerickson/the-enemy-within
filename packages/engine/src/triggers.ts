@@ -12,7 +12,7 @@ import type { Allegiance } from "./sides.ts";
 export type TriggerOutcome =
   | { kind: "door"; door: number; to: "open" | "close" | "lock" | "unlock" }
   | { kind: "light"; light: number; on: boolean }
-  | { kind: "effect"; effect: number; on: boolean } // a placed map effect (rain, fog…)
+  | { kind: "vfx"; vfx: number; on: boolean } // a placed VFX (rain, fog…)
   | { kind: "secret"; secret: number } // revealed to the players
   | { kind: "discovery"; discovery: number } // into the party's journals
   | { kind: "area"; area: number; to: "on" | "off" | "set off" } // a hazard: switched on (an active one catches whoever is in it) or off, or set off (a dormant one springs on whoever is in it, going off even if no one is; an active one catches whoever is in it, whatever its timings)
@@ -38,7 +38,7 @@ export interface MapTrigger {
 export const triggerSeen = (t: Pick<MapTrigger, "visibility" | "found">) => t.visibility === "shown" || (t.visibility === "hidden" && !!t.found);
 
 export const OUTCOME_KINDS: [TriggerOutcome["kind"], string][] = [
-  ["door", "a door"], ["light", "a light"], ["effect", "a map effect"], ["secret", "reveal a secret"], ["discovery", "reveal a discovery"],
+  ["door", "a door"], ["light", "a light"], ["vfx", "a map effect"], ["secret", "reveal a secret"], ["discovery", "reveal a discovery"],
   ["area", "a hazard"], ["stop", "stop them"], ["script", "run a script"],
 ];
 
@@ -47,7 +47,7 @@ export function describeOutcome(o: TriggerOutcome, name: (kind: TriggerOutcome["
   switch (o.kind) {
     case "door": return `${o.to === "close" ? "closes" : `${o.to}s`} ${name("door", o.door)}`;
     case "light": return `turns ${name("light", o.light)} ${o.on ? "on" : "off"}`;
-    case "effect": return `turns ${name("effect", o.effect)} ${o.on ? "on" : "off"}`;
+    case "vfx": return `turns ${name("vfx", o.vfx)} ${o.on ? "on" : "off"}`;
     case "secret": return `reveals ${name("secret", o.secret)}`;
     case "discovery": return `reveals ${name("discovery", o.discovery)}`;
     case "area": return o.to === "set off" ? `sets off ${name("area", o.area)}` : `turns ${name("area", o.area)} ${o.to}`;

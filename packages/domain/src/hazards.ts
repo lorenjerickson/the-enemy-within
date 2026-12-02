@@ -104,7 +104,7 @@ export type HazardState = z.infer<typeof HazardState>;
 export const TriggerOutcome = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("door"), door: StructureId, to: z.enum(["open", "close", "lock", "unlock"]) }),
   z.object({ kind: z.literal("light"), light: LightId, on: z.boolean() }),
-  z.object({ kind: z.literal("effect"), effect: MapVfxId, on: z.boolean() }), // a map effect (rain, fog…)
+  z.object({ kind: z.literal("vfx"), vfx: MapVfxId, on: z.boolean() }), // a placed VFX (rain, fog…)
   z.object({ kind: z.literal("secret"), secret: SecretId }), // revealed to the players
   z.object({ kind: z.literal("discovery"), discovery: DiscoveryId }), // into the party's journals
   z.object({ kind: z.literal("hazard"), hazard: HazardId, to: z.enum(["activate", "deactivate"]) }),
