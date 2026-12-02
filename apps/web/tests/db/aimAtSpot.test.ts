@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creatureKind, item, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
-import { saveAction } from "@/lib/db/catalog";
+import { saveAction } from "@/lib/db/actions";
 import { getRoundPlan } from "@/lib/db/rounds";
 import { saveEncounter } from "@/lib/db/encounters";
 import { gearActions } from "@/lib/combat";

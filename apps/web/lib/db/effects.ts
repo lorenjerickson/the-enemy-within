@@ -3,7 +3,7 @@ import { reapplied } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
 import type { Attribute } from "@/lib/attributes";
-import { listCharacterRankIds } from "@/lib/db/catalog";
+import { listCharacterRankIds } from "@/lib/db/professions";
 
 // ---------- Effects and modifiers (Poisoned…) ----------
 

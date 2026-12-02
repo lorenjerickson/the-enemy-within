@@ -4,7 +4,7 @@ import { creatureKind, item } from "./seed";
 import { db } from "@/lib/db/connection";
 import { getStandingEffects, listEffectInstances, listAuraPasses, removeEffectDef, setStandingEffects } from "@/lib/db/effects";
 import { getEffectDef, listEffectDefs, saveEffectDef, settleEffects } from "@/lib/db/effectCatalog";
-import { listActions, saveAction } from "@/lib/db/catalog";
+import { listActions, saveAction } from "@/lib/db/actions";
 import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
 import type { Modifier } from "@tew/engine/effects";
 

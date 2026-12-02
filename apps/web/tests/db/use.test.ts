@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, item, level } from "./seed";
-import { addToContainer, characterContainers, getCharacter, saveAction } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, getCharacter } from "@/lib/db/catalog";
+import { saveAction } from "@/lib/db/actions";
 import { placeCharacterToken } from "@/lib/db/tokens";
 import { gearActions, useUpItem } from "@/lib/combat";
 

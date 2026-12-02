@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { db } from "@/lib/db/connection";
-import { listActions, saveAction } from "@/lib/db/catalog";
+import { listActions, saveAction } from "@/lib/db/actions";
 import { runMigrations } from "@/lib/db/migrations";
 
 test("boosts the action interview saves (Defend, Aid, Heal) stay through the start-up migrations", () => {
