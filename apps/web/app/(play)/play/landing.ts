@@ -5,7 +5,7 @@ import { saveRollFor, effectiveMaxHp } from "@/lib/creatureChanges";
 import { rollSpec } from "@/lib/rolls";
 import type { Attribute } from "@/lib/attributes";
 import { saveTokenHealth, tokenHealth } from "@/lib/health";
-import { halved, lingers, modifiersOf, type Effect } from "@tew/engine/effects";
+import { halved, lingers, modifiersOf, type Effect, type WhenEnds } from "@tew/engine/effects";
 import { rollDice } from "@/lib/dice";
 import { addEffectInstance, addStrain } from "@/lib/db/effects";
 
@@ -74,7 +74,7 @@ export function landsOn(tokenId: number, c: Effect, totalOf?: (attr: Attribute) 
  * An effect put on by hand (the GM's sheet), out of a round: its instant parts happen now (healing, damage,
  * temporary health) and, if there's more to it, it stays on them. Returns what happened, for the log.
  */
-export function applyEffectNow(levelId: number, tokenId: number, c: Effect, area?: number): string[] {
+export function applyEffectNow(levelId: number, tokenId: number, c: Effect, within?: { area: number; whenEnds: WhenEnds }): string[] {
   const out: string[] = [];
   const h = tokenHealth(tokenId);
   if (h) {
@@ -90,7 +90,7 @@ export function applyEffectNow(levelId: number, tokenId: number, c: Effect, area
     }
     if (next.current !== h.current || next.temporary !== h.temporary) saveTokenHealth(tokenId, next);
   }
-  if (lingers(c) && !addEffectInstance(levelId, tokenId, c, null, area)) out.push(`already ${c.name.toLowerCase()}: no change`); // area: while in it
+  if (lingers(c) && !addEffectInstance(levelId, tokenId, c, null, within)) out.push(`already ${c.name.toLowerCase()}: no change`); // area: while in it
   return out;
 }
 

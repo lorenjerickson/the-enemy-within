@@ -127,12 +127,13 @@ export function leaveAreaEffectInstances(levelId: number, tokenId: number, area:
 }
 
 /** Puts an effect on a token (again: by its re-application rule); returns whether anything changed. */
-export function addEffectInstance(levelId: number, tokenId: number, effect: Effect, by: number | null, area?: number): boolean {
+export function addEffectInstance(levelId: number, tokenId: number, effect: Effect, by: number | null, within?: { area: number; whenEnds: WhenEnds }): boolean {
+  const area = within?.area;
   const all = listEffectInstances(levelId);
   if (area != null) { // while in this area: once (no rounds); it comes off as they leave
     const list = all.get(tokenId) ?? [];
     if (list.some((a) => a.area === area && a.effect.id === effect.id)) return false;
-    all.set(tokenId, [...list, { effect, roundsLeft: null, by, area }]);
+    all.set(tokenId, [...list, { effect, roundsLeft: null, by, area, whenEnds: within!.whenEnds }]);
     saveEffectInstances(levelId, all);
     return true;
   }

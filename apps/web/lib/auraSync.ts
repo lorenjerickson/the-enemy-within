@@ -32,7 +32,7 @@ export function syncAurasOn(levelId: number): string[] {
     walls: blockingSegments(listStructures(levelId)),
   });
   syncAuras(effectsOn, wants, passes,
-    (target, c, source) => {
+    (target, c, source, whenEnds) => {
       if (c.applySaveAttr) {
         const dc = c.applySaveDc ?? 12, s = fighters.get(target)?.save(c.applySaveAttr);
         if (s && s.total >= dc && c.applySaveOutcome !== "halves") {
@@ -41,7 +41,7 @@ export function syncAurasOn(levelId: number): string[] {
         }
       }
       if (!lingers(c)) return false; // an instant effect isn't kept while within (E6-4c); its instant parts aren't applied out of a round, as before
-      effectsOn.set(target, [...(effectsOn.get(target) ?? []), auraEffectInstance(c, source)]);
+      effectsOn.set(target, [...(effectsOn.get(target) ?? []), auraEffectInstance(c, source, whenEnds)]);
       log.push(`${name(target)} comes within ${name(source)}'s aura: ${c.name} (${describeEffect(c, false)}) while there.`);
       changed = true;
       return true;

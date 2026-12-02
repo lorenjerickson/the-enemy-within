@@ -191,3 +191,10 @@ test("an aura gives its effect to those within it, but not through a wall", asyn
   assert.deepEqual(run().effectInstances.get(2)?.map((a) => a.effect.name), ["Sickened"]);
   assert.deepEqual(run([wall(1, -3, 1, 3)]).effectInstances.get(2)?.map((a) => a.effect.name) ?? [], [], "a wall between them");
 });
+
+test("an aura's effect remembers what its rule does as they leave (E6-5b)", () => {
+  const stench = anEffect(71, "Sickened", [{ kind: "roll", roll: "attack", mode: "disadvantage" }]);
+  const ghoul = fighter({ side: "hostile" }, { auras: [{ kind: "aura", effect: 71, radius: 10, who: "enemy", self: false, whenEnds: "runs", given: stench }] });
+  const r = resolve([mover(1, { col: 0, row: 0 }), mover(2, { col: 2, row: 0 })], { 1: ghoul, 2: fighter({ side: "party" }) });
+  assert.deepEqual(r.effectInstances.get(2)?.map((a) => [a.aura, a.whenEnds]), [[1, "runs"]]);
+});

@@ -5,7 +5,7 @@ import { rollDice, usingDice } from "./dice.ts";
 import { critImmune, describeStatus, type Status } from "./status.ts";
 /** "critical " (or a critical against someone immune to them: a normal hit), for the log. */
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
-import { blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin } from "./effects.ts";
+import { blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin, type WhenEnds } from "./effects.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
 import { afterResist, combineResist, describeEffect, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
@@ -245,7 +245,7 @@ export function resolveMovement(
   /** A save to end an effect, rolled by its player (the round waits) or the server. */
   const endRoll: SaveRoll = (id, attr, dc, what, sec) => saveRoll(id, attr, dc, `end:${sec}:${what}:${id}`, `${what} (to shake it off)`, sec);
   /** Puts an effect on someone mid-round (`aura`: from that creature's aura, while they're within it); false if they resist it or nothing changes. */
-  const putOn = (id: number, c: Effect, by: number | null, sec: number, aura?: number, area?: number): boolean => {
+  const putOn = (id: number, c: Effect, by: number | null, sec: number, aura?: number, area?: number, whenEnds?: WhenEnds): boolean => { // whenEnds: an aura's or area's grant (E6-5)
     // A save as it lands: a player rolls their own (the round waits for it), the server rolls for the GM's creatures.
     let rounds = landingRounds(c);
     if (c.applySaveAttr) {
@@ -315,10 +315,10 @@ export function resolveMovement(
       const was = f.limits ?? noRestrictions();
       f.limits = restrictionsOf(modifiersOf(c), c.name, by, { forbid: { ...was.forbid }, autofail: [...was.autofail], spare: [...was.spare] });
     }
-    if (aura != null) effectsOn.set(id, [...(effectsOn.get(id) ?? []), auraEffectInstance(c, aura)]);
+    if (aura != null) effectsOn.set(id, [...(effectsOn.get(id) ?? []), auraEffectInstance(c, aura, whenEnds!)]);
     else if (area != null) { // while in that area: once, no rounds; it comes off as they leave
       if ((effectsOn.get(id) ?? []).some((a) => a.area === area && a.effect.id === c.id)) return false;
-      effectsOn.set(id, [...(effectsOn.get(id) ?? []), { effect: c, roundsLeft: null, by, area }]);
+      effectsOn.set(id, [...(effectsOn.get(id) ?? []), { effect: c, roundsLeft: null, by, area, whenEnds }]);
     } else {
       const r = reapplied(effectsOn.get(id) ?? [], c, rounds, by); // refresh, stack or ignore (the effect says)
       if (!r.applied) {
@@ -617,7 +617,7 @@ export function resolveMovement(
     for (const h of hits) {
       caughtIn.add(key(h.id));
       const hangs = !!l.damage && l.dc < NO_SAVE_DC; // its effects hang off its damage save (else each has its own)
-      if (h.outcome === "hit" || h.outcome === "half" || (!hangs && h.outcome === "save")) for (const c of l.effects ?? []) putOn(h.id, hangs ? hanging(c) : c, l.by ?? null, sec, undefined, inside && when !== "leave" ? l.id : undefined);
+      if (h.outcome === "hit" || h.outcome === "half" || (!hangs && h.outcome === "save")) for (const c of l.effects ?? []) putOn(h.id, hangs ? hanging(c) : c, l.by ?? null, sec, undefined, inside && when !== "leave" ? l.id : undefined, l.effectsWhenEnds);
     }
     fx.push({ look: "area", from: 0, area: l.area, hits, lasting: true });
   };
@@ -1068,7 +1068,7 @@ export function resolveMovement(
     }
     // Auras follow whoever gives them off: those now within one get its effect (a save as it lands, on entering), those out of it lose it.
     syncAuras(effectsOn, auraWants({ ids: [...fighters.keys()], where, allegiance: (id) => fighters.get(id)?.allegiance ?? "hostile", down, standing: (id) => fighters.get(id)?.auras ?? [], effectsOn, gridless, walls: effectWalls }), passes,
-      (target, c, source) => putOn(target, c, source, sec, source), (target, a) => release(target, a, "left", sec));
+      (target, c, source, whenEnds) => putOn(target, c, source, sec, source, undefined, whenEnds), (target, a) => release(target, a, "left", sec));
     // Reactions get ready in the second they're planned for (after anything planned before them): Dodge gives
     // attacks against them disadvantage from then until the round ends.
     for (const m of order) {

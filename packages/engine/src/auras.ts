@@ -5,7 +5,7 @@
  * leave and come back (a "pass", kept per creature and effect). The same effect from two auras counts once.
  * Walls and closed doors between them block an aura (Q8).
  */
-import { modifiersOf, type EffectInstance, type Effect, type Modifier } from "./effects.ts";
+import { modifiersOf, type EffectInstance, type Effect, type Modifier, type WhenEnds } from "./effects.ts";
 import { fits, relation, type Allegiance } from "./sides.ts";
 import { FEET_PER_SQUARE, crosses } from "./movement.ts";
 import type { Segment } from "./visibility.ts";
@@ -35,8 +35,8 @@ export function auraWants(o: {
   effectsOn: Map<number, EffectInstance[]>;
   gridless: boolean;
   walls?: Segment[]; // what blocks an aura (walls, closed doors; not windows)
-}): Map<string, { target: number; source: number; effect: Effect }> {
-  const out = new Map<string, { target: number; source: number; effect: Effect; d: number }>();
+}): Map<string, { target: number; source: number; effect: Effect; whenEnds: WhenEnds }> {
+  const out = new Map<string, { target: number; source: number; effect: Effect; whenEnds: WhenEnds; d: number }>();
   for (const source of o.ids) {
     const from = o.where(source);
     if (!from || o.down.has(source)) continue;
@@ -48,7 +48,7 @@ export function auraWants(o: {
         if (!withinFeet(from, at, aura.radius, o.gridless)) continue;
         if (target !== source && o.walls?.some((w) => crosses({ x: from.col + 0.5, y: from.row + 0.5 }, { x: at.col + 0.5, y: at.row + 0.5 }, w))) continue; // a wall in the way
         const key = `${target}:${aura.given.id}`, d = Math.hypot(from.col - at.col, from.row - at.row);
-        if (!out.has(key) || d < out.get(key)!.d) out.set(key, { target, source, effect: aura.given, d });
+        if (!out.has(key) || d < out.get(key)!.d) out.set(key, { target, source, effect: aura.given, whenEnds: aura.whenEnds, d });
       }
     }
   }
@@ -62,18 +62,18 @@ export function auraWants(o: {
  */
 export function syncAuras(
   effectsOn: Map<number, EffectInstance[]>,
-  wants: Map<string, { target: number; source: number; effect: Effect }>,
+  wants: Map<string, { target: number; source: number; effect: Effect; whenEnds: WhenEnds }>,
   passes: Set<string>,
-  enter: (target: number, c: Effect, source: number) => boolean,
+  enter: (target: number, c: Effect, source: number, whenEnds: WhenEnds) => boolean,
   leave: (target: number, a: EffectInstance) => void,
 ) {
   for (const [id, list] of [...effectsOn]) for (const a of [...list]) if (a.aura != null && !wants.has(`${id}:${a.effect.id}`)) leave(id, a);
   for (const key of [...passes]) if (!wants.has(key)) passes.delete(key);
   for (const [key, w] of wants) {
     if (passes.has(key) || (effectsOn.get(w.target) ?? []).some((a) => a.aura != null && a.effect.id === w.effect.id)) continue;
-    if (!enter(w.target, w.effect, w.source)) passes.add(key);
+    if (!enter(w.target, w.effect, w.source, w.whenEnds)) passes.add(key);
   }
 }
 
 /** An aura effect as it sits on a creature: no rounds of its own (null; it never ticks down). */
-export const auraEffectInstance = (c: Effect, source: number): EffectInstance => ({ effect: c, roundsLeft: null, by: source, aura: source });
+export const auraEffectInstance = (c: Effect, source: number, whenEnds: WhenEnds): EffectInstance => ({ effect: c, roundsLeft: null, by: source, aura: source, whenEnds });

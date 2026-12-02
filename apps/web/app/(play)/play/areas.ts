@@ -55,7 +55,7 @@ export function catchInArea(levelId: number, l: LastingArea, tokenId: number, le
   if (lands) for (const found of l.effects ?? []) {
     const { c, note } = hangs ? { c: found, note: "" } : landsOn(tokenId, found, totalOf); // else the effect's own save, from the same throw
     if (!c) { gm.push(note); you.push(`you shake off ${found.name.toLowerCase()}`); continue; }
-    const happened = applyEffectNow(levelId, tokenId, c, whileIn ? l.id : undefined);
+    const happened = applyEffectNow(levelId, tokenId, c, whileIn ? { area: l.id, whenEnds: l.effectsWhenEnds } : undefined);
     gm.push(`${note || c.name}${happened.length ? ` (${happened.join(", ")})` : ""}`);
     you.push(`you're ${c.name.toLowerCase()}`);
   }
