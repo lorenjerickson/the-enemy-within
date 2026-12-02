@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
-import { effectToApply, listEffectInstances, saveEffectDef } from "@/lib/db/effects";
+import { listEffectInstances } from "@/lib/db/effects";
+import { effectToApply, saveEffectDef } from "@/lib/db/effectCatalog";
 import { getVars } from "@/lib/db/story";
 import { placeCharacterToken } from "@/lib/db/tokens";
 import { agreeImprovisation, agreedImprovisation, askImprovise, dropImprovisation, getImprovisation, listOpenImprovisations, openImprovisation, rollSucceeds, setImproviseRolled } from "@/lib/improvise";

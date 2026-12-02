@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { listEffectDefs, saveEffectDef, getEffectDef } from "@/lib/db/effects";
+import { listEffectDefs, saveEffectDef, getEffectDef } from "@/lib/db/effectCatalog";
 import { compileLifecycle } from "@/lib/effectGrammar";
 import { DEFAULT_LIFECYCLE } from "@tew/engine/effects";
 import { answerLine, answersFromEffect, lifecycleFromAnswers, lifecyclePosted, questions } from "@/lib/effectWizard";

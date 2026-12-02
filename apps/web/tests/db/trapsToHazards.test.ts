@@ -10,7 +10,7 @@ function oldTrap(levelId: number, t: Record<string, unknown>): number {
   const cols = Object.keys(row);
   return Number(db.prepare(`INSERT INTO map_traps (level_id, ${cols.join(", ")}) VALUES (?, ${cols.map(() => "?").join(", ")})`).run(levelId, ...cols.map((c) => (row as Record<string, unknown>)[c] as never)).lastInsertRowid);
 }
-import { saveEffectDef } from "@/lib/db/effects";
+import { saveEffectDef } from "@/lib/db/effectCatalog";
 import { listLastingAreas } from "@/lib/db/areas";
 import { trapsToHazards } from "@/lib/db/migrations";
 import { isActive, mayCatch, setsOff, type Hazard } from "@/lib/hazards";

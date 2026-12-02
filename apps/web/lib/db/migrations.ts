@@ -3,7 +3,8 @@
 // (`once`, recorded in migrations_done).
 import { db } from "@/lib/db/connection";
 
-import { effectToApply, settleEffects, usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
+import { usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
+import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
 import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
 

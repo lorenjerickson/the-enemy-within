@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { db } from "@/lib/db/connection";
-import { listEffectDefs, removeEffectDef, seedCatalogEffects } from "@/lib/db/effects";
+import { removeEffectDef } from "@/lib/db/effects";
+import { listEffectDefs, seedCatalogEffects } from "@/lib/db/effectCatalog";
 import { SEEDED_EFFECTS } from "@/lib/seedEffects";
 
 const byName = (name: string) => listEffectDefs().find((e) => e.name === name);

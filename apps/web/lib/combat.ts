@@ -1,6 +1,7 @@
 import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
-import { listEffectInstances, effectToApply } from "@/lib/db/effects";
+import { listEffectInstances } from "@/lib/db/effects";
+import { effectToApply } from "@/lib/db/effectCatalog";
 import { db } from "@/lib/db/connection";
 import type { EquipSlot } from "@/lib/itemTypes";
 import { allegianceOf } from "@/lib/sides";

@@ -4,7 +4,7 @@ import { character, level } from "./seed";
 import { db } from "@/lib/db/connection";
 import { getCharacter } from "@/lib/db/catalog";
 import { placeCharacterToken } from "@/lib/db/tokens";
-import { settleSpeeds } from "@/lib/db/effects";
+import { settleSpeeds } from "@/lib/db/effectCatalog";
 import { speedFps, speedOf } from "@/lib/creatureChanges";
 
 test("old speeds (feet per round) become feet per second, once; speeds are read the same either way", () => {

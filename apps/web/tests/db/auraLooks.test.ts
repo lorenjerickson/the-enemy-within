@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { creatureKind, level } from "./seed";
-import { saveEffectDef, setStandingEffects } from "@/lib/db/effects";
+import { setStandingEffects } from "@/lib/db/effects";
+import { saveEffectDef } from "@/lib/db/effectCatalog";
 import { addCreatureToken } from "@/lib/db/tokens";
 import { auraLooks } from "@/lib/auraSync";
 

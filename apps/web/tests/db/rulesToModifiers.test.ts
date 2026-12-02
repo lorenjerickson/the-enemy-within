@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getEffectDef, listEffectDefs } from "@/lib/db/effects";
+import { getEffectDef, listEffectDefs } from "@/lib/db/effectCatalog";
 import { rulesToModifiers } from "@/lib/effectRules";
 import { MADE_EFFECT, readRule } from "@/lib/effectGrammar";
 import type { Trigger } from "@tew/engine/effects";

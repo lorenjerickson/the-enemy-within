@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Unzip, UnzipInflate, zipSync, strToU8 } from "fflate";
 import { db } from "@/lib/db/connection";
-import { settleEffects } from "@/lib/db/effects";
+import { settleEffects } from "@/lib/db/effectCatalog";
 import { IMAGE_DIR } from "@/lib/images";
 import "@/lib/scriptLibrary"; // its table, so it goes into (and comes out of) the archive
 import { effectCopies, trapsToHazards } from "@/lib/db/migrations";

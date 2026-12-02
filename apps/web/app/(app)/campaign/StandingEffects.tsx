@@ -1,4 +1,5 @@
-import { getStandingUses, listEffectDefs } from "@/lib/db/effects";
+import { getStandingUses } from "@/lib/db/effects";
+import { currentScope, services } from "@/lib/services";
 import { saveStandingEffects } from "./standingActions";
 import StandingEffectsForm from "./StandingEffectsForm";
 
@@ -9,7 +10,7 @@ import StandingEffectsForm from "./StandingEffectsForm";
  */
 export default function StandingEffects({ owner }: { owner: { item_id: number } | { creature_kind_id: number } }) {
   const uses = getStandingUses(owner), lasting = "item_id" in owner ? "equipped" : "always";
-  const effects = listEffectDefs().filter((e) => e.duration === lasting || uses.some((u) => u.id === e.id)); // (and any it already has)
+  const effects = services.effects.effects(currentScope()).filter((e) => e.duration === lasting || uses.some((u) => u.id === e.id)); // (and any it already has)
   return (
     <div className="space-y-2" data-standing-effects>
       <h3 className="font-semibold">{"item_id" in owner ? "Effects while equipped" : "Always has these effects"}</h3>

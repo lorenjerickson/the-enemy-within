@@ -1,7 +1,8 @@
 import { Effect, type Action, type ActionGrantor, type ActionId, type CreatureKind, type CreatureKindId, type EffectId, type Equipment, type Item, type ItemId, type ModifierTarget, type Profession, type ProfessionId, type Rank, type RankId } from "@tew/domain";
 import type { ActionFields, ActionRepository, EffectRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
 import { assertSingle } from "@tew/services/scope";
-import { getEffectDef, listEffectDefs, removeEffectDef, saveEffectDef } from "@/lib/db/effects";
+import { removeEffectDef } from "@/lib/db/effects";
+import { getEffectDef, listEffectDefs, saveEffectDef } from "@/lib/db/effectCatalog";
 import { db } from "@/lib/db/connection";
 import {
   addRankModifier, deleteProfession, listActions, removeAction, saveAction, type Action as ActionRow, type ActionOwner, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getItem, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listItems, listNextRanks,

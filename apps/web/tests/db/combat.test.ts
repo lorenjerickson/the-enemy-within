@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creatureKind, item, level } from "./seed";
-import { addEffectInstance, effectToApply, saveEffectDef, setStandingEffects } from "@/lib/db/effects";
+import { addEffectInstance, setStandingEffects } from "@/lib/db/effects";
+import { effectToApply, saveEffectDef } from "@/lib/db/effectCatalog";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { addRankModifier, saveRank, saveProfession, setCharacterRank } from "@/lib/db/catalog";
 import { fightersOn } from "@/lib/combat";
