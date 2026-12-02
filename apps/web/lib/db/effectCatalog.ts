@@ -4,8 +4,8 @@
  * tokens, strain, standing effects and copies stay in lib/db/effects.ts for their own steps.
  */
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
-import { withLifecycleDefaults, DEFAULT_LIFECYCLE } from "@tew/engine/effects";
-import type { Effect, Modifier, Lifecycle, DurationKind } from "@tew/engine/effects";
+import { withLifecycleDefaults, DEFAULT_LIFECYCLE, forRounds } from "@tew/engine/effects";
+import type { Effect, Modifier, Lifecycle, Duration } from "@tew/engine/effects";
 import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@tew/engine/builtinEffects";
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
 import { ftPerSec } from "@/lib/speed";
@@ -15,7 +15,7 @@ type EffectRow = Omit<Effect, "modifiers"> & { modifiers: string };
 /** A row of the effects table as an Effect: its lifecycle columns as the domain's fields (flags as booleans). */
 const parseEffect = (r: EffectRow): Effect => {
   const row = r as unknown as Record<string, unknown>, e: Record<string, unknown> = { id: row.id, name: row.name, description: row.description, builtin: row.builtin };
-  for (const [column] of LIFECYCLE_COLUMNS) e[lifecycleKey(column)] = LIFECYCLE_FLAGS.has(column) ? row[column] === 1 : row[column];
+  for (const [column] of LIFECYCLE_COLUMNS) e[lifecycleKey(column)] = LIFECYCLE_FLAGS.has(column) ? row[column] === 1 : column === "duration" ? JSON.parse(row[column] as string) : row[column];
   return { ...(e as unknown as Effect), modifiers: JSON.parse(row.modifiers as string) as Modifier[] };
 };
 
@@ -42,10 +42,12 @@ export function effectToApply(effectId: number): Effect | undefined {
  * Inserts when id is null, otherwise updates; returns the id. Lifecycle fields left out keep what the effect had (a
  * new one: the defaults, lasting 1 round).
  */
-export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: DurationKind; builtin: string }>): number {
+export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: Duration; builtin: string }>): number {
   const was = id === null ? undefined : db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE id = ?").get(id);
   const life = Object.fromEntries(LIFECYCLE_COLUMNS.map(([column]) => {
-    const key = lifecycleKey(column), v = (e as Record<string, unknown>)[key] ?? (was as Record<string, unknown> | undefined)?.[column] ?? (column === "duration" ? "rounds" : DEFAULT_LIFECYCLE[key as keyof typeof DEFAULT_LIFECYCLE]);
+    const key = lifecycleKey(column), given = (e as Record<string, unknown>)[key], kept = (was as Record<string, unknown> | undefined)?.[column];
+    if (column === "duration") return [column, given !== undefined ? JSON.stringify(given) : kept ?? JSON.stringify(forRounds(1).duration)]; // kept as JSON
+    const v = given ?? kept ?? DEFAULT_LIFECYCLE[key as keyof typeof DEFAULT_LIFECYCLE];
     return [column, typeof v === "boolean" ? (v ? 1 : 0) : v]; // the table keeps flags as 1 / 0
   }));
   const params = { ...life, name: e.name, description: e.description, builtin: e.builtin ?? was?.builtin ?? "", modifiers: JSON.stringify(e.modifiers.map((m) => (m.kind === "aura" || m.kind === "trigger" ? { ...m, given: undefined } : m))) };
@@ -82,7 +84,7 @@ export function seedCatalogEffects(): void {
     };
     for (const e of todo) {
       if (idOf(e.name) === -1) {
-        const { modifiers, lifecycle } = compileSeed(e, named, (m) => (idOf(m.name) !== -1 ? idOf(m.name) : saveEffectDef(null, { name: m.name, description: "Made by an effect's rule.", modifiers: m.modifiers, rounds: m.rounds, reapply: m.reapply, stackLimit: m.stack_limit })));
+        const { modifiers, lifecycle } = compileSeed(e, named, (m) => (idOf(m.name) !== -1 ? idOf(m.name) : saveEffectDef(null, { name: m.name, description: "Made by an effect's rule.", modifiers: m.modifiers, ...forRounds(m.rounds), reapply: m.reapply, stackLimit: m.stack_limit })));
         saveEffectDef(null, { name: e.name, description: e.description, modifiers, ...lifecycle });
       }
       db.prepare("INSERT INTO seeded_effects (name) VALUES (?)").run(e.name);

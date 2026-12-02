@@ -13,10 +13,10 @@ test("every seeded effect is in the catalog at start-up, with its rules and life
     assert.ok(e, `${s.name} missing`);
     assert.ok(e.modifiers.length >= s.rules.length, `${s.name} lost rules`);
   }
-  assert.equal(byName("Miasmic")!.duration, "always");
-  assert.equal(byName("Reinforced")!.duration, "equipped");
+  assert.equal(byName("Miasmic")!.duration, "permanent"); // was "always" (E6-2b)
+  assert.equal(byName("Reinforced")!.duration, "permanent"); // was "equipped"
   const fever = byName("Feverish")!;
-  assert.deepEqual([fever.rounds, fever.saveAttr, fever.reapply], [10, "fortitude", "ignore"]);
+  assert.deepEqual([fever.duration, fever.saveAttr, fever.reapply], [{ n: 10, unit: "rounds" }, "fortitude", "ignore"]);
   const cut = byName("Lacerated")!;
   assert.deepEqual([cut.saveDc, cut.saveAction, cut.reapply, cut.stackLimit], [10, true, "stack", 3]);
   assert.equal(byName("Warded")!.concentration, true);

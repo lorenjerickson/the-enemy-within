@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { act, attack, anEffect, fighter, gear, mover, resolve } from "./harness";
 import { saveToEnd, tickEffectInstances, SaveNeeded } from "@/lib/resolveRound";
 import type { EffectInstance } from "@tew/engine/effects";
-import { forRounds } from "@tew/engine/effects";
+import { forRounds, landingRounds } from "@tew/engine/effects";
 
 const poisoned = (extra = {}) => anEffect(1, "Poisoned", [{ kind: "periodic", value: "2", heal: false, damageType: "poison" }], { ...forRounds(3), saveAttr: "fortitude", saveDc: 12, ...extra });
-const on = (c: ReturnType<typeof anEffect>, left = c.rounds, by: number | null = null): EffectInstance => ({ effect: c, roundsLeft: left, by });
+const on = (c: ReturnType<typeof anEffect>, left = landingRounds(c), by: number | null = null): EffectInstance => ({ effect: c, roundsLeft: left, by });
 
 test("damage over time ticks at the end of the round, a round comes off, then the save", () => {
   const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 5 }) }, { effectInstances: { 2: [on(poisoned())] } });

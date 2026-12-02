@@ -12,7 +12,7 @@ import { currentScope, services } from "@/lib/services";
 function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOption[] {
   return effects.map((e) => ({
     id: e.id, name: e.name, about: describeEffect(withLifecycleDefaults(e)) || e.description, description: e.description,
-    unavailable: wearsOff(e) || grants.some((x) => x.id === e.id) ? undefined : e.duration === "always" ? "lasts always: for creatures" : "while equipped: for items",
+    unavailable: wearsOff(e) || grants.some((x) => x.id === e.id) ? undefined : "permanent: for items and creatures",
   }));
 }
 

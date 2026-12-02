@@ -114,7 +114,7 @@ test("an area attack can have a save against its damage: kept on saving and open
 });
 
 test("an effect's tuned copy is kept with the action, comes back when it's opened, and the card reads it", () => {
-  const severe = { id: 7, name: "Severe poison", description: "", modifiers: [], duration: "rounds" as const, rounds: 6, saveAttr: "" as const, saveDc: 12 } as never;
+  const severe = { id: 7, name: "Severe poison", description: "", modifiers: [], duration: { n: 6, unit: "rounds" as const }, saveAttr: "" as const, saveDc: 12 } as never;
   const a = answer({ affects: ["effect"], effects: [7], copies: { 7: severe } });
   const f = fieldsFromAnswers(a);
   assert.equal(f.effects[0].copy?.name, "Severe poison");

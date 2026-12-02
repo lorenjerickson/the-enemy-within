@@ -1,4 +1,4 @@
-import type { DurationKind, Lifecycle, Modifier } from "@tew/engine/effects";
+import type { Duration, Lifecycle, Modifier } from "@tew/engine/effects";
 import { LIFECYCLE_SENTENCE, MADE_EFFECT, compile, compileLifecycle, readRule, type MadeEffect } from "@/lib/effectGrammar";
 
 /**
@@ -35,7 +35,7 @@ export const SEEDED_EFFECTS: { name: string; description: string; rules: string[
  * effect a shortcut sentence makes ("your damage increases by 1 for 3 rounds") and returns its id. Throws on a
  * sentence that doesn't read or compile, or names an effect that isn't there.
  */
-export function compileSeed(e: (typeof SEEDED_EFFECTS)[number], effectId: (name: string) => number, make: (m: MadeEffect) => number): { modifiers: Modifier[]; lifecycle: Required<Lifecycle> & { duration: DurationKind } } {
+export function compileSeed(e: (typeof SEEDED_EFFECTS)[number], effectId: (name: string) => number, make: (m: MadeEffect) => number): { modifiers: Modifier[]; lifecycle: Required<Lifecycle> & { duration: Duration } } {
   const names = [...e.rules.join(" ").matchAll(/the (\w+) effect/g)].map((m) => m[1]);
   const modifiers = e.rules.flatMap((text) => {
     const r = readRule(text, names);

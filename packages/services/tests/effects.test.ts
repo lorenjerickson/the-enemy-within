@@ -19,7 +19,7 @@ test("effects are added, saved and removed", () => {
   const s = effectsService(memoryEffects());
   const id = s.save(world, null, fields());
   s.save(world, id, fields({ name: "Hobbled!", ...forRounds(4) }));
-  assert.deepEqual([s.effect(world, id)?.name, s.effect(world, id)?.rounds], ["Hobbled!", 4]);
+  assert.deepEqual([s.effect(world, id)?.name, s.effect(world, id)?.duration], ["Hobbled!", { n: 4, unit: "rounds" }]);
   s.remove(world, id);
   assert.equal(s.effect(world, id), undefined);
 });
@@ -29,7 +29,7 @@ test("a built-in keeps its rules and key; its lifecycle is the GM's; it can't be
   const id = repo.saveEffect(world, null, fields({ name: "Prone", builtin: "prone" }));
   s.save(world, id, fields({ name: "Knocked down", ...forRounds(1), modifiers: [], builtin: "" }));
   const e = s.effect(world, id)!;
-  assert.deepEqual([e.name, e.rounds, e.builtin, e.modifiers], ["Knocked down", 1, "prone", [{ kind: "speed", factor: 0.5 }]]);
+  assert.deepEqual([e.name, e.duration, e.builtin, e.modifiers], ["Knocked down", { n: 1, unit: "rounds" }, "prone", [{ kind: "speed", factor: 0.5 }]]);
   assert.throws(() => s.remove(world, id), NotAllowed);
 });
 

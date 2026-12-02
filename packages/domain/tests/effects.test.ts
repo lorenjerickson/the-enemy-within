@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Effect, EffectInstance, Modifier } from "../src/index.ts";
 
-const poisoned = { id: 7, name: "Poisoned", description: "", modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }, { kind: "periodic", value: "1d4", heal: false, damageType: "poison" }], duration: "rounds", rounds: 3, saveAttr: "fortitude", saveDc: 12 };
+const poisoned = { id: 7, name: "Poisoned", description: "", modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }, { kind: "periodic", value: "1d4", heal: false, damageType: "poison" }], duration: { n: 3, unit: "rounds" }, saveAttr: "fortitude", saveDc: 12 };
 
 test("effects: an effect gets its lifecycle's defaults; modifiers by kind; an effect on a creature", () => {
   const e = Effect.parse(poisoned);

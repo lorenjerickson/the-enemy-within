@@ -1,5 +1,5 @@
 import type { EffectFields } from "@tew/services/catalog";
-import { DEFAULT_LIFECYCLE, type Modifier } from "@tew/engine/effects";
+import { DEFAULT_LIFECYCLE, forRounds, type Modifier } from "@tew/engine/effects";
 import { MADE_EFFECT, checkRule, compile, type Filled } from "@/lib/effectGrammar";
 import { currentScope, services } from "@/lib/services";
 
@@ -18,7 +18,7 @@ export function rulesToModifiers(rules: Filled[]): Modifier[] {
     // A shortcut ("your defense increases by 1 for 3 rounds") makes its stacking effect (or reuses one of that name).
     if (out.creates) {
       const made = out.creates;
-      const madeId = effects.find((e) => e.name === made.name)?.id ?? services.effects.save(scope, null, { ...DEFAULT_LIFECYCLE, duration: "rounds", name: made.name, description: "Made by an effect's rule.", modifiers: made.modifiers as EffectFields["modifiers"], rounds: made.rounds, reapply: made.reapply, stackLimit: made.stack_limit });
+      const madeId = effects.find((e) => e.name === made.name)?.id ?? services.effects.save(scope, null, { ...DEFAULT_LIFECYCLE, ...forRounds(1), name: made.name, description: "Made by an effect's rule.", modifiers: made.modifiers as EffectFields["modifiers"], ...forRounds(made.rounds), reapply: made.reapply, stackLimit: made.stack_limit });
       out.modifiers = out.modifiers.map((m) => ("effect" in m && m.effect === MADE_EFFECT ? { ...m, effect: madeId } : m));
     }
     if (out.modifiers.some((m) => "effect" in m && m.effect === -1)) throw new Error(`Rule ${i + 1}: that effect isn't in the catalog`);

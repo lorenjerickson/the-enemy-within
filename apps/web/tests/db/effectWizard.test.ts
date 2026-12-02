@@ -9,7 +9,7 @@ const timing = (e: Record<string, unknown>) => Object.fromEntries([...Object.key
 
 test("every effect in the catalog opens with its timing as answers and saves back unchanged (lasting rounds)", () => {
   saveEffectDef(null, { name: "Webbed", description: "", modifiers: [], ...forRounds(3), applySaveAttr: "might", applySaveDc: 15, saveAttr: "might", saveDc: 15, saveWhen: "start", saveAction: true, endsOnDamage: true, reapply: "stack", stackLimit: 3 });
-  const all = listEffectDefs().filter((e) => e.duration === "rounds");
+  const all = listEffectDefs().filter((e) => e.duration !== "permanent");
   assert.ok(all.length > 5, "the built-ins are there");
   for (const e of all) {
     const a = answersFromEffect(e);
@@ -19,7 +19,7 @@ test("every effect in the catalog opens with its timing as answers and saves bac
 });
 
 test("only an effect lasting rounds is asked about saves, endings and stacking; the others drop them", () => {
-  const id = saveEffectDef(null, { name: "Keen edge", description: "", modifiers: [], duration: "equipped", applySaveAttr: "agility" });
+  const id = saveEffectDef(null, { name: "Keen edge", description: "", modifiers: [], duration: "permanent", applySaveAttr: "agility" });
   const a = answersFromEffect(getEffectDef(id)!);
   assert.deepEqual(questions(a), ["name", "duration", "rules"]);
   assert.equal(lifecycleFromAnswers({ ...a, resist: true }).applySaveAttr, "", "no save on something worn");

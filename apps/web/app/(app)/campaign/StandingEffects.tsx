@@ -9,8 +9,8 @@ import StandingEffectsForm from "./StandingEffectsForm";
  * or creature's own copy, tunable in place (backlog W).
  */
 export default function StandingEffects({ owner }: { owner: { item_id: number } | { creature_id: number } }) {
-  const uses = getStandingUses(owner), lasting = "item_id" in owner ? "equipped" : "always";
-  const effects = services.effects.effects(currentScope()).filter((e) => e.duration === lasting || uses.some((u) => u.id === e.id)); // (and any it already has)
+  const uses = getStandingUses(owner);
+  const effects = services.effects.effects(currentScope()).filter((e) => e.duration === "permanent" || uses.some((u) => u.id === e.id)); // (and any it already has)
   return (
     <div className="space-y-2" data-standing-effects>
       <h3 className="font-semibold">{"item_id" in owner ? "Effects while equipped" : "Always has these effects"}</h3>

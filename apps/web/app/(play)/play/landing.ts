@@ -5,7 +5,7 @@ import { saveRollFor, effectiveMaxHp } from "@/lib/creatureChanges";
 import { rollSpec } from "@/lib/rolls";
 import type { Attribute } from "@/lib/attributes";
 import { saveTokenHealth, tokenHealth } from "@/lib/health";
-import { lingers, modifiersOf, type Effect } from "@tew/engine/effects";
+import { halved, lingers, modifiersOf, type Effect } from "@tew/engine/effects";
 import { rollDice } from "@/lib/dice";
 import { addEffectInstance, addStrain } from "@/lib/db/effects";
 
@@ -67,7 +67,7 @@ export function landsOn(tokenId: number, c: Effect, totalOf?: (attr: Attribute) 
   const vs = `${c.applySaveAttr} ${total} vs DC ${dc}`;
   if (total < dc) return { c, note: `fails to resist ${c.name} (${vs})` };
   if (c.applySaveOutcome !== "halves") return { c: null, note: `resists ${c.name} (${vs})` };
-  return { c: { ...c, rounds: Math.max(1, Math.floor(c.rounds / 2)) }, note: `partly resists ${c.name} (${vs})` };
+  return { c: { ...c, duration: halved(c.duration) }, note: `partly resists ${c.name} (${vs})` };
 }
 
 /**

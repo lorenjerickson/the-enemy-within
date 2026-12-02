@@ -11,7 +11,8 @@ import { SPEED_CHANGE_UNITS } from "@/lib/speed";
  */
 import { DAMAGE_TYPES, type RollKind } from "@/lib/actions";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
-import { modifiersOf, type DurationKind, type Lifecycle, type Modifier } from "@tew/engine/effects";
+import { landingRounds, modifiersOf, type Duration, type Lifecycle, type Modifier } from "@tew/engine/effects";
+import { durationOfForm, formLasts } from "@/lib/effectLasts";
 import { MODIFIER_TARGET_GROUPS, SKILLS, type ModifierTarget } from "@/lib/modifiers";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
@@ -390,7 +391,7 @@ function sentenceOf(m: Modifier, effectName: (id: number) => string): Filled[] {
       // A stacking effect a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
       const g = m.given, given = g ? modifiersOf(g) : [], b = given.length === 1 ? given[0] : undefined;
       if (m.on === "damaged" && m.effectOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
-        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
+        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: landingRounds(g), ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
       if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damageType || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];
       const save: Filled = m.saveAttr ? saveFilled(m) : {};
       const reach: Filled = !own && m.reach === "melee" ? { with: 1, reach: "melee" } : {};
@@ -566,15 +567,14 @@ export const LIFECYCLE_SENTENCE: Slot[] = [{
 
 
 /** An effect's lifecycle from its sentences; a problem if one's missing or said twice. */
-export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecycle> & { duration: DurationKind }; problem?: string } {
+export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecycle> & { duration: Duration }; problem?: string } {
   const count = (v: string) => rules.filter((r) => r.rule === v).length;
   if (count("lasts") !== 1) return { problem: count("lasts") ? `say how long it lasts once, not ${count("lasts")} times` : "say how long it lasts (It lasts … rounds)" };
   for (const v of ["apply_save", "end_save", "again"]) if (count(v) > 1) return { problem: `"${LIFECYCLE_SENTENCE[0].kind === "choice" ? LIFECYCLE_SENTENCE[0].options.find((o) => o.value === v)!.text : v}…" is said twice` };
   const one = (v: string) => rules.find((r) => r.rule === v), ends = new Set(rules.filter((r) => r.rule === "ends").map((r) => r.ends));
   const lasts = one("lasts")!, apply = one("apply_save"), end = one("end_save"), again = one("again");
   return { lifecycle: {
-    duration: lasts.for === "equipped" || lasts.for === "always" ? lasts.for : "rounds",
-    rounds: lasts.for === "equipped" || lasts.for === "always" ? 1 : Number(lasts.rounds),
+    duration: durationOfForm(lasts.for === "equipped" || lasts.for === "always" ? lasts.for : "rounds", Number(lasts.rounds)),
     applySaveAttr: apply ? (apply.attr as Attribute) : "", applySaveDc: apply ? Number(apply.dc) : 12, applySaveOutcome: apply?.outcome_save === "halves" ? "halves" : "negates",
     saveAttr: end ? (end.attr as Attribute) : "", saveDc: end ? Number(end.dc) : 12, saveWhen: (end?.when as "end" | "start" | "damaged") ?? "end",
     saveAction: end?.action !== undefined,
@@ -584,8 +584,9 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
 }
 
 /** An effect's lifecycle as sentences (what the builder loads). */
-export function lifecycleSentences(c: Partial<Lifecycle & { duration: DurationKind }>): Filled[] {
-  const out: Filled[] = [c.duration === "equipped" || c.duration === "always" ? { rule: "lasts", for: c.duration } : { rule: "lasts", for: "rounds", rounds: c.rounds ?? 1 }];
+export function lifecycleSentences(c: Partial<Lifecycle & { duration: Duration }>): Filled[] {
+  const f = formLasts(c.duration);
+  const out: Filled[] = [f.lasts === "rounds" ? { rule: "lasts", for: "rounds", rounds: f.rounds } : { rule: "lasts", for: f.lasts }];
   if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc ?? 12, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome ?? "negates" });
   if (c.saveAttr) out.push({ rule: "end_save", dc: c.saveDc ?? 12, attr: c.saveAttr, when: c.saveWhen ?? "end", ...(c.saveAction ? { action: 1 } : {}) });
   for (const [flag, v] of [[c.endsOnDamage, "damage"], [c.endsOnAttack, "attack"], [c.endsOnTrigger, "trigger"], [c.concentration, "concentration"]] as const) if (flag) out.push({ rule: "ends", ends: v });

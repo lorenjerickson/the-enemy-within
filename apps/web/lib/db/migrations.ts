@@ -190,6 +190,34 @@ export function runMigrations(): void {
   });
   // The map's Effects layer is the VFX layer (Wording, B3): levels that hid it keep it hidden.
   once("VFX layer (B3)", () => db.prepare("UPDATE level_hidden_layers SET layer = 'vfx' WHERE layer = 'effects'").run());
+  // An effect's duration says exactly how long it lasts (E6-2b): "rounds" with its rounds → { n, unit: "rounds" };
+  // "equipped" and "always" → "permanent" (when it's active is the grant's: an item while equipped, a creature innately).
+  // The catalog's columns, then every stored copy (actions', items', creatures', hazards', effects on tokens).
+  once("effect durations (E6-2b)", () => {
+    const OLD = new Set(["rounds", "equipped", "always"]);
+    const asDuration = (kind: unknown, rounds: unknown) => ((kind ?? "rounds") === "rounds" ? { n: Math.max(1, Number(rounds) || 1), unit: "rounds" } : "permanent");
+    if (db.prepare<[], { n: number }>("SELECT count(*) AS n FROM pragma_table_info('effects') WHERE name = 'rounds'").get()!.n) {
+      for (const r of db.prepare<[], { id: number; duration: string; rounds: number }>("SELECT id, duration, rounds FROM effects").all())
+        if (OLD.has(r.duration)) db.prepare("UPDATE effects SET duration = ? WHERE id = ?").run(JSON.stringify(asDuration(r.duration, r.rounds)), r.id);
+      db.exec("ALTER TABLE effects DROP COLUMN rounds");
+    }
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
+      const isEffect = Array.isArray(o.modifiers) && (OLD.has(o.duration as string) || (o.duration === undefined && typeof o.rounds === "number"));
+      if (!isEffect) return o;
+      const { rounds, ...rest } = o;
+      return { ...rest, duration: asDuration(o.duration, rounds) };
+    };
+    for (const { name: table } of db.prepare<[], { name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").all())
+      for (const { name: column } of db.prepare<[], { name: string }>(`SELECT name FROM pragma_table_info('${table}')`).all())
+        for (const r of db.prepare<[], { id: unknown; v: string }>(`SELECT rowid AS id, "${column}" AS v FROM "${table}" WHERE typeof("${column}") = 'text' AND (instr("${column}", '"duration"') > 0 OR instr("${column}", '"rounds"') > 0)`).all()) {
+          let next: string;
+          try { next = JSON.stringify(walk(JSON.parse(r.v))); } catch { continue; }
+          if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
+        }
+  });
 
 
 

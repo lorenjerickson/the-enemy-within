@@ -214,8 +214,8 @@ export function effectsContract(name: string, repo: () => EffectRepository, scop
     const r = repo();
     const id = r.saveEffect(scope, null, poisoned());
     assert.deepEqual(r.effect(scope, id), { ...poisoned(), id });
-    r.saveEffect(scope, id, poisoned({ name: "Badly poisoned", rounds: 6, endsOnDamage: true, duration: "always" }));
-    assert.deepEqual(r.effect(scope, id), { ...poisoned({ name: "Badly poisoned", rounds: 6, endsOnDamage: true, duration: "always" }), id });
+    r.saveEffect(scope, id, poisoned({ name: "Badly poisoned", endsOnDamage: true, duration: "permanent" }));
+    assert.deepEqual(r.effect(scope, id), { ...poisoned({ name: "Badly poisoned", endsOnDamage: true, duration: "permanent" }), id });
   });
 
   test(`${name}: effects are listed by name, and removed`, () => {

@@ -160,13 +160,6 @@ export interface EffectDef {
   builtin?: string; // a built-in effect's key: its rules are fixed
 }
 
-/**
- * How long an effect lasts: so many rounds (put on by an action or the GM, with its saves and what ends it), while the
- * item that gives it is equipped, or always (a creature's own: fire resistance, darkvision).
- */
-export type DurationKind = "rounds" | "equipped" | "always";
-export const DURATIONS: [DurationKind, string][] = [["rounds", "for a number of rounds"], ["equipped", "while equipped"], ["always", "always"]];
-
 /** The domain's duration (E6): instant, permanent, or n of a unit (rounds, then clock units). */
 export type { Duration, TimeUnit } from "@tew/domain";
 /** Each unit in seconds: a round is 6 (ROUND_SECONDS). */
@@ -177,31 +170,34 @@ export const durationRounds = (d: Duration): number | null =>
   d === "instant" ? 0 : d === "permanent" ? null : Math.ceil((d.n * UNIT_SECONDS[d.unit]) / UNIT_SECONDS.rounds);
 
 /** Whether an effect wears off by itself, so something can put it on for a while (E6: anything but permanent). */
-export const wearsOff = (e: Pick<Effect, "duration">): boolean => e.duration === "rounds";
-/** An effect lasting n rounds: its duration fields (E6-2b: `{ duration: { n, unit: "rounds" } }`). */
-export const forRounds = (n: number) => ({ duration: "rounds" as const, rounds: n });
+export const wearsOff = (e: Pick<Effect, "duration">): boolean => e.duration !== "permanent";
+/** An effect lasting n rounds: its duration. */
+export const forRounds = (n: number): Pick<Effect, "duration"> => ({ duration: { n, unit: "rounds" } });
 /** The rounds an effect lasts as it lands on someone (E6-3: null for a permanent one). */
-export const landingRounds = (e: Effect): number => e.rounds;
+export const landingRounds = (e: Effect): number => durationRounds(e.duration) ?? Number.MAX_SAFE_INTEGER; // permanent: never runs out (E6-3: null)
+
+/** Half a duration, as a save that halves it leaves it (rounded down, at least 1); instant and permanent stay. */
+export const halved = (d: Duration): Duration => (typeof d === "string" ? d : { n: Math.max(1, Math.floor(d.n / 2)), unit: d.unit });
 
 /** A duration in words: "instant", "permanent", "3 rounds", "1 minute". */
 export const describeDuration = (d: Duration): string =>
   typeof d === "string" ? d : `${d.n} ${d.n === 1 ? d.unit.slice(0, -1) : d.unit}`;
 
 /**
- * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): its rounds, the saves
+ * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): the saves
  * against it (saveAttr '' = none; applySave… as it lands), when the save is rolled, whether Shake off can roll it, what
- * ends it (damage, attacking, a trigger firing, concentration lost), and what happens when it's put on again. Rounds
- * and the save to end it are always given; the rest have defaults (DEFAULT_LIFECYCLE).
+ * ends it (damage, attacking, a trigger firing, concentration lost), and what happens when it's put on again. The save
+ * to end it is always given; the rest have defaults (DEFAULT_LIFECYCLE).
  */
-export type Lifecycle = Pick<DomainLifecycle, "rounds" | "saveAttr" | "saveDc"> & Partial<Omit<DomainLifecycle, "rounds" | "saveAttr" | "saveDc">>;
+export type Lifecycle = Pick<DomainLifecycle, "saveAttr" | "saveDc"> & Partial<Omit<DomainLifecycle, "saveAttr" | "saveDc">>;
 export const DEFAULT_LIFECYCLE: Required<Lifecycle> = {
-  rounds: 1, saveAttr: "", saveDc: 12, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false,
+  saveAttr: "", saveDc: 12, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false,
   endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0,
 };
 
-/** A catalog effect: its rules, how long it lasts, and (in rounds) its lifecycle. */
+/** A catalog effect: its rules, how long it lasts (its duration) and its lifecycle. */
 export interface Effect extends EffectDef, Lifecycle {
-  duration: DurationKind;
+  duration: Duration;
 }
 
 /**
@@ -316,10 +312,10 @@ export function describeRules(e: Pick<EffectDef, "modifiers">): string {
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** "Fortitude DC 12 when applied negates · 6 rounds · Fortitude DC 12 ends it". */
-export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
+export const describeLifecycle = (c: Lifecycle & { duration?: Duration }, withDuration = true) =>
   [
     c.applySaveAttr && `${cap(c.applySaveAttr)} DC ${c.applySaveDc ?? 12} when applied ${c.applySaveOutcome === "halves" ? "halves it" : "negates"}`,
-    withRounds && `${c.rounds} round${c.rounds === 1 ? "" : "s"}`,
+    withDuration && c.duration && describeDuration(c.duration),
     c.saveAttr && `${cap(c.saveAttr)} DC ${c.saveDc} ${c.saveWhen === "start" ? "at the start of each round" : c.saveWhen === "damaged" ? "when hurt" : "each round"}${c.saveAction ? " (or as an action)" : ""} ends it`,
     c.endsOnDamage && "ends when hurt",
     c.endsOnAttack && "ends when they attack",
@@ -329,5 +325,5 @@ export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
   ].filter(Boolean).join(" · ");
 
 /** "1d2 poison damage a round, disadvantage on their attack rolls · 6 rounds · Fortitude DC 12 ends it" ("heals 1d10" alone for an instant one). */
-export const describeEffect = (c: Effect, withRounds = true) =>
-  [describeRules({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withRounds)].filter(Boolean).join(" · ");
+export const describeEffect = (c: Effect, withDuration = true) =>
+  [describeRules({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withDuration)].filter(Boolean).join(" · ");

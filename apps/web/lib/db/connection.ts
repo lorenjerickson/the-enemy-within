@@ -460,8 +460,7 @@ db.exec(`
 
 // a built-in effect's key (packages/engine/src/builtinEffects.ts): its rules follow the code
 export const LIFECYCLE_COLUMNS: [string, string][] = [ // column (snake_case) and its definition; the field is its camelCase (lifecycleKey)
-  ["duration", "TEXT NOT NULL DEFAULT 'rounds'"], // rounds | equipped | always
-  ["rounds", "INTEGER NOT NULL DEFAULT 1"],
+  ["duration", "TEXT NOT NULL DEFAULT '{\"n\":1,\"unit\":\"rounds\"}'"], // JSON: "instant", "permanent" or { n, unit } (E6)
   ["save_attr", "TEXT NOT NULL DEFAULT ''"], // the save that ends it ('' = none)
   ["save_dc", "INTEGER NOT NULL DEFAULT 12"],
   ["apply_save_attr", "TEXT NOT NULL DEFAULT ''"], // a save as it lands ('' = none)
