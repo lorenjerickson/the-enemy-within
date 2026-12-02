@@ -2,22 +2,22 @@
 
 import { useState } from "react";
 import type { Modifier } from "@tew/engine/effects";
-import type { FormLasts } from "@/lib/effectLasts";
 import { checkRule, render, type Filled } from "@/lib/effectGrammar";
 
+import { TIME_UNITS } from "@/lib/effectGrammar";
 import { ENDS_ON, answerLine, answersFromEffect, effectCard, lifecyclePosted, questions, type Answers, type Question } from "@/lib/effectWizard";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
 import { Choices, NumberBox } from "../interviewParts";
 import EffectBuilder from "./EffectBuilder";
 
-const DURATIONS: [FormLasts, string, string][] = [
-  ["rounds", "A number of rounds", "Put on by an action, a trap or the GM; six seconds a round."],
-  ["equipped", "While equipped", "What an item gives whoever wears or holds it."],
-  ["always", "Always", "A creature's own: it never wears off."],
+const DURATIONS: [Answers["duration"], string, string][] = [
+  ["instant", "Instant", "It does what it does as it lands, then it's gone."],
+  ["permanent", "Permanent", "It stays until something ends it."],
+  ["for", "For a while", "A number of rounds, seconds, minutes, hours, days or weeks."],
 ];
 
 type Saved = Partial<Answers> & Record<string, unknown>;
-const WHY: Partial<Record<Question, string>> = { name: "Give it a name.", rules: "Finish or remove the unfinished rule.", duration: "Say how many rounds." };
+const WHY: Partial<Record<Question, string>> = { name: "Give it a name.", rules: "Finish or remove the unfinished rule.", duration: "Say how many." };
 
 /** An ability to save with. */
 function Ability({ value, onChange }: { value: Attribute; onChange: (a: Attribute) => void }) {
@@ -45,7 +45,7 @@ export default function EffectInterview({ action, initial, initialRules, builtin
   const i = Math.max(0, qs.indexOf(at));
   const last = i === qs.length - 1;
   const valid = (q: Question) => q === "name" ? !!a.name.trim()
-    : q === "duration" ? a.duration !== "rounds" || a.rounds >= 1
+    : q === "duration" ? a.duration !== "for" || a.n >= 1
     : q === "rules" ? !!builtinRules || a.rules.every((r) => !checkRule(r))
     : true;
   const ok = valid(at), allOk = qs.every(valid);
@@ -97,10 +97,14 @@ export default function EffectInterview({ action, initial, initialRules, builtin
           <>
             <div className="text-sm font-semibold">How long does it last?</div>
             <Choices value={a.duration} options={DURATIONS} onPick={(duration) => set({ duration })} />
-            {a.duration === "rounds" && (
+            <p className="text-xs opacity-60">When it&apos;s active is set where it&apos;s given: an item while equipped, a creature always.</p>
+            {a.duration === "for" && (
               <label className="flex items-center gap-2 text-sm">
-                <NumberBox min={1} max={600} value={a.rounds} onChange={(rounds) => set({ rounds })} className="input input-sm w-20" /> rounds
-                <span className="text-xs opacity-60">(10 rounds is a minute)</span>
+                <NumberBox min={1} max={600} value={a.n} onChange={(n) => set({ n })} className="input input-sm w-20" />
+                <select className="select select-sm w-auto" value={a.unit} onChange={(e) => set({ unit: e.target.value as Answers["unit"] })}>
+                  {TIME_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+                {a.unit === "rounds" && <span className="text-xs opacity-60">(10 rounds is a minute)</span>}
               </label>
             )}
           </>

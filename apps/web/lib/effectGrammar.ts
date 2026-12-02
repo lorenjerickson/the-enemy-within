@@ -33,7 +33,7 @@ const attrs = (id: string): Slot => ({ kind: "choice", id, label: "attribute", o
 const types: Slot = { kind: "choice", id: "type", label: "damage type", options: [...DAMAGE_TYPES.map((t) => ({ value: t, text: t })), { value: "untyped", text: "" }] };
 const word = (text: string): Slot => ({ kind: "word", text });
 const num = (id: string, label: string, min = 0, max = 99): Slot => ({ kind: "number", id, label, min, max });
-const TIME_UNITS = ["rounds", "seconds", "minutes", "hours", "days", "weeks"] as const; // a duration's units (the domain's TimeUnit)
+export const TIME_UNITS = ["rounds", "seconds", "minutes", "hours", "days", "weeks"] as const; // a duration's units (the domain's TimeUnit)
 const dice: Slot = { kind: "dice", id: "dice", label: "dice expression" };
 const amountSlot: Slot = { kind: "amount", id: "amount", label: "amount" };
 const anEffect: Slot[] = [{ kind: "effect", id: "effect", label: "effect" }, word("effect")]; // another catalog effect, by name

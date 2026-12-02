@@ -18,12 +18,13 @@ test("every effect in the catalog opens with its timing as answers and saves bac
   }
 });
 
-test("only an effect lasting rounds is asked about saves, endings and stacking; the others drop them", () => {
-  const id = saveEffectDef(null, { name: "Keen edge", description: "", modifiers: [], duration: "permanent", applySaveAttr: "agility" });
+test("anything but an instant effect is asked about saves, endings and stacking; an instant one drops them (E6-6)", () => {
+  const id = saveEffectDef(null, { name: "Jolt", description: "", modifiers: [], duration: "instant", applySaveAttr: "agility" });
   const a = answersFromEffect(getEffectDef(id)!);
   assert.deepEqual(questions(a), ["name", "duration", "rules"]);
-  assert.equal(lifecycleFromAnswers({ ...a, resist: true }).applySaveAttr, "", "no save on something worn");
-  assert.deepEqual(questions({ ...a, duration: "rounds" }), ["name", "duration", "rules", "resist", "shake", "ends", "again"]);
+  assert.equal(lifecycleFromAnswers({ ...a, resist: true }).applySaveAttr, "", "no save on an instant effect");
+  for (const duration of ["for", "permanent"] as const) assert.deepEqual(questions({ ...a, duration }), ["name", "duration", "rules", "resist", "shake", "ends", "again"]);
+  assert.deepEqual(lifecycleFromAnswers({ ...a, duration: "for", n: 3, unit: "minutes" }).duration, { n: 3, unit: "minutes" });
 });
 
 test("each answer has a short line", () => {
@@ -47,5 +48,6 @@ test("the card speaks to whoever it's put on", async () => {
     "It ends early if you take damage or you attack.",
     "If it's put on you again, another one runs alongside (up to 3).",
   ]);
-  assert.deepEqual(effectCard({ ...a, duration: "equipped" }, ["Your defense increases by 1."]), ["Your defense increases by 1 while you have it equipped."]);
+  assert.deepEqual(effectCard({ ...a, duration: "permanent", resist: false, shake: false }, ["Your defense increases by 1."]), ["Your defense increases by 1."]);
+  assert.deepEqual(effectCard({ ...a, n: 3, unit: "minutes", resist: false, shake: false }, ["Your defense increases by 1."]), ["Your defense increases by 1 for 3 minutes."]);
 });
