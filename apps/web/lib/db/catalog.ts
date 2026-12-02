@@ -1,7 +1,7 @@
 import type { EquipSlot } from "@/lib/itemTypes";
 // The catalogue's types are the engine's (packages/engine/src/catalog.ts): its rules work with them.
-import type { Creature, Equipment, Item } from "@tew/engine/catalog";
-export type { Creature, Equipment, Item } from "@tew/engine/catalog";
+import type { CreatureKind, Equipment, Item } from "@tew/engine/catalog";
+export type { CreatureKind, Equipment, Item } from "@tew/engine/catalog";
 import { db } from "@/lib/db/connection";
 import { ITEM_COLUMNS, getItem, parseItem, type ItemRow } from "@/lib/db/items";
 import { fillStacks } from "@/lib/containers";
@@ -15,15 +15,15 @@ import type { Effect } from "@tew/engine/effects";
 import type { TargetWho, TargetCount } from "@/lib/sides";
 import { asSpeed } from "@/lib/speed";
 
-type CreatureKindRow = Omit<Creature, "attributes" | "equipment" | "movement"> & {
+type CreatureKindRow = Omit<CreatureKind, "attributes" | "equipment" | "movement"> & {
   attributes: string;
   equipment: string;
   movement: string;
 };
 
-const CREATURE_KIND_COLUMNS = "id, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement";
+const CREATURE_KIND_COLUMNS = "id, name, description, image, token_overhead AS tokenOverhead, token_side AS tokenSide, height, type, attributes, equipment, health, movement";
 
-const parseCreatureKind = (row: CreatureKindRow): Creature => ({
+const parseCreatureKind = (row: CreatureKindRow): CreatureKind => ({
   ...row,
   attributes: JSON.parse(row.attributes),
   equipment: JSON.parse(row.equipment),
@@ -33,16 +33,16 @@ const parseCreatureKind = (row: CreatureKindRow): Creature => ({
 /** Stored movement as speeds (an old plain number: feet per round). */
 const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
 
-export function listCreatureKinds(): Creature[] {
+export function listCreatureKinds(): CreatureKind[] {
   return db.prepare<[], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds ORDER BY name`).all().map(parseCreatureKind);
 }
 
-export function getCreatureKind(id: number): Creature | undefined {
+export function getCreatureKind(id: number): CreatureKind | undefined {
   const row = db.prepare<[number], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds WHERE id = ?`).get(id);
   return row && parseCreatureKind(row);
 }
 
-const toParams = (c: Omit<Creature, "id">) => ({
+const toParams = (c: Omit<CreatureKind, "id">) => ({
   ...c,
   attributes: JSON.stringify(c.attributes),
   equipment: JSON.stringify(c.equipment),
@@ -50,27 +50,27 @@ const toParams = (c: Omit<Creature, "id">) => ({
 });
 
 /** Inserts when id is null, otherwise updates. */
-export function saveCreatureKind(id: number | null, c: Omit<Creature, "id">): void {
+export function saveCreatureKind(id: number | null, c: Omit<CreatureKind, "id">): void {
   const params = toParams(c);
   if (id === null) {
     db.prepare<Omit<CreatureKindRow, "id">>(
       `INSERT INTO creature_kinds (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
-       VALUES (@name, @description, @image, @token_overhead, @token_side, @height, @type, @attributes, @equipment, @health, @movement)`
+       VALUES (@name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement)`
     ).run(params);
   } else {
     db.prepare<CreatureKindRow>(
-      `UPDATE creature_kinds SET name = @name, description = @description, image = @image, token_overhead = @token_overhead,
-         token_side = @token_side, height = @height, type = @type,
+      `UPDATE creature_kinds SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,
+         token_side = @tokenSide, height = @height, type = @type,
          attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
     ).run({ ...params, id });
   }
 }
 
 /** A single-instance creature, copied from a creature template. */
-export type Character = Creature & { started_from: number | null; started_from_name: string | null };
+export type Character = CreatureKind & { started_from: number | null; started_from_name: string | null };
 
 const CHARACTER_SELECT = `SELECT c.id, c.started_from, k.name AS started_from_name, c.name, c.description, c.image,
-  c.token_overhead, c.token_side, c.height, c.type,
+  c.token_overhead AS tokenOverhead, c.token_side AS tokenSide, c.height, c.type,
   c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creature_kinds k ON k.id = c.started_from`;
 
 type CharacterRow = CreatureKindRow & { started_from: number | null; started_from_name: string | null };
@@ -85,19 +85,19 @@ export function getCharacter(id: number): Character | undefined {
 }
 
 /** Inserts (based on creatureId) when id is null, otherwise updates. Returns the id. */
-export function saveCharacter(id: number | null, startedFrom: number | null, c: Omit<Creature, "id">): number {
+export function saveCharacter(id: number | null, startedFrom: number | null, c: Omit<CreatureKind, "id">): number {
   const params = toParams(c);
   if (id === null) {
     return Number(
       db.prepare<Omit<CreatureKindRow, "id"> & { started_from: number | null }>(
         `INSERT INTO characters (started_from, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
-         VALUES (@started_from, @name, @description, @image, @token_overhead, @token_side, @height, @type, @attributes, @equipment, @health, @movement)`
+         VALUES (@started_from, @name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement)`
       ).run({ ...params, started_from: startedFrom }).lastInsertRowid
     );
   } else {
     db.prepare<CreatureKindRow>(
-      `UPDATE characters SET name = @name, description = @description, image = @image, token_overhead = @token_overhead,
-         token_side = @token_side, height = @height, type = @type,
+      `UPDATE characters SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,
+         token_side = @tokenSide, height = @height, type = @type,
          attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
     ).run({ ...params, id });
     return id;

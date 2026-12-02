@@ -1,4 +1,4 @@
-import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, listActions, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, listActions, takeCarried, takeFromStack, saveCharacter, type CreatureKind, type Equipment } from "@/lib/db/catalog";
 import { getItem, listItems } from "@/lib/db/items";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
 import { listEffectInstances } from "@/lib/db/effects";
@@ -19,7 +19,7 @@ import { gearOf, lookOf } from "@/lib/actionCard";
 import { fighterOf as fighterWith, type Fighter } from "@/lib/fighter";
 export type { AttackRoll, Fighter } from "@/lib/fighter";
 /** A fighter whose gear is read from the catalog. */
-const fighterOf = (who: Pick<Creature, "attributes" | "equipment">, hp: number, statuses: Status[] = []) => fighterWith(who, hp, statuses, getItem);
+const fighterOf = (who: Pick<CreatureKind, "attributes" | "equipment">, hp: number, statuses: Status[] = []) => fighterWith(who, hp, statuses, getItem);
 export { lookOf };
 
 /** Fighters for every token on a level; their hp is current plus temporary health (temporary goes first). */

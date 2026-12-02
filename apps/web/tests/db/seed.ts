@@ -14,7 +14,7 @@ export function item(o: Partial<Omit<Item, "id">> & { name: string }): number {
 }
 
 const body = (name: string, o: { attributes?: Partial<ReturnType<typeof defaultAttributes>>; equipment?: Record<string, number | null>; health?: string } = {}) => ({
-  name, description: "", image: null, token_overhead: null, token_side: null, height: 1.8, type: "humanoid" as const,
+  name, description: "", image: null, tokenOverhead: null, tokenSide: null, height: 1.8, type: "humanoid" as const,
   attributes: { ...defaultAttributes(10), ...o.attributes }, equipment: o.equipment ?? {}, health: o.health ?? "20",
   movement: Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, m === "walking" ? 9 : 0])) as never,
 });

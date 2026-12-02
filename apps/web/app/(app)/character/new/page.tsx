@@ -28,7 +28,7 @@ export default async function NewPlayerCharacter() {
       <p className="mb-4 max-w-2xl opacity-80">Before you join, create your character.</p>
       <CreatureForm
         items={equippableItems()}
-        initial={{ ...data, name: "", description: "", image: null, token_overhead: null, token_side: null }}
+        initial={{ ...data, name: "", description: "", image: null, tokenOverhead: null, tokenSide: null }}
         action={createPlayerCharacter}
         title="Your character"
         submitLabel="Create character"

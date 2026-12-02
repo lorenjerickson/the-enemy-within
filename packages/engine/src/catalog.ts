@@ -24,13 +24,13 @@ export interface Item {
   hands: 0 | 1 | 2; // held in one hand, both hands, or not held
 }
 
-export interface Creature {
+export interface CreatureKind {
   id: number;
   name: string;
   description: string;
   image: string | null; // portrait: an artistic rendering, not a token
-  token_overhead: string | null; // map token seen from above
-  token_side: string | null; // map token seen side-on (portrait maps)
+  tokenOverhead: string | null; // map token seen from above
+  tokenSide: string | null; // map token seen side-on (portrait maps)
   height: number; // metres; sizes side-on tokens
   type: CreatureType;
   attributes: Attributes;

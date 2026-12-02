@@ -4,7 +4,7 @@ import { assertSingle } from "@tew/services/scope";
 import { removeEffectDef } from "@/lib/db/effects";
 import { getEffectDef, listEffectDefs, saveEffectDef } from "@/lib/db/effectCatalog";
 import { db } from "@/lib/db/connection";
-import { addRankModifier, deleteProfession, listActions, removeAction, saveAction, type Action as ActionRow, type ActionOwner, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listNextRanks, listPreviousRanks, listProfessions, listRanks, moveRank, saveCreatureKind, saveProfession, saveRank, unlinkRanks, type Creature as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/db/catalog";
+import { addRankModifier, deleteProfession, listActions, removeAction, saveAction, type Action as ActionRow, type ActionOwner, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listNextRanks, listPreviousRanks, listProfessions, listRanks, moveRank, saveCreatureKind, saveProfession, saveRank, unlinkRanks, type CreatureKind as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/db/catalog";
 import { getItem, listItems, saveItem } from "@/lib/db/items";
 
 /** The catalogue in SQLite: today's one world (any other is refused until Phase 5). */
@@ -26,12 +26,12 @@ export const sqliteItems: ItemRepository = {
 
 /** Creature kinds: the `creature_kinds` table. */
 const toKind = (r: KindRow): CreatureKind => ({
-  id: r.id as CreatureKindId, name: r.name, description: r.description, image: r.image, tokenOverhead: r.token_overhead,
-  tokenSide: r.token_side, height: r.height, type: r.type, attributes: r.attributes, equipment: r.equipment as Equipment,
+  id: r.id as CreatureKindId, name: r.name, description: r.description, image: r.image, tokenOverhead: r.tokenOverhead,
+  tokenSide: r.tokenSide, height: r.height, type: r.type, attributes: r.attributes, equipment: r.equipment as Equipment,
   health: r.health, movement: r.movement,
 });
 const kindRow = (k: CreatureKindFields): Omit<KindRow, "id"> => ({
-  name: k.name, description: k.description, image: k.image, token_overhead: k.tokenOverhead, token_side: k.tokenSide, height: k.height,
+  name: k.name, description: k.description, image: k.image, tokenOverhead: k.tokenOverhead, tokenSide: k.tokenSide, height: k.height,
   type: k.type, attributes: k.attributes as KindRow["attributes"], equipment: k.equipment, health: k.health, movement: k.movement as KindRow["movement"],
 });
 const lastId = () => Number(db.prepare<[], { id: number }>("SELECT last_insert_rowid() AS id").get()!.id);
