@@ -134,7 +134,7 @@ export const EFFECT_SENTENCE: Slot[] = [{
     { value: "autofail", text: "You automatically fail", next: [attrs("fail_attr"), word("saving throws")] },
     { value: "your", text: "Your", next: [YOUR_STAT] },
     { value: "nocrit", text: "Critical hits against you are normal hits" },
-    { value: "aura", text: "Within", next: [num("radius", "feet", 5, 300), word("feet of you"), { kind: "choice", id: "who", label: "who", options: [{ value: "enemy", text: "enemies" }, { value: "friendly", text: "allies" }, { value: "", text: "creatures" }] }, { kind: "optional", id: "self", lead: "and", slots: [word("you")] }, word("gain the"), ...anEffect, { kind: "optional", id: "shown", lead: "shown as", slots: [{ kind: "choice", id: "look", label: "look", options: VFX_KINDS.map((k) => ({ value: k, text: EFFECT_LABELS[k].toLowerCase() })) }] }] },
+    { value: "aura", text: "Within", next: [num("radius", "feet", 5, 300), word("feet of you"), { kind: "choice", id: "who", label: "who", options: [{ value: "enemy", text: "enemies" }, { value: "friendly", text: "allies" }, { value: "", text: "creatures" }] }, { kind: "optional", id: "self", lead: "and", slots: [word("you")] }, word("gain the"), ...anEffect, { kind: "optional", id: "runs", lead: "which lasts its own duration", slots: [word("after they leave")] }, { kind: "optional", id: "shown", lead: "shown as", slots: [{ kind: "choice", id: "look", label: "look", options: VFX_KINDS.map((k) => ({ value: k, text: EFFECT_LABELS[k].toLowerCase() })) }] }] },
     // Rolls
     { value: "roll", text: "When you make", next: [{ kind: "choice", id: "roll", label: "which roll", options: ROLLS }, ON_ROLL] },
     { value: "attacked", text: "When a creature makes an attack roll against you", next: [word("it rolls twice and uses the"), keep, word("result")] },
@@ -213,7 +213,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
     case "nocrit":
       return one({ kind: "nocrit" });
     case "aura":
-      return one({ kind: "aura", effect: named, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, whenEnds: "ends" /* as they leave: the sentence says nothing yet (E6-6) */, ...(f.look ? { look: f.look as VfxKind } : {}) });
+      return one({ kind: "aura", effect: named, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, whenEnds: f.runs !== undefined ? "runs" : "ends" /* ", which lasts its own duration after they leave" (E6-6); unsaid: it ends as they leave */, ...(f.look ? { look: f.look as VfxKind } : {}) });
     case "your": {
       if (f.stat === "crit") return one({ kind: "crit", range: Number(f.range) });
       if (f.stat === "speed") return one({ kind: "speed", factor: Number(String(f.how).slice(1)) });
@@ -288,11 +288,12 @@ export function render(f: Filled, root: Slot[] = EFFECT_SENTENCE): string {
   const out: string[] = [];
   const walk = (slots: Slot[]) => {
     for (const slot of slots) {
-      if (slot.kind === "word") { if (slot.text.startsWith("it rolls twice")) out[out.length - 1] += ","; out.push(slot.text); }
+      if (slot.kind === "word") { if (slot.text.startsWith("it rolls twice")) out[out.length - 1] += ","; out.push(slot.text + (slot.text === "feet of you" ? "," : "")); } // "Within 10 feet of you, enemies…" (E6-6)
       else if (slot.kind === "optional") {
         if (f[slot.id] === undefined) continue;
         const paren = slot.id === "save" || slot.id === "limit" || slot.id === "reaction";
         const at = out.length;
+        if (slot.id === "runs" && out.length) out[out.length - 1] += ","; // "…the Sickened effect, which lasts its own duration after they leave"
         out.push(slot.lead);
         walk(slot.slots);
         if (paren) { out[at] = `(${out[at]}`; out[out.length - 1] += ")"; }
@@ -416,7 +417,7 @@ function sentenceOf(m: Modifier, effectName: (id: number) => string): Filled[] {
     case "sense":
       return [m.sense === "blind" ? { when: "you", cant: "see", feet: m.range ?? 5 } : m.sense === "invisible" ? { when: "are", are: "invisible" } : m.sense === "seeinvisible" ? { when: "can" } : { when: "your", stat: "darkvision", how: "min", to: m.range ?? 60 }];
     case "aura":
-      return [{ when: "aura", radius: m.radius, who: m.who, ...(m.self ? { self: 1 } : {}), effect: m.given?.name ?? effectName(m.effect), ...(m.look ? { look: m.look } : {}) }];
+      return [{ when: "aura", radius: m.radius, who: m.who, ...(m.self ? { self: 1 } : {}), effect: m.given?.name ?? effectName(m.effect), ...(m.whenEnds === "runs" ? { runs: 1 } : {}), ...(m.look ? { look: m.look } : {}) }];
   }
 }
 

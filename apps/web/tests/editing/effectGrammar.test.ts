@@ -65,6 +65,7 @@ const SAMPLES: Modifier[] = [
   { kind: "strain", attribute: "sanity", points: 2 },
   { kind: "strain", attribute: "sanity", points: -1 },
   { kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, whenEnds: "ends" },
+  { kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, whenEnds: "runs" },
   trig({ on: "hit", reach: "melee", damage: "1d6", damageType: "fire" }),
   trig({ on: "hitting", effect: 5, effectOn: "other" }),
   trig({ on: "start", damage: "1d4", damageType: "fire" }),
@@ -227,4 +228,9 @@ test("rules name other effects: 'it gains the Burning effect'", () => {
 test("a speed change reads with its units", () => {
   assert.equal(effectText({ modifiers: [{ kind: "boost", target: "movement:running", value: "+2", unit: "ft/s" }] }), "Your running speed increases by 2 ft per second.");
   assert.equal(effectText({ modifiers: [{ kind: "boost", target: "movement:walking", value: "+10" }] }), "Your walking speed increases by 10 ft per round.");
+});
+
+test("an aura whose effect lasts its own duration after they leave says so (E6-6)", () => {
+  const [text] = effectSentences([{ kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, whenEnds: "runs" }], (id) => (id === 7 ? "Sickened" : "?"));
+  assert.equal(text, "Within 10 feet of you, enemies gain the Sickened effect, which lasts its own duration after they leave.");
 });

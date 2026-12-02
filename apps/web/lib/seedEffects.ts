@@ -7,7 +7,7 @@ import { LIFECYCLE_SENTENCE, MADE_EFFECT, compile, compileLifecycle, readRule, t
  */
 export const SEEDED_EFFECTS: { name: string; description: string; rules: string[]; lasts: string[] }[] = [
   { name: "Festering", description: "Phossy Jaw's bite.", rules: ["At the end of each round, you take 1d4 necrotic damage (DC 12 Fortitude save for none)", "Your Charisma decreases by 2"], lasts: ["It lasts 3 rounds"] },
-  { name: "Miasmic", description: "Phossy Jaw's glowing vapour.", rules: ["Within 10 feet of you enemies gain the Sickly effect"], lasts: ["It is permanent"] },
+  { name: "Miasmic", description: "Phossy Jaw's glowing vapour.", rules: ["Within 10 feet of you, enemies gain the Sickly effect"], lasts: ["It is permanent"] },
   { name: "Electrified", description: "The Galvanic Lurker's charge.", rules: ["You are immune to lightning damage", "When a creature hits you with a melee attack, it takes 1d6 lightning damage (DC 12 Agility save for half)"], lasts: ["It is permanent"] },
   { name: "Jolted", description: "A Lurker's touch, live wires.", rules: ["When this is applied, you take 1d6 lightning damage", "You can't take reactions", "You are vulnerable to lightning damage"], lasts: ["It lasts 1 rounds"] },
   { name: "Stiffened", description: "Sovereign's Parasite: flesh turning to statue.", rules: ["You are resistant to slashing damage", "You are resistant to piercing damage", "You are vulnerable to bludgeoning damage", "Your Agility decreases by 2", "When this is applied, strain your Sanity by 1"], lasts: ["It lasts 3 rounds", "You can end it with a DC 12 Fortitude save at the end of each round", "If it's applied again, another copy runs alongside"] },
