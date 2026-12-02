@@ -2,6 +2,7 @@
  * Areas of effect: one shape decides both what's drawn and who's caught. Geometry is in grid units (1 = 5 ft) on grid
  * and gridless maps alike; points are positions on the map (a token's centre is col + 0.5, row + 0.5).
  */
+import type { WhenEnds } from "@tew/domain";
 import type { Attribute } from "./attributes.ts";
 import type { VfxKind } from "./looks.ts";
 import type { Effect } from "./effects.ts";
@@ -39,6 +40,7 @@ export const areaFires = (s: string | null | undefined): AreaFires[] => {
 
 /** An area left on the map for a while (a fire wall): whoever is in it at the end of each round rolls the save. */
 export interface LastingArea {
+  effectsWhenEnds?: WhenEnds; // what its effects do once someone leaves it (E6-4): end at once, or run their own duration. Optional only until E6-4d-2 (seam)
   id: number;
   name: string;
   look: VfxKind;

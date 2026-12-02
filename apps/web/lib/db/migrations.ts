@@ -242,6 +242,14 @@ export function runMigrations(): void {
           if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
         }
   });
+  // A hazard's (and every lasting area's) effects say what they do once someone leaves it (E6-4): "ends" written onto
+  // every stored one (today's behaviour).
+  once("hazards say when their effects end (E6-4d)", () => {
+    for (const r of db.prepare<[], { id: number; spec: string }>("SELECT id, spec FROM hazards").all()) {
+      const spec = JSON.parse(r.spec) as Record<string, unknown>;
+      if (spec.effectsWhenEnds === undefined) db.prepare("UPDATE hazards SET spec = ? WHERE id = ?").run(JSON.stringify({ ...spec, effectsWhenEnds: "ends" }), r.id);
+    }
+  });
 
 
 
