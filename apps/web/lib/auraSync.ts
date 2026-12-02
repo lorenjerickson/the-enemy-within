@@ -9,7 +9,7 @@ import { fightersOn } from "@/lib/combat";
 import { auraEffectInstance, aurasOf, auraWants, syncAuras } from "@/lib/auras";
 import { NO_SAVE_DC, UNTIL_REMOVED, type LastingArea } from "@/lib/aoe";
 import { FEET_PER_SQUARE } from "@/lib/movement";
-import { afterLeaving, describeEffect, lingers } from "@tew/engine/effects";
+import { afterLeaving, describeEffect, lingers, roundsLeftText } from "@tew/engine/effects";
 import { isGridlessLevel, listStructures } from "@/lib/db/maps";
 import { blockingSegments } from "@/lib/visibility";
 import { currentScope, services } from "@/lib/services";
@@ -49,7 +49,7 @@ export function syncAurasOn(levelId: number): string[] {
     (target, a) => {
       const kept = afterLeaving(a); // its grant says "runs" (E6-5): it stays, counting down its own duration (nothing said yet: E6-6)
       effectsOn.set(target, (effectsOn.get(target) ?? []).flatMap((x) => (x !== a ? [x] : kept ? [kept] : [])));
-      if (!kept) log.push(`${name(target)} is out of ${name(a.aura ?? -1)}'s aura: no longer ${a.effect.name.toLowerCase()}.`);
+      log.push(`${name(target)} is out of ${name(a.aura ?? -1)}'s aura: ${kept ? `still ${a.effect.name.toLowerCase()} (${roundsLeftText(kept)})` : `no longer ${a.effect.name.toLowerCase()}`}.`);
       changed = true;
     });
   if (changed) saveEffectInstances(levelId, effectsOn);

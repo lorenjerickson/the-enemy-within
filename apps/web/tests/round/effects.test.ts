@@ -199,6 +199,7 @@ test("leaving an aura whose rule says 'runs': its effect stays, counting down it
     { 1: fighter({ side: "hostile" }, { auras: [{ kind: "aura", effect: 72, radius: 10, who: "enemy", self: false, whenEnds, given: stench }] }), 2: fighter({ side: "party" }) },
   );
   assert.deepEqual(run("runs").effectInstances.get(2)?.map((a) => [a.effect.name, a.aura, a.roundsLeft]), [["Sickened", undefined, 2]], "kept, a round off at the round's end");
+  assert.ok(run("runs").log.some((l) => /T2 is out of T1's aura: still sickened \(3 rounds\)\./.test(l)), "said in the round log (E6-6)");
   assert.deepEqual(run("ends").effectInstances.get(2)?.map((a) => a.effect.name) ?? [], []);
 });
 

@@ -255,6 +255,9 @@ export const afterLeaving = (a: EffectInstance): EffectInstance | null => {
   return { effect: a.effect, roundsLeft: landingRounds(a.effect), by: a.by };
 };
 
+/** What's left of an effect on someone, in words: "3 rounds", "1 round", "permanent". */
+export const roundsLeftText = (a: EffectInstance): string => (a.roundsLeft === null ? "permanent" : `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`);
+
 /** Lasts while they're within something (an aura, an area), not for rounds: no ticking down, no saves to end it. */
 export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != null;
 

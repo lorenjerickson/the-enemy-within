@@ -81,8 +81,9 @@ export function areasOnStep(levelId: number, tokenId: number, from: Point, to: P
     if (stepsInto(l, from, to, walls)) {
       if (fires.some((f) => f !== "leave")) told.push(catchInArea(levelId, l, tokenId));
     } else if (caughtBy(l.area, centre(from), walls) && !caughtBy(l.area, centre(to), walls)) {
-      const off = leaveAreaEffectInstances(levelId, tokenId, l.id);
+      const { off, kept } = leaveAreaEffectInstances(levelId, tokenId, l.id);
       if (off.length) told.push(`Out of ${l.name}, you're no longer ${off.map((n) => n.toLowerCase()).join(" or ")}.`);
+      if (kept.length) told.push(`Out of ${l.name}, you're still ${kept.map((k) => `${k.name.toLowerCase()} (${k.left})`).join(" and ")}.`); // its grant says "runs" (E6-6)
       if (fires.includes("leave")) told.push(catchInArea(levelId, l, tokenId, true));
     }
   }

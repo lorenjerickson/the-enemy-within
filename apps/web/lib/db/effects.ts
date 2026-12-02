@@ -1,5 +1,5 @@
 import { db } from "@/lib/db/connection";
-import { afterLeaving, landingRounds, reapplied, type WhenEnds } from "@tew/engine/effects";
+import { afterLeaving, landingRounds, reapplied, roundsLeftText, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
 import type { Attribute } from "@/lib/attributes";
@@ -118,15 +118,18 @@ export function saveEffectInstances(levelId: number, all: Map<number, EffectInst
 
 /**
  * Takes off what an area put on a token while it was in it (it has left), but for those its grant says "run" (E6-5):
- * they stay, counting down their own duration. Returns the names taken off.
+ * they stay, counting down their own duration. Returns the names taken off, and those kept with what's left of them.
  */
-export function leaveAreaEffectInstances(levelId: number, tokenId: number, area: number): string[] {
+export function leaveAreaEffectInstances(levelId: number, tokenId: number, area: number): { off: string[]; kept: { name: string; left: string }[] } {
   const all = listEffectInstances(levelId), list = all.get(tokenId) ?? [];
   const within = list.filter((a) => a.area === area);
-  if (!within.length) return [];
+  if (!within.length) return { off: [], kept: [] };
   all.set(tokenId, list.flatMap((a) => { if (a.area !== area) return [a]; const kept = afterLeaving(a); return kept ? [kept] : []; }));
   saveEffectInstances(levelId, all);
-  return within.filter((a) => !afterLeaving(a)).map((a) => a.effect.name);
+  return {
+    off: within.filter((a) => !afterLeaving(a)).map((a) => a.effect.name),
+    kept: within.flatMap((a) => { const k = afterLeaving(a); return k ? [{ name: a.effect.name, left: roundsLeftText(k) }] : []; }),
+  };
 }
 
 /** Puts an effect on a token (again: by its re-application rule); returns whether anything changed. */

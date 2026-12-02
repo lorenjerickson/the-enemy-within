@@ -5,7 +5,7 @@ import { rollDice, usingDice } from "./dice.ts";
 import { critImmune, describeStatus, type Status } from "./status.ts";
 /** "critical " (or a critical against someone immune to them: a normal hit), for the log. */
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
-import { afterLeaving, blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin, type WhenEnds } from "./effects.ts";
+import { afterLeaving, roundsLeftText, blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin, type WhenEnds } from "./effects.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
 import { afterResist, combineResist, describeEffect, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
@@ -339,6 +339,8 @@ export function resolveMovement(
     const kept = afterLeaving(a);
     if (!kept) return release(id, a, "left", sec);
     effectsOn.set(id, (effectsOn.get(id) ?? []).map((x) => (x === a ? kept : x)));
+    const from = a.area != null ? lasting.find((l) => l.id === a.area)?.name ?? "the area" : `${nameOf(a.aura ?? -1)}'s aura`;
+    log.push(`${sec} s: ${nameOf(id)} is out of ${from}: still ${a.effect.name.toLowerCase()} (${roundsLeftText(kept)}).`);
   };
   const release = (id: number, a: EffectInstance, why: "save" | "damage" | "attack" | "concentration" | "left" | "trigger", sec: number) => {
     const c = a.effect, f = fighters.get(id);
