@@ -8,7 +8,7 @@ import { playImprovisation, startImprovisation } from "./improvising";
 import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { setGmViewLevel, getGmLevelId } from "@/lib/db/maps";
-import { getCharacter, getCreatureKind } from "@/lib/db/catalog";
+import { getCharacter } from "@/lib/db/catalog";
 import { getCharacterPlayer, listTokens, tokenLabels, clearStandingOrdersOn, listHidden } from "@/lib/db/tokens";
 import { requestRoll, openInitiativeRequest, settleInitiative, saveRollResult, closeRollRequest } from "@/lib/db/rolls";
 import { saveEncounter, setEncounterWaiting, getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
@@ -36,6 +36,7 @@ import { addPlanStep, setReady, tokenPlanner, removePlanStep, type StepRequest }
 import { retune } from "@/lib/effectCopy";
 import { currentScope, services } from "@/lib/services";
 import type { EffectId } from "@tew/domain";
+import type { CreatureKindId } from "@tew/domain";
 
 /**
  * Starts an encounter on the party's map: every player character there is asked to roll initiative, and the GM's
@@ -56,7 +57,7 @@ async function rollInitiativeNow() {
       requestRoll(player, t.character_id, initiativeRoll(getCharacter(t.character_id)!.attributes), { kind: "initiative", levelId, tokenId: t.id });
       waiting.push(t.id);
     } else {
-      const who = t.character_id ? getCharacter(t.character_id) : t.creature_kind_id ? getCreatureKind(t.creature_kind_id) : undefined;
+      const who = t.character_id ? getCharacter(t.character_id) : t.creature_kind_id ? services.creatureKinds.creatureKind(currentScope(), t.creature_kind_id as CreatureKindId) : undefined;
       if (who) order.push({ token_id: t.id, initiative: rollSpec(initiativeRoll(who.attributes)).total });
     }
   }

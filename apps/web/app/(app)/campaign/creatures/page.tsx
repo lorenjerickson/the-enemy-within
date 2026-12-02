@@ -2,12 +2,12 @@ import Link from "next/link";
 import FilterableList from "@/app/(app)/FilterableList";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { listCreatureKinds } from "@/lib/db/catalog";
+import { currentScope, services } from "@/lib/services";
 
 export default async function Creatures() {
   await connection();
   await requireGm();
-  const creatures = listCreatureKinds();
+  const creatures = services.creatureKinds.creatureKinds(currentScope());
 
   return (
     <section className="space-y-4 max-w-2xl">

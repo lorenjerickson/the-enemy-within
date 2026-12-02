@@ -1,22 +1,22 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getCreatureKind, listCreatureKinds } from "@/lib/db/catalog";
 import CreatureForm from "../../creatures/new/CreatureForm";
 import { submitCharacter } from "../actions";
 import { equippableItems, professionOptions } from "../formOptions";
 import RankInput from "../RankInput";
 import InPartyInput from "../InPartyInput";
-import { services } from "@/lib/services";
+import { currentScope, services } from "@/lib/services";
+import type { CreatureKindId } from "@tew/domain";
 
 /** Step 1: pick a creature template. Step 2 (?template=id): the creature form, preloaded from it. */
 export default async function NewCharacter({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
   await connection();
   await requireGm();
-  const template = getCreatureKind(Number((await searchParams).template));
+  const template = services.creatureKinds.creatureKind(currentScope(), Number((await searchParams).template) as CreatureKindId);
 
   if (!template) {
-    const creatures = listCreatureKinds();
+    const creatures = services.creatureKinds.creatureKinds(currentScope());
     return (
       <section className="space-y-4 max-w-2xl">
         <h2 className="text-xl font-semibold">New character: choose a creature template</h2>
