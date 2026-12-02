@@ -62,7 +62,7 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 
 - Netlify was ruled out: serverless functions keep no files, so SQLite and uploaded media wouldn't persist, and Netlify doesn't run Docker containers.
 - Deployed as a Docker image (Next.js `output: "standalone"`) on Fly.io: one always-on machine, volume `tew_data` at `/data` (`DATA_DIR`). `.github/workflows/deploy.yml` type-checks, runs the tests, builds, then `flyctl deploy --remote-only` on push to main (secret `FLY_API_TOKEN`). Setup: `docs/deploying.md`.
-- Moving data: Campaign › Overview › Export (.zip: `campaign.json` with every table except session data, plus `images/`) and Import (replaces the server's campaign and accounts, logs everyone out). `lib/campaignArchive.ts`.
+- Moving data: Campaign › Overview › Export (.zip: `campaign.json` with every table except session data, plus `images/`) and Import (replaces the server's campaign and accounts, logs everyone out). `lib/campaignArchive.ts`. An archive in an older format is refused before anything changes, media included (format 2 since E6, 2026-12-02; Loren: no migration of older archives).
 
 ## Sessions and absent players (decided 2026-11-07)
 

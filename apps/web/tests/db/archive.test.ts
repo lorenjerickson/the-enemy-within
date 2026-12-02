@@ -63,3 +63,11 @@ test("an older export's lasting_areas come back as hazards (the table was rename
   await importCampaignFile(zipAt("old.zip", zipSync(files)));
   assert.equal(db.prepare<[], { name: string }>("SELECT name FROM hazards WHERE id = 41").get()?.name, "Old smoke");
 });
+
+test("an archive from before E6 (format 1) is refused with a clear message, and nothing changes: no tables, no media", async () => {
+  const before = listItems().length;
+  const zip = zipAt("old.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/1", exported: "2026-11-30", tables: { items: [] } })), "images/old-only.png": strToU8("x") }));
+  await assert.rejects(importCampaignFile(zip), /made before effects' durations changed.*nothing was changed/);
+  assert.equal(listItems().length, before, "tables untouched");
+  assert.ok(!fs.existsSync(path.join(IMAGE_DIR, "old-only.png")), "no media written");
+});

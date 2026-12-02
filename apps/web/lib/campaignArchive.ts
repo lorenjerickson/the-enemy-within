@@ -12,7 +12,8 @@ import { IMAGE_DIR } from "@/lib/images";
 import "@/lib/scriptLibrary"; // its table, so it goes into (and comes out of) the archive
 import { effectCopies, trapsToHazards } from "@/lib/db/migrations";
 
-export const ARCHIVE_FORMAT = "the-enemy-within/campaign/1";
+/** The archive format: 2 since effects say exactly how long they last and what their grants do (E6, 2026-12-02). */
+export const ARCHIVE_FORMAT = "the-enemy-within/campaign/2";
 
 /** Tables left out: what happens at the table (and logins), not the campaign. */
 const SESSION_TABLES = new Set([
@@ -50,15 +51,30 @@ export function exportCampaign(): Uint8Array {
  * defaults), and everyone is logged out (the user accounts were replaced too). Returns what was imported.
  */
 export async function importCampaignFile(zipPath: string): Promise<{ tables: number; rows: number; files: number }> {
-  fs.mkdirSync(IMAGE_DIR, { recursive: true });
-  const jsonParts: Uint8Array[] = [];
+  // First campaign.json alone: an archive this server can't take is refused before anything changes (media included).
+  const json = JSON.parse(Buffer.concat((await readZip(zipPath, false)).json).toString("utf8")) as CampaignJson;
+  if (json.format !== ARCHIVE_FORMAT) throw new Error(json.format === "the-enemy-within/campaign/1"
+    ? "This export was made before effects' durations changed (December 2026) and can't be imported: nothing was changed. Export the campaign again from a server running the current version."
+    : `Unknown export format "${json.format}": nothing was changed.`);
+  const { files } = await readZip(zipPath, true);
+  const counts = replaceTables(json);
+  settleEffects(); // the built-in and seeded effects
+  trapsToHazards(); // and its traps dormant hazards
+  effectCopies(); // and its uses of effects copies of them
+  return { ...counts, files };
+}
+
+/** A .zip read a piece at a time: campaign.json's bytes, and (with `images`) its media written to IMAGE_DIR. */
+async function readZip(zipPath: string, images: boolean): Promise<{ json: Uint8Array[]; files: number }> {
+  if (images) fs.mkdirSync(IMAGE_DIR, { recursive: true });
+  const json: Uint8Array[] = [];
   let files = 0;
   let failed: Error | null = null;
   const unzip = new Unzip((entry) => {
     const name = entry.name;
     if (name === "campaign.json") {
-      entry.ondata = (err, data) => (err ? (failed = err) : jsonParts.push(data));
-    } else if (name.startsWith("images/") && !name.endsWith("/")) {
+      entry.ondata = (err, data) => (err ? (failed = err) : json.push(data));
+    } else if (images && name.startsWith("images/") && !name.endsWith("/")) {
       const fd = fs.openSync(path.join(IMAGE_DIR, path.basename(name)), "w");
       entry.ondata = (err, data, final) => {
         if (err) failed = err;
@@ -75,13 +91,8 @@ export async function importCampaignFile(zipPath: string): Promise<{ tables: num
   for await (const chunk of fs.createReadStream(zipPath, { highWaterMark: 1 << 20 })) unzip.push(chunk as Uint8Array);
   unzip.push(new Uint8Array(0), true);
   if (failed) throw failed;
-  if (!jsonParts.length) throw new Error("Not a campaign export: campaign.json is missing");
-  const json = JSON.parse(Buffer.concat(jsonParts).toString("utf8")) as CampaignJson;
-  const counts = replaceTables(json);
-  settleEffects(); // the built-in and seeded effects
-  trapsToHazards(); // and its traps dormant hazards
-  effectCopies(); // and its uses of effects copies of them
-  return { ...counts, files };
+  if (!json.length) throw new Error("Not a campaign export: campaign.json is missing");
+  return { json, files };
 }
 
 /** Empties every campaign table and refills it from an export (and logs everyone out). */
