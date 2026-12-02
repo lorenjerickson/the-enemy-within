@@ -45,3 +45,22 @@ test("a creature token's refit or used-up item goes through saveRefit: its 'runs
   saveRefit(tok, { "main hand": null });
   assert.deepEqual(listEffectInstances(lv).get(tok)?.map((a) => [a.effect.name, a.roundsLeft]), [["Afterglow", 2]]);
 });
+
+test("switching a hazard off or removing it ends its effects on whoever is inside as if they'd left: 'runs' ones stay (E6-5)", async () => {
+  const { level } = await import("./seed");
+  const { addCreatureToken } = await import("@/lib/db/tokens");
+  const { addEffectInstance, listEffectInstances } = await import("@/lib/db/effects");
+  const { addLastingArea, removeLastingArea, setLastingAreaOff } = await import("@/lib/db/areas");
+  const { areaFromDrawn, UNTIL_REMOVED } = await import("@/lib/aoe");
+  const { getEffectDef } = await import("@/lib/db/effectCatalog");
+  const choke = saveEffectDef(null, { name: "Choking", description: "", modifiers: [{ kind: "boost", target: "defense", value: "-1" }], duration: { n: 3, unit: "rounds" } });
+  const lv = level("Hazard off"), tok = addCreatureToken(lv, creature("Breather"), 0, 0);
+  const fog = (whenEnds: "ends" | "runs") => addLastingArea(lv, { effectsWhenEnds: whenEnds, name: "Fog", look: "fog", area: areaFromDrawn({ shape: "rect", x: 0, y: 0, w: 2, h: 2 }), damage: null, dc: 99, save: "agility", half: false, ends: UNTIL_REMOVED, fires: ["inside"] });
+  const ends = fog("ends"), runs = fog("runs");
+  addEffectInstance(lv, tok, getEffectDef(choke)!, null, { area: ends, whenEnds: "ends" });
+  setLastingAreaOff(ends, true);
+  assert.deepEqual(listEffectInstances(lv).get(tok) ?? [], [], "switched off: it ends");
+  addEffectInstance(lv, tok, getEffectDef(choke)!, null, { area: runs, whenEnds: "runs" });
+  removeLastingArea(runs);
+  assert.deepEqual(listEffectInstances(lv).get(tok)?.map((a) => [a.effect.name, a.area, a.roundsLeft]), [["Choking", undefined, 3]], "removed: it runs its own duration");
+});

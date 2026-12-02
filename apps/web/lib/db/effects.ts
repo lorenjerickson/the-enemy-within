@@ -162,6 +162,23 @@ export function levelsWithEffectInstances(): number[] {
   return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM effect_instances").all().map((r) => r.level_id);
 }
 
+/**
+ * A hazard stops (switched off, removed, run out): its effects on whoever was inside end as if they had left it (E6-5:
+ * those its grant says "run" stay, counting down their own duration).
+ */
+export function endAreaEffects(area: number): void {
+  for (const levelId of levelsWithEffectInstances()) {
+    const all = listEffectInstances(levelId);
+    let changed = false;
+    for (const [tokenId, list] of all) {
+      if (!list.some((a) => a.area === area)) continue;
+      changed = true;
+      all.set(tokenId, list.flatMap((a) => { if (a.area !== area) return [a]; const kept = afterLeaving(a); return kept ? [kept] : []; }));
+    }
+    if (changed) saveEffectInstances(levelId, all);
+  }
+}
+
 /** A character's rank modifiers to one target, e.g. "skill:sleight of hand", each with the rank that gives it. */
 export function characterModifiers(characterId: number, target: string): { rank: string; value: string }[] {
   const q = db.prepare<[number, string], { rank: string; value: string }>(

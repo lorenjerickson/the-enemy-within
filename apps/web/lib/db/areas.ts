@@ -1,6 +1,7 @@
 import { fireHazards, fireReaches, ignite, inArea, inFogOf, waterReaches, type Retrait } from "@/lib/aoe";
 import type { LastingArea } from "@/lib/aoe";
 import { db } from "@/lib/db/connection";
+import { endAreaEffects } from "@/lib/db/effects";
 import { getGameTime } from "@/lib/db/calendar";
 import type { Exposures, Exposure } from "@/lib/exposure";
 import { listVfx } from "@/lib/db/mapThings";
@@ -10,6 +11,7 @@ import { movementBlockers, type Segment } from "@/lib/visibility";
 
 export function addLastingArea(levelId: number, a: Omit<LastingArea, "id">): number {
   const { name, ends, ...spec } = a;
+  for (const { id } of db.prepare<[number], { id: number }>("SELECT id FROM hazards WHERE ends <= ?").all(getGameTime())) endAreaEffects(id); // run out: as if left
   db.prepare("DELETE FROM hazards WHERE ends <= ?").run(getGameTime());
   return Number(db.prepare("INSERT INTO hazards (level_id, name, ends, spec) VALUES (?, ?, ?, ?)").run(levelId, name, ends, JSON.stringify(spec)).lastInsertRowid);
 }
@@ -90,6 +92,7 @@ export function setLastingAreaOff(id: number, off: boolean): void {
   if (!a) return;
   const { id: _id, level_id: _l, ...rest } = a;
   updateLastingArea(id, { ...rest, off: off || undefined });
+  if (off) endAreaEffects(id); // switched off: its effects on whoever is inside end as if they'd left (E6-5)
 }
 
 /** A hidden lasting area is found (players see it from now on). */
@@ -126,5 +129,6 @@ export function listLastingAreas(levelId: number): LastingArea[] {
 }
 
 export function removeLastingArea(id: number): void {
+  endAreaEffects(id); // removed: its effects on whoever is inside end as if they'd left (E6-5)
   db.prepare("DELETE FROM hazards WHERE id = ?").run(id);
 }
