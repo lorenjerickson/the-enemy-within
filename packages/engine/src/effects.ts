@@ -191,9 +191,9 @@ export const describeDuration = (d: Duration): string =>
  * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): the saves
  * against it (saveAttr '' = none; applySave… as it lands), when the save is rolled, whether Shake off can roll it, what
  * ends it (damage, attacking, a trigger firing, concentration lost), and what happens when it's put on again. The save
- * to end it is always given; the rest have defaults (DEFAULT_LIFECYCLE).
+ * fields are all given (deferred 1): a new effect starts from DEFAULT_LIFECYCLE, written in full when it's made.
  */
-export type Lifecycle = Pick<DomainLifecycle, "saveAttr" | "saveDc"> & Partial<Omit<DomainLifecycle, "saveAttr" | "saveDc">>;
+export type Lifecycle = DomainLifecycle; // every field given: nothing is filled in when it's read (deferred 1)
 export const DEFAULT_LIFECYCLE: Required<Lifecycle> = {
   saveAttr: "", saveDc: 12, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false,
   endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0,

@@ -100,17 +100,17 @@ export type Duration = z.infer<typeof Duration>;
 export const Lifecycle = z.object({
   saveAttr: NoneOr(Attribute), // to end it; one success does
   saveDc: z.number(),
-  applySaveAttr: NoneOr(Attribute).default(""), // as it lands: success negates it or halves its rounds
-  applySaveDc: z.number().default(12),
-  applySaveOutcome: z.enum(["negates", "halves"]).default("negates"),
-  saveWhen: z.enum(["end", "start", "damaged"]).default("end"), // when the save to end it is rolled
-  saveAction: z.boolean().default(false), // they can also spend their action to roll it (Shake off)
-  endsOnDamage: z.boolean().default(false),
-  endsOnAttack: z.boolean().default(false),
-  endsOnTrigger: z.boolean().default(false), // ends once one of its triggers fires
-  concentration: z.boolean().default(false), // whoever put it on must keep concentrating
-  reapply: z.enum(["refresh", "stack", "ignore"]).default("refresh"), // put on again while it's on
-  stackLimit: z.number().default(0), // stacking: at most this many at once (0 = no limit)
+  applySaveAttr: NoneOr(Attribute), // as it lands: success negates it or halves its rounds
+  applySaveDc: z.number(),
+  applySaveOutcome: z.enum(["negates", "halves"]),
+  saveWhen: z.enum(["end", "start", "damaged"]), // when the save to end it is rolled
+  saveAction: z.boolean(), // they can also spend their action to roll it (Shake off)
+  endsOnDamage: z.boolean(),
+  endsOnAttack: z.boolean(),
+  endsOnTrigger: z.boolean(), // ends once one of its triggers fires
+  concentration: z.boolean(), // whoever put it on must keep concentrating
+  reapply: z.enum(["refresh", "stack", "ignore"]), // put on again while it's on
+  stackLimit: z.number(), // stacking: at most this many at once (0 = no limit)
 });
 export type Lifecycle = z.infer<typeof Lifecycle>;
 

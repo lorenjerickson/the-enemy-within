@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, afterLeaving, halved, lingers, reapplied, takeOffRounds,
+  DEFAULT_LIFECYCLE, afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, afterLeaving, halved, lingers, reapplied, takeOffRounds,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
 import { Duration } from "@tew/domain";
 
 export const anEffect = (id: number, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
-  id, name: `Cond ${id}`, description: "", ...forRounds(3), saveAttr: "", saveDc: 12,
+  id, name: `Cond ${id}`, description: "", ...DEFAULT_LIFECYCLE, ...forRounds(3),
   modifiers, ...extra,
 });
 
@@ -128,7 +128,7 @@ test("descriptions read like the handbook", () => {
   assert.equal(describeModifier({ kind: "speed", factor: 0.5 }), "half speed");
   assert.equal(describeModifier({ kind: "resist", damageType: "fire", level: "immune" }), "immune to fire");
   assert.equal(describeModifier({ kind: "resist", damageType: "cold", level: "resistant" }), "resistant to cold");
-  assert.equal(describeLifecycle({ duration: { n: 1, unit: "rounds" }, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
+  assert.equal(describeLifecycle({ ...DEFAULT_LIFECYCLE, duration: { n: 1, unit: "rounds" }, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
   const poisoned = anEffect(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { ...forRounds(6), saveAttr: "fortitude", saveDc: 12 });
   assert.equal(describeEffect(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
   assert.equal(describeEffect(anEffect(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
