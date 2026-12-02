@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { listActions } from "@/lib/db/catalog";
 import ActionsSection from "../../ActionsSection";
 import StandingEffects from "../../StandingEffects";
 import ItemForm from "../new/ItemForm";
@@ -17,7 +16,7 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
     <div className="space-y-8">
       <ItemForm initial={item} />
       <div className="max-w-2xl">
-        <ActionsSection owner={{ item_id: item.id }} actions={listActions({ item_id: item.id })} />
+        <ActionsSection by={{ kind: "item", id: item.id }} actions={services.actions.actions(currentScope(), { kind: "item", id: item.id })} />
       </div>
       <div className="max-w-2xl">
         <StandingEffects owner={{ item_id: item.id }} />

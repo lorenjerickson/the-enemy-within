@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { listActions } from "@/lib/db/catalog";
 import ActionsSection from "../../ActionsSection";
 import StandingEffects from "../../StandingEffects";
 import CreatureForm from "../new/CreatureForm";
@@ -20,7 +19,7 @@ export default async function EditCreature({ params }: { params: Promise<{ id: s
     <div className="space-y-8">
       <CreatureForm items={items} initial={creature} />
       <div className="max-w-2xl">
-        <ActionsSection owner={{ creature_kind_id: creature.id }} actions={listActions({ creature_kind_id: creature.id })} />
+        <ActionsSection by={{ kind: "creatureKind", id: creature.id }} actions={services.actions.actions(currentScope(), { kind: "creatureKind", id: creature.id })} />
       </div>
       <div className="max-w-2xl">
         <StandingEffects owner={{ creature_kind_id: creature.id }} />

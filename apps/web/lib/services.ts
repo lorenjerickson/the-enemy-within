@@ -1,3 +1,4 @@
+import { actionsService } from "@tew/services/actions";
 import { calendarService } from "@tew/services/calendar";
 import { creatureKindsService } from "@tew/services/creatureKinds";
 import { effectsService } from "@tew/services/effects";
@@ -8,7 +9,7 @@ import { storyService } from "@tew/services/story";
 import { usersService } from "@tew/services/users";
 import { SINGLE, type CampaignScope } from "@tew/services/scope";
 import { sqliteCalendar } from "@/lib/db/calendarRepository";
-import { sqliteCreatureKinds, sqliteEffects, sqliteItems } from "@/lib/db/catalogRepository";
+import { sqliteActions, sqliteCreatureKinds, sqliteEffects, sqliteItems } from "@/lib/db/catalogRepository";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
@@ -24,6 +25,7 @@ import type { CharacterId } from "@tew/domain";
 const calendar = calendarService(sqliteCalendar);
 
 export const services = {
+  actions: actionsService(sqliteActions),
   calendar,
   creatureKinds: creatureKindsService(sqliteCreatureKinds),
   effects: effectsService(sqliteEffects),

@@ -1,4 +1,4 @@
-import { type Action, type ActionOwner } from "@/lib/db/catalog";
+import type { Action, ActionGrantor } from "@tew/domain";
 import { describeEffect, withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 import { deleteAction, submitAction } from "./actions";
 import type { EffectOption } from "./EffectChips";
@@ -16,8 +16,8 @@ function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOptio
   }));
 }
 
-/** Lists, adds and edits the actions an owner (profession, item or creature) grants. */
-export default function ActionsSection({ owner, actions }: { owner: ActionOwner; actions: Action[] }) {
+/** Lists, adds and edits the actions a grantor (a rank, an item or a creature kind) grants. */
+export default function ActionsSection({ by, actions }: { by: ActionGrantor; actions: Action[] }) {
   const effects = services.effects.effects(currentScope());
   const toApply = new Map(effects.map((e) => [e.id as number, withLifecycleDefaults(e)]));
   return (
@@ -32,16 +32,16 @@ export default function ActionsSection({ owner, actions }: { owner: ActionOwner;
               <span className="text-sm opacity-70">{actionSentence(gearOf(a, (id) => toApply.get(id)))}</span>
               {a.description && <div className="text-sm opacity-60">{a.description}</div>}
             </summary>
-            <ActionInterview action={submitAction.bind(null, owner, a.id)} initial={a} catalogEffects={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, a.effects)} itemOwned={"item_id" in owner} catalog={effects} />
+            <ActionInterview action={submitAction.bind(null, by, a.id)} initial={a} catalogEffects={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, a.effects)} itemOwned={by.kind === "item"} catalog={effects} />
           </details>
-          <form action={deleteAction.bind(null, owner, a.id)}>
+          <form action={deleteAction.bind(null, by, a.id)}>
             <button className="btn btn-ghost btn-xs">Remove</button>
           </form>
         </div>
       ))}
       <details key={actions.length}>
         <summary className="btn btn-ghost btn-xs">+ Add action</summary>
-        <ActionInterview action={submitAction.bind(null, owner, null)} catalogEffects={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, [])} itemOwned={"item_id" in owner} catalog={effects} />
+        <ActionInterview action={submitAction.bind(null, by, null)} catalogEffects={effects.map(withLifecycleDefaults)} effectOptions={effectOptions(effects, [])} itemOwned={by.kind === "item"} catalog={effects} />
       </details>
     </div>
   );

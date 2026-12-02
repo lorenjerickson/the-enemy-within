@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { charactersAtRank, getRank, getProfession, laterRanks, listActions, listProfessions, listNextRanks, listPreviousRanks, listRankItems, listRankModifiers, listRanks, rankChain, type Profession } from "@/lib/db/catalog";
+import { charactersAtRank, getRank, getProfession, laterRanks, listProfessions, listNextRanks, listPreviousRanks, listRankItems, listRankModifiers, listRanks, rankChain, type Profession } from "@/lib/db/catalog";
 import { MODIFIER_PATTERN } from "@/lib/itemTypes";
 import { MODIFIER_TARGET_GROUPS, targetLabel } from "@/lib/modifiers";
 import { addAdvancement, addGrantedItem, addModifier, deleteModifier, moveRankTo, removeAdvancement, removeGrantedItem, removeRank } from "../../actions";
@@ -10,6 +10,7 @@ import RemoveButton from "../../RemoveButton";
 import ActionsSection from "../../../ActionsSection";
 import RankFields from "../../RankFields";
 import { currentScope, services } from "@/lib/services";
+import type { RankId } from "@tew/domain";
 
 function ProfessionLinks({ professions, onRemove }: { professions: Profession[]; onRemove?: (p: Profession) => (() => Promise<void>) | null }) {
   if (professions.length === 0) return <p className="text-sm opacity-60">None</p>;
@@ -125,7 +126,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
         </form>
       </div>
 
-      <ActionsSection owner={{ rank_id: profession.id }} actions={listActions({ rank_id: profession.id })} />
+      <ActionsSection by={{ kind: "rank", id: profession.id as RankId }} actions={services.actions.actions(currentScope(), { kind: "rank", id: profession.id as RankId })} />
 
       {otherRoutes.length > 0 && (
         <div className="space-y-2">
