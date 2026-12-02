@@ -659,7 +659,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS effect_instances (
   token_id INTEGER NOT NULL,
   effect_id INTEGER NOT NULL, -- the catalog effect's id
   effect TEXT NOT NULL, -- JSON Effect
-  rounds_left INTEGER NOT NULL,
+  rounds_left INTEGER, -- null: permanent (E6-3)
   by_token INTEGER
 )`);
 
@@ -668,6 +668,17 @@ addColumn("effect_instances", "aura", "INTEGER");
 
  // given by this token's aura (while within it)
 addColumn("effect_instances", "area", "INTEGER");
+// A permanent effect on someone has no rounds left (E6-3): the column was NOT NULL, which SQLite can't relax in
+// place, so the table is rebuilt once with the same columns.
+if (db.prepare<[], { notnull: number }>("SELECT \"notnull\" FROM pragma_table_info('effect_instances') WHERE name = 'rounds_left'").get()?.notnull) {
+  const cols = db.prepare<[], { name: string }>("SELECT name FROM pragma_table_info('effect_instances')").all().map((c) => c.name).join(", ");
+  db.transaction(() => {
+    db.exec(`CREATE TABLE effect_instances_e63 (id INTEGER PRIMARY KEY, level_id INTEGER NOT NULL, token_id INTEGER NOT NULL, effect_id INTEGER NOT NULL, effect TEXT NOT NULL, rounds_left INTEGER, by_token INTEGER, aura INTEGER, area INTEGER)`);
+    db.exec(`INSERT INTO effect_instances_e63 (${cols}) SELECT ${cols} FROM effect_instances`);
+    db.exec("DROP TABLE effect_instances");
+    db.exec("ALTER TABLE effect_instances_e63 RENAME TO effect_instances");
+  })();
+}
 
  // given by this lasting area (while in it)
 
