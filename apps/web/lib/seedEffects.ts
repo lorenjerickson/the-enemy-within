@@ -7,8 +7,8 @@ import { LIFECYCLE_SENTENCE, MADE_EFFECT, compile, compileLifecycle, readRule, t
  */
 export const SEEDED_EFFECTS: { name: string; description: string; rules: string[]; lasts: string[] }[] = [
   { name: "Festering", description: "Phossy Jaw's bite.", rules: ["At the end of each round, you take 1d4 necrotic damage (DC 12 Fortitude save for none)", "Your Charisma decreases by 2"], lasts: ["It lasts 3 rounds"] },
-  { name: "Miasmic", description: "Phossy Jaw's glowing vapour.", rules: ["Within 10 feet of you enemies gain the Sickly effect"], lasts: ["It lasts always"] },
-  { name: "Electrified", description: "The Galvanic Lurker's charge.", rules: ["You are immune to lightning damage", "When a creature hits you with a melee attack, it takes 1d6 lightning damage (DC 12 Agility save for half)"], lasts: ["It lasts always"] },
+  { name: "Miasmic", description: "Phossy Jaw's glowing vapour.", rules: ["Within 10 feet of you enemies gain the Sickly effect"], lasts: ["It is permanent"] },
+  { name: "Electrified", description: "The Galvanic Lurker's charge.", rules: ["You are immune to lightning damage", "When a creature hits you with a melee attack, it takes 1d6 lightning damage (DC 12 Agility save for half)"], lasts: ["It is permanent"] },
   { name: "Jolted", description: "A Lurker's touch, live wires.", rules: ["When this is applied, you take 1d6 lightning damage", "You can't take reactions", "You are vulnerable to lightning damage"], lasts: ["It lasts 1 rounds"] },
   { name: "Stiffened", description: "Sovereign's Parasite: flesh turning to statue.", rules: ["You are resistant to slashing damage", "You are resistant to piercing damage", "You are vulnerable to bludgeoning damage", "Your Agility decreases by 2", "When this is applied, strain your Sanity by 1"], lasts: ["It lasts 3 rounds", "You can end it with a DC 12 Fortitude save at the end of each round", "If it's applied again, another copy runs alongside"] },
   { name: "Choking", description: "The Soot-lung Leviathan's breath, tunnel smoke.", rules: ["You can't take bonus actions", "At the end of each round, you take 1d4 poison damage (DC 12 Fortitude save for none)"], lasts: ["It lasts 2 rounds"] },
@@ -20,12 +20,12 @@ export const SEEDED_EFFECTS: { name: string; description: string; rules: string[
   { name: "Ruthless", description: "Soldiers and gangsters.", rules: ["Your attacks score a critical hit on a d20 roll of 19 or higher"], lasts: ["It lasts 2 rounds"] },
   { name: "Bolstered", description: "Orderly, Head Nurse.", rules: ["When this is applied, you gain 1d4+2 temporary health"], lasts: ["It lasts 10 rounds"] },
   { name: "Vigilant", description: "Beat Cop, Sergeant: planned as the round's reaction.", rules: ["When a creature attacks you (using your reaction), it gains the Hampered effect"], lasts: ["It lasts 1 rounds", "It ends when one of its triggers fires"] },
-  { name: "Nocturnal", description: "Giant Rat, Blind Boiler.", rules: ["Your darkvision is raised to 60 feet"], lasts: ["It lasts always"] },
+  { name: "Nocturnal", description: "Giant Rat, Blind Boiler.", rules: ["Your darkvision is raised to 60 feet"], lasts: ["It is permanent"] },
   { name: "Fleet", description: "Courier, Street Rat.", rules: ["Your speed is doubled"], lasts: ["It lasts 1 rounds"] },
   { name: "Lucky", description: "Fortune Teller, Astrologer.", rules: ["When you make an attack roll, reroll a d20 roll of 1 or lower and use the new result", "When you make a saving throw, reroll a d20 roll of 1 or lower and use the new result"], lasts: ["It lasts 3 rounds"] },
   { name: "Meticulous", description: "Surgeon, Engineer.", rules: ["When you make a Medicine check, treat any d20 roll below 10 as that number", "When you make an Engineering check, treat any d20 roll below 10 as that number"], lasts: ["It lasts 3 rounds"] },
-  { name: "Reinforced", description: "Leatherworker-made coats and vests.", rules: ["Critical hits against you are normal hits"], lasts: ["It lasts while equipped"] },
-  { name: "Frenzied", description: "Brake Screamer, Soot-lung Leviathan.", rules: ["When you take damage, your damage increases by 1 for 3 rounds (up to 3 times)"], lasts: ["It lasts always"] },
+  { name: "Reinforced", description: "Leatherworker-made coats and vests.", rules: ["Critical hits against you are normal hits"], lasts: ["It is permanent"] },
+  { name: "Frenzied", description: "Brake Screamer, Soot-lung Leviathan.", rules: ["When you take damage, your damage increases by 1 for 3 rounds (up to 3 times)"], lasts: ["It is permanent"] },
   { name: "Warded", description: "Magus, Theosophist.", rules: ["You are resistant to necrotic damage", "You are resistant to psychic damage"], lasts: ["It lasts 10 rounds", "It ends when the source stops concentrating on it"] },
   { name: "Lacerated", description: "Scalpel, Sever, Slash.", rules: ["At the end of each round, you take 1 slashing damage"], lasts: ["It lasts 5 rounds", "You can end it with a DC 10 Fortitude save at the end of each round or by using your action", "If it's applied again, another copy runs alongside up to 3 copies"] },
 ];

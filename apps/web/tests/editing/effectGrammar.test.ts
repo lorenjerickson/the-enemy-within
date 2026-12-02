@@ -197,11 +197,11 @@ test("lifecycles: sentences and back", () => {
 
 test("lifecycles: rounds said once, other rules at most once", () => {
   assert.match(compileLifecycle([]).problem!, /how long it lasts/);
-  assert.match(compileLifecycle([{ rule: "lasts", for: "rounds", rounds: 1 }, { rule: "lasts", for: "rounds", rounds: 2 }]).problem!, /once, not 2 times/);
-  assert.match(compileLifecycle([{ rule: "lasts", for: "rounds", rounds: 1 }, { rule: "again", again: "ignore" }, { rule: "again", again: "stack" }]).problem!, /said twice/);
-  assert.equal(render({ rule: "lasts", for: "rounds", rounds: 1 }, LIFECYCLE_SENTENCE), "It lasts 1 round.");
-  const one = readRule("It lasts 1 round.", [], LIFECYCLE_SENTENCE);
-  assert.ok(one.complete, "singular reads too");
+  assert.match(compileLifecycle([{ rule: "lasts", n: 1, unit: "rounds" }, { rule: "lasts", n: 2, unit: "rounds" }]).problem!, /once, not 2 times/);
+  assert.match(compileLifecycle([{ rule: "lasts", n: 1, unit: "rounds" }, { rule: "again", again: "ignore" }, { rule: "again", again: "stack" }]).problem!, /said twice/);
+  assert.equal(render({ rule: "lasts", n: 1, unit: "rounds" }, LIFECYCLE_SENTENCE), "It lasts 1 round.");
+  assert.equal(render({ rule: "lasts", n: 1, unit: "minutes" }, LIFECYCLE_SENTENCE), "It lasts 1 minute.");
+  for (const t of ["It lasts 1 round.", "It lasts 1 minute."]) assert.ok(readRule(t, [], LIFECYCLE_SENTENCE).complete, `singular reads too: ${t}`);
 });
 
 test("sentencesOf gives one sentence per rule (or group)", () => {
@@ -209,15 +209,14 @@ test("sentencesOf gives one sentence per rule (or group)", () => {
   assert.equal(sentencesOf([{ kind: "autofail", save: "might" }, { kind: "autofail", save: "agility" }]).length, 2);
 });
 
-test("lifecycles: while equipped and always read, render and compile", () => {
-  // Both are permanent (E6-2b: whatever grants it says when it's active); a permanent effect reads back as "always".
-  assert.equal(render(lifecycleSentences({ duration: "permanent" })[0], LIFECYCLE_SENTENCE), "It lasts always.");
-  for (const text of ["It lasts while equipped.", "It lasts always."]) {
+test("how long, as sentences: 'It lasts 3 minutes.', 'It is permanent.', 'It is instant.' read, render and compile (E6-6)", () => {
+  for (const [text, duration] of [["It lasts 3 minutes.", { n: 3, unit: "minutes" }], ["It lasts 10 rounds.", { n: 10, unit: "rounds" }], ["It is permanent.", "permanent"], ["It is instant.", "instant"]] as const) {
     const r = readRule(text, [], LIFECYCLE_SENTENCE);
-    assert.ok(r.complete, r.error);
-    assert.equal(compileLifecycle([r.filled]).lifecycle?.duration, "permanent");
+    assert.ok(r.complete, `${text}: ${r.error}`);
+    assert.deepEqual(compileLifecycle([r.filled]).lifecycle?.duration, duration, text);
+    assert.equal(render(lifecycleSentences({ duration })[0], LIFECYCLE_SENTENCE), text);
   }
-  assert.deepEqual(compileLifecycle([readRule("It lasts 3 rounds.", [], LIFECYCLE_SENTENCE).filled]).lifecycle?.duration, { n: 3, unit: "rounds" });
+  assert.match(compileLifecycle([readRule("It is permanent.", [], LIFECYCLE_SENTENCE).filled, readRule("It lasts 2 days.", [], LIFECYCLE_SENTENCE).filled]).problem ?? "", /once, not 2 times/);
 });
 
 test("rules name other effects: 'it gains the Burning effect'", () => {

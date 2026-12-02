@@ -11,8 +11,7 @@ import { SPEED_CHANGE_UNITS } from "@/lib/speed";
  */
 import { DAMAGE_TYPES, type RollKind } from "@/lib/actions";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
-import { landingRounds, modifiersOf, type Duration, type Lifecycle, type Modifier } from "@tew/engine/effects";
-import { durationOfForm, formLasts } from "@/lib/effectLasts";
+import { landingRounds, modifiersOf, type Duration, type Lifecycle, type Modifier, forRounds, type TimeUnit } from "@tew/engine/effects";
 import { MODIFIER_TARGET_GROUPS, SKILLS, type ModifierTarget } from "@/lib/modifiers";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
@@ -34,6 +33,7 @@ const attrs = (id: string): Slot => ({ kind: "choice", id, label: "attribute", o
 const types: Slot = { kind: "choice", id: "type", label: "damage type", options: [...DAMAGE_TYPES.map((t) => ({ value: t, text: t })), { value: "untyped", text: "" }] };
 const word = (text: string): Slot => ({ kind: "word", text });
 const num = (id: string, label: string, min = 0, max = 99): Slot => ({ kind: "number", id, label, min, max });
+const TIME_UNITS = ["rounds", "seconds", "minutes", "hours", "days", "weeks"] as const; // a duration's units (the domain's TimeUnit)
 const dice: Slot = { kind: "dice", id: "dice", label: "dice expression" };
 const amountSlot: Slot = { kind: "amount", id: "amount", label: "amount" };
 const anEffect: Slot[] = [{ kind: "effect", id: "effect", label: "effect" }, word("effect")]; // another catalog effect, by name
@@ -305,7 +305,7 @@ export function render(f: Filled, root: Slot[] = EFFECT_SENTENCE): string {
     }
   };
   walk(root);
-  const text = out.join(" ").replace(/\b1 (rounds|copies|successes|times)\b/g, (_, w: string) => `1 ${w === "copies" ? "copy" : w.slice(0, -1)}`);
+  const text = out.join(" ").replace(/\b1 (rounds|copies|successes|times|seconds|minutes|hours|days|weeks)\b/g, (_, w: string) => `1 ${w === "copies" ? "copy" : w.slice(0, -1)}`);
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
@@ -500,7 +500,7 @@ export function readRule(text: string, effectNames: string[] = [], root: Slot[] 
       if (s.kind === "optional") { if (eat(s.lead)) { filled[s.id] = 1; const e = walk(s.slots); if (e) return e; } continue; }
       if (s.kind === "choice") {
         const typing = !rest.includes(" ") || s.options.some((x) => x.text && lower(x.text).startsWith(lower(rest)) && lower(x.text) !== lower(rest));
-        const o = [...s.options].filter((x) => x.text).sort((a, b) => b.text.length - a.text.length).find((x) => eat(x.text))
+        const o = [...s.options].filter((x) => x.text).sort((a, b) => b.text.length - a.text.length).find((x) => eat(x.text) || (s.id === "unit" && eat(x.text.slice(0, -1)))) // a unit: "1 minute" as well as "3 minutes"
           ?? (typing && s.options.some((x) => x.text && lower(x.text).startsWith(lower(rest))) ? undefined : s.options.find((x) => !x.text)); // a choice with no words (untyped) when nothing's being typed
         if (!o) return { next: offers(s, after), error: `not one of the choices for "${s.label}"` };
         filled[s.id] = o.value;
@@ -545,11 +545,10 @@ export function readRule(text: string, effectNames: string[] = [], root: Slot[] 
 /** A lifecycle sentence ("you" = whoever has the effect; "the source" = whoever applied it). */
 export const LIFECYCLE_SENTENCE: Slot[] = [{
   kind: "choice", id: "rule", label: "select", options: [
-    { value: "lasts", text: "It lasts", next: [{ kind: "choice", id: "for", label: "how long", options: [
-      { value: "equipped", text: "while equipped" }, // only for what an item gives
-      { value: "always", text: "always" }, // a creature's own
-      { value: "rounds", text: "", next: [num("rounds", "rounds", 1, 600), word("rounds")] },
-    ] }] },
+    // How long (E6): "It lasts 3 minutes.", "It is permanent.", "It is instant." When it's active is the grant's.
+    { value: "lasts", text: "It lasts", next: [num("n", "how many", 1, 600), { kind: "choice", id: "unit", label: "unit", options: TIME_UNITS.map((u) => ({ value: u, text: u })) }] },
+    { value: "permanent", text: "It is permanent" },
+    { value: "instant", text: "It is instant" },
     { value: "apply_save", text: "When it's applied, a DC", next: [num("dc", "DC", 1, 40), attrs("attr"), word("save"), { kind: "choice", id: "outcome_save", label: "what a success does", options: [{ value: "negates", text: "avoids it" }, { value: "halves", text: "halves how long it lasts" }] }] },
     { value: "end_save", text: "You can end it with a DC", next: [
       num("dc", "DC", 1, 40), attrs("attr"), word("save"),
@@ -569,12 +568,13 @@ export const LIFECYCLE_SENTENCE: Slot[] = [{
 /** An effect's lifecycle from its sentences; a problem if one's missing or said twice. */
 export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecycle> & { duration: Duration }; problem?: string } {
   const count = (v: string) => rules.filter((r) => r.rule === v).length;
-  if (count("lasts") !== 1) return { problem: count("lasts") ? `say how long it lasts once, not ${count("lasts")} times` : "say how long it lasts (It lasts … rounds)" };
+  const howLong = rules.filter((r) => r.rule === "lasts" || r.rule === "permanent" || r.rule === "instant").length;
+  if (howLong !== 1) return { problem: howLong ? `say how long it lasts once, not ${howLong} times` : "say how long it lasts (It lasts … rounds, It is permanent, It is instant)" };
   for (const v of ["apply_save", "end_save", "again"]) if (count(v) > 1) return { problem: `"${LIFECYCLE_SENTENCE[0].kind === "choice" ? LIFECYCLE_SENTENCE[0].options.find((o) => o.value === v)!.text : v}…" is said twice` };
   const one = (v: string) => rules.find((r) => r.rule === v), ends = new Set(rules.filter((r) => r.rule === "ends").map((r) => r.ends));
-  const lasts = one("lasts")!, apply = one("apply_save"), end = one("end_save"), again = one("again");
+  const lasts = one("lasts"), apply = one("apply_save"), end = one("end_save"), again = one("again");
   return { lifecycle: {
-    duration: durationOfForm(lasts.for === "equipped" || lasts.for === "always" ? lasts.for : "rounds", Number(lasts.rounds)),
+    duration: lasts ? { n: Number(lasts.n), unit: lasts.unit as TimeUnit } : one("permanent") ? "permanent" : "instant",
     applySaveAttr: apply ? (apply.attr as Attribute) : "", applySaveDc: apply ? Number(apply.dc) : 12, applySaveOutcome: apply?.outcome_save === "halves" ? "halves" : "negates",
     saveAttr: end ? (end.attr as Attribute) : "", saveDc: end ? Number(end.dc) : 12, saveWhen: (end?.when as "end" | "start" | "damaged") ?? "end",
     saveAction: end?.action !== undefined,
@@ -585,8 +585,8 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
 
 /** An effect's lifecycle as sentences (what the builder loads). */
 export function lifecycleSentences(c: Partial<Lifecycle & { duration: Duration }>): Filled[] {
-  const f = formLasts(c.duration);
-  const out: Filled[] = [f.lasts === "rounds" ? { rule: "lasts", for: "rounds", rounds: f.rounds } : { rule: "lasts", for: f.lasts }];
+  const d = c.duration ?? forRounds(1).duration;
+  const out: Filled[] = [typeof d === "object" ? { rule: "lasts", n: d.n, unit: d.unit } : { rule: d }];
   if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc ?? 12, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome ?? "negates" });
   if (c.saveAttr) out.push({ rule: "end_save", dc: c.saveDc ?? 12, attr: c.saveAttr, when: c.saveWhen ?? "end", ...(c.saveAction ? { action: 1 } : {}) });
   for (const [flag, v] of [[c.endsOnDamage, "damage"], [c.endsOnAttack, "attack"], [c.endsOnTrigger, "trigger"], [c.concentration, "concentration"]] as const) if (flag) out.push({ rule: "ends", ends: v });
