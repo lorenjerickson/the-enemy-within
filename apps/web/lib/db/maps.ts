@@ -39,7 +39,7 @@ export function saveLocation(id: number | null, l: Omit<Location, "id">): void {
 
 export interface MapLevel {
   id: number;
-  location_id: number;
+  locationId: number;
   name: string;
   position: number; // higher = further up
   background: MapBackground;
@@ -47,8 +47,8 @@ export interface MapLevel {
   grid: MapGrid;
   templateColors: TemplateColors;
   illumination: number; // global light level, 0 (dark) .. 1 (full)
-  figure_height: number; // portrait maps: how many grid cells tall a 1.8 m figure stands
-  hide_walls: 0 | 1; // the GM has hidden wall lines from their own view (players never see them)
+  figureHeight: number; // portrait maps: how many grid cells tall a 1.8 m figure stands
+  hideWalls: boolean; // the GM has hidden wall lines from their own view (players never see them)
   hidden: MapLayer[];
 }
 
@@ -57,16 +57,17 @@ export function listLevels(locationId: number): MapLevel[] {
   const select = () =>
     db.prepare<
       [number],
-      { id: number; location_id: number; name: string; position: number; background: string | null; map_image: string | null; grid: string | null; template_colors: string | null; illumination: number; figure_height: number; hide_walls: 0 | 1 }
-    >("SELECT id, location_id, name, position, background, map_image, grid, template_colors, illumination, figure_height, hide_walls FROM map_levels WHERE location_id = ? ORDER BY position DESC"
+      { id: number; locationId: number; name: string; position: number; background: string | null; map_image: string | null; grid: string | null; template_colors: string | null; illumination: number; figureHeight: number; hideWalls: 0 | 1 }
+    >("SELECT id, location_id AS locationId, name, position, background, map_image, grid, template_colors, illumination, figure_height AS figureHeight, hide_walls AS hideWalls FROM map_levels WHERE location_id = ? ORDER BY position DESC"
     ).all(locationId);
   let rows = select();
   if (rows.length === 0) {
     addLevel(locationId, "Ground");
     rows = select();
   }
-  return rows.map(({ map_image, grid, template_colors, ...r }) => ({
+  return rows.map(({ map_image, grid, template_colors, hideWalls, ...r }) => ({
     ...r,
+    hideWalls: hideWalls === 1, // stored 1 / 0
     templateColors: { ...DEFAULT_TEMPLATE_COLORS, ...(template_colors ? JSON.parse(template_colors) : {}) },
     grid: grid ? { ...DEFAULT_GRID, ...JSON.parse(grid) } : DEFAULT_GRID,
     background: r.background ? { ...DEFAULT_BACKGROUND, ...JSON.parse(r.background) } : DEFAULT_BACKGROUND,

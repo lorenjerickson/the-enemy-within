@@ -90,7 +90,7 @@ export type Checks = [
   // Maps: a world definition plus the campaign overlay's state (without its link ids) is the app's one record. Booleans for 0 / 1;
   // the domain's level and owner links; the app's joined-in names and urls.
   Expect<Same<Omit<Unbrand<D.Location>, "worldId">, Location>>, // the domain's names (since A1a); one world until Phase 5
-  Expect<Parity<D.Level, MapLevel, "hide_walls", "map_image" | "template_colors", "mapImage" | "templateColors">>,
+  Expect<Same<Unbrand<D.Level>, MapLevel>>, // the domain's names (since A1b)
   Expect<Same<Unbrand<D.MapImage>, MapImage>>, Expect<Same<Unbrand<D.TemplateColors>, TemplateColors>>, Expect<Same<Unbrand<D.MapBackground>, MapBackground>>, Expect<Same<Unbrand<D.MapGrid>, MapGrid>>,
   Expect<Parity<D.Structure & State<D.StructureState, "structureId">, MapStructure, "open" | "locked", "level_id", "target_name">>,
   Expect<Parity<D.Light & State<D.LightState, "lightId">, LightSource, "flicker", "level_id" | "on", "enabled">>,
