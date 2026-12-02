@@ -1,4 +1,4 @@
-import type { Lifecycle as DomainLifecycle } from "@tew/domain";
+import type { Duration, Lifecycle as DomainLifecycle, TimeUnit } from "@tew/domain";
 /**
  * Effects and modifiers:
  * - a Modifier is one change while it's active (+2 defense, disadvantage on attacks, 1d2 poison damage a round);
@@ -164,8 +164,21 @@ export interface EffectDef {
  * How long an effect lasts: so many rounds (put on by an action or the GM, with its saves and what ends it), while the
  * item that gives it is equipped, or always (a creature's own: fire resistance, darkvision).
  */
-export type Duration = "rounds" | "equipped" | "always";
-export const DURATIONS: [Duration, string][] = [["rounds", "for a number of rounds"], ["equipped", "while equipped"], ["always", "always"]];
+export type DurationKind = "rounds" | "equipped" | "always";
+export const DURATIONS: [DurationKind, string][] = [["rounds", "for a number of rounds"], ["equipped", "while equipped"], ["always", "always"]];
+
+/** The domain's duration (E6): instant, permanent, or n of a unit (rounds, then clock units). */
+export type { Duration, TimeUnit } from "@tew/domain";
+/** Each unit in seconds: a round is 6 (ROUND_SECONDS). */
+export const UNIT_SECONDS: Record<TimeUnit, number> = { rounds: 6, seconds: 1, minutes: 60, hours: 3600, days: 86400, weeks: 604800 };
+
+/** A duration in rounds, as an effect on someone counts it down: instant 0, permanent null, the rest rounded up. */
+export const durationRounds = (d: Duration): number | null =>
+  d === "instant" ? 0 : d === "permanent" ? null : Math.ceil((d.n * UNIT_SECONDS[d.unit]) / UNIT_SECONDS.rounds);
+
+/** A duration in words: "instant", "permanent", "3 rounds", "1 minute". */
+export const describeDuration = (d: Duration): string =>
+  typeof d === "string" ? d : `${d.n} ${d.n === 1 ? d.unit.slice(0, -1) : d.unit}`;
 
 /**
  * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): its rounds, the saves
@@ -181,7 +194,7 @@ export const DEFAULT_LIFECYCLE: Required<Lifecycle> = {
 
 /** A catalog effect: its rules, how long it lasts, and (in rounds) its lifecycle. */
 export interface Effect extends EffectDef, Lifecycle {
-  duration: Duration;
+  duration: DurationKind;
 }
 
 /**

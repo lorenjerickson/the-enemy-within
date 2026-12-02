@@ -11,7 +11,7 @@ import { SPEED_CHANGE_UNITS } from "@/lib/speed";
  */
 import { DAMAGE_TYPES, type RollKind } from "@/lib/actions";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
-import { modifiersOf, type Duration, type Lifecycle, type Modifier } from "@tew/engine/effects";
+import { modifiersOf, type DurationKind, type Lifecycle, type Modifier } from "@tew/engine/effects";
 import { MODIFIER_TARGET_GROUPS, SKILLS, type ModifierTarget } from "@/lib/modifiers";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
@@ -566,7 +566,7 @@ export const LIFECYCLE_SENTENCE: Slot[] = [{
 
 
 /** An effect's lifecycle from its sentences; a problem if one's missing or said twice. */
-export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecycle> & { duration: Duration }; problem?: string } {
+export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecycle> & { duration: DurationKind }; problem?: string } {
   const count = (v: string) => rules.filter((r) => r.rule === v).length;
   if (count("lasts") !== 1) return { problem: count("lasts") ? `say how long it lasts once, not ${count("lasts")} times` : "say how long it lasts (It lasts … rounds)" };
   for (const v of ["apply_save", "end_save", "again"]) if (count(v) > 1) return { problem: `"${LIFECYCLE_SENTENCE[0].kind === "choice" ? LIFECYCLE_SENTENCE[0].options.find((o) => o.value === v)!.text : v}…" is said twice` };
@@ -584,7 +584,7 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
 }
 
 /** An effect's lifecycle as sentences (what the builder loads). */
-export function lifecycleSentences(c: Partial<Lifecycle & { duration: Duration }>): Filled[] {
+export function lifecycleSentences(c: Partial<Lifecycle & { duration: DurationKind }>): Filled[] {
   const out: Filled[] = [c.duration === "equipped" || c.duration === "always" ? { rule: "lasts", for: c.duration } : { rule: "lasts", for: "rounds", rounds: c.rounds ?? 1 }];
   if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc ?? 12, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome ?? "negates" });
   if (c.saveAttr) out.push({ rule: "end_save", dc: c.saveDc ?? 12, attr: c.saveAttr, when: c.saveWhen ?? "end", ...(c.saveAction ? { action: 1 } : {}) });

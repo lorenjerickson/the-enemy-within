@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Duration, Modifier } from "@tew/engine/effects";
+import type { DurationKind, Modifier } from "@tew/engine/effects";
 import { checkRule, render, type Filled } from "@/lib/effectGrammar";
 
 import { ENDS_ON, answerLine, answersFromEffect, effectCard, lifecyclePosted, questions, type Answers, type Question } from "@/lib/effectWizard";
@@ -9,7 +9,7 @@ import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
 import { Choices, NumberBox } from "../interviewParts";
 import EffectBuilder from "./EffectBuilder";
 
-const DURATIONS: [Duration, string, string][] = [
+const DURATIONS: [DurationKind, string, string][] = [
   ["rounds", "A number of rounds", "Put on by an action, a trap or the GM; six seconds a round."],
   ["equipped", "While equipped", "What an item gives whoever wears or holds it."],
   ["always", "Always", "A creature's own: it never wears off."],

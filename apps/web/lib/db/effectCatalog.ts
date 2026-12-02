@@ -5,7 +5,7 @@
  */
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
 import { withLifecycleDefaults, DEFAULT_LIFECYCLE } from "@tew/engine/effects";
-import type { Effect, Modifier, Lifecycle, Duration } from "@tew/engine/effects";
+import type { Effect, Modifier, Lifecycle, DurationKind } from "@tew/engine/effects";
 import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@tew/engine/builtinEffects";
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
 import { ftPerSec } from "@/lib/speed";
@@ -42,7 +42,7 @@ export function effectToApply(effectId: number): Effect | undefined {
  * Inserts when id is null, otherwise updates; returns the id. Lifecycle fields left out keep what the effect had (a
  * new one: the defaults, lasting 1 round).
  */
-export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: Duration; builtin: string }>): number {
+export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: DurationKind; builtin: string }>): number {
   const was = id === null ? undefined : db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE id = ?").get(id);
   const life = Object.fromEntries(LIFECYCLE_COLUMNS.map(([column]) => {
     const key = lifecycleKey(column), v = (e as Record<string, unknown>)[key] ?? (was as Record<string, unknown> | undefined)?.[column] ?? (column === "duration" ? "rounds" : DEFAULT_LIFECYCLE[key as keyof typeof DEFAULT_LIFECYCLE]);

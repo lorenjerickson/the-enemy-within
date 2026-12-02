@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterResist, blindRangeOf, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, lingers, reapplied,
+  afterResist, blindRangeOf, describeDuration, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, lingers, reapplied,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
+import { Duration } from "@tew/domain";
 
 export const anEffect = (id: number, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
   id, name: `Cond ${id}`, description: "", duration: "rounds", rounds: 3, saveAttr: "", saveDc: 12,
@@ -129,4 +130,15 @@ test("descriptions read like the handbook", () => {
   const poisoned = anEffect(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
   assert.equal(describeEffect(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
   assert.equal(describeEffect(anEffect(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
+});
+
+test("durations (E6): rounds as written, clock units in 6 s rounds rounded up; instant 0, permanent null; in words", () => {
+  assert.equal(durationRounds({ n: 3, unit: "rounds" }), 3);
+  assert.equal(durationRounds({ n: 1, unit: "minutes" }), 10);
+  assert.equal(durationRounds({ n: 7, unit: "seconds" }), 2);
+  assert.equal(durationRounds({ n: 3, unit: "days" }), 43200);
+  assert.equal(durationRounds("instant"), 0);
+  assert.equal(durationRounds("permanent"), null);
+  assert.deepEqual([describeDuration("instant"), describeDuration("permanent"), describeDuration({ n: 1, unit: "minutes" }), describeDuration({ n: 3, unit: "rounds" })], ["instant", "permanent", "1 minute", "3 rounds"]);
+  assert.ok(Duration.safeParse({ n: 2, unit: "weeks" }).success && !Duration.safeParse({ n: 0, unit: "days" }).success && !Duration.safeParse({ n: 1, unit: "months" }).success);
 });

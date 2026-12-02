@@ -4,7 +4,7 @@
  * they are. Pure: the screen (EffectInterview.tsx) and the tests use it.
  */
 import type { Attribute } from "@/lib/attributes";
-import { DEFAULT_LIFECYCLE, type Duration, type Lifecycle } from "@tew/engine/effects";
+import { DEFAULT_LIFECYCLE, type DurationKind, type Lifecycle } from "@tew/engine/effects";
 import { lifecycleSentences, type Filled } from "@/lib/effectGrammar";
 
 export type EndsOn = "damage" | "attack" | "trigger" | "concentration";
@@ -13,7 +13,7 @@ export const ENDS_ON: [EndsOn, string][] = [["damage", "they take damage"], ["at
 export interface Answers {
   name: string;
   description: string;
-  duration: Duration;
+  duration: DurationKind;
   rounds: number;
   rules: Filled[]; // what it does: the sentence builder's rules
   resist: boolean; // a save as it lands
@@ -37,7 +37,7 @@ export function questions(a: Answers): Question[] {
   return ["name", "duration", "rules", ...(a.duration === "rounds" ? (["resist", "shake", "ends", "again"] as const) : [])];
 }
 
-type Saved = Partial<Lifecycle & { duration: Duration; name: string; description: string }>;
+type Saved = Partial<Lifecycle & { duration: DurationKind; name: string; description: string }>;
 
 /** The answers for a saved effect (or a new one), and its rules as sentences. */
 export function answersFromEffect(e: Saved = {}, rules: Filled[] = []): Answers {
@@ -52,7 +52,7 @@ export function answersFromEffect(e: Saved = {}, rules: Filled[] = []): Answers 
 }
 
 /** The effect's timing from the answers (only an effect lasting rounds has saves, endings and stacking). */
-export function lifecycleFromAnswers(a: Answers): Required<Lifecycle> & { duration: Duration } {
+export function lifecycleFromAnswers(a: Answers): Required<Lifecycle> & { duration: DurationKind } {
   const rounds = a.duration === "rounds";
   const on = (k: EndsOn) => rounds && a.endsOn.includes(k);
   return {

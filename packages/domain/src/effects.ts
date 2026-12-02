@@ -76,7 +76,21 @@ export const EffectRules = z.object({ id: EffectId, name: z.string(), descriptio
 export type EffectRules = z.infer<typeof EffectRules>;
 
 /** How long a catalogue effect lasts: so many rounds, while the item giving it is equipped, or always. */
-export const Duration = z.enum(["rounds", "equipped", "always"]);
+export const DurationKind = z.enum(["rounds", "equipped", "always"]);
+export type DurationKind = z.infer<typeof DurationKind>;
+
+/**
+ * The units a duration is counted in: rounds (a unit of their own, kept as the GM wrote them; 6 s each out of an
+ * encounter), then clock units. Months and years wait for the calendar to define them (productization, deferred).
+ */
+export const TimeUnit = z.enum(["rounds", "seconds", "minutes", "hours", "days", "weeks"]);
+export type TimeUnit = z.infer<typeof TimeUnit>;
+
+/**
+ * How long an effect lasts once it's on someone, nothing implied (Loren, 2026-12-01, E6): instant (it does what it does
+ * as it lands, then it's gone), permanent, or n of a unit. Whatever grants it says when it's active (activation).
+ */
+export const Duration = z.union([z.literal("instant"), z.literal("permanent"), z.object({ n: z.number().int().positive(), unit: TimeUnit })]);
 export type Duration = z.infer<typeof Duration>;
 
 /** An effect's lifecycle once it's on someone: its rounds, the saves against it, what ends it. */
@@ -99,7 +113,7 @@ export const Lifecycle = z.object({
 export type Lifecycle = z.infer<typeof Lifecycle>;
 
 /** A catalogue effect: its rules, how long it lasts and its lifecycle. */
-export const Effect = EffectRules.extend(Lifecycle.shape).extend({ duration: Duration });
+export const Effect = EffectRules.extend(Lifecycle.shape).extend({ duration: DurationKind });
 export type Effect = z.infer<typeof Effect>;
 
 /**
