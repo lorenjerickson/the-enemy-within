@@ -46,7 +46,7 @@ test("sides default from the token: characters with the party, creatures hostile
 
 test("profession modifiers always count", () => {
   const g = saveProfession(null, { name: "Military", description: "" });
-  const grunt = saveRank(null, { name: "Grunt", description: "", profession_id: g });
+  const grunt = saveRank(null, { name: "Grunt", description: "", professionId: g });
   addRankModifier({ rank_id: grunt, target: "defense", value: "+1" });
   setCharacterRank(hero, grunt);
   assert.equal(fightersOn(lv).get(heroTok)!.defense().total, 15);

@@ -48,7 +48,7 @@ export const sqliteCreatureKinds: CreatureKindRepository = {
 };
 
 /** Professions and their ranks: the `professions` and `ranks` tables (rank_advancements: which rank leads to which). */
-const toRank = (r: RankRow): Rank => ({ id: r.id as RankId, professionId: r.profession_id as ProfessionId | null, name: r.name, description: r.description });
+const toRank = (r: RankRow): Rank => ({ id: r.id as RankId, professionId: r.professionId as ProfessionId | null, name: r.name, description: r.description });
 const toProfession = (p: ProfessionRow): Profession => ({ id: p.id as ProfessionId, name: p.name, description: p.description });
 
 export const sqliteProfessions: ProfessionRepository = {
@@ -58,7 +58,7 @@ export const sqliteProfessions: ProfessionRepository = {
   deleteProfession(scope, id) { assertSingle(scope); deleteProfession(id); },
   ranks(scope, professionId) { assertSingle(scope); return (professionId === undefined ? listAllRanks() : listRanks(professionId)).map(toRank); },
   rank(scope, id) { assertSingle(scope); const r = getRank(id); return r && toRank(r); },
-  saveRank(scope, id, r) { assertSingle(scope); return saveRank(id, { name: r.name, description: r.description, profession_id: r.professionId }) as RankId; },
+  saveRank(scope, id, r) { assertSingle(scope); return saveRank(id, { name: r.name, description: r.description, professionId: r.professionId }) as RankId; },
   nextRanks(scope, id) { assertSingle(scope); return listNextRanks(id).map(toRank); },
   previousRanks(scope, id) { assertSingle(scope); return listPreviousRanks(id).map(toRank); },
   link(scope, from, to) { assertSingle(scope); linkRanks(from, to); },

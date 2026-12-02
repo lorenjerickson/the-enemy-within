@@ -109,16 +109,16 @@ export interface Rank {
   id: number;
   name: string;
   description: string;
-  profession_id: number | null; // its profession (Profession)
+  professionId: number | null; // its profession (Profession)
 }
 
 export function listAllRanks(): Rank[] {
-  return db.prepare<[], Rank>("SELECT id, name, description, profession_id FROM ranks ORDER BY name").all();
+  return db.prepare<[], Rank>("SELECT id, name, description, profession_id AS professionId FROM ranks ORDER BY name").all();
 }
 
 /** A profession's ranks. */
 export function listRanks(groupId: number): Rank[] {
-  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id FROM ranks WHERE profession_id = ? ORDER BY name").all(groupId);
+  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id AS professionId FROM ranks WHERE profession_id = ? ORDER BY name").all(groupId);
 }
 
 /** A profession's first ranks: those no other rank advances to (usually one: the starting rank). */
@@ -127,15 +127,15 @@ export function startingRanks(groupId: number): Rank[] {
 }
 
 export function getRank(id: number): Rank | undefined {
-  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id FROM ranks WHERE id = ?").get(id);
+  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id AS professionId FROM ranks WHERE id = ?").get(id);
 }
 
 /** Inserts when id is null, otherwise updates (its profession stays). Returns the id. */
 export function saveRank(id: number | null, p: Omit<Rank, "id">): number {
   if (id === null) {
-    return Number(db.prepare<Omit<Rank, "id">>("INSERT INTO ranks (name, description, profession_id) VALUES (@name, @description, @profession_id)").run(p).lastInsertRowid);
+    return Number(db.prepare<Omit<Rank, "id">>("INSERT INTO ranks (name, description, profession_id) VALUES (@name, @description, @professionId)").run(p).lastInsertRowid);
   }
-  db.prepare<Omit<Rank, "profession_id">>("UPDATE ranks SET name = @name, description = @description WHERE id = @id").run({ name: p.name, description: p.description, id });
+  db.prepare<Omit<Rank, "professionId">>("UPDATE ranks SET name = @name, description = @description WHERE id = @id").run({ name: p.name, description: p.description, id });
   return id;
 }
 
@@ -143,7 +143,7 @@ export function saveRank(id: number | null, p: Omit<Rank, "id">): number {
 export function listNextRanks(professionId: number): Rank[] {
   return db
     .prepare<[number], Rank>(
-      `SELECT p.id, p.name, p.description, p.profession_id FROM rank_advancements a
+      `SELECT p.id, p.name, p.description, p.profession_id AS professionId FROM rank_advancements a
        JOIN ranks p ON p.id = a.to_id WHERE a.from_id = ? ORDER BY p.name`
     )
     .all(professionId);
@@ -153,7 +153,7 @@ export function listNextRanks(professionId: number): Rank[] {
 export function listPreviousRanks(professionId: number): Rank[] {
   return db
     .prepare<[number], Rank>(
-      `SELECT p.id, p.name, p.description, p.profession_id FROM rank_advancements a
+      `SELECT p.id, p.name, p.description, p.profession_id AS professionId FROM rank_advancements a
        JOIN ranks p ON p.id = a.from_id WHERE a.to_id = ? ORDER BY p.name`
     )
     .all(professionId);
@@ -182,7 +182,7 @@ export function moveRank(rankId: number, parentId: number | null, groupId: numbe
     const moving = [rankId, ...laterRanks(rankId)];
     if (parentId !== null && moving.includes(parentId)) throw new Error("A rank can't come after itself or a rank it leads to");
     db.prepare("DELETE FROM rank_advancements WHERE to_id = ?").run(rankId);
-    if (getRank(rankId)?.profession_id !== groupId) {
+    if (getRank(rankId)?.professionId !== groupId) {
       const marks = moving.map(() => "?").join(", ");
       db.prepare(`DELETE FROM rank_advancements WHERE to_id IN (${marks}) AND from_id NOT IN (${marks})`).run(...moving, ...moving);
       db.prepare(`UPDATE ranks SET profession_id = ? WHERE id IN (${marks})`).run(groupId, ...moving);

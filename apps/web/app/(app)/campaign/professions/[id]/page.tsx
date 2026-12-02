@@ -2,18 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getProfession, listRanks, startingRanks } from "@/lib/db/catalog";
 import { addStartingRank, removeProfessionGroup } from "../actions";
 import RemoveButton from "../RemoveButton";
 import ProfessionFields from "../ProfessionFields";
+import { currentScope, services } from "@/lib/services";
+import type { ProfessionId } from "@tew/domain";
 
 /** A profession: its name and description, and its starting rank(s), each leading on to the next ranks. */
 export default async function EditProfession({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const group = getProfession(Number((await params).id));
+  const group = services.professions.profession(currentScope(), Number((await params).id) as ProfessionId);
   if (!group) notFound();
-  const first = startingRanks(group.id), total = listRanks(group.id).length;
+  const first = services.professions.startingRanks(currentScope(), group.id as ProfessionId), total = services.professions.ranks(currentScope(), group.id as ProfessionId).length;
 
   return (
     <section className="space-y-6 max-w-2xl">

@@ -6,10 +6,10 @@ import { professionStatuses } from "@/lib/creatureChanges";
 
 function lawEnforcement() {
   const g = saveProfession(null, { name: "Law Enforcement", description: "" });
-  const cop = saveRank(null, { name: "Beat Cop", description: "", profession_id: g });
-  const det = saveRank(null, { name: "Detective", description: "", profession_id: g });
-  const eye = saveRank(null, { name: "Private Eye", description: "", profession_id: g });
-  const sgt = saveRank(null, { name: "Sergeant", description: "", profession_id: g });
+  const cop = saveRank(null, { name: "Beat Cop", description: "", professionId: g });
+  const det = saveRank(null, { name: "Detective", description: "", professionId: g });
+  const eye = saveRank(null, { name: "Private Eye", description: "", professionId: g });
+  const sgt = saveRank(null, { name: "Sergeant", description: "", professionId: g });
   linkRanks(cop, det);
   linkRanks(det, eye);
   linkRanks(cop, sgt);
