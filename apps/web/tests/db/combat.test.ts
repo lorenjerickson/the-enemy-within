@@ -1,3 +1,4 @@
+import { forRounds } from "@tew/engine/effects";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creature, item, level } from "./seed";
@@ -61,7 +62,7 @@ test("a creature's standing effects: resistances and restrictions", () => {
 });
 
 test("effects on a token count for its rolls and limits", () => {
-  const cid = saveEffectDef(null, { name: "Dazed", description: "", modifiers: [{ kind: "forbid", what: "actions" }, { kind: "autofail", save: "agility" }, { kind: "boost", target: "defense", value: "-2" }], rounds: 2 });
+  const cid = saveEffectDef(null, { name: "Dazed", description: "", modifiers: [{ kind: "forbid", what: "actions" }, { kind: "autofail", save: "agility" }, { kind: "boost", target: "defense", value: "-2" }], ...forRounds(2) });
   assert.equal(addEffectInstance(lv, heroTok, effectToApply(cid)!, null), true);
   const f = fightersOn(lv).get(heroTok)!;
   assert.equal(f.limits?.forbid.action, "Dazed");

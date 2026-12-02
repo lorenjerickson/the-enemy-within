@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, attack, anEffect, fighter, gear, move, mover, resolve } from "./harness";
 import type { Trigger } from "@tew/engine/effects";
+import { forRounds } from "@tew/engine/effects";
 
 const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other", ...t });
 
@@ -91,8 +92,8 @@ test("a planned reaction (Dodge) spends the reaction, so reaction triggers don't
 });
 
 test("Shield-style ability planned as the round's reaction: an effect with a 'would hit' trigger raises defense in time", () => {
-  const shielded = anEffect(50, "Shielded", [{ kind: "boost", target: "defense", value: "+5" }], { rounds: 1 });
-  const ward = anEffect(51, "Ward", [trig({ on: "would_hit", effect: 50, effectOn: "self", given: shielded })], { rounds: 1, endsOnTrigger: true });
+  const shielded = anEffect(50, "Shielded", [{ kind: "boost", target: "defense", value: "+5" }], { ...forRounds(1) });
+  const ward = anEffect(51, "Ward", [trig({ on: "would_hit", effect: 50, effectOn: "self", given: shielded })], { ...forRounds(1), endsOnTrigger: true });
   const shieldUse = gear({ name: "Shield", kind: "reaction", self: true, seconds: 0.5, damage: null, statuses: { minutes: 0.1, self: { source: "Shield", boosts: [], grants: [], effects: [ward] } } });
   // Defense reads its statuses: 12 + any defense boosts.
   const me = fighter({ hp: 20 });

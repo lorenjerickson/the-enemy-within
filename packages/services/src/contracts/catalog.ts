@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { forRounds } from "@tew/engine/effects";
 import type { ActionGrantor, CreatureId, EffectId, ItemId, RankId } from "@tew/domain";
 import type { ActionFields, ActionRepository, EffectFields, EffectRepository, CreatureFields, CreatureRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
 import type { WorldScope } from "../scope.ts";
@@ -177,7 +178,7 @@ export function actionsContract(name: string, repo: () => ActionRepository, scop
     const by: ActionGrantor = { kind: "item", id: item };
     const dazed = {
       id: 7 as EffectId, name: "Dazed", description: "Seeing stars.", modifiers: [{ kind: "boost" as const, target: "attack" as const, value: "-2" }],
-      duration: "rounds" as const, rounds: 2, saveAttr: "fortitude" as const, saveDc: 13, applySaveAttr: "" as const, applySaveDc: 12,
+      ...forRounds(2), saveAttr: "fortitude" as const, saveDc: 13, applySaveAttr: "" as const, applySaveDc: 12,
       applySaveOutcome: "negates" as const, saveWhen: "end" as const, saveAction: true, endsOnDamage: false, endsOnAttack: false,
       endsOnTrigger: false, concentration: false, reapply: "refresh" as const, stackLimit: 0,
     };
@@ -204,7 +205,7 @@ export function effectsContract(name: string, repo: () => EffectRepository, scop
   const poisoned = (more: Partial<EffectFields> = {}): EffectFields => ({
     name: "Poisoned", description: "Sick to the stomach.",
     modifiers: [{ kind: "boost", target: "attack", value: "-2" }, { kind: "boost", target: "save:fortitude", value: "-1" }],
-    duration: "rounds", rounds: 3, saveAttr: "fortitude", saveDc: 12, applySaveAttr: "fortitude", applySaveDc: 11, applySaveOutcome: "halves",
+    ...forRounds(3), saveAttr: "fortitude", saveDc: 12, applySaveAttr: "fortitude", applySaveDc: 11, applySaveOutcome: "halves",
     saveWhen: "start", saveAction: true, endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false,
     reapply: "stack", stackLimit: 3, ...more,
   });

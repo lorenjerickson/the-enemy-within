@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { copyOf, isTuned, tune, tunablesOf } from "@/lib/effectCopy";
 import type { Modifier } from "@tew/engine/effects";
+import { forRounds } from "@tew/engine/effects";
 
 const poisoned = {
   name: "Poisoned", modifiers: [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }, { kind: "boost", target: "attack", value: "-2" }] as Modifier[],

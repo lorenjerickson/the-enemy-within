@@ -1,3 +1,4 @@
+import { forRounds } from "@tew/engine/effects";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { anEffect, fighter, move, mover, resolve } from "./harness";
@@ -30,7 +31,7 @@ test("who it's for: a party-only trap lets the GM's creatures through", () => {
 });
 
 test("a save for half; its effects hang off the damage: half lands them (no saves of their own), a save that stops it stops them", () => {
-  const slow = anEffect(5, "Hobbled", [{ kind: "speed", factor: 0.5 }], { rounds: 2, applySaveAttr: "agility", applySaveDc: 1 }); // would always resist on its own
+  const slow = anEffect(5, "Hobbled", [{ kind: "speed", factor: 0.5 }], { ...forRounds(2), applySaveAttr: "agility", applySaveDc: 1 }); // would always resist on its own
   const half = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ save_attr: "agility", given: [slow] })] });
   assert.equal(half.hp.get(1), 17);
   assert.ok(half.effectInstances.get(1)?.some((a) => a.effect.name === "Hobbled"), "half the damage landed, so Hobbled did");
@@ -43,7 +44,7 @@ test("a save for half; its effects hang off the damage: half lands them (no save
 });
 
 test("a trap with no damage save (or no damage): each effect stands alone, rolling its own save as it lands (Enervate)", () => {
-  const enervated = anEffect(7, "Enervated", [{ kind: "speed", factor: 0.5 }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 12 });
+  const enervated = anEffect(7, "Enervated", [{ kind: "speed", factor: 0.5 }], { ...forRounds(2), applySaveAttr: "fortitude", applySaveDc: 12 });
   const tough = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ damage: null, given: [enervated] })] });
   assert.ok(!tough.effectInstances.get(1)?.length, "beat DC 12 on its own save");
   const weak = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 5 }) }, { traps: [pit({ damage: null, given: [enervated] })] });
@@ -96,8 +97,8 @@ test("round stories: whoever set it off learns how bad (and their own damage); t
 });
 
 test("one d20 per interaction: a trap's two effects with saves of different kinds share one throw; the player is asked once", () => {
-  const net = anEffect(6, "Netted", [{ kind: "speed", factor: 0.5 }], { rounds: 2, applySaveAttr: "agility", applySaveDc: 12 });
-  const venom = anEffect(9, "Poisoned", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 12 });
+  const net = anEffect(6, "Netted", [{ kind: "speed", factor: 0.5 }], { ...forRounds(2), applySaveAttr: "agility", applySaveDc: 12 });
+  const venom = anEffect(9, "Poisoned", [{ kind: "boost", target: "attack", value: "-2" }], { ...forRounds(2), applySaveAttr: "fortitude", applySaveDc: 12 });
   const mods: Record<string, number> = { agility: 2, fortitude: -1 };
   const me = () => fighter({ hp: 20 }, { saveMod: (a) => mods[a] ?? 0 });
   const run = (decisions: Record<string, number> = {}) => resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: me() }, { traps: [pit({ damage: null, given: [net, venom] })], rollers: [1], decisions });
@@ -112,8 +113,8 @@ test("one d20 per interaction: a trap's two effects with saves of different kind
 
 test("one d20 per interaction for the GM's creatures too: rolled once, each save its own modifier", () => {
   let rolls = 0;
-  const net = anEffect(6, "Netted", [{ kind: "speed", factor: 0.5 }], { rounds: 2, applySaveAttr: "agility", applySaveDc: 12 });
-  const venom = anEffect(9, "Poisoned", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 2, applySaveAttr: "fortitude", applySaveDc: 12 });
+  const net = anEffect(6, "Netted", [{ kind: "speed", factor: 0.5 }], { ...forRounds(2), applySaveAttr: "agility", applySaveDc: 12 });
+  const venom = anEffect(9, "Poisoned", [{ kind: "boost", target: "attack", value: "-2" }], { ...forRounds(2), applySaveAttr: "fortitude", applySaveDc: 12 });
   const rat = fighter({ hp: 20 }, { save: () => { rolls++; return { total: 12, text: "rolled" }; }, saveMod: (a) => (a === "agility" ? 0 : -3) });
   const r = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: rat }, { traps: [pit({ damage: null, given: [net, venom] })] });
   assert.equal(rolls, 1);

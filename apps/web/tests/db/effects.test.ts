@@ -7,6 +7,7 @@ import { getEffectDef, listEffectDefs, saveEffectDef, settleEffects } from "@/li
 import { listActions, saveAction } from "@/lib/db/actions";
 import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
 import type { Modifier } from "@tew/engine/effects";
+import { forRounds } from "@tew/engine/effects";
 
 const json = (v: unknown) => JSON.stringify(v);
 const insertEffect = (name: string, modifiers: Modifier[], builtin = "") => Number(db.prepare("INSERT INTO effects (name, description, modifiers, builtin) VALUES (?, '', ?, ?)").run(name, json(modifiers), builtin).lastInsertRowid);
@@ -25,7 +26,7 @@ test("every built-in is seeded once, as a single effect lasting rounds", () => {
 });
 
 test("saving an effect keeps lifecycle fields it isn't given; removing one from the catalog: uses with a copy keep it, older ones without lose it", () => {
-  const id = saveEffectDef(null, { name: "Hasted", description: "", modifiers: [{ kind: "speed", factor: 2 }], rounds: 10, concentration: true });
+  const id = saveEffectDef(null, { name: "Hasted", description: "", modifiers: [{ kind: "speed", factor: 2 }], ...forRounds(10), concentration: true });
   saveEffectDef(id, { name: "Hasted!", description: "Quick", modifiers: [{ kind: "speed", factor: 2 }] });
   const e = getEffectDef(id)!;
   assert.deepEqual([e.name, e.rounds, e.concentration, e.duration], ["Hasted!", 10, true, "rounds"]);

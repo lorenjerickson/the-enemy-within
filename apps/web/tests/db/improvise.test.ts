@@ -1,3 +1,4 @@
+import { forRounds } from "@tew/engine/effects";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
@@ -42,7 +43,7 @@ test("the GM settles it (cost, roll, outcomes); it plays out by the roll: succes
 
 test("an effect outcome on the improviser (or someone else)", () => {
   const lv = level(), tok = placeCharacterToken(lv, character("Ora"), 0, 0);
-  const brave = saveEffectDef(null, { name: "Emboldened", description: "", modifiers: [{ kind: "speed", factor: 1.5 }], rounds: 2 });
+  const brave = saveEffectDef(null, { name: "Emboldened", description: "", modifiers: [{ kind: "speed", factor: 1.5 }], ...forRounds(2) });
   const id = askImprovise(lv, tok, "a rousing yell");
   agreeImprovisation(id, { name: "Rousing yell", cost: "bonus", seconds: 1, roll: null, success: { kind: "effect", effect: brave, on: "self" } });
   const told = playImprovisation(getImprovisation(id)!);

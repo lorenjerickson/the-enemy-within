@@ -178,6 +178,8 @@ export const durationRounds = (d: Duration): number | null =>
 
 /** Whether an effect wears off by itself, so something can put it on for a while (E6: anything but permanent). */
 export const wearsOff = (e: Pick<Effect, "duration">): boolean => e.duration === "rounds";
+/** An effect lasting n rounds: its duration fields (E6-2b: `{ duration: { n, unit: "rounds" } }`). */
+export const forRounds = (n: number) => ({ duration: "rounds" as const, rounds: n });
 /** The rounds an effect lasts as it lands on someone (E6-3: null for a permanent one). */
 export const landingRounds = (e: Effect): number => e.rounds;
 

@@ -1,3 +1,4 @@
+import { forRounds } from "@tew/engine/effects";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, attack, anEffect, fighter, gear, mover, resolve, wall } from "./harness";
@@ -93,7 +94,7 @@ test("'as they come into it' areas catch someone walking in, once a round", () =
 });
 
 test("a lasting area's effects land on those who fail its save", () => {
-  const burning = anEffect(9, "Burning", [{ kind: "periodic", value: "1", heal: false, damageType: "fire" }], { rounds: 2 });
+  const burning = anEffect(9, "Burning", [{ kind: "periodic", value: "1", heal: false, damageType: "fire" }], { ...forRounds(2) });
   const r = resolve([mover(2, { col: 5, row: 5 })], { 2: fighter({ save: 5 }) }, { lasting: [lastingAt(5, 5, { effects: [burning] })] });
   assert.ok(r.effectInstances.get(2)?.some((a) => a.effect.name === "Burning"));
 });
@@ -115,7 +116,7 @@ test("a player's character rolls their own area save: the round waits for it, th
 });
 
 test("'stays in it' areas: their effects last only while inside (off as they leave); 'leaves it' areas catch whoever leaves", () => {
-  const slippery = anEffect(11, "Slippery", [{ kind: "speed", factor: 0.5 }], { rounds: 5 });
+  const slippery = anEffect(11, "Slippery", [{ kind: "speed", factor: 0.5 }], { ...forRounds(5) });
   const through = [mover(2, { col: 2, row: 5 }, [{ kind: "move", to: { col: 5, row: 5 }, feet: 15 }, { kind: "move", to: { col: 9, row: 5 }, feet: 20 }])];
   const slick = lastingAt(5, 5, { name: "Oil slick", damage: null, fires: ["inside"], effects: [slippery] });
   const r = resolve(through, { 2: fighter({ save: 5 }) }, { lasting: [slick] });
@@ -215,7 +216,7 @@ test("an area with no damage of its own (a smoke bomb) hurts no one: not the use
 });
 
 test("an area attack's effects hang off its damage save: half lands them without their own save, a save that stops the damage stops them (the poisoned dagger shape)", () => {
-  const poisoned = anEffect(8, "Poisoned", [{ kind: "boost", target: "attack", value: "-2" }], { rounds: 3, applySaveAttr: "fortitude", applySaveDc: 1 }); // would always resist on its own
+  const poisoned = anEffect(8, "Poisoned", [{ kind: "boost", target: "attack", value: "-2" }], { ...forRounds(3), applySaveAttr: "fortitude", applySaveDc: 1 }); // would always resist on its own
   const venom = (half: boolean) => fireball({ area: { shape: "circle", ft: 10, dc: 13, save: "agility", half }, statuses: { minutes: 0.1, target: { source: "Venom", boosts: [], grants: [], effects: [poisoned] } } });
   const run = (half: boolean) => resolve(
     [mover(1, { col: 0, row: 0 }, [act("attack", { use: venom(half), aim: aimAt(5, 5) })]), mover(2, { col: 5, row: 5 }), mover(3, { col: 6, row: 5 })],
