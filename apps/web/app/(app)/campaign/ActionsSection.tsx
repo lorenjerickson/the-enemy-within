@@ -1,5 +1,5 @@
 import type { Action, ActionGrantor } from "@tew/domain";
-import { describeEffect, withLifecycleDefaults, type Effect } from "@tew/engine/effects";
+import { describeEffect, wearsOff, withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 import { deleteAction, submitAction } from "./actions";
 import type { EffectOption } from "./EffectChips";
 import ActionInterview from "./ActionInterview";
@@ -12,7 +12,7 @@ import { currentScope, services } from "@/lib/services";
 function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOption[] {
   return effects.map((e) => ({
     id: e.id, name: e.name, about: describeEffect(withLifecycleDefaults(e)) || e.description, description: e.description,
-    unavailable: e.duration === "rounds" || grants.some((x) => x.id === e.id) ? undefined : e.duration === "always" ? "lasts always: for creatures" : "while equipped: for items",
+    unavailable: wearsOff(e) || grants.some((x) => x.id === e.id) ? undefined : e.duration === "always" ? "lasts always: for creatures" : "while equipped: for items",
   }));
 }
 

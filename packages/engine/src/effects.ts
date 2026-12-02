@@ -176,6 +176,11 @@ export const UNIT_SECONDS: Record<TimeUnit, number> = { rounds: 6, seconds: 1, m
 export const durationRounds = (d: Duration): number | null =>
   d === "instant" ? 0 : d === "permanent" ? null : Math.ceil((d.n * UNIT_SECONDS[d.unit]) / UNIT_SECONDS.rounds);
 
+/** Whether an effect wears off by itself, so something can put it on for a while (E6: anything but permanent). */
+export const wearsOff = (e: Pick<Effect, "duration">): boolean => e.duration === "rounds";
+/** The rounds an effect lasts as it lands on someone (E6-3: null for a permanent one). */
+export const landingRounds = (e: Effect): number => e.rounds;
+
 /** A duration in words: "instant", "permanent", "3 rounds", "1 minute". */
 export const describeDuration = (d: Duration): string =>
   typeof d === "string" ? d : `${d.n} ${d.n === 1 ? d.unit.slice(0, -1) : d.unit}`;

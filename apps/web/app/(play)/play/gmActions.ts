@@ -20,7 +20,7 @@ import type { Attributes } from "@/lib/attributes";
 import { getPendingRound } from "@/lib/db/rounds";
 import { addEffectInstance, removeEffectInstance } from "@/lib/db/effects";
 import { getTokenMover } from "@/lib/db/tokens";
-import { withLifecycleDefaults, describeEffect } from "@tew/engine/effects";
+import { wearsOff, withLifecycleDefaults, describeEffect } from "@tew/engine/effects";
 const listTokensById = (id: number) => { const t = getTokenMover(id); return t ? { id: t.token_id, level_id: t.level_id } : undefined; };
 import { hidingPlaces, settleHide, reveal as revealToken } from "./hiding";
 import { planEnd, timeline } from "@/lib/roundPlan";
@@ -269,7 +269,7 @@ export async function gmHiddenStealth(tokenId: number): Promise<number | null> {
 /** The catalog effects that last a number of rounds, for putting one on a token by hand. */
 export async function gmEffectCatalog(): Promise<{ id: number; name: string; text: string }[]> {
   await requireGm();
-  return services.effects.effects(currentScope()).filter((e) => e.duration === "rounds").map((e) => ({ id: e.id, name: e.name, text: describeEffect(withLifecycleDefaults(e)) }));
+  return services.effects.effects(currentScope()).filter(wearsOff).map((e) => ({ id: e.id, name: e.name, text: describeEffect(withLifecycleDefaults(e)) }));
 }
 
 /** The GM puts a catalog effect on a token (again: by its rule for being put on again). */

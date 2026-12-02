@@ -1,5 +1,5 @@
 import { db } from "@/lib/db/connection";
-import { reapplied } from "@tew/engine/effects";
+import { landingRounds, reapplied } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
 import type { Attribute } from "@/lib/attributes";
@@ -130,7 +130,7 @@ export function addEffectInstance(levelId: number, tokenId: number, effect: Effe
     saveEffectInstances(levelId, all);
     return true;
   }
-  const r = reapplied(all.get(tokenId) ?? [], effect, effect.rounds, by);
+  const r = reapplied(all.get(tokenId) ?? [], effect, landingRounds(effect), by);
   if (!r.applied) return false;
   all.set(tokenId, r.list);
   saveEffectInstances(levelId, all);

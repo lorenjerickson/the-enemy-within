@@ -5,7 +5,7 @@ import { rollDice, usingDice } from "./dice.ts";
 import { critImmune, describeStatus, type Status } from "./status.ts";
 /** "critical " (or a critical against someone immune to them: a normal hit), for the log. */
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
-import { blindRangeOf, savePct, whileWithin } from "./effects.ts";
+import { blindRangeOf, landingRounds, savePct, whileWithin } from "./effects.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
 import { afterResist, combineResist, describeEffect, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
@@ -247,7 +247,7 @@ export function resolveMovement(
   /** Puts an effect on someone mid-round (`aura`: from that creature's aura, while they're within it); false if they resist it or nothing changes. */
   const putOn = (id: number, c: Effect, by: number | null, sec: number, aura?: number, area?: number): boolean => {
     // A save as it lands: a player rolls their own (the round waits for it), the server rolls for the GM's creatures.
-    let rounds = c.rounds;
+    let rounds = landingRounds(c);
     if (c.applySaveAttr) {
       const dc = c.applySaveDc ?? 12;
       const total = saveAgainst(id, c.applySaveAttr, dc, `save:${sec}:${c.id}:${id}`, c.name, sec);
@@ -257,7 +257,7 @@ export function resolveMovement(
           story.push({ sec, k: "effectEnds", who: id, name: c.name, why: "resisted" });
           return false;
         }
-        rounds = Math.max(1, Math.ceil(c.rounds / 2));
+        rounds = Math.max(1, Math.ceil(landingRounds(c) / 2));
         log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}): ${rounds} round${rounds === 1 ? "" : "s"}.`);
       } else log.push(`${sec} s: ${nameOf(id)} fails to resist ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}).`);
     }
