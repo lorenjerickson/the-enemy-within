@@ -6,7 +6,7 @@
 import { NO_SAVE_DC, UNTIL_REMOVED, type AreaFires } from "@/lib/aoe";
 import type { Attribute } from "@/lib/attributes";
 import type { VfxKind } from "@/lib/vfxDraw";
-import type { Effect } from "@tew/engine/effects";
+import type { Effect, WhenEnds } from "@tew/engine/effects";
 import { tunableCopy } from "@/lib/effectCopy";
 import { TRAITS, type Hazard, type SetOffBy, type Trait } from "@/lib/hazards";
 import type { TrapOften, TrapWho } from "@/lib/traps";
@@ -27,6 +27,7 @@ export interface Answers {
   activeFor: "instant" | "time" | "untilOff";
   activeRounds: number; // "time": how many rounds it stays active once set off
   fires: AreaFires[]; // while active, it catches whoever…
+  effectsWhenEnds: WhenEnds; // caught while inside: what its effects do once someone leaves (E6-6)
   who: TrapWho;
   often: TrapOften;
   stops: boolean;
@@ -54,12 +55,12 @@ export interface Answers {
   deactivatesWhen: string;
 }
 
-export type Question = "name" | "preset" | "activation" | "activeFor" | "catches" | "who" | "often" | "stops" | "visible" | "look" | "damage" | "effects" | "lingers" | "traits" | "lasts" | "when";
+export type Question = "name" | "preset" | "activation" | "activeFor" | "catches" | "who" | "often" | "stops" | "visible" | "look" | "damage" | "effects" | "leaves" | "lingers" | "traits" | "lasts" | "when";
 
 /** The questions for these answers: presets only for a new hazard; how long it stays active only for a dormant one; whom it catches unless it acts for an instant. */
 export function questions(a: Answers, isNew = false): Question[] {
   const dormantInstant = a.activation === "dormant" && a.activeFor === "instant";
-  return ["name", ...(isNew ? (["preset"] as const) : []), "activation", ...(a.activation === "dormant" ? (["activeFor"] as const) : []), ...(dormantInstant ? [] : (["catches"] as const)), "who", "often", "stops", "visible", "look", "damage", "effects", "lingers", "traits", "lasts", "when"];
+  return ["name", ...(isNew ? (["preset"] as const) : []), "activation", ...(a.activation === "dormant" ? (["activeFor"] as const) : []), ...(dormantInstant ? [] : (["catches"] as const)), "who", "often", "stops", "visible", "look", "damage", "effects", ...(!dormantInstant && a.fires.includes("inside") ? (["leaves"] as const) : []), "lingers", "traits", "lasts", "when"]; // leaves: only for one that catches whoever stays in it
 }
 
 /** The answers for a hazard as it is (`now`: game minutes, for how long it has left). */
@@ -67,7 +68,7 @@ export function answersFromHazard(h: Partial<Hazard>, now = 0): Answers {
   return {
     name: h.name ?? "", activation: h.activation ?? "always", setOffBy: h.setOffBy ?? (h.activation === "dormant" ? ["enter"] : []), byTrigger: !!h.byTrigger,
     activeFor: h.activeFor ?? "instant", activeRounds: Math.max(1, Math.round((h.activeMinutes ?? 1) * 10)),
-    fires: h.fires ?? ["enter"], who: h.who ?? "", often: h.often ?? "always", stops: !!h.stops,
+    fires: h.fires ?? ["enter"], effectsWhenEnds: h.effectsWhenEnds ?? "ends", who: h.who ?? "", often: h.often ?? "always", stops: !!h.stops,
     visibility: h.visibility ?? "shown", findDc: h.findDc ?? 14, look: h.noLook ? "none" : h.look ?? "fog", sound: h.sound ?? null, soundHidden: !!h.soundHidden, obscures: !!h.obscures, traits: h.traits ?? [],
     damage: h.damage ?? "", damageType: h.damageType ?? "", damageSave: !!h.damage && (h.dc ?? NO_SAVE_DC) < NO_SAVE_DC, saveAttr: h.save ?? "agility", saveDc: (h.dc ?? NO_SAVE_DC) < NO_SAVE_DC ? h.dc! : 12, half: h.half ?? true,
     effectIds: (h.effects ?? []).map((c) => c.id), effectCopies: Object.fromEntries((h.effects ?? []).map((c) => [c.id, tunableCopy(c)])), lingers: !!h.lingers, buildUp: h.buildUp ?? 1, decay: h.decay ?? 2, flammable: !!h.flammable,
@@ -83,7 +84,7 @@ export function hazardPatch(a: Answers): Partial<Hazard> {
     name: a.name.trim() || "Hazard", activation: a.activation,
     setOffBy: dormant ? a.setOffBy : [], byTrigger: dormant && a.byTrigger,
     activeFor: dormant ? a.activeFor : "instant", activeMinutes: dormant && a.activeFor === "time" ? a.activeRounds / 10 : undefined,
-    fires: a.fires.length ? a.fires : ["enter"], who: a.who, often: a.often, stops: a.stops,
+    fires: a.fires.length ? a.fires : ["enter"], effectsWhenEnds: a.effectsWhenEnds, who: a.who, often: a.often, stops: a.stops,
     visibility: a.visibility, findDc: a.findDc, noLook: a.look === "none", ...(a.look !== "none" ? { look: a.look } : {}), sound: a.sound ?? undefined, soundHidden: !!a.sound && a.soundHidden, obscures: a.obscures, traits: a.traits,
     damage: a.damage.trim() || null, damageType: a.damageType || undefined, save: a.saveAttr, dc: a.damage.trim() && a.damageSave ? a.saveDc : NO_SAVE_DC, half: a.half,
     lingers: a.lingers, buildUp: a.buildUp, decay: a.decay, flammable: a.flammable,
@@ -130,6 +131,7 @@ export function answerLine(q: Question, a: Answers): [string, string] {
     case "look": return ["Look and sound", `${a.look === "none" ? "An outline" : a.look}${a.sound ? `, a sound${a.soundHidden ? " (heard while hidden)" : ""}` : ""}${a.obscures ? ", obscures sight" : ""}`];
     case "damage": return ["Damage", a.damage ? `${a.damage}${a.damageType ? ` ${a.damageType}` : ""}${a.damageSave ? `, ${cap(a.saveAttr)} DC ${a.saveDc} for ${a.half ? "half" : "none"}` : ""}` : "None"];
     case "effects": return ["Effects", a.effectIds.length ? `${a.effectIds.length} from the catalog` : "None"];
+    case "leaves": return ["When someone leaves it, its effects", a.effectsWhenEnds === "runs" ? "Last their own duration" : "End at once"];
     case "lingers": return ["Lingering, flammable", [a.lingers ? `lingers (+${a.buildUp}, −${a.decay})` : "", a.flammable ? "flammable" : ""].filter(Boolean).join(", ") || "Neither"];
     case "when": return ["Scripted", [a.activatesWhen.trim() && `activates when ${a.activatesWhen.trim()}`, a.deactivatesWhen.trim() && `deactivates when ${a.deactivatesWhen.trim()}`].filter(Boolean).join("; ") || "No"];
     case "traits": return ["The place", a.traits.length ? a.traits.map((t) => TRAITS.find(([k]) => k === t)?.[1].split(":")[0] ?? t).join(", ") : "Nothing special"];

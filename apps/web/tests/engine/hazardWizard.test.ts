@@ -14,6 +14,10 @@ test("the questions branch: presets for a new one; how long it's active only whe
   const always = answersFromHazard({ name: "Fire wall" });
   assert.deepEqual(questions(always, true).slice(0, 7), ["name", "preset", "activation", "catches", "who", "often", "stops"]);
   assert.deepEqual(questions(always).slice(-8), ["visible", "look", "damage", "effects", "lingers", "traits", "lasts", "when"]);
+  const inside = { ...always, fires: ["inside" as const] }; // catches whoever stays in it: what its effects do as they leave (E6-6)
+  assert.deepEqual(questions(inside).slice(-9), ["visible", "look", "damage", "effects", "leaves", "lingers", "traits", "lasts", "when"]);
+  assert.deepEqual(answerLine("leaves", { ...inside, effectsWhenEnds: "runs" }), ["When someone leaves it, its effects", "Last their own duration"]);
+  assert.equal(hazardPatch({ ...inside, effectsWhenEnds: "runs" }).effectsWhenEnds, "runs");
   const pit = { ...always, activation: "dormant" as const, activeFor: "instant" as const };
   assert.deepEqual(questions(pit).slice(0, 6), ["name", "activation", "activeFor", "who", "often", "stops"]);
   assert.deepEqual(questions({ ...pit, activeFor: "time" }).slice(0, 7), ["name", "activation", "activeFor", "catches", "who", "often", "stops"]);
