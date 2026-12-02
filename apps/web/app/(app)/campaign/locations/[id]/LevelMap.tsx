@@ -8,7 +8,7 @@ import { listMapTriggers } from "@/lib/db/traps";
 import { triggerSeen } from "@/lib/triggers";
 import { auraLooks } from "@/lib/auraSync";
 import { getPartyStart, listStructures, listTiles, type MapLevel } from "@/lib/db/maps";
-import { listEffects, listControls, listLights, listNotes } from "@/lib/db/mapThings";
+import { listVfx, listControls, listLights, listNotes } from "@/lib/db/mapThings";
 import { listCharacters, listCreatureKinds } from "@/lib/db/catalog";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
 import { listLastingAreas } from "@/lib/db/areas";
@@ -97,7 +97,7 @@ export default function LevelMap({
       figureHeight={level.figure_height}
       lights={listLights(level.id)}
       notes={gm ? listNotes(level.id) : []}
-      effects={listEffects(level.id)}
+      effects={listVfx(level.id)}
       scriptNames={gm ? scriptNames(level.id) : {}}
       controls={gm ? listControls(level.id) : []}
       audioAssets={gm ? listAssets({ type: "audio", usage: "ambient" }) : []}

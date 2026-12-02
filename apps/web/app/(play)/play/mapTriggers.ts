@@ -39,7 +39,7 @@ export function fireTrigger(levelId: number, t: MapTrigger, tokenId: number | nu
       else if (o.to === "close") setDoorOpen(o.door, false);
       else setDoorLocked(o.door, o.to === "lock");
     } else if (o.kind === "light") setMapThingOn("light_sources", o.light, o.on);
-    else if (o.kind === "effect") setMapThingOn("map_effects", o.effect, o.on);
+    else if (o.kind === "effect") setMapThingOn("map_vfx", o.effect, o.on);
     else if (o.kind === "secret") {
       setSecretRevealed(o.secret, true);
       const d = listSecrets(levelId).find((s) => s.id === o.secret)?.discovery_id;

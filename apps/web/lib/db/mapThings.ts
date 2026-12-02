@@ -38,12 +38,12 @@ export function updateLight(id: number, l: { radius: number; flicker: boolean; o
 }
 
 /** Renames a light, effect or door (the name scripts use). */
-export function renameMapThing(table: "light_sources" | "map_effects" | "map_structures", id: number, name: string): void {
+export function renameMapThing(table: "light_sources" | "map_vfx" | "map_structures", id: number, name: string): void {
   db.prepare<[string, number]>(`UPDATE ${table} SET name = ? WHERE id = ?`).run(name.trim(), id);
   nameUnnamed();
 }
 
-export function setMapThingOn(table: "light_sources" | "map_effects", id: number, on: boolean): void {
+export function setMapThingOn(table: "light_sources" | "map_vfx", id: number, on: boolean): void {
   db.prepare<[number, number]>(`UPDATE ${table} SET enabled = ? WHERE id = ?`).run(on ? 1 : 0, id);
 }
 
@@ -118,7 +118,7 @@ export function deleteControl(id: number): void {
 // ---------- Effects ----------
 
 /** An animated effect on a level. With no area it covers the whole map; otherwise the w × h cells from (x, y). */
-export interface MapEffect {
+export interface MapVfx {
   id: number;
   kind: EffectKind;
   x: number | null;
@@ -130,32 +130,32 @@ export interface MapEffect {
   enabled: 0 | 1; // switched on
 }
 
-export function listEffects(levelId: number): MapEffect[] {
-  return db.prepare<[number], MapEffect>("SELECT id, kind, x, y, w, h, intensity, name, enabled FROM map_effects WHERE level_id = ? ORDER BY id").all(levelId);
+export function listVfx(levelId: number): MapVfx[] {
+  return db.prepare<[number], MapVfx>("SELECT id, kind, x, y, w, h, intensity, name, enabled FROM map_vfx WHERE level_id = ? ORDER BY id").all(levelId);
 }
 
-export function addEffect(levelId: number, e: Omit<MapEffect, "id" | "name" | "enabled">): void {
-  db.prepare<Omit<MapEffect, "id" | "name" | "enabled"> & { level_id: number }>(
-    "INSERT INTO map_effects (level_id, kind, x, y, w, h, intensity) VALUES (@level_id, @kind, @x, @y, @w, @h, @intensity)"
+export function addVfx(levelId: number, e: Omit<MapVfx, "id" | "name" | "enabled">): void {
+  db.prepare<Omit<MapVfx, "id" | "name" | "enabled"> & { level_id: number }>(
+    "INSERT INTO map_vfx (level_id, kind, x, y, w, h, intensity) VALUES (@level_id, @kind, @x, @y, @w, @h, @intensity)"
   ).run({ ...e, level_id: levelId });
   nameUnnamed();
 }
 
 /** What scripts can change on an effect. */
-export function updateEffect(id: number, e: { intensity: number; on: boolean }): void {
-  db.prepare<[number, number, number]>("UPDATE map_effects SET intensity = ?, enabled = ? WHERE id = ?").run(Math.min(1, Math.max(0, e.intensity)), e.on ? 1 : 0, id);
+export function updateVfx(id: number, e: { intensity: number; on: boolean }): void {
+  db.prepare<[number, number, number]>("UPDATE map_vfx SET intensity = ?, enabled = ? WHERE id = ?").run(Math.min(1, Math.max(0, e.intensity)), e.on ? 1 : 0, id);
 }
 
-export function moveEffect(id: number, x: number, y: number): void {
-  db.prepare<[number, number, number]>("UPDATE map_effects SET x = ?, y = ? WHERE id = ? AND w IS NOT NULL").run(x, y, id);
+export function moveVfx(id: number, x: number, y: number): void {
+  db.prepare<[number, number, number]>("UPDATE map_vfx SET x = ?, y = ? WHERE id = ? AND w IS NOT NULL").run(x, y, id);
 }
 
-export function setEffectIntensity(id: number, intensity: number): void {
-  db.prepare<[number, number]>("UPDATE map_effects SET intensity = ? WHERE id = ?").run(Math.min(1, Math.max(0, intensity)), id);
+export function setVfxIntensity(id: number, intensity: number): void {
+  db.prepare<[number, number]>("UPDATE map_vfx SET intensity = ? WHERE id = ?").run(Math.min(1, Math.max(0, intensity)), id);
 }
 
-export function deleteEffect(id: number): void {
-  db.prepare<[number]>("DELETE FROM map_effects WHERE id = ?").run(id);
+export function deleteVfx(id: number): void {
+  db.prepare<[number]>("DELETE FROM map_vfx WHERE id = ?").run(id);
 }
 
 export function addMapFx(levelId: number, starts: number, fx: Fx): void {

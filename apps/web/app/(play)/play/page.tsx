@@ -37,7 +37,7 @@ import SoundControl from "./SoundControl";
 import ImprovisingCard from "./ImprovisingCard";
 import ImproviseResult from "./ImproviseResult";
 import type { ImproviseChoices } from "./ImproviseWindow";
-import { listLights, listEffects } from "@/lib/db/mapThings";
+import { listLights, listVfx } from "@/lib/db/mapThings";
 import { listSecrets } from "@/lib/db/story";
 
 import { listLibraryScripts } from "@/lib/scriptLibrary";
@@ -336,7 +336,7 @@ function improviseChoices(levelId: number): ImproviseChoices {
     things: {
       door: listStructures(levelId).filter((x) => x.kind === "door").map((x) => ({ id: x.id, name: x.name || `Door ${x.id}` })),
       light: listLights(levelId).map((x) => ({ id: x.id, name: x.name ?? `Light ${x.id}` })),
-      effect: listEffects(levelId).map((x) => ({ id: x.id, name: x.name })),
+      effect: listVfx(levelId).map((x) => ({ id: x.id, name: x.name })),
       secret: listSecrets(levelId).map((x) => ({ id: x.id, name: x.name })),
       discovery: services.story.discoveries(currentScope()).map((x) => ({ id: x.id, name: x.title })),
       area: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),

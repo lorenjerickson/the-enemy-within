@@ -11,7 +11,7 @@ import { landingRow, snapHeight } from "@/lib/gravity";
 import { snapWallEnd } from "@/lib/wallSnap";
 import type { MapSecret } from "@/lib/db/story";
 import type { Effect } from "@tew/engine/effects";
-import type { MapEffect, LightSource, MapControl, MapNote } from "@/lib/db/mapThings";
+import type { MapVfx, LightSource, MapControl, MapNote } from "@/lib/db/mapThings";
 import type { AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
 import type { MapStructure, MapTile } from "@/lib/db/maps";
 import type { MapToken } from "@/lib/db/tokens";
@@ -168,7 +168,7 @@ export default function MapView({
   dockOpposite?: { tools: DockTool[]; initial?: string | null }; // a second dock on the other edge (players: their sheet on the left)
   lights: LightSource[];
   notes: MapNote[];
-  effects: MapEffect[];
+  effects: MapVfx[];
   controls: MapControl[];
   scriptNames: ScriptNames; // names for the script editor's suggestions (this level's lights, doors …)
 }) {
@@ -362,7 +362,7 @@ export default function MapView({
   const anyFlicker = optimisticLights.some((l) => l.flicker) && !hiddenSet.has("lighting");
   const anyEffect = (effects.length > 0 || lasting.length > 0) && !hiddenSet.has("effects");
   // Placed effects, with moves shown straight away (optimistic) and the one being dragged offset by the drag.
-  const [optimisticEffects, moveEffectLocally] = useOptimistic(effects, (es: MapEffect[], m: { id: number; x: number; y: number }) =>
+  const [optimisticEffects, moveEffectLocally] = useOptimistic(effects, (es: MapVfx[], m: { id: number; x: number; y: number }) =>
     es.map((e) => (e.id === m.id ? { ...e, x: m.x, y: m.y } : e))
   );
   const [draggingEffect, setDraggingEffect] = useState<{ id: number; grab: { x: number; y: number }; dx: number; dy: number } | null>(null);
@@ -1767,8 +1767,8 @@ export default function MapView({
                   )
                 }
                 onIntensity={(id, v) => startTransition(() => changeEffectIntensity(locationId, id, v))}
-                onRename={(id, name) => startTransition(() => renameThing(locationId, "map_effects", id, name))}
-                onSwitch={(id, on) => startTransition(() => switchThing(locationId, "map_effects", id, on))}
+                onRename={(id, name) => startTransition(() => renameThing(locationId, "map_vfx", id, name))}
+                onSwitch={(id, on) => startTransition(() => switchThing(locationId, "map_vfx", id, on))}
                 onRemove={(id) => startTransition(() => removeEffect(locationId, id))}
               />
             ) : selected === "lighting" ? (

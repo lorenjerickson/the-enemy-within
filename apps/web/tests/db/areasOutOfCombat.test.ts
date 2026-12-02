@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
-import { addEffect } from "@/lib/db/mapThings";
+import { addVfx } from "@/lib/db/mapThings";
 import { addLastingArea, listHazards, spreadFire, getLastingArea, listLastingAreas } from "@/lib/db/areas";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
@@ -125,15 +125,15 @@ test("visibility: players see shown areas; hidden ones once found (walking into 
 
 test("a fire map effect burns whoever walks through it (no save); switched off, it doesn't", () => {
   const lv = level();
-  addEffect(lv, { kind: "fire", x: 2, y: 0, w: 2, h: 2, intensity: 0.5 });
+  addVfx(lv, { kind: "fire", x: 2, y: 0, w: 2, h: 2, intensity: 0.5 });
   const tok = placeCharacterToken(lv, character("Kit", { health: "40" }), 0, 1);
   const w = walkRoute(lv, tok, row(1, 0, 6));
   assert.ok(tokenHealth(tok)!.current < 40);
   assert.ok(w.told.some((t) => /You walk into Fire 1! You're hurt/.test(t)), w.told.join(" | "));
   assert.ok(w.told.some((t) => /Fire 1/.test(t)), "it keeps burning after (how long depends on the 1d6)");
   const lv2 = level();
-  addEffect(lv2, { kind: "fire", x: 2, y: 0, w: 2, h: 2, intensity: 0.5 });
-  db.prepare("UPDATE map_effects SET enabled = 0 WHERE level_id = ?").run(lv2);
+  addVfx(lv2, { kind: "fire", x: 2, y: 0, w: 2, h: 2, intensity: 0.5 });
+  db.prepare("UPDATE map_vfx SET enabled = 0 WHERE level_id = ?").run(lv2);
   const t2 = placeCharacterToken(lv2, character("Lu", { health: "40" }), 0, 1);
   walkRoute(lv2, t2, row(1, 0, 6));
   assert.equal(tokenHealth(t2)!.current, 40);
@@ -144,7 +144,7 @@ test("out of a round: a fire map effect (or a fire area) touching a flammable ar
   const oil = addLastingArea(lv, { name: "Oil slick", look: "oil", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], flammable: true, drawn: true });
   spreadFire(lv);
   assert.equal(getLastingArea(oil)!.flammable, true, "nothing burning yet");
-  addEffect(lv, { kind: "fire", x: 3, y: 0, w: 2, h: 2, intensity: 0.5 });
+  addVfx(lv, { kind: "fire", x: 3, y: 0, w: 2, h: 2, intensity: 0.5 });
   spreadFire(lv);
   const lit = getLastingArea(oil)!;
   assert.equal(lit.name, "Oil slick (burning)");

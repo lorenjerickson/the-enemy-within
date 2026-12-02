@@ -13,7 +13,7 @@ const FX_LEAD_MS = 1500;
 import { characterHealth, saveCharacterHealth, saveTokenHealth, tokenHealth } from "./health";
 import { currentScope, services } from "@/lib/services";
 import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortraitLevel, isGridlessLevel, listStructures, type MapStructure, listLocations } from "@/lib/db/maps";
-import { listLights, updateLight, listEffects, updateEffect, addMapFx } from "@/lib/db/mapThings";
+import { listLights, updateLight, listVfx, updateVfx, addMapFx } from "@/lib/db/mapThings";
 import { addCreatureToken, getLevelPlace, listCharacterStates, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
 import { getEncounter, saveEncounter } from "@/lib/db/encounters";
 import { listCreatureKinds } from "@/lib/db/catalog";
@@ -216,7 +216,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   const lights = listLights(levelId).map((l): ScriptLight => ({
     id: l.id, name: l.name, kind: l.kind, range: l.radius, flicker: !!l.flicker, on: !!l.enabled,
   }));
-  const effects = listEffects(levelId).map((e): ScriptEffect => ({ id: e.id, name: e.name, kind: e.kind, intensity: e.intensity, on: !!e.enabled }));
+  const effects = listVfx(levelId).map((e): ScriptEffect => ({ id: e.id, name: e.name, kind: e.kind, intensity: e.intensity, on: !!e.enabled }));
   const doors = changes.structures
     .filter((s) => s.kind === "door")
     .map((s): ScriptDoor => ({ id: s.id, name: s.name ?? `Door ${s.id}`, open: !!s.open, locked: !!s.locked }));
@@ -264,7 +264,7 @@ function saveActors(changes: ActorChanges, location: CurrentLocation): void {
   // Lighting, effects and doors (small lists, so simply written back).
   saveIllumination(changes.levelId, Number(location.illumination) / 100); // scripts use percent; stored as 0..1
   for (const l of location.lights.items) updateLight(l.id, { radius: l.range, flicker: l.flicker, on: l.on });
-  for (const f of location.effects.items) updateEffect(f.id, { intensity: f.intensity, on: f.on });
+  for (const f of location.effects.items) updateVfx(f.id, { intensity: f.intensity, on: f.on });
   for (const d of location.doors.items) {
     setDoorLocked(d.id, d.locked); // locking shuts it; unlock before opening
     setDoorOpen(d.id, d.open && !d.locked);

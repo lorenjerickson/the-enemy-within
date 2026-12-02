@@ -10,7 +10,7 @@ import type { Action, Character, Creature, Item } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
 import type { EffectInstance as AppEffectInstance, Effect, EffectDef, Lifecycle, Modifier } from "@tew/engine/effects";
 import type { Location, MapLevel, MapStructure, MapTile, PartyStart } from "@/lib/db/maps";
-import type { LightSource, MapControl, MapEffect, MapNote } from "@/lib/db/mapThings";
+import type { LightSource, MapControl, MapVfx, MapNote } from "@/lib/db/mapThings";
 import type { MapSecret } from "@/lib/db/story";
 import type { AmbientClip, AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
 import type { MapBackground, MapGrid, MapImage, TemplateColors } from "@/lib/maps";
@@ -91,7 +91,7 @@ export type Checks = [
   Expect<Same<Unbrand<D.MapImage>, MapImage>>, Expect<Same<Unbrand<D.TemplateColors>, TemplateColors>>, Expect<Same<Unbrand<D.MapBackground>, MapBackground>>, Expect<Same<Unbrand<D.MapGrid>, MapGrid>>,
   Expect<Parity<D.Structure & State<D.StructureState, "structureId">, MapStructure, "open" | "locked", "level_id", "target_name">>,
   Expect<Parity<D.Light & State<D.LightState, "lightId">, LightSource, "flicker", "level_id" | "on", "enabled">>,
-  Expect<Parity<D.MapEffect & State<D.MapEffectState, "mapEffectId">, MapEffect, never, "level_id" | "on", "enabled">>,
+  Expect<Parity<D.MapVfx & State<D.MapVfxState, "mapVfxId">, MapVfx, never, "level_id" | "on", "enabled">>,
   Expect<Parity<D.Secret & State<D.SecretState, "secretId">, MapSecret, "revealed", "level_id">>,
   Expect<Parity<D.MapTile, MapTile, never, "level_id", "name" | "url">>,
   Expect<Parity<D.MapNote, MapNote, never, "level_id">>,

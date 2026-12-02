@@ -39,6 +39,7 @@ export function renameColumn(table: string, from: string, to: string): void {
 renameTable("sessions", "logins"); // login tokens ("session" means a game night)
 renameTable("creatures", "creature_kinds"); // stat blocks ("Rat"); a creature is one placed in the world
 renameTable("token_afflictions", "effect_instances"); // effects on creatures now (E4a-2)
+renameTable("map_effects", "map_vfx"); // the map's placed visual effects: VFX, never "effects" (Loren, 2026-12-01)
 renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
 renameColumn("map_tokens", "creature_id", "creature_kind_id");
 renameColumn("actions", "creature_id", "creature_kind_id");
@@ -265,8 +266,8 @@ export function nameUnnamed(): void {
   const has = (table: string, column: string) =>
     db.prepare<[], { name: string }>(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
   if (has("light_sources", "name")) db.exec("UPDATE light_sources SET name = 'Light ' || id WHERE name IS NULL OR name = ''");
-  if (has("map_effects", "name"))
-    db.exec("UPDATE map_effects SET name = upper(substr(kind, 1, 1)) || substr(kind, 2) || ' ' || id WHERE name IS NULL OR name = ''");
+  if (has("map_vfx", "name"))
+    db.exec("UPDATE map_vfx SET name = upper(substr(kind, 1, 1)) || substr(kind, 2) || ' ' || id WHERE name IS NULL OR name = ''");
   if (has("map_structures", "name")) db.exec("UPDATE map_structures SET name = 'Door ' || id WHERE kind = 'door' AND (name IS NULL OR name = '')");
 }
 
@@ -337,7 +338,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS script_triggers (
 addColumn("script_triggers", "watches", "TEXT NOT NULL DEFAULT '{}'"); // JSON: watched WITH names -> value at the last check
 addColumn("script_triggers", "held_at_last_check", "INTEGER NOT NULL DEFAULT 0"); // 1 = the condition held at the last check
 // Animated effects on a level, drawn in the order added. No position = covers the whole map.
-db.exec(`CREATE TABLE IF NOT EXISTS map_effects (
+db.exec(`CREATE TABLE IF NOT EXISTS map_vfx (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL REFERENCES map_levels(id),
   kind TEXT NOT NULL,
@@ -348,14 +349,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS map_effects (
 )`);
 addColumn("light_sources", "name", "TEXT"); // scripts refer to lights, effects and doors by name
 addColumn("light_sources", "enabled", "INTEGER NOT NULL DEFAULT 1"); // 0 = switched off
-addColumn("map_effects", "name", "TEXT");
-addColumn("map_effects", "enabled", "INTEGER NOT NULL DEFAULT 1");
+addColumn("map_vfx", "name", "TEXT");
+addColumn("map_vfx", "enabled", "INTEGER NOT NULL DEFAULT 1");
 addColumn("map_structures", "name", "TEXT"); // doors only
 nameUnnamed();
-addColumn("map_effects", "w", "REAL"); // a placed effect's area: (x, y) top-left, w × h cells
-addColumn("map_effects", "h", "REAL");
+addColumn("map_vfx", "w", "REAL"); // a placed effect's area: (x, y) top-left, w × h cells
+addColumn("map_vfx", "h", "REAL");
 // Effects placed as circles (centre + radius) before areas existed become the square around the circle.
-db.exec("UPDATE map_effects SET x = x - radius, y = y - radius, w = 2 * radius, h = 2 * radius WHERE radius IS NOT NULL AND w IS NULL");
+db.exec("UPDATE map_vfx SET x = x - radius, y = y - radius, w = 2 * radius, h = 2 * radius WHERE radius IS NOT NULL AND w IS NULL");
 addColumn("positional_sounds", "loop", "INTEGER NOT NULL DEFAULT 0"); // 1 = plays on a loop
 addColumn("creature_kinds", "height", "REAL NOT NULL DEFAULT 1.8"); // metres, for side-on tokens
 addColumn("characters", "height", "REAL NOT NULL DEFAULT 1.8");

@@ -106,7 +106,7 @@ export function removeLevel(levelId: number): void {
     db.prepare<[number]>("DELETE FROM positional_sounds WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM light_sources WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_notes WHERE level_id = ?").run(levelId);
-    db.prepare<[number]>("DELETE FROM map_effects WHERE level_id = ?").run(levelId);
+    db.prepare<[number]>("DELETE FROM map_vfx WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM party_start WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_secrets WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_controls WHERE level_id = ?").run(levelId);

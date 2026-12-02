@@ -1,5 +1,5 @@
 import { listCharacters } from "@/lib/db/catalog";
-import { listEffects, listLights } from "@/lib/db/mapThings";
+import { listVfx, listLights } from "@/lib/db/mapThings";
 import { listLocations, listStructures } from "@/lib/db/maps";
 import { currentScope, services } from "@/lib/services";
 import { listTokens } from "@/lib/db/tokens";
@@ -26,7 +26,7 @@ export function scriptNames(levelId?: number): ScriptNames {
     names.actor = tokens.map((t) => t.name);
     names.creature = tokens.filter((t) => t.creature_kind_id).map((t) => t.name);
     names.light = listLights(levelId).map((l) => l.name);
-    names.effect = listEffects(levelId).map((e) => e.name);
+    names.effect = listVfx(levelId).map((e) => e.name);
     names.hazard = listLastingAreas(levelId).map((h) => h.name);
     names.door = listStructures(levelId).filter((s) => s.kind === "door").map((s) => s.name ?? `Door ${s.id}`);
   }

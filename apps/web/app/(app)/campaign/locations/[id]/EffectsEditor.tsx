@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { MapEffect } from "@/lib/db/mapThings";
+import type { MapVfx } from "@/lib/db/mapThings";
 import { EFFECT_KINDS, EFFECT_LABELS, type EffectKind } from "@/lib/effects";
 import NameInput from "./NameInput";
 
@@ -27,7 +27,7 @@ export default function EffectsEditor({
 }: {
   tool: EffectTool;
   onToolChange: (t: EffectTool) => void;
-  effects: MapEffect[];
+  effects: MapVfx[];
   onAddToMap: () => void;
   onIntensity: (id: number, intensity: number) => void;
   onRemove: (id: number) => void;

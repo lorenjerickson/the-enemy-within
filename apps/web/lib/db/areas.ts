@@ -3,7 +3,7 @@ import type { LastingArea } from "@/lib/aoe";
 import { db } from "@/lib/db/connection";
 import { getGameTime } from "@/lib/db/calendar";
 import type { Exposures, Exposure } from "@/lib/exposure";
-import { listEffects } from "@/lib/db/mapThings";
+import { listVfx } from "@/lib/db/mapThings";
 import { impassableEdges, isActive, type Hazard } from "@/lib/hazards";
 import { listStructures } from "@/lib/db/maps";
 import { movementBlockers, type Segment } from "@/lib/visibility";
@@ -34,7 +34,7 @@ export const inFog = (levelId: number, p: { x: number; y: number }): boolean => 
 
 /** The same, read once for many spots (Hide's blind spots). */
 export function fogOn(levelId: number): (p: { x: number; y: number }) => boolean {
-  const effects = listEffects(levelId), now = getGameTime(), smoke = (listLastingAreas(levelId) as Hazard[]).filter((h) => h.obscures && isActive(h, now));
+  const effects = listVfx(levelId), now = getGameTime(), smoke = (listLastingAreas(levelId) as Hazard[]).filter((h) => h.obscures && isActive(h, now));
   return (p) => inFogOf(effects, p) || smoke.some((h) => inArea(h.area, p));
 }
 
@@ -45,7 +45,7 @@ export function fogOn(levelId: number): (p: { x: number; y: number }) => boolean
  */
 export function listHazards(levelId: number): LastingArea[] {
   const now = getGameTime(); // those doing something now: switched on, not spent, always active or triggered and still active (dormant ones wait in hazards.ts)
-  return [...listLastingAreas(levelId).filter((l) => isActive(l, now)), ...fireHazards(listEffects(levelId))];
+  return [...listLastingAreas(levelId).filter((l) => isActive(l, now)), ...fireHazards(listVfx(levelId))];
 }
 
 /** One lasting area (or none, gone or run out). */

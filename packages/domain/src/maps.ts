@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AssetId, CampaignId, DiscoveryId, LevelId, LightId, LocationId, MapEffectId, SecretId, StructureId, WorldId } from "./ids.ts";
+import { AssetId, CampaignId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, SecretId, StructureId, WorldId } from "./ids.ts";
 import { Look } from "./basics.ts";
 import { Owner } from "./ownership.ts";
 
@@ -86,17 +86,17 @@ export const LightState = z.object({ campaignId: CampaignId, lightId: LightId, o
 export type LightState = z.infer<typeof LightState>;
 
 /** Rain, fog, fire… on a map: over all of it, or in a rectangle. */
-export const MapEffect = z.object({
-  id: MapEffectId,
+export const MapVfx = z.object({
+  id: MapVfxId,
   levelId: LevelId,
   kind: Look,
   x: z.number().nullable(), y: z.number().nullable(), w: z.number().nullable(), h: z.number().nullable(), // none: the whole map
   intensity: z.number().min(0).max(1), // as it starts
   name: z.string(),
 });
-export type MapEffect = z.infer<typeof MapEffect>;
-export const MapEffectState = z.object({ campaignId: CampaignId, mapEffectId: MapEffectId, on: z.boolean(), intensity: z.number().min(0).max(1) });
-export type MapEffectState = z.infer<typeof MapEffectState>;
+export type MapVfx = z.infer<typeof MapVfx>;
+export const MapVfxState = z.object({ campaignId: CampaignId, mapVfxId: MapVfxId, on: z.boolean(), intensity: z.number().min(0).max(1) });
+export type MapVfxState = z.infer<typeof MapVfxState>;
 
 /** A secret on a map, found by searching. Which discovery it reveals is the campaign's (discoveries belong to its stories). */
 export const Secret = z.object({ id: SecretId, levelId: LevelId, x: z.number(), y: z.number(), name: z.string(), text: z.string() });

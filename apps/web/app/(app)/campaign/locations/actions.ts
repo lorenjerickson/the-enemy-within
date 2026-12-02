@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
 import { setDoorLocked, setLockDc, saveHideWalls, savePartyStart, clearPartyStart, saveFigureHeight, getTileLevel, isGridlessLevel, isPortraitLevel, listStructures, setDoorOpen, saveIllumination, addStructure, addTile, deleteStructure, deleteLevelStructures, setStructureEnds, splitStructure, deleteTile, moveTile, addLevel, listLevels, listLocations, removeLevel, saveBackground, saveLocation, saveGrid, saveMapImage, saveTemplateColors, setLayerVisible } from "@/lib/db/maps";
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
-import { renameMapThing, setMapThingOn, moveEffect, addEffect, setEffectIntensity, deleteEffect, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
+import { renameMapThing, setMapThingOn, moveVfx, addVfx, setVfxIntensity, deleteVfx, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
 import { getCharacter, getCreatureKind } from "@/lib/db/catalog";
 import { getEncounter } from "@/lib/db/encounters";
@@ -343,7 +343,7 @@ export async function placeEffect(
   await requireGm();
   if (!EFFECT_KINDS.includes(e.kind)) throw new Error("Unknown effect");
   const placed = e.x !== null && e.y !== null && e.w !== null && e.h !== null;
-  addEffect(levelId, {
+  addVfx(levelId, {
     kind: e.kind,
     x: placed ? Number(e.x) : null,
     y: placed ? Number(e.y) : null,
@@ -355,19 +355,19 @@ export async function placeEffect(
 }
 
 /** Renames a light, effect or door (scripts refer to them by name). */
-export async function renameThing(locationId: number, table: "light_sources" | "map_effects" | "map_structures", id: number, name: string) {
+export async function renameThing(locationId: number, table: "light_sources" | "map_vfx" | "map_structures", id: number, name: string) {
   await requireGm();
-  if (!["light_sources", "map_effects", "map_structures"].includes(table)) throw new Error("Can't rename that");
+  if (!["light_sources", "map_vfx", "map_structures"].includes(table)) throw new Error("Can't rename that");
   renameMapThing(table, id, String(name).slice(0, 60));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 /** Switches a light or effect on or off. */
-export async function switchThing(locationId: number, table: "light_sources" | "map_effects", id: number, on: boolean) {
+export async function switchThing(locationId: number, table: "light_sources" | "map_vfx", id: number, on: boolean) {
   await requireGm();
-  if (!["light_sources", "map_effects"].includes(table)) throw new Error("Can't switch that");
+  if (!["light_sources", "map_vfx"].includes(table)) throw new Error("Can't switch that");
   setMapThingOn(table, id, !!on);
-  const lv = table === "map_effects" ? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_effects WHERE id = ?").get(Number(id))?.level_id : undefined;
+  const lv = table === "map_vfx" ? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_vfx WHERE id = ?").get(Number(id))?.level_id : undefined;
   if (lv !== undefined) spreadFire(lv); // a fire switched on next to something flammable
   revalidatePath("/play");
   revalidatePath(`/campaign/locations/${locationId}`);
@@ -376,19 +376,19 @@ export async function switchThing(locationId: number, table: "light_sources" | "
 /** Moves a placed effect so its area's top-left is at (x, y). */
 export async function moveEffectTo(locationId: number, id: number, x: number, y: number) {
   await requireGm();
-  moveEffect(id, Number(x), Number(y));
+  moveVfx(id, Number(x), Number(y));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function changeEffectIntensity(locationId: number, id: number, intensity: number) {
   await requireGm();
-  setEffectIntensity(id, Number(intensity));
+  setVfxIntensity(id, Number(intensity));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function removeEffect(locationId: number, id: number) {
   await requireGm();
-  deleteEffect(id);
+  deleteVfx(id);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
