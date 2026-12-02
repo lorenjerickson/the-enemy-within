@@ -663,6 +663,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
     activeFor: pick(p.activeFor, ["instant", "time", "untilOff"] as const, "instant"),
     activeMinutes: Number.isFinite(minutes) && minutes > 0 ? Math.min(600, minutes) : undefined,
     fires: subset(p.fires, AREA_FIRES.map(([k]) => k)),
+    effectsWhenEnds: pick(p.effectsWhenEnds, ["ends", "runs"] as const, h.effectsWhenEnds), // what its effects do as someone leaves (E6-6)
     who: pick(p.who, ["", "party", "hostile"] as const, ""),
     often: pick(p.often, ["once", "each", "always"] as const, "always"),
     stops: p.stops === true,

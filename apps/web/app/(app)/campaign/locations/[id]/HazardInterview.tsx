@@ -189,6 +189,12 @@ export default function HazardInterview({ locationId, hazard, isNew, effects, so
             <p className="text-xs opacity-60">With a save against its damage, they land when the damage does (full or half); otherwise each rolls its own save as it lands.</p>
           </>
         )}
+        {at === "leaves" && ( // only for one that catches whoever stays in it (E6-6)
+          <>
+            <div className="font-semibold">When someone leaves it, its effects…</div>
+            <Choices value={a.effectsWhenEnds} options={[["ends", "End at once", "they last only while someone is inside"], ["runs", "Last their own duration", "from the moment they leave"]]} onPick={(effectsWhenEnds) => set({ effectsWhenEnds })} />
+          </>
+        )}
         {at === "lingers" && (
           <>
             <div className="font-semibold">Does its harm linger, and does fire set it burning?</div>
