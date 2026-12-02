@@ -1,9 +1,9 @@
 import type { EquipSlot } from "@/lib/itemTypes";
 // The catalogue's types are the engine's (packages/engine/src/catalog.ts): its rules work with them.
-import type { CreatureKind, Equipment, Item } from "@tew/engine/catalog";
-export type { CreatureKind, Equipment, Item } from "@tew/engine/catalog";
+import type { Creature, Equipment, Item } from "@tew/engine/catalog";
+export type { Creature, Equipment, Item } from "@tew/engine/catalog";
 import { db } from "@/lib/db/connection";
-import { parseCreatureKind, toParams, type CreatureKindRow } from "@/lib/db/creatureKinds";
+import { parseCreature, toParams, type CreatureRow } from "@/lib/db/creatures";
 import { getItem } from "@/lib/db/items";
 import { fillStacks } from "@/lib/containers";
 import type { Attribute } from "@/lib/attributes";
@@ -14,35 +14,35 @@ import type { Effect } from "@tew/engine/effects";
 import type { TargetWho, TargetCount } from "@/lib/sides";
 
 /** A single-instance creature, copied from a creature template. */
-export type Character = CreatureKind & { started_from: number | null; started_from_name: string | null };
+export type Character = Creature & { started_from: number | null; started_from_name: string | null };
 
 const CHARACTER_SELECT = `SELECT c.id, c.started_from, k.name AS started_from_name, c.name, c.description, c.image,
   c.token_overhead AS tokenOverhead, c.token_side AS tokenSide, c.height, c.type,
   c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creature_kinds k ON k.id = c.started_from`;
 
-type CharacterRow = CreatureKindRow & { started_from: number | null; started_from_name: string | null };
+type CharacterRow = CreatureRow & { started_from: number | null; started_from_name: string | null };
 
 export function listCharacters(): Character[] {
-  return db.prepare<[], CharacterRow>(`${CHARACTER_SELECT} ORDER BY c.name`).all().map((r) => ({ ...r, ...parseCreatureKind(r) }));
+  return db.prepare<[], CharacterRow>(`${CHARACTER_SELECT} ORDER BY c.name`).all().map((r) => ({ ...r, ...parseCreature(r) }));
 }
 
 export function getCharacter(id: number): Character | undefined {
   const row = db.prepare<[number], CharacterRow>(`${CHARACTER_SELECT} WHERE c.id = ?`).get(id);
-  return row && { ...row, ...parseCreatureKind(row) };
+  return row && { ...row, ...parseCreature(row) };
 }
 
 /** Inserts (based on creatureId) when id is null, otherwise updates. Returns the id. */
-export function saveCharacter(id: number | null, startedFrom: number | null, c: Omit<CreatureKind, "id">): number {
+export function saveCharacter(id: number | null, startedFrom: number | null, c: Omit<Creature, "id">): number {
   const params = toParams(c);
   if (id === null) {
     return Number(
-      db.prepare<Omit<CreatureKindRow, "id"> & { started_from: number | null }>(
+      db.prepare<Omit<CreatureRow, "id"> & { started_from: number | null }>(
         `INSERT INTO characters (started_from, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
          VALUES (@started_from, @name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement)`
       ).run({ ...params, started_from: startedFrom }).lastInsertRowid
     );
   } else {
-    db.prepare<CreatureKindRow>(
+    db.prepare<CreatureRow>(
       `UPDATE characters SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,
          token_side = @tokenSide, height = @height, type = @type,
          attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`

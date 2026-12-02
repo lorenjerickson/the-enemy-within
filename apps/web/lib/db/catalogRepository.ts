@@ -1,13 +1,13 @@
-import { Effect, type Action, type ActionGrantor, type ActionId, type CreatureKind, type CreatureKindId, type EffectId, type Equipment, type Item, type ItemId, type ModifierTarget, type Profession, type ProfessionId, type Rank, type RankId } from "@tew/domain";
-import type { ActionFields, ActionRepository, EffectRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
+import { Effect, type Action, type ActionGrantor, type ActionId, type Creature, type CreatureId, type EffectId, type Equipment, type Item, type ItemId, type ModifierTarget, type Profession, type ProfessionId, type Rank, type RankId } from "@tew/domain";
+import type { ActionFields, ActionRepository, EffectRepository, CreatureFields, CreatureRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
 import { assertSingle } from "@tew/services/scope";
 import { removeEffectDef } from "@/lib/db/effects";
 import { getEffectDef, listEffectDefs, saveEffectDef } from "@/lib/db/effectCatalog";
 import { db } from "@/lib/db/connection";
-import { type Action as ActionRow, type ActionOwner, type CreatureKind as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/db/catalog";
+import { type Action as ActionRow, type ActionOwner, type Creature as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/db/catalog";
 import { addRankModifier, deleteProfession, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getProfession, getRank, linkRanks, listAllRanks, listNextRanks, listPreviousRanks, listProfessions, listRanks, moveRank, saveProfession, saveRank, unlinkRanks } from "@/lib/db/professions";
 import { listActions, removeAction, saveAction } from "@/lib/db/actions";
-import { getCreatureKind, listCreatureKinds, saveCreatureKind } from "@/lib/db/creatureKinds";
+import { getCreature, listCreatures, saveCreature } from "@/lib/db/creatures";
 import { getItem, listItems, saveItem } from "@/lib/db/items";
 
 /** The catalogue in SQLite: today's one world (any other is refused until Phase 5). */
@@ -27,25 +27,25 @@ export const sqliteItems: ItemRepository = {
   },
 };
 
-/** Creature kinds: the `creature_kinds` table. */
-const toKind = (r: KindRow): CreatureKind => ({
-  id: r.id as CreatureKindId, name: r.name, description: r.description, image: r.image, tokenOverhead: r.tokenOverhead,
+/** Creatures: the `creature_kinds` table. */
+const toKind = (r: KindRow): Creature => ({
+  id: r.id as CreatureId, name: r.name, description: r.description, image: r.image, tokenOverhead: r.tokenOverhead,
   tokenSide: r.tokenSide, height: r.height, type: r.type, attributes: r.attributes, equipment: r.equipment as Equipment,
   health: r.health, movement: r.movement,
 });
-const kindRow = (k: CreatureKindFields): Omit<KindRow, "id"> => ({
+const kindRow = (k: CreatureFields): Omit<KindRow, "id"> => ({
   name: k.name, description: k.description, image: k.image, tokenOverhead: k.tokenOverhead, tokenSide: k.tokenSide, height: k.height,
   type: k.type, attributes: k.attributes as KindRow["attributes"], equipment: k.equipment, health: k.health, movement: k.movement as KindRow["movement"],
 });
 const lastId = () => Number(db.prepare<[], { id: number }>("SELECT last_insert_rowid() AS id").get()!.id);
 
-export const sqliteCreatureKinds: CreatureKindRepository = {
-  creatureKinds(scope) { assertSingle(scope); return listCreatureKinds().map(toKind); },
-  creatureKind(scope, id) { assertSingle(scope); const r = getCreatureKind(id); return r && toKind(r); },
-  saveCreatureKind(scope, id, kind) {
+export const sqliteCreatures: CreatureRepository = {
+  creatures(scope) { assertSingle(scope); return listCreatures().map(toKind); },
+  creature(scope, id) { assertSingle(scope); const r = getCreature(id); return r && toKind(r); },
+  saveCreature(scope, id, kind) {
     assertSingle(scope);
-    if (id !== null) { saveCreatureKind(id, kindRow(kind)); return id; }
-    return db.transaction(() => { saveCreatureKind(null, kindRow(kind)); return lastId() as CreatureKindId; })();
+    if (id !== null) { saveCreature(id, kindRow(kind)); return id; }
+    return db.transaction(() => { saveCreature(null, kindRow(kind)); return lastId() as CreatureId; })();
   },
 };
 
@@ -86,7 +86,7 @@ export const sqliteRankGrants: RankGrantRepository = {
 const ownerOf = (by: ActionGrantor): ActionOwner =>
   by.kind === "rank" ? { rank_id: by.id } : by.kind === "item" ? { item_id: by.id } : { creature_kind_id: by.id };
 const grantorOf = (r: ActionRow): ActionGrantor =>
-  r.rank_id !== null ? { kind: "rank", id: r.rank_id as RankId } : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId } : { kind: "creatureKind", id: r.creature_kind_id as CreatureKindId };
+  r.rank_id !== null ? { kind: "rank", id: r.rank_id as RankId } : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId } : { kind: "creature", id: r.creature_kind_id as CreatureId };
 const toAction = (r: ActionRow): Action => ({
   id: r.id as ActionId, grantedBy: grantorOf(r), name: r.name, description: r.description, roll: r.roll, attack: r.attack, damage: r.damage,
   damageType: r.damageType, radius: r.radius, split: r.split, boosts: r.boosts, rollGrants: r.rollGrants, durationAmount: r.durationAmount,

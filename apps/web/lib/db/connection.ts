@@ -43,7 +43,7 @@ renameTable("map_effects", "map_vfx"); // the map's placed visual effects: VFX, 
 renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
 renameColumn("map_tokens", "creature_id", "creature_kind_id");
 renameColumn("actions", "creature_id", "creature_kind_id");
-renameColumn("characters", "creature_id", "started_from"); // the creature kind a character was made from
+renameColumn("characters", "creature_id", "started_from"); // the creature a character was made from
 // Professions and ranks: a profession's ranks were the `professions` table and professions were `profession_groups`;
 // `professions` moves to `ranks` first, so `profession_groups` can take its name.
 if (tableExists("profession_groups")) {
@@ -620,7 +620,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS token_statuses (
 )`);
 
 // The catalog: effects. An effect is a name, its rules (modifiers) and how long it lasts: so many rounds (with its
-// saves and what ends it), while equipped, or always. Actions, the GM, items, creature kinds and ranks grant them.
+// saves and what ends it), while equipped, or always. Actions, the GM, items, creatures and ranks grant them.
 // See packages/engine/src/effects.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS effects (
   id INTEGER PRIMARY KEY,

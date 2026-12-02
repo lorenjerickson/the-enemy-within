@@ -16,7 +16,7 @@ function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOptio
   }));
 }
 
-/** Lists, adds and edits the actions a grantor (a rank, an item or a creature kind) grants. */
+/** Lists, adds and edits the actions a grantor (a rank, an item or a creature) grants. */
 export default function ActionsSection({ by, actions }: { by: ActionGrantor; actions: Action[] }) {
   const effects = services.effects.effects(currentScope());
   const toApply = new Map(effects.map((e) => [e.id as number, withLifecycleDefaults(e)]));

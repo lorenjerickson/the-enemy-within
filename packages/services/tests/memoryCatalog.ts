@@ -1,5 +1,5 @@
-import type { Action, ActionId, Effect, EffectId, CreatureKind, CreatureKindId, Item, ItemId, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
-import type { ActionRepository, EffectRepository, CreatureKindRepository, ItemRepository, ProfessionRepository, RankGrantRepository } from "../src/catalog.ts";
+import type { Action, ActionId, Effect, EffectId, Creature, CreatureId, Item, ItemId, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
+import type { ActionRepository, EffectRepository, CreatureRepository, ItemRepository, ProfessionRepository, RankGrantRepository } from "../src/catalog.ts";
 
 /** A catalogue in memory, for the service's tests (it keeps the contracts like any other repository). */
 export function memoryItems(): ItemRepository {
@@ -13,15 +13,15 @@ export function memoryItems(): ItemRepository {
   };
 }
 
-/** Creature kinds in memory. */
-export function memoryCreatureKinds(): CreatureKindRepository {
-  const kinds = new Map<number, CreatureKind>();
+/** Creatures in memory. */
+export function memoryCreatures(): CreatureRepository {
+  const kinds = new Map<number, Creature>();
   let next = 1;
-  const copy = (k: CreatureKind): CreatureKind => structuredClone(k);
+  const copy = (k: Creature): Creature => structuredClone(k);
   return {
-    creatureKinds: () => [...kinds.values()].sort((a, b) => a.name.localeCompare(b.name)).map(copy),
-    creatureKind: (_s, id) => { const k = kinds.get(id); return k && copy(k); },
-    saveCreatureKind(_s, id, kind) { const at = (id ?? next++) as CreatureKindId; kinds.set(at, copy({ ...kind, id: at })); return at; },
+    creatures: () => [...kinds.values()].sort((a, b) => a.name.localeCompare(b.name)).map(copy),
+    creature: (_s, id) => { const k = kinds.get(id); return k && copy(k); },
+    saveCreature(_s, id, kind) { const at = (id ?? next++) as CreatureId; kinds.set(at, copy({ ...kind, id: at })); return at; },
   };
 }
 

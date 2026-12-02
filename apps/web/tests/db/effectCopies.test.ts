@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { creatureKind, item } from "./seed";
+import { creature, item } from "./seed";
 import { db } from "@/lib/db/connection";
 import { getStandingUses, removeEffectDef, setStandingEffects, withCopies } from "@/lib/db/effects";
 import { effectToApply, getEffectDef, saveEffectDef } from "@/lib/db/effectCatalog";
@@ -26,7 +26,7 @@ test("a use added now holds a copy: a later catalog edit doesn't reach it; a kep
 
 test("items and creatures: their effects stored as copies; editing by id keeps them; play reads the copy", () => {
   const id = poison();
-  const rat = creatureKind("Plague rat");
+  const rat = creature("Plague rat");
   setStandingEffects({ creature_kind_id: rat }, [id]);
   saveEffectDef(id, { name: "Poisoned", description: "", modifiers: [], rounds: 1 });
   setStandingEffects({ creature_kind_id: rat }, [id]); // the editor saves ids

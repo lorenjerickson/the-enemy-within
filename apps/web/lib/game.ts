@@ -16,7 +16,7 @@ import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortra
 import { listLights, updateLight, listVfx, updateVfx, addMapFx } from "@/lib/db/mapThings";
 import { addCreatureToken, getLevelPlace, listCharacterStates, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
 import { getEncounter, saveEncounter } from "@/lib/db/encounters";
-import { listCreatureKinds } from "@/lib/db/creatureKinds";
+import { listCreatures } from "@/lib/db/creatures";
 import { transaction } from "@/lib/db/connection";
 import type { ScriptAnswers, ScriptPrompt } from "./scriptPrompt";
 import { Collection, FREEFORM, Health, PromptNeeded, plain, promptHelpers, Method, ScriptError, Tags, Watch, quote, refCollection, runScript, setRef, spread, toPlain, triggerScript, truthy, type Hooks, type TriggerDef } from "./script";
@@ -158,7 +158,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
     levelId, added: new Map(), start: new Map(), startHp: new Map(), encounter: () => null, fx: [], hazardsOn: new Map(), hazardOps: [],
     portrait: isPortraitLevel(levelId), gridless: isGridlessLevel(levelId), structures: listStructures(levelId),
   };
-  const templates = listCreatureKinds();
+  const templates = listCreatures();
   const characters = listCharacterStates();
   const attributesOf = (t: { creature_kind_id: number | null; character_id: number | null }) =>
     (t.character_id ? characters.find((c) => c.id === t.character_id) : templates.find((c) => c.id === t.creature_kind_id))?.attributes ?? {};

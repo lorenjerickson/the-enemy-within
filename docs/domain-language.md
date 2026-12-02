@@ -12,7 +12,7 @@ The words the domain model (`packages/domain`), the engine, the API and the scre
 | **Campaign membership** | A character taking part in a campaign: one campaign at a time per character, one character per player per campaign | the campaign | who's in it | | (new) |
 | **The Tavern** | Where a character is between campaigns: in no campaign, waiting for an invitation | | | | (new) |
 | **Bestiary** | A world's catalogue of creatures (Loren, 2026-12-02): what the GM builds once for every campaign in the world | the world | its creatures | anything placed | `/campaign/bestiary` |
-| **Creature** | An entry in the bestiary ("Rat", "Cultist"): its attributes, gear and innate abilities. On screen "creature" also means one on a map (the rat in the cellar), as "item" means both a catalogue item and the lantern someone carries: the screen says which (Loren, 2026-12-02). In code the one on a map is its token, never a "creature instance" or "creature kind" | the world | what any creature of its sort is like | where one stands, its health now | `creatures` (renamed back from `creature_kinds`, B2) |
+| **Creature** | An entry in the bestiary ("Rat", "Cultist"): its attributes, gear and innate abilities. On screen "creature" also means one on a map (the rat in the cellar), as "item" means both a catalogue item and the lantern someone carries: the screen says which (Loren, 2026-12-02). In code the one on a map is its token; the domain's world-building placement (Phase 5: where the GM put it, its side, its state per campaign) is a `PlacedCreature`. Never "creature instance" or "creature kind" | the world | what any creature of its sort is like | where one stands, its health now | `creatures` (renamed back from `creature_kinds`, B2) |
 
 ## On the map
 

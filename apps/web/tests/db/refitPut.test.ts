@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creatureKind, item, level } from "./seed";
+import { character, creature, item, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { addToContainer, characterContainers, getCharacter } from "@/lib/db/catalog";
 import { saveAction } from "@/lib/db/actions";
@@ -26,7 +26,7 @@ const setup = (waist = belt) => {
   const lv = level("Hall"), id = character("Ada", { equipment: { back: pack, waist, "off hand": lamp } });
   addToContainer(id, pack, salts, 2);
   addToContainer(id, pack, rope, 1);
-  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creatureKind("Rat"), 6, 0);
+  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creature("Rat"), 6, 0);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: me, initiative: 15 }, { token_id: rat, initiative: 8 }] });
   const qty = (c: number, it: number) => characterContainers(id).find((x) => x.container.id === c)!.stacks.filter((s) => s.item.id === it).reduce((n, s) => n + s.qty, 0);
   return { id, me, plan: () => getRoundPlan(lv, me).plan, p: () => tokenPlanner(me)!, qty };

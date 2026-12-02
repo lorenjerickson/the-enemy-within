@@ -21,7 +21,7 @@ export function runMigrations(): void {
   if (ran) return;
   ran = true;
   // These run in the order they were written (each may rely on the one before: E3b-3 on E3b-2's single list).
-  // Once (E1, 2026-11-30): effects stored as JSON (copies on actions, items, creature kinds; hazards' and statuses'
+  // Once (E1, 2026-11-30): effects stored as JSON (copies on actions, items, creatures; hazards' and statuses'
   // effects; effects on tokens; a round in progress) get their lifecycle in the domain's words and booleans. An effect
   // object is one with `rounds` and no `kind` (modifiers have a kind; their own save fields move with E2).
   once("effect lifecycle in the domain's words (E1)", () => {

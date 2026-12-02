@@ -2,7 +2,7 @@ import type { ItemType, Rarity, EquipSlot } from "./itemTypes.ts";
 import type { CreatureType, Movement } from "./creatureTypes.ts";
 import type { Attributes } from "./attributes.ts";
 
-/** The catalogue as the rules see it: items, creature kinds (still called creatures here: docs/domain-language.md) and equipment. */
+/** The catalogue as the rules see it: items, creatures (still called creatures here: docs/domain-language.md) and equipment. */
 
 export interface Item {
   id: number;
@@ -24,7 +24,7 @@ export interface Item {
   hands: 0 | 1 | 2; // held in one hand, both hands, or not held
 }
 
-export interface CreatureKind {
+export interface Creature {
   id: number;
   name: string;
   description: string;

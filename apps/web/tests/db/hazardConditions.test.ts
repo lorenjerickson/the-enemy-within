@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { creatureKind, level } from "./seed";
+import { creature, level } from "./seed";
 import { addLastingArea, getLastingArea } from "@/lib/db/areas";
 import { addCreatureToken } from "@/lib/db/tokens";
 import { tokenHealth } from "@/lib/health";
@@ -10,7 +10,7 @@ import type { Hazard } from "@/lib/hazards";
 import "@/app/(play)/play/mapTriggers"; // how hazards play out (registered for scripts)
 
 test("a hazard activates or deactivates as its script condition becomes true (not again while it stays true)", () => {
-  const lv = level(), rat = addCreatureToken(lv, creatureKind("Rat", { health: "20" }), 2, 0), hp = tokenHealth(rat)!.current;
+  const lv = level(), rat = addCreatureToken(lv, creature("Rat", { health: "20" }), 2, 0), hp = tokenHealth(rat)!.current;
   const id = addLastingArea(lv, {
     name: "Steam vent", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 1, h: 1 }), drawn: true, ends: UNTIL_REMOVED,
     damage: "4", damageType: "fire", save: "agility", dc: 99, half: false, fires: ["enter"], off: true, activatesWhen: "game.vars.valveOpen", deactivatesWhen: "game.vars.valveShut",

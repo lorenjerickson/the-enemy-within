@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { creatureKind, item } from "./seed";
+import { creature, item } from "./seed";
 import { db } from "@/lib/db/connection";
 import { getStandingEffects, listEffectInstances, listAuraPasses, removeEffectDef, setStandingEffects } from "@/lib/db/effects";
 import { getEffectDef, listEffectDefs, saveEffectDef, settleEffects } from "@/lib/db/effectCatalog";

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { ActionGrantor, CreatureKindId, EffectId, ItemId, RankId } from "@tew/domain";
-import type { ActionFields, ActionRepository, EffectFields, EffectRepository, CreatureKindFields, CreatureKindRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
+import type { ActionGrantor, CreatureId, EffectId, ItemId, RankId } from "@tew/domain";
+import type { ActionFields, ActionRepository, EffectFields, EffectRepository, CreatureFields, CreatureRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "../catalog.ts";
 import type { WorldScope } from "../scope.ts";
 
 /** What every ItemRepository must do. Each test writes items of its own and finds them by id. */
@@ -38,28 +38,28 @@ export function itemsContract(name: string, repo: () => ItemRepository, scope: W
   });
 }
 
-/** What every CreatureKindRepository must do. Each test writes creature kinds of its own and finds them by id. */
-export function creatureKindsContract(name: string, repo: () => CreatureKindRepository, scope: WorldScope): void {
+/** What every CreatureRepository must do. Each test writes creatures of its own and finds them by id. */
+export function creaturesContract(name: string, repo: () => CreatureRepository, scope: WorldScope): void {
   const ft = (value: number) => ({ value, dist: "ft" as const, per: "round" as const });
-  const rat = (more: Partial<CreatureKindFields> = {}): CreatureKindFields => ({
+  const rat = (more: Partial<CreatureFields> = {}): CreatureFields => ({
     name: "Rat", description: "Small and hungry.", image: null, tokenOverhead: "/tokens/rat.png", tokenSide: null, height: 0.2, type: "beast",
     attributes: { might: 3, intellect: 2, wisdom: 10, charisma: 4, fortitude: 8, sanity: 10, agility: 14 }, equipment: { "main hand": null },
     health: "1d4", movement: { walking: ft(20), running: ft(40), swimming: ft(10), climbing: ft(10), crawling: ft(10), jumping: ft(5), flying: ft(0) },
     ...more,
   });
 
-  test(`${name}: a creature kind is saved and read back as written (attributes, equipment, speeds), then updated`, () => {
+  test(`${name}: a creature is saved and read back as written (attributes, equipment, speeds), then updated`, () => {
     const r = repo();
-    const id = r.saveCreatureKind(scope, null, rat());
-    assert.deepEqual(r.creatureKind(scope, id), { ...rat(), id });
-    r.saveCreatureKind(scope, id, rat({ name: "Giant rat", height: 0.6, health: "2d6", tokenSide: "/tokens/rat-side.png" }));
-    assert.deepEqual(r.creatureKind(scope, id), { ...rat({ name: "Giant rat", height: 0.6, health: "2d6", tokenSide: "/tokens/rat-side.png" }), id });
+    const id = r.saveCreature(scope, null, rat());
+    assert.deepEqual(r.creature(scope, id), { ...rat(), id });
+    r.saveCreature(scope, id, rat({ name: "Giant rat", height: 0.6, health: "2d6", tokenSide: "/tokens/rat-side.png" }));
+    assert.deepEqual(r.creature(scope, id), { ...rat({ name: "Giant rat", height: 0.6, health: "2d6", tokenSide: "/tokens/rat-side.png" }), id });
   });
 
-  test(`${name}: creature kinds are listed by name`, () => {
+  test(`${name}: creatures are listed by name`, () => {
     const r = repo();
-    const z = r.saveCreatureKind(scope, null, rat({ name: "Zz last" })), a = r.saveCreatureKind(scope, null, rat({ name: "Aa first" }));
-    const ids = r.creatureKinds(scope).map((k) => k.id);
+    const z = r.saveCreature(scope, null, rat({ name: "Zz last" })), a = r.saveCreature(scope, null, rat({ name: "Aa first" }));
+    const ids = r.creatures(scope).map((k) => k.id);
     assert.ok(ids.indexOf(a) < ids.indexOf(z));
   });
 }
@@ -152,9 +152,9 @@ export function rankGrantsContract(name: string, repo: () => RankGrantRepository
 }
 
 /** One grantor of each kind that exists (actions refer to them), fresh for each test. */
-export type ActionFixtures = { rank: RankId; item: ItemId; creatureKind: CreatureKindId };
+export type ActionFixtures = { rank: RankId; item: ItemId; creature: CreatureId };
 
-/** What every ActionRepository must do. `fixtures` gives each test a rank, an item and a creature kind of its own. */
+/** What every ActionRepository must do. `fixtures` gives each test a rank, an item and a creature of its own. */
 export function actionsContract(name: string, repo: () => ActionRepository, scope: WorldScope, fixtures: () => ActionFixtures): void {
   const bite = (more: Partial<ActionFields> = {}): ActionFields => ({
     name: "Bite", description: "Sharp teeth.", roll: "advantage", attack: "+2", damage: "1d4", damageType: "piercing", radius: 0, split: false,
@@ -164,8 +164,8 @@ export function actionsContract(name: string, repo: () => ActionRepository, scop
   });
 
   test(`${name}: an action is saved under who grants it and read back as written, then updated (its grantor stays)`, () => {
-    const r = repo(), { creatureKind } = fixtures();
-    const by: ActionGrantor = { kind: "creatureKind", id: creatureKind };
+    const r = repo(), { creature } = fixtures();
+    const by: ActionGrantor = { kind: "creature", id: creature };
     const id = r.saveAction(scope, null, by, bite());
     assert.deepEqual(r.actions(scope, by), [{ ...bite(), id, grantedBy: by }]);
     r.saveAction(scope, id, by, bite({ name: "Gnaw", split: true, saveHalf: true, areaLasts: true, areaShape: "circle", areaFt: 10, rollGrants: [{ roll: "attack", mode: "disadvantage" }] }));
@@ -187,8 +187,8 @@ export function actionsContract(name: string, repo: () => ActionRepository, scop
   });
 
   test(`${name}: each grantor sees only its own actions, by name; removing takes one away`, () => {
-    const r = repo(), { rank, item, creatureKind } = fixtures();
-    const byRank: ActionGrantor = { kind: "rank", id: rank }, byItem: ActionGrantor = { kind: "item", id: item }, byKind: ActionGrantor = { kind: "creatureKind", id: creatureKind };
+    const r = repo(), { rank, item, creature } = fixtures();
+    const byRank: ActionGrantor = { kind: "rank", id: rank }, byItem: ActionGrantor = { kind: "item", id: item }, byKind: ActionGrantor = { kind: "creature", id: creature };
     const arrest = r.saveAction(scope, null, byRank, bite({ name: "Arrest" })), cuff = r.saveAction(scope, null, byRank, bite({ name: "Apprehend" }));
     const swing = r.saveAction(scope, null, byItem, bite({ name: "Swing" }));
     assert.deepEqual(r.actions(scope, byRank).map((a) => a.id), [cuff, arrest]);

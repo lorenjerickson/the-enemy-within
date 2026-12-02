@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CampaignId, CharacterId, CreatureKindId, UserId, WorldId } from "./ids.ts";
+import { CampaignId, CharacterId, CreatureId, UserId, WorldId } from "./ids.ts";
 import { Attributes, Movement } from "./basics.ts";
 import { CreatureType, Equipment } from "./catalog.ts";
 
@@ -12,7 +12,7 @@ export const Character = z.object({
   id: CharacterId,
   playerId: UserId.nullable(), // null: the GM's own
   worldId: WorldId,
-  startedFrom: CreatureKindId.nullable(), // the creature kind it was made from, if any
+  startedFrom: CreatureId.nullable(), // the creature it was made from, if any
   name: z.string(),
   description: z.string(),
   image: z.string().nullable(), // portrait

@@ -1,7 +1,7 @@
-import { addToContainer, characterContainers, getCharacter, takeCarried, takeFromStack, saveCharacter, type CreatureKind, type Equipment } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, getCharacter, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
 import { listCharacterRankIds } from "@/lib/db/professions";
 import { listActions } from "@/lib/db/actions";
-import { getCreatureKind } from "@/lib/db/creatureKinds";
+import { getCreature } from "@/lib/db/creatures";
 import { getItem, listItems } from "@/lib/db/items";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
 import { listEffectInstances } from "@/lib/db/effects";
@@ -22,7 +22,7 @@ import { gearOf, lookOf } from "@/lib/actionCard";
 import { fighterOf as fighterWith, type Fighter } from "@/lib/fighter";
 export type { AttackRoll, Fighter } from "@/lib/fighter";
 /** A fighter whose gear is read from the catalog. */
-const fighterOf = (who: Pick<CreatureKind, "attributes" | "equipment">, hp: number, statuses: Status[] = []) => fighterWith(who, hp, statuses, getItem);
+const fighterOf = (who: Pick<Creature, "attributes" | "equipment">, hp: number, statuses: Status[] = []) => fighterWith(who, hp, statuses, getItem);
 export { lookOf };
 
 /** Fighters for every token on a level; their hp is current plus temporary health (temporary goes first). */
@@ -67,7 +67,7 @@ export function attackRange(tokenId: number, equipment?: Equipment): number {
 export function tokenWho(tokenId: number) {
   const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null; equipment: string | null }>("SELECT character_id, creature_kind_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
   if (t?.character_id) return getCharacter(t.character_id);
-  const c = t?.creature_kind_id ? getCreatureKind(t.creature_kind_id) : undefined;
+  const c = t?.creature_kind_id ? getCreature(t.creature_kind_id) : undefined;
   return c && t?.equipment ? { ...c, equipment: JSON.parse(t.equipment) as Equipment } : c;
 }
 

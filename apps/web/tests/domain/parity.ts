@@ -6,7 +6,7 @@
  */
 import type { z } from "zod";
 import type * as D from "@tew/domain";
-import type { Action, Character, CreatureKind, Item, Profession, Rank } from "@/lib/db/catalog";
+import type { Action, Character, Creature, Item, Profession, Rank } from "@/lib/db/catalog";
 import type { ActionOwnerColumn } from "@/lib/db/catalog";
 import type { EffectInstance as AppEffectInstance, Effect, EffectDef, Lifecycle, Modifier } from "@tew/engine/effects";
 import type { Location, MapLevel, MapStructure, MapTile, PartyStart } from "@/lib/db/maps";
@@ -68,11 +68,11 @@ type Parity<Dom, App, Differ extends string = never, DomOnly extends string = ne
 
 export type Checks = [
   Expect<Same<Unbrand<D.Item>, Item>>, // the domain's fields (since I1)
-  Expect<Same<Unbrand<D.CreatureKind>, CreatureKind>>, // the domain's fields (since C1)
+  Expect<Same<Unbrand<D.Creature>, Creature>>, // the domain's fields (since C1)
   Expect<Same<Unbrand<D.Profession>, Profession>>,
   Expect<Same<Unbrand<D.Rank>, Rank>>, // the domain's fields (since A4a; professionId)
-  // A character: a creature kind's fields (the domain's, since C1), plus where it started from (the app's `started_from`, with its joined name).
-  Expect<Same<Pick<Unbrand<D.Character>, Exclude<keyof CreatureKind, "id">>, Pick<Character, Exclude<keyof CreatureKind, "id">>>>,
+  // A character: a creature's fields (the domain's, since C1), plus where it started from (the app's `started_from`, with its joined name).
+  Expect<Same<Pick<Unbrand<D.Character>, Exclude<keyof Creature, "id">>, Pick<Character, Exclude<keyof Creature, "id">>>>,
   Expect<Same<Unbrand<D.Character>["startedFrom"], Character["started_from"]>>,
   // Action: the domain's fields and booleans (since A1, A1b), but one `grantedBy` for its three owner columns (A2).
   Expect<Same<Omit<Unbrand<D.Action>, "effects" | "grantedBy">, Omit<Action, "effects" | ActionOwnerColumn>>>,

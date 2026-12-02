@@ -5,12 +5,12 @@ import ActionsSection from "../../ActionsSection";
 import StandingEffects from "../../StandingEffects";
 import CreatureForm from "../new/CreatureForm";
 import { currentScope, services } from "@/lib/services";
-import type { CreatureKindId } from "@tew/domain";
+import type { CreatureId } from "@tew/domain";
 
 export default async function EditCreature({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const creature = services.creatureKinds.creatureKind(currentScope(), Number((await params).id) as CreatureKindId);
+  const creature = services.creatures.creature(currentScope(), Number((await params).id) as CreatureId);
   if (!creature) notFound();
   const items = services.items.items(currentScope())
     .filter((i) => i.slots.length > 0)
@@ -19,7 +19,7 @@ export default async function EditCreature({ params }: { params: Promise<{ id: s
     <div className="space-y-8">
       <CreatureForm items={items} initial={creature} />
       <div className="max-w-2xl">
-        <ActionsSection by={{ kind: "creatureKind", id: creature.id }} actions={services.actions.actions(currentScope(), { kind: "creatureKind", id: creature.id })} />
+        <ActionsSection by={{ kind: "creature", id: creature.id }} actions={services.actions.actions(currentScope(), { kind: "creature", id: creature.id })} />
       </div>
       <div className="max-w-2xl">
         <StandingEffects owner={{ creature_kind_id: creature.id }} />

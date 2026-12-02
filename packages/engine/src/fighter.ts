@@ -1,7 +1,7 @@
 // Pure: the combat rules a creature rolls by (to-hit, defense, saves, damage), given its attributes, gear and statuses.
 // The database side (who is on the map, with what) is lib/combat.ts.
 import { formatModifier, modifier, type Attribute } from "./attributes.ts";
-import type { CreatureKind, Equipment, Item } from "./catalog.ts"; // types only
+import type { Creature, Equipment, Item } from "./catalog.ts"; // types only
 
 import { boostsOn, combineModes, critRange, d20Tweaks, settled, type Status } from "./status.ts";
 import type { RollMode } from "./actions.ts";
@@ -42,7 +42,7 @@ const boosted = (statuses: Status[], target: ModifierTarget) => boostsOn(statuse
 const plus = (n: number, what: string) => (n ? ` ${formatModifier(n)} ${what}` : "");
 
 /** A fighter (the rules above), its gear looked up with `itemOf` (the catalog, or a test's items). */
-export function fighterOf(who: Pick<CreatureKind, "attributes" | "equipment">, hp: number, statuses: Status[] = [], itemOf: (id: number) => Item | undefined): Fighter {
+export function fighterOf(who: Pick<Creature, "attributes" | "equipment">, hp: number, statuses: Status[] = [], itemOf: (id: number) => Item | undefined): Fighter {
   let items: Item[] = [], weapon: Item | undefined;
   const wear = (equipment: Equipment) => {
     items = Object.values(equipment ?? {}).flatMap((id) => (id ? [itemOf(id)].filter((x): x is Item => !!x) : []));

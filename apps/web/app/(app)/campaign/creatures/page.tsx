@@ -7,7 +7,7 @@ import { currentScope, services } from "@/lib/services";
 export default async function Creatures() {
   await connection();
   await requireGm();
-  const creatures = services.creatureKinds.creatureKinds(currentScope());
+  const creatures = services.creatures.creatures(currentScope());
 
   return (
     <section className="space-y-4 max-w-2xl">

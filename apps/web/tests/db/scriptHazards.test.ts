@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { creatureKind, level } from "./seed";
+import { creature, level } from "./seed";
 import { addLastingArea, getLastingArea } from "@/lib/db/areas";
 import { addCreatureToken } from "@/lib/db/tokens";
 import { tokenHealth } from "@/lib/health";
@@ -15,7 +15,7 @@ const fire = (o: Partial<Hazard> = {}): Omit<Hazard, "id"> => ({
 });
 
 test("scripts: game.locations.current.hazards switches one on (catching whoever is in it), reads who's inside, activates one", () => {
-  const lv = level(), rat = addCreatureToken(lv, creatureKind("Rat", { health: "20" }), 2, 0), hp = tokenHealth(rat)!.current;
+  const lv = level(), rat = addCreatureToken(lv, creature("Rat", { health: "20" }), 2, 0), hp = tokenHealth(rat)!.current;
   const id = addLastingArea(lv, fire());
   const here = "game.locations.current.hazards['fire wall']";
   const r = tryGameScript(`${here}.on = true\n${here}.inside.count`, lv);
