@@ -12,3 +12,10 @@ test("items top up stacks with room first, then take free slots; what doesn't fi
 test("several of a name are numbered in order; a lone one keeps its name", () => {
   assert.deepEqual([...numberedNames([{ id: 1, name: "Rat" }, { id: 2, name: "Rex" }, { id: 3, name: "Rat" }])], [[1, "Rat 1"], [2, "Rex"], [3, "Rat 2"]]);
 });
+
+test("unequipped: items in a slot before and in none now (moved between slots doesn't count) (E6-5)", async () => {
+  const { unequipped } = await import("../src/catalog.ts");
+  assert.deepEqual(unequipped({ "main hand": 1, "off hand": 2, chest: 3 }, { "main hand": 2, chest: 3 }), [1]);
+  assert.deepEqual(unequipped({ "main hand": 1 }, { "off hand": 1 }), []);
+  assert.deepEqual(unequipped({ head: null }, {}), []);
+});

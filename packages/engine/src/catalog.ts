@@ -41,3 +41,9 @@ export interface Creature {
 
 /** Enabled equipment slots; each holds an item id, or null when empty. */
 export type Equipment = Partial<Record<EquipSlot, number | null>>;
+
+/** The items equipped before and in no slot now: unequipped, put away or used up (E6-5: their activation ends). */
+export function unequipped(before: Equipment, after: Equipment): number[] {
+  const now = new Set(Object.values(after).filter((id): id is number => !!id));
+  return [...new Set(Object.values(before).filter((id): id is number => !!id))].filter((id) => !now.has(id));
+}

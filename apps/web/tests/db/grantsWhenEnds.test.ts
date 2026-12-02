@@ -16,3 +16,17 @@ test("an item's effect says what happens when it's unequipped: a new one 'ends',
   setStandingEffects({ creature_id: rat }, [warded]);
   assert.equal(getStandingUses({ creature_id: rat })[0].whenEnds, undefined);
 });
+
+test("unequipping an item: its effects that say 'runs' go on the token with their own duration; 'ends' ones don't (E6-5d)", async () => {
+  const { level } = await import("./seed");
+  const { addCreatureToken } = await import("@/lib/db/tokens");
+  const { listEffectInstances } = await import("@/lib/db/effects");
+  const { afterUnequipping } = await import("@/lib/unequipping");
+  const smoky = saveEffectDef(null, { name: "Smoky", description: "", modifiers: [{ kind: "boost", target: "defense", value: "+1" }], duration: { n: 3, unit: "minutes" } });
+  const pipe = item({ name: "Pipe", type: "utility" }), cane = item({ name: "Cane", type: "utility" });
+  setStandingEffects({ item_id: pipe }, [{ id: smoky, whenEnds: "runs" }]);
+  setStandingEffects({ item_id: cane }, [{ id: warded, whenEnds: "ends" }]);
+  const lv = level("Unequip"), tok = addCreatureToken(lv, creature("Smoker"), 0, 0);
+  assert.deepEqual(afterUnequipping([tok], { "main hand": pipe, "off hand": cane }, {}), ["Smoky"]);
+  assert.deepEqual(listEffectInstances(lv).get(tok)?.map((a) => [a.effect.name, a.roundsLeft]), [["Smoky", 30]]);
+});
