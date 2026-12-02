@@ -22,7 +22,7 @@ export function effectParts(c: Effect, on = "them"): { how: string; save: string
   const you = on === "you";
   const parts = plainly(effects).split(", ").filter(Boolean).map((p) => (you ? p.replace(/\bthem\b/g, "you").replace(/\btheir\b/g, "your").replace(/\bthey\b/g, "you") : p));
   const how = parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  const time = more.find((m) => /^\d+ rounds?$/.test(m));
+  const time = more.find((m) => /^\d+ (rounds?|seconds?|minutes?|hours?|days?|weeks?)$/.test(m));
   const saver = you ? "you make" : on === "them" ? "they make" : "it makes";
   let save = "";
   const other = more.filter((m) => m !== time).filter((m) => {

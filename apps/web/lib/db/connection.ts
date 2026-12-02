@@ -37,13 +37,13 @@ export function renameColumn(table: string, from: string, to: string): void {
   if (hasColumn(table, from) && !hasColumn(table, to)) db.exec(`ALTER TABLE ${table} RENAME COLUMN ${from} TO ${to}`);
 }
 renameTable("sessions", "logins"); // login tokens ("session" means a game night)
-renameTable("creatures", "creature_kinds"); // stat blocks ("Rat"); a creature is one placed in the world
+renameTable("creature_kinds", "creatures"); // the bestiary's creatures ("Rat"), named back from creature_kinds (Loren, 2026-12-02, B2)
 renameTable("token_afflictions", "effect_instances"); // effects on creatures now (E4a-2)
 renameTable("map_effects", "map_vfx"); // the map's placed visual effects: VFX, never "effects" (Loren, 2026-12-01)
 renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
-renameColumn("map_tokens", "creature_id", "creature_kind_id");
-renameColumn("actions", "creature_id", "creature_kind_id");
-renameColumn("characters", "creature_id", "started_from"); // the creature kind a character was made from
+renameColumn("map_tokens", "creature_kind_id", "creature_id"); // B2 (was renamed the other way in R4)
+renameColumn("actions", "creature_kind_id", "creature_id"); // B2
+renameColumn("characters", "creature_id", "started_from"); // the creature a character was made from
 // Professions and ranks: a profession's ranks were the `professions` table and professions were `profession_groups`;
 // `professions` moves to `ranks` first, so `profession_groups` can take its name.
 if (tableExists("profession_groups")) {
@@ -76,7 +76,7 @@ db.exec(`
     description TEXT NOT NULL DEFAULT '',
     image TEXT
   );
-  CREATE TABLE IF NOT EXISTS creature_kinds (
+  CREATE TABLE IF NOT EXISTS creatures (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
@@ -102,7 +102,7 @@ db.exec(`
   -- A character is a single-instance creature: a copy of a creature template that can then be changed freely.
   CREATE TABLE IF NOT EXISTS characters (
     id INTEGER PRIMARY KEY,
-    started_from INTEGER REFERENCES creature_kinds(id), -- the creature kind it was made from
+    started_from INTEGER REFERENCES creatures(id), -- the creature kind it was made from
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     image TEXT,
@@ -157,7 +157,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS map_tokens (
     id INTEGER PRIMARY KEY,
     level_id INTEGER NOT NULL REFERENCES map_levels(id),
-    creature_kind_id INTEGER REFERENCES creature_kinds(id),
+    creature_id INTEGER REFERENCES creatures(id),
     character_id INTEGER REFERENCES characters(id),
     col INTEGER NOT NULL,
     row INTEGER NOT NULL
@@ -293,12 +293,12 @@ addColumn("items", "damage", "TEXT");
 addColumn("items", "attack", "TEXT");
 addColumn("items", "max_stack", "INTEGER");
 addColumn("items", "capacity", "INTEGER");
-addColumn("creature_kinds", "type", "TEXT NOT NULL DEFAULT 'beast'");
-addColumn("creature_kinds", "attributes", "TEXT NOT NULL DEFAULT '{}'"); // JSON Attributes
-addColumn("creature_kinds", "equipment", "TEXT NOT NULL DEFAULT '{}'"); // JSON Equipment
-addColumn("creature_kinds", "health", "TEXT NOT NULL DEFAULT '1d8'"); // dice formula for initial health
-addColumn("creature_kinds", "movement", "TEXT NOT NULL DEFAULT '{}'"); // JSON Movement
-addColumn("actions", "creature_kind_id", "INTEGER REFERENCES creature_kinds(id)");
+addColumn("creatures", "type", "TEXT NOT NULL DEFAULT 'beast'");
+addColumn("creatures", "attributes", "TEXT NOT NULL DEFAULT '{}'"); // JSON Attributes
+addColumn("creatures", "equipment", "TEXT NOT NULL DEFAULT '{}'"); // JSON Equipment
+addColumn("creatures", "health", "TEXT NOT NULL DEFAULT '1d8'"); // dice formula for initial health
+addColumn("creatures", "movement", "TEXT NOT NULL DEFAULT '{}'"); // JSON Movement
+addColumn("actions", "creature_id", "INTEGER REFERENCES creatures(id)");
 addColumn("actions", "boosts", "TEXT NOT NULL DEFAULT '[]'"); // JSON Boost[]
 addColumn("actions", "duration_amount", "INTEGER NOT NULL DEFAULT 1");
 addColumn("actions", "duration_unit", "TEXT NOT NULL DEFAULT ''"); // DurationUnit, '' = instant
@@ -312,8 +312,8 @@ addColumn("map_notes", "w", "REAL NOT NULL DEFAULT 1.6"); // size in grid cells
 addColumn("map_notes", "h", "REAL NOT NULL DEFAULT 1.6"); // minimum height; grows to fit text
 addColumn("map_controls", "icon", "TEXT NOT NULL DEFAULT 'GiClick'"); // react-icons Game Icons name
 addColumn("map_controls", "script", "TEXT NOT NULL DEFAULT ''"); // game script run when the button is clicked
-addColumn("creature_kinds", "token_overhead", "TEXT"); // token art seen from above (overhead maps)
-addColumn("creature_kinds", "token_side", "TEXT"); // token art seen side-on (portrait maps)
+addColumn("creatures", "token_overhead", "TEXT"); // token art seen from above (overhead maps)
+addColumn("creatures", "token_side", "TEXT"); // token art seen side-on (portrait maps)
 addColumn("characters", "token_overhead", "TEXT");
 addColumn("characters", "token_side", "TEXT");
 addColumn("map_tokens", "hp", "INTEGER");
@@ -358,7 +358,7 @@ addColumn("map_vfx", "h", "REAL");
 // Effects placed as circles (centre + radius) before areas existed become the square around the circle.
 db.exec("UPDATE map_vfx SET x = x - radius, y = y - radius, w = 2 * radius, h = 2 * radius WHERE radius IS NOT NULL AND w IS NULL");
 addColumn("positional_sounds", "loop", "INTEGER NOT NULL DEFAULT 0"); // 1 = plays on a loop
-addColumn("creature_kinds", "height", "REAL NOT NULL DEFAULT 1.8"); // metres, for side-on tokens
+addColumn("creatures", "height", "REAL NOT NULL DEFAULT 1.8"); // metres, for side-on tokens
 addColumn("characters", "height", "REAL NOT NULL DEFAULT 1.8");
 addColumn("map_levels", "figure_height", "REAL NOT NULL DEFAULT 1"); // portrait maps: grid cells a 1.8 m figure stands // a creature token's current health; null until first rolled
 addColumn("map_levels", "illumination", "REAL NOT NULL DEFAULT 1"); // global light, 0 = dark .. 1 = full
@@ -390,7 +390,7 @@ addColumn("items", "slots", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of Equi
 addColumn("items", "range_ft", "REAL NOT NULL DEFAULT 5"); // weapons: how far they reach (5 = melee)
 addColumn("items", "hands", "INTEGER NOT NULL DEFAULT 0"); // held in 0 (not held), 1 or 2 hands
 addColumn("items", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: on whoever has it equipped (fire resistance, +1 defense)
-addColumn("creature_kinds", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: always on the creature (immune to poison)
+addColumn("creatures", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: always on the creature (immune to poison)
 addColumn("characters", "hp", "INTEGER"); // current health; null until first rolled from the health formula
 addColumn("characters", "hp_max", "INTEGER"); // maximum health, rolled once from the formula
 addColumn("characters", "hp_temp", "INTEGER"); // temporary health, lost before current
@@ -447,7 +447,7 @@ if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'loc
 db.exec(`
   INSERT INTO assets (name, type, usage, url)
     SELECT name, 'image', 'item', image FROM items WHERE image IS NOT NULL
-    UNION ALL SELECT name, 'image', 'creature', image FROM creature_kinds WHERE image IS NOT NULL
+    UNION ALL SELECT name, 'image', 'creature', image FROM creatures WHERE image IS NOT NULL
     UNION ALL SELECT name, 'image', 'creature', image FROM characters WHERE image IS NOT NULL
     UNION ALL SELECT name || ' background', 'image', 'background', json_extract(background, '$.image') FROM map_levels
       WHERE json_extract(background, '$.image') IS NOT NULL
@@ -460,8 +460,7 @@ db.exec(`
 
 // a built-in effect's key (packages/engine/src/builtinEffects.ts): its rules follow the code
 export const LIFECYCLE_COLUMNS: [string, string][] = [ // column (snake_case) and its definition; the field is its camelCase (lifecycleKey)
-  ["duration", "TEXT NOT NULL DEFAULT 'rounds'"], // rounds | equipped | always
-  ["rounds", "INTEGER NOT NULL DEFAULT 1"],
+  ["duration", "TEXT NOT NULL DEFAULT '{\"n\":1,\"unit\":\"rounds\"}'"], // JSON: "instant", "permanent" or { n, unit } (E6)
   ["save_attr", "TEXT NOT NULL DEFAULT ''"], // the save that ends it ('' = none)
   ["save_dc", "INTEGER NOT NULL DEFAULT 12"],
   ["apply_save_attr", "TEXT NOT NULL DEFAULT ''"], // a save as it lands ('' = none)
@@ -620,7 +619,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS token_statuses (
 )`);
 
 // The catalog: effects. An effect is a name, its rules (modifiers) and how long it lasts: so many rounds (with its
-// saves and what ends it), while equipped, or always. Actions, the GM, items, creature kinds and ranks grant them.
+// saves and what ends it), while equipped, or always. Actions, the GM, items, creatures and ranks grant them.
 // See packages/engine/src/effects.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS effects (
   id INTEGER PRIMARY KEY,
@@ -660,7 +659,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS effect_instances (
   token_id INTEGER NOT NULL,
   effect_id INTEGER NOT NULL, -- the catalog effect's id
   effect TEXT NOT NULL, -- JSON Effect
-  rounds_left INTEGER NOT NULL,
+  rounds_left INTEGER, -- null: permanent (E6-3)
   by_token INTEGER
 )`);
 
@@ -669,6 +668,17 @@ addColumn("effect_instances", "aura", "INTEGER");
 
  // given by this token's aura (while within it)
 addColumn("effect_instances", "area", "INTEGER");
+// A permanent effect on someone has no rounds left (E6-3): the column was NOT NULL, which SQLite can't relax in
+// place, so the table is rebuilt once with the same columns.
+if (db.prepare<[], { notnull: number }>("SELECT \"notnull\" FROM pragma_table_info('effect_instances') WHERE name = 'rounds_left'").get()?.notnull) {
+  const cols = db.prepare<[], { name: string }>("SELECT name FROM pragma_table_info('effect_instances')").all().map((c) => c.name).join(", ");
+  db.transaction(() => {
+    db.exec(`CREATE TABLE effect_instances_e63 (id INTEGER PRIMARY KEY, level_id INTEGER NOT NULL, token_id INTEGER NOT NULL, effect_id INTEGER NOT NULL, effect TEXT NOT NULL, rounds_left INTEGER, by_token INTEGER, aura INTEGER, area INTEGER)`);
+    db.exec(`INSERT INTO effect_instances_e63 (${cols}) SELECT ${cols} FROM effect_instances`);
+    db.exec("DROP TABLE effect_instances");
+    db.exec("ALTER TABLE effect_instances_e63 RENAME TO effect_instances");
+  })();
+}
 
  // given by this lasting area (while in it)
 

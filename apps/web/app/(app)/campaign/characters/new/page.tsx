@@ -1,26 +1,26 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getCreatureKind, listCreatureKinds } from "@/lib/db/catalog";
-import CreatureForm from "../../creatures/new/CreatureForm";
+import CreatureForm from "../../bestiary/new/CreatureForm";
 import { submitCharacter } from "../actions";
 import { equippableItems, professionOptions } from "../formOptions";
 import RankInput from "../RankInput";
 import InPartyInput from "../InPartyInput";
-import { services } from "@/lib/services";
+import { currentScope, services } from "@/lib/services";
+import type { CreatureId } from "@tew/domain";
 
 /** Step 1: pick a creature template. Step 2 (?template=id): the creature form, preloaded from it. */
 export default async function NewCharacter({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
   await connection();
   await requireGm();
-  const template = getCreatureKind(Number((await searchParams).template));
+  const template = services.creatures.creature(currentScope(), Number((await searchParams).template) as CreatureId);
 
   if (!template) {
-    const creatures = listCreatureKinds();
+    const creatures = services.creatures.creatures(currentScope());
     return (
       <section className="space-y-4 max-w-2xl">
-        <h2 className="text-xl font-semibold">New character: choose a creature template</h2>
-        {creatures.length === 0 && <p className="opacity-70">Define a creature first.</p>}
+        <h2 className="text-xl font-semibold">New character: choose a creature</h2>
+        {creatures.length === 0 && <p className="opacity-70">Add a creature to the bestiary first.</p>}
         <ul className="list bg-base-200 rounded-box">
           {creatures.map((c) => (
             <li key={c.id}>

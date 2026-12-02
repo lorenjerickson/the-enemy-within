@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creatureKind, level } from "./seed";
+import { character, creature, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
 import { db } from "@/lib/db/connection";
 import { getRoundPlan } from "@/lib/db/rounds";
@@ -10,7 +10,7 @@ import { addPlanStep, removePlanStep, tokenPlanner } from "@/lib/roundPlanServer
 const setup = () => {
   const lv = level("Field"), id = character("Runner");
   db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: { value: 5, dist: "ft", per: "s" } }), id);
-  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creatureKind("Rat"), 6, 0);
+  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creature("Rat"), 6, 0);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: me, initiative: 15 }, { token_id: rat, initiative: 8 }] });
   return { lv, me, rat, plan: () => getRoundPlan(lv, me).plan, p: () => tokenPlanner(me)! };
 };

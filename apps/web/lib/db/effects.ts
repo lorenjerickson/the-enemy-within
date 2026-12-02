@@ -1,15 +1,18 @@
 import { db } from "@/lib/db/connection";
-import { reapplied } from "@tew/engine/effects";
+import { landingRounds, reapplied, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
 import type { Attribute } from "@/lib/attributes";
-import { listCharacterRankIds } from "@/lib/db/catalog";
+import { listCharacterRankIds } from "@/lib/db/professions";
 
 // ---------- Effects and modifiers (Poisoned…) ----------
 
 /** The catalog effects an item gives whoever has it equipped, or a creature always has (its "standing" effects). */
-/** An effect a use holds (backlog W): the catalog effect it came from, and its own copy (tuned, maybe). */
-export type EffectUse = { id: number; copy?: Effect };
+/**
+ * An effect a use holds (backlog W): the catalog effect it came from, and its own copy (tuned, maybe). An item's
+ * also says what happens to it when the item is unequipped (`whenEnds`, E6-4); a creature's never ends (innate).
+ */
+export type EffectUse = { id: number; copy?: Effect; whenEnds?: WhenEnds };
 /** A use's effects as stored: older ones are bare catalog ids. */
 export const usesOf = (json: string): EffectUse[] => (JSON.parse(json || "[]") as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u));
 /** A literal copy of a catalog effect as it is now (nothing shared with the catalog's). */
@@ -18,22 +21,25 @@ export const catalogCopy = (id: number): Effect | undefined => { const e = getEf
 export const withCopies = <T extends EffectUse>(next: T[], was: EffectUse[] = [], same: (a: EffectUse, b: T) => boolean = (a, b) => a.id === b.id): (T & { copy?: Effect })[] =>
   next.map((u) => { const had = was.find((w) => same(w, u))?.copy; const copy = u.copy ?? had ?? catalogCopy(u.id); return copy ? { ...u, copy } : u; });
 
-const standingTable = (owner: { item_id: number } | { creature_kind_id: number }) => ("item_id" in owner ? ["items", owner.item_id] : ["creature_kinds", owner.creature_kind_id]) as [string, number];
+const standingTable = (owner: { item_id: number } | { creature_id: number }) => ("item_id" in owner ? ["items", owner.item_id] : ["creatures", owner.creature_id]) as [string, number];
 
 /** An item's (while equipped) or a creature's (always) effects, each with its copy. */
-export function getStandingUses(owner: { item_id: number } | { creature_kind_id: number }): EffectUse[] {
+export function getStandingUses(owner: { item_id: number } | { creature_id: number }): EffectUse[] {
   const [table, id] = standingTable(owner);
   return usesOf(db.prepare<[number], { effects: string }>(`SELECT effects FROM ${table} WHERE id = ?`).get(id)?.effects ?? "[]");
 }
 
 /** Their catalog ids (what the editors pick). */
-export const getStandingEffects = (owner: { item_id: number } | { creature_kind_id: number }): number[] => getStandingUses(owner).map((u) => u.id);
+export const getStandingEffects = (owner: { item_id: number } | { creature_id: number }): number[] => getStandingUses(owner).map((u) => u.id);
 
 /** Sets them by catalog id: kept ones keep their copies, new ones are copied from the catalog now. */
-export function setStandingEffects(owner: { item_id: number } | { creature_kind_id: number }, effects: number[] | EffectUse[]): void {
+export function setStandingEffects(owner: { item_id: number } | { creature_id: number }, effects: number[] | EffectUse[]): void {
   const [table, id] = standingTable(owner);
-  const next = (effects as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u));
-  db.prepare<[string, number]>(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(next, getStandingUses(owner))), id);
+  const was = getStandingUses(owner);
+  const next = (effects as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u))
+    // an item's grant keeps what it says about unequipping; a new one says "ends" (today's behaviour) until the form asks (E6-6)
+    .map((u) => ("item_id" in owner ? { ...u, whenEnds: u.whenEnds ?? was.find((w) => w.id === u.id)?.whenEnds ?? ("ends" as const) } : u));
+  db.prepare<[string, number]>(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(next, was)), id);
 }
 
 /**
@@ -47,7 +53,7 @@ export function removeEffectDef(id: number): void {
       const list = (JSON.parse(a.effects) as (EffectUse & { on: string })[]).filter((c) => c.id !== id || c.copy);
       db.prepare("UPDATE actions SET effects = ? WHERE id = ?").run(JSON.stringify(list), a.id);
     }
-    for (const table of ["items", "creature_kinds"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
+    for (const table of ["items", "creatures"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
       db.prepare(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(usesOf(r.effects).filter((u) => u.id !== id || u.copy)), r.id);
     }
   })();
@@ -95,7 +101,7 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
 /** The effects on a level's tokens, by token id. */
 export function listEffectInstances(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
-  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
+  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number | null; by_token: number | null; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
     out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
   }
   return out;
@@ -106,7 +112,7 @@ export function saveEffectInstances(levelId: number, all: Map<number, EffectInst
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM effect_instances WHERE level_id = ?").run(levelId);
     const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null);
+    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft === null || a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null);
   })();
 }
 
@@ -126,11 +132,11 @@ export function addEffectInstance(levelId: number, tokenId: number, effect: Effe
   if (area != null) { // while in this area: once (no rounds); it comes off as they leave
     const list = all.get(tokenId) ?? [];
     if (list.some((a) => a.area === area && a.effect.id === effect.id)) return false;
-    all.set(tokenId, [...list, { effect, roundsLeft: 1, by, area }]);
+    all.set(tokenId, [...list, { effect, roundsLeft: null, by, area }]);
     saveEffectInstances(levelId, all);
     return true;
   }
-  const r = reapplied(all.get(tokenId) ?? [], effect, effect.rounds, by);
+  const r = reapplied(all.get(tokenId) ?? [], effect, landingRounds(effect), by);
   if (!r.applied) return false;
   all.set(tokenId, r.list);
   saveEffectInstances(levelId, all);

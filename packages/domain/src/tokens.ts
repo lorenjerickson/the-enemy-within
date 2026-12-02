@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { CampaignId, CharacterId, CreatureId, CreatureKindId, LevelId, LocationId, TokenId, UserId } from "./ids.ts";
+import { CampaignId, CharacterId, PlacedCreatureId, CreatureId, LevelId, LocationId, TokenId, UserId } from "./ids.ts";
 import { Attribute, Boost, ModifierTarget, RollGrant, RollKind } from "./basics.ts";
 import { Equipment } from "./catalog.ts";
 import { Effect } from "./effects.ts";
 
 /**
- * Creatures, tokens and what play puts on them (docs/domain-language.md). A creature is an individual the GM places in
- * the world; a token is an individual's (a character's or a creature's) single placement in a campaign; statuses,
+ * Placed creatures, tokens and what play puts on them (docs/domain-language.md). A placed creature is one the GM puts in
+ * the world from the bestiary (on screen simply a creature); a token is an individual's (a character's or a creature's) single placement in a campaign; statuses,
  * hiding, standing orders and walks are live play (event-sourced from Phase 4).
  */
 
@@ -33,26 +33,26 @@ export type Health = z.infer<typeof Health>;
 /** An individual: a character or a creature. Each has exactly one token. */
 export const Individual = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("character"), id: CharacterId }),
-  z.object({ kind: z.literal("creature"), id: CreatureId }),
+  z.object({ kind: z.literal("creature"), id: PlacedCreatureId }),
 ]);
 export type Individual = z.infer<typeof Individual>;
 
 /**
- * A creature: one individual made from a kind (the rat in the cellar), placed by the GM while building the world: where
- * it starts, whose side it's on. Its state in each campaign is a CreatureState.
+ * A placed creature: one the GM puts in the world from the bestiary (the rat in the cellar) while building it: where it
+ * starts, whose side it's on. Its state in each campaign is a PlacedCreatureState.
  */
-export const Creature = z.object({ id: CreatureId, kindId: CreatureKindId, start: MapPosition, allegiance: Allegiance.nullable() /* null: by kind */ });
-export type Creature = z.infer<typeof Creature>;
+export const PlacedCreature = z.object({ id: PlacedCreatureId, creatureId: CreatureId, start: MapPosition, allegiance: Allegiance.nullable() /* null: by its creature */ });
+export type PlacedCreature = z.infer<typeof PlacedCreature>;
 
-/** How a creature is doing in one campaign. */
-export const CreatureState = z.object({
+/** How a placed creature is doing in one campaign. */
+export const PlacedCreatureState = z.object({
   campaignId: CampaignId,
-  creatureId: CreatureId,
-  health: Health.nullable(), // null: not rolled yet (from its kind's formula the first time it's needed)
-  equipment: Equipment.nullable(), // null: its kind's
+  placedCreatureId: PlacedCreatureId,
+  health: Health.nullable(), // null: not rolled yet (from its creature's formula the first time it's needed)
+  equipment: Equipment.nullable(), // null: its creature's
   allegiance: Allegiance.nullable(),
 });
-export type CreatureState = z.infer<typeof CreatureState>;
+export type PlacedCreatureState = z.infer<typeof PlacedCreatureState>;
 
 /**
  * A token: an individual's single placement in a campaign's world: where it is (and, from its individual, how it's

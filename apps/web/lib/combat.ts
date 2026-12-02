@@ -1,4 +1,7 @@
-import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, listActions, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, getCharacter, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { listCharacterRankIds } from "@/lib/db/professions";
+import { listActions } from "@/lib/db/actions";
+import { getCreature } from "@/lib/db/creatures";
 import { getItem, listItems } from "@/lib/db/items";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
 import { listEffectInstances } from "@/lib/db/effects";
@@ -62,9 +65,9 @@ export function attackRange(tokenId: number, equipment?: Equipment): number {
 
 /** Who a token is (its character or creature), wearing its own equipment: a creature token's refits stay with it. */
 export function tokenWho(tokenId: number) {
-  const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null; equipment: string | null }>("SELECT character_id, creature_kind_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null; equipment: string | null }>("SELECT character_id, creature_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
   if (t?.character_id) return getCharacter(t.character_id);
-  const c = t?.creature_kind_id ? getCreatureKind(t.creature_kind_id) : undefined;
+  const c = t?.creature_id ? getCreature(t.creature_id) : undefined;
   return c && t?.equipment ? { ...c, equipment: JSON.parse(t.equipment) as Equipment } : c;
 }
 
@@ -191,12 +194,12 @@ export function useUpItem(tokenId: number, item: NonNullable<GearAction["item"]>
  * needs: time, range (squares), to-hit, damage, roll mode.
  */
 export function gearActions(tokenId: number, equipment?: Equipment, opts: { packs?: boolean; onBelt?: { id: number; name: string; container: number; containerName: string }[] } = {}): (GearAction & { source: string })[] {
-  const t = db.prepare<[number], { character_id: number | null; creature_kind_id: number | null }>("SELECT character_id, creature_kind_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
   const who = tokenWho(tokenId);
   if (!t || !who) return [];
   type Owned = { a: ReturnType<typeof listActions>[number]; source: string; itemRange: number; item?: GearAction["item"] };
   const owned: Owned[] = [
-    ...(t.creature_kind_id ? listActions({ creature_kind_id: t.creature_kind_id }).map((a) => ({ a, source: who.name, itemRange: 5 })) : []),
+    ...(t.creature_id ? listActions({ creature_id: t.creature_id }).map((a) => ({ a, source: who.name, itemRange: 5 })) : []),
     // A character's professions grant actions too (Fortune Teller: Mesmerize).
     ...(t.character_id
       ? listCharacterRankIds(t.character_id).flatMap((pid) => listActions({ rank_id: pid }).map((a) => ({ a, source: professionName(pid), itemRange: 5 })))

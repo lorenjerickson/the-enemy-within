@@ -5,7 +5,7 @@ import { rollDice, usingDice } from "./dice.ts";
 import { critImmune, describeStatus, type Status } from "./status.ts";
 /** "critical " (or a critical against someone immune to them: a normal hit), for the log. */
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
-import { blindRangeOf, savePct, whileWithin } from "./effects.ts";
+import { blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin } from "./effects.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
 import { afterResist, combineResist, describeEffect, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
@@ -247,7 +247,7 @@ export function resolveMovement(
   /** Puts an effect on someone mid-round (`aura`: from that creature's aura, while they're within it); false if they resist it or nothing changes. */
   const putOn = (id: number, c: Effect, by: number | null, sec: number, aura?: number, area?: number): boolean => {
     // A save as it lands: a player rolls their own (the round waits for it), the server rolls for the GM's creatures.
-    let rounds = c.rounds;
+    let rounds = landingRounds(c);
     if (c.applySaveAttr) {
       const dc = c.applySaveDc ?? 12;
       const total = saveAgainst(id, c.applySaveAttr, dc, `save:${sec}:${c.id}:${id}`, c.name, sec);
@@ -257,8 +257,8 @@ export function resolveMovement(
           story.push({ sec, k: "effectEnds", who: id, name: c.name, why: "resisted" });
           return false;
         }
-        rounds = Math.max(1, Math.ceil(c.rounds / 2));
-        log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}): ${rounds} round${rounds === 1 ? "" : "s"}.`);
+        rounds = durationRounds(halved(c.duration)); // rounded down, at least 1; a permanent one stays permanent
+        log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}): ${rounds === null ? "permanent" : `${rounds} round${rounds === 1 ? "" : "s"}`}.`);
       } else log.push(`${sec} s: ${nameOf(id)} fails to resist ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}).`);
     }
     // Instant modifiers happen as it lands (Healing Draught: +1d10 health, up to their full health).
@@ -318,7 +318,7 @@ export function resolveMovement(
     if (aura != null) effectsOn.set(id, [...(effectsOn.get(id) ?? []), auraEffectInstance(c, aura)]);
     else if (area != null) { // while in that area: once, no rounds; it comes off as they leave
       if ((effectsOn.get(id) ?? []).some((a) => a.area === area && a.effect.id === c.id)) return false;
-      effectsOn.set(id, [...(effectsOn.get(id) ?? []), { effect: c, roundsLeft: 1, by, area }]);
+      effectsOn.set(id, [...(effectsOn.get(id) ?? []), { effect: c, roundsLeft: null, by, area }]);
     } else {
       const r = reapplied(effectsOn.get(id) ?? [], c, rounds, by); // refresh, stack or ignore (the effect says)
       if (!r.applied) {
@@ -1563,15 +1563,15 @@ export function tickEffectInstances(
         keep.push(a);
         continue;
       }
-      const left = a.roundsLeft - 1;
-      if (left <= 0) {
+      const left = a.roundsLeft === null ? null : a.roundsLeft - 1; // a permanent one doesn't count down
+      if (left !== null && left <= 0) {
         at(`${c.name} wears off ${nameOf(id)}.`);
         story?.push({ sec, k: "effectEnds", who: id, name: c.name, why: "time" });
         continue;
       }
       if ((c.saveWhen ?? "end") === "end" && c.saveAttr && f?.save && !down.has(id)) {
         const s = saveToEnd(a, f, nameOf(id), roll && ((attr, dc) => roll(id, attr, dc, c.name, sec)));
-        at(s.line + (s.ended ? "" : ` ${left} round${left === 1 ? "" : "s"} left.`));
+        at(s.line + (s.ended || left === null ? "" : ` ${left} round${left === 1 ? "" : "s"} left.`));
         if (s.ended) {
           story?.push({ sec, k: "effectEnds", who: id, name: c.name, why: "save" });
           continue;

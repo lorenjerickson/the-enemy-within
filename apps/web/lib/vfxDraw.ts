@@ -1,5 +1,5 @@
 /**
- * Built-in VFX (animated visual effects) for the map's Effects layer, drawn procedurally (no image or video files).
+ * Built-in VFX (animated visual effects) for the map's VFX layer, drawn procedurally (no image or video files).
  * Each frame is a pure function of time, so nothing needs to be remembered between frames: particle i's
  * position comes from a hash of i and the current time. Effects have no hard edges: everything fades out
  * towards the edge of its area.

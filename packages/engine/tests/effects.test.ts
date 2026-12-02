@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterResist, blindRangeOf, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, lingers, reapplied,
+  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, halved, lingers, reapplied, takeOffRounds,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
+import { Duration } from "@tew/domain";
 
 export const anEffect = (id: number, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
-  id, name: `Cond ${id}`, description: "", duration: "rounds", rounds: 3, saveAttr: "", saveDc: 12,
+  id, name: `Cond ${id}`, description: "", ...forRounds(3), saveAttr: "", saveDc: 12,
   modifiers, ...extra,
 });
 
@@ -96,6 +97,8 @@ test("reapplying leaves an aura's copy alone", () => {
 });
 
 test("lingers: an instant heal doesn't stay; anything ongoing does", () => {
+  assert.ok(!lingers(anEffect(6, [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }], { duration: "instant" })), "an instant effect doesn't stay (E6-3)");
+  assert.ok(lingers(anEffect(6, [{ kind: "periodic", value: "1d4", heal: false, damageType: "poison" }], { duration: "permanent" })));
   assert.ok(!lingers(anEffect(5, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])));
   assert.ok(!lingers(anEffect(5, [{ kind: "temphp", value: "5" }])));
   assert.ok(lingers(anEffect(5, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }])));
@@ -125,8 +128,41 @@ test("descriptions read like the handbook", () => {
   assert.equal(describeModifier({ kind: "speed", factor: 0.5 }), "half speed");
   assert.equal(describeModifier({ kind: "resist", damageType: "fire", level: "immune" }), "immune to fire");
   assert.equal(describeModifier({ kind: "resist", damageType: "cold", level: "resistant" }), "resistant to cold");
-  assert.equal(describeLifecycle({ rounds: 1, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
-  const poisoned = anEffect(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { rounds: 6, saveAttr: "fortitude", saveDc: 12 });
+  assert.equal(describeLifecycle({ duration: { n: 1, unit: "rounds" }, saveAttr: "fortitude", saveDc: 13, saveAction: true }), "1 round · Fortitude DC 13 each round (or as an action) ends it");
+  const poisoned = anEffect(7, [{ kind: "periodic", value: "1d2", heal: false, damageType: "poison" }], { ...forRounds(6), saveAttr: "fortitude", saveDc: 12 });
   assert.equal(describeEffect(poisoned), "1d2 poison damage a round · 6 rounds · Fortitude DC 12 each round ends it");
   assert.equal(describeEffect(anEffect(8, [{ kind: "instant", value: "1d10", heal: true, damageType: "" }])), "heals 1d10");
+});
+
+test("durations (E6): rounds as written, clock units in 6 s rounds rounded up; instant 0, permanent null; in words", () => {
+  assert.equal(durationRounds({ n: 3, unit: "rounds" }), 3);
+  assert.equal(durationRounds({ n: 1, unit: "minutes" }), 10);
+  assert.equal(durationRounds({ n: 7, unit: "seconds" }), 2);
+  assert.equal(durationRounds({ n: 3, unit: "days" }), 43200);
+  assert.equal(durationRounds("instant"), 0);
+  assert.equal(durationRounds("permanent"), null);
+  assert.deepEqual([describeDuration("instant"), describeDuration("permanent"), describeDuration({ n: 1, unit: "minutes" }), describeDuration({ n: 3, unit: "rounds" })], ["instant", "permanent", "1 minute", "3 rounds"]);
+  assert.ok(Duration.safeParse({ n: 2, unit: "weeks" }).success && !Duration.safeParse({ n: 0, unit: "days" }).success && !Duration.safeParse({ n: 1, unit: "months" }).success);
+});
+
+test("putting a stacking effect on again past its limit replaces the one with fewest rounds left; a permanent one has the most (E6-3)", () => {
+  const c = anEffect(9, [], { reapply: "stack", stackLimit: 2 });
+  const list = [{ effect: c, roundsLeft: null, by: null }, { effect: c, roundsLeft: 2, by: null }];
+  const r = reapplied(list, c, 5, null);
+  assert.deepEqual(r.list.map((a) => a.roundsLeft), [null, 5]);
+});
+
+test("passing time past what's ticked comes off every countdown at once: what runs out wears off; permanent and aura ones stay (E6-3)", () => {
+  const c = anEffect(3, []);
+  const on = new Map([[1, [{ effect: { ...c, name: "Day-long" }, roundsLeft: 14400, by: null }, { effect: { ...c, name: "Week-long" }, roundsLeft: 100800, by: null }, { effect: c, roundsLeft: null, by: null }, { effect: c, roundsLeft: null, by: 2, aura: 2 }]]]);
+  const log = takeOffRounds(on, 3 * 14400, () => "T1");
+  assert.deepEqual(log, ["Day-long wears off T1."]);
+  assert.deepEqual(on.get(1)!.map((a) => a.roundsLeft), [100800 - 3 * 14400, null, null]);
+});
+
+test("a save that halves an effect halves it in rounds, rounded down, at least 1; instant and permanent stay (E6-3)", () => {
+  assert.deepEqual(halved({ n: 3, unit: "rounds" }), { n: 1, unit: "rounds" });
+  assert.deepEqual(halved({ n: 1, unit: "rounds" }), { n: 1, unit: "rounds" });
+  assert.deepEqual(halved({ n: 1, unit: "minutes" }), { n: 5, unit: "rounds" });
+  assert.deepEqual([halved("permanent"), halved("instant")], ["permanent", "instant"]);
 });

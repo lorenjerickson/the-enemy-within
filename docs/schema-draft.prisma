@@ -72,7 +72,7 @@ model World {
   campaigns       Campaign[]
   characters      Character[]
   items           Item[]
-  creatureKinds   CreatureKind[]
+  creatures   Creature[]
   effects         Effect[]
   professions     Profession[]
   professionGroups ProfessionGroup[]
@@ -81,7 +81,7 @@ model World {
   libraryScripts  LibraryScript[]
   locations       Location[]
   hazards         Hazard[]
-  creatures       Creature[]
+  placedCreatures       PlacedCreature[]
 }
 
 /// A campaign: one group's play in a world (its characters, game time, sessions, map overlays and live play).
@@ -107,7 +107,7 @@ model Campaign {
   secretStates    SecretState[]
   hazardStates    HazardState[]
   triggerStates   TriggerState[]
-  creatureStates  CreatureState[]
+  placedCreatureStates  PlacedCreatureState[]
   tokens          Token[]
   journal         JournalEntry[]
   vars            GameVar[]
@@ -171,7 +171,7 @@ model Item {
 }
 
 /// A creature kind: the catalogue's stat block (docs/domain-language.md). Its individuals are Creatures (E3).
-model CreatureKind {
+model Creature {
   id            Int     @id @default(autoincrement())
   worldId       Int
   world         World   @relation(fields: [worldId], references: [id])
@@ -190,7 +190,7 @@ model CreatureKind {
 
   actions    Action[]
   characters Character[] // made from it
-  creatures  Creature[]
+  placedCreatures  PlacedCreature[]
 
   @@index([worldId])
 }
@@ -252,7 +252,7 @@ model Action {
   worldId        Int
   world          World         @relation(fields: [worldId], references: [id])
   creatureKindId Int?
-  creatureKind   CreatureKind? @relation(fields: [creatureKindId], references: [id], onDelete: Cascade)
+  creatureKind   Creature? @relation(fields: [creatureKindId], references: [id], onDelete: Cascade)
   itemId         Int?
   item           Item?         @relation(fields: [itemId], references: [id], onDelete: Cascade)
   professionId   Int?
@@ -314,7 +314,7 @@ model Character {
   campaignId     Int? // null: in the Tavern
   campaign       Campaign?     @relation(fields: [campaignId, worldId], references: [id, worldId])
   startedFrom    Int? // the creature kind it was made from
-  creatureKind   CreatureKind? @relation(fields: [startedFrom], references: [id])
+  creatureKind   Creature? @relation(fields: [startedFrom], references: [id])
   name           String
   description    String        @default("")
   image          String?
@@ -430,7 +430,7 @@ model Level {
   ambientSounds   AmbientSound[]
   sounds          PositionalSound[]
   states          LevelState[]
-  creatures       Creature[]
+  placedCreatures       PlacedCreature[]
   tokens          Token[]
   gmViews         GmView[]
   sightings       Sighting[]
@@ -721,19 +721,19 @@ model TriggerState {
 // stored: it's put together from these for a round or an action.
 
 /// A creature the GM placed in the world (the goblin by the gate): its kind and where it starts.
-model Creature {
+model PlacedCreature {
   id         Int             @id @default(autoincrement())
   worldId    Int
   world      World           @relation(fields: [worldId], references: [id])
   kindId     Int
-  kind       CreatureKind    @relation(fields: [kindId], references: [id])
+  kind       Creature    @relation(fields: [kindId], references: [id])
   levelId    Int // where it starts (MapPosition: the level gives the location)
   level      Level           @relation(fields: [levelId], references: [id], onDelete: Cascade)
   col        Int
   row        Int
   name       String? // null: its kind's
   allegiance String? // null: its kind's
-  states     CreatureState[]
+  states     PlacedCreatureState[]
   tokens     Token[]
 
   @@index([worldId])
@@ -741,11 +741,11 @@ model Creature {
 }
 
 /// How a creature is doing in a campaign (a missing row: as its kind and placement say, health not rolled yet).
-model CreatureState {
+model PlacedCreatureState {
   campaignId Int
   campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   creatureId Int
-  creature   Creature @relation(fields: [creatureId], references: [id], onDelete: Cascade)
+  creature   PlacedCreature @relation(fields: [creatureId], references: [id], onDelete: Cascade)
   health     Json? // Health; null: not rolled yet
   equipment  Json? // null: its kind's
   allegiance String?
@@ -767,7 +767,7 @@ model Token {
   characterId   Int?
   character     Character? @relation(fields: [characterId], references: [id], onDelete: Cascade)
   creatureId    Int?
-  creature      Creature?  @relation(fields: [creatureId], references: [id], onDelete: Cascade)
+  creature      PlacedCreature?  @relation(fields: [creatureId], references: [id], onDelete: Cascade)
   levelId       Int
   level         Level      @relation(fields: [levelId], references: [id])
   col           Int

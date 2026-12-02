@@ -16,7 +16,7 @@ import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortra
 import { listLights, updateLight, listVfx, updateVfx, addMapFx } from "@/lib/db/mapThings";
 import { addCreatureToken, getLevelPlace, listCharacterStates, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
 import { getEncounter, saveEncounter } from "@/lib/db/encounters";
-import { listCreatureKinds } from "@/lib/db/catalog";
+import { listCreatures } from "@/lib/db/creatures";
 import { transaction } from "@/lib/db/connection";
 import type { ScriptAnswers, ScriptPrompt } from "./scriptPrompt";
 import { Collection, FREEFORM, Health, PromptNeeded, plain, promptHelpers, Method, ScriptError, Tags, Watch, quote, refCollection, runScript, setRef, spread, toPlain, triggerScript, truthy, type Hooks, type TriggerDef } from "./script";
@@ -158,10 +158,10 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
     levelId, added: new Map(), start: new Map(), startHp: new Map(), encounter: () => null, fx: [], hazardsOn: new Map(), hazardOps: [],
     portrait: isPortraitLevel(levelId), gridless: isGridlessLevel(levelId), structures: listStructures(levelId),
   };
-  const templates = listCreatureKinds();
+  const templates = listCreatures();
   const characters = listCharacterStates();
-  const attributesOf = (t: { creature_kind_id: number | null; character_id: number | null }) =>
-    (t.character_id ? characters.find((c) => c.id === t.character_id) : templates.find((c) => c.id === t.creature_kind_id))?.attributes ?? {};
+  const attributesOf = (t: { creature_id: number | null; character_id: number | null }) =>
+    (t.character_id ? characters.find((c) => c.id === t.character_id) : templates.find((c) => c.id === t.creature_id))?.attributes ?? {};
   const actors = listTokens(levelId).map((t): Actor => {
     const a: Actor = {
       id: t.id,
@@ -187,7 +187,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   // a downed player character. add('giant rat') returns the new creature; add('giant rat', 3) returns a group of them.
   const creatures = new Collection("creature", [...actors], (name, count) => {
     const template = templates.find((c) => c.name.toLowerCase() === name.toLowerCase());
-    if (!template) throw new ScriptError(`No creature named "${name}" (see Campaign › Creatures)`);
+    if (!template) throw new ScriptError(`No creature named "${name}" (see Campaign › Bestiary)`);
     const added = Array.from({ length: count }, (): Actor => {
       const a: Actor = {
         id: nextId--, name: template.name, type: "creature", position: null,

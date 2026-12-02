@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { WorldId } from "@tew/domain";
-import { actionsContract, effectsContract, creatureKindsContract, itemsContract, professionsContract, rankGrantsContract } from "@tew/services/contracts/catalog";
+import { actionsContract, effectsContract, creaturesContract, itemsContract, professionsContract, rankGrantsContract } from "@tew/services/contracts/catalog";
 import { SINGLE } from "@tew/services/scope";
-import { sqliteActions, sqliteEffects, sqliteCreatureKinds, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
+import { sqliteActions, sqliteEffects, sqliteCreatures, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
 
 itemsContract("SQLite items", () => sqliteItems, { worldId: SINGLE.worldId });
-creatureKindsContract("SQLite creature kinds", () => sqliteCreatureKinds, { worldId: SINGLE.worldId });
+creaturesContract("SQLite creatures", () => sqliteCreatures, { worldId: SINGLE.worldId });
 professionsContract("SQLite professions", () => sqliteProfessions, { worldId: SINGLE.worldId });
 
 const world = { worldId: SINGLE.worldId };
@@ -29,7 +29,7 @@ actionsContract("SQLite actions", () => sqliteActions, world, () => {
   return {
     rank: sqliteProfessions.saveRank(world, null, { professionId: profession, name: `Rank ${n}`, description: "" }),
     item: item(`Club ${n}`),
-    creatureKind: sqliteCreatureKinds.saveCreatureKind(world, null, {
+    creature: sqliteCreatures.saveCreature(world, null, {
       name: `Rat ${n}`, description: "", image: null, tokenOverhead: null, tokenSide: null, height: 0.2, type: "beast",
       attributes: { might: 3, intellect: 2, wisdom: 10, charisma: 4, fortitude: 8, sanity: 10, agility: 14 }, equipment: {}, health: "1d4",
       movement: Object.fromEntries((["walking", "running", "swimming", "climbing", "crawling", "jumping", "flying"] as const).map((m) => [m, { value: 0, dist: "ft", per: "round" }])) as never,

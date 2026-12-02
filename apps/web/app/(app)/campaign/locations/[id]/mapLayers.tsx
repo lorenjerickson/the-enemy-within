@@ -54,7 +54,7 @@ export interface MapState {
   secrets: MapSecret[];
   triggers: MapTrigger[]; // GM only
   seenTriggers: MapTrigger[]; // players: triggers they've found or can see (a pressure plate), drawn with secrets
-  effects: MapVfx[];
+  vfx: MapVfx[];
   lasting: LastingArea[]; // areas actions left on the map for a while
   time: number; // seconds, drives animated effects
   showVfxAreas: boolean; // outline placed effects (while editing effects)
@@ -305,9 +305,9 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
   // Global illumination: darken everything below by (1 - illumination), across the whole visible area.
   // GM-only yellow sticky notes: fixed width, growing taller to fit their text, with a folded corner.
   // Animated effects, in the order added: whole-map ones fill the scene, placed ones fill their circle.
-  effects: (state) => (ctx, w, h) => {
+  vfx: (state) => (ctx, w, h) => {
     const { x0, y0, size } = gridOrigin(state, w, h);
-    for (const e of state.effects) {
+    for (const e of state.vfx) {
       if (!e.enabled) continue; // switched off
       const placed = e.x !== null && e.y !== null && e.w !== null && e.h !== null;
       const area = placed

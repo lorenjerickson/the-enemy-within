@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getCharacterPlayer, setCharacterPlayer, setInParty } from "@/lib/db/tokens";
 import { saveCharacter, setCharacterRank } from "@/lib/db/catalog";
-import { parseCreatureKindForm } from "@/lib/creatureKindForm";
+import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank, professionOptions } from "../campaign/characters/formOptions";
 import { findHuman } from "./human";
 import { currentScope, services } from "@/lib/services";
@@ -28,8 +28,8 @@ export async function createPlayerCharacter(formData: FormData) {
   const user = await requireUser();
   if (!has(user, "player")) throw new Error("Only players create their own characters");
   const human = findHuman();
-  if (!human) throw new Error("There's no Human creature to base a character on yet");
-  const saved = saveCharacter(null, human.id, await parseCreatureKindForm(formData));
+  if (!human) throw new Error("There's no Human in the bestiary to base a character on yet");
+  const saved = saveCharacter(null, human.id, await parseCreatureForm(formData));
   // A player starts at a profession's starting rank.
   const rank = chosenRank(formData);
   if (rank !== null && !professionOptions().some((g) => g.ranks[0]?.id === rank)) throw new Error("Pick a profession's starting rank");

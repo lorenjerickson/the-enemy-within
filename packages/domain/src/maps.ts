@@ -14,7 +14,7 @@ const Colour = z.string(); // #rrggbb
 export const Location = z.object({ id: LocationId, worldId: WorldId, parentId: LocationId.nullable(), name: z.string(), description: z.string() });
 export type Location = z.infer<typeof Location>;
 
-export const MapLayer = z.enum(["base", "background", "map", "grid", "templates", "tiles", "structure", "tokens", "secrets", "triggers", "hazards", "sounds", "lighting", "effects", "notes", "controls"]);
+export const MapLayer = z.enum(["base", "background", "map", "grid", "templates", "tiles", "structure", "tokens", "secrets", "triggers", "hazards", "sounds", "lighting", "vfx", "notes", "controls"]);
 export type MapLayer = z.infer<typeof MapLayer>;
 export const MapBackground = z.object({
   mode: z.enum(["color", "texture"]),

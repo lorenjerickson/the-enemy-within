@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { listPlayerCharacters } from "@/lib/db/tokens";
-import CreatureForm from "../../campaign/creatures/new/CreatureForm";
+import CreatureForm from "../../campaign/bestiary/new/CreatureForm";
 import { equippableItems, professionOptions } from "../../campaign/characters/formOptions";
 import RankInput from "../../campaign/characters/RankInput";
 import Heartbeat from "../../Heartbeat";
@@ -28,7 +28,7 @@ export default async function NewPlayerCharacter() {
       <p className="mb-4 max-w-2xl opacity-80">Before you join, create your character.</p>
       <CreatureForm
         items={equippableItems()}
-        initial={{ ...data, name: "", description: "", image: null, token_overhead: null, token_side: null }}
+        initial={{ ...data, name: "", description: "", image: null, tokenOverhead: null, tokenSide: null }}
         action={createPlayerCharacter}
         title="Your character"
         submitLabel="Create character"

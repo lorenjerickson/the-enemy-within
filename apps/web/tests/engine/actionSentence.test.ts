@@ -35,7 +35,7 @@ test("a plain melee attack reads in one sentence", () => {
 });
 
 test("a named effect is said in plain words, once", () => {
-  const mesmerized = { name: "Mesmerized", id: 5, rounds: 10, duration: "rounds", modifiers: [{ kind: "boost", target: "attribute:intellect", value: "-2" }, { kind: "roll", roll: "attack", mode: "disadvantage" }] };
+  const mesmerized = { name: "Mesmerized", id: 5, duration: { n: 10, unit: "rounds" }, modifiers: [{ kind: "boost", target: "attribute:intellect", value: "-2" }, { kind: "roll", roll: "attack", mode: "disadvantage" }] };
   const g = { ...base, name: "Mesmerize", range: 6, statuses: { minutes: 1, target: status({ effects: [mesmerized] }) } };
   assert.equal(actionSentence(g), "Applies Mesmerized to one creature within 30 feet: -2 Intellect and disadvantage on attack rolls for 10 rounds. No roll needed. Takes 2 seconds.");
 });
@@ -48,10 +48,10 @@ test("a reaction on yourself", () => {
 test("settings that don't apply stay off the card", async () => {
   const { gearOf } = await import("@/lib/actionCard");
   const fields = {
-    name: "Mesmerize", description: "", roll: "advantage" as const, attack: "2", damage: null, damage_type: "fire" as const, radius: 0, split: 0 as const,
-    boosts: [], roll_grants: [], duration_amount: 3, duration_unit: "hour" as const, seconds: 2, range_ft: 30,
-    area_shape: "circle" as const, area_ft: 0, save_dc: 12, save_attr: "agility" as const, save_half: 1 as const, area_lasts: 1 as const, area_fires: "end",
-    target_who: "" as const, target_count: "one" as const, target_n: 2, kind: "action" as const, targets: "" as const, effects: [{ id: 5, on: "target" as const }],
+    name: "Mesmerize", description: "", roll: "advantage" as const, attack: "2", damage: null, damageType: "fire" as const, radius: 0, split: false,
+    boosts: [], rollGrants: [], durationAmount: 3, durationUnit: "hour" as const, seconds: 2, rangeFt: 30,
+    areaShape: "circle" as const, areaFt: 0, saveDc: 12, saveAttr: "agility" as const, saveHalf: true, areaLasts: true, areaFires: "end",
+    targetWho: "" as const, targetCount: "one" as const, targetN: 2, kind: "action" as const, targets: "" as const, effects: [{ id: 5, on: "target" as const }],
   };
   const card = actionSentence(gearOf(fields, () => ({ name: "Mesmerized", id: 5, effects: [] }) as never));
   assert.equal(card, "Applies Mesmerized to one creature within 30 feet, no roll needed. Takes 2 seconds.");
@@ -65,7 +65,7 @@ test("bonus and free actions say so", () => {
 });
 
 test("an effect's own save reads plainly (a spider's bite)", () => {
-  const poisoned = { name: "Poisoned", id: 12, rounds: 3, duration: "rounds", applySaveAttr: "fortitude", applySaveDc: 12, applySaveOutcome: "negates",
+  const poisoned = { name: "Poisoned", id: 12, duration: { n: 3, unit: "rounds" }, applySaveAttr: "fortitude", applySaveDc: 12, applySaveOutcome: "negates",
     modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] };
   const g = { ...base, name: "Bite", damage: "1d4", damageType: "piercing", statuses: { minutes: 0.1, target: status({ effects: [poisoned] }) } };
   assert.match(actionSentence(g), /A hit also applies Poisoned to the target unless it makes a Fortitude save \(DC 12\): disadvantage on attack rolls for 3 rounds\./);
@@ -78,7 +78,7 @@ test("an area's damage always lands; its effects carry the saves", () => {
 });
 
 test("a web: an effect with its own save, no attack", () => {
-  const webbed = { name: "Webbed", id: 40, rounds: 1, duration: "rounds", applySaveAttr: "might", applySaveDc: 15, applySaveOutcome: "negates",
+  const webbed = { name: "Webbed", id: 40, duration: { n: 1, unit: "rounds" }, applySaveAttr: "might", applySaveDc: 15, applySaveOutcome: "negates",
     modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }] };
   const g = { ...base, name: "Web", range: 6, statuses: { minutes: 0.1, target: status({ effects: [webbed] }) } };
   assert.match(actionSentence(g), /^Applies Webbed to one creature within 30 feet unless it makes a Might save \(DC 15\)/);
@@ -86,7 +86,7 @@ test("a web: an effect with its own save, no attack", () => {
 });
 
 test("a reaction leads with what sets it off", () => {
-  const shielded = { name: "Shielded", id: 41, rounds: 1, duration: "rounds", modifiers: [
+  const shielded = { name: "Shielded", id: 41, duration: { n: 1, unit: "rounds" }, modifiers: [
     { kind: "trigger", on: "would_hit", reach: "any", damage: "1d4", damageType: "force", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other", reaction: true }] };
   const g = { ...base, name: "Shield", self: true, kind: "reaction" as const, seconds: 1, statuses: { minutes: 0.1, self: status({ effects: [shielded] }) } };
   assert.match(actionSentence(g), /^As a reaction, when an attack would hit you: .* \(Shielded\)\. Takes 1 second\.$/);

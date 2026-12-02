@@ -43,20 +43,20 @@ const WHO: [Answers["who"], string, string][] = [
 function HiddenFields({ f }: { f: ActionFields }) {
   const plain: [string, string | number | null | undefined][] = [
     ["name", f.name], ["description", f.description], ["kind", f.kind], ["seconds", f.seconds], ["roll", f.roll],
-    ["attack", f.attack], ["damage", f.damage], ["damage_type", f.damage_type], ["range_ft", f.range_ft], ["targets", f.targets],
-    ["target_who", f.target_who], ["target_count", f.target_count], ["target_n", f.target_n],
-    ["area_shape", f.area_shape], ["area_ft", f.area_ft], ["area_at", f.area_at], ["save_attr", f.save_attr], ["save_dc", f.save_dc],
-    ["duration_amount", f.duration_amount], ["duration_unit", f.duration_unit],
+    ["attack", f.attack], ["damage", f.damage], ["damage_type", f.damageType], ["range_ft", f.rangeFt], ["targets", f.targets],
+    ["target_who", f.targetWho], ["target_count", f.targetCount], ["target_n", f.targetN],
+    ["area_shape", f.areaShape], ["area_ft", f.areaFt], ["area_at", f.areaAt], ["save_attr", f.saveAttr], ["save_dc", f.saveDc],
+    ["duration_amount", f.durationAmount], ["duration_unit", f.durationUnit],
   ];
   const pre = (on?: string) => (on === "target" ? "target_" : "");
   return (
     <>
       {plain.map(([k, v]) => <input key={k} type="hidden" name={k} value={v ?? ""} />)}
-      {f.save_half ? <input type="hidden" name="save_half" value="on" /> : null}
-      {f.area_lasts ? <input type="hidden" name="area_lasts" value="on" /> : null}
-      {f.area_fires.split(",").filter(Boolean).map((x) => <input key={`fires${x}`} type="hidden" name="area_fires" value={x} />)}
+      {f.saveHalf ? <input type="hidden" name="save_half" value="on" /> : null}
+      {f.areaLasts ? <input type="hidden" name="area_lasts" value="on" /> : null}
+      {f.areaFires.split(",").filter(Boolean).map((x) => <input key={`fires${x}`} type="hidden" name="area_fires" value={x} />)}
       {f.boosts.map((b, i) => <span key={`b${i}`}><input type="hidden" name={`${pre(b.on)}boost_target`} value={b.target} /><input type="hidden" name={`${pre(b.on)}boost_value`} value={b.value} /></span>)}
-      {f.roll_grants.map((g, i) => <span key={`g${i}`}><input type="hidden" name={`${pre(g.on)}grant_roll`} value={g.roll} /><input type="hidden" name={`${pre(g.on)}grant_mode`} value={g.mode} /></span>)}
+      {f.rollGrants.map((g, i) => <span key={`g${i}`}><input type="hidden" name={`${pre(g.on)}grant_roll`} value={g.roll} /><input type="hidden" name={`${pre(g.on)}grant_mode`} value={g.mode} /></span>)}
       {f.effects.map((c, i) => <input key={`c${i}`} type="hidden" name={`effect_${c.on}`} value={c.id} />)}
       <input type="hidden" name="effect_copies" value={JSON.stringify(Object.fromEntries(f.effects.filter((c) => c.copy).map((c) => [`${c.on}:${c.id}`, c.copy])))} />
     </>

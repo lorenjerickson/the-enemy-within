@@ -3,85 +3,32 @@ import type { EquipSlot } from "@/lib/itemTypes";
 import type { Creature, Equipment, Item } from "@tew/engine/catalog";
 export type { Creature, Equipment, Item } from "@tew/engine/catalog";
 import { db } from "@/lib/db/connection";
-import { ITEM_COLUMNS, getItem, parseItem, type ItemRow } from "@/lib/db/items";
+import { parseCreature, toParams, type CreatureRow } from "@/lib/db/creatures";
+import { getItem } from "@/lib/db/items";
 import { fillStacks } from "@/lib/containers";
-import { MOVEMENT_TYPES } from "@/lib/creatureTypes";
-import type { Movement } from "@/lib/creatureTypes";
 import type { Attribute } from "@/lib/attributes";
 import type { ModifierTarget } from "@/lib/modifiers";
 import type { RollMode, DamageType, Boost, RollGrant, DurationUnit } from "@/lib/actions";
 import type { AreaShape } from "@/lib/aoe";
 import type { Effect } from "@tew/engine/effects";
 import type { TargetWho, TargetCount } from "@/lib/sides";
-import { asSpeed } from "@/lib/speed";
-
-type CreatureKindRow = Omit<Creature, "attributes" | "equipment" | "movement"> & {
-  attributes: string;
-  equipment: string;
-  movement: string;
-};
-
-const CREATURE_KIND_COLUMNS = "id, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement";
-
-const parseCreatureKind = (row: CreatureKindRow): Creature => ({
-  ...row,
-  attributes: JSON.parse(row.attributes),
-  equipment: JSON.parse(row.equipment),
-  movement: movementOf(JSON.parse(row.movement)),
-});
-
-/** Stored movement as speeds (an old plain number: feet per round). */
-const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
-
-export function listCreatureKinds(): Creature[] {
-  return db.prepare<[], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds ORDER BY name`).all().map(parseCreatureKind);
-}
-
-export function getCreatureKind(id: number): Creature | undefined {
-  const row = db.prepare<[number], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds WHERE id = ?`).get(id);
-  return row && parseCreatureKind(row);
-}
-
-const toParams = (c: Omit<Creature, "id">) => ({
-  ...c,
-  attributes: JSON.stringify(c.attributes),
-  equipment: JSON.stringify(c.equipment),
-  movement: JSON.stringify(c.movement),
-});
-
-/** Inserts when id is null, otherwise updates. */
-export function saveCreatureKind(id: number | null, c: Omit<Creature, "id">): void {
-  const params = toParams(c);
-  if (id === null) {
-    db.prepare<Omit<CreatureKindRow, "id">>(
-      `INSERT INTO creature_kinds (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
-       VALUES (@name, @description, @image, @token_overhead, @token_side, @height, @type, @attributes, @equipment, @health, @movement)`
-    ).run(params);
-  } else {
-    db.prepare<CreatureKindRow>(
-      `UPDATE creature_kinds SET name = @name, description = @description, image = @image, token_overhead = @token_overhead,
-         token_side = @token_side, height = @height, type = @type,
-         attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
-    ).run({ ...params, id });
-  }
-}
 
 /** A single-instance creature, copied from a creature template. */
 export type Character = Creature & { started_from: number | null; started_from_name: string | null };
 
 const CHARACTER_SELECT = `SELECT c.id, c.started_from, k.name AS started_from_name, c.name, c.description, c.image,
-  c.token_overhead, c.token_side, c.height, c.type,
-  c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creature_kinds k ON k.id = c.started_from`;
+  c.token_overhead AS tokenOverhead, c.token_side AS tokenSide, c.height, c.type,
+  c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creatures k ON k.id = c.started_from`;
 
-type CharacterRow = CreatureKindRow & { started_from: number | null; started_from_name: string | null };
+type CharacterRow = CreatureRow & { started_from: number | null; started_from_name: string | null };
 
 export function listCharacters(): Character[] {
-  return db.prepare<[], CharacterRow>(`${CHARACTER_SELECT} ORDER BY c.name`).all().map((r) => ({ ...r, ...parseCreatureKind(r) }));
+  return db.prepare<[], CharacterRow>(`${CHARACTER_SELECT} ORDER BY c.name`).all().map((r) => ({ ...r, ...parseCreature(r) }));
 }
 
 export function getCharacter(id: number): Character | undefined {
   const row = db.prepare<[number], CharacterRow>(`${CHARACTER_SELECT} WHERE c.id = ?`).get(id);
-  return row && { ...row, ...parseCreatureKind(row) };
+  return row && { ...row, ...parseCreature(row) };
 }
 
 /** Inserts (based on creatureId) when id is null, otherwise updates. Returns the id. */
@@ -89,15 +36,15 @@ export function saveCharacter(id: number | null, startedFrom: number | null, c: 
   const params = toParams(c);
   if (id === null) {
     return Number(
-      db.prepare<Omit<CreatureKindRow, "id"> & { started_from: number | null }>(
+      db.prepare<Omit<CreatureRow, "id"> & { started_from: number | null }>(
         `INSERT INTO characters (started_from, name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
-         VALUES (@started_from, @name, @description, @image, @token_overhead, @token_side, @height, @type, @attributes, @equipment, @health, @movement)`
+         VALUES (@started_from, @name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement)`
       ).run({ ...params, started_from: startedFrom }).lastInsertRowid
     );
   } else {
-    db.prepare<CreatureKindRow>(
-      `UPDATE characters SET name = @name, description = @description, image = @image, token_overhead = @token_overhead,
-         token_side = @token_side, height = @height, type = @type,
+    db.prepare<CreatureRow>(
+      `UPDATE characters SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,
+         token_side = @tokenSide, height = @height, type = @type,
          attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
     ).run({ ...params, id });
     return id;
@@ -109,27 +56,9 @@ export function getCharacterRank(characterId: number): number | null {
   return db.prepare<[number], { rank_id: number | null }>("SELECT rank_id FROM characters WHERE id = ?").get(characterId)?.rank_id ?? null;
 }
 
-/**
- * The ranks a character holds: their rank and every rank before it in its profession (progression is cumulative:
- * a Private Eye keeps what Beat Cop and Detective gave them), first rank first.
- */
-export function listCharacterRankIds(characterId: number): number[] {
-  const rank = getCharacterRank(characterId);
-  return rank === null ? [] : rankChain(rank);
-}
 
 export function setCharacterRank(characterId: number, rankId: number | null): void {
   db.prepare<[number | null, number]>("UPDATE characters SET rank_id = ? WHERE id = ?").run(rankId, characterId);
-}
-
-/** A rank and the ranks before it (following the first rank that advances to each), first rank first. */
-export function rankChain(rankId: number): number[] {
-  const chain: number[] = [];
-  for (let at: number | undefined = rankId; at !== undefined && !chain.includes(at); ) {
-    chain.unshift(at);
-    at = db.prepare<[number], { from_id: number }>("SELECT from_id FROM rank_advancements WHERE to_id = ? ORDER BY from_id LIMIT 1").get(at)?.from_id;
-  }
-  return chain;
 }
 
 /**
@@ -142,140 +71,16 @@ export interface Profession {
   description: string;
 }
 
-export function listProfessions(): Profession[] {
-  return db.prepare<[], Profession>("SELECT id, name, description FROM professions ORDER BY name").all();
-}
-
-export function getProfession(id: number): Profession | undefined {
-  return db.prepare<[number], Profession>("SELECT id, name, description FROM professions WHERE id = ?").get(id);
-}
-
-/** Inserts when id is null, otherwise updates. Returns the id. */
-export function saveProfession(id: number | null, g: Omit<Profession, "id">): number {
-  if (id === null) return Number(db.prepare<Omit<Profession, "id">>("INSERT INTO professions (name, description) VALUES (@name, @description)").run(g).lastInsertRowid);
-  db.prepare<Profession>("UPDATE professions SET name = @name, description = @description WHERE id = @id").run({ ...g, id });
-  return id;
-}
-
 /** A rank within a profession. */
 export interface Rank {
   id: number;
   name: string;
   description: string;
-  profession_id: number | null; // its profession (Profession)
-}
-
-export function listAllRanks(): Rank[] {
-  return db.prepare<[], Rank>("SELECT id, name, description, profession_id FROM ranks ORDER BY name").all();
-}
-
-/** A profession's ranks. */
-export function listRanks(groupId: number): Rank[] {
-  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id FROM ranks WHERE profession_id = ? ORDER BY name").all(groupId);
-}
-
-/** A profession's first ranks: those no other rank advances to (usually one: the starting rank). */
-export function startingRanks(groupId: number): Rank[] {
-  return listRanks(groupId).filter((r) => !db.prepare<[number], { n: number }>("SELECT 1 AS n FROM rank_advancements WHERE to_id = ?").get(r.id));
-}
-
-export function getRank(id: number): Rank | undefined {
-  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id FROM ranks WHERE id = ?").get(id);
-}
-
-/** Inserts when id is null, otherwise updates (its profession stays). Returns the id. */
-export function saveRank(id: number | null, p: Omit<Rank, "id">): number {
-  if (id === null) {
-    return Number(db.prepare<Omit<Rank, "id">>("INSERT INTO ranks (name, description, profession_id) VALUES (@name, @description, @profession_id)").run(p).lastInsertRowid);
-  }
-  db.prepare<Omit<Rank, "profession_id">>("UPDATE ranks SET name = @name, description = @description WHERE id = @id").run({ name: p.name, description: p.description, id });
-  return id;
-}
-
-/** Professions this one advances to (its next-level advancements). */
-export function listNextRanks(professionId: number): Rank[] {
-  return db
-    .prepare<[number], Rank>(
-      `SELECT p.id, p.name, p.description, p.profession_id FROM rank_advancements a
-       JOIN ranks p ON p.id = a.to_id WHERE a.from_id = ? ORDER BY p.name`
-    )
-    .all(professionId);
-}
-
-/** Professions that advance to this one. */
-export function listPreviousRanks(professionId: number): Rank[] {
-  return db
-    .prepare<[number], Rank>(
-      `SELECT p.id, p.name, p.description, p.profession_id FROM rank_advancements a
-       JOIN ranks p ON p.id = a.from_id WHERE a.to_id = ? ORDER BY p.name`
-    )
-    .all(professionId);
-}
-
-/** The ranks a rank leads to, at any depth (not itself). */
-export function laterRanks(rankId: number): number[] {
-  const out: number[] = [], todo = [rankId];
-  while (todo.length) {
-    const at = todo.pop()!;
-    for (const { to_id } of db.prepare<[number], { to_id: number }>("SELECT to_id FROM rank_advancements WHERE from_id = ?").all(at))
-      if (to_id !== rankId && !out.includes(to_id)) { out.push(to_id); todo.push(to_id); }
-  }
-  return out;
+  professionId: number | null; // its profession (Profession)
 }
 
 /** Characters at a rank. */
 export const charactersAtRank = (rankId: number) => db.prepare<[number], { id: number; name: string }>("SELECT id, name FROM characters WHERE rank_id = ? ORDER BY name").all(rankId);
-
-/**
- * Moves a rank (and the ranks it leads to) to come after `parentId`, or to be a starting rank of profession
- * `groupId`. Moved to another profession, the ranks it leads to go with it (and lose links from ranks left behind).
- */
-export function moveRank(rankId: number, parentId: number | null, groupId: number): void {
-  db.transaction(() => {
-    const moving = [rankId, ...laterRanks(rankId)];
-    if (parentId !== null && moving.includes(parentId)) throw new Error("A rank can't come after itself or a rank it leads to");
-    db.prepare("DELETE FROM rank_advancements WHERE to_id = ?").run(rankId);
-    if (getRank(rankId)?.profession_id !== groupId) {
-      const marks = moving.map(() => "?").join(", ");
-      db.prepare(`DELETE FROM rank_advancements WHERE to_id IN (${marks}) AND from_id NOT IN (${marks})`).run(...moving, ...moving);
-      db.prepare(`UPDATE ranks SET profession_id = ? WHERE id IN (${marks})`).run(groupId, ...moving);
-    }
-    if (parentId !== null) linkRanks(parentId, rankId);
-  })();
-}
-
-/**
- * Removes a rank: the ranks it led to come after the rank before it instead (or become starting ranks), characters
- * at it drop back to the rank before it (or have no profession), and what it gave (modifiers, items, actions) goes.
- */
-export function deleteRank(rankId: number): void {
-  db.transaction(() => {
-    const chain = rankChain(rankId), parent = chain.length > 1 ? chain[chain.length - 2] : null;
-    const next = db.prepare<[number], { to_id: number }>("SELECT to_id FROM rank_advancements WHERE from_id = ?").all(rankId).map((r) => r.to_id);
-    db.prepare("DELETE FROM rank_advancements WHERE from_id = ? OR to_id = ?").run(rankId, rankId);
-    if (parent !== null) for (const n of next) linkRanks(parent, n);
-    db.prepare("UPDATE characters SET rank_id = ? WHERE rank_id = ?").run(parent, rankId);
-    db.prepare("DELETE FROM rank_modifiers WHERE rank_id = ?").run(rankId);
-    db.prepare("DELETE FROM rank_items WHERE rank_id = ?").run(rankId);
-    db.prepare("DELETE FROM actions WHERE rank_id = ?").run(rankId);
-    db.prepare("DELETE FROM ranks WHERE id = ?").run(rankId);
-  })();
-}
-
-/** Removes a profession with no ranks left. */
-export function deleteProfession(groupId: number): void {
-  if (listRanks(groupId).length) throw new Error("Remove its ranks first");
-  db.prepare("DELETE FROM professions WHERE id = ?").run(groupId);
-}
-
-export function linkRanks(fromId: number, toId: number): void {
-  if (fromId === toId) return;
-  db.prepare<[number, number]>("INSERT OR IGNORE INTO rank_advancements (from_id, to_id) VALUES (?, ?)").run(fromId, toId);
-}
-
-export function unlinkRanks(fromId: number, toId: number): void {
-  db.prepare<[number, number]>("DELETE FROM rank_advancements WHERE from_id = ? AND to_id = ?").run(fromId, toId);
-}
 
 export interface RankModifier {
   id: number;
@@ -284,44 +89,9 @@ export interface RankModifier {
   value: string;
 }
 
-export function listRankModifiers(rankId: number): RankModifier[] {
-  return db
-    .prepare<[number], RankModifier>("SELECT id, rank_id, target, value FROM rank_modifiers WHERE rank_id = ? ORDER BY id")
-    .all(rankId);
-}
+export type ActionOwnerColumn = "rank_id" | "item_id" | "creature_id";
 
-/** Returns the new modifier's id. */
-export function addRankModifier(m: Omit<RankModifier, "id">): number {
-  return Number(db.prepare<Omit<RankModifier, "id">>(
-    "INSERT INTO rank_modifiers (rank_id, target, value) VALUES (@rank_id, @target, @value)"
-  ).run(m).lastInsertRowid);
-}
-
-export function removeRankModifier(id: number): void {
-  db.prepare<[number]>("DELETE FROM rank_modifiers WHERE id = ?").run(id);
-}
-
-/** Items handed to whoever reaches this rank. */
-export function listRankItems(rankId: number): Item[] {
-  return db
-    .prepare<[number], ItemRow>(
-      `SELECT ${ITEM_COLUMNS} FROM items WHERE id IN (SELECT item_id FROM rank_items WHERE rank_id = ?) ORDER BY name`
-    )
-    .all(rankId)
-    .map(parseItem);
-}
-
-export function grantItem(rankId: number, itemId: number): void {
-  db.prepare<[number, number]>("INSERT OR IGNORE INTO rank_items (rank_id, item_id) VALUES (?, ?)").run(rankId, itemId);
-}
-
-export function revokeItem(rankId: number, itemId: number): void {
-  db.prepare<[number, number]>("DELETE FROM rank_items WHERE rank_id = ? AND item_id = ?").run(rankId, itemId);
-}
-
-export type ActionOwnerColumn = "rank_id" | "item_id" | "creature_kind_id";
-
-/** Who grants an action: exactly one of { rank_id }, { item_id } or { creature_kind_id }. */
+/** Who grants an action: exactly one of { rank_id }, { item_id } or { creature_id }. */
 export type ActionOwner = { [K in ActionOwnerColumn]: Record<K, number> }[ActionOwnerColumn];
 
 export const ownerOf = (owner: ActionOwner) => Object.entries(owner)[0] as [ActionOwnerColumn, number];
@@ -334,26 +104,26 @@ export interface Action extends Record<ActionOwnerColumn, number | null> {
   roll: RollMode;
   attack: string | null;
   damage: string | null;
-  damage_type: DamageType | "";
+  damageType: DamageType | "";
   radius: number;
-  split: 0 | 1;
+  split: boolean;
   boosts: Boost[];
-  roll_grants: RollGrant[];
-  duration_amount: number;
-  duration_unit: DurationUnit;
+  rollGrants: RollGrant[];
+  durationAmount: number;
+  durationUnit: DurationUnit;
   seconds: number; // time it takes in a combat round
-  range_ft: number; // how far away its target may be (5 = within reach)
-  area_shape: AreaShape | ""; // an area attack (everyone caught rolls a save); '' = single target
-  area_ft: number;
-  save_dc: number;
-  save_attr: Attribute;
-  save_half: 0 | 1;
-  area_lasts: 0 | 1; // the area stays on the map for the action's duration
-  area_at?: "" | "self"; // a circle: aimed at a spot within range (''), or where its user stands
-  area_fires: string; // when a lasting area catches someone: "enter", "start", "end", comma-separated
-  target_who: TargetWho; // only friendlies / enemies ("" = anyone)
-  target_count: TargetCount; // one, exactly N, up to N, or all
-  target_n: number;
+  rangeFt: number; // how far away its target may be (5 = within reach)
+  areaShape: AreaShape | ""; // an area attack (everyone caught rolls a save); '' = single target
+  areaFt: number;
+  saveDc: number;
+  saveAttr: Attribute;
+  saveHalf: boolean;
+  areaLasts: boolean; // the area stays on the map for the action's duration
+  areaAt?: "" | "self"; // a circle: aimed at a spot within range (''), or where its user stands
+  areaFires: string; // when a lasting area catches someone: "enter", "start", "end", comma-separated
+  targetWho: TargetWho; // only friendlies / enemies ("" = anyone)
+  targetCount: TargetCount; // one, exactly N, up to N, or all
+  targetN: number;
   targets: ActionTargets; // who it can be used on ('' = worked out: damage or effects on a target → others, else self)
   effects: { id: number; on: "self" | "target"; copy?: Effect }[]; // catalog effects it puts on its user / its target (on a hit, or a failed save); the column kept its old name
   kind?: "action" | "bonus" | "reaction" | "free"; // a reaction is planned as the round's reaction and only affects its user: it readies effects whose triggers do the reacting
@@ -363,46 +133,6 @@ export interface Action extends Record<ActionOwnerColumn, number | null> {
 export type ActionTargets = "" | "self" | "others" | "anyone";
 
 export const ACTION_TARGETS = ["", "self", "others", "anyone"] as const;
-
-type ActionFields = Omit<Action, "id" | ActionOwnerColumn>;
-
-type ActionRow = Omit<Action, "boosts" | "roll_grants" | "effects"> & { boosts: string; roll_grants: string; effects: string };
-
-const ACTION_COLUMNS =
-  "id, rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split, boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, effects, kind";
-
-export function listActions(owner: ActionOwner): Action[] {
-  const [column, id] = ownerOf(owner);
-  return db
-    .prepare<[number], ActionRow>(`SELECT ${ACTION_COLUMNS} FROM actions WHERE ${column} = ? ORDER BY name`)
-    .all(id)
-    .map((r) => ({ ...r, boosts: JSON.parse(r.boosts), roll_grants: JSON.parse(r.roll_grants), effects: JSON.parse(r.effects) }));
-}
-
-/** Inserts when id is null, otherwise updates. */
-export function saveAction(id: number | null, owner: ActionOwner, a: ActionFields): void {
-  const params = { ...a, kind: a.kind ?? "action", area_at: a.area_at ?? "", area_fires: a.area_fires ?? "end", boosts: JSON.stringify(a.boosts), roll_grants: JSON.stringify(a.roll_grants), effects: JSON.stringify(a.effects) };
-  if (id === null) {
-    db.prepare<Omit<ActionRow, "id">>(
-      `INSERT INTO actions (rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split,
-         boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, effects, kind)
-       VALUES (@rank_id, @item_id, @creature_kind_id, @name, @description, @roll, @attack, @damage, @damage_type, @radius, @split,
-         @boosts, @roll_grants, @duration_amount, @duration_unit, @seconds, @range_ft, @area_shape, @area_ft, @save_dc, @save_attr, @save_half, @area_lasts, @area_at, @area_fires, @targets, @target_who, @target_count, @target_n, @effects, @kind)`
-    ).run({ rank_id: null, item_id: null, creature_kind_id: null, ...owner, ...params });
-  } else {
-    db.prepare<Omit<ActionRow, ActionOwnerColumn>>(
-      `UPDATE actions SET name = @name, description = @description, roll = @roll, attack = @attack,
-         damage = @damage, damage_type = @damage_type, radius = @radius, split = @split,
-         boosts = @boosts, roll_grants = @roll_grants, duration_amount = @duration_amount, duration_unit = @duration_unit,
-         seconds = @seconds, range_ft = @range_ft, area_shape = @area_shape, area_ft = @area_ft, save_dc = @save_dc,
-         save_attr = @save_attr, save_half = @save_half, area_lasts = @area_lasts, area_at = @area_at, area_fires = @area_fires, targets = @targets, target_who = @target_who, target_count = @target_count, target_n = @target_n, effects = @effects, kind = @kind WHERE id = @id`
-    ).run({ ...params, id });
-  }
-}
-
-export function removeAction(id: number): void {
-  db.prepare<[number]>("DELETE FROM actions WHERE id = ?").run(id);
-}
 
 export interface ContainerStack {
   id: number;

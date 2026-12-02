@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creatureKind, level } from "./seed";
+import { character, creature, level } from "./seed";
 import { addCreatureToken, clearStandingOrdersOn, getStandingOrder, listStandingOrdersOn, setStandingOrder, listTokens, moveTokenToLevel, placeCharacterToken } from "@/lib/db/tokens";
 import { getEncounter, getEncounterWaiting, saveEncounter, setEncounterWaiting } from "@/lib/db/encounters";
 import { getRoundPlan, saveRoundPlan } from "@/lib/db/rounds";
 
 test("taking a level link leaves the encounter on the old level and arrives outside the new one's", () => {
   const up = level("Upstairs"), down = level("Cellar");
-  const rat = addCreatureToken(up, creatureKind("Rat"), 0, 0);
+  const rat = addCreatureToken(up, creature("Rat"), 0, 0);
   const hero = placeCharacterToken(up, character("Hero"), 1, 0);
-  const cat = addCreatureToken(up, creatureKind("Cat"), 2, 0);
+  const cat = addCreatureToken(up, creature("Cat"), 2, 0);
   saveEncounter(up, { round: 2, turn: 2, order: [{ token_id: rat, initiative: 15 }, { token_id: hero, initiative: 12 }, { token_id: cat, initiative: 8 }] });
   setEncounterWaiting(up, [hero, cat]);
   saveRoundPlan(up, hero, [], true);

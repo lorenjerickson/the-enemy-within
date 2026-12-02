@@ -9,7 +9,7 @@ import { triggerSeen } from "@/lib/triggers";
 import { auraLooks } from "@/lib/auraSync";
 import { getPartyStart, listStructures, listTiles, type MapLevel } from "@/lib/db/maps";
 import { listVfx, listControls, listLights, listNotes } from "@/lib/db/mapThings";
-import { listCharacters, listCreatureKinds } from "@/lib/db/catalog";
+import { listCharacters } from "@/lib/db/catalog";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
 import { listLastingAreas } from "@/lib/db/areas";
 import { allegianceOf, relation } from "@/lib/sides";
@@ -17,7 +17,7 @@ import { scriptNames } from "@/lib/scriptNames";
 import MapView from "./MapView";
 import { listAgreedImprovisations, templateOf } from "@/lib/improvise";
 import { FOG_SIGHT_FT, inFog } from "@/lib/db/areas";
-import { blindRangeOf } from "@tew/engine/effects";
+import { blindRangeOf, wearsOff } from "@tew/engine/effects";
 
 import { seenBy, type Hazard } from "@/lib/hazards";
 import { sensesOf } from "@/lib/creatureChanges";
@@ -86,7 +86,7 @@ export default function LevelMap({
   // present one); from inside someone's view, anyone else on that one's side (others there are targets, as for players).
   const switchTo = switchable === "all" ? all.map((t) => t.id) : switchable === "side" ? all.filter((t) => !mine.includes(t.id) && tokens.some((x) => x.id === t.id) && relation(mySide, allegianceOf(t)) === "friendly").map((t) => t.id) : [];
   return (
-    <MapView templates={templatesOn(level.id, gm ? null : mine)} gameNow={services.calendar.now(currentScope())} switchTo={switchTo} hiddenTokens={gm ? [...hidden.keys()] : []} linkPrompt={linkPrompt} downTokens={[...downTokens(level.id)]} lasting={gm ? (listLastingAreas(level.id) as Hazard[]).filter((h) => !h.spent) : (listLastingAreas(level.id) as Hazard[]).filter((h) => seenBy(h, -1) || mine.some((id) => seenBy(h, id)))} /* shown, found, or seen going off by one of theirs (not off or spent) */ auraLooks={auraLooks(level.id, gm ? undefined : tokens.map((t) => t.id))} /* auras with a look, round those they can see */ planTargets={planTargets} planRoutes={planRoutes} contest={contest} selectedTarget={selectedTarget} planExplored={planExplored} replay={replay} replayName={gm ? replayName : null} gmPlans={gmPlans} fog={fog && { ...fog, sight, darkvision }} triggers={gm ? listMapTriggers(level.id) : listMapTriggers(level.id).filter(triggerSeen).map((t) => ({ ...t, outcomes: [], sprung: [] }))} /* players: found or shown ones, without what they do */ trapEffects={gm ? services.effects.effects(currentScope()).filter((e) => e.duration === "rounds") : []} secrets={gm ? listSecrets(level.id) : listSecrets(level.id).filter((s) => s.revealed).map((s) => ({ ...s, discovery_id: null }))} discoveries={gm ? services.story.discoveries(currentScope()).map(({ id, title, text, found }) => ({ id, title, text, found })) : []} hideWalls={!!level.hide_walls} readOnly={readOnly} dockSide={dock?.side} dockTools={dock?.tools} dockInitial={dock?.initial} dockOpposite={dock?.opposite} key={level.id} locationId={locationId} levelId={level.id} hidden={level.hidden} background={level.background} mapImage={level.mapImage} grid={level.grid} templateColors={level.templateColors}
+    <MapView templates={templatesOn(level.id, gm ? null : mine)} gameNow={services.calendar.now(currentScope())} switchTo={switchTo} hiddenTokens={gm ? [...hidden.keys()] : []} linkPrompt={linkPrompt} downTokens={[...downTokens(level.id)]} lasting={gm ? (listLastingAreas(level.id) as Hazard[]).filter((h) => !h.spent) : (listLastingAreas(level.id) as Hazard[]).filter((h) => seenBy(h, -1) || mine.some((id) => seenBy(h, id)))} /* shown, found, or seen going off by one of theirs (not off or spent) */ auraLooks={auraLooks(level.id, gm ? undefined : tokens.map((t) => t.id))} /* auras with a look, round those they can see */ planTargets={planTargets} planRoutes={planRoutes} contest={contest} selectedTarget={selectedTarget} planExplored={planExplored} replay={replay} replayName={gm ? replayName : null} gmPlans={gmPlans} fog={fog && { ...fog, sight, darkvision }} triggers={gm ? listMapTriggers(level.id) : listMapTriggers(level.id).filter(triggerSeen).map((t) => ({ ...t, outcomes: [], sprung: [] }))} /* players: found or shown ones, without what they do */ trapEffects={gm ? services.effects.effects(currentScope()).filter(wearsOff) : []} secrets={gm ? listSecrets(level.id) : listSecrets(level.id).filter((s) => s.revealed).map((s) => ({ ...s, discovery_id: null }))} discoveries={gm ? services.story.discoveries(currentScope()).map(({ id, title, text, found }) => ({ id, title, text, found })) : []} hideWalls={!!level.hide_walls} readOnly={readOnly} dockSide={dock?.side} dockTools={dock?.tools} dockInitial={dock?.initial} dockOpposite={dock?.opposite} key={level.id} locationId={locationId} levelId={level.id} hidden={level.hidden} background={level.background} mapImage={level.mapImage} grid={level.grid} templateColors={level.templateColors}
       tileAssets={gm ? listAssets({ type: "image", usage: "tile" }) : []}
       tiles={listTiles(level.id)}
       structures={listStructures(level.id)}
@@ -97,16 +97,16 @@ export default function LevelMap({
       figureHeight={level.figure_height}
       lights={listLights(level.id)}
       notes={gm ? listNotes(level.id) : []}
-      effects={listVfx(level.id)}
+      vfx={listVfx(level.id)}
       scriptNames={gm ? scriptNames(level.id) : {}}
       controls={gm ? listControls(level.id) : []}
       audioAssets={gm ? listAssets({ type: "audio", usage: "ambient" }) : []}
       creatures={!gm ? [] : [
-        ...listCharacters().map(({ id, name, type, image, token_overhead, token_side, height }) => ({
+        ...listCharacters().map(({ id, name, type, image, tokenOverhead: token_overhead, tokenSide: token_side, height }) => ({
           kind: "character" as const, id, name, type, image, token_overhead, token_side, height,
           player: players.get(getCharacterPlayer(id) ?? -1) ?? null, // so same-named characters can be told apart
         })),
-        ...listCreatureKinds().map(({ id, name, type, image, token_overhead, token_side, height }) => ({ kind: "creature" as const, id, name, type, image, token_overhead, token_side, height })),
+        ...services.creatures.creatures(currentScope()).map(({ id, name, type, image, tokenOverhead: token_overhead, tokenSide: token_side, height }) => ({ kind: "creature" as const, id, name, type, image, token_overhead, token_side, height })),
       ]}
       toPlace={gm && placement && placement.start.level_id === level.id ? placement.unplaced : []}
       partyStart={start && start.level_id === level.id ? { x: start.x, y: start.y, w: start.w, h: start.h } : null}

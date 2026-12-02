@@ -11,14 +11,14 @@ The words the domain model (`packages/domain`), the engine, the API and the scre
 | **Character** | A person in the story, owned by a player, belonging to one world: name, portrait, attributes, professions, equipment, health, strain | its player, in a world | who they are and what they have | maps, turns | `characters` |
 | **Campaign membership** | A character taking part in a campaign: one campaign at a time per character, one character per player per campaign | the campaign | who's in it | | (new) |
 | **The Tavern** | Where a character is between campaigns: in no campaign, waiting for an invitation | | | | (new) |
-| **Creature kind** | A stat block in a world's catalogue ("Rat", "Cultist"): what any creature of that kind is like | the world | the kind's attributes, gear, innate abilities | any particular one | `creatures` |
-| **Creature** | One individual made from a kind (the rat in the cellar), with its own health, gear and effects | the world (placed by the GM), its state per campaign | who this one is and what it has | maps, turns | creature rows of `map_tokens` |
+| **Bestiary** | A world's catalogue of creatures (Loren, 2026-12-02): what the GM builds once for every campaign in the world | the world | its creatures | anything placed | `/campaign/bestiary` |
+| **Creature** | An entry in the bestiary ("Rat", "Cultist"): its attributes, gear and innate abilities. On screen "creature" also means one on a map (the rat in the cellar), as "item" means both a catalogue item and the lantern someone carries: the screen says which (Loren, 2026-12-02). In code the one on a map is its token; the domain's world-building placement (Phase 5: where the GM put it, its side, its state per campaign) is a `PlacedCreature`. Never "creature instance" or "creature kind" | the world | what any creature of its sort is like | where one stands, its health now | `creatures` (renamed back from `creature_kinds`, B2) |
 
 ## On the map
 
 | Word | Meaning | Responsible for | Not responsible for | Today's code |
 |---|---|---|---|---|
-| **Token** | An individual's (a character's or a creature's) **single** placement in the world: its position and how it's drawn. Exactly one per individual | where it is, how it looks | rules, capabilities | `map_tokens` |
+| **Token** | A character's or a creature's placement on a map: its position, how it's drawn, and (for a creature) its own health and effects; a creature can have many, each pointing at its bestiary entry; a character exactly one | where it is, how it looks | rules, capabilities | `map_tokens` |
 | **Position** (`MapPosition`) | Where a token is: location, level, cell, as one value | | | `level_id`, `col`, `row` |
 | **Placeholder** | A stand-in on a level being staged for play, where an individual will appear: not a token, not an actor (backlog) | | | (new) |
 
@@ -30,7 +30,7 @@ One word for both (Loren, 2026-11-30): an effect may help or harm, and "afflicti
 |---|---|---|---|---|
 | **Effect** | A set of beneficial or harmful things that can be applied to a creature (Poisoned, Blessed, Hobbled): its rules (modifiers), how long it lasts, its saves and what ends it. The world's catalogue holds them; an action, item, creature kind or hazard that applies one keeps its own copy | what it does, how long, how it ends | who has it now | `effects` table, `Effect` (`packages/engine/src/effects.ts`), `actions.effects` |
 | **Effect instance** (`EffectInstance`) | A specific manifestation of an effect on a creature: the effect as it was when it landed (later catalogue edits don't reach it), the rounds left, who put it there, and whether it lasts only while they stay in an aura or a hazard. Players hear it as the effect itself ("Poisoned, 2 rounds left") | this creature, now | the catalogue | `EffectInstance`, `effect_instances`, its snapshot an `Effect` |
-| **VFX**, **SFX** | Visual and audio effects: the map's animated looks (fire, fog, a green haze) and sounds. Never "effects" alone, which always means Effect (Loren, 2026-12-01) | | | `lib/effects.ts`, `EffectKind`, `map_fx` (to be renamed) |
+| **VFX**, **SFX** | Visual and audio effects: the map's animated looks (fire, fog, a green haze) and sounds. Never "effects" alone, which always means Effect (Loren, 2026-12-01) | | | `lib/vfxDraw.ts`, `VfxKind`, `map_vfx`, the map's VFX layer (`vfx`) |
 | **Condition** | Only what must be true for something to happen: an objective's success or failure condition, a script trigger's `ON` condition, a hazard's activate-when | | effects (never) | `successCheck`, `failureCheck`, a trigger's `condition` |
 
 ## Acting
@@ -39,12 +39,12 @@ One word for both (Loren, 2026-11-30): an effect may help or harm, and "afflicti
 |---|---|---|---|---|
 | **Actor** | An individual whose token is where play is happening, seen through its capabilities. **Not stored**: the engine puts one together when it needs it (a round, an action) from the individual, its token's position and its capabilities, and throws it away after | what it can do here and now | storage, the screens | `Fighter`, `Combatant`, `Mover` (three overlapping versions) |
 | **Capabilities** | Everything an individual can do, combined from its sources: actions, speeds, senses, attack and defense, resistances, saves | combining its sources (one pure function) | whose they are | spread across `gearActions`, `professionStatuses`, `standingEffects`, `speedOf`, `sensesOf`… |
-| **Capability source** | One thing that grants capabilities, describing only what it grants: a profession, equipment (items' actions and standing effects), a creature's kind, later a background; the effects on them now modify the rest | describing what it grants | the others | |
+| **Capability source** | One thing that grants capabilities, describing only what it grants: a profession, equipment (items' actions and standing effects), a creature (its bestiary entry), later a background; the effects on them now modify the rest | describing what it grants | the others | |
 | **Character sheet** | **Not a thing**: a view of a character and its capabilities | | | the character page |
 
 ## Separation
 
-- Character, creature, creature kind and token are data: they hold state and no behaviour.
+- Character, creature and token are data: they hold state and no behaviour.
 - Actor and capabilities are worked out, never stored: from data, by the engine's pure functions.
 - Capabilities are combined from independent sources: adding a source (backgrounds, after productization) means adding one source, nothing else.
 
@@ -53,7 +53,7 @@ One word for both (Loren, 2026-11-30): an effect may help or harm, and "afflicti
 To align in Phase 2, area by area, as the services take over (docs/productization.md). Not optional: tick each off when it's done; Phase 2 isn't finished until this list is empty.
 
 - [ ] **Activate, not set off:** hazards and map triggers. The domain says activate / deactivate, activated by, activated on, fires when, fired for; the app's code, the hazard interview ("Waits to be set off", "Set off by"), the trigger editor's outcomes (on / off / set off), the Hazards list, logs and players' messages ("You set off…") still say set off, sprung, switched on / off, springs.
-- [ ] **Creature kind and creature:** the app's `creatures` (stat blocks) are creature kinds; its creature tokens are creatures (individuals) with tokens. Code, the catalogue's pages and labels.
+- [x] **Bestiary and creature (Loren, 2026-12-02; replaces "creature kind"):** the catalogue is the Bestiary (`/campaign/bestiary`); each entry is a Creature (`Creature`, `creatures`, `creature_id`, `services.creatures`, grantor kind `creature`); one on a map is its token. B1 code names, B2 storage (`ac50844`, `8d2d688`), B3 screens (the Bestiary page, its redirect from `/campaign/creatures`). Done 2026-12-02.
 - [ ] **Token, not "the character on the map":** one token per individual; `MapPosition` (location, level, cell) where the app passes level, col, row.
 - [ ] **Actor and capabilities:** the engine's `Fighter`, `Combatant` and `Mover` become one actor; `gearActions`, `professionStatuses`, `standingEffects` become capability sources.
 - [ ] **Characters are their players':** campaign membership and the Tavern (new screens).
@@ -68,6 +68,6 @@ To align in Phase 2, area by area, as the services take over (docs/productizatio
 - [ ] **Held at last check:** script triggers' `last` is `heldAtLastCheck`.
 - [x] **Login, not session:** the cookie kind of session is a login in code (done, B3–B4); the database follows: table `sessions` → `logins`, and the cookie `session` → `login` (signs everyone out once). Done 2026-11-30 (R2).
 - [ ] **Profession and rank:** the app's `ProfessionGroup` is a profession (Law Enforcement) and its `Profession` is a rank in one (Detective); an action is granted by a rank (`grantedBy: { kind: "rank" }`), not a profession (Loren, 2026-11-30). Code, screens and database follow: `profession_groups` → `professions`, `professions` → `ranks`, `profession_advancements` / `_modifiers` / `_items` → `rank_…`, `group_id` → `profession_id`, `profession_id` → `rank_id` (R5: database and lib/db names done 2026-11-30; screens with D8).
-- [x] **Creature kinds in the database:** table `creatures` → `creature_kinds`; `creature_id` (tokens, actions) → `creature_kind_id`, on characters → `started_from` (R4). Done 2026-11-30, with the lib/db names (listCreatureKinds…) and the characters' `started_from_name`; the screens' wording and URLs (/campaign/creatures) come with D8.
+- [x] **Creature kinds in the database (reversed by B2, 2026-12-02: `creatures`, `creature_id`):** table `creatures` → `creature_kinds`; `creature_id` (tokens, actions) → `creature_kind_id`, on characters → `started_from` (R4). Done 2026-11-30, with the lib/db names (listCreatureKinds…) and the characters' `started_from_name`; the screens' wording and URLs (/campaign/creatures) come with D8. Superseded 2026-12-02 by "Bestiary and creature": renamed back to `creatures` / `creature_id` (B2).
 - [x] **User roles:** `users.role` (one role) → a `user_roles` table (the set of roles the domain has), which also lets SQLite store a second GM (R3). Done 2026-11-30.
 - [x] **Story in the database:** `triggers` → `script_triggers`, `last` → `held_at_last_check`; a discovery's `location_id` / `character_id` / `item_id` → `found_with_location_id` / `found_with_character_id` / `found_with_item_id` (R6). Done 2026-11-30, with the lib/db names (addScriptTrigger, recordScriptTriggerCheck…).

@@ -1,4 +1,4 @@
-import type { Lifecycle as DomainLifecycle } from "@tew/domain";
+import type { Duration, Lifecycle as DomainLifecycle, TimeUnit, WhenEnds } from "@tew/domain";
 /**
  * Effects and modifiers:
  * - a Modifier is one change while it's active (+2 defense, disadvantage on attacks, 1d2 poison damage a round);
@@ -40,7 +40,7 @@ export type Modifier =
   | { kind: "strain"; attribute: Attribute; points: number } // strain points on an attribute as it lands (each −1; negative: treatment takes them off); they outlast the effect and drain with rest
   | { kind: "sense"; sense: Sense; range?: number } // what they can see, and whether they can be seen (darkvision: range in ft; blind: how far they still perceive, ft, default 5)
   | { kind: "cap"; target: ModifierTarget | "darkvision"; value: number; unit?: string } // at most this ("reduced to"); the lowest cap wins, over boosts and "becomes"
-  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: VfxKind }; // look: drawn round them on the map (a green haze) // gives an effect to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that effect, filled in when read
+  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; whenEnds: WhenEnds; given?: Effect; look?: VfxKind }; // whenEnds: as they leave it (E6-4) // look: drawn round them on the map (a green haze) // gives an effect to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that effect, filled in when read
 
 /**
  * Something that fires on an event: when they're hit (the other creature: the attacker) or when they hit someone (the
@@ -160,26 +160,46 @@ export interface EffectDef {
   builtin?: string; // a built-in effect's key: its rules are fixed
 }
 
-/**
- * How long an effect lasts: so many rounds (put on by an action or the GM, with its saves and what ends it), while the
- * item that gives it is equipped, or always (a creature's own: fire resistance, darkvision).
- */
-export type Duration = "rounds" | "equipped" | "always";
-export const DURATIONS: [Duration, string][] = [["rounds", "for a number of rounds"], ["equipped", "while equipped"], ["always", "always"]];
+/** The domain's duration (E6): instant, permanent, or n of a unit (rounds, then clock units). */
+export type { Duration, TimeUnit, WhenEnds } from "@tew/domain";
+/** Each unit in seconds: a round is 6 (ROUND_SECONDS). */
+export const UNIT_SECONDS: Record<TimeUnit, number> = { rounds: 6, seconds: 1, minutes: 60, hours: 3600, days: 86400, weeks: 604800 };
+
+/** A duration in rounds, as an effect on someone counts it down: instant 0, permanent null, the rest rounded up. */
+export const durationRounds = (d: Duration): number | null =>
+  d === "instant" ? 0 : d === "permanent" ? null : Math.ceil((d.n * UNIT_SECONDS[d.unit]) / UNIT_SECONDS.rounds);
+
+/** Whether an effect wears off by itself, so something can put it on for a while (E6: anything but permanent). */
+export const wearsOff = (e: Pick<Effect, "duration">): boolean => e.duration !== "permanent";
+/** An effect lasting n rounds: its duration. */
+export const forRounds = (n: number): Pick<Effect, "duration"> => ({ duration: { n, unit: "rounds" } });
+/** The rounds an effect lasts as it lands on someone (null for a permanent one). */
+export const landingRounds = (e: Effect): number | null => durationRounds(e.duration); // null: permanent, never runs out
 
 /**
- * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): its rounds, the saves
- * against it (saveAttr '' = none; applySave… as it lands), when the save is rolled, whether Shake off can roll it, what
- * ends it (damage, attacking, a trigger firing, concentration lost), and what happens when it's put on again. Rounds
- * and the save to end it are always given; the rest have defaults (DEFAULT_LIFECYCLE).
+ * Half a duration, as a save that halves it leaves it: halved in rounds, rounded down, at least 1 (one rule in a round
+ * and out of one, E6-3); instant and permanent stay. In rounds because halving in its own unit isn't half: 1 minute
+ * would stay 1 minute.
  */
-export type Lifecycle = Pick<DomainLifecycle, "rounds" | "saveAttr" | "saveDc"> & Partial<Omit<DomainLifecycle, "rounds" | "saveAttr" | "saveDc">>;
+export const halved = (d: Duration): Duration => (typeof d === "string" ? d : { n: Math.max(1, Math.floor(durationRounds(d)! / 2)), unit: "rounds" });
+
+/** A duration in words: "instant", "permanent", "3 rounds", "1 minute". */
+export const describeDuration = (d: Duration): string =>
+  typeof d === "string" ? d : `${d.n} ${d.n === 1 ? d.unit.slice(0, -1) : d.unit}`;
+
+/**
+ * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): the saves
+ * against it (saveAttr '' = none; applySave… as it lands), when the save is rolled, whether Shake off can roll it, what
+ * ends it (damage, attacking, a trigger firing, concentration lost), and what happens when it's put on again. The save
+ * to end it is always given; the rest have defaults (DEFAULT_LIFECYCLE).
+ */
+export type Lifecycle = Pick<DomainLifecycle, "saveAttr" | "saveDc"> & Partial<Omit<DomainLifecycle, "saveAttr" | "saveDc">>;
 export const DEFAULT_LIFECYCLE: Required<Lifecycle> = {
-  rounds: 1, saveAttr: "", saveDc: 12, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false,
+  saveAttr: "", saveDc: 12, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false,
   endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0,
 };
 
-/** A catalog effect: its rules, how long it lasts, and (in rounds) its lifecycle. */
+/** A catalog effect: its rules, how long it lasts (its duration) and its lifecycle. */
 export interface Effect extends EffectDef, Lifecycle {
   duration: Duration;
 }
@@ -199,10 +219,30 @@ export const withLifecycleDefaults = (e: Effect): Effect => ({
 export interface EffectInstance {
   id?: number;
   effect: Effect;
-  roundsLeft: number;
+  roundsLeft: number | null; // null: permanent, or while within an aura or area (E6-3)
   by: number | null;
   aura?: number; // given by this creature's aura: lasts while they're within it (no rounds, no saves to end it)
   area?: number; // given by this lasting area (its id) while they stay in it: ends as they leave (no rounds, no saves to end it)
+}
+
+/**
+ * Rounds of game time past those worked through one by one (passing time ticks the first 600 of them, an hour, with
+ * their saves and damage): taken off every countdown at once (E6-3). Permanent effects and those from an aura or area
+ * stay; any that run out wear off. Changes `effectsOn`; returns what wore off, as log lines.
+ */
+export function takeOffRounds(effectsOn: Map<number, EffectInstance[]>, rounds: number, nameOf: (id: number) => string): string[] {
+  const log: string[] = [];
+  if (rounds <= 0) return log;
+  for (const [id, list] of effectsOn) {
+    effectsOn.set(id, list.flatMap((a) => {
+      if (a.roundsLeft === null || whileWithin(a)) return [a];
+      const left = a.roundsLeft - rounds;
+      if (left > 0) return [{ ...a, roundsLeft: left }];
+      log.push(`${a.effect.name} wears off ${nameOf(id)}.`);
+      return [];
+    }));
+  }
+  return log;
 }
 
 /** Lasts while they're within something (an aura, an area), not for rounds: no ticking down, no saves to end it. */
@@ -216,20 +256,23 @@ export const modifiersOf = (c: Effect): Modifier[] => c.modifiers ?? [];
  * rounds start over), stack (another alongside, up to its limit; past that the one with fewest rounds left starts
  * over) or ignore (no change). `applied` says whether anything changed.
  */
-export function reapplied(list: EffectInstance[], c: Effect, rounds: number, by: number | null): { list: EffectInstance[]; applied: boolean } {
+export function reapplied(list: EffectInstance[], c: Effect, rounds: number | null, by: number | null): { list: EffectInstance[]; applied: boolean } {
   const same = list.filter((a) => a.effect.id === c.id && !whileWithin(a)), fresh: EffectInstance = { effect: c, roundsLeft: rounds, by };
   if (!same.length) return { list: [...list, fresh], applied: true };
   if (c.reapply === "ignore") return { list, applied: false };
   if (c.reapply === "stack") {
     if (!c.stackLimit || same.length < c.stackLimit) return { list: [...list, fresh], applied: true };
-    const oldest = same.reduce((a, b) => (b.roundsLeft < a.roundsLeft ? b : a));
+    const oldest = same.reduce((a, b) => ((b.roundsLeft ?? Infinity) < (a.roundsLeft ?? Infinity) ? b : a)); // a permanent one has the most left
     return { list: list.map((a) => (a === oldest ? fresh : a)), applied: true };
   }
   return { list: [...list.filter((a) => !same.includes(a)), fresh], applied: true }; // (one from an aura stays, for as long as they're within it)
 }
 
-/** Whether an effect stays on once it has landed (an instant heal and nothing else doesn't). */
-export const lingers = (c: Effect) => modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
+/**
+ * Whether an effect stays on once it has landed: not an instant one (E6-3: it does what it does as it lands, then it's
+ * gone), nor one with only instant parts (an instant heal and nothing else).
+ */
+export const lingers = (c: Effect) => c.duration !== "instant" && modifiersOf(c).some((m) => m.kind !== "instant" && m.kind !== "temphp" && m.kind !== "strain");
 
 /** What an effect's modifiers do to rolls, as a status's boosts and roll grants. */
 export function rollChanges(mods: Modifier[]): { boosts: Boost[]; grants: RollGrant[]; sets: { target: ModifierTarget; value: number; plus?: Attribute }[]; factors: { target: ModifierTarget; factor: number }[]; tweaks: RollTweak[]; caps: { target: ModifierTarget; value: number }[] } {
@@ -262,13 +305,13 @@ export function describeModifier(m: Modifier): string {
     const other = m.damageTo === "self" ? "them" : m.on === "hit" || m.on === "attacked" || m.on === "would_hit" ? "the attacker" : m.on === "hitting" ? "whoever they hit" : m.on === "damaged" ? "whoever hurt them" : "them";
     const what = [
       (m.damage || m.amountMod) && `${[m.damage, m.amountMod && `${m.amountMod.whose === "self" ? "their" : "the other's"} ${m.amountMod.attr} modifier`].filter(Boolean).join(" + ")}${m.heal ? " healing" : `${m.damageType ? ` ${m.damageType}` : ""} damage`} to ${other}${m.saveAttr ? ` (${m.saveAttr} DC ${m.saveDc}: ${savePct(m)}% on a save)` : ""}`,
-      m.effect && `${m.given?.name ?? "a condition"} on ${m.effectOn === "self" ? "themselves" : other}`,
+      m.effect && `${m.given?.name ?? "an effect"} on ${m.effectOn === "self" ? "themselves" : other}`,
       m.reroll && "the attacker rerolls and uses the lower result",
     ].filter(Boolean).join(" and ");
     const own = m.on === "moves" || m.on === "start";
     return `${m.on === "would_hit" ? "when an attack would hit them" : m.on === "attacked" ? "when attacked" : m.on === "hit" ? "when hit" : m.on === "hitting" ? "when they hit" : m.on === "moves" ? "when they move" : m.on === "damaged" ? "when they take damage" : "at the start of each round"}${m.from === "source" ? " (by the source)" : ""}${!own && m.reach === "melee" ? " in melee" : ""}${m.reaction ? " (reaction)" : ""}: ${what.replace(" on themselves", " on them") || "nothing"}`;
   }
-  if (m.kind === "aura") return `aura ${m.radius} ft: ${m.given?.name ?? "a condition"} on ${m.who === "friendly" ? "allies" : m.who === "enemy" ? "enemies" : "everyone"}${m.self ? " (itself too)" : ""} within it`;
+  if (m.kind === "aura") return `aura ${m.radius} ft: ${m.given?.name ?? "an effect"} on ${m.who === "friendly" ? "allies" : m.who === "enemy" ? "enemies" : "everyone"}${m.self ? " (itself too)" : ""} within it`;
   if (m.kind === "maxhp") return `${m.value >= 0 ? "+" : ""}${m.value} maximum health`;
   if (m.kind === "set") return `${targetLabel(m.target).toLowerCase()} becomes ${m.value}${m.plus ? ` + ${m.plus}` : ""}`;
   if (m.kind === "multiply") return `${targetLabel(m.target).toLowerCase()} ×${m.factor === 0.5 ? "½" : m.factor}`;
@@ -296,10 +339,10 @@ export function describeRules(e: Pick<EffectDef, "modifiers">): string {
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** "Fortitude DC 12 when applied negates · 6 rounds · Fortitude DC 12 ends it". */
-export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
+export const describeLifecycle = (c: Lifecycle & { duration?: Duration }, withDuration = true) =>
   [
     c.applySaveAttr && `${cap(c.applySaveAttr)} DC ${c.applySaveDc ?? 12} when applied ${c.applySaveOutcome === "halves" ? "halves it" : "negates"}`,
-    withRounds && `${c.rounds} round${c.rounds === 1 ? "" : "s"}`,
+    withDuration && c.duration && describeDuration(c.duration),
     c.saveAttr && `${cap(c.saveAttr)} DC ${c.saveDc} ${c.saveWhen === "start" ? "at the start of each round" : c.saveWhen === "damaged" ? "when hurt" : "each round"}${c.saveAction ? " (or as an action)" : ""} ends it`,
     c.endsOnDamage && "ends when hurt",
     c.endsOnAttack && "ends when they attack",
@@ -309,5 +352,5 @@ export const describeLifecycle = (c: Lifecycle, withRounds = true) =>
   ].filter(Boolean).join(" · ");
 
 /** "1d2 poison damage a round, disadvantage on their attack rolls · 6 rounds · Fortitude DC 12 ends it" ("heals 1d10" alone for an instant one). */
-export const describeEffect = (c: Effect, withRounds = true) =>
-  [describeRules({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withRounds)].filter(Boolean).join(" · ");
+export const describeEffect = (c: Effect, withDuration = true) =>
+  [describeRules({ modifiers: modifiersOf(c) }), lingers(c) && describeLifecycle(c, withDuration)].filter(Boolean).join(" · ");

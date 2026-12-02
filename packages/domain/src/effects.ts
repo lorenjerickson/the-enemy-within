@@ -44,6 +44,13 @@ export const Trigger = z.object({
 });
 export type Trigger = z.infer<typeof Trigger>;
 
+/**
+ * What a grant does with its effect when its activation ends (E6-4: unequipped, out of the aura or the area): the effect
+ * ends at once, or it runs its own duration from then. Each grant whose activation can end says which.
+ */
+export const WhenEnds = z.enum(["ends", "runs"]);
+export type WhenEnds = z.infer<typeof WhenEnds>;
+
 /** One change while an effect lasts. */
 export const Modifier = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("boost"), target: ModifierTarget, value: z.string(), unit: z.string().optional() }), // add a number or dice
@@ -67,7 +74,7 @@ export const Modifier = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("strain"), attribute: Attribute, points: z.number() }), // strain points as it lands
   z.object({ kind: z.literal("sense"), sense: Sense, range: z.number().optional() }),
   z.object({ kind: z.literal("cap"), target: z.union([ModifierTarget, z.literal("darkvision")]), value: z.number(), unit: z.string().optional() }), // at most this
-  z.object({ kind: z.literal("aura"), effect: EffectId, radius: z.number(), who: TargetWho, self: z.boolean(), look: Look.optional() }), // an effect on those within radius ft
+  z.object({ kind: z.literal("aura"), effect: EffectId, radius: z.number(), who: TargetWho, self: z.boolean(), whenEnds: WhenEnds, look: Look.optional() }), // an effect on those within radius ft
 ]);
 export type Modifier = z.infer<typeof Modifier>;
 
@@ -75,13 +82,22 @@ export type Modifier = z.infer<typeof Modifier>;
 export const EffectRules = z.object({ id: EffectId, name: z.string(), description: z.string(), modifiers: z.array(Modifier), builtin: z.string().optional() });
 export type EffectRules = z.infer<typeof EffectRules>;
 
-/** How long a catalogue effect lasts: so many rounds, while the item giving it is equipped, or always. */
-export const Duration = z.enum(["rounds", "equipped", "always"]);
+/**
+ * The units a duration is counted in: rounds (a unit of their own, kept as the GM wrote them; 6 s each out of an
+ * encounter), then clock units. Months and years wait for the calendar to define them (productization, deferred).
+ */
+export const TimeUnit = z.enum(["rounds", "seconds", "minutes", "hours", "days", "weeks"]);
+export type TimeUnit = z.infer<typeof TimeUnit>;
+
+/**
+ * How long an effect lasts once it's on someone, nothing implied (Loren, 2026-12-01, E6): instant (it does what it does
+ * as it lands, then it's gone), permanent, or n of a unit. Whatever grants it says when it's active (activation).
+ */
+export const Duration = z.union([z.literal("instant"), z.literal("permanent"), z.object({ n: z.number().int().positive(), unit: TimeUnit })]);
 export type Duration = z.infer<typeof Duration>;
 
-/** An effect's lifecycle once it's on someone: its rounds, the saves against it, what ends it. */
+/** An effect's lifecycle once it's on someone: the saves against it, what ends it (how long it lasts is its duration). */
 export const Lifecycle = z.object({
-  rounds: z.number(), // 6 s each; out of an encounter, every 6 s of game time
   saveAttr: NoneOr(Attribute), // to end it; one success does
   saveDc: z.number(),
   applySaveAttr: NoneOr(Attribute).default(""), // as it lands: success negates it or halves its rounds
@@ -109,7 +125,7 @@ export type Effect = z.infer<typeof Effect>;
  */
 export const EffectInstance = z.object({
   effect: Effect,
-  roundsLeft: z.number(),
+  roundsLeft: z.number().nullable(), // null: permanent, or while within an aura or area (E6-3)
   by: TokenId.nullable(),
   aura: TokenId.optional(), // given by this creature's aura while they're within it
   area: HazardId.optional(), // given by this hazard while they stay in it

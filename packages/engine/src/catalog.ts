@@ -2,7 +2,7 @@ import type { ItemType, Rarity, EquipSlot } from "./itemTypes.ts";
 import type { CreatureType, Movement } from "./creatureTypes.ts";
 import type { Attributes } from "./attributes.ts";
 
-/** The catalogue as the rules see it: items, creature kinds (still called creatures here: docs/domain-language.md) and equipment. */
+/** The catalogue as the rules see it: items, creatures (still called creatures here: docs/domain-language.md) and equipment. */
 
 export interface Item {
   id: number;
@@ -29,8 +29,8 @@ export interface Creature {
   name: string;
   description: string;
   image: string | null; // portrait: an artistic rendering, not a token
-  token_overhead: string | null; // map token seen from above
-  token_side: string | null; // map token seen side-on (portrait maps)
+  tokenOverhead: string | null; // map token seen from above
+  tokenSide: string | null; // map token seen side-on (portrait maps)
   height: number; // metres; sizes side-on tokens
   type: CreatureType;
   attributes: Attributes;

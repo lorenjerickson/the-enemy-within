@@ -10,7 +10,7 @@ import { setDoorLocked, setLockDc, saveHideWalls, savePartyStart, clearPartyStar
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
 import { renameMapThing, setMapThingOn, moveVfx, addVfx, setVfxIntensity, deleteVfx, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
-import { getCharacter, getCreatureKind } from "@/lib/db/catalog";
+import { getCharacter } from "@/lib/db/catalog";
 import { getEncounter } from "@/lib/db/encounters";
 import { walkWithFollowers } from "../../../(play)/play/walk";
 import { speedFps } from "@/lib/creatureChanges";
@@ -39,6 +39,7 @@ import { TRAITS, rearm, type Hazard } from "@/lib/hazards";
 import { tunableCopy, retune } from "@/lib/effectCopy";
 import { withLifecycleDefaults, type Effect } from "@tew/engine/effects";
 import type { EffectId } from "@tew/domain";
+import type { CreatureId } from "@tew/domain";
 
 const paddingFromForm = (formData: FormData) =>
   Object.fromEntries(EDGES.map((e) => [e, Math.max(0, Math.round(Number(formData.get(`pad_${e}`)) || 0))])) as Padding;
@@ -247,7 +248,7 @@ export async function placeCharacterTokenAt(locationId: number, levelId: number,
 /** GM's initial placement of a creature token in a grid cell. */
 export async function placeCreatureToken(locationId: number, levelId: number, creatureId: number, col: number, row: number) {
   await requireGm();
-  if (!getCreatureKind(creatureId)) throw new Error("Unknown creature");
+  if (!services.creatures.creature(currentScope(), creatureId as CreatureId)) throw new Error("Unknown creature");
   addCreatureToken(levelId, creatureId, across(levelId, col), settle(levelId, across(levelId, col), row));
   revalidatePath(`/campaign/locations/${locationId}`);
 }

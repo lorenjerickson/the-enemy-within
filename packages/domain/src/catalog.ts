@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActionId, CreatureKindId, EffectId, ItemId, ProfessionId, RankId } from "./ids.ts";
+import { ActionId, CreatureId, EffectId, ItemId, ProfessionId, RankId } from "./ids.ts";
 import { Effect } from "./effects.ts";
 import { AreaShape, Attribute, Attributes, Boost, DamageType, DurationUnit, Movement, RollGrant, RollMode, TargetCount, TargetWho, ModifierTarget } from "./basics.ts";
 
@@ -44,8 +44,8 @@ export const CreatureType = z.enum(["humanoid", "beast", "aquatic", "elemental"]
 export type CreatureType = z.infer<typeof CreatureType>;
 
 /** A stat block in the world's catalogue ("Rat", "Cultist"): what any creature of that kind is like (docs/domain-language.md). */
-export const CreatureKind = z.object({
-  id: CreatureKindId,
+export const Creature = z.object({
+  id: CreatureId,
   name: z.string(),
   description: z.string(),
   image: z.string().nullable(), // portrait: an artistic rendering, not a token
@@ -58,7 +58,7 @@ export const CreatureKind = z.object({
   health: Dice, // rolled for its starting health
   movement: Movement,
 });
-export type CreatureKind = z.infer<typeof CreatureKind>;
+export type Creature = z.infer<typeof Creature>;
 
 /**
  * A profession: a progression of ranks a character can follow (Law Enforcement: Beat Cop → Detective → Private Eye).
@@ -78,11 +78,11 @@ export type Rank = z.infer<typeof Rank>;
 export const RankModifier = z.object({ id: z.number().int().positive(), rankId: RankId, target: ModifierTarget, value: z.string() });
 export type RankModifier = z.infer<typeof RankModifier>;
 
-/** Who grants an action: exactly one rank, item or creature kind. */
+/** Who grants an action: exactly one rank, item or creature. */
 export const ActionGrantor = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rank"), id: RankId }),
   z.object({ kind: z.literal("item"), id: ItemId }),
-  z.object({ kind: z.literal("creatureKind"), id: CreatureKindId }),
+  z.object({ kind: z.literal("creature"), id: CreatureId }),
 ]);
 export type ActionGrantor = z.infer<typeof ActionGrantor>;
 

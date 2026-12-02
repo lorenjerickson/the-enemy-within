@@ -14,11 +14,11 @@ export interface VfxTool {
   wholeMap: boolean;
 }
 
-/** Effects layer editor: add built-in VFX (whole map, or drag out an area), adjust strength, remove. */
+/** VFX layer editor: add built-in VFX (whole map, or drag out an area), adjust strength, remove. */
 export default function VfxEditor({
   tool,
   onToolChange,
-  effects,
+  vfx,
   onAddToMap,
   onIntensity,
   onRemove,
@@ -27,7 +27,7 @@ export default function VfxEditor({
 }: {
   tool: VfxTool;
   onToolChange: (t: VfxTool) => void;
-  effects: MapVfx[];
+  vfx: MapVfx[];
   onAddToMap: () => void;
   onIntensity: (id: number, intensity: number) => void;
   onRemove: (id: number) => void;
@@ -86,11 +86,11 @@ export default function VfxEditor({
       <div className="space-y-1">
         <div className="text-sm font-semibold">Effects (drawn in this order, last on top)</div>
         <p className="text-xs opacity-60">Drag a placed effect on the map to move it.</p>
-        {effects.length === 0 ? (
+        {vfx.length === 0 ? (
           <p className="text-xs opacity-60">None yet.</p>
         ) : (
           <ul className="space-y-1 text-sm">
-            {effects.map((e) => (
+            {vfx.map((e) => (
               <li key={e.id} data-effect={e.kind} className="space-y-1 rounded bg-base-100 px-2 py-1">
                 <div className="flex items-center gap-2">
                   <input type="checkbox" className="toggle toggle-xs" aria-label="On" title="On / off" checked={!!e.enabled} onChange={(ev) => onSwitch(e.id, ev.target.checked)} />

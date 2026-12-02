@@ -7,8 +7,11 @@ import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
 
 import { revalidatePath } from "next/cache";
 import { requireGm, requireUser } from "@/lib/auth";
+import { currentScope, services } from "@/lib/services";
 import { addAsset, type AssetUsage } from "@/lib/db/media";
-import { listActions, ownerOf, removeAction, saveAction, type ActionOwner, type ActionOwnerColumn, ACTION_TARGETS, type ActionTargets } from "@/lib/db/catalog";
+import { ACTION_TARGETS, type ActionTargets } from "@/lib/db/catalog";
+import type { ActionGrantor, ActionId } from "@tew/domain";
+import type { ActionFields } from "@tew/services/catalog";
 import { generateImage } from "@/lib/images";
 import { DAMAGE_TYPES, DURATION_UNITS, ROLL_MODES, type Boost, type DamageType, type RollGrant, isRollKind, type DurationUnit, type RollMode } from "@/lib/actions";
 import { isModifierTarget } from "@/lib/modifiers";
@@ -56,19 +59,16 @@ export async function generateArtwork(
   }
 }
 
-/** Page that shows an owner's actions, refreshed after changes. */
-const OWNER_PAGES: Record<ActionOwnerColumn, string> = {
-  rank_id: "/campaign/professions/ranks",
-  item_id: "/campaign/items",
-  creature_kind_id: "/campaign/creatures",
+/** Page that shows a grantor's actions, refreshed after changes. */
+const GRANTOR_PAGES: Record<ActionGrantor["kind"], string> = {
+  rank: "/campaign/professions/ranks",
+  item: "/campaign/items",
+  creature: "/campaign/bestiary",
 };
-const ownerPath = (owner: ActionOwner) => {
-  const [column, id] = ownerOf(owner);
-  return `${OWNER_PAGES[column]}/${id}`;
-};
+const grantorPath = (by: ActionGrantor) => `${GRANTOR_PAGES[by.kind]}/${by.id}`;
 
 /** Creates the action when actionId is null, otherwise updates it. */
-export async function submitAction(owner: ActionOwner, actionId: number | null, formData: FormData) {
+export async function submitAction(by: ActionGrantor, actionId: number | null, formData: FormData) {
   await requireGm();
   const text = (k: string) => String(formData.get(k) ?? "").trim();
   const compact = (k: string) => text(k).toLowerCase().replace(/\s/g, "");
@@ -89,41 +89,41 @@ export async function submitAction(owner: ActionOwner, actionId: number | null, 
   const duration_amount = Math.max(1, Math.round(Number(formData.get("duration_amount")) || 1));
 
   const postedCopies = (() => { try { return JSON.parse(String(formData.get("effect_copies") ?? "{}")) as Record<string, Effect>; } catch { return {}; } })();
-  saveAction(actionId, owner, {
+  services.actions.save(currentScope(), actionId as ActionId | null, by, <ActionFields>{ // the form's ids, as the domain's
     name: text("name"),
     description: text("description"),
     roll,
     attack,
     damage,
-    damage_type,
+    damageType: damage_type,
     radius: Math.max(0, Number(formData.get("radius")) || 0),
-    split: formData.get("split") === "on" ? 1 : 0,
+    split: formData.get("split") === "on",
     seconds: Math.min(6, Math.max(0.5, Number(formData.get("seconds")) || 2)),
-    range_ft: Math.max(0, Number(formData.get("range_ft")) || 0), // 0: an item's action uses the item's range (else within reach)
-    target_who: (["", "friendly", "enemy"] as const).find((w) => w === formData.get("target_who")) ?? "",
-    target_count: (["one", "exactly", "upto", "all"] as const).find((c) => c === formData.get("target_count")) ?? "one",
-    target_n: Math.max(1, Math.round(Number(formData.get("target_n")) || 1)),
+    rangeFt: Math.max(0, Number(formData.get("range_ft")) || 0), // 0: an item's action uses the item's range (else within reach)
+    targetWho: (["", "friendly", "enemy"] as const).find((w) => w === formData.get("target_who")) ?? "",
+    targetCount: (["one", "exactly", "upto", "all"] as const).find((c) => c === formData.get("target_count")) ?? "one",
+    targetN: Math.max(1, Math.round(Number(formData.get("target_n")) || 1)),
     kind: (["bonus", "reaction", "free"] as const).find((k) => k === formData.get("kind")) ?? "action",
     targets: (ACTION_TARGETS as readonly string[]).includes(String(formData.get("targets"))) ? (String(formData.get("targets")) as ActionTargets) : "",
     ...areaFields(formData),
-    area_at: formData.get("area_at") === "self" ? "self" : "",
+    areaAt: formData.get("area_at") === "self" ? "self" : "",
     boosts,
-    roll_grants,
-    duration_amount,
-    duration_unit,
+    rollGrants: roll_grants,
+    durationAmount: duration_amount,
+    durationUnit: duration_unit,
     // Each effect a copy (backlog W): kept ones keep theirs, new ones are copied from the catalog as it is now.
     // A copy tuned in the form: only what a copy may change is taken from it (retune), onto the copy so far.
     effects: withCopies((["self", "target"] as const).flatMap((on) => formData.getAll(`effect_${on}`).map((v) => ({ id: Number(v), on })).filter((c) => Number.isInteger(c.id) && c.id > 0)),
-      actionId === null ? [] : listActions(owner).find((x) => x.id === actionId)?.effects ?? [], (was, now) => was.id === now.id && (was as { on?: string }).on === now.on)
+      actionId === null ? [] : services.actions.actions(currentScope(), by).find((x) => x.id === actionId)?.effects ?? [], (was, now) => was.id === now.id && (was as { on?: string }).on === now.on)
       .map((c) => { const sent = postedCopies[`${c.on}:${c.id}`]; return sent && c.copy ? { ...c, copy: retune(c.copy, sent) } : c; }),
   });
-  revalidatePath(ownerPath(owner));
+  revalidatePath(grantorPath(by));
 }
 
-export async function deleteAction(owner: ActionOwner, actionId: number) {
+export async function deleteAction(by: ActionGrantor, actionId: number) {
   await requireGm();
-  removeAction(actionId);
-  revalidatePath(ownerPath(owner));
+  services.actions.remove(currentScope(), actionId as ActionId);
+  revalidatePath(grantorPath(by));
 }
 
 /** An action's area (shape, size, save) from its form; no shape = a single-target action. */
@@ -131,13 +131,13 @@ function areaFields(formData: FormData) {
   const shape = String(formData.get("area_shape") ?? "");
   const attr = String(formData.get("save_attr") ?? "agility");
   return {
-    area_shape: (AREA_SHAPES as readonly string[]).includes(shape) ? (shape as AreaShape) : ("" as const),
-    area_ft: Math.max(0, Number(formData.get("area_ft")) || 0),
-    save_dc: Math.max(1, Math.round(Number(formData.get("save_dc")) || 12)),
-    save_attr: (ATTRIBUTES as readonly string[]).includes(attr) ? (attr as Attribute) : ("agility" as const),
-    save_half: (formData.get("save_half") === "on" ? 1 : 0) as 0 | 1,
-    area_lasts: (formData.get("area_lasts") === "on" ? 1 : 0) as 0 | 1,
-    area_fires: areaFires(formData.getAll("area_fires").map(String).join(",")).join(","),
+    areaShape: (AREA_SHAPES as readonly string[]).includes(shape) ? (shape as AreaShape) : ("" as const),
+    areaFt: Math.max(0, Number(formData.get("area_ft")) || 0),
+    saveDc: Math.max(1, Math.round(Number(formData.get("save_dc")) || 12)),
+    saveAttr: (ATTRIBUTES as readonly string[]).includes(attr) ? (attr as Attribute) : ("agility" as const),
+    saveHalf: formData.get("save_half") === "on",
+    areaLasts: formData.get("area_lasts") === "on",
+    areaFires: areaFires(formData.getAll("area_fires").map(String).join(",")).join(","),
   };
 }
 

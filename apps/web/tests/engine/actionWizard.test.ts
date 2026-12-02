@@ -89,8 +89,8 @@ test("a circle goes on a spot they pick, where they stand, or (not yet) moves wi
   assert.deepEqual(questions(answer({ who: "area", place: "follow", affects: ["attack"] })).slice(3, 6), ["shape", "place", "affects"]);
   const here = answer({ name: "Smoke bomb", who: "area", place: "here", areaFt: 10, rangeFt: 60, affects: ["effect"], effects: [2] });
   const f = fieldsFromAnswers(here);
-  assert.equal(f.area_at, "self");
-  assert.equal(f.range_ft, 0);
+  assert.equal(f.areaAt, "self");
+  assert.equal(f.rangeFt, 0);
   assert.equal(answersFromAction(f).place, "here");
   assert.equal(gearOf(f, () => undefined).area?.at, "self");
   assert.match(card(here), /^Fills a 10-foot radius around where you stand\./);
@@ -106,15 +106,15 @@ test("polish: 'How many' starts at 'Up to'; Aid's answer line shows the label", 
 test("an area attack can have a save against its damage: kept on saving and opening again, and on the card", () => {
   const a = answer({ name: "Grenade", who: "area", shape: "circle", areaFt: 10, rangeFt: 30, affects: ["attack"], damage: "3d6", damageType: "piercing", damageSave: true, saveAttr: "agility", saveDc: 13, saveHalf: true });
   const f = fieldsFromAnswers(a);
-  assert.equal(f.save_dc, 13);
-  assert.equal(f.save_half, 1);
+  assert.equal(f.saveDc, 13);
+  assert.equal(f.saveHalf, true);
   assert.equal(answersFromAction(f).damageSave, true);
-  assert.equal(fieldsFromAnswers(answer({ ...a, damageSave: false })).save_dc, 99, "no save: everyone caught takes it");
+  assert.equal(fieldsFromAnswers(answer({ ...a, damageSave: false })).saveDc, 99, "no save: everyone caught takes it");
   assert.match(card(a), /agility save \(DC 13\)|Agility save/i);
 });
 
 test("an effect's tuned copy is kept with the action, comes back when it's opened, and the card reads it", () => {
-  const severe = { id: 7, name: "Severe poison", description: "", modifiers: [], duration: "rounds" as const, rounds: 6, saveAttr: "" as const, saveDc: 12 } as never;
+  const severe = { id: 7, name: "Severe poison", description: "", modifiers: [], duration: { n: 6, unit: "rounds" as const }, saveAttr: "" as const, saveDc: 12 } as never;
   const a = answer({ affects: ["effect"], effects: [7], copies: { 7: severe } });
   const f = fieldsFromAnswers(a);
   assert.equal(f.effects[0].copy?.name, "Severe poison");

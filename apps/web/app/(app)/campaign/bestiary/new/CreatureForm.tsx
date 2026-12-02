@@ -43,8 +43,8 @@ export default function CreatureForm({
       </div>
       {/* Map tokens: seen from above on overhead maps, side-on on portrait maps. */}
       <div className="flex gap-4">
-        <ImagePicker kind="overhead token" field="tokenOverhead" label="Overhead token" small name={name} description={description} initial={initial?.token_overhead} />
-        <ImagePicker kind="side token" field="tokenSide" label="Side-on token" small name={name} description={description} initial={initial?.token_side} />
+        <ImagePicker kind="overhead token" field="tokenOverhead" label="Overhead token" small name={name} description={description} initial={initial?.tokenOverhead} />
+        <ImagePicker kind="side token" field="tokenSide" label="Side-on token" small name={name} description={description} initial={initial?.tokenSide} />
       </div>
       <div className="grid grid-cols-[2fr_2fr_1fr] gap-2">
         <select name="type" required defaultValue={initial?.type ?? ""} className="select w-full">

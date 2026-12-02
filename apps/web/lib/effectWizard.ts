@@ -5,6 +5,7 @@
  */
 import type { Attribute } from "@/lib/attributes";
 import { DEFAULT_LIFECYCLE, type Duration, type Lifecycle } from "@tew/engine/effects";
+import { durationOfForm, formLasts, type FormLasts } from "@/lib/effectLasts";
 import { lifecycleSentences, type Filled } from "@/lib/effectGrammar";
 
 export type EndsOn = "damage" | "attack" | "trigger" | "concentration";
@@ -13,7 +14,7 @@ export const ENDS_ON: [EndsOn, string][] = [["damage", "they take damage"], ["at
 export interface Answers {
   name: string;
   description: string;
-  duration: Duration;
+  duration: FormLasts;
   rounds: number;
   rules: Filled[]; // what it does: the sentence builder's rules
   resist: boolean; // a save as it lands
@@ -43,7 +44,7 @@ type Saved = Partial<Lifecycle & { duration: Duration; name: string; description
 export function answersFromEffect(e: Saved = {}, rules: Filled[] = []): Answers {
   const d = { ...DEFAULT_LIFECYCLE, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== null)) } as Required<Lifecycle> & Saved;
   return {
-    name: e.name ?? "", description: e.description ?? "", duration: e.duration ?? "rounds", rounds: d.rounds || 1, rules,
+    name: e.name ?? "", description: e.description ?? "", duration: formLasts(e.duration).lasts, rounds: formLasts(e.duration).rounds, rules,
     resist: !!d.applySaveAttr, resistAttr: (d.applySaveAttr || "fortitude") as Attribute, resistDc: d.applySaveDc, resistOutcome: d.applySaveOutcome,
     shake: !!d.saveAttr, shakeAttr: (d.saveAttr || "fortitude") as Attribute, shakeDc: d.saveDc, shakeWhen: d.saveWhen, shakeAction: !!d.saveAction,
     endsOn: ENDS_ON.map(([k]) => k).filter((k) => (k === "damage" ? d.endsOnDamage : k === "attack" ? d.endsOnAttack : k === "trigger" ? d.endsOnTrigger : d.concentration)),
@@ -56,7 +57,7 @@ export function lifecycleFromAnswers(a: Answers): Required<Lifecycle> & { durati
   const rounds = a.duration === "rounds";
   const on = (k: EndsOn) => rounds && a.endsOn.includes(k);
   return {
-    duration: a.duration, rounds: rounds ? Math.max(1, a.rounds) : 1,
+    duration: durationOfForm(a.duration, a.rounds),
     applySaveAttr: rounds && a.resist ? a.resistAttr : "", applySaveDc: rounds && a.resist ? a.resistDc : 12, applySaveOutcome: rounds && a.resist ? a.resistOutcome : "negates",
     saveAttr: rounds && a.shake ? a.shakeAttr : "", saveDc: rounds && a.shake ? a.shakeDc : 12, saveWhen: rounds && a.shake ? a.shakeWhen : "end",
     saveAction: rounds && a.shake && a.shakeAction,

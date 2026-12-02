@@ -64,7 +64,7 @@ const SAMPLES: Modifier[] = [
   { kind: "nocrit" },
   { kind: "strain", attribute: "sanity", points: 2 },
   { kind: "strain", attribute: "sanity", points: -1 },
-  { kind: "aura", effect: 7, radius: 10, who: "enemy", self: false },
+  { kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, whenEnds: "ends" },
   trig({ on: "hit", reach: "melee", damage: "1d6", damageType: "fire" }),
   trig({ on: "hitting", effect: 5, effectOn: "other" }),
   trig({ on: "start", damage: "1d4", damageType: "fire" }),
@@ -183,7 +183,7 @@ test("idsUnder lists every blank under a choice (cleared when it changes)", () =
 });
 
 test("lifecycles: sentences and back", () => {
-  const lc = { duration: "rounds" as const, rounds: 6, saveAttr: "fortitude" as const, saveDc: 13, saveWhen: "start" as const, saveAction: true, applySaveAttr: "wisdom" as const, applySaveDc: 14, applySaveOutcome: "halves" as const, endsOnDamage: true, endsOnAttack: false, endsOnTrigger: false, concentration: true, reapply: "stack" as const, stackLimit: 3 };
+  const lc = { duration: { n: 6, unit: "rounds" as const }, saveAttr: "fortitude" as const, saveDc: 13, saveWhen: "start" as const, saveAction: true, applySaveAttr: "wisdom" as const, applySaveDc: 14, applySaveOutcome: "halves" as const, endsOnDamage: true, endsOnAttack: false, endsOnTrigger: false, concentration: true, reapply: "stack" as const, stackLimit: 3 };
   const sentences = lifecycleSentences(lc);
   const texts = sentences.map((f) => render(f, LIFECYCLE_SENTENCE));
   assert.ok(texts.includes("It lasts 6 rounds."));
@@ -210,15 +210,14 @@ test("sentencesOf gives one sentence per rule (or group)", () => {
 });
 
 test("lifecycles: while equipped and always read, render and compile", () => {
-  for (const duration of ["equipped", "always"] as const) {
-    const [lasts] = lifecycleSentences({ duration });
-    const text = render(lasts, LIFECYCLE_SENTENCE);
-    assert.equal(text, duration === "equipped" ? "It lasts while equipped." : "It lasts always.");
+  // Both are permanent (E6-2b: whatever grants it says when it's active); a permanent effect reads back as "always".
+  assert.equal(render(lifecycleSentences({ duration: "permanent" })[0], LIFECYCLE_SENTENCE), "It lasts always.");
+  for (const text of ["It lasts while equipped.", "It lasts always."]) {
     const r = readRule(text, [], LIFECYCLE_SENTENCE);
     assert.ok(r.complete, r.error);
-    assert.equal(compileLifecycle([r.filled]).lifecycle?.duration, duration);
+    assert.equal(compileLifecycle([r.filled]).lifecycle?.duration, "permanent");
   }
-  assert.equal(compileLifecycle([readRule("It lasts 3 rounds.", [], LIFECYCLE_SENTENCE).filled]).lifecycle?.duration, "rounds");
+  assert.deepEqual(compileLifecycle([readRule("It lasts 3 rounds.", [], LIFECYCLE_SENTENCE).filled]).lifecycle?.duration, { n: 3, unit: "rounds" });
 });
 
 test("rules name other effects: 'it gains the Burning effect'", () => {

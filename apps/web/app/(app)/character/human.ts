@@ -1,7 +1,6 @@
-import { getCreatureKind, listCreatureKinds } from "@/lib/db/catalog";
+import { currentScope, services } from "@/lib/services";
 
 /** The creature every player character is based on: the one named Human. */
 export function findHuman() {
-  const c = listCreatureKinds().find((x) => x.name.trim().toLowerCase() === "human");
-  return c && getCreatureKind(c.id);
+  return services.creatures.creatures(currentScope()).find((x) => x.name.trim().toLowerCase() === "human");
 }

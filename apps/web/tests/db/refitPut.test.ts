@@ -1,15 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creatureKind, item, level } from "./seed";
+import { character, creature, item, level } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
-import { addToContainer, characterContainers, getCharacter, saveAction } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, getCharacter } from "@/lib/db/catalog";
+import { saveAction } from "@/lib/db/actions";
 import { getRoundPlan } from "@/lib/db/rounds";
 import { saveEncounter } from "@/lib/db/encounters";
 import { gearActions, putOptions, saveRefit, useUpItem } from "@/lib/combat";
 import { addPlanStep, plannedEquipment, tokenPlanner } from "@/lib/roundPlanServer";
 import { afterRefits } from "@/lib/roundPlan";
 
-const act = (name: string) => ({ name, description: "", roll: "normal", attack: null, damage: null, damage_type: "", radius: 0, split: 0, boosts: [], roll_grants: [], duration_amount: 1, duration_unit: "", seconds: 2, range_ft: 5, area_shape: "", area_ft: 0, save_dc: 12, save_attr: "agility", save_half: 1, area_lasts: 0, area_fires: "end", targets: "anyone", target_who: "", target_count: "one", target_n: 1, effects: [], kind: "action" }) as never;
+const act = (name: string) => ({ name, description: "", roll: "normal", attack: null, damage: null, damageType: "", radius: 0, split: false, boosts: [], rollGrants: [], durationAmount: 1, durationUnit: "", seconds: 2, rangeFt: 5, areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", saveHalf: true, areaLasts: false, areaFires: "end", targets: "anyone", targetWho: "", targetCount: "one", targetN: 1, effects: [], kind: "action" }) as never;
 
 
 const pack = item({ name: "Pack", type: "container", capacity: 4, slots: ["back"] });
@@ -25,7 +26,7 @@ const setup = (waist = belt) => {
   const lv = level("Hall"), id = character("Ada", { equipment: { back: pack, waist, "off hand": lamp } });
   addToContainer(id, pack, salts, 2);
   addToContainer(id, pack, rope, 1);
-  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creatureKind("Rat"), 6, 0);
+  const me = placeCharacterToken(lv, id, 0, 0), rat = addCreatureToken(lv, creature("Rat"), 6, 0);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: me, initiative: 15 }, { token_id: rat, initiative: 8 }] });
   const qty = (c: number, it: number) => characterContainers(id).find((x) => x.container.id === c)!.stacks.filter((s) => s.item.id === it).reduce((n, s) => n + s.qty, 0);
   return { id, me, plan: () => getRoundPlan(lv, me).plan, p: () => tokenPlanner(me)!, qty };

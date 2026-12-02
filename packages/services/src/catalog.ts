@@ -1,13 +1,13 @@
-import type { Action, ActionGrantor, ActionId, Effect, EffectId, CreatureKind, CreatureKindId, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
+import type { Action, ActionGrantor, ActionId, Effect, EffectId, Creature, CreatureId, Item, ItemId, ModifierTarget, Profession, ProfessionId, Rank, RankId, RankModifier } from "@tew/domain";
 import type { WorldScope } from "./scope.ts";
 
 /** An item as written by the GM (the repository gives it its id). */
 export type ItemFields = Omit<Item, "id">;
-/** A creature kind (a stat block: "Rat", "Cultist") as written by the GM. */
-export type CreatureKindFields = Omit<CreatureKind, "id">;
+/** A creature (a stat block: "Rat", "Cultist") as written by the GM. */
+export type CreatureFields = Omit<Creature, "id">;
 
 /**
- * A world's catalogue, as stored: what the GM builds once for every campaign in the world. Items first; creature kinds,
+ * A world's catalogue, as stored: what the GM builds once for every campaign in the world. Items first; creatures,
  * professions, actions and effects join it area by area (D2–D5). Contract: contracts/catalog.ts.
  */
 export interface ItemRepository {
@@ -19,15 +19,15 @@ export interface ItemRepository {
 }
 
 /**
- * The world's creature kinds: stat blocks ("Rat", "Cultist") that creatures placed in the world are individuals of
+ * The world's creatures: stat blocks ("Rat", "Cultist") that creatures placed in the world are individuals of
  * (docs/domain-language.md). Contract: contracts/catalog.ts.
  */
-export interface CreatureKindRepository {
+export interface CreatureRepository {
   /** By name. */
-  creatureKinds(scope: WorldScope): CreatureKind[];
-  creatureKind(scope: WorldScope, id: CreatureKindId): CreatureKind | undefined;
-  /** Adds (id null) or replaces a creature kind; returns its id. */
-  saveCreatureKind(scope: WorldScope, id: CreatureKindId | null, kind: CreatureKindFields): CreatureKindId;
+  creatures(scope: WorldScope): Creature[];
+  creature(scope: WorldScope, id: CreatureId): Creature | undefined;
+  /** Adds (id null) or replaces a creature; returns its id. */
+  saveCreature(scope: WorldScope, id: CreatureId | null, kind: CreatureFields): CreatureId;
 }
 
 /** A profession as written by the GM. */
@@ -88,9 +88,9 @@ export interface RankGrantRepository {
 /** An action as written by the GM (who grants it is given separately and never changes). */
 export type ActionFields = Omit<Action, "id" | "grantedBy">;
 
-/** Actions: each granted by exactly one rank, item or creature kind. Contract: contracts/catalog.ts. */
+/** Actions: each granted by exactly one rank, item or creature. Contract: contracts/catalog.ts. */
 export interface ActionRepository {
-  /** What this rank, item or creature kind grants, by name. */
+  /** What this rank, item or creature grants, by name. */
   actions(scope: WorldScope, grantedBy: ActionGrantor): Action[];
   /** Adds (id null) an action granted by `grantedBy`, or replaces one (who grants it stays); returns its id. */
   saveAction(scope: WorldScope, id: ActionId | null, grantedBy: ActionGrantor, a: ActionFields): ActionId;
@@ -101,7 +101,7 @@ export interface ActionRepository {
 export type EffectFields = Omit<Effect, "id">;
 
 /**
- * The world's effect catalogue (Poisoned, Hobbled): rules, duration and lifecycle. Actions, items and creature kinds that
+ * The world's effect catalogue (Poisoned, Hobbled): rules, duration and lifecycle. Actions, items and creatures that
  * use one keep their own copy, so editing or removing it here doesn't change them. Contract: contracts/catalog.ts.
  */
 export interface EffectRepository {

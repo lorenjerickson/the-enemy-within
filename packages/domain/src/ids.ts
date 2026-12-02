@@ -22,8 +22,8 @@ export type StoryId = z.infer<typeof StoryId>;
 // World: the catalogue
 export const ItemId = rowId.brand<"ItemId">();
 export type ItemId = z.infer<typeof ItemId>;
-export const CreatureKindId = rowId.brand<"CreatureKindId">(); // a stat block in the catalogue ("Rat")
-export type CreatureKindId = z.infer<typeof CreatureKindId>;
+export const CreatureId = rowId.brand<"CreatureId">(); // a creature in the bestiary ("Rat")
+export type CreatureId = z.infer<typeof CreatureId>;
 export const ActionId = rowId.brand<"ActionId">();
 export type ActionId = z.infer<typeof ActionId>;
 export const EffectId = rowId.brand<"EffectId">();
@@ -54,8 +54,8 @@ export const TriggerId = rowId.brand<"TriggerId">(); // a map trigger
 export type TriggerId = z.infer<typeof TriggerId>;
 export const HazardId = rowId.brand<"HazardId">();
 export type HazardId = z.infer<typeof HazardId>;
-export const CreatureId = rowId.brand<"CreatureId">(); // one individual creature (the rat in the cellar)
-export type CreatureId = z.infer<typeof CreatureId>;
+export const PlacedCreatureId = rowId.brand<"PlacedCreatureId">(); // one creature the GM placed in the world (the rat in the cellar)
+export type PlacedCreatureId = z.infer<typeof PlacedCreatureId>;
 export const TokenId = rowId.brand<"TokenId">();
 export type TokenId = z.infer<typeof TokenId>;
 

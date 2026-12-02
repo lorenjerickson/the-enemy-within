@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creatureKind, level } from "./seed";
+import { character, creature, level } from "./seed";
 import { addCreatureToken, clearHidden, listHidden, moveToken, placeCharacterToken, setHidden } from "@/lib/db/tokens";
 import { addStructure } from "@/lib/db/maps";
 import { hidingPlaces, revealAfterStep, settleHide } from "../../app/(play)/play/hiding";
@@ -10,7 +10,7 @@ import { seenFrom } from "@/lib/sight";
 test("someone hidden is unseen by those not on their side (not even as a guess), seen by their own side", () => {
   const lv = level("Yard");
   const milo = placeCharacterToken(lv, character("Milo"), 0, 0), tilly = placeCharacterToken(lv, character("Tilly"), 2, 0);
-  const rat = addCreatureToken(lv, creatureKind("Rat"), 4, 0);
+  const rat = addCreatureToken(lv, creature("Rat"), 4, 0);
   setHidden(milo, 17);
   assert.deepEqual([...listHidden(lv)], [[milo, 17]]);
   assert.equal(seenFrom(lv, { col: 4, row: 0 }, rat).has(milo), false, "the rat doesn't see him");
@@ -22,7 +22,7 @@ test("someone hidden is unseen by those not on their side (not even as a guess),
 
 test("out of encounters: a hidden one stepping into an enemy's view, or with an enemy stepping next to them, is revealed", () => {
   const lv = level("Alley");
-  const milo = placeCharacterToken(lv, character("Milo"), 0, 0), rat = addCreatureToken(lv, creatureKind("Rat"), 6, 0);
+  const milo = placeCharacterToken(lv, character("Milo"), 0, 0), rat = addCreatureToken(lv, creature("Rat"), 6, 0);
   setHidden(milo, 15);
   assert.deepEqual(revealAfterStep(lv, milo), ["You're no longer hidden."], "the rat sees him (nothing in the way)");
   setHidden(milo, 15);
@@ -35,7 +35,7 @@ test("hiding places: seen now or not, and the blind spots behind a wall from the
   const lv = level("Courtyard");
   addStructure(lv, { kind: "wall", x1: 3, y1: -3, x2: 3, y2: 2, target_level_id: null } as never); // a wall along x = 3, from y -3 to 2
   const milo = placeCharacterToken(lv, character("Milo"), 1, 0);
-  addCreatureToken(lv, creatureKind("Guard"), 0, 0); // on Milo's side of the wall, next to him
+  addCreatureToken(lv, creature("Guard"), 0, 0); // on Milo's side of the wall, next to him
   const at = hidingPlaces(lv, milo, { col: 1, row: 0 }, 30);
   assert.equal(at.seen, true);
   assert.ok(at.spots.length > 0 && at.spots.every((c) => c.col >= 3), "only past the wall: " + JSON.stringify(at.spots));
@@ -45,7 +45,7 @@ test("the Stealth roll: hidden with that total, unless any enemy (known or not) 
   const lv = level("Hall");
   addStructure(lv, { kind: "wall", x1: 3, y1: -3, x2: 3, y2: 3, target_level_id: null } as never);
   const milo = placeCharacterToken(lv, character("Milo"), 1, 0);
-  const guard = addCreatureToken(lv, creatureKind("Guard"), 6, 0); // beyond the wall
+  const guard = addCreatureToken(lv, creature("Guard"), 6, 0); // beyond the wall
   assert.deepEqual(settleHide(lv, milo, 16), { hidden: true, told: "You're hidden." });
   assert.equal(listHidden(lv).get(milo), 16);
   clearHidden(milo);
@@ -57,7 +57,7 @@ test("the Stealth roll: hidden with that total, unless any enemy (known or not) 
 test("a creature's Search (server-rolled) finds someone hiding from it within 10 ft whose Stealth it beats", () => {
   const lv = level("Cellar");
   const milo = placeCharacterToken(lv, character("Milo"), 1, 0), far = placeCharacterToken(lv, character("Far"), 9, 0);
-  const rat = addCreatureToken(lv, creatureKind("Rat"), 0, 0);
+  const rat = addCreatureToken(lv, creature("Rat"), 0, 0);
   setHidden(milo, -50); // any roll beats it
   setHidden(far, -50); // too far away
   searchFor(lv, rat, { col: 0, row: 0 });
@@ -69,7 +69,7 @@ test("hiding places: a smoke hazard (obscures sight) is a blind spot from an ene
   const { addLastingArea } = await import("@/lib/db/areas");
   const { UNTIL_REMOVED, areaFromDrawn } = await import("@/lib/aoe");
   const lv = level("Smoky yard");
-  const milo = placeCharacterToken(lv, character("Milo"), 2, 0), guard = addCreatureToken(lv, creatureKind("Guard"), 12, 0);
+  const milo = placeCharacterToken(lv, character("Milo"), 2, 0), guard = addCreatureToken(lv, creature("Guard"), 12, 0);
   const smoke = { name: "Smoke", look: "fog" as const, area: areaFromDrawn({ shape: "circle", x: 4.5, y: 0.5, r: 1 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility" as const, half: false, fires: [] };
   const before = hidingPlaces(lv, milo, { col: 2, row: 0 }, 10);
   assert.ok(!before.spots.some((s) => s.col === 4 && s.row === 0), "no smoke yet: no blind spot there");

@@ -1,3 +1,4 @@
+import { forRounds } from "@tew/engine/effects";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { level } from "./seed";
@@ -17,7 +18,7 @@ import { isActive, mayCatch, setsOff, type Hazard } from "@/lib/hazards";
 
 test("traps become dormant hazards: what set them off, who, how often, stops, found, damage and save, effects; spent ones dropped; triggers repointed", () => {
   const lv = level("Vault");
-  const net = saveEffectDef(null, { name: "Netted", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], rounds: 2 });
+  const net = saveEffectDef(null, { name: "Netted", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], ...forRounds(2) });
   oldTrap(lv, { name: "Spike pit", area: JSON.stringify({ shape: "rect", x: 3, y: 0, w: 1, h: 1 }), springs: "enter,end", who: "party", often: "each", damage: "2d6", damage_type: "piercing", save_dc: 13, effects: JSON.stringify([net]), find_dc: 15, found: 1, sprung: "[7]" });
   const lever = oldTrap(lv, { name: "Blade", area: JSON.stringify({ shape: "line", x1: 0, y1: 0, x2: 3, y2: 0 }), springs: "", often: "always", damage: "1d8", damage_type: "slashing", save_attr: "", stops: 0 });
   const spent = oldTrap(lv, { name: "Floor", area: JSON.stringify({ shape: "circle", x: 6, y: 6, r: 1 }), damage: "1d6", save_attr: "", sprung: "[3]" });

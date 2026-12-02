@@ -4,7 +4,7 @@ import { requireGm } from "@/lib/auth";
 import { characterPlayers, getCharacterPlayer, isInParty } from "@/lib/db/tokens";
 import { getCharacter, getCharacterRank } from "@/lib/db/catalog";
 import DeleteCharacter from "../DeleteCharacter";
-import CreatureForm from "../../creatures/new/CreatureForm";
+import CreatureForm from "../../bestiary/new/CreatureForm";
 import { setCharacterHealth, submitCharacter } from "../actions";
 import { characterHealth } from "@/lib/health";
 import HealthFields from "../../../HealthFields";

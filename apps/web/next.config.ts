@@ -13,7 +13,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."), // the monorepo's root: its node_modules go into the standalone output
   serverExternalPackages: ["better-sqlite3"],
   transpilePackages: ["@tew/domain", "@tew/engine", "@tew/services"], // the workspace's packages are TypeScript source
-  experimental: { serverActions: { bodySizeLimit: "10mb" } },
+  experimental: { agentUpgrade: "security", serverActions: { bodySizeLimit: "10mb" } },
+  // The catalogue of creatures is the Bestiary (Loren, 2026-12-02): old links still land.
+  redirects: async () => [{ source: "/campaign/creatures/:rest*", destination: "/campaign/bestiary/:rest*", permanent: true }],
   turbopack: {
     rules: {
       "*.css": {

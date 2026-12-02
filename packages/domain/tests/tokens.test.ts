@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CampaignMembership, Character, Creature, CreatureState, Status, Token, TokenInPlay, Walk } from "../src/index.ts";
+import { CampaignMembership, Character, PlacedCreature, PlacedCreatureState, Status, Token, TokenInPlay, Walk } from "../src/index.ts";
 
 const here = { locationId: 1, levelId: 2, col: 4, row: 5 };
 
 test("individuals and tokens: a creature placed in the world and its state in a campaign; a player's character; one token per individual", () => {
-  assert.equal(Creature.parse({ id: 1, kindId: 3, start: here, allegiance: null }).kindId, 3);
-  const state = CreatureState.parse({ campaignId: 1, creatureId: 1, health: { current: 3, max: 7, temp: 0 }, equipment: null, allegiance: "hostile" });
+  assert.equal(PlacedCreature.parse({ id: 1, creatureId: 3, start: here, allegiance: null }).creatureId, 3);
+  const state = PlacedCreatureState.parse({ campaignId: 1, placedCreatureId: 1, health: { current: 3, max: 7, temp: 0 }, equipment: null, allegiance: "hostile" });
   assert.equal(state.health?.current, 3);
-  assert.equal(CreatureState.safeParse({ ...state, allegiance: "friend" }).success, false);
+  assert.equal(PlacedCreatureState.safeParse({ ...state, allegiance: "friend" }).success, false);
   const ada = { id: 4, playerId: 2, worldId: 1, startedFrom: null, name: "Ada", description: "", image: null, tokenOverhead: null, tokenSide: null, height: 1.7, type: "humanoid",
     attributes: { might: 10, intellect: 14, wisdom: 12, charisma: 11, fortitude: 10, sanity: 13, agility: 12 }, equipment: {}, health: "2d6+8",
     movement: Object.fromEntries(["walking", "running", "swimming", "climbing", "crawling", "jumping", "flying"].map((m) => [m, { value: 0, dist: "ft", per: "round" }])) };

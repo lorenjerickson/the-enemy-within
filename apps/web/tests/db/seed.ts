@@ -1,6 +1,7 @@
 // Builders for database tests: each test file has its own empty database (see tests/register.mjs).
 import { db } from "@/lib/db/connection";
-import { saveCharacter, saveCreatureKind, type Item } from "@/lib/db/catalog";
+import { saveCharacter, type Item } from "@/lib/db/catalog";
+import { saveCreature } from "@/lib/db/creatures";
 import { saveItem } from "@/lib/db/items";
 import { saveLocation, addLevel } from "@/lib/db/maps";
 import { defaultAttributes } from "@/lib/attributes";
@@ -14,15 +15,15 @@ export function item(o: Partial<Omit<Item, "id">> & { name: string }): number {
 }
 
 const body = (name: string, o: { attributes?: Partial<ReturnType<typeof defaultAttributes>>; equipment?: Record<string, number | null>; health?: string } = {}) => ({
-  name, description: "", image: null, token_overhead: null, token_side: null, height: 1.8, type: "humanoid" as const,
+  name, description: "", image: null, tokenOverhead: null, tokenSide: null, height: 1.8, type: "humanoid" as const,
   attributes: { ...defaultAttributes(10), ...o.attributes }, equipment: o.equipment ?? {}, health: o.health ?? "20",
   movement: Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, m === "walking" ? 9 : 0])) as never,
 });
 
 export const character = (name: string, o: Parameters<typeof body>[1] = {}) => saveCharacter(null, null, body(name, o));
-export function creatureKind(name: string, o: Parameters<typeof body>[1] = {}): number {
-  saveCreatureKind(null, body(name, o));
-  return lastId("creature_kinds");
+export function creature(name: string, o: Parameters<typeof body>[1] = {}): number {
+  saveCreature(null, body(name, o));
+  return lastId("creatures");
 }
 export function level(name = "Ground"): number {
   saveLocation(null, { parent_id: null, name: `Place ${name}`, description: "" });

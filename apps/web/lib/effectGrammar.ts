@@ -11,7 +11,8 @@ import { SPEED_CHANGE_UNITS } from "@/lib/speed";
  */
 import { DAMAGE_TYPES, type RollKind } from "@/lib/actions";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
-import { modifiersOf, type Duration, type Lifecycle, type Modifier } from "@tew/engine/effects";
+import { landingRounds, modifiersOf, type Duration, type Lifecycle, type Modifier } from "@tew/engine/effects";
+import { durationOfForm, formLasts } from "@/lib/effectLasts";
 import { MODIFIER_TARGET_GROUPS, SKILLS, type ModifierTarget } from "@/lib/modifiers";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
@@ -212,7 +213,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
     case "nocrit":
       return one({ kind: "nocrit" });
     case "aura":
-      return one({ kind: "aura", effect: named, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, ...(f.look ? { look: f.look as VfxKind } : {}) });
+      return one({ kind: "aura", effect: named, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, whenEnds: "ends" /* as they leave: the sentence says nothing yet (E6-6) */, ...(f.look ? { look: f.look as VfxKind } : {}) });
     case "your": {
       if (f.stat === "crit") return one({ kind: "crit", range: Number(f.range) });
       if (f.stat === "speed") return one({ kind: "speed", factor: Number(String(f.how).slice(1)) });
@@ -245,7 +246,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
       if (f.outcome === "your_health") return one({ kind: "instant", value: amount, heal: true, damageType: "" });
       if (f.outcome === "strain") return one({ kind: "strain", attribute: f.strain_attr as Attribute, points: Number(f.points) });
       if (f.outcome === "relieve") return one({ kind: "strain", attribute: f.strain_attr as Attribute, points: -Number(f.points) });
-      if (save) notes.push("damage as it's applied has no save in the engine (the condition's own save as it lands covers that)");
+      if (save) notes.push("damage as it's applied has no save in the engine (the effect's own save as it lands covers that)");
       return one({ kind: "instant", value: amount, heal: false, damageType: f.type as never });
     case "start":
       return triggerOutcome("start");
@@ -389,8 +390,8 @@ function sentenceOf(m: Modifier, effectName: (id: number) => string): Filled[] {
       if (m.heal) return [{ when, ...from, outcome: "your_health", amount }];
       // A stacking effect a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
       const g = m.given, given = g ? modifiersOf(g) : [], b = given.length === 1 ? given[0] : undefined;
-      if (m.on === "damaged" && m.effectOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
-        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: g.rounds, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
+      if (m.on === "damaged" && m.effectOn === "self" && g && landingRounds(g) !== null && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`) // (the shortcut makes effects lasting rounds)
+        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: landingRounds(g)!, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
       if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damageType || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];
       const save: Filled = m.saveAttr ? saveFilled(m) : {};
       const reach: Filled = !own && m.reach === "melee" ? { with: 1, reach: "melee" } : {};
@@ -573,8 +574,7 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
   const one = (v: string) => rules.find((r) => r.rule === v), ends = new Set(rules.filter((r) => r.rule === "ends").map((r) => r.ends));
   const lasts = one("lasts")!, apply = one("apply_save"), end = one("end_save"), again = one("again");
   return { lifecycle: {
-    duration: lasts.for === "equipped" || lasts.for === "always" ? lasts.for : "rounds",
-    rounds: lasts.for === "equipped" || lasts.for === "always" ? 1 : Number(lasts.rounds),
+    duration: durationOfForm(lasts.for === "equipped" || lasts.for === "always" ? lasts.for : "rounds", Number(lasts.rounds)),
     applySaveAttr: apply ? (apply.attr as Attribute) : "", applySaveDc: apply ? Number(apply.dc) : 12, applySaveOutcome: apply?.outcome_save === "halves" ? "halves" : "negates",
     saveAttr: end ? (end.attr as Attribute) : "", saveDc: end ? Number(end.dc) : 12, saveWhen: (end?.when as "end" | "start" | "damaged") ?? "end",
     saveAction: end?.action !== undefined,
@@ -585,7 +585,8 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
 
 /** An effect's lifecycle as sentences (what the builder loads). */
 export function lifecycleSentences(c: Partial<Lifecycle & { duration: Duration }>): Filled[] {
-  const out: Filled[] = [c.duration === "equipped" || c.duration === "always" ? { rule: "lasts", for: c.duration } : { rule: "lasts", for: "rounds", rounds: c.rounds ?? 1 }];
+  const f = formLasts(c.duration);
+  const out: Filled[] = [f.lasts === "rounds" ? { rule: "lasts", for: "rounds", rounds: f.rounds } : { rule: "lasts", for: f.lasts }];
   if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc ?? 12, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome ?? "negates" });
   if (c.saveAttr) out.push({ rule: "end_save", dc: c.saveDc ?? 12, attr: c.saveAttr, when: c.saveWhen ?? "end", ...(c.saveAction ? { action: 1 } : {}) });
   for (const [flag, v] of [[c.endsOnDamage, "damage"], [c.endsOnAttack, "attack"], [c.endsOnTrigger, "trigger"], [c.concentration, "concentration"]] as const) if (flag) out.push({ rule: "ends", ends: v });

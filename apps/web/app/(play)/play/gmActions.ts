@@ -8,7 +8,7 @@ import { playImprovisation, startImprovisation } from "./improvising";
 import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { setGmViewLevel, getGmLevelId } from "@/lib/db/maps";
-import { getCharacter, getCreatureKind } from "@/lib/db/catalog";
+import { getCharacter } from "@/lib/db/catalog";
 import { getCharacterPlayer, listTokens, tokenLabels, clearStandingOrdersOn, listHidden } from "@/lib/db/tokens";
 import { requestRoll, openInitiativeRequest, settleInitiative, saveRollResult, closeRollRequest } from "@/lib/db/rolls";
 import { saveEncounter, setEncounterWaiting, getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
@@ -20,7 +20,7 @@ import type { Attributes } from "@/lib/attributes";
 import { getPendingRound } from "@/lib/db/rounds";
 import { addEffectInstance, removeEffectInstance } from "@/lib/db/effects";
 import { getTokenMover } from "@/lib/db/tokens";
-import { withLifecycleDefaults, describeEffect } from "@tew/engine/effects";
+import { wearsOff, withLifecycleDefaults, describeEffect } from "@tew/engine/effects";
 const listTokensById = (id: number) => { const t = getTokenMover(id); return t ? { id: t.token_id, level_id: t.level_id } : undefined; };
 import { hidingPlaces, settleHide, reveal as revealToken } from "./hiding";
 import { planEnd, timeline } from "@/lib/roundPlan";
@@ -36,6 +36,7 @@ import { addPlanStep, setReady, tokenPlanner, removePlanStep, type StepRequest }
 import { retune } from "@/lib/effectCopy";
 import { currentScope, services } from "@/lib/services";
 import type { EffectId } from "@tew/domain";
+import type { CreatureId } from "@tew/domain";
 
 /**
  * Starts an encounter on the party's map: every player character there is asked to roll initiative, and the GM's
@@ -56,7 +57,7 @@ async function rollInitiativeNow() {
       requestRoll(player, t.character_id, initiativeRoll(getCharacter(t.character_id)!.attributes), { kind: "initiative", levelId, tokenId: t.id });
       waiting.push(t.id);
     } else {
-      const who = t.character_id ? getCharacter(t.character_id) : t.creature_kind_id ? getCreatureKind(t.creature_kind_id) : undefined;
+      const who = t.character_id ? getCharacter(t.character_id) : t.creature_id ? services.creatures.creature(currentScope(), t.creature_id as CreatureId) : undefined;
       if (who) order.push({ token_id: t.id, initiative: rollSpec(initiativeRoll(who.attributes)).total });
     }
   }
@@ -268,7 +269,7 @@ export async function gmHiddenStealth(tokenId: number): Promise<number | null> {
 /** The catalog effects that last a number of rounds, for putting one on a token by hand. */
 export async function gmEffectCatalog(): Promise<{ id: number; name: string; text: string }[]> {
   await requireGm();
-  return services.effects.effects(currentScope()).filter((e) => e.duration === "rounds").map((e) => ({ id: e.id, name: e.name, text: describeEffect(withLifecycleDefaults(e)) }));
+  return services.effects.effects(currentScope()).filter(wearsOff).map((e) => ({ id: e.id, name: e.name, text: describeEffect(withLifecycleDefaults(e)) }));
 }
 
 /** The GM puts a catalog effect on a token (again: by its rule for being put on again). */

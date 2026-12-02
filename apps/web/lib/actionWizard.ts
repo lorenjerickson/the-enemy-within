@@ -27,10 +27,10 @@ export interface Answers {
   lasts: boolean; // area: stays on the map
   affects: Affect[];
   damage: string;
-  damageType: ActionFields["damage_type"];
+  damageType: ActionFields["damageType"];
   attackBonus: string; // an attack roll's to-hit (not an area: an area always uses a save)
   damageSave: boolean; // an area attack: a save against its damage (else everyone caught takes it in full)
-  saveAttr: ActionFields["save_attr"];
+  saveAttr: ActionFields["saveAttr"];
   saveDc: number;
   saveHalf: boolean;
   defend: string; // +N defense
@@ -38,11 +38,11 @@ export interface Answers {
   aidTarget: ModifierTarget | "";
   aid: string;
   durationAmount: number; // defend, aid, a lasting area
-  durationUnit: ActionFields["duration_unit"];
+  durationUnit: ActionFields["durationUnit"];
   effects: number[]; // catalog effects, each held as this action's own copy
   copies: Record<number, Effect>; // those copies (tuned, maybe; backlog W); one not here is copied from the catalog when saved
   // Kept as they were (not asked): an older action's other bonuses, roll mode, when a lasting area catches.
-  keep: Pick<ActionFields, "roll" | "area_fires" | "roll_grants" | "effects"> & { boosts: Boost[] }; // effects: on the other side (an attack that also helps its user)
+  keep: Pick<ActionFields, "roll" | "areaFires" | "rollGrants" | "effects"> & { boosts: Boost[] }; // effects: on the other side (an attack that also helps its user)
 }
 
 export type Question =
@@ -93,15 +93,15 @@ export function fieldsFromAnswers(a: Answers): ActionFields {
   return {
     name: a.name, description: a.description, kind: a.type, seconds: a.seconds,
     roll: a.keep.roll, attack: attack && !area && a.attackBonus ? a.attackBonus : null,
-    damage: attack && a.damage ? a.damage : null, damage_type: attack ? a.damageType : "",
-    radius: 0, split: 0,
-    boosts: [...asked, ...a.keep.boosts.filter((b) => !askedTargets.has(b.target))], roll_grants: a.keep.roll_grants,
-    duration_amount: a.durationAmount, duration_unit: a.durationUnit,
-    range_ft: isSelf(a) || (area && (a.shape !== "circle" || a.place !== "spot")) ? 0 : a.rangeFt,
-    area_shape: area ? a.shape : "", area_ft: area ? a.areaFt : 0,
-    save_attr: a.saveAttr, save_dc: area && attack && a.damageSave ? a.saveDc : NO_SAVE_DC, save_half: a.saveHalf ? 1 : 0,
-    area_lasts: area && a.lasts ? 1 : 0, area_fires: a.keep.area_fires, area_at: area && a.shape === "circle" && a.place === "here" ? "self" : "",
-    target_who: isSelf(a) ? "" : a.targetWho, target_count: several ? a.count : "one", target_n: several ? a.n : 1,
+    damage: attack && a.damage ? a.damage : null, damageType: attack ? a.damageType : "",
+    radius: 0, split: false,
+    boosts: [...asked, ...a.keep.boosts.filter((b) => !askedTargets.has(b.target))], rollGrants: a.keep.rollGrants,
+    durationAmount: a.durationAmount, durationUnit: a.durationUnit,
+    rangeFt: isSelf(a) || (area && (a.shape !== "circle" || a.place !== "spot")) ? 0 : a.rangeFt,
+    areaShape: area ? a.shape : "", areaFt: area ? a.areaFt : 0,
+    saveAttr: a.saveAttr, saveDc: area && attack && a.damageSave ? a.saveDc : NO_SAVE_DC, saveHalf: a.saveHalf,
+    areaLasts: !!(area && a.lasts), areaFires: a.keep.areaFires, areaAt: area && a.shape === "circle" && a.place === "here" ? "self" : "",
+    targetWho: isSelf(a) ? "" : a.targetWho, targetCount: several ? a.count : "one", targetN: several ? a.n : 1,
     targets: isSelf(a) ? "self" : a.targetWho === "enemy" || attack ? "others" : "anyone",
     effects: [...(has("effect") ? a.effects.map((id) => ({ id, on, ...(a.copies[id] ? { copy: a.copies[id] } : {}) })) : []), ...a.keep.effects.filter((c) => c.on !== on)],
   };
@@ -113,25 +113,25 @@ export function answersFromAction(f?: Partial<ActionFields>): Answers {
   const find = (t: (x: ModifierTarget) => boolean) => boosts.find((b) => t(b.target));
   const heal = find((t) => t === "health"), defend = find((t) => t === "defense");
   const aid = find((t) => t.startsWith("skill:") || t.startsWith("attribute:") || t === "check" || t.startsWith("save"));
-  const area = !!f?.area_shape && (f.area_ft ?? 0) > 0;
+  const area = !!f?.areaShape && (f.areaFt ?? 0) > 0;
   const self = f?.targets === "self" || f?.kind === "reaction";
-  const several = !area && (f?.target_count === "exactly" || f?.target_count === "upto");
+  const several = !area && (f?.targetCount === "exactly" || f?.targetCount === "upto");
   const affects = AFFECTS.filter((x) =>
     x === "attack" ? !!f?.damage : x === "heal" ? !!heal : x === "defend" ? !!defend : x === "aid" ? !!aid : !!f?.effects?.some((c) => c.on === (self ? "self" : "target")));
   const used = new Set([heal, defend, aid]);
   return {
     name: f?.name ?? "", description: f?.description ?? "", type: (f?.kind ?? "action") as ActionType, seconds: f?.seconds ?? 2,
     who: self ? "self" : area ? "area" : several ? "several" : "one",
-    targetWho: f?.target_who ?? "", count: f?.target_count === "exactly" ? "exactly" : "upto", n: f?.target_n && f.target_n > 1 ? f.target_n : 2,
-    rangeFt: f?.range_ft ?? 5, shape: f?.area_shape || "circle", place: f?.area_at === "self" ? "here" : "spot", areaFt: f?.area_ft || 10, lasts: !!f?.area_lasts,
-    affects, damage: f?.damage ?? "", damageType: f?.damage_type ?? "", attackBonus: f?.attack ?? "",
-    damageSave: area && !!f?.damage && (f.save_dc ?? NO_SAVE_DC) < NO_SAVE_DC, saveAttr: f?.save_attr ?? "agility", saveDc: f?.save_dc ?? 12, saveHalf: f ? !!f.save_half : true,
+    targetWho: f?.targetWho ?? "", count: f?.targetCount === "exactly" ? "exactly" : "upto", n: f?.targetN && f.targetN > 1 ? f.targetN : 2,
+    rangeFt: f?.rangeFt ?? 5, shape: f?.areaShape || "circle", place: f?.areaAt === "self" ? "here" : "spot", areaFt: f?.areaFt || 10, lasts: !!f?.areaLasts,
+    affects, damage: f?.damage ?? "", damageType: f?.damageType ?? "", attackBonus: f?.attack ?? "",
+    damageSave: area && !!f?.damage && (f.saveDc ?? NO_SAVE_DC) < NO_SAVE_DC, saveAttr: f?.saveAttr ?? "agility", saveDc: f?.saveDc ?? 12, saveHalf: f ? !!f.saveHalf : true,
     defend: defend?.value.replace(/^\+/, "") ?? "", heal: heal?.value.replace(/^\+/, "") ?? "",
     aidTarget: aid?.target ?? "", aid: aid?.value.replace(/^\+/, "") ?? "",
-    durationAmount: f?.duration_amount ?? 1, durationUnit: f?.duration_unit || "minute",
+    durationAmount: f?.durationAmount ?? 1, durationUnit: f?.durationUnit || "minute",
     effects: (f?.effects ?? []).filter((c) => c.on === (self ? "self" : "target")).map((c) => c.id),
     copies: Object.fromEntries((f?.effects ?? []).filter((c) => c.on === (self ? "self" : "target") && c.copy).map((c) => [c.id, c.copy!])),
-    keep: { roll: f?.roll ?? "normal", area_fires: f?.area_fires ?? "", roll_grants: f?.roll_grants ?? [], boosts: boosts.filter((b) => !used.has(b)), effects: (f?.effects ?? []).filter((c) => c.on !== (self ? "self" : "target")) },
+    keep: { roll: f?.roll ?? "normal", areaFires: f?.areaFires ?? "", rollGrants: f?.rollGrants ?? [], boosts: boosts.filter((b) => !used.has(b)), effects: (f?.effects ?? []).filter((c) => c.on !== (self ? "self" : "target")) },
   };
 }
 

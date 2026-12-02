@@ -2,14 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { listEffectDefs, saveEffectDef, getEffectDef } from "@/lib/db/effectCatalog";
 import { compileLifecycle } from "@/lib/effectGrammar";
-import { DEFAULT_LIFECYCLE } from "@tew/engine/effects";
+import { DEFAULT_LIFECYCLE, forRounds } from "@tew/engine/effects";
 import { answerLine, answersFromEffect, lifecycleFromAnswers, lifecyclePosted, questions } from "@/lib/effectWizard";
 
 const timing = (e: Record<string, unknown>) => Object.fromEntries([...Object.keys(DEFAULT_LIFECYCLE), "duration"].map((k) => [k, e[k] ?? (DEFAULT_LIFECYCLE as Record<string, unknown>)[k]]));
 
 test("every effect in the catalog opens with its timing as answers and saves back unchanged (lasting rounds)", () => {
-  saveEffectDef(null, { name: "Webbed", description: "", modifiers: [], rounds: 3, applySaveAttr: "might", applySaveDc: 15, saveAttr: "might", saveDc: 15, saveWhen: "start", saveAction: true, endsOnDamage: true, reapply: "stack", stackLimit: 3 });
-  const all = listEffectDefs().filter((e) => e.duration === "rounds");
+  saveEffectDef(null, { name: "Webbed", description: "", modifiers: [], ...forRounds(3), applySaveAttr: "might", applySaveDc: 15, saveAttr: "might", saveDc: 15, saveWhen: "start", saveAction: true, endsOnDamage: true, reapply: "stack", stackLimit: 3 });
+  const all = listEffectDefs().filter((e) => e.duration !== "permanent");
   assert.ok(all.length > 5, "the built-ins are there");
   for (const e of all) {
     const a = answersFromEffect(e);
@@ -19,7 +19,7 @@ test("every effect in the catalog opens with its timing as answers and saves bac
 });
 
 test("only an effect lasting rounds is asked about saves, endings and stacking; the others drop them", () => {
-  const id = saveEffectDef(null, { name: "Keen edge", description: "", modifiers: [], duration: "equipped", applySaveAttr: "agility" });
+  const id = saveEffectDef(null, { name: "Keen edge", description: "", modifiers: [], duration: "permanent", applySaveAttr: "agility" });
   const a = answersFromEffect(getEffectDef(id)!);
   assert.deepEqual(questions(a), ["name", "duration", "rules"]);
   assert.equal(lifecycleFromAnswers({ ...a, resist: true }).applySaveAttr, "", "no save on something worn");
@@ -27,7 +27,7 @@ test("only an effect lasting rounds is asked about saves, endings and stacking; 
 });
 
 test("each answer has a short line", () => {
-  const a = { ...answersFromEffect({ name: "Enervated", rounds: 3 }), resist: true, resistAttr: "fortitude" as const, resistDc: 12, shake: true, shakeAttr: "fortitude" as const, shakeDc: 12, shakeAction: true, endsOn: ["damage" as const], again: "stack" as const, stackLimit: 2 };
+  const a = { ...answersFromEffect({ name: "Enervated", ...forRounds(3) }), resist: true, resistAttr: "fortitude" as const, resistDc: 12, shake: true, shakeAttr: "fortitude" as const, shakeDc: 12, shakeAction: true, endsOn: ["damage" as const], again: "stack" as const, stackLimit: 2 };
   assert.deepEqual(questions(a).map((q) => answerLine(q, a, () => "your speed is halved")), [
     ["Name", "Enervated"], ["Lasts", "3 rounds"], ["What it does", "—"], ["Resisted as it lands", "Fortitude DC 12: avoids it"],
     ["Shaken off", "Fortitude DC 12 at the end of each round, or with their action"], ["Also ends when", "they take damage"], ["Put on again", "Stacks (up to 2)"],
@@ -36,7 +36,7 @@ test("each answer has a short line", () => {
 
 test("the card speaks to whoever it's put on", async () => {
   const { effectCard } = await import("@/lib/effectWizard");
-  const a = { ...answersFromEffect({ name: "Enervated", rounds: 3 }), resist: true, resistAttr: "fortitude" as const, resistDc: 12, shake: true, shakeAttr: "fortitude" as const, shakeDc: 12 };
+  const a = { ...answersFromEffect({ name: "Enervated", ...forRounds(3) }), resist: true, resistAttr: "fortitude" as const, resistDc: 12, shake: true, shakeAttr: "fortitude" as const, shakeDc: 12 };
   assert.deepEqual(effectCard(a, ["Your speed is halved."]), [
     "Your speed is halved for 3 rounds, unless you make a successful Fortitude saving throw against a DC 12.",
     "At the end of each round you can end the effect with a Fortitude saving throw against a DC 12.",
