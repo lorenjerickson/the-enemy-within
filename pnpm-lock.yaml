@@ -154,6 +154,12 @@ importers:
         specifier: ^5
         version: 5.9.3
 
+  packages/vfx:
+    devDependencies:
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+
 packages:
 
   '@3d-dice/dice-box@1.1.4':
