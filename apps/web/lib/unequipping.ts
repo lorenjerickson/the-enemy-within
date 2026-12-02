@@ -1,5 +1,4 @@
 import { unequipped, type Equipment } from "@tew/engine/catalog";
-import { withLifecycleDefaults } from "@tew/engine/effects";
 import { db } from "@/lib/db/connection";
 import { addEffectInstance, getStandingUses } from "@/lib/db/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
@@ -18,7 +17,7 @@ export function afterUnequipping(tokenIds: number[], before: Equipment, after: E
       if (!e) continue;
       for (const tokenId of tokenIds) {
         const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
-        if (levelId !== undefined && addEffectInstance(levelId, tokenId, withLifecycleDefaults(e), null)) put.push(e.name);
+        if (levelId !== undefined && addEffectInstance(levelId, tokenId, (e), null)) put.push(e.name);
       }
     }
   return put;

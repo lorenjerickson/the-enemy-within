@@ -4,7 +4,7 @@
  * tokens, strain, standing effects and copies stay in lib/db/effects.ts for their own steps.
  */
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
-import { withLifecycleDefaults, DEFAULT_LIFECYCLE, forRounds } from "@tew/engine/effects";
+import { NEW_EFFECT_LIFECYCLE, forRounds } from "@tew/engine/effects";
 import type { Effect, Modifier, Lifecycle, Duration } from "@tew/engine/effects";
 import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@tew/engine/builtinEffects";
 import { SEEDED_EFFECTS, compileSeed } from "@/lib/seedEffects";
@@ -24,7 +24,7 @@ export function listEffectDefs(): Effect[] {
   const raw = db.prepare<[], EffectRow>("SELECT * FROM effects ORDER BY name").all().map(parseEffect);
   const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.effect);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;
-  const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? withLifecycleDefaults(e) : undefined; };
+  const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? (e) : undefined; };
   return raw.map((e) => ({ ...e, modifiers: e.modifiers.map((m) => (gives(m) ? { ...m, given: given((m as { effect: number }).effect) } : m)) }));
 }
 
@@ -35,7 +35,7 @@ export function getEffectDef(id: number): Effect | undefined {
 /** A catalog effect as it's put on a creature (what the round engine and effectInstances keep). */
 export function effectToApply(effectId: number): Effect | undefined {
   const e = getEffectDef(effectId);
-  return e ? withLifecycleDefaults(e) : undefined;
+  return e ? (e) : undefined;
 }
 
 /**
@@ -47,7 +47,7 @@ export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "descr
   const life = Object.fromEntries(LIFECYCLE_COLUMNS.map(([column]) => {
     const key = lifecycleKey(column), given = (e as Record<string, unknown>)[key], kept = (was as Record<string, unknown> | undefined)?.[column];
     if (column === "duration") return [column, given !== undefined ? JSON.stringify(given) : kept ?? JSON.stringify(forRounds(1).duration)]; // kept as JSON
-    const v = given ?? kept ?? DEFAULT_LIFECYCLE[key as keyof typeof DEFAULT_LIFECYCLE];
+    const v = given ?? kept ?? NEW_EFFECT_LIFECYCLE[key as keyof typeof NEW_EFFECT_LIFECYCLE];
     return [column, typeof v === "boolean" ? (v ? 1 : 0) : v]; // the table keeps flags as 1 / 0
   }));
   const params = { ...life, name: e.name, description: e.description, builtin: e.builtin ?? was?.builtin ?? "", modifiers: JSON.stringify(e.modifiers.map((m) => (m.kind === "aura" || m.kind === "trigger" ? { ...m, given: undefined } : m))) };

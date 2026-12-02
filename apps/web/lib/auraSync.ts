@@ -34,7 +34,7 @@ export function syncAurasOn(levelId: number): string[] {
   syncAuras(effectsOn, wants, passes,
     (target, c, source, whenEnds) => {
       if (c.applySaveAttr) {
-        const dc = c.applySaveDc ?? 12, s = fighters.get(target)?.save(c.applySaveAttr);
+        const dc = c.applySaveDc, s = fighters.get(target)?.save(c.applySaveAttr);
         if (s && s.total >= dc && c.applySaveOutcome !== "halves") {
           log.push(`${name(target)} comes within ${name(source)}'s aura and resists ${c.name} (${c.applySaveAttr} ${s.total} vs DC ${dc}).`);
           return false;

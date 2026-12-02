@@ -49,9 +49,8 @@ test("retune: the server keeps only the tunable parts of a copy a form sent", as
 
 test("an effect as a hazard keeps it (put on) tunes the same as the catalog's", async () => {
   const { tunableCopy } = await import("@/lib/effectCopy");
-  const { withLifecycleDefaults } = await import("@tew/engine/effects");
   const e = { id: 4, description: "", ...poisoned } as never;
-  const back = tunableCopy(withLifecycleDefaults(e));
+  const back = tunableCopy((e));
   assert.deepEqual(tunablesOf(back).map((t) => [t.path, t.value]), tunablesOf(poisoned).map((t) => [t.path, t.value]));
-  assert.deepEqual(withLifecycleDefaults(tune(back, { "duration.n": 7 }) as never).duration, { n: 7, unit: "rounds" });
+  assert.deepEqual(tune(back, { "duration.n": 7 }).duration, { n: 7, unit: "rounds" });
 });

@@ -8,7 +8,7 @@ import type { Allegiance } from "@/lib/sides";
 import type { Segment } from "@/lib/visibility";
 import type { LastingArea } from "@/lib/aoe";
 import type { EffectInstance, Effect, Modifier } from "@tew/engine/effects";
-import { DEFAULT_LIFECYCLE, forRounds } from "@tew/engine/effects";
+import { NEW_EFFECT_LIFECYCLE, forRounds } from "@tew/engine/effects";
 
 export type Pos = { col: number; row: number };
 export type Fake = Combatant & { attacks: { against: string[]; more: string[] }[] };
@@ -42,7 +42,7 @@ export const gear = (g: Partial<GearAction> = {}): GearAction => ({ id: 100, nam
 export const wall = (x1: number, y1: number, x2: number, y2: number): Segment => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
 
 export const anEffect = (id: number, name: string, modifiers: Modifier[], extra: Partial<Effect> = {}): Effect => ({
-  id, name, description: "", ...DEFAULT_LIFECYCLE, ...forRounds(3), modifiers, ...extra,
+  id, name, description: "", ...NEW_EFFECT_LIFECYCLE, ...forRounds(3), modifiers, ...extra,
 });
 
 export function resolve(

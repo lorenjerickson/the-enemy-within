@@ -1,7 +1,7 @@
 // Client-safe: turns a saved action into the card a player sees (no database here: the action editor builds it live).
 import { areaFires } from "@/lib/aoe";
 import type { Action } from "@/lib/db/catalog"; // type only
-import { withLifecycleDefaults, type Effect } from "@tew/engine/effects";
+import type { Effect } from "@tew/engine/effects";
 import type { VfxKind } from "@/lib/vfxDraw";
 import type { GearAction } from "@/lib/roundPlan";
 import type { ActionStatuses, Status } from "@/lib/status";
@@ -25,7 +25,7 @@ function statusesOf(a: ActionFields, effectOf: (id: number) => Effect | undefine
   const on = (who: "self" | "target"): Status | undefined => {
     // (Actions' own boosts and roll effects were folded into catalog effects; any left over still count.)
     const boosts = a.boosts.filter((b) => (b.on ?? "self") === who), grants = a.rollGrants.filter((g) => (g.on ?? "self") === who);
-    const effects = (a.effects ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [withLifecycleDefaults(c.copy)] : effectOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
+    const effects = (a.effects ?? []).filter((c) => c.on === who).flatMap((c) => (c.copy ? [(c.copy)] : effectOf(c.id) ?? [])); // the action's own copy (backlog W), else the catalog's
     return boosts.length || grants.length || effects.length ? { source: a.name, boosts, grants, ...(effects.length ? { effects } : {}) } : undefined;
   };
   const self = on("self"), target = on("target");

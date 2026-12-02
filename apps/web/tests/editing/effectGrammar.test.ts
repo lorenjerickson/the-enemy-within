@@ -5,6 +5,7 @@ import {
 } from "@/lib/effectGrammar";
 import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "@tew/engine/builtinEffects";
 import type { Modifier, Trigger } from "@tew/engine/effects";
+import { NEW_EFFECT_LIFECYCLE } from "@tew/engine/effects";
 
 // The catalog the sentences name effects from.
 const CONDITIONS: Record<number, string> = { 5: "Burning", 6: "Shielded", 7: "Frightened" };
@@ -215,7 +216,7 @@ test("how long, as sentences: 'It lasts 3 minutes.', 'It is permanent.', 'It is 
     const r = readRule(text, [], LIFECYCLE_SENTENCE);
     assert.ok(r.complete, `${text}: ${r.error}`);
     assert.deepEqual(compileLifecycle([r.filled]).lifecycle?.duration, duration, text);
-    assert.equal(render(lifecycleSentences({ duration })[0], LIFECYCLE_SENTENCE), text);
+    assert.equal(render(lifecycleSentences({ ...NEW_EFFECT_LIFECYCLE, duration })[0], LIFECYCLE_SENTENCE), text);
   }
   assert.match(compileLifecycle([readRule("It is permanent.", [], LIFECYCLE_SENTENCE).filled, readRule("It lasts 2 days.", [], LIFECYCLE_SENTENCE).filled]).problem ?? "", /once, not 2 times/);
 });

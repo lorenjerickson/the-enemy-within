@@ -585,11 +585,11 @@ export function compileLifecycle(rules: Filled[]): { lifecycle?: Required<Lifecy
 }
 
 /** An effect's lifecycle as sentences (what the builder loads). */
-export function lifecycleSentences(c: Partial<Lifecycle & { duration: Duration }>): Filled[] {
+export function lifecycleSentences(c: Lifecycle & { duration: Duration }): Filled[] {
   const d = c.duration ?? forRounds(1).duration;
   const out: Filled[] = [typeof d === "object" ? { rule: "lasts", n: d.n, unit: d.unit } : { rule: d }];
-  if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc ?? 12, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome ?? "negates" });
-  if (c.saveAttr) out.push({ rule: "end_save", dc: c.saveDc ?? 12, attr: c.saveAttr, when: c.saveWhen ?? "end", ...(c.saveAction ? { action: 1 } : {}) });
+  if (c.applySaveAttr) out.push({ rule: "apply_save", dc: c.applySaveDc, attr: c.applySaveAttr, outcome_save: c.applySaveOutcome });
+  if (c.saveAttr) out.push({ rule: "end_save", dc: c.saveDc, attr: c.saveAttr, when: c.saveWhen, ...(c.saveAction ? { action: 1 } : {}) });
   for (const [flag, v] of [[c.endsOnDamage, "damage"], [c.endsOnAttack, "attack"], [c.endsOnTrigger, "trigger"], [c.concentration, "concentration"]] as const) if (flag) out.push({ rule: "ends", ends: v });
   if (c.reapply && c.reapply !== "refresh") out.push({ rule: "again", again: c.reapply, ...(c.reapply === "stack" && c.stackLimit ? { limit: 1, stack_limit: c.stackLimit } : {}) });
   return out;

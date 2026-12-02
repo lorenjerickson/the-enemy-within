@@ -12,7 +12,7 @@ import { isDiceFormula } from "@/lib/itemTypes";
 /** One thing a copy may change: where it is (`path`), what to call it, and its value now. */
 export type Tunable = { path: string; label: string; kind: "text" | "dice" | "number"; value: string | number; min?: number; max?: number };
 
-type Tuned = Pick<Effect, "name" | "modifiers"> & Partial<Pick<Effect, "duration" | "applySaveAttr" | "applySaveDc" | "saveAttr" | "saveDc">>;
+type Tuned = Pick<Effect, "name" | "modifiers" | "duration" | "applySaveAttr" | "applySaveDc" | "saveAttr" | "saveDc">; // a copy says all of these (nothing filled in)
 
 /** The magnitude fields of a rule, by kind (dice / amounts / how much; never what kind, which target, or damage types). */
 const FIELDS: Partial<Record<Modifier["kind"], [string, Tunable["kind"], string, number?, number?][]>> = {
@@ -36,8 +36,8 @@ const FIELDS: Partial<Record<Modifier["kind"], [string, Tunable["kind"], string,
 export function tunablesOf(e: Tuned): Tunable[] {
   const out: Tunable[] = [{ path: "name", label: "Name", kind: "text", value: e.name }];
   if (typeof e.duration === "object") out.push({ path: "duration.n", label: `${e.duration.unit[0].toUpperCase()}${e.duration.unit.slice(1)} it lasts`, kind: "number", value: e.duration.n, min: 1, max: 600 });
-  if (e.applySaveAttr) out.push({ path: "applySaveDc", label: "DC of the save as it lands", kind: "number", value: e.applySaveDc ?? 12, min: 1, max: 40 });
-  if (e.saveAttr) out.push({ path: "saveDc", label: "DC of the save to shake it off", kind: "number", value: e.saveDc ?? 12, min: 1, max: 40 });
+  if (e.applySaveAttr) out.push({ path: "applySaveDc", label: "DC of the save as it lands", kind: "number", value: e.applySaveDc, min: 1, max: 40 });
+  if (e.saveAttr) out.push({ path: "saveDc", label: "DC of the save to shake it off", kind: "number", value: e.saveDc, min: 1, max: 40 });
   e.modifiers.forEach((m, i) => {
     const said = effectSentences([m])[0] ?? m.kind;
     for (const [field, kind, what, min, max] of FIELDS[m.kind] ?? []) {

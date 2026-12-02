@@ -15,7 +15,7 @@ import { addEffectInstance, addStrain } from "@/lib/db/effects";
 
 /** One check a cause asks of someone, for the roll prompt: "Agility vs DC 12 halves the damage". */
 export type Check = { attr: Attribute; dc: number; decides: string };
-export const effectCheck = (c: Effect): Check[] => (c.applySaveAttr ? [{ attr: c.applySaveAttr, dc: c.applySaveDc ?? 12, decides: `${c.applySaveOutcome === "halves" ? "halves" : "keeps out"} ${c.name}` }] : []);
+export const effectCheck = (c: Effect): Check[] => (c.applySaveAttr ? [{ attr: c.applySaveAttr, dc: c.applySaveDc, decides: `${c.applySaveOutcome === "halves" ? "halves" : "keeps out"} ${c.name}` }] : []);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -63,7 +63,7 @@ export function landEffects(levelId: number, tokenId: number, source: string, ef
  */
 export function landsOn(tokenId: number, c: Effect, totalOf?: (attr: Attribute) => number): { c: Effect | null; note: string } {
   if (!c.applySaveAttr) return { c, note: "" };
-  const dc = c.applySaveDc ?? 12, total = totalOf ? totalOf(c.applySaveAttr) : rollSpec(saveRollFor(tokenId, c.applySaveAttr, `${c.applySaveAttr} save against ${c.name} (DC ${dc})`)).total;
+  const dc = c.applySaveDc, total = totalOf ? totalOf(c.applySaveAttr) : rollSpec(saveRollFor(tokenId, c.applySaveAttr, `${c.applySaveAttr} save against ${c.name} (DC ${dc})`)).total;
   const vs = `${c.applySaveAttr} ${total} vs DC ${dc}`;
   if (total < dc) return { c, note: `fails to resist ${c.name} (${vs})` };
   if (c.applySaveOutcome !== "halves") return { c: null, note: `resists ${c.name} (${vs})` };

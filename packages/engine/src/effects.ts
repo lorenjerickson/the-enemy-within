@@ -191,10 +191,11 @@ export const describeDuration = (d: Duration): string =>
  * An effect's lifecycle once it's put on someone: the domain's (packages/domain/src/effects.ts): the saves
  * against it (saveAttr '' = none; applySave… as it lands), when the save is rolled, whether Shake off can roll it, what
  * ends it (damage, attacking, a trigger firing, concentration lost), and what happens when it's put on again. The save
- * fields are all given (deferred 1): a new effect starts from DEFAULT_LIFECYCLE, written in full when it's made.
+ * fields are all given (deferred 1): a new effect starts from NEW_EFFECT_LIFECYCLE, written in full when it's made.
  */
 export type Lifecycle = DomainLifecycle; // every field given: nothing is filled in when it's read (deferred 1)
-export const DEFAULT_LIFECYCLE: Required<Lifecycle> = {
+/** What a new effect starts from (no saves, refresh when put on again, no stacking limit): written in full when it's made, never filled in when read. */
+export const NEW_EFFECT_LIFECYCLE: Lifecycle = {
   saveAttr: "", saveDc: 12, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveWhen: "end", saveAction: false,
   endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0,
 };
@@ -203,17 +204,6 @@ export const DEFAULT_LIFECYCLE: Required<Lifecycle> = {
 export interface Effect extends EffectDef, Lifecycle {
   duration: Duration;
 }
-
-/**
- * An effect with every lifecycle field given (what isn't falls back to DEFAULT_LIFECYCLE): how an effect is put on a
- * creature, kept as it was then (later catalog edits don't reach it). Filling defaults in at read is deferred
- * cleanup (productization, effects deferred 1: E6 stores every field).
- */
-export const withLifecycleDefaults = (e: Effect): Effect => ({
-  ...Object.fromEntries(Object.keys(DEFAULT_LIFECYCLE).map((k) => [k, e[k as keyof Lifecycle] ?? DEFAULT_LIFECYCLE[k as keyof Lifecycle]])) as unknown as Required<Lifecycle>,
-  id: e.id, name: e.name, description: e.description, ...(e.builtin ? { builtin: e.builtin } : {}),
-  modifiers: e.modifiers, duration: e.duration,
-});
 
 /** An effect on a creature (the domain's EffectInstance): the effect as it landed, its rounds left, and who put it there. */
 export interface EffectInstance {
@@ -354,7 +344,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** "Fortitude DC 12 when applied negates · 6 rounds · Fortitude DC 12 ends it". */
 export const describeLifecycle = (c: Lifecycle & { duration?: Duration }, withDuration = true) =>
   [
-    c.applySaveAttr && `${cap(c.applySaveAttr)} DC ${c.applySaveDc ?? 12} when applied ${c.applySaveOutcome === "halves" ? "halves it" : "negates"}`,
+    c.applySaveAttr && `${cap(c.applySaveAttr)} DC ${c.applySaveDc} when applied ${c.applySaveOutcome === "halves" ? "halves it" : "negates"}`,
     withDuration && c.duration && describeDuration(c.duration),
     c.saveAttr && `${cap(c.saveAttr)} DC ${c.saveDc} ${c.saveWhen === "start" ? "at the start of each round" : c.saveWhen === "damaged" ? "when hurt" : "each round"}${c.saveAction ? " (or as an action)" : ""} ends it`,
     c.endsOnDamage && "ends when hurt",

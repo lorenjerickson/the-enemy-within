@@ -37,7 +37,7 @@ import { revealAndRun, tryGameScript, type ScriptResult } from "@/lib/game";
 import { cleanAnswers, type ScriptAnswers } from "@/lib/scriptPrompt";
 import { TRAITS, rearm, type Hazard } from "@/lib/hazards";
 import { tunableCopy, retune } from "@/lib/effectCopy";
-import { withLifecycleDefaults, type Effect } from "@tew/engine/effects";
+import type { Effect } from "@tew/engine/effects";
 import type { EffectId } from "@tew/domain";
 import type { CreatureId } from "@tew/domain";
 
@@ -695,7 +695,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
       const had = (h.effects ?? []).find((c) => c.id === e), base = had ? tunableCopy(had) : services.effects.effect(currentScope(), e as EffectId);
       if (!base) return [];
       const sent = (p.effectCopies as Record<string, Effect> | undefined)?.[e];
-      return [withLifecycleDefaults(sent ? retune(base, sent) : base)];
+      return [(sent ? retune(base, sent) : base)];
     }) } : {}),
     ...("lasts" in p ? { ends: Number(p.lasts) > 0 ? services.calendar.later(currentScope(), Math.min(100000, Number(p.lasts))) : UNTIL_REMOVED } : {}),
   });

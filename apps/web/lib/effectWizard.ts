@@ -4,7 +4,7 @@
  * they are. Pure: the screen (EffectInterview.tsx) and the tests use it.
  */
 import type { Attribute } from "@/lib/attributes";
-import { DEFAULT_LIFECYCLE, describeDuration, type Duration, type Lifecycle, type TimeUnit } from "@tew/engine/effects";
+import { NEW_EFFECT_LIFECYCLE, describeDuration, type Duration, type Lifecycle, type TimeUnit } from "@tew/engine/effects";
 import { lifecycleSentences, type Filled } from "@/lib/effectGrammar";
 
 export type EndsOn = "damage" | "attack" | "trigger" | "concentration";
@@ -42,7 +42,7 @@ type Saved = Partial<Lifecycle & { duration: Duration; name: string; description
 
 /** The answers for a saved effect (or a new one), and its rules as sentences. */
 export function answersFromEffect(e: Saved = {}, rules: Filled[] = []): Answers {
-  const d = { ...DEFAULT_LIFECYCLE, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== null)) } as Required<Lifecycle> & Saved;
+  const d = { ...NEW_EFFECT_LIFECYCLE, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined && v !== null)) } as Required<Lifecycle> & Saved;
   return {
     name: e.name ?? "", description: e.description ?? "", duration: typeof e.duration === "object" || !e.duration ? "for" : e.duration, // a new one: for 1 round
     n: typeof e.duration === "object" ? e.duration.n : 1, unit: typeof e.duration === "object" ? e.duration.unit : "rounds", rules,

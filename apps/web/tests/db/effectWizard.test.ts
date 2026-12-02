@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { listEffectDefs, saveEffectDef, getEffectDef } from "@/lib/db/effectCatalog";
 import { compileLifecycle } from "@/lib/effectGrammar";
-import { DEFAULT_LIFECYCLE, forRounds } from "@tew/engine/effects";
+import { NEW_EFFECT_LIFECYCLE, forRounds } from "@tew/engine/effects";
 import { answerLine, answersFromEffect, lifecycleFromAnswers, lifecyclePosted, questions } from "@/lib/effectWizard";
 
-const timing = (e: Record<string, unknown>) => Object.fromEntries([...Object.keys(DEFAULT_LIFECYCLE), "duration"].map((k) => [k, e[k] ?? (DEFAULT_LIFECYCLE as Record<string, unknown>)[k]]));
+const timing = (e: Record<string, unknown>) => Object.fromEntries([...Object.keys(NEW_EFFECT_LIFECYCLE), "duration"].map((k) => [k, e[k] ?? (NEW_EFFECT_LIFECYCLE as Record<string, unknown>)[k]]));
 
 test("every effect in the catalog opens with its timing as answers and saves back unchanged (lasting rounds)", () => {
   saveEffectDef(null, { name: "Webbed", description: "", modifiers: [], ...forRounds(3), applySaveAttr: "might", applySaveDc: 15, saveAttr: "might", saveDc: 15, saveWhen: "start", saveAction: true, endsOnDamage: true, reapply: "stack", stackLimit: 3 });

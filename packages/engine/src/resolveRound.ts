@@ -249,7 +249,7 @@ export function resolveMovement(
     // A save as it lands: a player rolls their own (the round waits for it), the server rolls for the GM's creatures.
     let rounds = landingRounds(c);
     if (c.applySaveAttr) {
-      const dc = c.applySaveDc ?? 12;
+      const dc = c.applySaveDc;
       const total = saveAgainst(id, c.applySaveAttr, dc, `save:${sec}:${c.id}:${id}`, c.name, sec);
       if (total >= dc) {
         if (c.applySaveOutcome !== "halves") {
@@ -1577,7 +1577,7 @@ export function tickEffectInstances(
         story?.push({ sec, k: "effectEnds", who: id, name: c.name, why: "time" });
         continue;
       }
-      if ((c.saveWhen ?? "end") === "end" && c.saveAttr && f?.save && !down.has(id)) {
+      if ((c.saveWhen) === "end" && c.saveAttr && f?.save && !down.has(id)) {
         const s = saveToEnd(a, f, nameOf(id), roll && ((attr, dc) => roll(id, attr, dc, c.name, sec)));
         at(s.line + (s.ended || left === null ? "" : ` ${left} round${left === 1 ? "" : "s"} left.`));
         if (s.ended) {
