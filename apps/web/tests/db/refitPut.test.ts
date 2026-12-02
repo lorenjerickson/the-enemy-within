@@ -9,7 +9,7 @@ import { gearActions, putOptions, saveRefit, useUpItem } from "@/lib/combat";
 import { addPlanStep, plannedEquipment, tokenPlanner } from "@/lib/roundPlanServer";
 import { afterRefits } from "@/lib/roundPlan";
 
-const act = (name: string) => ({ name, description: "", roll: "normal", attack: null, damage: null, damageType: "", radius: 0, split: 0, boosts: [], rollGrants: [], durationAmount: 1, durationUnit: "", seconds: 2, rangeFt: 5, areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", save_half: 1, area_lasts: 0, areaFires: "end", targets: "anyone", targetWho: "", targetCount: "one", targetN: 1, effects: [], kind: "action" }) as never;
+const act = (name: string) => ({ name, description: "", roll: "normal", attack: null, damage: null, damageType: "", radius: 0, split: false, boosts: [], rollGrants: [], durationAmount: 1, durationUnit: "", seconds: 2, rangeFt: 5, areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", saveHalf: true, areaLasts: false, areaFires: "end", targets: "anyone", targetWho: "", targetCount: "one", targetN: 1, effects: [], kind: "action" }) as never;
 
 
 const pack = item({ name: "Pack", type: "container", capacity: 4, slots: ["back"] });

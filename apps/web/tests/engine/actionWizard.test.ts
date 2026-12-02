@@ -107,7 +107,7 @@ test("an area attack can have a save against its damage: kept on saving and open
   const a = answer({ name: "Grenade", who: "area", shape: "circle", areaFt: 10, rangeFt: 30, affects: ["attack"], damage: "3d6", damageType: "piercing", damageSave: true, saveAttr: "agility", saveDc: 13, saveHalf: true });
   const f = fieldsFromAnswers(a);
   assert.equal(f.saveDc, 13);
-  assert.equal(f.save_half, 1);
+  assert.equal(f.saveHalf, true);
   assert.equal(answersFromAction(f).damageSave, true);
   assert.equal(fieldsFromAnswers(answer({ ...a, damageSave: false })).saveDc, 99, "no save: everyone caught takes it");
   assert.match(card(a), /agility save \(DC 13\)|Agility save/i);

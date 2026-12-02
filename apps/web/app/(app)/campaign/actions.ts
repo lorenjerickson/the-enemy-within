@@ -97,7 +97,7 @@ export async function submitAction(owner: ActionOwner, actionId: number | null, 
     damage,
     damageType: damage_type,
     radius: Math.max(0, Number(formData.get("radius")) || 0),
-    split: formData.get("split") === "on" ? 1 : 0,
+    split: formData.get("split") === "on",
     seconds: Math.min(6, Math.max(0.5, Number(formData.get("seconds")) || 2)),
     rangeFt: Math.max(0, Number(formData.get("range_ft")) || 0), // 0: an item's action uses the item's range (else within reach)
     targetWho: (["", "friendly", "enemy"] as const).find((w) => w === formData.get("target_who")) ?? "",
@@ -135,8 +135,8 @@ function areaFields(formData: FormData) {
     areaFt: Math.max(0, Number(formData.get("area_ft")) || 0),
     saveDc: Math.max(1, Math.round(Number(formData.get("save_dc")) || 12)),
     saveAttr: (ATTRIBUTES as readonly string[]).includes(attr) ? (attr as Attribute) : ("agility" as const),
-    save_half: (formData.get("save_half") === "on" ? 1 : 0) as 0 | 1,
-    area_lasts: (formData.get("area_lasts") === "on" ? 1 : 0) as 0 | 1,
+    saveHalf: formData.get("save_half") === "on",
+    areaLasts: formData.get("area_lasts") === "on",
     areaFires: areaFires(formData.getAll("area_fires").map(String).join(",")).join(","),
   };
 }

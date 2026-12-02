@@ -7,9 +7,9 @@ import { runMigrations } from "@/lib/db/migrations";
 test("boosts the action interview saves (Defend, Aid, Heal) stay through the start-up migrations", () => {
   db.exec("INSERT INTO creature_kinds (id, name, type, attributes, equipment, health) VALUES (950, 'Medic', 'humanoid', '{}', '{}', '10')");
   saveAction(null, { creature_kind_id: 950 }, {
-    name: "Second wind", description: "", roll: "normal", attack: null, damage: null, damageType: "", radius: 0, split: 0,
+    name: "Second wind", description: "", roll: "normal", attack: null, damage: null, damageType: "", radius: 0, split: false,
     boosts: [{ target: "health", value: "+1d10", on: "self" }], rollGrants: [], durationAmount: 1, durationUnit: "round", seconds: 1, rangeFt: 0,
-    areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", save_half: 0, area_lasts: 0, areaFires: "", targetWho: "", targetCount: "one", targetN: 1,
+    areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", saveHalf: false, areaLasts: false, areaFires: "", targetWho: "", targetCount: "one", targetN: 1,
     targets: "self", effects: [], kind: "bonus",
   });
   runMigrations();

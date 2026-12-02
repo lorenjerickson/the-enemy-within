@@ -283,7 +283,7 @@ export interface Action extends Record<ActionOwnerColumn, number | null> {
   damage: string | null;
   damageType: DamageType | "";
   radius: number;
-  split: 0 | 1;
+  split: boolean;
   boosts: Boost[];
   rollGrants: RollGrant[];
   durationAmount: number;
@@ -294,8 +294,8 @@ export interface Action extends Record<ActionOwnerColumn, number | null> {
   areaFt: number;
   saveDc: number;
   saveAttr: Attribute;
-  save_half: 0 | 1;
-  area_lasts: 0 | 1; // the area stays on the map for the action's duration
+  saveHalf: boolean;
+  areaLasts: boolean; // the area stays on the map for the action's duration
   areaAt?: "" | "self"; // a circle: aimed at a spot within range (''), or where its user stands
   areaFires: string; // when a lasting area catches someone: "enter", "start", "end", comma-separated
   targetWho: TargetWho; // only friendlies / enemies ("" = anyone)
@@ -313,28 +313,28 @@ export const ACTION_TARGETS = ["", "self", "others", "anyone"] as const;
 
 type ActionFields = Omit<Action, "id" | ActionOwnerColumn>;
 
-type ActionRow = Omit<Action, "boosts" | "rollGrants" | "effects"> & { boosts: string; rollGrants: string; effects: string }; // the table keeps snake_case columns (aliased)
+type ActionRow = Omit<Action, "boosts" | "rollGrants" | "effects" | "split" | "saveHalf" | "areaLasts"> & { boosts: string; rollGrants: string; effects: string; split: number; saveHalf: number; areaLasts: number }; // the table keeps snake_case columns (aliased)
 
 const ACTION_COLUMNS =
-  "id, rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type AS damageType, radius, split, boosts, roll_grants AS rollGrants, duration_amount AS durationAmount, duration_unit AS durationUnit, seconds, range_ft AS rangeFt, area_shape AS areaShape, area_ft AS areaFt, save_dc AS saveDc, save_attr AS saveAttr, save_half, area_lasts, area_at AS areaAt, area_fires AS areaFires, targets, target_who AS targetWho, target_count AS targetCount, target_n AS targetN, effects, kind";
+  "id, rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type AS damageType, radius, split, boosts, roll_grants AS rollGrants, duration_amount AS durationAmount, duration_unit AS durationUnit, seconds, range_ft AS rangeFt, area_shape AS areaShape, area_ft AS areaFt, save_dc AS saveDc, save_attr AS saveAttr, save_half AS saveHalf, area_lasts AS areaLasts, area_at AS areaAt, area_fires AS areaFires, targets, target_who AS targetWho, target_count AS targetCount, target_n AS targetN, effects, kind";
 
 export function listActions(owner: ActionOwner): Action[] {
   const [column, id] = ownerOf(owner);
   return db
     .prepare<[number], ActionRow>(`SELECT ${ACTION_COLUMNS} FROM actions WHERE ${column} = ? ORDER BY name`)
     .all(id)
-    .map((r) => ({ ...r, boosts: JSON.parse(r.boosts), rollGrants: JSON.parse(r.rollGrants), effects: JSON.parse(r.effects) }));
+    .map((r) => ({ ...r, boosts: JSON.parse(r.boosts), rollGrants: JSON.parse(r.rollGrants), effects: JSON.parse(r.effects), split: !!r.split, saveHalf: !!r.saveHalf, areaLasts: !!r.areaLasts })); // the table keeps 1 / 0
 }
 
 /** Inserts when id is null, otherwise updates. */
 export function saveAction(id: number | null, owner: ActionOwner, a: ActionFields): void {
-  const params = { ...a, kind: a.kind ?? "action", areaAt: a.areaAt ?? "", areaFires: a.areaFires ?? "end", boosts: JSON.stringify(a.boosts), rollGrants: JSON.stringify(a.rollGrants), effects: JSON.stringify(a.effects) };
+  const params = { ...a, kind: a.kind ?? "action", areaAt: a.areaAt ?? "", areaFires: a.areaFires ?? "end", boosts: JSON.stringify(a.boosts), rollGrants: JSON.stringify(a.rollGrants), effects: JSON.stringify(a.effects), split: a.split ? 1 : 0, saveHalf: a.saveHalf ? 1 : 0, areaLasts: a.areaLasts ? 1 : 0 };
   if (id === null) {
     db.prepare<Omit<ActionRow, "id">>(
       `INSERT INTO actions (rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split,
          boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, effects, kind)
        VALUES (@rank_id, @item_id, @creature_kind_id, @name, @description, @roll, @attack, @damage, @damageType, @radius, @split,
-         @boosts, @rollGrants, @durationAmount, @durationUnit, @seconds, @rangeFt, @areaShape, @areaFt, @saveDc, @saveAttr, @save_half, @area_lasts, @areaAt, @areaFires, @targets, @targetWho, @targetCount, @targetN, @effects, @kind)`
+         @boosts, @rollGrants, @durationAmount, @durationUnit, @seconds, @rangeFt, @areaShape, @areaFt, @saveDc, @saveAttr, @saveHalf, @areaLasts, @areaAt, @areaFires, @targets, @targetWho, @targetCount, @targetN, @effects, @kind)`
     ).run({ rank_id: null, item_id: null, creature_kind_id: null, ...owner, ...params });
   } else {
     db.prepare<Omit<ActionRow, ActionOwnerColumn>>(
@@ -342,7 +342,7 @@ export function saveAction(id: number | null, owner: ActionOwner, a: ActionField
          damage = @damage, damage_type = @damageType, radius = @radius, split = @split,
          boosts = @boosts, roll_grants = @rollGrants, duration_amount = @durationAmount, duration_unit = @durationUnit,
          seconds = @seconds, range_ft = @rangeFt, area_shape = @areaShape, area_ft = @areaFt, save_dc = @saveDc,
-         save_attr = @saveAttr, save_half = @save_half, area_lasts = @area_lasts, area_at = @areaAt, area_fires = @areaFires, targets = @targets, target_who = @targetWho, target_count = @targetCount, target_n = @targetN, effects = @effects, kind = @kind WHERE id = @id`
+         save_attr = @saveAttr, save_half = @saveHalf, area_lasts = @areaLasts, area_at = @areaAt, area_fires = @areaFires, targets = @targets, target_who = @targetWho, target_count = @targetCount, target_n = @targetN, effects = @effects, kind = @kind WHERE id = @id`
     ).run({ ...params, id });
   }
 }

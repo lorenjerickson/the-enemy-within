@@ -38,7 +38,7 @@ export function gearOf(a: ActionFields, effectOf: (id: number) => Effect | undef
   return {
     id: a.id ?? 0, name: a.name, description: a.description, damageType: a.damageType || undefined, ...(a.kind && a.kind !== "action" ? { kind: a.kind } : {}), seconds: a.seconds, range: Math.max(1, Math.round((a.rangeFt || itemRange) / 5)), attack: a.attack, damage: a.damage, roll: a.roll,
     ...(a.areaShape && a.areaFt > 0
-      ? { area: { shape: a.areaShape, ft: a.areaFt, dc: a.saveDc, save: a.saveAttr, half: !!a.save_half, minutes: a.area_lasts ? durationMinutes(a.durationAmount, a.durationUnit) || 0.1 : 0, look: lookOf(a.damageType), fires: areaFires(a.areaFires), ...(a.areaShape === "circle" && a.areaAt === "self" ? { at: "self" as const } : {}) } }
+      ? { area: { shape: a.areaShape, ft: a.areaFt, dc: a.saveDc, save: a.saveAttr, half: !!a.saveHalf, minutes: a.areaLasts ? durationMinutes(a.durationAmount, a.durationUnit) || 0.1 : 0, look: lookOf(a.damageType), fires: areaFires(a.areaFires), ...(a.areaShape === "circle" && a.areaAt === "self" ? { at: "self" as const } : {}) } }
       : {}),
     ...statusesOf(a, effectOf),
     ...((): { targets: "self" | "others" | "anyone"; self?: true } => {

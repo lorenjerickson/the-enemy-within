@@ -52,8 +52,8 @@ function HiddenFields({ f }: { f: ActionFields }) {
   return (
     <>
       {plain.map(([k, v]) => <input key={k} type="hidden" name={k} value={v ?? ""} />)}
-      {f.save_half ? <input type="hidden" name="save_half" value="on" /> : null}
-      {f.area_lasts ? <input type="hidden" name="area_lasts" value="on" /> : null}
+      {f.saveHalf ? <input type="hidden" name="save_half" value="on" /> : null}
+      {f.areaLasts ? <input type="hidden" name="area_lasts" value="on" /> : null}
       {f.areaFires.split(",").filter(Boolean).map((x) => <input key={`fires${x}`} type="hidden" name="area_fires" value={x} />)}
       {f.boosts.map((b, i) => <span key={`b${i}`}><input type="hidden" name={`${pre(b.on)}boost_target`} value={b.target} /><input type="hidden" name={`${pre(b.on)}boost_value`} value={b.value} /></span>)}
       {f.rollGrants.map((g, i) => <span key={`g${i}`}><input type="hidden" name={`${pre(g.on)}grant_roll`} value={g.roll} /><input type="hidden" name={`${pre(g.on)}grant_mode`} value={g.mode} /></span>)}

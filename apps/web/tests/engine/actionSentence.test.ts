@@ -48,9 +48,9 @@ test("a reaction on yourself", () => {
 test("settings that don't apply stay off the card", async () => {
   const { gearOf } = await import("@/lib/actionCard");
   const fields = {
-    name: "Mesmerize", description: "", roll: "advantage" as const, attack: "2", damage: null, damageType: "fire" as const, radius: 0, split: 0 as const,
+    name: "Mesmerize", description: "", roll: "advantage" as const, attack: "2", damage: null, damageType: "fire" as const, radius: 0, split: false,
     boosts: [], rollGrants: [], durationAmount: 3, durationUnit: "hour" as const, seconds: 2, rangeFt: 30,
-    areaShape: "circle" as const, areaFt: 0, saveDc: 12, saveAttr: "agility" as const, save_half: 1 as const, area_lasts: 1 as const, areaFires: "end",
+    areaShape: "circle" as const, areaFt: 0, saveDc: 12, saveAttr: "agility" as const, saveHalf: true, areaLasts: true, areaFires: "end",
     targetWho: "" as const, targetCount: "one" as const, targetN: 2, kind: "action" as const, targets: "" as const, effects: [{ id: 5, on: "target" as const }],
   };
   const card = actionSentence(gearOf(fields, () => ({ name: "Mesmerized", id: 5, effects: [] }) as never));
