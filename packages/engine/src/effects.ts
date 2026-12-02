@@ -221,6 +221,26 @@ export interface EffectInstance {
   area?: number; // given by this lasting area (its id) while they stay in it: ends as they leave (no rounds, no saves to end it)
 }
 
+/**
+ * Rounds of game time past those worked through one by one (passing time ticks the first 600 of them, an hour, with
+ * their saves and damage): taken off every countdown at once (E6-3). Permanent effects and those from an aura or area
+ * stay; any that run out wear off. Changes `effectsOn`; returns what wore off, as log lines.
+ */
+export function takeOffRounds(effectsOn: Map<number, EffectInstance[]>, rounds: number, nameOf: (id: number) => string): string[] {
+  const log: string[] = [];
+  if (rounds <= 0) return log;
+  for (const [id, list] of effectsOn) {
+    effectsOn.set(id, list.flatMap((a) => {
+      if (a.roundsLeft === null || whileWithin(a)) return [a];
+      const left = a.roundsLeft - rounds;
+      if (left > 0) return [{ ...a, roundsLeft: left }];
+      log.push(`${a.effect.name} wears off ${nameOf(id)}.`);
+      return [];
+    }));
+  }
+  return log;
+}
+
 /** Lasts while they're within something (an aura, an area), not for rounds: no ticking down, no saves to end it. */
 export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != null;
 

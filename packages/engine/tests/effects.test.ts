@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, lingers, reapplied,
+  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, lingers, reapplied, takeOffRounds,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
 import { Duration } from "@tew/domain";
@@ -150,4 +150,12 @@ test("putting a stacking effect on again past its limit replaces the one with fe
   const list = [{ effect: c, roundsLeft: null, by: null }, { effect: c, roundsLeft: 2, by: null }];
   const r = reapplied(list, c, 5, null);
   assert.deepEqual(r.list.map((a) => a.roundsLeft), [null, 5]);
+});
+
+test("passing time past what's ticked comes off every countdown at once: what runs out wears off; permanent and aura ones stay (E6-3)", () => {
+  const c = anEffect(3, []);
+  const on = new Map([[1, [{ effect: { ...c, name: "Day-long" }, roundsLeft: 14400, by: null }, { effect: { ...c, name: "Week-long" }, roundsLeft: 100800, by: null }, { effect: c, roundsLeft: null, by: null }, { effect: c, roundsLeft: null, by: 2, aura: 2 }]]]);
+  const log = takeOffRounds(on, 3 * 14400, () => "T1");
+  assert.deepEqual(log, ["Day-long wears off T1."]);
+  assert.deepEqual(on.get(1)!.map((a) => a.roundsLeft), [100800 - 3 * 14400, null, null]);
 });

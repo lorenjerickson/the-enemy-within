@@ -22,6 +22,7 @@ import { rollSpec, type RollSpec } from "@/lib/rolls";
 import { levelsWithEffectInstances, listEffectInstances, listAuraPasses, saveEffectInstances, saveAuraPasses } from "@/lib/db/effects";
 import { litOn } from "@/lib/sight";
 import { tickEffectInstances } from "@/lib/resolveRound";
+import { takeOffRounds } from "@tew/engine/effects";
 import { saveRollFor, skillCheckFor, speedFps } from "@/lib/creatureChanges";
 import { SEARCH_DC, SEARCH_RANGE } from "@/lib/playerActions";
 import { allegianceOf, relation } from "@/lib/sides";
@@ -48,10 +49,11 @@ const roundTraps = (levelId: number): RoundTrap[] => (listLastingAreas(levelId) 
 
 /**
  * Game time passing out of an encounter: every 6 s is a round for effects (Poisoned…) on a level with no encounter
- * running (an encounter's rounds tick them as they're resolved).
+ * running (an encounter's rounds tick them as they're resolved). The first 600 rounds (an hour) are worked through one
+ * by one (saves, damage); the rest come off every countdown at once (E6-3: a day-long effect runs out in a day).
  */
 export function passTimeForEffects(minutes: number) {
-  const rounds = Math.min(600, Math.floor(minutes * 10 + 1e-9));
+  const all = Math.floor(minutes * 10 + 1e-9), rounds = Math.min(600, all);
   if (rounds <= 0) return;
   for (const levelId of levelsWithEffectInstances()) {
     if (getEncounter(levelId)) continue;
@@ -63,6 +65,7 @@ export function passTimeForEffects(minutes: number) {
     for (let i = 0; i < rounds && [...effectsOn.values()].some((l) => l.length); i++) {
       tickEffectInstances(effectsOn, { hp, fighters, down, nameOf, log, sec: i + 1, hurt: () => 0 });
     }
+    log.push(...takeOffRounds(effectsOn, all - rounds, nameOf));
     for (const [id, h] of hp) if (h !== start.get(id)) saveHp(id, h);
     saveEffectInstances(levelId, effectsOn);
     if (log.length) services.gameSessions.log(currentScope(), `Time passes: ${log.join(" ")}`);
