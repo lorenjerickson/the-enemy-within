@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { Effect } from "@tew/engine/effects";
+import { describeDuration, type Effect, type WhenEnds } from "@tew/engine/effects";
 import { effectText } from "@/lib/effectGrammar";
 import TuneEffect from "./TuneEffect";
 
@@ -10,7 +10,7 @@ import TuneEffect from "./TuneEffect";
  * Picking an item's (while equipped) or a creature's (always) effects, each its own copy tuned in place (backlog W):
  * "+1 defense" on this ring can be +2 without touching the catalog's. Posts the ids and the tuned copies.
  */
-export default function StandingEffectsForm({ action, effects, uses, kind }: { action: (f: FormData) => void; effects: Effect[]; uses: { id: number; copy?: Effect }[]; kind: "item" | "creature" }) {
+export default function StandingEffectsForm({ action, effects, uses, kind }: { action: (f: FormData) => void; effects: Effect[]; uses: { id: number; copy?: Effect; whenEnds?: WhenEnds }[]; kind: "item" | "creature" }) {
   const [on, setOn] = useState<number[]>(uses.map((u) => u.id));
   const [copies, setCopies] = useState<Record<number, Effect>>(Object.fromEntries(uses.filter((u) => u.copy).map((u) => [u.id, u.copy!])));
   return (
@@ -25,6 +25,15 @@ export default function StandingEffectsForm({ action, effects, uses, kind }: { a
                 <input type="checkbox" name="effect" value={e.id} checked={ticked} onChange={(ev) => setOn((xs) => (ev.target.checked ? [...xs, e.id] : xs.filter((x) => x !== e.id)))} className="checkbox checkbox-sm mt-0.5" />
                 <span><span className="font-medium">{copy.name}</span> <span className="opacity-60">{effectText(copy) || copy.description}</span></span>
               </label>
+              {ticked && kind === "item" && ( // what it does once the item is unequipped (E6-5); a creature's are innate
+                <label className="ml-7 flex items-center gap-2 text-xs">
+                  When unequipped:
+                  <select name={`when_${e.id}`} defaultValue={uses.find((u) => u.id === e.id)?.whenEnds ?? "ends"} className="select select-xs w-auto">
+                    <option value="ends">it ends</option>
+                    <option value="runs">it lasts its own duration ({describeDuration(copy.duration)})</option>
+                  </select>
+                </label>
+              )}
               {ticked && (
                 <details className="ml-7">
                   <summary className="cursor-pointer text-xs">Tune it for this {kind}</summary>
@@ -35,7 +44,7 @@ export default function StandingEffectsForm({ action, effects, uses, kind }: { a
           );
         })
       ) : (
-        <p className="text-sm opacity-60">No effects that last {kind === "item" ? "while equipped" : "always"} yet.</p>
+        <p className="text-sm opacity-60">No effects in the catalog yet.</p>
       )}
       <div className="flex items-center gap-3">
         {effects.length > 0 && <button className="btn btn-primary btn-xs">Save effects</button>}
