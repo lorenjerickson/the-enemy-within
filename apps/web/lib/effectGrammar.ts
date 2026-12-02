@@ -213,7 +213,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
     case "nocrit":
       return one({ kind: "nocrit" });
     case "aura":
-      return one({ kind: "aura", effect: named, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, ...(f.look ? { look: f.look as VfxKind } : {}) });
+      return one({ kind: "aura", effect: named, radius: Number(f.radius), who: f.who as never, self: f.self !== undefined, whenEnds: "ends" /* as they leave: the sentence says nothing yet (E6-6) */, ...(f.look ? { look: f.look as VfxKind } : {}) });
     case "your": {
       if (f.stat === "crit") return one({ kind: "crit", range: Number(f.range) });
       if (f.stat === "speed") return one({ kind: "speed", factor: Number(String(f.how).slice(1)) });

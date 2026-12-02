@@ -64,7 +64,7 @@ const SAMPLES: Modifier[] = [
   { kind: "nocrit" },
   { kind: "strain", attribute: "sanity", points: 2 },
   { kind: "strain", attribute: "sanity", points: -1 },
-  { kind: "aura", effect: 7, radius: 10, who: "enemy", self: false },
+  { kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, whenEnds: "ends" },
   trig({ on: "hit", reach: "melee", damage: "1d6", damageType: "fire" }),
   trig({ on: "hitting", effect: 5, effectOn: "other" }),
   trig({ on: "start", damage: "1d4", damageType: "fire" }),

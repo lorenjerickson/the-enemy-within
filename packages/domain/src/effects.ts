@@ -44,6 +44,13 @@ export const Trigger = z.object({
 });
 export type Trigger = z.infer<typeof Trigger>;
 
+/**
+ * What a grant does with its effect when its activation ends (E6-4: unequipped, out of the aura or the area): the effect
+ * ends at once, or it runs its own duration from then. Each grant whose activation can end says which.
+ */
+export const WhenEnds = z.enum(["ends", "runs"]);
+export type WhenEnds = z.infer<typeof WhenEnds>;
+
 /** One change while an effect lasts. */
 export const Modifier = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("boost"), target: ModifierTarget, value: z.string(), unit: z.string().optional() }), // add a number or dice
@@ -67,7 +74,7 @@ export const Modifier = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("strain"), attribute: Attribute, points: z.number() }), // strain points as it lands
   z.object({ kind: z.literal("sense"), sense: Sense, range: z.number().optional() }),
   z.object({ kind: z.literal("cap"), target: z.union([ModifierTarget, z.literal("darkvision")]), value: z.number(), unit: z.string().optional() }), // at most this
-  z.object({ kind: z.literal("aura"), effect: EffectId, radius: z.number(), who: TargetWho, self: z.boolean(), look: Look.optional() }), // an effect on those within radius ft
+  z.object({ kind: z.literal("aura"), effect: EffectId, radius: z.number(), who: TargetWho, self: z.boolean(), whenEnds: WhenEnds, look: Look.optional() }), // an effect on those within radius ft
 ]);
 export type Modifier = z.infer<typeof Modifier>;
 
@@ -88,13 +95,6 @@ export type TimeUnit = z.infer<typeof TimeUnit>;
  */
 export const Duration = z.union([z.literal("instant"), z.literal("permanent"), z.object({ n: z.number().int().positive(), unit: TimeUnit })]);
 export type Duration = z.infer<typeof Duration>;
-
-/**
- * What a grant does with its effect when its activation ends (E6-4: unequipped, out of the aura or the area): the effect
- * ends at once, or it runs its own duration from then. Each grant whose activation can end says which.
- */
-export const WhenEnds = z.enum(["ends", "runs"]);
-export type WhenEnds = z.infer<typeof WhenEnds>;
 
 /** An effect's lifecycle once it's on someone: the saves against it, what ends it (how long it lasts is its duration). */
 export const Lifecycle = z.object({

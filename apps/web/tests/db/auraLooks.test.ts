@@ -9,8 +9,8 @@ import { auraLooks } from "@/lib/auraSync";
 
 test("an aura with a look is drawn round whoever gives it off (a circle of its radius following them); one without isn't", () => {
   const sick = saveEffectDef(null, { name: "Sickened", description: "", modifiers: [{ kind: "roll", roll: "attack", mode: "disadvantage" }], ...forRounds(1) });
-  const stench = saveEffectDef(null, { name: "Stench", description: "", modifiers: [{ kind: "aura", effect: sick, radius: 10, who: "enemy", self: false, look: "poison" }], duration: "permanent" } as never);
-  const quiet = saveEffectDef(null, { name: "Dread", description: "", modifiers: [{ kind: "aura", effect: sick, radius: 15, who: "enemy", self: false }], duration: "permanent" } as never);
+  const stench = saveEffectDef(null, { name: "Stench", description: "", modifiers: [{ kind: "aura", effect: sick, radius: 10, who: "enemy", self: false, whenEnds: "ends", look: "poison" }], duration: "permanent" } as never);
+  const quiet = saveEffectDef(null, { name: "Dread", description: "", modifiers: [{ kind: "aura", effect: sick, radius: 15, who: "enemy", self: false, whenEnds: "ends" }], duration: "permanent" } as never);
   const ghoul = creature("Ghoul"), wight = creature("Wight");
   setStandingEffects({ creature_id: ghoul }, [stench]);
   setStandingEffects({ creature_id: wight }, [quiet]);

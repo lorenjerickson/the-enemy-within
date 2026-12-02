@@ -10,7 +10,7 @@ test("effects: an effect gets its lifecycle's defaults; modifiers by kind; an ef
   assert.equal(Modifier.safeParse({ kind: "speed", factor: 0.5 }).success, true);
   assert.equal(Modifier.safeParse({ kind: "speed", value: 0.5 }).success, false, "each kind its own fields");
   assert.equal(Modifier.safeParse({ kind: "teleport" }).success, false);
-  assert.equal(Modifier.parse({ kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, look: "poison" }).kind, "aura");
+  assert.equal(Modifier.parse({ kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, whenEnds: "ends", look: "poison" }).kind, "aura");
   assert.equal(Modifier.parse({ kind: "trigger", on: "hit", reach: "melee", damage: "1d6", damageType: "fire", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other" }).kind, "trigger");
   const effect = Effect.parse(poisoned);
   assert.equal(EffectInstance.parse({ effect, roundsLeft: 3, by: null }).roundsLeft, 3);

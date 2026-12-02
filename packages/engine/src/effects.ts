@@ -1,4 +1,4 @@
-import type { Duration, Lifecycle as DomainLifecycle, TimeUnit } from "@tew/domain";
+import type { Duration, Lifecycle as DomainLifecycle, TimeUnit, WhenEnds } from "@tew/domain";
 /**
  * Effects and modifiers:
  * - a Modifier is one change while it's active (+2 defense, disadvantage on attacks, 1d2 poison damage a round);
@@ -40,7 +40,7 @@ export type Modifier =
   | { kind: "strain"; attribute: Attribute; points: number } // strain points on an attribute as it lands (each −1; negative: treatment takes them off); they outlast the effect and drain with rest
   | { kind: "sense"; sense: Sense; range?: number } // what they can see, and whether they can be seen (darkvision: range in ft; blind: how far they still perceive, ft, default 5)
   | { kind: "cap"; target: ModifierTarget | "darkvision"; value: number; unit?: string } // at most this ("reduced to"); the lowest cap wins, over boosts and "becomes"
-  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: VfxKind }; // look: drawn round them on the map (a green haze) // gives an effect to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that effect, filled in when read
+  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; whenEnds: WhenEnds; given?: Effect; look?: VfxKind }; // whenEnds: as they leave it (E6-4) // look: drawn round them on the map (a green haze) // gives an effect to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that effect, filled in when read
 
 /**
  * Something that fires on an event: when they're hit (the other creature: the attacker) or when they hit someone (the

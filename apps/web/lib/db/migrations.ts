@@ -225,6 +225,23 @@ export function runMigrations(): void {
       db.prepare("UPDATE items SET effects = ? WHERE id = ?").run(JSON.stringify(uses), r.id);
     }
   });
+  // An aura rule says what happens to its effect as they leave (E6-4): "ends" written onto every one (today's
+  // behaviour), in the catalog's rules and every stored copy.
+  once("aura rules say when they end (E6-4c)", () => {
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
+      return o.kind === "aura" && o.whenEnds === undefined ? { ...o, whenEnds: "ends" } : o;
+    };
+    for (const { name: table } of db.prepare<[], { name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").all())
+      for (const { name: column } of db.prepare<[], { name: string }>(`SELECT name FROM pragma_table_info('${table}')`).all())
+        for (const r of db.prepare<[], { id: unknown; v: string }>(`SELECT rowid AS id, "${column}" AS v FROM "${table}" WHERE typeof("${column}") = 'text' AND instr("${column}", '"aura"') > 0`).all()) {
+          let next: string;
+          try { next = JSON.stringify(walk(JSON.parse(r.v))); } catch { continue; }
+          if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
+        }
+  });
 
 
 

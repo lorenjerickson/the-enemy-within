@@ -75,5 +75,5 @@ export function syncAuras(
   }
 }
 
-/** An aura effect as it sits on a creature: no rounds of its own (kept at 1; it never ticks down). */
+/** An aura effect as it sits on a creature: no rounds of its own (null; it never ticks down). */
 export const auraEffectInstance = (c: Effect, source: number): EffectInstance => ({ effect: c, roundsLeft: null, by: source, aura: source });
