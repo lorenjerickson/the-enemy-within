@@ -62,7 +62,7 @@ export type Creature = z.infer<typeof Creature>;
 
 /**
  * A profession: a progression of ranks a character can follow (Law Enforcement: Beat Cop → Detective → Private Eye).
- * (The database calls professions profession_groups, and ranks professions: docs/domain-language.md.)
+ * (Stored as `professions`, its ranks as `ranks`: docs/domain-language.md.)
  */
 export const Profession = z.object({ id: ProfessionId, name: z.string(), description: z.string() });
 export type Profession = z.infer<typeof Profession>;

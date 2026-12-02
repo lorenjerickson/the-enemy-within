@@ -9,7 +9,7 @@ import type { ProfessionId } from "@tew/domain";
 export default async function Professions() {
   await connection();
   await requireGm();
-  const groups = services.professions.professions(currentScope());
+  const professions = services.professions.professions(currentScope());
 
   return (
     <section className="space-y-4 max-w-2xl">
@@ -17,7 +17,7 @@ export default async function Professions() {
         <h2 className="text-xl font-semibold">Professions</h2>
         <Link href="/campaign/professions/new" className="btn btn-primary btn-sm">Add profession</Link>
       </div>
-      <FilterableList empty="No professions yet." entries={groups.map((g) => {
+      <FilterableList empty="No professions yet." entries={professions.map((g) => {
         const ranks = services.professions.ranks(currentScope(), g.id as ProfessionId).length, first = services.professions.startingRanks(currentScope(), g.id as ProfessionId).map((r) => r.name).join(" or ");
         return { id: g.id, href: `/campaign/professions/${g.id}`, name: g.name, description: g.description, note: `${first ? `starts as ${first} · ` : ""}${ranks} rank${ranks === 1 ? "" : "s"}` };
       })} />

@@ -12,7 +12,7 @@ const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const rankPage = (id: number) => `/campaign/professions/ranks/${id}`;
 
 /** A profession (Law Enforcement): its name and description; a new one gets its starting rank, if named. */
-export async function submitProfessionGroup(id: number | null, formData: FormData) {
+export async function submitProfession(id: number | null, formData: FormData) {
   await requireGm();
   const saved = services.professions.saveProfession(currentScope(), id as ProfessionId | null, { name: text(formData, "name"), description: text(formData, "description") });
   const first = text(formData, "first_rank");
@@ -21,11 +21,11 @@ export async function submitProfessionGroup(id: number | null, formData: FormDat
 }
 
 /** A new starting rank for a profession (one no other rank advances to). */
-export async function addStartingRank(groupId: number, formData: FormData) {
+export async function addStartingRank(professionId: number, formData: FormData) {
   await requireGm();
   const name = text(formData, "name");
-  if (name && !services.professions.ranks(currentScope(), groupId as ProfessionId).some((r) => r.name.toLowerCase() === name.toLowerCase())) services.professions.saveRank(currentScope(), null, { name, description: "", professionId: groupId as ProfessionId }); // not twice
-  revalidatePath(`/campaign/professions/${groupId}`);
+  if (name && !services.professions.ranks(currentScope(), professionId as ProfessionId).some((r) => r.name.toLowerCase() === name.toLowerCase())) services.professions.saveRank(currentScope(), null, { name, description: "", professionId: professionId as ProfessionId }); // not twice
+  revalidatePath(`/campaign/professions/${professionId}`);
 }
 
 /** A rank's name and description. */
@@ -117,9 +117,9 @@ export async function removeRank(rankId: number) {
 }
 
 /** Removes a profession with no ranks. */
-export async function removeProfessionGroup(groupId: number) {
+export async function removeProfession(professionId: number) {
   await requireGm();
-  services.professions.deleteProfession(currentScope(), groupId as ProfessionId);
+  services.professions.deleteProfession(currentScope(), professionId as ProfessionId);
   revalidatePath("/campaign/professions");
   redirect("/campaign/professions");
 }

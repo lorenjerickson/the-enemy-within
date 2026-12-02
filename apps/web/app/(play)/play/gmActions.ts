@@ -273,9 +273,9 @@ export async function gmEffectCatalog(): Promise<{ id: number; name: string; tex
 }
 
 /** The GM puts a catalog effect on a token (again: by its rule for being put on again). */
-export async function gmApplyEffect(tokenId: number, conditionId: number) {
+export async function gmApplyEffect(tokenId: number, effectId: number) {
   await requireGm();
-  const t = listTokensById(Number(tokenId)), c = services.effects.effect(currentScope(), Number(conditionId) as EffectId);
+  const t = listTokensById(Number(tokenId)), c = services.effects.effect(currentScope(), Number(effectId) as EffectId);
   if (!t || !c) return;
   const happened = applyEffectNow(t.level_id, t.id, c); // instant parts now (healing, temporary health), the rest stays
   services.gameSessions.log(currentScope(), `The GM puts ${c.name} on ${tokenLabels(t.level_id).get(t.id) ?? "someone"}${happened.length ? `: ${happened.join(", ")}` : ""}.`);

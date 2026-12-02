@@ -35,33 +35,33 @@ function ProfessionLinks({ professions, onRemove }: { professions: Profession[];
 export default async function EditRank({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const profession = services.professions.rank(currentScope(), Number((await params).id) as RankId);
-  if (!profession) notFound();
-  const advancements = services.professions.nextRanks(currentScope(), profession.id as RankId);
-  const group = profession.professionId !== null ? services.professions.profession(currentScope(), profession.professionId as ProfessionId) : undefined;
-  const chain = services.professions.rankChain(currentScope(), profession.id as RankId), parent = chain.length > 1 ? services.professions.rank(currentScope(), chain[chain.length - 2] as RankId) : undefined;
+  const rank = services.professions.rank(currentScope(), Number((await params).id) as RankId);
+  if (!rank) notFound();
+  const advancements = services.professions.nextRanks(currentScope(), rank.id as RankId);
+  const profession = rank.professionId !== null ? services.professions.profession(currentScope(), rank.professionId as ProfessionId) : undefined;
+  const chain = services.professions.rankChain(currentScope(), rank.id as RankId), parent = chain.length > 1 ? services.professions.rank(currentScope(), chain[chain.length - 2] as RankId) : undefined;
   const earlier = chain.slice(0, -1).map((id) => services.professions.rank(currentScope(), id as RankId)?.name ?? "?");
   const linked = new Set([...chain, ...advancements.map((a) => a.id)]);
-  const candidates = (profession.professionId !== null ? services.professions.ranks(currentScope(), profession.professionId as ProfessionId) : []).filter((p) => !linked.has(p.id)); // ranks of the same profession (no loops)
-  const otherRoutes = services.professions.previousRanks(currentScope(), profession.id as RankId).filter((p) => p.id !== parent?.id);
-  // Where it can move: after any rank but itself and those it leads to, or to the start of any profession.
-  const later = new Set([profession.id, ...services.professions.laterRanks(currentScope(), profession.id as RankId)]);
-  const groups = services.professions.professions(currentScope()), here = parent ? `r:${parent.id}` : `start:${profession.professionId}`;
-  const held = charactersAtRank(profession.id), nextCount = advancements.length;
-  const warning = `Remove ${profession.name} for good? ${nextCount ? `Its next rank${nextCount === 1 ? "" : "s"} (${advancements.map((a) => a.name).join(", ")}) will ${parent ? `come after ${parent.name}` : "become starting ranks"}. ` : ""}${held.length ? `${held.map((c) => c.name).join(", ")} will ${parent ? `drop back to ${parent.name}` : "have no profession"}. ` : ""}Its modifiers, granted items and actions go too.`;
-  const modifiers = services.professions.modifiers(currentScope(), profession.id as RankId);
-  const grantedItems = services.professions.startingItems(currentScope(), profession.id as RankId);
+  const candidates = (rank.professionId !== null ? services.professions.ranks(currentScope(), rank.professionId as ProfessionId) : []).filter((p) => !linked.has(p.id)); // ranks of the same rank (no loops)
+  const otherRoutes = services.professions.previousRanks(currentScope(), rank.id as RankId).filter((p) => p.id !== parent?.id);
+  // Where it can move: after any rank but itself and those it leads to, or to the start of any rank.
+  const later = new Set([rank.id, ...services.professions.laterRanks(currentScope(), rank.id as RankId)]);
+  const professions = services.professions.professions(currentScope()), here = parent ? `r:${parent.id}` : `start:${rank.professionId}`;
+  const held = charactersAtRank(rank.id), nextCount = advancements.length;
+  const warning = `Remove ${rank.name} for good? ${nextCount ? `Its next rank${nextCount === 1 ? "" : "s"} (${advancements.map((a) => a.name).join(", ")}) will ${parent ? `come after ${parent.name}` : "become starting ranks"}. ` : ""}${held.length ? `${held.map((c) => c.name).join(", ")} will ${parent ? `drop back to ${parent.name}` : "have no rank"}. ` : ""}Its modifiers, granted items and actions go too.`;
+  const modifiers = services.professions.modifiers(currentScope(), rank.id as RankId);
+  const grantedItems = services.professions.startingItems(currentScope(), rank.id as RankId);
   const grantedIds = new Set(grantedItems.map((i) => i.id));
   const itemCandidates = services.items.items(currentScope()).filter((i) => !grantedIds.has(i.id));
 
   return (
     <section className="space-y-6 max-w-2xl">
       {parent ? <Link href={`/campaign/professions/ranks/${parent.id}`} className="link link-hover text-sm" data-back>← Back to {parent.name}</Link>
-        : group && <Link href={`/campaign/professions/${group.id}`} className="link link-hover text-sm" data-back>← Back to {group.name}</Link>}
+        : profession && <Link href={`/campaign/professions/${profession.id}`} className="link link-hover text-sm" data-back>← Back to {profession.name}</Link>}
       <div className="space-y-3">
-        <h2 className="text-xl font-semibold">{group ? `${group.name}: ` : ""}{profession.name}</h2>
+        <h2 className="text-xl font-semibold">{profession ? `${profession.name}: ` : ""}{rank.name}</h2>
         <p className="text-xs opacity-60" data-cumulative>{earlier.length ? `Holds everything from the ranks before it too: ${earlier.join(" › ")}.` : "The starting rank."}</p>
-        <RankFields initial={profession} />
+        <RankFields initial={rank} />
       </div>
 
       <div className="space-y-2">
@@ -75,14 +75,14 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
               <li key={m.id} className="flex items-center gap-2">
                 <span className="badge badge-neutral font-mono">{m.value}</span>
                 <span>{targetLabel(m.target)}</span>
-                <form action={deleteModifier.bind(null, profession.id, m.id)}>
+                <form action={deleteModifier.bind(null, rank.id, m.id)}>
                   <button className="btn btn-ghost btn-xs">Remove</button>
                 </form>
               </li>
             ))}
           </ul>
         )}
-        <form key={modifiers.length} action={addModifier.bind(null, profession.id)} className="flex flex-wrap items-center gap-2 pt-2">
+        <form key={modifiers.length} action={addModifier.bind(null, rank.id)} className="flex flex-wrap items-center gap-2 pt-2">
           <select name="target" required defaultValue="" className="select select-sm">
             <option value="" disabled>Modifies…</option>
             {MODIFIER_TARGET_GROUPS.map(([group, options]) => (
@@ -108,14 +108,14 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
               <li key={i.id} className="flex items-center gap-2">
                 <Link href={`/campaign/items/${i.id}`} className="link link-hover font-medium">{i.name}</Link>
                 <span className="text-sm opacity-70">{i.description}</span>
-                <form action={removeGrantedItem.bind(null, profession.id, i.id)}>
+                <form action={removeGrantedItem.bind(null, rank.id, i.id)}>
                   <button className="btn btn-ghost btn-xs">Remove</button>
                 </form>
               </li>
             ))}
           </ul>
         )}
-        <form key={grantedItems.length} action={addGrantedItem.bind(null, profession.id)} className="flex items-center gap-2 pt-2">
+        <form key={grantedItems.length} action={addGrantedItem.bind(null, rank.id)} className="flex items-center gap-2 pt-2">
           <select name="item_id" required defaultValue="" className="select select-sm">
             <option value="" disabled>Grant item…</option>
             {itemCandidates.map((i) => (
@@ -126,7 +126,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
         </form>
       </div>
 
-      <ActionsSection by={{ kind: "rank", id: profession.id as RankId }} actions={services.actions.actions(currentScope(), { kind: "rank", id: profession.id as RankId })} />
+      <ActionsSection by={{ kind: "rank", id: rank.id as RankId }} actions={services.actions.actions(currentScope(), { kind: "rank", id: rank.id as RankId })} />
 
       {otherRoutes.length > 0 && (
         <div className="space-y-2">
@@ -138,9 +138,9 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
       <div className="space-y-2" data-move-rank>
         <h3 className="font-semibold">Move</h3>
         <p className="text-xs opacity-60">Put this rank after another one, or make it a starting rank. The ranks it leads to move with it.</p>
-        <form action={moveRankTo.bind(null, profession.id)} className="flex flex-wrap items-center gap-2">
+        <form action={moveRankTo.bind(null, rank.id)} className="flex flex-wrap items-center gap-2">
           <select name="to" defaultValue={here} className="select select-sm w-auto">
-            {groups.map((g) => (
+            {professions.map((g) => (
               <optgroup key={g.id} label={g.name}>
                 <option value={`start:${g.id}`}>A starting rank of {g.name}</option>
                 {services.professions.ranks(currentScope(), g.id as ProfessionId).filter((r) => !later.has(r.id)).map((r) => <option key={r.id} value={`r:${r.id}`}>After {r.name}</option>)}
@@ -154,10 +154,10 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
       <div className="space-y-2" data-next-ranks>
         <h3 className="font-semibold">Next ranks</h3>
         {advancements.length > 1 && <p className="text-xs opacity-60">Choose one of:</p>}
-        <ProfessionLinks professions={advancements} onRemove={(p) => (services.professions.previousRanks(currentScope(), p.id as RankId).length > 1 ? removeAdvancement.bind(null, profession.id, p.id) : null)} />
-        <form key={advancements.length} action={addAdvancement.bind(null, profession.id)} className="flex flex-wrap items-center gap-2 pt-2">
+        <ProfessionLinks professions={advancements} onRemove={(p) => (services.professions.previousRanks(currentScope(), p.id as RankId).length > 1 ? removeAdvancement.bind(null, rank.id, p.id) : null)} />
+        <form key={advancements.length} action={addAdvancement.bind(null, rank.id)} className="flex flex-wrap items-center gap-2 pt-2">
           <select name="to_id" defaultValue="" className="select select-sm">
-            <option value="">Link another {group?.name ?? ""} rank…</option>
+            <option value="">Link another {profession?.name ?? ""} rank…</option>
             {candidates.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
@@ -167,7 +167,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
           <button className="btn btn-primary btn-sm">Add next rank</button>
         </form>
       </div>
-      <RemoveButton label="Remove rank" warning={warning} onConfirm={removeRank.bind(null, profession.id)} />
+      <RemoveButton label="Remove rank" warning={warning} onConfirm={removeRank.bind(null, rank.id)} />
     </section>
   );
 }

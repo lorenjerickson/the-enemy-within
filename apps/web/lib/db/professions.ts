@@ -37,13 +37,13 @@ export function listAllRanks(): Rank[] {
 }
 
 /** A profession's ranks. */
-export function listRanks(groupId: number): Rank[] {
-  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id AS professionId FROM ranks WHERE profession_id = ? ORDER BY name").all(groupId);
+export function listRanks(professionId: number): Rank[] {
+  return db.prepare<[number], Rank>("SELECT id, name, description, profession_id AS professionId FROM ranks WHERE profession_id = ? ORDER BY name").all(professionId);
 }
 
 /** A profession's first ranks: those no other rank advances to (usually one: the starting rank). */
-export function startingRanks(groupId: number): Rank[] {
-  return listRanks(groupId).filter((r) => !db.prepare<[number], { n: number }>("SELECT 1 AS n FROM rank_advancements WHERE to_id = ?").get(r.id));
+export function startingRanks(professionId: number): Rank[] {
+  return listRanks(professionId).filter((r) => !db.prepare<[number], { n: number }>("SELECT 1 AS n FROM rank_advancements WHERE to_id = ?").get(r.id));
 }
 
 export function getRank(id: number): Rank | undefined {
@@ -92,17 +92,17 @@ export function laterRanks(rankId: number): number[] {
 
 /**
  * Moves a rank (and the ranks it leads to) to come after `parentId`, or to be a starting rank of profession
- * `groupId`. Moved to another profession, the ranks it leads to go with it (and lose links from ranks left behind).
+ * `professionId`. Moved to another profession, the ranks it leads to go with it (and lose links from ranks left behind).
  */
-export function moveRank(rankId: number, parentId: number | null, groupId: number): void {
+export function moveRank(rankId: number, parentId: number | null, professionId: number): void {
   db.transaction(() => {
     const moving = [rankId, ...laterRanks(rankId)];
     if (parentId !== null && moving.includes(parentId)) throw new Error("A rank can't come after itself or a rank it leads to");
     db.prepare("DELETE FROM rank_advancements WHERE to_id = ?").run(rankId);
-    if (getRank(rankId)?.professionId !== groupId) {
+    if (getRank(rankId)?.professionId !== professionId) {
       const marks = moving.map(() => "?").join(", ");
       db.prepare(`DELETE FROM rank_advancements WHERE to_id IN (${marks}) AND from_id NOT IN (${marks})`).run(...moving, ...moving);
-      db.prepare(`UPDATE ranks SET profession_id = ? WHERE id IN (${marks})`).run(groupId, ...moving);
+      db.prepare(`UPDATE ranks SET profession_id = ? WHERE id IN (${marks})`).run(professionId, ...moving);
     }
     if (parentId !== null) linkRanks(parentId, rankId);
   })();
@@ -127,9 +127,9 @@ export function deleteRank(rankId: number): void {
 }
 
 /** Removes a profession with no ranks left. */
-export function deleteProfession(groupId: number): void {
-  if (listRanks(groupId).length) throw new Error("Remove its ranks first");
-  db.prepare("DELETE FROM professions WHERE id = ?").run(groupId);
+export function deleteProfession(professionId: number): void {
+  if (listRanks(professionId).length) throw new Error("Remove its ranks first");
+  db.prepare("DELETE FROM professions WHERE id = ?").run(professionId);
 }
 
 export function linkRanks(fromId: number, toId: number): void {

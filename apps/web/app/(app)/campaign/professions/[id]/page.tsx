@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { addStartingRank, removeProfessionGroup } from "../actions";
+import { addStartingRank, removeProfession } from "../actions";
 import RemoveButton from "../RemoveButton";
 import ProfessionFields from "../ProfessionFields";
 import { currentScope, services } from "@/lib/services";
@@ -12,16 +12,16 @@ import type { ProfessionId } from "@tew/domain";
 export default async function EditProfession({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
-  const group = services.professions.profession(currentScope(), Number((await params).id) as ProfessionId);
-  if (!group) notFound();
-  const first = services.professions.startingRanks(currentScope(), group.id as ProfessionId), total = services.professions.ranks(currentScope(), group.id as ProfessionId).length;
+  const profession = services.professions.profession(currentScope(), Number((await params).id) as ProfessionId);
+  if (!profession) notFound();
+  const first = services.professions.startingRanks(currentScope(), profession.id as ProfessionId), total = services.professions.ranks(currentScope(), profession.id as ProfessionId).length;
 
   return (
     <section className="space-y-6 max-w-2xl">
       <Link href="/campaign/professions" className="link link-hover text-sm">← Back to professions</Link>
       <div className="space-y-3">
         <h2 className="text-xl font-semibold">Edit profession</h2>
-        <ProfessionFields initial={group} />
+        <ProfessionFields initial={profession} />
       </div>
       <div className="space-y-2" data-starting-ranks>
         <h3 className="font-semibold">Starting rank{first.length === 1 ? "" : "s"}</h3>
@@ -36,12 +36,12 @@ export default async function EditProfession({ params }: { params: Promise<{ id:
             ))}
           </ul>
         )}
-        <form key={first.length} action={addStartingRank.bind(null, group.id)} className="flex items-center gap-2 pt-2">
+        <form key={first.length} action={addStartingRank.bind(null, profession.id)} className="flex items-center gap-2 pt-2">
           <input name="name" required placeholder="New starting rank" className="input input-sm" />
           <button className="btn btn-primary btn-sm">Add starting rank</button>
         </form>
       </div>
-      {total === 0 && <RemoveButton label="Remove profession" warning={`Remove ${group.name} for good?`} onConfirm={removeProfessionGroup.bind(null, group.id)} />}
+      {total === 0 && <RemoveButton label="Remove profession" warning={`Remove ${profession.name} for good?`} onConfirm={removeProfession.bind(null, profession.id)} />}
       {total > 0 && <p className="text-xs opacity-60">To remove this profession, remove its ranks first.</p>}
     </section>
   );
