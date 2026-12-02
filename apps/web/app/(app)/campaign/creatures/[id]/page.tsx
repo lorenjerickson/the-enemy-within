@@ -1,17 +1,18 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getCreatureKind, listActions, listItems } from "@/lib/db/catalog";
+import { getCreatureKind, listActions } from "@/lib/db/catalog";
 import ActionsSection from "../../ActionsSection";
 import StandingEffects from "../../StandingEffects";
 import CreatureForm from "../new/CreatureForm";
+import { currentScope, services } from "@/lib/services";
 
 export default async function EditCreature({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireGm();
   const creature = getCreatureKind(Number((await params).id));
   if (!creature) notFound();
-  const items = listItems()
+  const items = services.items.items(currentScope())
     .filter((i) => i.slots.length > 0)
     .map(({ id, name, slots, defense, hands }) => ({ id, name, slots, defense, hands }));
   return (

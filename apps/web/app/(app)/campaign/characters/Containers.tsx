@@ -1,10 +1,11 @@
-import { characterContainers, listItems } from "@/lib/db/catalog";
+import { characterContainers } from "@/lib/db/catalog";
 import { addContainerItem, removeContainerStack } from "./actions";
+import { currentScope, services } from "@/lib/services";
 
 /** The character's worn containers (a belt, a pack…), each with its own slots: what's in them, and putting items in. */
 export default function Containers({ characterId }: { characterId: number }) {
   const containers = characterContainers(characterId);
-  const items = listItems();
+  const items = services.items.items(currentScope());
   return (
     <section className="max-w-3xl space-y-3" data-containers>
       <h2 className="text-lg font-semibold">Containers</h2>

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { charactersAtRank, getRank, getProfession, laterRanks, listActions, listProfessions, listNextRanks, listItems, listPreviousRanks, listRankItems, listRankModifiers, listRanks, rankChain, type Profession } from "@/lib/db/catalog";
+import { charactersAtRank, getRank, getProfession, laterRanks, listActions, listProfessions, listNextRanks, listPreviousRanks, listRankItems, listRankModifiers, listRanks, rankChain, type Profession } from "@/lib/db/catalog";
 import { MODIFIER_PATTERN } from "@/lib/itemTypes";
 import { MODIFIER_TARGET_GROUPS, targetLabel } from "@/lib/modifiers";
 import { addAdvancement, addGrantedItem, addModifier, deleteModifier, moveRankTo, removeAdvancement, removeGrantedItem, removeRank } from "../../actions";
 import RemoveButton from "../../RemoveButton";
 import ActionsSection from "../../../ActionsSection";
 import RankFields from "../../RankFields";
+import { currentScope, services } from "@/lib/services";
 
 function ProfessionLinks({ professions, onRemove }: { professions: Profession[]; onRemove?: (p: Profession) => (() => Promise<void>) | null }) {
   if (professions.length === 0) return <p className="text-sm opacity-60">None</p>;
@@ -50,7 +51,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
   const modifiers = listRankModifiers(profession.id);
   const grantedItems = listRankItems(profession.id);
   const grantedIds = new Set(grantedItems.map((i) => i.id));
-  const itemCandidates = listItems().filter((i) => !grantedIds.has(i.id));
+  const itemCandidates = services.items.items(currentScope()).filter((i) => !grantedIds.has(i.id));
 
   return (
     <section className="space-y-6 max-w-2xl">

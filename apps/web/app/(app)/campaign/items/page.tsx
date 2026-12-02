@@ -2,12 +2,12 @@ import Link from "next/link";
 import FilterableList from "@/app/(app)/FilterableList";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { listItems } from "@/lib/db/catalog";
+import { currentScope, services } from "@/lib/services";
 
 export default async function Items() {
   await connection();
   await requireGm();
-  const items = listItems();
+  const items = services.items.items(currentScope());
 
   return (
     <section className="space-y-4 max-w-2xl">

@@ -4,9 +4,9 @@ import { has } from "@tew/services/access";
 
 import { revalidatePath } from "next/cache";
 import { loggedInUser, requireUser } from "@/lib/auth";
-import { listItems } from "@/lib/db/catalog";
 import { listPlayerCharacters } from "@/lib/db/tokens";
 import { changeInventory, inEncounter, type InventoryOp } from "@/lib/inventory";
+import { currentScope, services } from "@/lib/services";
 
 /**
  * Changes what a character carries (stow, equip, move between containers). A player may change their own character's,
@@ -31,5 +31,5 @@ export async function changeCarried(characterId: number, op: InventoryOp): Promi
 /** The item catalogue, for the GM adding something to a character's container. */
 export async function catalogue(): Promise<{ id: number; name: string }[]> {
   if (!has(await loggedInUser(), "gm")) return [];
-  return listItems().map((i) => ({ id: i.id, name: i.name }));
+  return services.items.items(currentScope()).map((i) => ({ id: i.id, name: i.name }));
 }

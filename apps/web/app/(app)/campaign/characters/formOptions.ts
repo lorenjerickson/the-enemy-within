@@ -1,9 +1,10 @@
-import { getRank, listNextRanks, listItems, listProfessions, startingRanks } from "@/lib/db/catalog";
+import { getRank, listNextRanks, listProfessions, startingRanks } from "@/lib/db/catalog";
 import type { ProfessionOption } from "./RankInput";
+import { currentScope, services } from "@/lib/services";
 
 /** Items that can go in at least one slot, trimmed for the client form. */
 export const equippableItems = () =>
-  listItems()
+  services.items.items(currentScope())
     .filter((i) => i.slots.length > 0)
     .map(({ id, name, slots, defense, hands }) => ({ id, name, slots, defense, hands }));
 

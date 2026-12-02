@@ -1,5 +1,5 @@
 import { SKILLS_BY_ATTRIBUTE } from "@/lib/attributes";
-import { listCharacters, listItems } from "@/lib/db/catalog";
+import { listCharacters } from "@/lib/db/catalog";
 import { listLocations } from "@/lib/db/maps";
 import { listPartyMembers } from "@/lib/db/tokens";
 import { DiscoveryKind, type Discovery } from "@tew/domain";
@@ -49,7 +49,7 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
                 {listCharacters().map((c) => <option key={c.id} value={`character:${c.id}`}>{c.name}</option>)}
               </optgroup>
               <optgroup label="Items">
-                {listItems().map((i) => <option key={i.id} value={`item:${i.id}`}>{i.name}</option>)}
+                {services.items.items(currentScope()).map((i) => <option key={i.id} value={`item:${i.id}`}>{i.name}</option>)}
               </optgroup>
             </select>
           </label>
