@@ -8,6 +8,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+# The workspace's packages (domain, engine, services…) have dependencies of their own (zod): pnpm installs those only
+# for the packages it can see, so they come in whole (a new package needs nothing here).
+COPY packages packages
 RUN pnpm install --frozen-lockfile
 
 FROM node:22-bookworm-slim AS build
