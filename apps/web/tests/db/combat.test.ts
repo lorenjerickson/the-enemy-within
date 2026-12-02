@@ -56,7 +56,7 @@ test("profession modifiers always count", () => {
 
 test("a creature's standing effects: resistances and restrictions", () => {
   const thick = saveEffectDef(null, { name: "Thick hide", description: "", modifiers: [{ kind: "resist", damageType: "slashing", level: "resistant" }] });
-  setStandingEffects({ creature_kind_id: rat }, [thick]);
+  setStandingEffects({ creature_id: rat }, [thick]);
   assert.deepEqual(fightersOn(lv).get(ratTok)!.resist, { slashing: ["resistant"] });
 });
 

@@ -160,8 +160,8 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   };
   const templates = listCreatures();
   const characters = listCharacterStates();
-  const attributesOf = (t: { creature_kind_id: number | null; character_id: number | null }) =>
-    (t.character_id ? characters.find((c) => c.id === t.character_id) : templates.find((c) => c.id === t.creature_kind_id))?.attributes ?? {};
+  const attributesOf = (t: { creature_id: number | null; character_id: number | null }) =>
+    (t.character_id ? characters.find((c) => c.id === t.character_id) : templates.find((c) => c.id === t.creature_id))?.attributes ?? {};
   const actors = listTokens(levelId).map((t): Actor => {
     const a: Actor = {
       id: t.id,

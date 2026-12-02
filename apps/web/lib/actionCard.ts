@@ -18,7 +18,7 @@ export const lookOf = (type: string): VfxKind =>
   : type === "poison" ? "poison" : type === "acid" ? "acid" : type === "necrotic" ? "necrotic" : type === "radiant" ? "radiant"
   : type === "psychic" ? "psychic" : type === "force" ? "force" : "fog";
 
-export type ActionFields = Omit<Action, "id" | "rank_id" | "item_id" | "creature_kind_id"> & { id?: number };
+export type ActionFields = Omit<Action, "id" | "rank_id" | "item_id" | "creature_id"> & { id?: number };
 
 /** The statuses an action leaves (on whoever uses it, and on its target), lasting its duration (instant: 1 round). */
 function statusesOf(a: ActionFields, effectOf: (id: number) => Effect | undefined): { statuses?: ActionStatuses } {

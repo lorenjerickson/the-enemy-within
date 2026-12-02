@@ -1,5 +1,5 @@
 /**
- * The creature catalogue as stored (the creature_kinds table, its snake_case columns read as the domain's fields).
+ * The creature catalogue as stored (the creatures table, its snake_case columns read as the domain's fields).
  * The app reaches it through services.creatures (the ratchet bars app/ from this file); characters, made from
  * creatures, stay in lib/db/catalog.ts for the characters area.
  */
@@ -27,11 +27,11 @@ export const parseCreature = (row: CreatureRow): Creature => ({
 export const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
 
 export function listCreatures(): Creature[] {
-  return db.prepare<[], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds ORDER BY name`).all().map(parseCreature);
+  return db.prepare<[], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures ORDER BY name`).all().map(parseCreature);
 }
 
 export function getCreature(id: number): Creature | undefined {
-  const row = db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds WHERE id = ?`).get(id);
+  const row = db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures WHERE id = ?`).get(id);
   return row && parseCreature(row);
 }
 
@@ -47,12 +47,12 @@ export function saveCreature(id: number | null, c: Omit<Creature, "id">): void {
   const params = toParams(c);
   if (id === null) {
     db.prepare<Omit<CreatureRow, "id">>(
-      `INSERT INTO creature_kinds (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
+      `INSERT INTO creatures (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
        VALUES (@name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement)`
     ).run(params);
   } else {
     db.prepare<CreatureRow>(
-      `UPDATE creature_kinds SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,
+      `UPDATE creatures SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,
          token_side = @tokenSide, height = @height, type = @type,
          attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
     ).run({ ...params, id });

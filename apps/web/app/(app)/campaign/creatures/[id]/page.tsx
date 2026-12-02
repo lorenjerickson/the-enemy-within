@@ -22,7 +22,7 @@ export default async function EditCreature({ params }: { params: Promise<{ id: s
         <ActionsSection by={{ kind: "creature", id: creature.id }} actions={services.actions.actions(currentScope(), { kind: "creature", id: creature.id })} />
       </div>
       <div className="max-w-2xl">
-        <StandingEffects owner={{ creature_kind_id: creature.id }} />
+        <StandingEffects owner={{ creature_id: creature.id }} />
       </div>
     </div>
   );

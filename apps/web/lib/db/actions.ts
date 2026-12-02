@@ -10,7 +10,7 @@ type ActionFields = Omit<Action, "id" | ActionOwnerColumn>;
 type ActionRow = Omit<Action, "boosts" | "rollGrants" | "effects" | "split" | "saveHalf" | "areaLasts"> & { boosts: string; rollGrants: string; effects: string; split: number; saveHalf: number; areaLasts: number }; // the table keeps snake_case columns (aliased)
 
 const ACTION_COLUMNS =
-  "id, rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type AS damageType, radius, split, boosts, roll_grants AS rollGrants, duration_amount AS durationAmount, duration_unit AS durationUnit, seconds, range_ft AS rangeFt, area_shape AS areaShape, area_ft AS areaFt, save_dc AS saveDc, save_attr AS saveAttr, save_half AS saveHalf, area_lasts AS areaLasts, area_at AS areaAt, area_fires AS areaFires, targets, target_who AS targetWho, target_count AS targetCount, target_n AS targetN, effects, kind";
+  "id, rank_id, item_id, creature_id, name, description, roll, attack, damage, damage_type AS damageType, radius, split, boosts, roll_grants AS rollGrants, duration_amount AS durationAmount, duration_unit AS durationUnit, seconds, range_ft AS rangeFt, area_shape AS areaShape, area_ft AS areaFt, save_dc AS saveDc, save_attr AS saveAttr, save_half AS saveHalf, area_lasts AS areaLasts, area_at AS areaAt, area_fires AS areaFires, targets, target_who AS targetWho, target_count AS targetCount, target_n AS targetN, effects, kind";
 
 export function listActions(owner: ActionOwner): Action[] {
   const [column, id] = ownerOf(owner);
@@ -25,11 +25,11 @@ export function saveAction(id: number | null, owner: ActionOwner, a: ActionField
   const params = { ...a, kind: a.kind ?? "action", areaAt: a.areaAt ?? "", areaFires: a.areaFires ?? "end", boosts: JSON.stringify(a.boosts), rollGrants: JSON.stringify(a.rollGrants), effects: JSON.stringify(a.effects), split: a.split ? 1 : 0, saveHalf: a.saveHalf ? 1 : 0, areaLasts: a.areaLasts ? 1 : 0 };
   if (id === null) {
     db.prepare<Omit<ActionRow, "id">>(
-      `INSERT INTO actions (rank_id, item_id, creature_kind_id, name, description, roll, attack, damage, damage_type, radius, split,
+      `INSERT INTO actions (rank_id, item_id, creature_id, name, description, roll, attack, damage, damage_type, radius, split,
          boosts, roll_grants, duration_amount, duration_unit, seconds, range_ft, area_shape, area_ft, save_dc, save_attr, save_half, area_lasts, area_at, area_fires, targets, target_who, target_count, target_n, effects, kind)
-       VALUES (@rank_id, @item_id, @creature_kind_id, @name, @description, @roll, @attack, @damage, @damageType, @radius, @split,
+       VALUES (@rank_id, @item_id, @creature_id, @name, @description, @roll, @attack, @damage, @damageType, @radius, @split,
          @boosts, @rollGrants, @durationAmount, @durationUnit, @seconds, @rangeFt, @areaShape, @areaFt, @saveDc, @saveAttr, @saveHalf, @areaLasts, @areaAt, @areaFires, @targets, @targetWho, @targetCount, @targetN, @effects, @kind)`
-    ).run({ rank_id: null, item_id: null, creature_kind_id: null, ...owner, ...params });
+    ).run({ rank_id: null, item_id: null, creature_id: null, ...owner, ...params });
   } else {
     db.prepare<Omit<ActionRow, ActionOwnerColumn>>(
       `UPDATE actions SET name = @name, description = @description, roll = @roll, attack = @attack,

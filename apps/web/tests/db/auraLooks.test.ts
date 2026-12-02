@@ -11,8 +11,8 @@ test("an aura with a look is drawn round whoever gives it off (a circle of its r
   const stench = saveEffectDef(null, { name: "Stench", description: "", modifiers: [{ kind: "aura", effect: sick, radius: 10, who: "enemy", self: false, look: "poison" }], duration: "permanent" } as never);
   const quiet = saveEffectDef(null, { name: "Dread", description: "", modifiers: [{ kind: "aura", effect: sick, radius: 15, who: "enemy", self: false }], duration: "permanent" } as never);
   const ghoul = creature("Ghoul"), wight = creature("Wight");
-  setStandingEffects({ creature_kind_id: ghoul }, [stench]);
-  setStandingEffects({ creature_kind_id: wight }, [quiet]);
+  setStandingEffects({ creature_id: ghoul }, [stench]);
+  setStandingEffects({ creature_id: wight }, [quiet]);
   const lv = level(), g = addCreatureToken(lv, ghoul, 4, 2);
   addCreatureToken(lv, wight, 8, 8);
   const looks = auraLooks(lv);

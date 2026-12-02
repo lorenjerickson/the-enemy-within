@@ -23,7 +23,7 @@ const body = (name: string, o: { attributes?: Partial<ReturnType<typeof defaultA
 export const character = (name: string, o: Parameters<typeof body>[1] = {}) => saveCharacter(null, null, body(name, o));
 export function creature(name: string, o: Parameters<typeof body>[1] = {}): number {
   saveCreature(null, body(name, o));
-  return lastId("creature_kinds");
+  return lastId("creatures");
 }
 export function level(name = "Ground"): number {
   saveLocation(null, { parent_id: null, name: `Place ${name}`, description: "" });

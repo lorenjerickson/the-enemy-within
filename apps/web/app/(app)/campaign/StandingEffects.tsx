@@ -8,7 +8,7 @@ import StandingEffectsForm from "./StandingEffectsForm";
  * (effects that last "always"): fire resistance, immune to poison, +1 defense. No rounds, no saves. Each is the item's
  * or creature's own copy, tunable in place (backlog W).
  */
-export default function StandingEffects({ owner }: { owner: { item_id: number } | { creature_kind_id: number } }) {
+export default function StandingEffects({ owner }: { owner: { item_id: number } | { creature_id: number } }) {
   const uses = getStandingUses(owner), lasting = "item_id" in owner ? "equipped" : "always";
   const effects = services.effects.effects(currentScope()).filter((e) => e.duration === lasting || uses.some((u) => u.id === e.id)); // (and any it already has)
   return (

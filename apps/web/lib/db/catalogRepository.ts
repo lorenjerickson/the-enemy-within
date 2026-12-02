@@ -27,7 +27,7 @@ export const sqliteItems: ItemRepository = {
   },
 };
 
-/** Creatures: the `creature_kinds` table. */
+/** Creatures: the `creatures` table. */
 const toKind = (r: KindRow): Creature => ({
   id: r.id as CreatureId, name: r.name, description: r.description, image: r.image, tokenOverhead: r.tokenOverhead,
   tokenSide: r.tokenSide, height: r.height, type: r.type, attributes: r.attributes, equipment: r.equipment as Equipment,
@@ -82,11 +82,11 @@ export const sqliteRankGrants: RankGrantRepository = {
   revokeItem(scope, rankId, itemId) { assertSingle(scope); revokeItem(rankId, itemId); },
 };
 
-/** Actions: the `actions` table; who grants one is its rank_id, item_id or creature_kind_id. */
+/** Actions: the `actions` table; who grants one is its rank_id, item_id or creature_id. */
 const ownerOf = (by: ActionGrantor): ActionOwner =>
-  by.kind === "rank" ? { rank_id: by.id } : by.kind === "item" ? { item_id: by.id } : { creature_kind_id: by.id };
+  by.kind === "rank" ? { rank_id: by.id } : by.kind === "item" ? { item_id: by.id } : { creature_id: by.id };
 const grantorOf = (r: ActionRow): ActionGrantor =>
-  r.rank_id !== null ? { kind: "rank", id: r.rank_id as RankId } : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId } : { kind: "creature", id: r.creature_kind_id as CreatureId };
+  r.rank_id !== null ? { kind: "rank", id: r.rank_id as RankId } : r.item_id !== null ? { kind: "item", id: r.item_id as ItemId } : { kind: "creature", id: r.creature_id as CreatureId };
 const toAction = (r: ActionRow): Action => ({
   id: r.id as ActionId, grantedBy: grantorOf(r), name: r.name, description: r.description, roll: r.roll, attack: r.attack, damage: r.damage,
   damageType: r.damageType, radius: r.radius, split: r.split, boosts: r.boosts, rollGrants: r.rollGrants, durationAmount: r.durationAmount,
@@ -95,7 +95,7 @@ const toAction = (r: ActionRow): Action => ({
   targetWho: r.targetWho, targetCount: r.targetCount, targetN: r.targetN, targets: r.targets,
   effects: r.effects.map(({ copy, ...c }) => ({ ...c, id: c.id as EffectId, ...(copy ? { copy: Effect.parse(copy) } : {}) })), kind: r.kind ?? "action",
 });
-const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id" | "creature_kind_id"> => ({
+const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id" | "creature_id"> => ({
   name: a.name, description: a.description, roll: a.roll, attack: a.attack, damage: a.damage, damageType: a.damageType, radius: a.radius,
   split: a.split, boosts: a.boosts, rollGrants: a.rollGrants, durationAmount: a.durationAmount, durationUnit: a.durationUnit,
   seconds: a.seconds, rangeFt: a.rangeFt, areaShape: a.areaShape, areaFt: a.areaFt, saveDc: a.saveDc, saveAttr: a.saveAttr,

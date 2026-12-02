@@ -12,7 +12,7 @@ import { getGameTime } from "@/lib/db/calendar";
 /** A token on a level: who it is (creature or character), how it looks, and its cell. */
 export interface MapToken {
   id: number;
-  creature_kind_id: number | null;
+  creature_id: number | null;
   character_id: number | null;
   name: string;
   image: string | null;
@@ -29,13 +29,13 @@ export interface MapToken {
 export function listTokens(levelId: number): MapToken[] {
   return db
     .prepare<[number], MapToken>(
-      `SELECT t.id, t.creature_kind_id, t.character_id, COALESCE(ch.name, cr.name) AS name, COALESCE(ch.image, cr.image) AS image, t.col, t.row, t.hp,
+      `SELECT t.id, t.creature_id, t.character_id, COALESCE(ch.name, cr.name) AS name, COALESCE(ch.image, cr.image) AS image, t.col, t.row, t.hp,
          CASE WHEN t.character_id IS NULL THEN cr.token_overhead ELSE ch.token_overhead END AS token_overhead,
          CASE WHEN t.character_id IS NULL THEN cr.token_side ELSE ch.token_side END AS token_side,
          CASE WHEN t.character_id IS NULL THEN cr.height ELSE ch.height END AS height, t.allegiance,
          (SELECT u.name FROM users u WHERE u.id = ch.player_id) AS player_name
        FROM map_tokens t
-       LEFT JOIN creature_kinds cr ON cr.id = t.creature_kind_id
+       LEFT JOIN creatures cr ON cr.id = t.creature_id
        LEFT JOIN characters ch ON ch.id = t.character_id
        WHERE t.level_id = ? ORDER BY t.id`
     )
@@ -45,7 +45,7 @@ export function listTokens(levelId: number): MapToken[] {
 /** Places a creature token; its health is rolled the first time it's needed (or saved with saveTokenHealth). */
 export function addCreatureToken(levelId: number, creatureId: number, col: number, row: number): number {
   return Number(
-    db.prepare<[number, number, number, number]>("INSERT INTO map_tokens (level_id, creature_kind_id, col, row) VALUES (?, ?, ?, ?)").run(levelId, creatureId, col, row).lastInsertRowid
+    db.prepare<[number, number, number, number]>("INSERT INTO map_tokens (level_id, creature_id, col, row) VALUES (?, ?, ?, ?)").run(levelId, creatureId, col, row).lastInsertRowid
   );
 }
 
@@ -240,7 +240,7 @@ export function getTokenActor(tokenId: number): ActorToken | undefined {
     .prepare<[number], ActorToken>(
       `SELECT t.id AS token_id, t.character_id, COALESCE(c.name, cr.name, 'someone') AS name, COALESCE(c.attributes, cr.attributes, '{}') AS attributes,
               COALESCE(c.movement, cr.movement, '{}') AS movement, t.moved, t.level_id, t.col, t.row
-       FROM map_tokens t LEFT JOIN characters c ON c.id = t.character_id LEFT JOIN creature_kinds cr ON cr.id = t.creature_kind_id WHERE t.id = ?`
+       FROM map_tokens t LEFT JOIN characters c ON c.id = t.character_id LEFT JOIN creatures cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }
@@ -402,7 +402,7 @@ export function getTokenMover(tokenId: number): { token_id: number; level_id: nu
   return db
     .prepare<[number], { token_id: number; level_id: number; col: number; row: number; movement: string }>(
       `SELECT t.id AS token_id, t.level_id, t.col, t.row, COALESCE(ch.movement, cr.movement, '{}') AS movement
-       FROM map_tokens t LEFT JOIN characters ch ON ch.id = t.character_id LEFT JOIN creature_kinds cr ON cr.id = t.creature_kind_id WHERE t.id = ?`
+       FROM map_tokens t LEFT JOIN characters ch ON ch.id = t.character_id LEFT JOIN creatures cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }

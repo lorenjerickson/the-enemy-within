@@ -99,7 +99,7 @@ export function settleEffects(): void {
 
 /** Old speeds (plain numbers, feet per round) become distance over time: feet per second (30 → 5 ft/s). Idempotent. */
 export function settleSpeeds(): void {
-  for (const table of ["creature_kinds", "characters"] as const) {
+  for (const table of ["creatures", "characters"] as const) {
     for (const r of db.prepare<[], { id: number; movement: string }>(`SELECT id, movement FROM ${table}`).all()) {
       const raw = JSON.parse(r.movement || "{}") as Record<string, unknown>;
       if (!Object.values(raw).some((v) => typeof v === "number")) continue;

@@ -18,19 +18,19 @@ export const catalogCopy = (id: number): Effect | undefined => { const e = getEf
 export const withCopies = <T extends EffectUse>(next: T[], was: EffectUse[] = [], same: (a: EffectUse, b: T) => boolean = (a, b) => a.id === b.id): (T & { copy?: Effect })[] =>
   next.map((u) => { const had = was.find((w) => same(w, u))?.copy; const copy = u.copy ?? had ?? catalogCopy(u.id); return copy ? { ...u, copy } : u; });
 
-const standingTable = (owner: { item_id: number } | { creature_kind_id: number }) => ("item_id" in owner ? ["items", owner.item_id] : ["creature_kinds", owner.creature_kind_id]) as [string, number];
+const standingTable = (owner: { item_id: number } | { creature_id: number }) => ("item_id" in owner ? ["items", owner.item_id] : ["creatures", owner.creature_id]) as [string, number];
 
 /** An item's (while equipped) or a creature's (always) effects, each with its copy. */
-export function getStandingUses(owner: { item_id: number } | { creature_kind_id: number }): EffectUse[] {
+export function getStandingUses(owner: { item_id: number } | { creature_id: number }): EffectUse[] {
   const [table, id] = standingTable(owner);
   return usesOf(db.prepare<[number], { effects: string }>(`SELECT effects FROM ${table} WHERE id = ?`).get(id)?.effects ?? "[]");
 }
 
 /** Their catalog ids (what the editors pick). */
-export const getStandingEffects = (owner: { item_id: number } | { creature_kind_id: number }): number[] => getStandingUses(owner).map((u) => u.id);
+export const getStandingEffects = (owner: { item_id: number } | { creature_id: number }): number[] => getStandingUses(owner).map((u) => u.id);
 
 /** Sets them by catalog id: kept ones keep their copies, new ones are copied from the catalog now. */
-export function setStandingEffects(owner: { item_id: number } | { creature_kind_id: number }, effects: number[] | EffectUse[]): void {
+export function setStandingEffects(owner: { item_id: number } | { creature_id: number }, effects: number[] | EffectUse[]): void {
   const [table, id] = standingTable(owner);
   const next = (effects as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u));
   db.prepare<[string, number]>(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(next, getStandingUses(owner))), id);
@@ -47,7 +47,7 @@ export function removeEffectDef(id: number): void {
       const list = (JSON.parse(a.effects) as (EffectUse & { on: string })[]).filter((c) => c.id !== id || c.copy);
       db.prepare("UPDATE actions SET effects = ? WHERE id = ?").run(JSON.stringify(list), a.id);
     }
-    for (const table of ["items", "creature_kinds"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
+    for (const table of ["items", "creatures"]) for (const r of db.prepare<[], { id: number; effects: string }>(`SELECT id, effects FROM ${table} WHERE effects != '[]'`).all()) {
       db.prepare(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(usesOf(r.effects).filter((u) => u.id !== id || u.copy)), r.id);
     }
   })();

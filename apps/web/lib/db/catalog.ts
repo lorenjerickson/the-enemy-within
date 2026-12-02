@@ -18,7 +18,7 @@ export type Character = Creature & { started_from: number | null; started_from_n
 
 const CHARACTER_SELECT = `SELECT c.id, c.started_from, k.name AS started_from_name, c.name, c.description, c.image,
   c.token_overhead AS tokenOverhead, c.token_side AS tokenSide, c.height, c.type,
-  c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creature_kinds k ON k.id = c.started_from`;
+  c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creatures k ON k.id = c.started_from`;
 
 type CharacterRow = CreatureRow & { started_from: number | null; started_from_name: string | null };
 
@@ -89,9 +89,9 @@ export interface RankModifier {
   value: string;
 }
 
-export type ActionOwnerColumn = "rank_id" | "item_id" | "creature_kind_id";
+export type ActionOwnerColumn = "rank_id" | "item_id" | "creature_id";
 
-/** Who grants an action: exactly one of { rank_id }, { item_id } or { creature_kind_id }. */
+/** Who grants an action: exactly one of { rank_id }, { item_id } or { creature_id }. */
 export type ActionOwner = { [K in ActionOwnerColumn]: Record<K, number> }[ActionOwnerColumn];
 
 export const ownerOf = (owner: ActionOwner) => Object.entries(owner)[0] as [ActionOwnerColumn, number];
