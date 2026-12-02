@@ -29,6 +29,10 @@ jobs:
         run: pnpm run build
         env:
           DATA_DIR: ${{ runner.temp }}/build-data
+      # The image Fly builds, built here first: its install differs from the one above (2026-12-02: it couldn't resolve
+      # zod, which only the deploy showed). Not pushed anywhere.
+      - name: Docker build
+        run: docker build --tag tew-check .
 
   deploy:
     needs: check
