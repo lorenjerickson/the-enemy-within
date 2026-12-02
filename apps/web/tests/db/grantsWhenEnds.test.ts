@@ -30,3 +30,18 @@ test("unequipping an item: its effects that say 'runs' go on the token with thei
   assert.deepEqual(afterUnequipping([tok], { "main hand": pipe, "off hand": cane }, {}), ["Smoky"]);
   assert.deepEqual(listEffectInstances(lv).get(tok)?.map((a) => [a.effect.name, a.roundsLeft]), [["Smoky", 30]]);
 });
+
+test("a creature token's refit or used-up item goes through saveRefit: its 'runs' effects stay on (E6-5d-2)", async () => {
+  const { level } = await import("./seed");
+  const { addCreatureToken } = await import("@/lib/db/tokens");
+  const { listEffectInstances } = await import("@/lib/db/effects");
+  const { saveRefit } = await import("@/lib/combat");
+  const { db } = await import("@/lib/db/connection");
+  const glow = saveEffectDef(null, { name: "Afterglow", description: "", modifiers: [{ kind: "boost", target: "defense", value: "+1" }], duration: { n: 2, unit: "rounds" } });
+  const lamp = item({ name: "Lamp", type: "utility" });
+  setStandingEffects({ item_id: lamp }, [{ id: glow, whenEnds: "runs" }]);
+  const lv = level("Refit"), tok = addCreatureToken(lv, creature("Lamplighter"), 0, 0);
+  db.prepare("UPDATE map_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify({ "main hand": lamp }), tok);
+  saveRefit(tok, { "main hand": null });
+  assert.deepEqual(listEffectInstances(lv).get(tok)?.map((a) => [a.effect.name, a.roundsLeft]), [["Afterglow", 2]]);
+});

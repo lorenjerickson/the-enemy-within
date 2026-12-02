@@ -23,3 +23,7 @@ export function afterUnequipping(tokenIds: number[], before: Equipment, after: E
     }
   return put;
 }
+
+/** A character's tokens (the ones its unequipped items' effects go on). */
+export const tokensOfCharacter = (characterId: number): number[] =>
+  db.prepare<[number], { id: number }>("SELECT id FROM map_tokens WHERE character_id = ?").all(characterId).map((r) => r.id);

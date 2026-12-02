@@ -1,4 +1,5 @@
 import { addToContainer, characterContainers, getCharacter, saveCharacter, takeFromStack, type Equipment } from "@/lib/db/catalog";
+import { afterUnequipping, tokensOfCharacter } from "@/lib/unequipping";
 import { getItem } from "@/lib/db/items";
 import { db } from "@/lib/db/connection";
 import type { EquipSlot } from "@/lib/itemTypes";
@@ -22,6 +23,7 @@ function saveEquipment(characterId: number, equipment: Equipment) {
   if (!c) return;
   const { id: _id, started_from, started_from_name: _t, ...rest } = c;
   saveCharacter(c.id, started_from, { ...rest, equipment });
+  afterUnequipping(tokensOfCharacter(c.id), c.equipment ?? {}, equipment); // its "runs" effects stay on (E6-5)
 }
 
 export function changeInventory(characterId: number, o: InventoryOp): string | null {

@@ -1,4 +1,5 @@
 import { addToContainer, characterContainers, getCharacter, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { afterUnequipping, tokensOfCharacter } from "@/lib/unequipping";
 import { listCharacterRankIds } from "@/lib/db/professions";
 import { listActions } from "@/lib/db/actions";
 import { getCreature } from "@/lib/db/creatures";
@@ -143,6 +144,7 @@ export function putOptions(tokenId: number, equipment: Equipment, plan: PlanStep
 export function saveRefit(tokenId: number, equipment: Equipment, swap?: Refit, before?: Equipment, put?: Put): void {
   const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
   if (!t) return;
+  const was = { ...(tokenWho(tokenId)?.equipment ?? {}) }; // as stored, for what leaves its slot (E6-5)
   // Put away: out of a pack (one of its stack) or a slot (emptied below), into the container.
   if (t.character_id && put) {
     if (put.from) {
@@ -160,6 +162,7 @@ export function saveRefit(tokenId: number, equipment: Equipment, swap?: Refit, b
     const c = getCharacter(t.character_id);
     if (c) { const { id: _id, started_from, started_from_name: _t, ...rest } = c; saveCharacter(c.id, started_from, { ...rest, equipment }); }
   } else db.prepare<[string, number]>("UPDATE map_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify(equipment), tokenId);
+  afterUnequipping(t.character_id ? tokensOfCharacter(t.character_id) : [tokenId], was, equipment); // its "runs" effects stay on (E6-5)
 }
 
 /**
