@@ -12,7 +12,7 @@ export default function LocationForm({ initial }: { initial?: Location }) {
     let grew = true;
     while (grew) {
       grew = false;
-      for (const l of all) if (l.parent_id !== null && excluded.has(l.parent_id) && !excluded.has(l.id)) { excluded.add(l.id); grew = true; }
+      for (const l of all) if (l.parentId !== null && excluded.has(l.parentId) && !excluded.has(l.id)) { excluded.add(l.id); grew = true; }
     }
   }
 
@@ -21,7 +21,7 @@ export default function LocationForm({ initial }: { initial?: Location }) {
       {!initial && <h2 className="text-xl font-semibold">New location</h2>}
       <input name="name" placeholder="Name (e.g. San Francisco)" required defaultValue={initial?.name} className="input w-full" />
       <input name="description" placeholder="Short description" defaultValue={initial?.description} className="input w-full" />
-      <select name="parent_id" defaultValue={initial?.parent_id ?? ""} className="select w-full">
+      <select name="parentId" defaultValue={initial?.parentId ?? ""} className="select w-full">
         <option value="">Top level (no parent)</option>
         {all
           .filter((l) => !excluded.has(l.id))

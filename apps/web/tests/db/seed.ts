@@ -26,6 +26,6 @@ export function creature(name: string, o: Parameters<typeof body>[1] = {}): numb
   return lastId("creatures");
 }
 export function level(name = "Ground"): number {
-  saveLocation(null, { parent_id: null, name: `Place ${name}`, description: "" });
+  saveLocation(null, { parentId: null, name: `Place ${name}`, description: "" });
   return addLevel(lastId("locations"), name);
 }

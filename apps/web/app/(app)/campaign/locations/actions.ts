@@ -47,10 +47,10 @@ const paddingFromForm = (formData: FormData) =>
 export async function submitLocation(id: number | null, formData: FormData) {
   await requireGm();
   const text = (k: string) => String(formData.get(k) ?? "").trim();
-  const parent_id = Number(formData.get("parent_id")) || null;
-  if (parent_id !== null && !listLocations().some((l) => l.id === parent_id)) throw new Error("Unknown parent location");
-  if (parent_id !== null && parent_id === id) throw new Error("A location cannot be inside itself");
-  saveLocation(id, { parent_id, name: text("name"), description: text("description") });
+  const parentId = Number(formData.get("parentId")) || null;
+  if (parentId !== null && !listLocations().some((l) => l.id === parentId)) throw new Error("Unknown parent location");
+  if (parentId !== null && parentId === id) throw new Error("A location cannot be inside itself");
+  saveLocation(id, { parentId, name: text("name"), description: text("description") });
   // A new location goes back to the list; editing one stays put (its Save button is in the page header).
   if (id === null) redirect("/campaign/locations");
   revalidatePath(`/campaign/locations/${id}`);

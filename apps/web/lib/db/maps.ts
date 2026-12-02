@@ -4,17 +4,17 @@ import type { MapBackground, MapImage, MapGrid, TemplateColors, MapLayer, Struct
 
 export interface Location {
   id: number;
-  parent_id: number | null;
+  parentId: number | null;
   name: string;
   description: string;
 }
 
 /** All locations, each with its ancestry path, e.g. "North America › United States › The West". */
 export function listLocations(): (Location & { path: string })[] {
-  const all = db.prepare<[], Location>("SELECT id, parent_id, name, description FROM locations").all();
+  const all = db.prepare<[], Location>("SELECT id, parent_id AS parentId, name, description FROM locations").all();
   const byId = new Map(all.map((l) => [l.id, l]));
   const path = (l: Location, seen = new Set<number>()): string[] => {
-    const parent = l.parent_id !== null ? byId.get(l.parent_id) : undefined;
+    const parent = l.parentId !== null ? byId.get(l.parentId) : undefined;
     if (!parent || seen.has(parent.id)) return [];
     seen.add(parent.id);
     return [...path(parent, seen), parent.name];
@@ -25,15 +25,15 @@ export function listLocations(): (Location & { path: string })[] {
 }
 
 export function getLocation(id: number): Location | undefined {
-  return db.prepare<[number], Location>("SELECT id, parent_id, name, description FROM locations WHERE id = ?").get(id);
+  return db.prepare<[number], Location>("SELECT id, parent_id AS parentId, name, description FROM locations WHERE id = ?").get(id);
 }
 
 /** Inserts when id is null, otherwise updates. */
 export function saveLocation(id: number | null, l: Omit<Location, "id">): void {
   if (id === null) {
-    db.prepare<Omit<Location, "id">>("INSERT INTO locations (parent_id, name, description) VALUES (@parent_id, @name, @description)").run(l);
+    db.prepare<Omit<Location, "id">>("INSERT INTO locations (parent_id, name, description) VALUES (@parentId, @name, @description)").run(l);
   } else {
-    db.prepare<Location>("UPDATE locations SET parent_id = @parent_id, name = @name, description = @description WHERE id = @id").run({ ...l, id });
+    db.prepare<Location>("UPDATE locations SET parent_id = @parentId, name = @name, description = @description WHERE id = @id").run({ ...l, id });
   }
 }
 
