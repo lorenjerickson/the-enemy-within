@@ -1,5 +1,5 @@
 import { db } from "@/lib/db/connection";
-import { landingRounds, reapplied } from "@tew/engine/effects";
+import { landingRounds, reapplied, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
 import type { Attribute } from "@/lib/attributes";
@@ -8,8 +8,11 @@ import { listCharacterRankIds } from "@/lib/db/professions";
 // ---------- Effects and modifiers (Poisoned…) ----------
 
 /** The catalog effects an item gives whoever has it equipped, or a creature always has (its "standing" effects). */
-/** An effect a use holds (backlog W): the catalog effect it came from, and its own copy (tuned, maybe). */
-export type EffectUse = { id: number; copy?: Effect };
+/**
+ * An effect a use holds (backlog W): the catalog effect it came from, and its own copy (tuned, maybe). An item's
+ * also says what happens to it when the item is unequipped (`whenEnds`, E6-4); a creature's never ends (innate).
+ */
+export type EffectUse = { id: number; copy?: Effect; whenEnds?: WhenEnds };
 /** A use's effects as stored: older ones are bare catalog ids. */
 export const usesOf = (json: string): EffectUse[] => (JSON.parse(json || "[]") as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u));
 /** A literal copy of a catalog effect as it is now (nothing shared with the catalog's). */
@@ -32,8 +35,11 @@ export const getStandingEffects = (owner: { item_id: number } | { creature_id: n
 /** Sets them by catalog id: kept ones keep their copies, new ones are copied from the catalog now. */
 export function setStandingEffects(owner: { item_id: number } | { creature_id: number }, effects: number[] | EffectUse[]): void {
   const [table, id] = standingTable(owner);
-  const next = (effects as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u));
-  db.prepare<[string, number]>(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(next, getStandingUses(owner))), id);
+  const was = getStandingUses(owner);
+  const next = (effects as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u))
+    // an item's grant keeps what it says about unequipping; a new one says "ends" (today's behaviour) until the form asks (E6-6)
+    .map((u) => ("item_id" in owner ? { ...u, whenEnds: u.whenEnds ?? was.find((w) => w.id === u.id)?.whenEnds ?? ("ends" as const) } : u));
+  db.prepare<[string, number]>(`UPDATE ${table} SET effects = ? WHERE id = ?`).run(JSON.stringify(withCopies(next, was)), id);
 }
 
 /**

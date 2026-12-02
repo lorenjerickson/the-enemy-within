@@ -89,6 +89,13 @@ export type TimeUnit = z.infer<typeof TimeUnit>;
 export const Duration = z.union([z.literal("instant"), z.literal("permanent"), z.object({ n: z.number().int().positive(), unit: TimeUnit })]);
 export type Duration = z.infer<typeof Duration>;
 
+/**
+ * What a grant does with its effect when its activation ends (E6-4: unequipped, out of the aura or the area): the effect
+ * ends at once, or it runs its own duration from then. Each grant whose activation can end says which.
+ */
+export const WhenEnds = z.enum(["ends", "runs"]);
+export type WhenEnds = z.infer<typeof WhenEnds>;
+
 /** An effect's lifecycle once it's on someone: the saves against it, what ends it (how long it lasts is its duration). */
 export const Lifecycle = z.object({
   saveAttr: NoneOr(Attribute), // to end it; one success does

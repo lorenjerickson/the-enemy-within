@@ -161,7 +161,7 @@ export interface EffectDef {
 }
 
 /** The domain's duration (E6): instant, permanent, or n of a unit (rounds, then clock units). */
-export type { Duration, TimeUnit } from "@tew/domain";
+export type { Duration, TimeUnit, WhenEnds } from "@tew/domain";
 /** Each unit in seconds: a round is 6 (ROUND_SECONDS). */
 export const UNIT_SECONDS: Record<TimeUnit, number> = { rounds: 6, seconds: 1, minutes: 60, hours: 3600, days: 86400, weeks: 604800 };
 

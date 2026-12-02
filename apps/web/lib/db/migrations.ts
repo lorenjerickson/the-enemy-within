@@ -218,6 +218,13 @@ export function runMigrations(): void {
           if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
         }
   });
+  // An item's effects say what happens when it's unequipped (E6-4): "ends" written onto every one (today's behaviour).
+  once("item grants say when they end (E6-4b)", () => {
+    for (const r of db.prepare<[], { id: number; effects: string }>("SELECT id, effects FROM items").all()) {
+      const uses = usesOf(r.effects).map((u) => ({ ...u, whenEnds: u.whenEnds ?? "ends" }));
+      db.prepare("UPDATE items SET effects = ? WHERE id = ?").run(JSON.stringify(uses), r.id);
+    }
+  });
 
 
 
