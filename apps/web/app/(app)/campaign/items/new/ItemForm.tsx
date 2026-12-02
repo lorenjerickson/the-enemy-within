@@ -12,7 +12,7 @@ export default function ItemForm({ initial }: { initial?: Item }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [type, setType] = useState<string>(initial?.type ?? "");
-  const [stackable, setStackable] = useState((initial?.max_stack ?? 1) > 1);
+  const [stackable, setStackable] = useState((initial?.maxStack ?? 1) > 1);
 
   return (
     <form action={submitItem.bind(null, initial?.id ?? null)} className="space-y-3 max-w-2xl">
@@ -57,7 +57,7 @@ export default function ItemForm({ initial }: { initial?: Item }) {
           <label className="floating-label"><span>To-hit modifier (e.g. 1d4 or -2)</span>
             <input name="attack" pattern={MODIFIER_PATTERN} placeholder="To-hit modifier (e.g. 1d4 or -2)" defaultValue={initial?.attack ?? ""} className="input w-full" /></label>
           <label className="floating-label col-span-2"><span>Effective range in feet (5 = melee reach)</span>
-            <input name="range_ft" type="number" min="5" step="5" placeholder="Effective range in feet (5 = melee reach)" defaultValue={initial?.range_ft ?? 5} className="input w-full" /></label>
+            <input name="range_ft" type="number" min="5" step="5" placeholder="Effective range in feet (5 = melee reach)" defaultValue={initial?.rangeFt ?? 5} className="input w-full" /></label>
         </div>
       )}
       {type === "consumable" && (
@@ -69,7 +69,7 @@ export default function ItemForm({ initial }: { initial?: Item }) {
           {stackable && (
             <div className="flex-1">
               <label className="floating-label"><span>Max stack size</span>
-                <input name="max_stack" type="number" min="2" required placeholder="Max stack size" defaultValue={initial?.max_stack ?? undefined} className="input w-full" /></label>
+                <input name="max_stack" type="number" min="2" required placeholder="Max stack size" defaultValue={initial?.maxStack ?? undefined} className="input w-full" /></label>
             </div>
           )}
         </div>

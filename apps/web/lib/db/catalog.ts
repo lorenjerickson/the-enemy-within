@@ -14,7 +14,7 @@ import type { Effect } from "@tew/engine/effects";
 import type { TargetWho, TargetCount } from "@/lib/sides";
 import { asSpeed } from "@/lib/speed";
 
-const ITEM_COLUMNS = "id, name, description, image, type, weight, value, rarity, durability, defense, damage, attack, max_stack, capacity, slots, range_ft, hands";
+const ITEM_COLUMNS = "id, name, description, image, type, weight, value, rarity, durability, defense, damage, attack, max_stack AS maxStack, capacity, slots, range_ft AS rangeFt, hands"; // the table keeps snake_case columns
 
 type ItemRow = Omit<Item, "slots"> & { slots: string };
 
@@ -35,13 +35,13 @@ export function saveItem(id: number | null, item: Omit<Item, "id">): void {
   if (id === null) {
     db.prepare<Omit<ItemRow, "id">>(
       `INSERT INTO items (name, description, image, type, weight, value, rarity, durability, defense, damage, attack, max_stack, capacity, slots, range_ft, hands)
-       VALUES (@name, @description, @image, @type, @weight, @value, @rarity, @durability, @defense, @damage, @attack, @max_stack, @capacity, @slots, @range_ft, @hands)`
+       VALUES (@name, @description, @image, @type, @weight, @value, @rarity, @durability, @defense, @damage, @attack, @maxStack, @capacity, @slots, @rangeFt, @hands)`
     ).run(params);
   } else {
     db.prepare<ItemRow>(
       `UPDATE items SET name = @name, description = @description, image = @image, type = @type, weight = @weight,
          value = @value, rarity = @rarity, durability = @durability, defense = @defense, damage = @damage,
-         attack = @attack, max_stack = @max_stack, capacity = @capacity, slots = @slots, range_ft = @range_ft, hands = @hands
+         attack = @attack, max_stack = @maxStack, capacity = @capacity, slots = @slots, range_ft = @rangeFt, hands = @hands
        WHERE id = @id`
     ).run({ ...params, id });
   }
@@ -462,7 +462,7 @@ export function characterContainers(characterId: number): { slot: EquipSlot; con
 export function addToContainer(characterId: number, containerId: number, itemId: number, qty: number): number {
   const container = getItem(containerId), item = getItem(itemId);
   if (!container?.capacity || !item || item.id === containerId) return qty;
-  const max = Math.max(1, item.max_stack ?? 1);
+  const max = Math.max(1, item.maxStack ?? 1);
   return db.transaction(() => {
     const stacks = db.prepare<[number, number], { id: number; item_id: number; qty: number }>("SELECT id, item_id, qty FROM container_items WHERE character_id = ? AND container_id = ?").all(characterId, containerId);
     const fill = fillStacks(stacks, itemId, qty, max, container.capacity!);

@@ -15,7 +15,7 @@ const act = (name: string) => ({ name, description: "", roll: "normal", attack: 
 const pack = item({ name: "Pack", type: "container", capacity: 4, slots: ["back"] });
 const pouch = item({ name: "Pouch", type: "container", capacity: 1, slots: ["waist"] });
 const belt = item({ name: "Belt", type: "container", capacity: 4, slots: ["waist"] });
-const salts = item({ name: "Salts", type: "consumable", max_stack: 5 });
+const salts = item({ name: "Salts", type: "consumable", maxStack: 5 });
 const rope = item({ name: "Rope" });
 const lamp = item({ name: "Lamp", slots: ["off hand"], hands: 1 });
 saveAction(null, { item_id: salts }, Object.assign(act("Revive"), { targets: "self" }) as never);

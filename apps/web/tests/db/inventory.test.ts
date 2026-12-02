@@ -6,7 +6,7 @@ import { changeInventory } from "@/lib/inventory";
 
 const pack = item({ name: "Pack", type: "container", capacity: 2, slots: ["back"] });
 const belt = item({ name: "Belt", type: "container", capacity: 1, slots: ["waist"] });
-const ammo = item({ name: "Bullets", type: "consumable", max_stack: 10 });
+const ammo = item({ name: "Bullets", type: "consumable", maxStack: 10 });
 const knife = item({ name: "Knife", type: "weapon", slots: ["main hand", "off hand"], hands: 1, damage: "1d4" });
 const rifle = item({ name: "Rifle", type: "weapon", slots: ["main hand"], hands: 2, damage: "2d8" });
 const torch = item({ name: "Torch", slots: ["off hand"], hands: 1 });

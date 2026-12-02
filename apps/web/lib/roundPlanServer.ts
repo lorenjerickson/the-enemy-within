@@ -186,7 +186,7 @@ export function addPlanStep(p: Planner, step: StepRequest): string | null {
       const item = option?.items.find((i) => i.id === Number(step.swap?.item));
       if (!option || !item) return "Pick what to swap in";
       const other = option.slot === "main hand" ? "off hand" : option.slot === "off hand" ? "main hand" : undefined;
-      const range = getItem(item.id)?.range_ft ?? 5;
+      const range = getItem(item.id)?.rangeFt ?? 5;
       swap = {
         slot: option.slot, item: { id: item.id, name: item.name }, from: option.current,
         ...(item.hands === 2 && other && equipment[other] ? { clears: other } : {}),

@@ -29,7 +29,7 @@ export async function submitItem(id: number | null, formData: FormData) {
   const slots = formData.getAll("slots").map(String) as EquipSlot[];
   if (!slots.every((slot) => EQUIP_SLOTS.includes(slot))) throw new Error("Invalid equipment slot");
   const capacity = type === "container" ? Math.max(1, Math.round(num("capacity"))) : null;
-  const max_stack = type === "consumable" ? (stackable ? Math.max(2, Math.round(num("max_stack"))) : 1) : null;
+  const maxStack = type === "consumable" ? (stackable ? Math.max(2, Math.round(num("max_stack"))) : 1) : null;
   const durability = Math.min(100, Math.max(1, Math.round(num("durability"))));
 
   const image = await imageFromForm(formData, "item", text("name"));
@@ -46,10 +46,10 @@ export async function submitItem(id: number | null, formData: FormData) {
     defense,
     damage,
     attack,
-    max_stack,
+    maxStack,
     capacity,
     slots,
-    range_ft: type === "weapon" ? Math.max(5, Math.round(num("range_ft") / 5) * 5 || 5) : 5,
+    rangeFt: type === "weapon" ? Math.max(5, Math.round(num("range_ft") / 5) * 5 || 5) : 5,
     hands: ([0, 1, 2].includes(num("hands")) ? num("hands") : 0) as 0 | 1 | 2,
   });
   redirect("/campaign/items");

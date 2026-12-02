@@ -67,7 +67,7 @@ type Parity<Dom, App, Differ extends string = never, DomOnly extends string = ne
     : false;
 
 export type Checks = [
-  Expect<Parity<D.Item, Item>>,
+  Expect<Same<Unbrand<D.Item>, Item>>, // the domain's fields (since I1)
   Expect<Parity<D.CreatureKind, Creature>>, // the app's "creature" is the catalogue's creature kind
   // A character: the domain's player and world; `startedFrom` is the app's `started_from` (with its joined name).
   Expect<Parity<D.Character, Character, never, "player_id" | "world_id", "started_from_name">>,

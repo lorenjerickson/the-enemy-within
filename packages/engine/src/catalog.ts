@@ -17,10 +17,10 @@ export interface Item {
   defense: string | null; // dice formula, armor only
   damage: string | null; // dice formula, weapons only
   attack: string | null; // to-hit modifier (dice or flat), weapons only
-  max_stack: number | null; // consumables only; 1 = not stackable
+  maxStack: number | null; // consumables only; 1 = not stackable
   capacity: number | null; // containers only; number of item slots (a stack fills one slot)
   slots: EquipSlot[]; // slots this item can be equipped in; empty = not equippable
-  range_ft: number; // weapons: effective range (5 = melee reach)
+  rangeFt: number; // weapons: effective range (5 = melee reach)
   hands: 0 | 1 | 2; // held in one hand, both hands, or not held
 }
 

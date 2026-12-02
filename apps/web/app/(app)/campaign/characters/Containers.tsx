@@ -33,7 +33,7 @@ export default function Containers({ characterId }: { characterId: number }) {
             <select name="item" className="select select-sm flex-1" required defaultValue="">
               <option value="" disabled>Add from the catalogue…</option>
               {items.filter((i) => i.id !== c.container.id).map((i) => (
-                <option key={i.id} value={i.id}>{i.name}{(i.max_stack ?? 1) > 1 ? ` (stacks to ${i.max_stack})` : ""}</option>
+                <option key={i.id} value={i.id}>{i.name}{(i.maxStack ?? 1) > 1 ? ` (stacks to ${i.maxStack})` : ""}</option>
               ))}
             </select>
             <input name="qty" type="number" min={1} defaultValue={1} className="input input-sm w-20" aria-label="How many" />

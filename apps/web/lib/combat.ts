@@ -56,7 +56,7 @@ export function saveHp(tokenId: number, hp: number): void {
 export function attackRange(tokenId: number, equipment?: Equipment): number {
   const main = (equipment ?? tokenWho(tokenId)?.equipment)?.["main hand"];
   const weapon = main ? getItem(main) : undefined;
-  return Math.max(1, Math.round((weapon?.range_ft ?? 5) / 5));
+  return Math.max(1, Math.round((weapon?.rangeFt ?? 5) / 5));
 }
 
 /** Who a token is (its character or creature), wearing its own equipment: a creature token's refits stay with it. */
@@ -113,7 +113,7 @@ export function putOptions(tokenId: number, equipment: Equipment, plan: PlanStep
   const away = (Object.entries(equipment) as [EquipSlot, number | null][]).flatMap(([slot, id]) => {
     const item = id ? getItem(id) : undefined;
     if (!item || slot === "container" || item.capacity) return []; // a container stays worn (empty it first, out of a round)
-    const into = containers.filter((c) => c.container.id !== item.id && room(c, item.id, item.max_stack ?? 1)).map((c) => ({ id: c.container.id, name: c.container.name, belt: c.slot === "waist" }));
+    const into = containers.filter((c) => c.container.id !== item.id && room(c, item.id, item.maxStack ?? 1)).map((c) => ({ id: c.container.id, name: c.container.name, belt: c.slot === "waist" }));
     return [{ slot, item: { id: item.id, name: item.name }, into }];
   });
   const beltC = containers.find((c) => c.slot === "waist");
@@ -125,7 +125,7 @@ export function putOptions(tokenId: number, equipment: Equipment, plan: PlanStep
           seen.add(s.item.id);
           const have = c.stacks.filter((x) => x.item.id === s.item.id).reduce((n, x) => n + x.qty, 0);
           const moved = puts.filter((p) => p.from?.id === c.container.id && p.item.id === s.item.id).length;
-          return have - moved > 0 ? [{ item: { id: s.item.id, name: s.item.name }, from: { id: c.container.id, name: c.container.name }, room: room(beltC, s.item.id, s.item.max_stack ?? 1) }] : [];
+          return have - moved > 0 ? [{ item: { id: s.item.id, name: s.item.name }, from: { id: c.container.id, name: c.container.name }, room: room(beltC, s.item.id, s.item.maxStack ?? 1) }] : [];
         });
       })
     : [];
@@ -203,7 +203,7 @@ export function gearActions(tokenId: number, equipment?: Equipment, opts: { pack
     ...Object.entries(equipment ?? who.equipment ?? {}).flatMap(([slot, id]) => {
       const item = id ? getItem(id) : undefined;
       const where = slot === "main hand" || slot === "off hand" ? ("hand" as const) : ("worn" as const);
-      return item ? listActions({ item_id: item.id }).map((a) => ({ a, source: item.name, itemRange: item.range_ft, item: { id: item.id, where } })) : [];
+      return item ? listActions({ item_id: item.id }).map((a) => ({ a, source: item.name, itemRange: item.rangeFt, item: { id: item.id, where } })) : [];
     }),
   ];
   // Carried in their containers (not also equipped): a belt's are at hand. A pack's only out of encounters (packs):
@@ -213,7 +213,7 @@ export function gearActions(tokenId: number, equipment?: Equipment, opts: { pack
     ? characterContainers(t.character_id).filter((c) => c.slot === "waist" || opts.packs).flatMap((c) => {
         return c.stacks
           .filter((s, i) => !worn.has(s.item.id) && c.stacks.findIndex((x) => x.item.id === s.item.id) === i)
-          .flatMap((s) => listActions({ item_id: s.item.id }).map((a) => ({ a, source: `${s.item.name}, ${c.slot === "waist" ? "on" : "from"} ${c.container.name}`, itemRange: s.item.range_ft, item: { id: s.item.id, where: c.slot === "waist" ? ("belt" as const) : ("pack" as const), container: c.container.id } })));
+          .flatMap((s) => listActions({ item_id: s.item.id }).map((a) => ({ a, source: `${s.item.name}, ${c.slot === "waist" ? "on" : "from"} ${c.container.name}`, itemRange: s.item.rangeFt, item: { id: s.item.id, where: c.slot === "waist" ? ("belt" as const) : ("pack" as const), container: c.container.id } })));
       })
     : [];
   owned.push(...carried.filter((x) => !owned.some((o) => o.a.id === x.a.id)));
@@ -221,7 +221,7 @@ export function gearActions(tokenId: number, equipment?: Equipment, opts: { pack
   for (const b of opts.onBelt ?? []) {
     const item = getItem(b.id);
     if (!item) continue;
-    for (const a of listActions({ item_id: item.id })) if (!owned.some((o) => o.a.id === a.id)) owned.push({ a, source: `${item.name}, on ${b.containerName}`, itemRange: item.range_ft, item: { id: item.id, where: "belt", container: b.container } });
+    for (const a of listActions({ item_id: item.id })) if (!owned.some((o) => o.a.id === a.id)) owned.push({ a, source: `${item.name}, on ${b.containerName}`, itemRange: item.rangeFt, item: { id: item.id, where: "belt", container: b.container } });
   }
   // An item's action with no range of its own (0) reaches as far as the item does.
   return owned.map(({ a, source, itemRange, item }) => ({ ...(item ? { item } : {}), ...gearOf(a, (id) => effectToApply(id), itemRange), source }));

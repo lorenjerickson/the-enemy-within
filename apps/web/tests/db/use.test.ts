@@ -9,8 +9,8 @@ const act = (name: string) => ({ name, description: "", roll: "normal", attack: 
 
 const pack = item({ name: "Pack", type: "container", capacity: 4, slots: ["back"] });
 const belt = item({ name: "Belt", type: "container", capacity: 4, slots: ["waist"] });
-const bandage = item({ name: "Bandage", type: "consumable", max_stack: 10 });
-const salts = item({ name: "Salts", type: "consumable", max_stack: 5 });
+const bandage = item({ name: "Bandage", type: "consumable", maxStack: 10 });
+const salts = item({ name: "Salts", type: "consumable", maxStack: 5 });
 const lamp = item({ name: "Lamp", slots: ["off hand"], hands: 1 });
 const mask = item({ name: "Mask", type: "armor", slots: ["head"] });
 saveAction(null, { item_id: bandage }, act("Bind"));

@@ -8,7 +8,7 @@ import { MOVEMENT_TYPES } from "@/lib/creatureTypes";
 const lastId = (table: string) => (db.prepare(`SELECT max(id) AS id FROM "${table}"`).get() as { id: number }).id;
 
 export function item(o: Partial<Omit<Item, "id">> & { name: string }): number {
-  saveItem(null, { description: "", image: null, type: "utility", weight: 1, value: 1, rarity: "common", durability: 100, defense: null, damage: null, attack: null, max_stack: 1, capacity: null, slots: [], range_ft: 5, hands: 0, ...o });
+  saveItem(null, { description: "", image: null, type: "utility", weight: 1, value: 1, rarity: "common", durability: 100, defense: null, damage: null, attack: null, maxStack: 1, capacity: null, slots: [], rangeFt: 5, hands: 0, ...o });
   return lastId("items");
 }
 
