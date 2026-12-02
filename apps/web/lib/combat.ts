@@ -1,4 +1,5 @@
-import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, getItem, listActions, listItems, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, listCharacterRankIds, getCharacter, getCreatureKind, listActions, takeCarried, takeFromStack, saveCharacter, type Creature, type Equipment } from "@/lib/db/catalog";
+import { getItem, listItems } from "@/lib/db/items";
 import { listTokens, listTokenStatuses } from "@/lib/db/tokens";
 import { listEffectInstances } from "@/lib/db/effects";
 import { effectToApply } from "@/lib/db/effectCatalog";

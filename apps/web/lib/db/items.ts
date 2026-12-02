@@ -1,0 +1,39 @@
+/**
+ * The item catalogue as stored (the items table, its snake_case columns read as the domain's fields). The app reaches it
+ * through services.items (the ratchet bars app/ from this file); rank grants and containers stay in lib/db/catalog.ts.
+ */
+import { db } from "@/lib/db/connection";
+import type { Item } from "@tew/engine/catalog";
+
+export const ITEM_COLUMNS = "id, name, description, image, type, weight, value, rarity, durability, defense, damage, attack, max_stack AS maxStack, capacity, slots, range_ft AS rangeFt, hands"; // the table keeps snake_case columns
+
+export type ItemRow = Omit<Item, "slots"> & { slots: string };
+
+export const parseItem = (row: ItemRow): Item => ({ ...row, slots: JSON.parse(row.slots) });
+
+export function listItems(): Item[] {
+  return db.prepare<[], ItemRow>(`SELECT ${ITEM_COLUMNS} FROM items ORDER BY name`).all().map(parseItem);
+}
+
+export function getItem(id: number): Item | undefined {
+  const row = db.prepare<[number], ItemRow>(`SELECT ${ITEM_COLUMNS} FROM items WHERE id = ?`).get(id);
+  return row && parseItem(row);
+}
+
+/** Inserts when id is null, otherwise updates. */
+export function saveItem(id: number | null, item: Omit<Item, "id">): void {
+  const params = { ...item, slots: JSON.stringify(item.slots) };
+  if (id === null) {
+    db.prepare<Omit<ItemRow, "id">>(
+      `INSERT INTO items (name, description, image, type, weight, value, rarity, durability, defense, damage, attack, max_stack, capacity, slots, range_ft, hands)
+       VALUES (@name, @description, @image, @type, @weight, @value, @rarity, @durability, @defense, @damage, @attack, @maxStack, @capacity, @slots, @rangeFt, @hands)`
+    ).run(params);
+  } else {
+    db.prepare<ItemRow>(
+      `UPDATE items SET name = @name, description = @description, image = @image, type = @type, weight = @weight,
+         value = @value, rarity = @rarity, durability = @durability, defense = @defense, damage = @damage,
+         attack = @attack, max_stack = @maxStack, capacity = @capacity, slots = @slots, range_ft = @rangeFt, hands = @hands
+       WHERE id = @id`
+    ).run({ ...params, id });
+  }
+}

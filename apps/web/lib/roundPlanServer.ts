@@ -1,6 +1,6 @@
 import { downTokens, setTokenTarget, listTokens, getTokenMover, tokenLabels } from "@/lib/db/tokens";
 import { listMapTriggers } from "@/lib/db/traps";
-import { getItem } from "@/lib/db/catalog";
+import { getItem } from "@/lib/db/items";
 import { setPlanRolled, getRoundPlan, saveRoundPlan } from "@/lib/db/rounds";
 import { getEncounter } from "@/lib/db/encounters";
 import { isGridlessLevel, listStructures } from "@/lib/db/maps";

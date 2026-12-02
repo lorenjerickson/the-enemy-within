@@ -1,6 +1,7 @@
 import { asSpeed, feetPerSecond, formatSpeed } from "@/lib/speed";
 import { MOVEMENT_TYPES } from "@/lib/creatureTypes";
-import { characterContainers, getItem } from "@/lib/db/catalog";
+import { characterContainers } from "@/lib/db/catalog";
+import { getItem } from "@/lib/db/items";
 import { characterPlayers, listTokenStatuses, tokenLabels } from "@/lib/db/tokens";
 import { db } from "@/lib/db/connection";
 import { currentScope, services } from "@/lib/services";

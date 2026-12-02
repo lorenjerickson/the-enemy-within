@@ -1,7 +1,8 @@
 import { asSpeed } from "@/lib/speed";
 import { CREATURE_TYPES, type CreatureType } from "@/lib/creatureTypes";
 import { EQUIP_SLOTS } from "@/lib/itemTypes";
-import { listItems, type Creature, type Equipment } from "@/lib/db/catalog";
+import { type Creature, type Equipment } from "@/lib/db/catalog";
+import { listItems } from "@/lib/db/items";
 import { imageFromForm } from "@/lib/images";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { MOVEMENT_TYPES, type Movement } from "@/lib/creatureTypes";

@@ -1,4 +1,5 @@
-import { addToContainer, characterContainers, getCharacter, getItem, saveCharacter, takeFromStack, type Equipment } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, getCharacter, saveCharacter, takeFromStack, type Equipment } from "@/lib/db/catalog";
+import { getItem } from "@/lib/db/items";
 import { db } from "@/lib/db/connection";
 import type { EquipSlot } from "@/lib/itemTypes";
 
