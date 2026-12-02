@@ -12,7 +12,7 @@ import { type LastingArea } from "@/lib/aoe";
 import { drawTrap } from "./trapDraw";
 
 import type { MapTrigger } from "@/lib/triggers";
-import { drawEffect } from "@/lib/effects";
+import { drawVfx } from "@/lib/vfxDraw";
 
 export const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -57,7 +57,7 @@ export interface MapState {
   effects: MapVfx[];
   lasting: LastingArea[]; // areas actions left on the map for a while
   time: number; // seconds, drives animated effects
-  showEffectAreas: boolean; // outline placed effects (while editing effects)
+  showVfxAreas: boolean; // outline placed effects (while editing effects)
 }
 
 export type CellRect = { col: number; row: number; cols: number; rows: number };
@@ -313,8 +313,8 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
       const area = placed
         ? { x: x0 + e.x! * size, y: y0 + e.y! * size, w: e.w! * size, h: e.h! * size, placed: true }
         : { x: 0, y: 0, w, h, placed: false };
-      drawEffect(ctx, e.kind, area, e.intensity, state.time, size);
-      if (placed && state.showEffectAreas) {
+      drawVfx(ctx, e.kind, area, e.intensity, state.time, size);
+      if (placed && state.showVfxAreas) {
         ctx.save();
         ctx.setLineDash([4, 4]);
         ctx.strokeStyle = "rgba(167,139,250,0.6)";

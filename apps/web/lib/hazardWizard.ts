@@ -5,7 +5,7 @@
  */
 import { NO_SAVE_DC, UNTIL_REMOVED, type AreaFires } from "@/lib/aoe";
 import type { Attribute } from "@/lib/attributes";
-import type { EffectKind } from "@/lib/effects";
+import type { VfxKind } from "@/lib/vfxDraw";
 import type { Effect } from "@tew/engine/effects";
 import { tunableCopy } from "@/lib/effectCopy";
 import { TRAITS, type Hazard, type SetOffBy, type Trait } from "@/lib/hazards";
@@ -32,7 +32,7 @@ export interface Answers {
   stops: boolean;
   visibility: "shown" | "hidden" | "gm";
   findDc: number;
-  look: EffectKind | "none"; // none: an outline only (a pit)
+  look: VfxKind | "none"; // none: an outline only (a pit)
   sound: number | null; // an audio asset
   soundHidden: boolean; // heard even before it's found
   obscures: boolean; // fog, smoke: cuts sight into it

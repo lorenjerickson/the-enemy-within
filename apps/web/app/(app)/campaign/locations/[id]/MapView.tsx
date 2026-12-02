@@ -46,7 +46,7 @@ import { placeImprovise } from "../../../../(play)/play/actions";
 import { gmLandMiss, gmPlaceImprovise } from "../../../../(play)/play/gmActions";
 import { templateArea, type Template } from "@/lib/templates";
 
-import EffectsEditor, { type EffectTool } from "./EffectsEditor";
+import VfxEditor, { type VfxTool } from "./VfxEditor";
 import type { ScriptNames } from "@/lib/scriptSchema";
 import ControlsEditor from "./ControlsEditor";
 import ControlButtons from "./ControlButtons";
@@ -56,7 +56,7 @@ import StructureEditor, { type StructureTool } from "./StructureEditor";
 import GridEditor from "./GridEditor";
 import BackgroundEditor from "./BackgroundEditor";
 import MapImageEditor from "./MapImageEditor";
-import { placeArea as drawArea, placeTrigger, removeTrigger, placeSecret, removeSecret, revealSecret, lockDoor, changeLockDc, setWallsHidden, placeInStartArea, setPartyStart, removePartyStart, renameThing, switchThing, moveEffectTo, placeEffect, changeEffectIntensity, removeEffect, movePositionalSoundTo, changeFigureHeight, placeCharacterTokenAt, runControl, changeNoteSize, editNote, placeNote, removeNote, toggleDoor, changeIllumination, placeLight, removeLight, placePositionalSound, moveTileTo, moveTokenTo, placeCreatureToken, placeStructure, placeTile, removeStructure, removeAllStructures, moveStructureEnds, breakStructure, removeTile, removeToken, toggleLayer } from "../actions";
+import { placeArea as drawArea, placeTrigger, removeTrigger, placeSecret, removeSecret, revealSecret, lockDoor, changeLockDc, setWallsHidden, placeInStartArea, setPartyStart, removePartyStart, renameThing, switchThing, moveVfxTo, placeVfx, changeVfxIntensity, removeVfx, movePositionalSoundTo, changeFigureHeight, placeCharacterTokenAt, runControl, changeNoteSize, editNote, placeNote, removeNote, toggleDoor, changeIllumination, placeLight, removeLight, placePositionalSound, moveTileTo, moveTokenTo, placeCreatureToken, placeStructure, placeTile, removeStructure, removeAllStructures, moveStructureEnds, breakStructure, removeTile, removeToken, toggleLayer } from "../actions";
 import { GM_ONLY_LAYERS, capitalize, type Area, EyeIcon, type MapState, type CellRect, useImage, noteLayout, SCENE, JOIN_DISTANCE, fitScene, gridOrigin, figureCells, HOLD_MS, LIFT_MS, PING_MS, FX_MS, SIGHT, LAYER_RENDERERS } from "./mapLayers";
 
 /**
@@ -360,15 +360,15 @@ export default function MapView({
   // Animate: ~25 frames a second while effects are showing, ~8 while any light flickers.
   const [, setFlickerTick] = useState(0);
   const anyFlicker = optimisticLights.some((l) => l.flicker) && !hiddenSet.has("lighting");
-  const anyEffect = (effects.length > 0 || lasting.length > 0) && !hiddenSet.has("effects");
+  const anyVfx = (effects.length > 0 || lasting.length > 0) && !hiddenSet.has("effects");
   // Placed effects, with moves shown straight away (optimistic) and the one being dragged offset by the drag.
-  const [optimisticEffects, moveEffectLocally] = useOptimistic(effects, (es: MapVfx[], m: { id: number; x: number; y: number }) =>
+  const [optimisticVfx, moveVfxLocally] = useOptimistic(effects, (es: MapVfx[], m: { id: number; x: number; y: number }) =>
     es.map((e) => (e.id === m.id ? { ...e, x: m.x, y: m.y } : e))
   );
-  const [draggingEffect, setDraggingEffect] = useState<{ id: number; grab: { x: number; y: number }; dx: number; dy: number } | null>(null);
-  const drawnEffects = draggingEffect
-    ? optimisticEffects.map((e) => (e.id === draggingEffect.id ? { ...e, x: e.x! + draggingEffect.dx, y: e.y! + draggingEffect.dy } : e))
-    : optimisticEffects;
+  const [draggingVfx, setDraggingVfx] = useState<{ id: number; grab: { x: number; y: number }; dx: number; dy: number } | null>(null);
+  const drawnVfx = draggingVfx
+    ? optimisticVfx.map((e) => (e.id === draggingVfx.id ? { ...e, x: e.x! + draggingVfx.dx, y: e.y! + draggingVfx.dy } : e))
+    : optimisticVfx;
   // Pings (in a session): press and hold to point at a spot; everyone's pings are fetched every second.
   const [pings, setPings] = useState<{ key: string; x: number; y: number; name: string; gm: boolean; at: number }[]>([]);
   const lastPingId = useRef(0);
@@ -403,7 +403,7 @@ export default function MapView({
   const anyPing = pings.some((p) => Date.now() - p.at < PING_MS);
   const anyFx = scriptFx.some((f) => Date.now() < f.starts + FX_MS);
   const replaying = !!replay && Date.now() < replay.starts + (replay.frames.length + 1) * 1000;
-  const frameMs = anyEffect || anyPing || replaying || anyFx ? 33 : contest ? 60 : anyFlicker ? 120 : 0; // a replay redraws often so tokens glide
+  const frameMs = anyVfx || anyPing || replaying || anyFx ? 33 : contest ? 60 : anyFlicker ? 120 : 0; // a replay redraws often so tokens glide
   useEffect(() => {
     if (!frameMs) return;
     const t = setInterval(() => setFlickerTick((n) => n + 1), frameMs);
@@ -411,9 +411,9 @@ export default function MapView({
   }, [frameMs]);
 
   // Effects: choose a built-in effect, then add it to the whole map or click to place it.
-  const [effectTool, setEffectTool] = useState<EffectTool>({ kind: "rain", intensity: 0.5, wholeMap: true });
+  const [effectTool, setVfxTool] = useState<VfxTool>({ kind: "rain", intensity: 0.5, wholeMap: true });
   // Dragging out a placed effect's area, corner to corner, in grid units.
-  const [effectDrag, setEffectDrag] = useState<{ start: { x: number; y: number }; end: { x: number; y: number } } | null>(null);
+  const [effectDrag, setVfxDrag] = useState<{ start: { x: number; y: number }; end: { x: number; y: number } } | null>(null);
   // Effect areas snap to quarter cells, or 1/20 of a unit on gridless maps.
   const quarter = (v: number) => (gridless ? snapHeight(v) : Math.round(v * 4) / 4);
   const effectRect = (d: NonNullable<typeof effectDrag>) => ({
@@ -674,7 +674,7 @@ export default function MapView({
       return { ...t, col: at.x, row: at.y };
     }), tokenImages: loadedTileImages, positional: drawnPositional, illumination: readOnly ? shownIllumination : 1, figureHeight,
     lights: optimisticLights, showLightAreas: selected === "lighting", notes: drawnNotes, secrets: optimisticSecrets, triggers: readOnly ? [] : optimisticTriggers, seenTriggers: readOnly ? optimisticTriggers : [],
-    effects: drawnEffects, lasting: [...(replayFrame ? lasting.filter((l) => !(replay?.newAreas ?? []).some((n) => n.id === l.id && n.sec > replayFrame.sec)) : lasting), ...(replayFrame ? [] : auraLooks)], time: performance.now() / 1000, showEffectAreas: selected === "effects",
+    effects: drawnVfx, lasting: [...(replayFrame ? lasting.filter((l) => !(replay?.newAreas ?? []).some((n) => n.id === l.id && n.sec > replayFrame.sec)) : lasting), ...(replayFrame ? [] : auraLooks)], time: performance.now() / 1000, showVfxAreas: selected === "effects",
   };
 
   /** The select() option at a point (grid units): a token, a door (near its line), a light, or a placed effect. */
@@ -1062,17 +1062,17 @@ export default function MapView({
     if (e.button === 0 && selected === "effects") {
       const { gx, gy } = gridAt(e);
       // Pressing inside a placed effect (topmost first) picks it up to move it.
-      const hit = [...optimisticEffects].reverse().find(
+      const hit = [...optimisticVfx].reverse().find(
         (f) => f.w !== null && f.h !== null && gx >= f.x! && gx <= f.x! + f.w && gy >= f.y! && gy <= f.y! + f.h
       );
       if (hit) {
-        setDraggingEffect({ id: hit.id, grab: { x: gx, y: gy }, dx: 0, dy: 0 });
+        setDraggingVfx({ id: hit.id, grab: { x: gx, y: gy }, dx: 0, dy: 0 });
         e.currentTarget.setPointerCapture(e.pointerId);
         return;
       }
       if (effectTool.wholeMap) return;
       const corner = { x: quarter(gx), y: quarter(gy) };
-      setEffectDrag({ start: corner, end: corner });
+      setVfxDrag({ start: corner, end: corner });
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
@@ -1243,10 +1243,10 @@ export default function MapView({
       setResizingNote({ id: n.id, w: Math.max(0.6, gx - n.x), h: Math.max(0.6, gy - n.y) });
       return;
     }
-    if (draggingEffect) {
+    if (draggingVfx) {
       const { gx, gy } = gridAt(e);
-      const dx = quarter(gx - draggingEffect.grab.x), dy = quarter(gy - draggingEffect.grab.y);
-      if (dx !== draggingEffect.dx || dy !== draggingEffect.dy) setDraggingEffect({ ...draggingEffect, dx, dy });
+      const dx = quarter(gx - draggingVfx.grab.x), dy = quarter(gy - draggingVfx.grab.y);
+      if (dx !== draggingVfx.dx || dy !== draggingVfx.dy) setDraggingVfx({ ...draggingVfx, dx, dy });
       return;
     }
     if (startDrag) {
@@ -1264,7 +1264,7 @@ export default function MapView({
     if (effectDrag) {
       const { gx, gy } = gridAt(e);
       const end = { x: quarter(gx), y: quarter(gy) };
-      if (end.x !== effectDrag.end.x || end.y !== effectDrag.end.y) setEffectDrag({ ...effectDrag, end });
+      if (end.x !== effectDrag.end.x || end.y !== effectDrag.end.y) setVfxDrag({ ...effectDrag, end });
       return;
     }
     if (draggingSound) {
@@ -1361,15 +1361,15 @@ export default function MapView({
       });
       return;
     }
-    if (draggingEffect) {
-      const { id, dx, dy } = draggingEffect;
-      const before = optimisticEffects.find((f) => f.id === id);
-      setDraggingEffect(null);
+    if (draggingVfx) {
+      const { id, dx, dy } = draggingVfx;
+      const before = optimisticVfx.find((f) => f.id === id);
+      setDraggingVfx(null);
       if (before && (dx || dy)) {
         const to = { id, x: before.x! + dx, y: before.y! + dy };
         startTransition(async () => {
-          moveEffectLocally(to);
-          await moveEffectTo(locationId, id, to.x, to.y);
+          moveVfxLocally(to);
+          await moveVfxTo(locationId, id, to.x, to.y);
         });
       }
       return;
@@ -1404,10 +1404,10 @@ export default function MapView({
     }
     if (effectDrag) {
       const area = effectRect(effectDrag);
-      setEffectDrag(null);
+      setVfxDrag(null);
       if (area.w < 0.25 || area.h < 0.25) return; // a click without a drag places nothing
       const t = effectTool;
-      startTransition(() => placeEffect(locationId, levelId, { kind: t.kind, ...area, intensity: t.intensity }));
+      startTransition(() => placeVfx(locationId, levelId, { kind: t.kind, ...area, intensity: t.intensity }));
       return;
     }
     if (draggingSound) {
@@ -1705,7 +1705,7 @@ export default function MapView({
                 things={{
                   door: optimisticStructures.filter((x) => x.kind === "door").map((x) => ({ id: x.id, name: x.name || `Door ${x.id}` })),
                   light: optimisticLights.map((x) => ({ id: x.id, name: x.name })),
-                  vfx: optimisticEffects.map((x) => ({ id: x.id, name: x.name })),
+                  vfx: optimisticVfx.map((x) => ({ id: x.id, name: x.name })),
                   secret: optimisticSecrets.map((x) => ({ id: x.id, name: x.name })),
                   discovery: discoveries.map((x) => ({ id: x.id, name: x.title })),
                   area: lasting.map((x) => ({ id: x.id, name: x.name })),
@@ -1757,19 +1757,19 @@ export default function MapView({
                 }
               />
             ) : selected === "effects" ? (
-              <EffectsEditor
+              <VfxEditor
                 tool={effectTool}
-                onToolChange={setEffectTool}
-                effects={optimisticEffects}
+                onToolChange={setVfxTool}
+                effects={optimisticVfx}
                 onAddToMap={() =>
                   startTransition(() =>
-                    placeEffect(locationId, levelId, { kind: effectTool.kind, x: null, y: null, w: null, h: null, intensity: effectTool.intensity })
+                    placeVfx(locationId, levelId, { kind: effectTool.kind, x: null, y: null, w: null, h: null, intensity: effectTool.intensity })
                   )
                 }
-                onIntensity={(id, v) => startTransition(() => changeEffectIntensity(locationId, id, v))}
+                onIntensity={(id, v) => startTransition(() => changeVfxIntensity(locationId, id, v))}
                 onRename={(id, name) => startTransition(() => renameThing(locationId, "map_vfx", id, name))}
                 onSwitch={(id, on) => startTransition(() => switchThing(locationId, "map_vfx", id, on))}
-                onRemove={(id) => startTransition(() => removeEffect(locationId, id))}
+                onRemove={(id) => startTransition(() => removeVfx(locationId, id))}
               />
             ) : selected === "lighting" ? (
               <LightingEditor

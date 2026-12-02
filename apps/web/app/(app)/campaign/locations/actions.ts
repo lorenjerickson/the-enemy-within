@@ -31,7 +31,7 @@ import { TRAP_OFTEN, TRAP_WHO, type TrapArea } from "@/lib/traps";
 import type { TriggerOutcome } from "@/lib/triggers";
 import { CLIP_MODES, CONTROL_EDGES, type ControlEdge, type ClipMode, LIGHT_KINDS, type LightKind, EDGES, MAP_LAYERS, PERSPECTIVES, STRUCTURE_KINDS, TEMPLATE_KINDS, type StructureKind, type MapLayer, type Padding, type Perspective, type TemplateColors } from "@/lib/maps";
 import { checkScript } from "@/lib/script";
-import { EFFECT_KINDS, type EffectKind } from "@/lib/effects";
+import { VFX_KINDS, type VfxKind } from "@/lib/vfxDraw";
 import { landingRow, snapHeight } from "@/lib/gravity";
 import { revealAndRun, tryGameScript, type ScriptResult } from "@/lib/game";
 import { cleanAnswers, type ScriptAnswers } from "@/lib/scriptPrompt";
@@ -335,13 +335,13 @@ export async function placePositionalSound(locationId: number, levelId: number, 
 }
 
 /** Adds an effect: to the whole map (no area) or over the w × h cells from (x, y). */
-export async function placeEffect(
+export async function placeVfx(
   locationId: number,
   levelId: number,
-  e: { kind: EffectKind; x: number | null; y: number | null; w: number | null; h: number | null; intensity: number }
+  e: { kind: VfxKind; x: number | null; y: number | null; w: number | null; h: number | null; intensity: number }
 ) {
   await requireGm();
-  if (!EFFECT_KINDS.includes(e.kind)) throw new Error("Unknown effect");
+  if (!VFX_KINDS.includes(e.kind)) throw new Error("Unknown effect");
   const placed = e.x !== null && e.y !== null && e.w !== null && e.h !== null;
   addVfx(levelId, {
     kind: e.kind,
@@ -374,19 +374,19 @@ export async function switchThing(locationId: number, table: "light_sources" | "
 }
 
 /** Moves a placed effect so its area's top-left is at (x, y). */
-export async function moveEffectTo(locationId: number, id: number, x: number, y: number) {
+export async function moveVfxTo(locationId: number, id: number, x: number, y: number) {
   await requireGm();
   moveVfx(id, Number(x), Number(y));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
-export async function changeEffectIntensity(locationId: number, id: number, intensity: number) {
+export async function changeVfxIntensity(locationId: number, id: number, intensity: number) {
   await requireGm();
   setVfxIntensity(id, Number(intensity));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
-export async function removeEffect(locationId: number, id: number) {
+export async function removeVfx(locationId: number, id: number) {
   await requireGm();
   deleteVfx(id);
   revalidatePath(`/campaign/locations/${locationId}`);
@@ -673,7 +673,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
     })() : {}),
     ...("visibility" in p ? { visibility: pick(p.visibility, ["shown", "hidden", "gm"] as const, "shown") } : {}),
     ...("noLook" in p ? { noLook: p.noLook === true } : {}),
-    ...("look" in p && (EFFECT_KINDS as readonly string[]).includes(String(p.look)) ? { look: p.look as EffectKind } : {}),
+    ...("look" in p && (VFX_KINDS as readonly string[]).includes(String(p.look)) ? { look: p.look as VfxKind } : {}),
     ...("lingers" in p ? { lingers: p.lingers === true } : {}),
     ...("obscures" in p ? { obscures: p.obscures === true } : {}),
     ...("traits" in p ? { traits: subset(p.traits, TRAITS.map(([t]) => t)) } : {}),

@@ -1,13 +1,13 @@
 /**
- * Built-in animated effects for the map's Effects layer, drawn procedurally (no image or video files).
+ * Built-in VFX (animated visual effects) for the map's Effects layer, drawn procedurally (no image or video files).
  * Each frame is a pure function of time, so nothing needs to be remembered between frames: particle i's
  * position comes from a hash of i and the current time. Effects have no hard edges: everything fades out
  * towards the edge of its area.
  */
-import type { EffectKind } from "@tew/engine/looks";
-export { EFFECT_KINDS, type EffectKind } from "@tew/engine/looks"; // the looks are the engine's (packages/engine/src/looks.ts); drawing them is the app's
+import type { VfxKind } from "@tew/engine/looks";
+export { VFX_KINDS, type VfxKind } from "@tew/engine/looks"; // the looks are the engine's (packages/engine/src/looks.ts); drawing them is the app's
 
-export const EFFECT_LABELS: Record<EffectKind, string> = {
+export const EFFECT_LABELS: Record<VfxKind, string> = {
   rain: "Rain",
   snow: "Snow",
   wind: "Wind",
@@ -25,7 +25,7 @@ export const EFFECT_LABELS: Record<EffectKind, string> = {
 };
 
 /** The colour an area of this look is tinted with (under its animation). */
-export const LOOK_TINT: Partial<Record<EffectKind, string>> = {
+export const LOOK_TINT: Partial<Record<VfxKind, string>> = {
   fire: "rgba(234,88,12,0.18)", poison: "rgba(101,163,13,0.2)", acid: "rgba(190,242,100,0.22)", necrotic: "rgba(46,16,101,0.3)",
   radiant: "rgba(253,224,71,0.16)", psychic: "rgba(236,72,153,0.14)", force: "rgba(96,165,250,0.14)", oil: "rgba(28,25,23,0.45)",
   snow: "rgba(186,230,253,0.18)", lightning: "rgba(165,180,252,0.14)",
@@ -35,7 +35,7 @@ export const LOOK_TINT: Partial<Record<EffectKind, string>> = {
  * Where an effect is drawn, in scene pixels. A placed effect fades out in an oval inside its rectangle;
  * a whole-map effect fades out over a band along the scene's edges.
  */
-export type EffectArea = { x: number; y: number; w: number; h: number; placed: boolean };
+export type VfxArea = { x: number; y: number; w: number; h: number; placed: boolean };
 
 /** Deterministic pseudo-random number in [0, 1) for particle n. */
 const rnd = (n: number) => {
@@ -46,7 +46,7 @@ const mod = (a: number, m: number) => ((a % m) + m) % m;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** How strongly something at (px, py) shows: 1 well inside the area, easing to 0 at its edge. */
-function fader(area: EffectArea, cell: number) {
+function fader(area: VfxArea, cell: number) {
   const { x, y, w, h } = area;
   if (area.placed) {
     const cx = x + w / 2, cy = y + h / 2;
@@ -60,7 +60,7 @@ function fader(area: EffectArea, cell: number) {
 }
 
 /** Draws one effect at time t (seconds). `cell` is a grid cell in pixels, so whole-map particles scale with the map. */
-export function drawEffect(ctx: CanvasRenderingContext2D, kind: EffectKind, area: EffectArea, intensity: number, t: number, cell: number) {
+export function drawVfx(ctx: CanvasRenderingContext2D, kind: VfxKind, area: VfxArea, intensity: number, t: number, cell: number) {
   const { x, y, w, h } = area;
   if (w <= 0 || h <= 0) return;
   const k = clamp01(intensity);

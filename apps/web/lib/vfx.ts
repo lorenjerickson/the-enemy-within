@@ -3,7 +3,7 @@
  * The server records what happened (Fx, in a replay frame); the map draws it here, by how far through its second it is.
  */
 import { areaPolygon, type LastingArea } from "@/lib/aoe";
-import { LOOK_TINT, drawEffect } from "@/lib/effects";
+import { LOOK_TINT, drawVfx } from "@/lib/vfxDraw";
 
 /** An attack, as played back: who at whom, how it looked, and how it went. */
 export type { AreaFx, AreaHit, AttackFx, Fx } from "@tew/engine/fx"; // what the round leaves to draw is the engine's; drawing it is the app's
@@ -183,6 +183,6 @@ export function drawLasting(ctx: CanvasRenderingContext2D, l: Pick<LastingArea, 
   ctx.fillStyle = LOOK_TINT[l.look] ?? "rgba(148,163,184,0.18)";
   ctx.fill();
   ctx.clip();
-  drawEffect(ctx, l.look, box, 0.8, t, cell);
+  drawVfx(ctx, l.look, box, 0.8, t, cell);
   ctx.restore();
 }

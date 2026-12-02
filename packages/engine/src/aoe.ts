@@ -3,7 +3,7 @@
  * and gridless maps alike; points are positions on the map (a token's centre is col + 0.5, row + 0.5).
  */
 import type { Attribute } from "./attributes.ts";
-import type { EffectKind } from "./looks.ts";
+import type { VfxKind } from "./looks.ts";
 import type { Effect } from "./effects.ts";
 import { FEET_PER_SQUARE, crosses } from "./movement.ts";
 import { rollDice } from "./dice.ts";
@@ -20,7 +20,7 @@ export interface AreaSpec {
   save: Attribute;
   half: boolean; // a successful save takes half damage (else none)
   minutes?: number; // lasting: stays on the map this long (game time; a round is 6 s), catching whoever is in it each round
-  look?: EffectKind; // how a lasting area looks (from the damage type)
+  look?: VfxKind; // how a lasting area looks (from the damage type)
   fires?: AreaFires[]; // lasting: when it catches someone in it (default: the end of each round)
   at?: "self"; // a circle centred where its user stands (no aiming)
 }
@@ -41,7 +41,7 @@ export const areaFires = (s: string | null | undefined): AreaFires[] => {
 export interface LastingArea {
   id: number;
   name: string;
-  look: EffectKind;
+  look: VfxKind;
   area: AreaAt;
   damage: string | null;
   dc: number;

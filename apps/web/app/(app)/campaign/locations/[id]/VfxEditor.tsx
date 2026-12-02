@@ -2,20 +2,20 @@
 
 import { useState } from "react";
 import type { MapVfx } from "@/lib/db/mapThings";
-import { EFFECT_KINDS, EFFECT_LABELS, type EffectKind } from "@/lib/effects";
+import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
 import NameInput from "./NameInput";
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
-/** What the next effect will be: its kind, strength, and whether it covers the whole map or a placed circle. */
-export interface EffectTool {
-  kind: EffectKind;
+/** What the next VFX will be: its kind, strength, and whether it covers the whole map or a placed circle. */
+export interface VfxTool {
+  kind: VfxKind;
   intensity: number;
   wholeMap: boolean;
 }
 
-/** Effects layer editor: add built-in animated effects (whole map, or drag out an area), adjust strength, remove. */
-export default function EffectsEditor({
+/** Effects layer editor: add built-in VFX (whole map, or drag out an area), adjust strength, remove. */
+export default function VfxEditor({
   tool,
   onToolChange,
   effects,
@@ -25,8 +25,8 @@ export default function EffectsEditor({
   onRename,
   onSwitch,
 }: {
-  tool: EffectTool;
-  onToolChange: (t: EffectTool) => void;
+  tool: VfxTool;
+  onToolChange: (t: VfxTool) => void;
   effects: MapVfx[];
   onAddToMap: () => void;
   onIntensity: (id: number, intensity: number) => void;
@@ -40,7 +40,7 @@ export default function EffectsEditor({
     <div className="space-y-4">
       <div className="space-y-2">
         <div className="flex flex-wrap gap-1">
-          {EFFECT_KINDS.map((k) => (
+          {VFX_KINDS.map((k) => (
             <button
               key={k}
               type="button"

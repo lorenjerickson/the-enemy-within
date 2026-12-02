@@ -8,7 +8,7 @@ import { AddOutcome, type TriggerThings } from "../../(app)/campaign/locations/[
 import { gmAgreeImprovisation, gmDropImprovisation } from "./gmActions";
 import { AREA_FIRES, NO_SAVE_DC } from "@/lib/aoe";
 import { DAMAGE_TYPES } from "@/lib/actions";
-import { EFFECT_KINDS, EFFECT_LABELS } from "@/lib/effects";
+import { VFX_KINDS, EFFECT_LABELS } from "@/lib/vfxDraw";
 import type { AreaSettings, Template } from "@/lib/improvise";
 import TuneEffect from "@/app/(app)/campaign/TuneEffect";
 import type { Effect } from "@tew/engine/effects";
@@ -107,7 +107,7 @@ function AreaOutcome({ value, onChange, c }: { value: Extract<ImproviseOutcome, 
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <input className="input input-xs w-36" placeholder="Area name (Oil slick)" value={s.name} onChange={(e) => set({ name: e.target.value })} />
-        <select className="select select-xs w-auto" value={s.look} onChange={(e) => set({ look: e.target.value as AreaSettings["look"] })}>{EFFECT_KINDS.map((k) => <option key={k} value={k}>{EFFECT_LABELS[k]}</option>)}</select>
+        <select className="select select-xs w-auto" value={s.look} onChange={(e) => set({ look: e.target.value as AreaSettings["look"] })}>{VFX_KINDS.map((k) => <option key={k} value={k}>{EFFECT_LABELS[k]}</option>)}</select>
         <select className="select select-xs w-auto" value={s.visibility ?? "shown"} onChange={(e) => set({ visibility: e.target.value as "shown" })}><option value="shown">players see it</option><option value="hidden">once found</option><option value="gm">never</option></select>
       </div>
       <div className="flex flex-wrap items-center gap-1">

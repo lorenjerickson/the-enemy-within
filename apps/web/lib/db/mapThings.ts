@@ -1,6 +1,6 @@
 import type { LightKind, ControlEdge } from "@/lib/maps";
 import { db, nameUnnamed } from "@/lib/db/connection";
-import type { EffectKind } from "@/lib/effects";
+import type { VfxKind } from "@/lib/vfxDraw";
 import type { Fx } from "@/lib/vfx";
 
 export interface LightSource {
@@ -120,7 +120,7 @@ export function deleteControl(id: number): void {
 /** An animated effect on a level. With no area it covers the whole map; otherwise the w × h cells from (x, y). */
 export interface MapVfx {
   id: number;
-  kind: EffectKind;
+  kind: VfxKind;
   x: number | null;
   y: number | null;
   w: number | null;

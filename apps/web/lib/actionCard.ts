@@ -2,7 +2,7 @@
 import { areaFires } from "@/lib/aoe";
 import type { Action } from "@/lib/db/catalog"; // type only
 import { withLifecycleDefaults, type Effect } from "@tew/engine/effects";
-import type { EffectKind } from "@/lib/effects";
+import type { VfxKind } from "@/lib/vfxDraw";
 import type { GearAction } from "@/lib/roundPlan";
 import type { ActionStatuses, Status } from "@/lib/status";
 
@@ -13,7 +13,7 @@ export function durationMinutes(amount: number, unit: string): number {
 }
 
 /** How a lasting area looks, from its damage type. */
-export const lookOf = (type: string): EffectKind =>
+export const lookOf = (type: string): VfxKind =>
   type === "fire" ? "fire" : type === "lightning" ? "lightning" : type === "cold" ? "snow" : type === "thunder" ? "wind"
   : type === "poison" ? "poison" : type === "acid" ? "acid" : type === "necrotic" ? "necrotic" : type === "radiant" ? "radiant"
   : type === "psychic" ? "psychic" : type === "force" ? "force" : "fog";

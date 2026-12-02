@@ -5,7 +5,7 @@ import { TRAITS, type Hazard } from "@/lib/hazards";
 import { CATCHES, PRESETS, SET_OFF_BY, answerLine, answersFromHazard, applyPreset, hazardCard, hazardExtras, hazardPatch, questions, type Answers, type Question } from "@/lib/hazardWizard";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
 import { DAMAGE_TYPES } from "@/lib/actions";
-import { EFFECT_KINDS, EFFECT_LABELS, type EffectKind } from "@/lib/effects";
+import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
 import { isDiceFormula } from "@/lib/itemTypes";
 import { Choices, NumberBox } from "../../interviewParts";
 import { saveHazardAnswers } from "../actions";
@@ -138,9 +138,9 @@ export default function HazardInterview({ locationId, hazard, isNew, effects, so
           <>
             <div className="font-semibold">How does it look and sound on the map?</div>
             <label className="flex flex-wrap items-center gap-2">Look
-              <select value={a.look} onChange={(e) => set({ look: e.target.value as EffectKind | "none" })} className="select select-sm w-auto">
+              <select value={a.look} onChange={(e) => set({ look: e.target.value as VfxKind | "none" })} className="select select-sm w-auto">
                 <option value="none">an outline only (a pit, a tripwire)</option>
-                {EFFECT_KINDS.map((k) => <option key={k} value={k}>{EFFECT_LABELS[k]}</option>)}
+                {VFX_KINDS.map((k) => <option key={k} value={k}>{EFFECT_LABELS[k]}</option>)}
               </select>
             </label>
             <label className="flex flex-wrap items-center gap-2">Sound

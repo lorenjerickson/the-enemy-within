@@ -12,7 +12,7 @@ import { DAMAGE_TYPES, rollKindLabel } from "./actions.ts";
 import { ATTRIBUTES, type Attribute } from "./attributes.ts";
 import { targetLabel, type ModifierTarget } from "./modifiers.ts";
 import type { TargetWho } from "./sides.ts";
-import type { EffectKind } from "./looks.ts";
+import type { VfxKind } from "./looks.ts";
 
 /**
  * Changes to how a d20 comes up: reroll a result at or below `at` once and keep the new one; count a result below `min`
@@ -40,7 +40,7 @@ export type Modifier =
   | { kind: "strain"; attribute: Attribute; points: number } // strain points on an attribute as it lands (each −1; negative: treatment takes them off); they outlast the effect and drain with rest
   | { kind: "sense"; sense: Sense; range?: number } // what they can see, and whether they can be seen (darkvision: range in ft; blind: how far they still perceive, ft, default 5)
   | { kind: "cap"; target: ModifierTarget | "darkvision"; value: number; unit?: string } // at most this ("reduced to"); the lowest cap wins, over boosts and "becomes"
-  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: EffectKind }; // look: drawn round them on the map (a green haze) // gives an effect to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that effect, filled in when read
+  | { kind: "aura"; effect: number; radius: number; who: TargetWho; self: boolean; given?: Effect; look?: VfxKind }; // look: drawn round them on the map (a green haze) // gives an effect to those within `radius` ft (allies, enemies or anyone; maybe itself) while they're there; `given`: that effect, filled in when read
 
 /**
  * Something that fires on an event: when they're hit (the other creature: the attacker) or when they hit someone (the
