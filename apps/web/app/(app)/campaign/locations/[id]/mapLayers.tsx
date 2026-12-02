@@ -8,7 +8,7 @@ import type { MapStructure, MapTile } from "@/lib/db/maps";
 import type { MapToken } from "@/lib/db/tokens";
 import type { PositionalSound } from "@/lib/db/media";
 import { drawLasting } from "@/lib/vfx";
-import { type LastingArea } from "@/lib/aoe";
+import { areaReach, type LastingArea } from "@/lib/aoe";
 import { drawTrap } from "./trapDraw";
 
 import type { MapTrigger } from "@/lib/triggers";
@@ -326,7 +326,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
     // Lasting areas left by actions (a fire wall), kept out from behind walls.
     const toPx = (p: Point) => ({ x: x0 + p.x * size, y: y0 + p.y * size });
     for (const l of state.lasting) {
-      const clip = inScene(viewPast(state.structures, l.area.origin, l.area.size * 1.05), x0, y0, size); // a little beyond its edge
+      const clip = inScene(viewPast(state.structures, l.area.origin, areaReach(l.area) * 1.05), x0, y0, size); // a little beyond its farthest point (a rectangle's corners: drawn as a circle before)
       drawLasting(ctx, l, toPx, size, state.time, clip);
     }
   },

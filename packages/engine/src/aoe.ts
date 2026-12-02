@@ -118,6 +118,9 @@ export interface AreaAt {
 }
 
 /** An area the GM drew (the same shapes traps are drawn with) as one placed on the map: a tripwire drawn becomes a 5 ft wide line. */
+/** How far an area reaches from its origin (its farthest point): a rectangle's corner, not half its longest side. */
+export const areaReach = (a: AreaAt): number => Math.max(a.size, ...areaPolygon(a).map((p) => Math.hypot(p.x - a.origin.x, p.y - a.origin.y)));
+
 export function areaFromDrawn(a: { shape: "circle"; x: number; y: number; r: number } | { shape: "rect"; x: number; y: number; w: number; h: number } | { shape: "line"; x1: number; y1: number; x2: number; y2: number }): AreaAt {
   if (a.shape === "circle") return { shape: "circle", origin: { x: a.x, y: a.y }, dir: 0, size: a.r };
   if (a.shape === "rect") return { shape: "rect", origin: { x: a.x + a.w / 2, y: a.y + a.h / 2 }, dir: 0, size: Math.max(a.w, a.h) / 2, w: a.w, h: a.h };

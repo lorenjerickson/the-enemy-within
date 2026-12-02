@@ -8,7 +8,7 @@ import type { TrapArea } from "@/lib/traps";
 import { drawTrap } from "./trapDraw";
 import { mapRect, FX_MS, PING_MS, SCENE, SIGHT, cellToRect, gridOrigin, inScene, noteLayout, viewPast, type Area, type CellRect, type MapState } from "./mapLayers";
 import { blockingSegments, insidePolygon, visibilityPolygon, type Point, type Segment } from "@/lib/visibility";
-import { areaPolygon, caughtBy, placeArea } from "@/lib/aoe";
+import { areaPolygon, areaReach, caughtBy, placeArea } from "@/lib/aoe";
 import { drawAreaFx, drawFx, type Fx } from "@/lib/vfx";
 import { FEET_PER_SQUARE, crosses, type Reach } from "@/lib/movement";
 import type { Contest } from "@/lib/resolveRound";
@@ -378,7 +378,7 @@ export function drawSessionOverlays(ctx: CanvasRenderingContext2D, state: MapSta
         // Players see an area that touches anyone they can see, or that starts where they can see.
         const shown = !readOnly || [f.from, ...f.hits.map((h) => h.id)].some((id) => at(id)?.seen) || !!fogged?.visible.some((poly) => insidePolygon(f.area.origin, poly));
         if (!shown) continue;
-        const clip = inScene(viewPast(state.structures, f.area.origin, f.area.size * 1.05), x0, y0, size);
+        const clip = inScene(viewPast(state.structures, f.area.origin, areaReach(f.area) * 1.05), x0, y0, size); // to its farthest point (a rectangle's corners)
         drawAreaFx(ctx, f, k, toPx, size, (id) => at(id), clip);
         continue;
       }

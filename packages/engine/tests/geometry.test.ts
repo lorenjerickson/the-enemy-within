@@ -132,3 +132,9 @@ test("map effects as hazards: fog's oval (or the whole map), fire's circle as a 
   const oil = { ...fire, id: 3, name: "Oil", damage: null, damageType: undefined, look: "fog", flammable: true, area: { shape: "circle", origin: { x: 3, y: 2 }, dir: 0, size: 1 } } as never;
   assert.deepEqual(fireReaches([fire, oil]), [3]);
 });
+
+test("an area's reach is its farthest point: a rectangle's corner, not half its longest side (drawn as a circle before)", async () => {
+  const { areaFromDrawn, areaReach } = await import("../src/aoe.ts");
+  assert.ok(Math.abs(areaReach(areaFromDrawn({ shape: "rect", x: 0, y: 0, w: 4, h: 4 })) - Math.hypot(2, 2)) < 1e-9);
+  assert.ok(Math.abs(areaReach(areaFromDrawn({ shape: "circle", x: 0, y: 0, r: 3 })) - 3) < 1e-9);
+});
