@@ -129,5 +129,6 @@ export const EffectInstance = z.object({
   by: TokenId.nullable(),
   aura: TokenId.optional(), // given by this creature's aura while they're within it
   area: HazardId.optional(), // given by this hazard while they stay in it
+  whenEnds: WhenEnds.optional(), // an aura's or area's: what its grant does with it as they leave (E6-5); only those have it
 });
 export type EffectInstance = z.infer<typeof EffectInstance>;

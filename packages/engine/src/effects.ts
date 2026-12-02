@@ -223,6 +223,7 @@ export interface EffectInstance {
   by: number | null;
   aura?: number; // given by this creature's aura: lasts while they're within it (no rounds, no saves to end it)
   area?: number; // given by this lasting area (its id) while they stay in it: ends as they leave (no rounds, no saves to end it)
+  whenEnds?: WhenEnds; // an aura's or area's: what its grant does with it as they leave (E6-5); only those have it
 }
 
 /**

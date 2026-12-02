@@ -679,6 +679,7 @@ if (db.prepare<[], { notnull: number }>("SELECT \"notnull\" FROM pragma_table_in
     db.exec("ALTER TABLE effect_instances_e63 RENAME TO effect_instances");
   })();
 }
+addColumn("effect_instances", "when_ends", "TEXT"); // an aura's or area's: what its grant does with it as they leave (E6-5)
 
  // given by this lasting area (while in it)
 

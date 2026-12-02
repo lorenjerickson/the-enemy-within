@@ -101,8 +101,8 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
 /** The effects on a level's tokens, by token id. */
 export function listEffectInstances(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
-  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number | null; by_token: number | null; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
-    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
+  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number | null; by_token: number | null; aura: number | null; area: number | null; when_ends: WhenEnds | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area, when_ends FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
+    out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}), ...(r.when_ends != null ? { whenEnds: r.when_ends } : {}) }]);
   }
   return out;
 }
@@ -111,8 +111,8 @@ export function listEffectInstances(levelId: number): Map<number, EffectInstance
 export function saveEffectInstances(levelId: number, all: Map<number, EffectInstance[]>): void {
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM effect_instances WHERE level_id = ?").run(levelId);
-    const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft === null || a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null);
+    const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, aura, area, when_ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft === null || a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null, a.whenEnds ?? null);
   })();
 }
 
