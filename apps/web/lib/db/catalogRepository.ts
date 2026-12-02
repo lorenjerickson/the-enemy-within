@@ -4,7 +4,8 @@ import { assertSingle } from "@tew/services/scope";
 import { removeEffectDef } from "@/lib/db/effects";
 import { getEffectDef, listEffectDefs, saveEffectDef } from "@/lib/db/effectCatalog";
 import { db } from "@/lib/db/connection";
-import { addRankModifier, deleteProfession, listActions, removeAction, saveAction, type Action as ActionRow, type ActionOwner, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getCreatureKind, getProfession, getRank, linkRanks, listAllRanks, listCreatureKinds, listNextRanks, listPreviousRanks, listProfessions, listRanks, moveRank, saveCreatureKind, saveProfession, saveRank, unlinkRanks, type CreatureKind as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/db/catalog";
+import { addRankModifier, deleteProfession, listActions, removeAction, saveAction, type Action as ActionRow, type ActionOwner, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getProfession, getRank, linkRanks, listAllRanks, listNextRanks, listPreviousRanks, listProfessions, listRanks, moveRank, saveProfession, saveRank, unlinkRanks, type CreatureKind as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/db/catalog";
+import { getCreatureKind, listCreatureKinds, saveCreatureKind } from "@/lib/db/creatureKinds";
 import { getItem, listItems, saveItem } from "@/lib/db/items";
 
 /** The catalogue in SQLite: today's one world (any other is refused until Phase 5). */

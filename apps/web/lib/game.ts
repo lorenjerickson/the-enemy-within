@@ -16,7 +16,7 @@ import { getIllumination, saveIllumination, setDoorOpen, setDoorLocked, isPortra
 import { listLights, updateLight, listVfx, updateVfx, addMapFx } from "@/lib/db/mapThings";
 import { addCreatureToken, getLevelPlace, listCharacterStates, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
 import { getEncounter, saveEncounter } from "@/lib/db/encounters";
-import { listCreatureKinds } from "@/lib/db/catalog";
+import { listCreatureKinds } from "@/lib/db/creatureKinds";
 import { transaction } from "@/lib/db/connection";
 import type { ScriptAnswers, ScriptPrompt } from "./scriptPrompt";
 import { Collection, FREEFORM, Health, PromptNeeded, plain, promptHelpers, Method, ScriptError, Tags, Watch, quote, refCollection, runScript, setRef, spread, toPlain, triggerScript, truthy, type Hooks, type TriggerDef } from "./script";

@@ -3,68 +3,15 @@ import type { EquipSlot } from "@/lib/itemTypes";
 import type { CreatureKind, Equipment, Item } from "@tew/engine/catalog";
 export type { CreatureKind, Equipment, Item } from "@tew/engine/catalog";
 import { db } from "@/lib/db/connection";
+import { parseCreatureKind, toParams, type CreatureKindRow } from "@/lib/db/creatureKinds";
 import { ITEM_COLUMNS, getItem, parseItem, type ItemRow } from "@/lib/db/items";
 import { fillStacks } from "@/lib/containers";
-import { MOVEMENT_TYPES } from "@/lib/creatureTypes";
-import type { Movement } from "@/lib/creatureTypes";
 import type { Attribute } from "@/lib/attributes";
 import type { ModifierTarget } from "@/lib/modifiers";
 import type { RollMode, DamageType, Boost, RollGrant, DurationUnit } from "@/lib/actions";
 import type { AreaShape } from "@/lib/aoe";
 import type { Effect } from "@tew/engine/effects";
 import type { TargetWho, TargetCount } from "@/lib/sides";
-import { asSpeed } from "@/lib/speed";
-
-type CreatureKindRow = Omit<CreatureKind, "attributes" | "equipment" | "movement"> & {
-  attributes: string;
-  equipment: string;
-  movement: string;
-};
-
-const CREATURE_KIND_COLUMNS = "id, name, description, image, token_overhead AS tokenOverhead, token_side AS tokenSide, height, type, attributes, equipment, health, movement";
-
-const parseCreatureKind = (row: CreatureKindRow): CreatureKind => ({
-  ...row,
-  attributes: JSON.parse(row.attributes),
-  equipment: JSON.parse(row.equipment),
-  movement: movementOf(JSON.parse(row.movement)),
-});
-
-/** Stored movement as speeds (an old plain number: feet per round). */
-const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
-
-export function listCreatureKinds(): CreatureKind[] {
-  return db.prepare<[], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds ORDER BY name`).all().map(parseCreatureKind);
-}
-
-export function getCreatureKind(id: number): CreatureKind | undefined {
-  const row = db.prepare<[number], CreatureKindRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creature_kinds WHERE id = ?`).get(id);
-  return row && parseCreatureKind(row);
-}
-
-const toParams = (c: Omit<CreatureKind, "id">) => ({
-  ...c,
-  attributes: JSON.stringify(c.attributes),
-  equipment: JSON.stringify(c.equipment),
-  movement: JSON.stringify(c.movement),
-});
-
-/** Inserts when id is null, otherwise updates. */
-export function saveCreatureKind(id: number | null, c: Omit<CreatureKind, "id">): void {
-  const params = toParams(c);
-  if (id === null) {
-    db.prepare<Omit<CreatureKindRow, "id">>(
-      `INSERT INTO creature_kinds (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
-       VALUES (@name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement)`
-    ).run(params);
-  } else {
-    db.prepare<CreatureKindRow>(
-      `UPDATE creature_kinds SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,
-         token_side = @tokenSide, height = @height, type = @type,
-         attributes = @attributes, equipment = @equipment, health = @health, movement = @movement WHERE id = @id`
-    ).run({ ...params, id });
-  }
-}
 
 /** A single-instance creature, copied from a creature template. */
 export type Character = CreatureKind & { started_from: number | null; started_from_name: string | null };

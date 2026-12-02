@@ -1,6 +1,7 @@
 // Builders for database tests: each test file has its own empty database (see tests/register.mjs).
 import { db } from "@/lib/db/connection";
-import { saveCharacter, saveCreatureKind, type Item } from "@/lib/db/catalog";
+import { saveCharacter, type Item } from "@/lib/db/catalog";
+import { saveCreatureKind } from "@/lib/db/creatureKinds";
 import { saveItem } from "@/lib/db/items";
 import { saveLocation, addLevel } from "@/lib/db/maps";
 import { defaultAttributes } from "@/lib/attributes";
