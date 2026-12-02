@@ -246,6 +246,15 @@ export function takeOffRounds(effectsOn: Map<number, EffectInstance[]>, rounds: 
   return log;
 }
 
+/**
+ * What's left of an aura's or area's effect as someone leaves it (E6-5): if its grant says "runs", it stays on, counting
+ * down its own duration from now (a permanent one stays for good); otherwise, or an instant one, nothing (it comes off).
+ */
+export const afterLeaving = (a: EffectInstance): EffectInstance | null => {
+  if (a.whenEnds !== "runs" || landingRounds(a.effect) === 0) return null;
+  return { effect: a.effect, roundsLeft: landingRounds(a.effect), by: a.by };
+};
+
 /** Lasts while they're within something (an aura, an area), not for rounds: no ticking down, no saves to end it. */
 export const whileWithin = (a: EffectInstance) => a.aura != null || a.area != null;
 

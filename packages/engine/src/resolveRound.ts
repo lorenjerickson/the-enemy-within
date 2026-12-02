@@ -5,7 +5,7 @@ import { rollDice, usingDice } from "./dice.ts";
 import { critImmune, describeStatus, type Status } from "./status.ts";
 /** "critical " (or a critical against someone immune to them: a normal hit), for the log. */
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
-import { blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin, type WhenEnds } from "./effects.ts";
+import { afterLeaving, blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin, type WhenEnds } from "./effects.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
 import { afterResist, combineResist, describeEffect, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
@@ -334,6 +334,12 @@ export function resolveMovement(
     return true;
   };
   /** An effect ends mid-round: off them, and what it did (rolls, limits, extras) stops counting from now on. */
+  /** Leaving the aura or area an effect came from: it comes off, unless its grant says "runs" (E6-5): then it stays, now counting down its own duration (nothing said about it yet: wording waits for E6-6). */
+  const leaveWithin = (id: number, a: EffectInstance, sec: number) => {
+    const kept = afterLeaving(a);
+    if (!kept) return release(id, a, "left", sec);
+    effectsOn.set(id, (effectsOn.get(id) ?? []).map((x) => (x === a ? kept : x)));
+  };
   const release = (id: number, a: EffectInstance, why: "save" | "damage" | "attack" | "concentration" | "left" | "trigger", sec: number) => {
     const c = a.effect, f = fighters.get(id);
     effectsOn.set(id, (effectsOn.get(id) ?? []).filter((x) => x !== a));
@@ -1049,7 +1055,7 @@ export function resolveMovement(
       const entering = new Set([...now].filter((id) => !was.has(id))), leaving = new Set([...was].filter((id) => !now.has(id)));
       if (entering.size) areaCatch(l, sec, "enter", fx, entering);
       // Leaving it: what it put on them while inside comes off; an area that catches whoever leaves it does.
-      for (const id of leaving) for (const a of [...(effectsOn.get(id) ?? [])]) if (a.area === l.id) release(id, a, "left", sec);
+      for (const id of leaving) for (const a of [...(effectsOn.get(id) ?? [])]) if (a.area === l.id) leaveWithin(id, a, sec);
       if (leaving.size) areaCatch(l, sec, "leave", fx, leaving);
       wasIn.set(l.id, now);
     }
@@ -1068,7 +1074,7 @@ export function resolveMovement(
     }
     // Auras follow whoever gives them off: those now within one get its effect (a save as it lands, on entering), those out of it lose it.
     syncAuras(effectsOn, auraWants({ ids: [...fighters.keys()], where, allegiance: (id) => fighters.get(id)?.allegiance ?? "hostile", down, standing: (id) => fighters.get(id)?.auras ?? [], effectsOn, gridless, walls: effectWalls }), passes,
-      (target, c, source, whenEnds) => putOn(target, c, source, sec, source, undefined, whenEnds), (target, a) => release(target, a, "left", sec));
+      (target, c, source, whenEnds) => putOn(target, c, source, sec, source, undefined, whenEnds), (target, a) => leaveWithin(target, a, sec));
     // Reactions get ready in the second they're planned for (after anything planned before them): Dodge gives
     // attacks against them disadvantage from then until the round ends.
     for (const m of order) {

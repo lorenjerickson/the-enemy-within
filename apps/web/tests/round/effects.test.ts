@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, attack, anEffect, fighter, gear, mover, resolve } from "./harness";
+import { act, attack, anEffect, fighter, gear, move, mover, resolve } from "./harness";
 import { saveToEnd, tickEffectInstances, SaveNeeded } from "@/lib/resolveRound";
 import type { EffectInstance } from "@tew/engine/effects";
 import { forRounds, landingRounds } from "@tew/engine/effects";
@@ -190,6 +190,16 @@ test("an aura gives its effect to those within it, but not through a wall", asyn
   const run = (walls: ReturnType<typeof wall>[] = []) => resolve([mover(1, { col: 0, row: 0 }), mover(2, { col: 2, row: 0 })], { 1: ghoul, 2: fighter({ side: "party" }) }, { walls });
   assert.deepEqual(run().effectInstances.get(2)?.map((a) => a.effect.name), ["Sickened"]);
   assert.deepEqual(run([wall(1, -3, 1, 3)]).effectInstances.get(2)?.map((a) => a.effect.name) ?? [], [], "a wall between them");
+});
+
+test("leaving an aura whose rule says 'runs': its effect stays, counting down its own rounds; 'ends': it comes off (E6-5c)", () => {
+  const stench = anEffect(72, "Sickened", [{ kind: "roll", roll: "attack", mode: "disadvantage" }]); // 3 rounds
+  const run = (whenEnds: "ends" | "runs") => resolve(
+    [mover(1, { col: 0, row: 0 }), mover(2, { col: 1, row: 0 }, [move(2, 0, 5), move(3, 0, 5), move(4, 0, 5), move(5, 0, 5)])],
+    { 1: fighter({ side: "hostile" }, { auras: [{ kind: "aura", effect: 72, radius: 10, who: "enemy", self: false, whenEnds, given: stench }] }), 2: fighter({ side: "party" }) },
+  );
+  assert.deepEqual(run("runs").effectInstances.get(2)?.map((a) => [a.effect.name, a.aura, a.roundsLeft]), [["Sickened", undefined, 2]], "kept, a round off at the round's end");
+  assert.deepEqual(run("ends").effectInstances.get(2)?.map((a) => a.effect.name) ?? [], []);
 });
 
 test("an aura's effect remembers what its rule does as they leave (E6-5b)", () => {

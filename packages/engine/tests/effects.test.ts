@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, halved, lingers, reapplied, takeOffRounds,
+  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, afterLeaving, halved, lingers, reapplied, takeOffRounds,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
 import { Duration } from "@tew/domain";
@@ -165,4 +165,12 @@ test("a save that halves an effect halves it in rounds, rounded down, at least 1
   assert.deepEqual(halved({ n: 1, unit: "rounds" }), { n: 1, unit: "rounds" });
   assert.deepEqual(halved({ n: 1, unit: "minutes" }), { n: 5, unit: "rounds" });
   assert.deepEqual([halved("permanent"), halved("instant")], ["permanent", "instant"]);
+});
+
+test("what's left as someone leaves an aura or area: 'runs' keeps it with its own duration (permanent stays); 'ends', no answer or instant: nothing (E6-5c)", () => {
+  const c = anEffect(4, []);
+  assert.deepEqual(afterLeaving({ effect: c, roundsLeft: null, by: 2, aura: 2, whenEnds: "runs" }), { effect: c, roundsLeft: 3, by: 2 });
+  assert.equal(afterLeaving({ effect: { ...c, duration: "permanent" }, roundsLeft: null, by: 2, area: 9, whenEnds: "runs" })?.roundsLeft, null);
+  assert.equal(afterLeaving({ effect: c, roundsLeft: null, by: 2, aura: 2, whenEnds: "ends" }), null);
+  assert.equal(afterLeaving({ effect: { ...c, duration: "instant" }, roundsLeft: null, by: 2, aura: 2, whenEnds: "runs" }), null);
 });
