@@ -84,7 +84,7 @@ export function seedCatalogEffects(): void {
     };
     for (const e of todo) {
       if (idOf(e.name) === -1) {
-        const { modifiers, lifecycle } = compileSeed(e, named, (m) => (idOf(m.name) !== -1 ? idOf(m.name) : saveEffectDef(null, { name: m.name, description: "Made by an effect's rule.", modifiers: m.modifiers, ...forRounds(m.rounds), reapply: m.reapply, stackLimit: m.stack_limit })));
+        const { modifiers, lifecycle } = compileSeed(e, named, (m) => (idOf(m.name) !== -1 ? idOf(m.name) : saveEffectDef(null, { name: m.name, description: "Made by an effect's rule.", modifiers: m.modifiers, duration: m.duration, reapply: m.reapply, stackLimit: m.stackLimit })));
         saveEffectDef(null, { name: e.name, description: e.description, modifiers, ...lifecycle });
       }
       db.prepare("INSERT INTO seeded_effects (name) VALUES (?)").run(e.name);

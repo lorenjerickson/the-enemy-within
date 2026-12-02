@@ -155,7 +155,7 @@ export const EFFECT_SENTENCE: Slot[] = [{
 /** A sentence's filled blanks, by slot id (an amount from a modifier: `amount` = "your:fortitude" / "its:might"). */
 export type Filled = Record<string, string | number>;
 /** An effect a shortcut sentence makes for itself (a stacking bonus): its name, its modifiers and its lifecycle. */
-export type MadeEffect = { name: string; modifiers: Modifier[]; rounds: number; reapply: "stack"; stack_limit: number };
+export type MadeEffect = { name: string; modifiers: Modifier[]; duration: Duration; reapply: "stack"; stackLimit: number }; // the effect a shortcut sentence makes ("your defense increases by 1 for 3 rounds")
 export type Compiled = { modifiers: Modifier[]; notes: string[]; creates?: MadeEffect };
 /** Stands for the effect a shortcut sentence makes, until it's saved and has an id. */
 export const MADE_EFFECT = -2;
@@ -267,7 +267,7 @@ export function compile(rule: Filled, effectId: (name: string) => number = () =>
       return one({ kind: "extra", value: amount, damageType: f.type as never, when: "taking" });
     case "damaged":
       // "Your [defense] increases by [1] for [3] rounds": a stacking effect made for it (its id once saved: MADE_EFFECT).
-      if (f.outcome === "your_stat") return { modifiers: [trigger("damaged", { effect: MADE_EFFECT, effectOn: "self", ...(f.from !== undefined ? { from: "source" as const } : {}) })], notes, creates: { name: `${signed(amount)} ${f.stat}`, modifiers: [{ kind: "boost", target: f.stat as ModifierTarget, value: signed(amount) }], rounds: Number(f.rounds), reapply: "stack", stack_limit: Number(f.stack_limit ?? 0) } };
+      if (f.outcome === "your_stat") return { modifiers: [trigger("damaged", { effect: MADE_EFFECT, effectOn: "self", ...(f.from !== undefined ? { from: "source" as const } : {}) })], notes, creates: { name: `${signed(amount)} ${f.stat}`, modifiers: [{ kind: "boost", target: f.stat as ModifierTarget, value: signed(amount) }], ...forRounds(Number(f.rounds)), reapply: "stack", stackLimit: Number(f.stack_limit ?? 0) } };
       return triggerOutcome("damaged");
     case "moves":
       return triggerOutcome("moves");

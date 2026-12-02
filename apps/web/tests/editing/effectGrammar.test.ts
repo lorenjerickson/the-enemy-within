@@ -171,7 +171,7 @@ test("'when you take damage, your defense increases' makes a stacking effect of 
   if (!r.complete) return assert.fail(`didn't read: ${r.error}; next: ${r.next.map((n) => n.text).join(" | ")}`);
   const c = compile(r.filled);
   assert.equal((c.modifiers[0] as Trigger).effect, MADE_EFFECT);
-  assert.equal(c.creates?.rounds, 3);
+  assert.deepEqual(c.creates?.duration, { n: 3, unit: "rounds" });
   assert.equal(c.creates?.reapply, "stack");
   assert.deepEqual(c.creates?.modifiers, [{ kind: "boost", target: "defense", value: "+1" }]);
 });
