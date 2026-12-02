@@ -21,7 +21,7 @@ test("time passing out of combat: lingering harm lands again each 6 s, less each
 
 test("someone still standing in it isn't ticked by time passing", () => {
   const lv = level(), tok = placeCharacterToken(lv, character("Bo"), 2, 2), hp = tokenHealth(tok)!.current;
-  addLastingArea(lv, { name: "Burning oil", look: "fire", area: areaFromDrawn({ shape: "circle", x: 2.5, y: 2.5, r: 2 }), drawn: true, damage: "1d6", damageType: "fire", dc: 99, save: "agility", half: false, fires: ["inside"], lingers: true, ends: UNTIL_REMOVED });
+  addLastingArea(lv, { effectsWhenEnds: "ends", name: "Burning oil", look: "fire", area: areaFromDrawn({ shape: "circle", x: 2.5, y: 2.5, r: 2 }), drawn: true, damage: "1d6", damageType: "fire", dc: 99, save: "agility", half: false, fires: ["inside"], lingers: true, ends: UNTIL_REMOVED });
   saveExposures(lv, new Map([[tok, [burning]]]));
   exposureOverTime(1);
   assert.equal(tokenHealth(tok)!.current, hp);

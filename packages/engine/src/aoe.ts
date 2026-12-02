@@ -40,7 +40,7 @@ export const areaFires = (s: string | null | undefined): AreaFires[] => {
 
 /** An area left on the map for a while (a fire wall): whoever is in it at the end of each round rolls the save. */
 export interface LastingArea {
-  effectsWhenEnds?: WhenEnds; // what its effects do once someone leaves it (E6-4): end at once, or run their own duration. Optional only until E6-4d-2 (seam)
+  effectsWhenEnds: WhenEnds; // what its effects do once someone leaves it (E6-4): end at once, or run their own duration
   id: number;
   name: string;
   look: VfxKind;
@@ -191,7 +191,7 @@ export function inFogOf(effects: PlacedEffect[], p: { x: number; y: number }): b
  * its id is the effect's, negated.
  */
 export function fireHazards(effects: PlacedEffect[]): LastingArea[] {
-  return effects.filter((e) => e.enabled && e.kind === "fire" && e.x !== null && e.y !== null && e.w !== null && e.h !== null).map((e): LastingArea => ({
+  return effects.filter((e) => e.enabled && e.kind === "fire" && e.x !== null && e.y !== null && e.w !== null && e.h !== null).map((e): LastingArea => ({ effectsWhenEnds: "ends",
     id: -e.id, name: e.name || "Fire", look: "fire", damage: "1d6", damageType: "fire", dc: NO_SAVE_DC, save: "agility", half: false, ends: 1e9,
     area: { shape: "circle", origin: { x: e.x! + e.w! / 2, y: e.y! + e.h! / 2 }, dir: 0, size: Math.min(e.w!, e.h!) / 2 },
     fires: ["inside"], lingers: true, buildUp: 1, decay: 2, drawn: true,

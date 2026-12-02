@@ -9,7 +9,7 @@ import type { Hazard } from "@/lib/hazards";
 
 test("Frozen (ice): walking speed is halved while standing on it (moving costs double), not elsewhere or once it's off", () => {
   const lv = level(), tok = placeCharacterToken(lv, character("Ivy"), 0, 0), walk = { walking: 30 };
-  const pond = addLastingArea(lv, { name: "Frozen pond", look: "snow", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 3, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["frozen"] } as Omit<Hazard, "id">);
+  const pond = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Frozen pond", look: "snow", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 3, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["frozen"] } as Omit<Hazard, "id">);
   assert.equal(speedFps(tok, walk), 5);
   moveToken(tok, 3, 1);
   assert.equal(speedFps(tok, walk), 2.5, "on the ice");
@@ -21,7 +21,7 @@ test("Impassable (a chasm): moves go around it, as round a wall; not while it's 
   const { moveBlockers } = await import("@/lib/db/areas");
   const { reachableSquares, squareKey } = await import("@/lib/movement");
   const lv = level();
-  const chasm = addLastingArea(lv, { name: "Chasm", look: "fog", noLook: true, area: areaFromDrawn({ shape: "rect", x: 3, y: -1, w: 1, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["impassable"] } as Omit<Hazard, "id">);
+  const chasm = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Chasm", look: "fog", noLook: true, area: areaFromDrawn({ shape: "rect", x: 3, y: -1, w: 1, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["impassable"] } as Omit<Hazard, "id">);
   const reach = (n = 4) => reachableSquares({ col: 1, row: 0 }, n, moveBlockers(lv));
   assert.equal(reach().has(squareKey(3, 0)), false, "not into it");
   assert.equal(reach().has(squareKey(5, 0)), false, "not straight across");
@@ -36,7 +36,7 @@ test("Deep (deep water): moving in it uses swimming speed; those who can't swim 
   const { db } = await import("@/lib/db/connection");
   const { reachableSquares, squareKey } = await import("@/lib/movement");
   const lv = level();
-  addLastingArea(lv, { name: "Harbour", look: "rain", area: areaFromDrawn({ shape: "rect", x: 3, y: -2, w: 4, h: 5 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["deep"] } as Omit<Hazard, "id">);
+  addLastingArea(lv, { effectsWhenEnds: "ends", name: "Harbour", look: "rain", area: areaFromDrawn({ shape: "rect", x: 3, y: -2, w: 4, h: 5 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["deep"] } as Omit<Hazard, "id">);
   const fish = character("Fin"), rock = character("Rocky");
   db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: 30, swimming: 15 }), fish);
   db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: 30, swimming: 0 }), rock);
@@ -53,8 +53,8 @@ test("Deep (deep water): moving in it uses swimming speed; those who can't swim 
 test("out of a round: a fire hazard touching a frozen pond thaws it (Deep again)", async () => {
   const { spreadFire, getLastingArea } = await import("@/lib/db/areas");
   const lv = level();
-  const pond = addLastingArea(lv, { name: "Frozen pond", look: "snow", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 3, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["frozen"] } as Omit<Hazard, "id">);
-  addLastingArea(lv, { name: "Bonfire", look: "fire", area: areaFromDrawn({ shape: "circle", x: 4.5, y: 1.5, r: 1 }), drawn: true, ends: UNTIL_REMOVED, damage: "1d6", damageType: "fire", dc: 99, save: "agility", half: false, fires: ["inside"] } as Omit<Hazard, "id">);
+  const pond = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Frozen pond", look: "snow", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 3, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["frozen"] } as Omit<Hazard, "id">);
+  addLastingArea(lv, { effectsWhenEnds: "ends", name: "Bonfire", look: "fire", area: areaFromDrawn({ shape: "circle", x: 4.5, y: 1.5, r: 1 }), drawn: true, ends: UNTIL_REMOVED, damage: "1d6", damageType: "fire", dc: 99, save: "agility", half: false, fires: ["inside"] } as Omit<Hazard, "id">);
   spreadFire(lv);
   assert.deepEqual((getLastingArea(pond) as Hazard).traits, ["deep"]);
 });

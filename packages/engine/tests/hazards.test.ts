@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { UNTIL_REMOVED } from "../src/aoe.ts";
 import { catchesWhen, heardBy, isActive, mayCatch, rearm, seenBy, setsOff, spring, type Hazard } from "../src/hazards.ts";
 
-const base = (h: Partial<Hazard> = {}): Hazard => ({ id: 1, name: "Hazard", look: "fog", area: { shape: "circle", centre: { x: 2, y: 2 }, radius: 1 } as never, damage: "2d6", dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, ...h });
+const base = (h: Partial<Hazard> = {}): Hazard => ({ id: 1, name: "Hazard", look: "fog", area: { shape: "circle", centre: { x: 2, y: 2 }, radius: 1 } as never, damage: "2d6", dc: 12, save: "agility", half: true, effectsWhenEnds: "ends", ends: UNTIL_REMOVED, ...h });
 const now = 100;
 
 test("an area as it was is an always-active hazard: active until it ends or is switched off", () => {

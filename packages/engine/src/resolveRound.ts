@@ -1341,7 +1341,7 @@ export function resolveMovement(
         }
         // A lasting one stays on the map, catching whoever is in it at the end of each round.
         if (area.minutes) {
-          created.push({ name: step.use.name, look: area.look ?? "fog", area: at, damage: step.use.damage, dc: area.dc, save: area.save, half: area.half, minutes: area.minutes, fires: area.fires, effects: step.use.statuses?.target?.effects, by: m.tokenId, sec });
+          created.push({ effectsWhenEnds: "ends", name: step.use.name, look: area.look ?? "fog", area: at, damage: step.use.damage, dc: area.dc, save: area.save, half: area.half, minutes: area.minutes, fires: area.fires, effects: step.use.statuses?.target?.effects, by: m.tokenId, sec });
           say(`${step.use.name} stays for ${area.minutes < 1 ? `${Math.round(area.minutes * 10)} round(s)` : `${area.minutes} min`}.`);
         }
         fx.push({ look: "area", from: m.tokenId, area: at, hits });

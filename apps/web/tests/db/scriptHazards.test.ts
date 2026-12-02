@@ -9,7 +9,7 @@ import { UNTIL_REMOVED, areaFromDrawn } from "@/lib/aoe";
 import type { Hazard } from "@/lib/hazards";
 import "@/app/(play)/play/mapTriggers"; // how hazards play out (registered for scripts)
 
-const fire = (o: Partial<Hazard> = {}): Omit<Hazard, "id"> => ({
+const fire = (o: Partial<Hazard> = {}): Omit<Hazard, "id"> => ({ effectsWhenEnds: "ends",
   name: "Fire wall", look: "fire", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 1 }), drawn: true, ends: UNTIL_REMOVED,
   damage: "5", damageType: "fire", save: "agility", dc: 99, half: false, fires: ["inside"], off: true, ...o,
 });

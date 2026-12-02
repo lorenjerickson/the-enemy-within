@@ -106,7 +106,7 @@ test("place an area: the template where it was put (a line from the improviser);
   assert.deepEqual([+e.x.toFixed(6), +e.y.toFixed(6)], [7, 5], "3: east");
   const lv = level(), tok = placeCharacterToken(lv, character("Rue"), 0, 0);
   const id = askImprovise(lv, tok, "tip the oil barrel");
-  agreeImprovisation(id, { name: "Tip the barrel", cost: "action", seconds: 2, roll: null, success: { kind: "area", template: { shape: "rect", ft: 10, ft2: 10 }, settings: { name: "Oil slick", look: "oil", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], flammable: true, minutes: 0 } } });
+  agreeImprovisation(id, { name: "Tip the barrel", cost: "action", seconds: 2, roll: null, success: { kind: "area", template: { shape: "rect", ft: 10, ft2: 10 }, settings: { effectsWhenEnds: "ends", name: "Oil slick", look: "oil", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], flammable: true, minutes: 0 } } });
   assert.equal(needsPlacing(getImprovisation(id)!), true);
   setImprovisePlaced(id, { x: 4, y: 4 });
   playImprovisation(getImprovisation(id)!);
@@ -120,7 +120,7 @@ test("a template to place: nothing (no roll, no outcome) until it's placed and t
   const { listLastingAreas } = await import("@/lib/db/areas");
   const lv = level(), tok = placeCharacterToken(lv, character("Sol"), 0, 0);
   const id = askImprovise(lv, tok, "spill the lamp oil");
-  agreeImprovisation(id, { name: "Spill oil", cost: "action", seconds: 2, roll: null, success: { kind: "area", template: { shape: "circle", ft: 5 }, settings: { name: "Lamp oil", look: "oil", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], minutes: 0 } } });
+  agreeImprovisation(id, { name: "Spill oil", cost: "action", seconds: 2, roll: null, success: { kind: "area", template: { shape: "circle", ft: 5 }, settings: { effectsWhenEnds: "ends", name: "Lamp oil", look: "oil", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], minutes: 0 } } });
   startImprovisation(id);
   assert.equal(getImprovisation(id)!.status, "agreed", "not placed yet");
   setImprovisePlaced(id, { x: 3, y: 3 });
@@ -140,7 +140,7 @@ test("a plain miss that places an area waits for the GM to place where it lands;
   const throwOil = (rolled: { total: number; natural: number }) => {
     const id = askImprovise(lv, tok, "throw the oil flask at them");
     agreeImprovisation(id, { name: "Throw oil", cost: "action", seconds: 2, roll: { type: "check", skill: "Athletics", dc: 12 } as never, success: { kind: "narrative", text: "It smashes at their feet." },
-      failure: { kind: "area", template: { shape: "circle", ft: 5 }, settings: { name: "Spilt oil", look: "oil", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], flammable: true, minutes: 0 } } });
+      failure: { kind: "area", template: { shape: "circle", ft: 5 }, settings: { effectsWhenEnds: "ends", name: "Spilt oil", look: "oil", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], flammable: true, minutes: 0 } } });
     setImprovisePlaced(id, { x: 6, y: 6 });
     setImproviseRolled(id, rolled);
     return id;

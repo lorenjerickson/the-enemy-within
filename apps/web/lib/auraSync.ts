@@ -61,7 +61,7 @@ export function syncAurasOn(levelId: number): string[] {
 export function auraLooks(levelId: number, tokenIds?: number[]): LastingArea[] {
   const effectsOn = listEffectInstances(levelId), fighters = fightersOn(levelId), down = downTokens(levelId);
   return listTokens(levelId).filter((t) => !down.has(t.id) && (!tokenIds || tokenIds.includes(t.id))).flatMap((t) =>
-    aurasOf(fighters.get(t.id)?.auras ?? [], effectsOn.get(t.id)).filter((a) => a.look).map((a, i): LastingArea => ({
+    aurasOf(fighters.get(t.id)?.auras ?? [], effectsOn.get(t.id)).filter((a) => a.look).map((a, i): LastingArea => ({ effectsWhenEnds: "ends",
       id: -(1_000_000 + t.id * 100 + i), name: `${a.given.name} (aura)`, look: a.look!, ends: UNTIL_REMOVED, damage: null, dc: NO_SAVE_DC, save: "agility", half: false,
       area: { shape: "circle", origin: { x: t.col + 0.5, y: t.row + 0.5 }, dir: 0, size: a.radius / FEET_PER_SQUARE },
     })));

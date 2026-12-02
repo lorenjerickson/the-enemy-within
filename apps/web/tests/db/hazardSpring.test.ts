@@ -15,7 +15,7 @@ import { walkRoute } from "@/app/(play)/play/walk";
 import { hazardRolled, hazardsOnStep } from "@/app/(play)/play/hazards";
 import type { Hazard } from "@/lib/hazards";
 
-const pit = (o: Partial<Hazard> = {}): Omit<Hazard, "id"> => ({
+const pit = (o: Partial<Hazard> = {}): Omit<Hazard, "id"> => ({ effectsWhenEnds: "ends",
   name: "Spike pit", look: "fog", noLook: true, area: areaFromDrawn({ shape: "rect", x: 3, y: 0, w: 1, h: 1 }), drawn: true, ends: UNTIL_REMOVED,
   damage: "6", damageType: "piercing", save: "agility", dc: 99, half: true, activation: "dormant", setOffBy: ["enter"], activeFor: "instant", often: "each", stops: true, visibility: "hidden", findDc: 14, ...o,
 });

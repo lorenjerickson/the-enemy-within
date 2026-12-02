@@ -102,7 +102,7 @@ export const heardBy = (h: Hazard, tokenId: number, now: number): boolean => !!h
 export function hazardFromTrap(t: Trap, effectOf: (id: number) => Effect | undefined): Omit<Hazard, "id"> | null {
   if (t.often === "once" && t.sprung.length) return null;
   const setOffBy = t.springs.filter((s): s is SetOffBy => s === "enter" || s === "start" || s === "end");
-  return {
+  return { effectsWhenEnds: "ends",
     name: t.name, look: "fog", noLook: true, area: areaFromDrawn(t.area), drawn: true, ends: UNTIL_REMOVED,
     damage: t.damage || null, damageType: t.damage_type || undefined, save: (t.save_attr || "agility") as Attribute, dc: t.save_attr ? t.save_dc : NO_SAVE_DC, half: !!t.save_half,
     effects: t.effects.flatMap((id) => { const c = effectOf(id); return c ? [c] : []; }),

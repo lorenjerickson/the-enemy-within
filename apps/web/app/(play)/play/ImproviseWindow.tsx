@@ -25,7 +25,7 @@ const SKILLS = [...new Set(Object.values(SKILLS_BY_ATTRIBUTE).flat())].sort();
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const blank = (kind: ImproviseOutcome["kind"]): ImproviseOutcome =>
   kind === "narrative" ? { kind, text: "" } : kind === "script" ? { kind, script: "" } : kind === "map" ? { kind, outcomes: [] } : kind === "effect" ? { kind, effect: 0, on: "self" }
-  : { kind: "area", template: { shape: "circle", ft: 10 }, settings: { name: "", look: "fog", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], minutes: 0, drawn: true } };
+  : { kind: "area", template: { shape: "circle", ft: 10 }, settings: { effectsWhenEnds: "ends", name: "", look: "fog", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], minutes: 0, drawn: true } };
 
 /** One outcome: what kind, then its details. */
 function OutcomeEditor({ value, onChange, c }: { value: ImproviseOutcome; onChange: (o: ImproviseOutcome) => void; c: ImproviseChoices }) {

@@ -600,7 +600,7 @@ export async function placeArea(locationId: number, levelId: number, drawn: Trap
   const clean: TrapArea = drawn.shape === "circle" ? { shape: "circle", x: n(drawn.x), y: n(drawn.y), r: Math.max(0.25, n(drawn.r)) }
     : drawn.shape === "rect" ? { shape: "rect", x: n(drawn.x), y: n(drawn.y), w: Math.max(0.25, n(drawn.w)), h: Math.max(0.25, n(drawn.h)) }
     : { shape: "line", x1: n(drawn.x1), y1: n(drawn.y1), x2: n(drawn.x2), y2: n(drawn.y2) };
-  addLastingArea(Number(levelId), { name: "Hazard", look: "fog", area: areaFromDrawn(clean), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true });
+  addLastingArea(Number(levelId), { effectsWhenEnds: "ends", name: "Hazard", look: "fog", area: areaFromDrawn(clean), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true });
   revalidatePath("/play");
   revalidatePath(`/campaign/locations/${locationId}`);
 }

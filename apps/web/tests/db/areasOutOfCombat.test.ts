@@ -17,7 +17,7 @@ import { catchInArea } from "@/app/(play)/play/areas";
 import { fireTrigger } from "@/app/(play)/play/mapTriggers";
 import { UNTIL_REMOVED, areaFromDrawn, inArea, playersSee, type LastingArea } from "@/lib/aoe";
 
-const wall = (o: Partial<Omit<LastingArea, "id">> = {}): Omit<LastingArea, "id"> => ({
+const wall = (o: Partial<Omit<LastingArea, "id">> = {}): Omit<LastingArea, "id"> => ({ effectsWhenEnds: "ends",
   name: "Fire wall", look: "fire", area: { shape: "line", origin: { x: 3.5, y: -2 }, dir: Math.PI / 2, size: 10 }, damage: "6", dc: 40, save: "agility", half: true, ends: getGameTime() + 10, ...o,
 });
 const row = (y: number, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ x: from + i, y }));
@@ -58,7 +58,7 @@ test("areas the GM draws: a rectangle, circle or line drawn as on the Traps laye
   assert.equal(inArea(areaFromDrawn({ shape: "circle", x: 0, y: 0, r: 2 }), { x: 1, y: 1 }), true);
   assert.equal(inArea(areaFromDrawn({ shape: "line", x1: 0, y1: 0.5, x2: 6, y2: 0.5 }), { x: 3.5, y: 0.5 }), true);
   const lv = level();
-  addLastingArea(lv, { name: "Acid pool", look: "fog", area: r, damage: "4", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true });
+  addLastingArea(lv, { effectsWhenEnds: "ends", name: "Acid pool", look: "fog", area: r, damage: "4", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true });
   const tok = placeCharacterToken(lv, character("Eve", { health: "20" }), 0, 1);
   walkRoute(lv, tok, row(1, 0, 3));
   assert.equal(tokenHealth(tok)!.current, 16);
@@ -67,7 +67,7 @@ test("areas the GM draws: a rectangle, circle or line drawn as on the Traps laye
 test("out of combat: a 'stays in it' area's effects come off as they walk out; a 'leaves it' area catches them leaving, not coming in", () => {
   const lv = level();
   const slippery = effectToApply(saveEffectDef(null, { name: "Slippery", description: "", modifiers: [{ kind: "speed", factor: 0.5 }], ...forRounds(5) }))!;
-  addLastingArea(lv, { name: "Oil slick", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: null, dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], effects: [slippery], drawn: true });
+  addLastingArea(lv, { effectsWhenEnds: "ends", name: "Oil slick", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: null, dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], effects: [slippery], drawn: true });
   const tok = placeCharacterToken(lv, character("Finn", { health: "20" }), 0, 1);
   walkRoute(lv, tok, row(1, 0, 2));
   assert.ok(listEffectInstances(lv).get(tok)?.some((a) => a.effect.name === "Slippery" && a.area != null), "in it: slippery");
@@ -75,7 +75,7 @@ test("out of combat: a 'stays in it' area's effects come off as they walk out; a
   assert.ok(!listEffectInstances(lv).get(tok)?.some((a) => a.effect.name === "Slippery"), "out of it: not");
   assert.ok(w.told.some((t) => /Out of Oil slick, you're no longer slippery/.test(t)), w.told.join(" | "));
   const lv2 = level();
-  addLastingArea(lv2, { name: "Thorns", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: "4", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["leave"], drawn: true });
+  addLastingArea(lv2, { effectsWhenEnds: "ends", name: "Thorns", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: "4", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["leave"], drawn: true });
   const t2 = placeCharacterToken(lv2, character("Gil", { health: "20" }), 0, 1);
   walkRoute(lv2, t2, row(1, 0, 2));
   assert.equal(tokenHealth(t2)!.current, 20, "coming in: nothing");
@@ -85,7 +85,7 @@ test("out of combat: a 'stays in it' area's effects come off as they walk out; a
 
 test("out of combat, lingering harm lands every 6 s walked: after walking out of the fire it keeps hurting, less each time, until it fades", () => {
   const lv = level();
-  addLastingArea(lv, { name: "Burning hall", look: "fire", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 1, h: 3 }), damage: "4", damageType: "fire", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], lingers: true, drawn: true });
+  addLastingArea(lv, { effectsWhenEnds: "ends", name: "Burning hall", look: "fire", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 1, h: 3 }), damage: "4", damageType: "fire", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], lingers: true, drawn: true });
   const hal = character("Hal", { health: "20" });
   db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: { value: 5, dist: "ft", per: "s" } }), hal);
   const tok = placeCharacterToken(lv, hal, 0, 1);
@@ -142,7 +142,7 @@ test("a fire map effect burns whoever walks through it (no save); switched off, 
 
 test("out of a round: a fire map effect (or a fire area) touching a flammable area sets it burning for 3 rounds; then it burns whoever walks in", () => {
   const lv = level();
-  const oil = addLastingArea(lv, { name: "Oil slick", look: "oil", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], flammable: true, drawn: true });
+  const oil = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Oil slick", look: "oil", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 2, h: 3 }), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], flammable: true, drawn: true });
   spreadFire(lv);
   assert.equal(getLastingArea(oil)!.flammable, true, "nothing burning yet");
   addVfx(lv, { kind: "fire", x: 3, y: 0, w: 2, h: 2, intensity: 0.5 });
@@ -155,7 +155,7 @@ test("out of a round: a fire map effect (or a fire area) touching a flammable ar
 
 test("a trigger outcome sets an area off (it catches whoever is in it now) or switches it off and on (the lever and the trap door)", () => {
   const lv = level();
-  const pit = addLastingArea(lv, { name: "Trap door", look: "fog", area: areaFromDrawn({ shape: "rect", x: 4, y: 0, w: 2, h: 2 }), damage: "5", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["leave"], drawn: true, visibility: "hidden" });
+  const pit = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Trap door", look: "fog", area: areaFromDrawn({ shape: "rect", x: 4, y: 0, w: 2, h: 2 }), damage: "5", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["leave"], drawn: true, visibility: "hidden" });
   const tok = placeCharacterToken(lv, character("Max", { health: "20" }), 4, 0);
   const lever = (to: "on" | "off" | "set off") => fireTrigger(lv, { id: 0, name: "Lever", area: { shape: "rect", x: 0, y: 0, w: 1, h: 1 }, springs: [], who: "", often: "always", outcomes: [{ kind: "area", area: pit, to }], sprung: [] }, null);
   const f = lever("set off");

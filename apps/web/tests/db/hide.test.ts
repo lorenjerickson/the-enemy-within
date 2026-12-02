@@ -70,7 +70,7 @@ test("hiding places: a smoke hazard (obscures sight) is a blind spot from an ene
   const { UNTIL_REMOVED, areaFromDrawn } = await import("@/lib/aoe");
   const lv = level("Smoky yard");
   const milo = placeCharacterToken(lv, character("Milo"), 2, 0), guard = addCreatureToken(lv, creature("Guard"), 12, 0);
-  const smoke = { name: "Smoke", look: "fog" as const, area: areaFromDrawn({ shape: "circle", x: 4.5, y: 0.5, r: 1 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility" as const, half: false, fires: [] };
+  const smoke = { effectsWhenEnds: "ends" as const, name: "Smoke", look: "fog" as const, area: areaFromDrawn({ shape: "circle", x: 4.5, y: 0.5, r: 1 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility" as const, half: false, fires: [] };
   const before = hidingPlaces(lv, milo, { col: 2, row: 0 }, 10);
   assert.ok(!before.spots.some((s) => s.col === 4 && s.row === 0), "no smoke yet: no blind spot there");
   addLastingArea(lv, { ...smoke, obscures: true } as never);

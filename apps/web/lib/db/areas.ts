@@ -9,7 +9,7 @@ import { listStructures } from "@/lib/db/maps";
 import { movementBlockers, type Segment } from "@/lib/visibility";
 
 export function addLastingArea(levelId: number, a: Omit<LastingArea, "id">): number {
-  const { name, ends, ...rest } = a, spec = { ...rest, effectsWhenEnds: rest.effectsWhenEnds ?? "ends" }; // written explicitly (E6-4d-1; the "??" goes in E6-4d-2)
+  const { name, ends, ...spec } = a;
   db.prepare("DELETE FROM hazards WHERE ends <= ?").run(getGameTime());
   return Number(db.prepare("INSERT INTO hazards (level_id, name, ends, spec) VALUES (?, ?, ?, ?)").run(levelId, name, ends, JSON.stringify(spec)).lastInsertRowid);
 }
@@ -102,7 +102,7 @@ export function setLastingAreaFound(id: number): void {
 
 /** The GM changes a lasting area (everything but where it is). */
 export function updateLastingArea(id: number, a: Omit<Hazard, "id">): void {
-  const { name, ends, ...rest } = a, spec = { ...rest, effectsWhenEnds: rest.effectsWhenEnds ?? "ends" }; // written explicitly (E6-4d-1; the "??" goes in E6-4d-2)
+  const { name, ends, ...spec } = a;
   db.prepare<[string, number, string, number]>("UPDATE hazards SET name = ?, ends = ?, spec = ? WHERE id = ?").run(name, ends, JSON.stringify(spec), id);
 }
 

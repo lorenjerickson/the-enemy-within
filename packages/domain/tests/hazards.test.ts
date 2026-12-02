@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Hazard, HazardState, MapTrigger, TriggerOutcome } from "../src/index.ts";
 
 const pit = { id: 1, owner: { kind: "world", worldId: 1 }, name: "Spike pit", place: { locationId: 1, levelId: 2, area: { shape: "rect", origin: { x: 3.5, y: 0.5 }, dir: 0, size: 0.5, w: 1, h: 1 } },
-  ends: 1e9, activation: "dormant", activatedBy: ["enter"], damage: "2d6", damageType: "piercing", save: "agility", dc: 12, half: true, visibility: "hidden", look: "fog", noLook: true };
+  ends: 1e9, activation: "dormant", activatedBy: ["enter"], damage: "2d6", damageType: "piercing", save: "agility", dc: 12, half: true, effectsWhenEnds: "ends", visibility: "hidden", look: "fog", noLook: true };
 
 test("hazards: defaults filled in; a hazard's place is one value; its state in a campaign apart; a trigger and its outcomes", () => {
   const h = Hazard.parse(pit);

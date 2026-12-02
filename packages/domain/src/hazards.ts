@@ -69,7 +69,7 @@ export const Hazard = z.object({
   dc: z.number(), // its save's DC (99: no save)
   half: z.boolean(), // a save halves the damage (else negates it)
   effects: z.array(Effect).optional(), // effects on whoever it catches (its own copies)
-  effectsWhenEnds: WhenEnds.optional(), // what they do once someone leaves it (E6-4): end at once, or run their own duration. Optional only until E6-4d-2 (seam)
+  effectsWhenEnds: WhenEnds, // what they do once someone leaves it (E6-4): end at once, or run their own duration
   lingers: z.boolean().default(false), // its harm builds while they stay, and keeps landing after they leave
   buildUp: z.number().default(1),
   decay: z.number().default(2),

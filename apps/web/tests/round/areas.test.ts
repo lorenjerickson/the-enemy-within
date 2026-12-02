@@ -72,7 +72,7 @@ test("an area that stays on the map is handed back as a lasting area", () => {
   assert.match(r.text, /Stinking cloud stays for 1 min/);
 });
 
-const lastingAt = (col: number, row: number, extra: Partial<LastingArea> = {}): LastingArea => ({
+const lastingAt = (col: number, row: number, extra: Partial<LastingArea> = {}): LastingArea => ({ effectsWhenEnds: "ends",
   id: 1, name: "Fire wall", look: "fire", area: placeArea("circle", 5, { x: 0, y: 0 }, { x: col + 0.5, y: row + 0.5 }), damage: "4", dc: 12, save: "agility", half: true, ends: 99, ...extra,
 });
 
