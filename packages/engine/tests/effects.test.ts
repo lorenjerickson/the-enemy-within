@@ -142,3 +142,10 @@ test("durations (E6): rounds as written, clock units in 6 s rounds rounded up; i
   assert.deepEqual([describeDuration("instant"), describeDuration("permanent"), describeDuration({ n: 1, unit: "minutes" }), describeDuration({ n: 3, unit: "rounds" })], ["instant", "permanent", "1 minute", "3 rounds"]);
   assert.ok(Duration.safeParse({ n: 2, unit: "weeks" }).success && !Duration.safeParse({ n: 0, unit: "days" }).success && !Duration.safeParse({ n: 1, unit: "months" }).success);
 });
+
+test("putting a stacking effect on again past its limit replaces the one with fewest rounds left; a permanent one has the most (E6-3)", () => {
+  const c = anEffect(9, [], { reapply: "stack", stackLimit: 2 });
+  const list = [{ effect: c, roundsLeft: null, by: null }, { effect: c, roundsLeft: 2, by: null }];
+  const r = reapplied(list, c, 5, null);
+  assert.deepEqual(r.list.map((a) => a.roundsLeft), [null, 5]);
+});

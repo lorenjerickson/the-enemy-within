@@ -16,6 +16,14 @@ test("damage over time ticks at the end of the round, a round comes off, then th
   assert.match(r.at(6), /fails to shake off Poisoned \(5 vs DC 12\)/);
 });
 
+test("a permanent effect doesn't count down; its save to shake it off still rolls (E6-3)", () => {
+  const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 5 }) }, { effectInstances: { 2: [on(poisoned({ duration: "permanent" }))] } });
+  assert.equal(r.effectInstances.get(2)?.[0].roundsLeft, null);
+  assert.match(r.at(6), /fails to shake off Poisoned \(5 vs DC 12\)\./);
+  const saved = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 15 }) }, { effectInstances: { 2: [on(poisoned({ duration: "permanent" }))] } });
+  assert.equal(saved.effectInstances.get(2)?.length ?? 0, 0, "one successful save shakes it off");
+});
+
 test("a successful save at the end of the round ends it", () => {
   const r = resolve([mover(2, { col: 0, row: 0 })], { 2: fighter({ save: 15 }) }, { effectInstances: { 2: [on(poisoned())] } });
   assert.deepEqual(r.effectInstances.get(2), []);

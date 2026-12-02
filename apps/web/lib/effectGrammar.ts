@@ -390,8 +390,8 @@ function sentenceOf(m: Modifier, effectName: (id: number) => string): Filled[] {
       if (m.heal) return [{ when, ...from, outcome: "your_health", amount }];
       // A stacking effect a shortcut made ("your defense increases by 1 for 3 rounds"): said the way it was written.
       const g = m.given, given = g ? modifiersOf(g) : [], b = given.length === 1 ? given[0] : undefined;
-      if (m.on === "damaged" && m.effectOn === "self" && g && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`)
-        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: landingRounds(g), ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
+      if (m.on === "damaged" && m.effectOn === "self" && g && landingRounds(g) !== null && g.reapply === "stack" && b?.kind === "boost" && g.name === `${b.value} ${b.target}`) // (the shortcut makes effects lasting rounds)
+        return [{ when: "damaged", ...from, outcome: "your_stat", stat: b.target, amount: b.value.replace(/^\+/, ""), rounds: landingRounds(g)!, ...(g.stackLimit ? { limit: 1, stack_limit: g.stackLimit } : {}) }];
       if (m.damageTo === "self" && (m.damage || m.amountMod) && !own) return [{ when, ...(m.reach === "melee" ? { with: 1, reach: "melee" } : {}), ...from, outcome: m.on === "hit" ? "you_take_extra" : "you_take", dice: amount, type: m.damageType || "untyped", ...(m.saveAttr && m.on === "hitting" ? saveFilled(m) : {}) }];
       const save: Filled = m.saveAttr ? saveFilled(m) : {};
       const reach: Filled = !own && m.reach === "melee" ? { with: 1, reach: "melee" } : {};

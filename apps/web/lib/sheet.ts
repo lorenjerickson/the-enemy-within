@@ -59,7 +59,7 @@ export function sheetFor(tokenId: number): Sheet | null {
       ...(() => {
         const kept = [...listEffectInstances(t.level_id)].flatMap(([id, list]) => list.filter((a) => a.by === t.id && a.effect.concentration && !whileWithin(a)).map((a) => ({ id, a })));
         const names = tokenLabels(t.level_id);
-        return [...new Set(kept.map((k) => k.a.effect.name))].map((name) => ({ source: "Concentrating", text: `${name} on ${kept.filter((k) => k.a.effect.name === name).map((k) => names.get(k.id) ?? "someone").join(", ")}`, left: `${Math.max(...kept.filter((k) => k.a.effect.name === name).map((k) => k.a.roundsLeft))} rounds` }));
+        return [...new Set(kept.map((k) => k.a.effect.name))].map((name) => ({ source: "Concentrating", text: `${name} on ${kept.filter((k) => k.a.effect.name === name).map((k) => names.get(k.id) ?? "someone").join(", ")}`, left: ((ls) => (ls.includes(null) ? "permanent" : `${Math.max(...(ls as number[]))} rounds`))(kept.filter((k) => k.a.effect.name === name).map((k) => k.a.roundsLeft)) }));
       })(),
       // Strain on their attributes (outlasts what caused it; drains with rest).
       ...(Object.entries(getStrain(t.id)) as [string, number][]).map(([a, n]) => ({ source: "Strain", text: `${n} ${a} strain (−${n} ${a}, never below half)`, left: "until rested" })),
@@ -67,7 +67,7 @@ export function sheetFor(tokenId: number): Sheet | null {
       ...(listEffectInstances(t.level_id).get(t.id) ?? []).map((a) => a.aura != null
         ? { source: a.effect.name, text: describeEffect(a.effect, false), left: `while within ${tokenLabels(t.level_id).get(a.aura) ?? "someone"}'s aura` } // ends as they leave it (nothing to remove)
         : a.area != null ? { source: a.effect.name, text: describeEffect(a.effect, false), left: "while in the area" } // ends as they step out
-        : { source: a.effect.name, text: describeEffect(a.effect, false), left: `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`, instanceId: a.id }),
+        : { source: a.effect.name, text: describeEffect(a.effect, false), left: a.roundsLeft === null ? "permanent" : `${a.roundsLeft} round${a.roundsLeft === 1 ? "" : "s"}`, instanceId: a.id }),
       ...(listTokenStatuses(t.level_id).get(t.id) ?? []).filter((s) => s.boosts.length || s.grants.length).map((s) => ({ source: s.source, text: describeStatus(s), left: timeLeft(s.ends - now) })),
     ],
     equipment: (Object.entries(who.equipment ?? {}) as [EquipSlot, number | null][]).flatMap(([slot, id]) => {

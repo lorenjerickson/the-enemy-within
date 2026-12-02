@@ -173,8 +173,8 @@ export const durationRounds = (d: Duration): number | null =>
 export const wearsOff = (e: Pick<Effect, "duration">): boolean => e.duration !== "permanent";
 /** An effect lasting n rounds: its duration. */
 export const forRounds = (n: number): Pick<Effect, "duration"> => ({ duration: { n, unit: "rounds" } });
-/** The rounds an effect lasts as it lands on someone (E6-3: null for a permanent one). */
-export const landingRounds = (e: Effect): number => durationRounds(e.duration) ?? Number.MAX_SAFE_INTEGER; // permanent: never runs out (E6-3: null)
+/** The rounds an effect lasts as it lands on someone (null for a permanent one). */
+export const landingRounds = (e: Effect): number | null => durationRounds(e.duration); // null: permanent, never runs out
 
 /** Half a duration, as a save that halves it leaves it (rounded down, at least 1); instant and permanent stay. */
 export const halved = (d: Duration): Duration => (typeof d === "string" ? d : { n: Math.max(1, Math.floor(d.n / 2)), unit: d.unit });
@@ -215,7 +215,7 @@ export const withLifecycleDefaults = (e: Effect): Effect => ({
 export interface EffectInstance {
   id?: number;
   effect: Effect;
-  roundsLeft: number;
+  roundsLeft: number | null; // null: permanent, or while within an aura or area (E6-3)
   by: number | null;
   aura?: number; // given by this creature's aura: lasts while they're within it (no rounds, no saves to end it)
   area?: number; // given by this lasting area (its id) while they stay in it: ends as they leave (no rounds, no saves to end it)
@@ -232,13 +232,13 @@ export const modifiersOf = (c: Effect): Modifier[] => c.modifiers ?? [];
  * rounds start over), stack (another alongside, up to its limit; past that the one with fewest rounds left starts
  * over) or ignore (no change). `applied` says whether anything changed.
  */
-export function reapplied(list: EffectInstance[], c: Effect, rounds: number, by: number | null): { list: EffectInstance[]; applied: boolean } {
+export function reapplied(list: EffectInstance[], c: Effect, rounds: number | null, by: number | null): { list: EffectInstance[]; applied: boolean } {
   const same = list.filter((a) => a.effect.id === c.id && !whileWithin(a)), fresh: EffectInstance = { effect: c, roundsLeft: rounds, by };
   if (!same.length) return { list: [...list, fresh], applied: true };
   if (c.reapply === "ignore") return { list, applied: false };
   if (c.reapply === "stack") {
     if (!c.stackLimit || same.length < c.stackLimit) return { list: [...list, fresh], applied: true };
-    const oldest = same.reduce((a, b) => (b.roundsLeft < a.roundsLeft ? b : a));
+    const oldest = same.reduce((a, b) => ((b.roundsLeft ?? Infinity) < (a.roundsLeft ?? Infinity) ? b : a)); // a permanent one has the most left
     return { list: list.map((a) => (a === oldest ? fresh : a)), applied: true };
   }
   return { list: [...list.filter((a) => !same.includes(a)), fresh], applied: true }; // (one from an aura stays, for as long as they're within it)

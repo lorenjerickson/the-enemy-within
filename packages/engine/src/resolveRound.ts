@@ -257,8 +257,8 @@ export function resolveMovement(
           story.push({ sec, k: "effectEnds", who: id, name: c.name, why: "resisted" });
           return false;
         }
-        rounds = Math.max(1, Math.ceil(landingRounds(c) / 2));
-        log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}): ${rounds} round${rounds === 1 ? "" : "s"}.`);
+        rounds = rounds === null ? null : Math.max(1, Math.ceil(rounds / 2)); // a permanent one stays permanent
+        log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}): ${rounds === null ? "permanent" : `${rounds} round${rounds === 1 ? "" : "s"}`}.`);
       } else log.push(`${sec} s: ${nameOf(id)} fails to resist ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}).`);
     }
     // Instant modifiers happen as it lands (Healing Draught: +1d10 health, up to their full health).
@@ -318,7 +318,7 @@ export function resolveMovement(
     if (aura != null) effectsOn.set(id, [...(effectsOn.get(id) ?? []), auraEffectInstance(c, aura)]);
     else if (area != null) { // while in that area: once, no rounds; it comes off as they leave
       if ((effectsOn.get(id) ?? []).some((a) => a.area === area && a.effect.id === c.id)) return false;
-      effectsOn.set(id, [...(effectsOn.get(id) ?? []), { effect: c, roundsLeft: 1, by, area }]);
+      effectsOn.set(id, [...(effectsOn.get(id) ?? []), { effect: c, roundsLeft: null, by, area }]);
     } else {
       const r = reapplied(effectsOn.get(id) ?? [], c, rounds, by); // refresh, stack or ignore (the effect says)
       if (!r.applied) {
@@ -1563,15 +1563,15 @@ export function tickEffectInstances(
         keep.push(a);
         continue;
       }
-      const left = a.roundsLeft - 1;
-      if (left <= 0) {
+      const left = a.roundsLeft === null ? null : a.roundsLeft - 1; // a permanent one doesn't count down
+      if (left !== null && left <= 0) {
         at(`${c.name} wears off ${nameOf(id)}.`);
         story?.push({ sec, k: "effectEnds", who: id, name: c.name, why: "time" });
         continue;
       }
       if ((c.saveWhen ?? "end") === "end" && c.saveAttr && f?.save && !down.has(id)) {
         const s = saveToEnd(a, f, nameOf(id), roll && ((attr, dc) => roll(id, attr, dc, c.name, sec)));
-        at(s.line + (s.ended ? "" : ` ${left} round${left === 1 ? "" : "s"} left.`));
+        at(s.line + (s.ended || left === null ? "" : ` ${left} round${left === 1 ? "" : "s"} left.`));
         if (s.ended) {
           story?.push({ sec, k: "effectEnds", who: id, name: c.name, why: "save" });
           continue;

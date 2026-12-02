@@ -95,7 +95,7 @@ export function saveAuraPasses(levelId: number, passes: Set<string>): void {
 /** The effects on a level's tokens, by token id. */
 export function listEffectInstances(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
-  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number; by_token: number | null; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
+  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number | null; by_token: number | null; aura: number | null; area: number | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
     out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}) }]);
   }
   return out;
@@ -106,7 +106,7 @@ export function saveEffectInstances(levelId: number, all: Map<number, EffectInst
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM effect_instances WHERE level_id = ?").run(levelId);
     const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, aura, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null);
+    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft === null || a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null);
   })();
 }
 
@@ -126,7 +126,7 @@ export function addEffectInstance(levelId: number, tokenId: number, effect: Effe
   if (area != null) { // while in this area: once (no rounds); it comes off as they leave
     const list = all.get(tokenId) ?? [];
     if (list.some((a) => a.area === area && a.effect.id === effect.id)) return false;
-    all.set(tokenId, [...list, { effect, roundsLeft: 1, by, area }]);
+    all.set(tokenId, [...list, { effect, roundsLeft: null, by, area }]);
     saveEffectInstances(levelId, all);
     return true;
   }

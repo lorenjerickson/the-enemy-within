@@ -118,7 +118,7 @@ export type Effect = z.infer<typeof Effect>;
  */
 export const EffectInstance = z.object({
   effect: Effect,
-  roundsLeft: z.number(),
+  roundsLeft: z.number().nullable(), // null: permanent, or while within an aura or area (E6-3)
   by: TokenId.nullable(),
   aura: TokenId.optional(), // given by this creature's aura while they're within it
   area: HazardId.optional(), // given by this hazard while they stay in it
