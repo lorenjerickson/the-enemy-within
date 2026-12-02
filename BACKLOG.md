@@ -1,5 +1,11 @@
 # Backlog
 
+## Next.js security upgrade — complete 2026-12-02
+
+Upgraded apps/web Next.js and @next/env from 16.4.3 to exact 16.5.0; preserved pnpm 10.12.4 and configured experimental.agentUpgrade = "security". Separate branch security/next-16.5.0; original checkout unchanged. Local/remote branches, package files, history and open PR checks found no equivalent work.
+
+Verification: frozen-lockfile install, next --version (16.5.0), workspace tests (638 passed, 3 existing TODOs), typecheck and production build passed. Build requires NODE_ENV unset rather than inherited development; ran env -u NODE_ENV pnpm build. npm bulk advisory lookup for 16.5.0 returned no advisories. Production standalone server started against isolated temporary data. Existing Turbo output/cache warnings remain non-blocking. No delegates; account allowance telemetry unavailable. No unrelated refactors or Future Defaults adoption. Next: merge branch, install dependencies and restart development server; PR publication requires permission.
+
 ## Clothing and armor tiles — complete 2026-11-27
 
 Generate 20 tiles: four each for head, chest, hands, legs and feet, ranging visually from everyday clothing through reinforced/padded/mail/plate equipment. Exact selected inventory and prompts: `data/equipment-tiles/manifest.json`. Same weathered palette, strict overhead flat lay, genuine transparency, separate 256 × 256 PNGs with high-resolution originals. Paired equipment shares one tile; no wearers/mannequins. Qualitative protection categories only, no game statistics or real-world protection claims. No app/database changes. Deliver assets, preview and ZIP.
