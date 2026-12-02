@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, lingers, reapplied, takeOffRounds,
+  afterResist, blindRangeOf, describeDuration, forRounds, durationRounds, combineResist, describeEffect, describeLifecycle, describeModifier, extrasOf, halved, lingers, reapplied, takeOffRounds,
   resistsOf, restrictionsOf, rollChanges, savePct, seesThem, sensesFrom, unseenModes, type Effect, type Modifier,
 } from "../src/effects.ts";
 import { Duration } from "@tew/domain";
@@ -158,4 +158,11 @@ test("passing time past what's ticked comes off every countdown at once: what ru
   const log = takeOffRounds(on, 3 * 14400, () => "T1");
   assert.deepEqual(log, ["Day-long wears off T1."]);
   assert.deepEqual(on.get(1)!.map((a) => a.roundsLeft), [100800 - 3 * 14400, null, null]);
+});
+
+test("a save that halves an effect halves it in rounds, rounded down, at least 1; instant and permanent stay (E6-3)", () => {
+  assert.deepEqual(halved({ n: 3, unit: "rounds" }), { n: 1, unit: "rounds" });
+  assert.deepEqual(halved({ n: 1, unit: "rounds" }), { n: 1, unit: "rounds" });
+  assert.deepEqual(halved({ n: 1, unit: "minutes" }), { n: 5, unit: "rounds" });
+  assert.deepEqual([halved("permanent"), halved("instant")], ["permanent", "instant"]);
 });

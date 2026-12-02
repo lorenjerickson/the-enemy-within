@@ -5,7 +5,7 @@ import { rollDice, usingDice } from "./dice.ts";
 import { critImmune, describeStatus, type Status } from "./status.ts";
 /** "critical " (or a critical against someone immune to them: a normal hit), for the log. */
 const critNote = (rolled: boolean | undefined, counts: boolean) => (!rolled ? "" : counts ? "critically " : "(a critical, but they're immune: a normal hit) ");
-import { blindRangeOf, landingRounds, savePct, whileWithin } from "./effects.ts";
+import { blindRangeOf, durationRounds, halved, landingRounds, savePct, whileWithin } from "./effects.ts";
 import { decayed, exposedInside, exposureExtra, harmOf, type Exposures } from "./exposure.ts";
 import { afterResist, combineResist, describeEffect, extrasOf, lingers, modifiersOf, reapplied, noRestrictions, resistsOf, restrictionsOf, rollChanges, type EffectInstance, type Effect, type Trigger, type Senses, seesThem, sensesFrom } from "./effects.ts";
 import type { Attribute } from "./attributes.ts";
@@ -257,7 +257,7 @@ export function resolveMovement(
           story.push({ sec, k: "effectEnds", who: id, name: c.name, why: "resisted" });
           return false;
         }
-        rounds = rounds === null ? null : Math.max(1, Math.ceil(rounds / 2)); // a permanent one stays permanent
+        rounds = durationRounds(halved(c.duration)); // rounded down, at least 1; a permanent one stays permanent
         log.push(`${sec} s: ${nameOf(id)} partly resists ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}): ${rounds === null ? "permanent" : `${rounds} round${rounds === 1 ? "" : "s"}`}.`);
       } else log.push(`${sec} s: ${nameOf(id)} fails to resist ${c.name} (${c.applySaveAttr} ${total} vs DC ${dc}).`);
     }

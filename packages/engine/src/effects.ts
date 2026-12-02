@@ -176,8 +176,12 @@ export const forRounds = (n: number): Pick<Effect, "duration"> => ({ duration: {
 /** The rounds an effect lasts as it lands on someone (null for a permanent one). */
 export const landingRounds = (e: Effect): number | null => durationRounds(e.duration); // null: permanent, never runs out
 
-/** Half a duration, as a save that halves it leaves it (rounded down, at least 1); instant and permanent stay. */
-export const halved = (d: Duration): Duration => (typeof d === "string" ? d : { n: Math.max(1, Math.floor(d.n / 2)), unit: d.unit });
+/**
+ * Half a duration, as a save that halves it leaves it: halved in rounds, rounded down, at least 1 (one rule in a round
+ * and out of one, E6-3); instant and permanent stay. In rounds because halving in its own unit isn't half: 1 minute
+ * would stay 1 minute.
+ */
+export const halved = (d: Duration): Duration => (typeof d === "string" ? d : { n: Math.max(1, Math.floor(durationRounds(d)! / 2)), unit: "rounds" });
 
 /** A duration in words: "instant", "permanent", "3 rounds", "1 minute". */
 export const describeDuration = (d: Duration): string =>
