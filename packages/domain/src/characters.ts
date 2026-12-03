@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { CampaignId, CharacterId, CreatureId, UserId, WorldId } from "./ids.ts";
+import { CampaignId, CharacterId, CreatureId, RankId, UserId, WorldId } from "./ids.ts";
+import { Health } from "./tokens.ts";
 import { Attributes, Movement } from "./basics.ts";
 import { CreatureType, Equipment } from "./catalog.ts";
 
@@ -24,6 +25,9 @@ export const Character = z.object({
   equipment: Equipment,
   health: z.string(), // dice rolled for its maximum health
   movement: Movement,
+  rankId: RankId.nullable(), // their rank in a profession (it holds every rank before it too)
+  tags: z.array(z.string()), // words scripts put on them (tags.add('strong'))
+  currentHealth: Health.nullable(), // null until first rolled from `health`
 });
 export type Character = z.infer<typeof Character>;
 

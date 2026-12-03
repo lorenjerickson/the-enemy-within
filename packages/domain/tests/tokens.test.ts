@@ -10,7 +10,7 @@ test("individuals and tokens: a creature placed in the world and its state in a 
   assert.equal(state.health?.current, 3);
   assert.equal(PlacedCreatureState.safeParse({ ...state, allegiance: "friend" }).success, false);
   const ada = { id: 4, playerId: 2, worldId: 1, startedFrom: null, name: "Ada", description: "", image: null, tokenOverhead: null, tokenSide: null, height: 1.7, type: "humanoid",
-    attributes: { might: 10, intellect: 14, wisdom: 12, charisma: 11, fortitude: 10, sanity: 13, agility: 12 }, equipment: {}, health: "2d6+8",
+    attributes: { might: 10, intellect: 14, wisdom: 12, charisma: 11, fortitude: 10, sanity: 13, agility: 12 }, equipment: {}, health: "2d6+8", rankId: null, tags: [], currentHealth: null,
     movement: Object.fromEntries(["walking", "running", "swimming", "climbing", "crawling", "jumping", "flying"].map((m) => [m, { value: 0, dist: "ft", per: "round" }])) };
   assert.equal(Character.parse(ada).worldId, 1);
   assert.equal(Character.safeParse({ ...ada, worldId: undefined }).success, false, "a character belongs to a world");
