@@ -8,7 +8,6 @@ import { listMapTriggers } from "@/lib/db/traps";
 import { triggerSeen } from "@/lib/triggers";
 import { auraLooks } from "@/lib/auraSync";
 import type { Level as MapLevel } from "@tew/domain";
-import { listStructures, listTiles } from "@/lib/db/structures";
 import { listVfx, listControls, listLights, listNotes } from "@/lib/db/mapThings";
 import { listCharacters } from "@/lib/db/catalog";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
@@ -66,7 +65,7 @@ export default function LevelMap({
   const raw = getReplay(level.id);
   const labels = tokenLabels(level.id);
   const mine = gm ? [] : listTokens(level.id).filter((t) => (fog?.viewers ?? []).includes(t.id)).map((t) => t.id); // fog.viewers: the tokens they see through (their characters, or a creature the GM plays)
-  const replay = raw && (gm ? { ...raw, story: undefined } : playerReplay(raw, mine, (id) => labels.get(id) ?? "someone", blockingSegments(listStructures(level.id))));
+  const replay = raw && (gm ? { ...raw, story: undefined } : playerReplay(raw, mine, (id) => labels.get(id) ?? "someone", blockingSegments(services.structures.structures(currentScope(), level.id))));
   const s0 = services.maps.partyStart(currentScope()), sLevel = s0 && services.maps.level(currentScope(), s0.levelId);
   const start = s0 && sLevel ? { ...s0, location: services.maps.location(currentScope(), sLevel.locationId)?.name ?? "?", level: sLevel.name } : undefined;
   // Senses: a player doesn't get invisible tokens (unless one of their characters sees invisible things), and a blind
@@ -90,8 +89,8 @@ export default function LevelMap({
   return (
     <MapView templates={templatesOn(level.id, gm ? null : mine)} gameNow={services.calendar.now(currentScope())} switchTo={switchTo} hiddenTokens={gm ? [...hidden.keys()] : []} linkPrompt={linkPrompt} downTokens={[...downTokens(level.id)]} lasting={gm ? (listLastingAreas(level.id) as Hazard[]).filter((h) => !h.spent) : (listLastingAreas(level.id) as Hazard[]).filter((h) => seenBy(h, -1) || mine.some((id) => seenBy(h, id)))} /* shown, found, or seen going off by one of theirs (not off or spent) */ auraLooks={auraLooks(level.id, gm ? undefined : tokens.map((t) => t.id))} /* auras with a look, round those they can see */ planTargets={planTargets} planRoutes={planRoutes} contest={contest} selectedTarget={selectedTarget} planExplored={planExplored} replay={replay} replayName={gm ? replayName : null} gmPlans={gmPlans} fog={fog && { ...fog, sight, darkvision }} triggers={gm ? listMapTriggers(level.id) : listMapTriggers(level.id).filter(triggerSeen).map((t) => ({ ...t, outcomes: [], sprung: [] }))} /* players: found or shown ones, without what they do */ trapEffects={gm ? services.effects.effects(currentScope()).filter(wearsOff) : []} secrets={gm ? listSecrets(level.id) : listSecrets(level.id).filter((s) => s.revealed).map((s) => ({ ...s, discovery_id: null }))} discoveries={gm ? services.story.discoveries(currentScope()).map(({ id, title, text, found }) => ({ id, title, text, found })) : []} hideWalls={level.hideWalls} readOnly={readOnly} dockSide={dock?.side} dockTools={dock?.tools} dockInitial={dock?.initial} dockOpposite={dock?.opposite} key={level.id} locationId={locationId} levelId={level.id} hidden={level.hidden} background={level.background} mapImage={level.mapImage} grid={level.grid} templateColors={level.templateColors}
       tileAssets={gm ? listAssets({ type: "image", usage: "tile" }) : []}
-      tiles={listTiles(level.id)}
-      structures={listStructures(level.id)}
+      tiles={services.structures.tiles(currentScope(), level.id)}
+      structures={services.structures.structures(currentScope(), level.id)}
       tokens={tokens}
       sounds={gm ? listAmbientSounds(level.id) : []}
       positional={gm ? listPositionalSounds(level.id) : []}

@@ -1,12 +1,11 @@
 "use server";
 
-import type { DiscoveryId, LevelId, LocationId } from "@tew/domain";
+import type { AssetId, DiscoveryId, LevelId, LocationId, StructureId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
 import { requireGm } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
-import { setDoorLocked, setLockDc, getTileLevel, listStructures, setDoorOpen, addStructure, addTile, deleteStructure, deleteLevelStructures, setStructureEnds, splitStructure, deleteTile, moveTile } from "@/lib/db/structures";
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
 import { renameMapThing, setMapThingOn, moveVfx, addVfx, setVfxIntensity, deleteVfx, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
@@ -27,6 +26,7 @@ import type { LevelSettings } from "@tew/services/maps";
 /** The maps service with this file's plain ids (from forms and the map) taken as the domain's. */
 const setLevel = <K extends keyof LevelSettings>(levelId: number, key: K, value: LevelSettings[K]) => services.maps.saveLevelSettings(currentScope(), levelId as LevelId, { [key]: value });
 const isGridless = (levelId: number) => services.maps.isGridless(currentScope(), levelId as LevelId);
+const structures = services.structures;
 const isPortrait = (levelId: number) => services.maps.isPortrait(currentScope(), levelId as LevelId);
 import { catchInArea } from "../../../(play)/play/areas";
 
@@ -157,8 +157,8 @@ export async function placeTile(
   const gridless = isGridless(levelId);
   const at = gridless ? (n: number) => snapHeight(Number(n)) : int;
   const min = gridless ? 0.25 : 1;
-  addTile(levelId, {
-    assetId: int(tile.assetId),
+  structures.addTile(currentScope(), levelId as LevelId, {
+    assetId: int(tile.assetId) as AssetId,
     col: at(tile.col),
     row: at(tile.row),
     cols: Math.max(min, at(tile.cols)),
@@ -169,15 +169,15 @@ export async function placeTile(
 
 export async function moveTileTo(locationId: number, tileId: number, col: number, row: number) {
   await requireGm();
-  const levelId = getTileLevel(tileId);
+  const levelId = structures.tile(currentScope(), tileId)?.levelId;
   const at = levelId !== undefined && isGridless(levelId) ? (n: number) => snapHeight(Number(n)) : (n: number) => Math.round(Number(n));
-  moveTile(tileId, at(col), at(row));
+  structures.moveTile(currentScope(), tileId, at(col), at(row));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function removeTile(locationId: number, tileId: number) {
   await requireGm();
-  deleteTile(tileId);
+  structures.removeTile(currentScope(), tileId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -194,20 +194,20 @@ export async function placeStructure(
   }
   // Level links sit in a cell (anywhere on gridless maps); lines may be off the grid (irregular maps), to 1/20 of a cell.
   const at = piece.kind === "staircase" && !isGridless(levelId) ? (n: number) => Math.round(Number(n)) : (n: number) => snapHeight(Number(n));
-  addStructure(levelId, {
+  structures.addStructure(currentScope(), levelId as LevelId, {
     kind: piece.kind,
     x1: at(piece.x1),
     y1: at(piece.y1),
     x2: at(piece.x2),
     y2: at(piece.y2),
-    targetLevelId: piece.kind === "staircase" ? piece.targetLevelId : null,
+    targetLevelId: piece.kind === "staircase" ? (piece.targetLevelId as LevelId) : null,
   });
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function removeStructure(locationId: number, id: number) {
   await requireGm();
-  deleteStructure(id);
+  structures.removeStructure(currentScope(), id as StructureId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -216,20 +216,20 @@ export async function moveStructureEnds(locationId: number, id: number, e: { x1:
   await requireGm();
   const ends = { x1: snapHeight(Number(e.x1)), y1: snapHeight(Number(e.y1)), x2: snapHeight(Number(e.x2)), y2: snapHeight(Number(e.y2)) };
   if (Object.values(ends).some((v) => !Number.isFinite(v)) || (ends.x1 === ends.x2 && ends.y1 === ends.y2)) throw new Error("A line needs two different ends");
-  setStructureEnds(id, ends);
+  structures.setEnds(currentScope(), id as StructureId, ends);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 /** Breaks a line in two at a point on it (to 1/20 of a cell). */
 export async function breakStructure(locationId: number, id: number, at: { x: number; y: number }) {
   await requireGm();
-  splitStructure(id, { x: snapHeight(Number(at.x)), y: snapHeight(Number(at.y)) });
+  structures.splitStructure(currentScope(), id as StructureId, { x: snapHeight(Number(at.x)), y: snapHeight(Number(at.y)) });
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function removeAllStructures(locationId: number, levelId: number) {
   await requireGm();
-  deleteLevelStructures(levelId);
+  structures.removeLevelStructures(currentScope(), levelId as LevelId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -288,7 +288,7 @@ function across(levelId: number, col: number): number {
  * at any height; elsewhere it sits in a whole cell, or anywhere on gridless maps.
  */
 function settle(levelId: number, col: number, row: number): number {
-  if (isPortrait(levelId)) return landingRow(listStructures(levelId), col, snapHeight(Number(row)));
+  if (isPortrait(levelId)) return landingRow(structures.structures(currentScope(), levelId as LevelId), col, snapHeight(Number(row)));
   return isGridless(levelId) ? snapHeight(Number(row)) : Math.round(row);
 }
 
@@ -467,19 +467,19 @@ export async function removeLight(locationId: number, id: number) {
 
 export async function lockDoor(locationId: number, id: number, locked: boolean) {
   await requireGm();
-  setDoorLocked(Number(id), !!locked);
+  structures.setDoorLocked(currentScope(), Number(id) as StructureId, !!locked);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function changeLockDc(locationId: number, id: number, dc: number) {
   await requireGm();
-  if (Number(dc) > 0) setLockDc(Number(id), Number(dc));
+  if (Number(dc) > 0) structures.setLockDc(currentScope(), Number(id) as StructureId, Number(dc));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function toggleDoor(locationId: number, id: number, open: boolean) {
   await requireGm();
-  setDoorOpen(id, open);
+  structures.setDoorOpen(currentScope(), id as StructureId, open);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
