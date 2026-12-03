@@ -443,7 +443,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
       o.setTransform(ctx.getTransform());
       o.globalCompositeOperation = "destination-out";
       for (const l of state.lights) {
-        if (!l.enabled) continue; // switched off: no light
+        if (!l.on) continue; // switched off: no light
         const { cx, cy, r, strength, path } = light(l);
         const g = o.createRadialGradient(cx, cy, 0, cx, cy, r);
         g.addColorStop(0, `rgba(0,0,0,${strength})`);
@@ -465,7 +465,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
       const { cx, cy, r, strength, path } = light(l);
       ctx.save();
       path(ctx);
-      if (!l.enabled) ctx.globalAlpha = 0; // switched off: no glow (its bulb still shows while editing)
+      if (!l.on) ctx.globalAlpha = 0; // switched off: no glow (its bulb still shows while editing)
       // Warm glow fading out towards the edge of the light's range (no hard edge).
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
       glow.addColorStop(0, `rgba(253,224,71,${0.2 * strength})`);
@@ -484,7 +484,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, size * 0.2, 0, Math.PI * 2);
-        ctx.fillStyle = l.enabled ? "#facc15" : "#6b7280"; // grey bulb = switched off
+        ctx.fillStyle = l.on ? "#facc15" : "#6b7280"; // grey bulb = switched off
         ctx.fill();
         ctx.restore();
       }

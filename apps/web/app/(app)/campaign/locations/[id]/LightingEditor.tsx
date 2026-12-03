@@ -109,18 +109,18 @@ export default function LightingEditor({
             {lights.map((l) => (
               <li key={l.id} className={`space-y-1 px-2 py-1 ${l.id === selectedId ? "bg-primary/20" : ""}`}>
                 <div className="flex items-center gap-2">
-                  <input type="checkbox" className="toggle toggle-xs" aria-label="On" title="On / off" checked={!!l.enabled} onChange={(e) => onSwitch(l.id, e.target.checked)} />
+                  <input type="checkbox" className="toggle toggle-xs" aria-label="On" title="On / off" checked={l.on} onChange={(e) => onSwitch(l.id, e.target.checked)} />
                   <NameInput label="Light name" value={l.name} onRename={(name) => onRename(l.id, name)} />
                   <span className="flex-1" />
                   <button type="button" title="Remove this light" className="btn btn-ghost btn-xs text-error" onClick={() => onRemove(l.id)}>
                     Remove
                   </button>
                 </div>
-                <button type="button" data-light={l.id} onClick={() => onSelect(l.id)} className={`block w-full pl-9 text-left text-xs ${l.enabled ? "opacity-60" : "opacity-40"}`}>
+                <button type="button" data-light={l.id} onClick={() => onSelect(l.id)} className={`block w-full pl-9 text-left text-xs ${l.on ? "opacity-60" : "opacity-40"}`}>
                   💡 {l.kind === "point" ? "Point" : "Directional"} at {Math.floor(l.x)}, {Math.floor(l.y)} · range {l.radius}
                   {l.kind === "directional" && ` · ${l.angle}° / ${l.spread}°`}
                   {l.flicker ? " · flickers" : ""}
-                  {l.enabled ? "" : " · off"}
+                  {l.on ? "" : " · off"}
                 </button>
               </li>
             ))}

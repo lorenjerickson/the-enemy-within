@@ -11,22 +11,25 @@ export interface LightSource {
   radius: number; // cells
   angle: number; // degrees, directional only
   spread: number; // degrees, directional only
-  flicker: 0 | 1;
+  flicker: boolean;
   name: string;
-  enabled: 0 | 1; // switched on
+  on: boolean; // switched on
 }
+
+/** A light as stored (flags as 1 / 0). */
+type LightRow = Omit<LightSource, "flicker" | "on"> & { flicker: number; on: number };
 
 export function listLights(levelId: number): LightSource[] {
   return db
-    .prepare<[number], LightSource>("SELECT id, kind, x, y, radius, angle, spread, flicker, name, enabled FROM light_sources WHERE level_id = ? ORDER BY id")
-    .all(levelId);
+    .prepare<[number], LightRow>(`SELECT id, kind, x, y, radius, angle, spread, flicker, name, enabled AS "on" FROM light_sources WHERE level_id = ? ORDER BY id`)
+    .all(levelId).map((r) => ({ ...r, flicker: r.flicker === 1, on: r.on === 1 }));
 }
 
-export function addLight(levelId: number, l: Omit<LightSource, "id" | "name" | "enabled">): void {
-  db.prepare<Omit<LightSource, "id" | "name" | "enabled"> & { level_id: number }>(
+export function addLight(levelId: number, l: Omit<LightSource, "id" | "name" | "on">): void {
+  db.prepare<Omit<LightRow, "id" | "name" | "on"> & { level_id: number }>(
     `INSERT INTO light_sources (level_id, kind, x, y, radius, angle, spread, flicker)
      VALUES (@level_id, @kind, @x, @y, @radius, @angle, @spread, @flicker)`
-  ).run({ ...l, level_id: levelId });
+  ).run({ ...l, flicker: l.flicker ? 1 : 0, level_id: levelId });
   nameUnnamed();
 }
 

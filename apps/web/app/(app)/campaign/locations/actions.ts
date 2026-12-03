@@ -454,7 +454,7 @@ export async function placeLight(
     radius: Math.max(0.5, Number(light.radius) || 4),
     angle: ((Number(light.angle) % 360) + 360) % 360,
     spread: Math.min(360, Math.max(5, Number(light.spread) || 60)),
-    flicker: light.flicker ? 1 : 0,
+    flicker: !!light.flicker,
   });
   revalidatePath(`/campaign/locations/${locationId}`);
 }

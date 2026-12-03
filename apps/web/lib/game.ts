@@ -215,7 +215,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   changes.encounter = state;
   // Things from the map's layers that scripts can switch and adjust.
   const lights = listLights(levelId).map((l): ScriptLight => ({
-    id: l.id, name: l.name, kind: l.kind, range: l.radius, flicker: !!l.flicker, on: !!l.enabled,
+    id: l.id, name: l.name, kind: l.kind, range: l.radius, flicker: l.flicker, on: l.on,
   }));
   const vfx = listVfx(levelId).map((e): ScriptVfx => ({ id: e.id, name: e.name, kind: e.kind, intensity: e.intensity, on: !!e.enabled }));
   const doors = changes.structures

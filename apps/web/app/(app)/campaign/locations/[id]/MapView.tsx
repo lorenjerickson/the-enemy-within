@@ -1054,7 +1054,7 @@ export default function MapView({
       const t = lightTool;
       const placed = { kind: t.kind, ...spotAt(e), radius: t.radius, angle: t.angle, spread: t.spread, flicker: t.flicker };
       startTransition(async () => {
-        changeLights({ add: { id: -Date.now(), ...placed, flicker: placed.flicker ? 1 : 0, name: "New light", enabled: 1 } });
+        changeLights({ add: { id: -Date.now(), ...placed, name: "New light", on: true } });
         await placeLight(locationId, levelId, placed);
       });
       return;

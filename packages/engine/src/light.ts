@@ -12,11 +12,11 @@ import { FEET_PER_SQUARE } from "./movement.ts";
 export const DARK_BELOW = 0.5;
 
 /** A light source as sight needs it (grid units; a cone's angle and spread in degrees). */
-export type Light = { kind: string; x: number; y: number; radius: number; angle: number; spread: number; enabled: 0 | 1 | boolean };
+export type Light = { kind: string; x: number; y: number; radius: number; angle: number; spread: number; on: boolean };
 
 /** Whether a light reaches a point: within its radius (and cone), with no wall or closed door in between. */
 export function inLight(l: Light, p: Point, walls: Segment[]): boolean {
-  if (!l.enabled) return false;
+  if (!l.on) return false;
   const dx = p.x - l.x, dy = p.y - l.y;
   if (Math.hypot(dx, dy) > l.radius) return false;
   if (l.kind !== "point" && l.spread < 360) {

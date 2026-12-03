@@ -327,7 +327,7 @@ export function drawSessionOverlays(ctx: CanvasRenderingContext2D, state: MapSta
       mc.setTransform(t);
       mc.fillStyle = "#fff";
       for (const l of state.lights) {
-        if (!l.enabled) continue;
+        if (!l.on) continue;
         const seen = viewPast(state.structures, { x: l.x, y: l.y }, l.radius * 1.05); // the arc below trims it
         mc.save();
         mc.clip(shapes([seen]));
