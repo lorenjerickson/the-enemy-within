@@ -24,7 +24,7 @@ export interface HazardSettings {
   activeUntil?: number; // triggered: active until this game time (set when it springs)
   who?: TrapWho; // anyone / the party / their enemies
   often?: TrapOften; // once / once per creature / every time (default every time)
-  sprung?: number[]; // the tokens it has gone off on (0: on no one)
+  activatedOn?: number[]; // the tokens it has activated on (0: on no one)
   stops?: boolean; // stops whoever sets it off
   seenBy?: number[]; // characters who saw it go off (they see it now)
   soundHidden?: boolean; // its sound plays even before it's found (a cue something is there)
@@ -66,7 +66,7 @@ export const setsOff = (h: Hazard, what: ActivatedBy): boolean => h.activation =
 
 /** Whether it may go off on (or catch) this token: who it's for, and how often (once / once each / every time). */
 export const mayCatch = (h: Hazard, tokenId: number, side: Allegiance): boolean =>
-  mayFire({ who: h.who ?? "", often: h.often ?? "always", firedFor: h.sprung ?? [] }, tokenId, side);
+  mayFire({ who: h.who ?? "", often: h.often ?? "always", firedFor: h.activatedOn ?? [] }, tokenId, side);
 
 /** Whether, while active, it catches whoever does `when` (comes in, starts or ends a round in it, stays in it, leaves). */
 export const catchesWhen = (h: Hazard, now: number, when: AreaFires): boolean => isActive(h, now) && (h.fires ?? ["end"]).includes(when);
@@ -76,13 +76,13 @@ export const catchesWhen = (h: Hazard, now: number, when: AreaFires): boolean =>
  * stays active for its time, and a "once" hazard is spent. Who saw it go off is the caller's to add (sight).
  */
 export function spring(h: Hazard, on: number[], now: number): Hazard {
-  const sprung = [...(h.sprung ?? []), ...(on.length ? on : [0])];
+  const activatedOn = [...(h.activatedOn ?? []), ...(on.length ? on : [0])];
   const activeUntil = h.activeFor === "time" ? now + (h.activeMinutes ?? 0.1) : h.activeFor === "untilOff" ? UNTIL_REMOVED : h.activeUntil;
-  return { ...h, sprung, activeUntil, spent: h.often === "once" ? true : h.spent };
+  return { ...h, activatedOn, activeUntil, spent: h.often === "once" ? true : h.spent };
 }
 
 /** Re-armed: back to dormant, it has gone off on no one. A spent "once" hazard doesn't re-arm. */
-export const rearm = (h: Hazard): Hazard => (h.spent ? h : { ...h, sprung: [], activeUntil: undefined });
+export const rearm = (h: Hazard): Hazard => (h.spent ? h : { ...h, activatedOn: [], activeUntil: undefined });
 
 /** Whether a player's character sees it: always (shown), once triggered or found (hidden: found, or saw it go off), never (GM only). */
 export function seenBy(h: Hazard, tokenId: number): boolean {
@@ -107,7 +107,7 @@ export function hazardFromTrap(t: Trap, effectOf: (id: number) => Effect | undef
     damage: t.damage || null, damageType: t.damageType || undefined, save: (t.saveAttr || "agility") as Attribute, dc: t.saveAttr ? t.saveDc : NO_SAVE_DC, half: t.saveHalf,
     effects: t.effects.flatMap((id) => { const c = effectOf(id); return c ? [c] : []; }),
     activation: "dormant", activatedBy, activatedByTrigger: true, activeFor: "instant", fires: ["enter"],
-    who: t.who, often: t.often, sprung: [...t.firedFor], stops: t.stops,
+    who: t.who, often: t.often, activatedOn: [...t.firedFor], stops: t.stops,
     visibility: "hidden", findDc: t.findDc, found: t.found, seenBy: [...(t.seenBy ?? [])],
   };
 }
@@ -128,6 +128,6 @@ export function asRoundTrap(h: Hazard): Trap & { given: Effect[] } {
   return {
     id: -h.id, name: h.name, area: trapAreaOf(h.area), firesWhen: h.activatedBy ?? [], who: h.who ?? "", often: h.often ?? "always",
     damage: h.damage, damageType: h.damageType ?? "", saveAttr: h.dc < NO_SAVE_DC ? h.save : "", saveDc: h.dc, saveHalf: h.half,
-    effects: [], stops: !!h.stops, findDc: h.findDc ?? 14, found: !!h.found, seenBy: h.seenBy ?? [], firedFor: h.sprung ?? [], given: h.effects ?? [],
+    effects: [], stops: !!h.stops, findDc: h.findDc ?? 14, found: !!h.found, seenBy: h.seenBy ?? [], firedFor: h.activatedOn ?? [], given: h.effects ?? [],
   };
 }

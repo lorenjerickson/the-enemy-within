@@ -20,11 +20,11 @@ test("a spike pit: dormant, set off by coming in, an instant, once per creature;
   assert.ok(setsOff(pit, "enter") && !setsOff(pit, "start"));
   assert.ok(!isActive(pit, now), "dormant");
   const sprung = spring(pit, [7], now);
-  assert.deepEqual(sprung.sprung, [7]);
+  assert.deepEqual(sprung.activatedOn, [7]);
   assert.ok(!isActive(sprung, now), "an instant: back to waiting");
   assert.ok(!mayCatch(sprung, 7, "party") && mayCatch(sprung, 8, "party"), "once per creature");
   assert.ok(seenBy({ ...sprung, seenBy: [7] }, 7) && !seenBy(sprung, 9), "seen by whoever saw it go off");
-  assert.deepEqual(rearm(sprung).sprung, []);
+  assert.deepEqual(rearm(sprung).activatedOn, []);
 });
 
 test("a collapsing floor: once; spent once it has gone off, gone from the map, never re-armed", () => {
@@ -38,7 +38,7 @@ test("a gas trap: set off by a map trigger (no one in it) or stepping in, then a
   const gas = base({ name: "Gas trap", activation: "dormant", activatedBy: ["enter"], activatedByTrigger: true, activeFor: "time", activeMinutes: 1, fires: ["start"], visibility: "hidden", sound: 5, soundHidden: true });
   assert.ok(heardBy(gas, 4, now), "a hiss before anyone finds it");
   const cloud = spring(gas, [], now);
-  assert.deepEqual(cloud.sprung, [0], "went off on no one");
+  assert.deepEqual(cloud.activatedOn, [0], "went off on no one");
   assert.ok(isActive(cloud, now + 0.5) && catchesWhen(cloud, now + 0.5, "start"));
   assert.ok(!isActive(cloud, now + 1), "10 rounds later it's dormant again");
   assert.ok(!heardBy({ ...gas, soundHidden: false }, 4, now), "without the option: heard only once seen");

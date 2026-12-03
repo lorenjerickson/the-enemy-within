@@ -73,7 +73,7 @@ test("set off with no one in it, a once-only hazard still goes off and is spent"
   const hz = addLastingArea(l3, stones({ area: areaFromDrawn({ shape: "rect", x: 9, y: 9, w: 1, h: 1 }) }));
   fireTrigger(l3, { id: 0, name: "Lever", area: wire, firesWhen: [], who: "", often: "always", outcomes: [{ kind: "hazard", hazard: hz, to: "activate" }], firedFor: [], interact: false, visibility: "gm", findDc: 14, found: false }, null);
   const h = getLastingArea(hz) as Hazard;
-  assert.deepEqual(h.sprung, [0]);
+  assert.deepEqual(h.activatedOn, [0]);
   assert.equal(h.spent, true);
   assert.deepEqual(h.seenBy, [], "gone off with no one there to see: still a secret");
 });

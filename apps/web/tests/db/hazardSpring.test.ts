@@ -33,7 +33,7 @@ test("walking into a dormant hazard springs it: damage, effects, the walk stops;
   assert.ok(w.told.some((t) => /You set off a trap \(Spike pit\)! You're hurt: moderate \(-6\), you're hobbled, you stop where you are\./.test(t)), w.told.join(" | "));
   assert.ok(listEffectInstances(lv).get(tok)?.some((a) => a.effect.name === "Hobbled"));
   const h = getLastingArea(id) as Hazard;
-  assert.deepEqual(h.sprung, [tok]);
+  assert.deepEqual(h.activatedOn, [tok]);
   assert.ok(h.seenBy?.includes(tok));
   assert.deepEqual(hazardsOnStep(lv, tok, { x: 2, y: 0 }, { x: 3, y: 0 }), [], "once per creature");
   assert.ok(!listHazards(lv).some((x) => x.id === id), "a dormant hazard isn't among those catching walkers");
@@ -66,5 +66,5 @@ test("a player's character rolls its own throw for a hazard (one prompt); it lan
   assert.equal(tokenHealth(tok)!.current, 20, "nothing yet");
   assert.match(hazardRolled(lv, id, tok, 20), /partly get clear/);
   assert.equal(tokenHealth(tok)!.current, 17, "saved: half of 6");
-  assert.deepEqual((getLastingArea(id) as Hazard).sprung, [tok], "remembered once, not again when the roll came in");
+  assert.deepEqual((getLastingArea(id) as Hazard).activatedOn, [tok], "remembered once, not again when the roll came in");
 });
