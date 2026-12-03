@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { level } from "./seed";
 import { db } from "@/lib/db/connection";
-import { addMapTrigger, listMapTriggers, saveMapTrigger } from "@/lib/db/traps";
+import { addMapTrigger, listMapTriggers, saveMapTrigger } from "./mapSetup";
 
 /** A trap as an older campaign stored it (the Traps layer is gone): a row in map_traps. */
 function oldTrap(levelId: number, t: Record<string, unknown>): number {
