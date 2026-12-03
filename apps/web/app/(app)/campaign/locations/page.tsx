@@ -1,8 +1,9 @@
+import { currentScope, services } from "@/lib/services";
 import Link from "next/link";
 import { connection } from "next/server";
 import FilterableList from "@/app/(app)/FilterableList";
 import { requireGm } from "@/lib/auth";
-import { listLocations } from "@/lib/db/maps";
+import { withPaths } from "@tew/services/maps";
 
 export default async function Locations() {
   await connection();
@@ -16,7 +17,7 @@ export default async function Locations() {
       </div>
       <FilterableList
         empty="No locations yet."
-        entries={listLocations().map((l) => ({
+        entries={withPaths(services.maps.locations(currentScope())).map((l) => ({
           id: l.id,
           href: `/campaign/locations/${l.id}`,
           name: l.name,

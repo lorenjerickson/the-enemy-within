@@ -1,8 +1,10 @@
+import type { LocationId } from "@tew/domain";
+import { currentScope, services } from "@/lib/services";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getLocation, listLevels } from "@/lib/db/maps";
+
 import LocationForm, { LOCATION_FORM_ID } from "../LocationForm";
 import LevelBar from "./LevelBar";
 import LevelMap from "./LevelMap";
@@ -16,9 +18,9 @@ export default async function EditLocation({
 }) {
   await connection();
   await requireGm();
-  const location = getLocation(Number((await params).id));
+  const location = services.maps.location(currentScope(), Number((await params).id) as LocationId);
   if (!location) notFound();
-  const levels = listLevels(location.id);
+  const levels = services.maps.levels(currentScope(), location.id);
   const { level: levelParam, tab: tabParam } = await searchParams;
   const level = levels.find((l) => l.id === Number(levelParam)) ?? levels[0];
   // One tab per slice of a location's data; the map is where most of the work happens, so it's first.

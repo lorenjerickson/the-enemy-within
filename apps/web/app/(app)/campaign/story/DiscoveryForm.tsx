@@ -1,6 +1,6 @@
 import { SKILLS_BY_ATTRIBUTE } from "@/lib/attributes";
 import { listCharacters } from "@/lib/db/catalog";
-import { listLocations } from "@/lib/db/maps";
+import { withPaths } from "@tew/services/maps";
 import { listPartyMembers } from "@/lib/db/tokens";
 import { DiscoveryKind, type Discovery } from "@tew/domain";
 import type { Link } from "@tew/services/story";
@@ -43,7 +43,7 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
             <select name="owner" defaultValue={owner} className="select w-full">
               <option value="">No one in particular</option>
               <optgroup label="Locations">
-                {listLocations().map((l) => <option key={l.id} value={`location:${l.id}`}>{l.name}</option>)}
+                {withPaths(services.maps.locations(currentScope())).map((l) => <option key={l.id} value={`location:${l.id}`}>{l.name}</option>)}
               </optgroup>
               <optgroup label="Characters">
                 {listCharacters().map((c) => <option key={c.id} value={`character:${c.id}`}>{c.name}</option>)}

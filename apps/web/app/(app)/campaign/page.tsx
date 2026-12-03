@@ -1,20 +1,21 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getPartyStart } from "@/lib/db/maps";
+import { currentScope, services } from "@/lib/services";
 import CampaignImport from "./CampaignImport";
 
 export default async function CampaignOverview() {
   await connection();
   await requireGm();
-  const start = getPartyStart();
+  const s = services.maps.partyStart(currentScope()), lv = s && services.maps.level(currentScope(), s.levelId);
+  const start = s && lv ? { locationId: lv.locationId, levelId: s.levelId, location: services.maps.location(currentScope(), lv.locationId)?.name ?? "?", level: lv.name } : undefined;
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">Overview</h2>
       <div className="text-sm" data-party-start>
         <span className="font-semibold">Party starts at: </span>
         {start ? (
-          <Link className="link" href={`/campaign/locations/${start.location_id}?level=${start.level_id}`}>
+          <Link className="link" href={`/campaign/locations/${start.locationId}?level=${start.levelId}`}>
             {start.location} › {start.level}
           </Link>
         ) : (

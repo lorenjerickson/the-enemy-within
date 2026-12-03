@@ -1,11 +1,13 @@
-import { listLocations, type Location } from "@/lib/db/maps";
+import type { Location } from "@tew/domain";
+import { withPaths } from "@tew/services/maps";
+import { currentScope, services } from "@/lib/services";
 import { submitLocation } from "./actions";
 
 export const LOCATION_FORM_ID = "location-form";
 
 /** Name, description and parent. A location can't be placed inside itself or one of its own sub-locations. */
 export default function LocationForm({ initial }: { initial?: Location }) {
-  const all = listLocations();
+  const all = withPaths(services.maps.locations(currentScope()));
   const excluded = new Set<number>();
   if (initial) {
     excluded.add(initial.id);

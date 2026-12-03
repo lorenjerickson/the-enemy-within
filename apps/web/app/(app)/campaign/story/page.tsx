@@ -4,7 +4,6 @@ import FilterableList from "@/app/(app)/FilterableList";
 import { requireGm } from "@/lib/auth";
 import type { FoundWith } from "@tew/domain";
 import { listCharacters } from "@/lib/db/catalog";
-import { listLocations } from "@/lib/db/maps";
 import { currentScope, services } from "@/lib/services";
 
 const TABS = [
@@ -18,7 +17,7 @@ export default async function Story({ searchParams }: { searchParams: Promise<{ 
   await requireGm();
   const { tab: tabParam } = await searchParams;
   const tab = TABS.find((t) => t.id === tabParam)?.id ?? "discoveries";
-  const names = { location: new Map(listLocations().map((l) => [l.id, l.name])), character: new Map(listCharacters().map((c) => [c.id, c.name])), item: new Map(services.items.items(currentScope()).map((i): [number, string] => [i.id, i.name])) };
+  const names = { location: new Map(services.maps.locations(currentScope()).map((l): [number, string] => [l.id, l.name])), character: new Map(listCharacters().map((c) => [c.id, c.name])), item: new Map(services.items.items(currentScope()).map((i): [number, string] => [i.id, i.name])) };
   const ownerName = (w: FoundWith | null) => (w ? names[w.kind].get(w.id) ?? null : null); // where it's found: a location's, character's or item's name
 
   return (

@@ -79,3 +79,15 @@ export function mapsService(repo: MapRepository): MapsService {
     gmLevel: (scope) => repo.gmViewLevel(scope) ?? repo.partyLevel(scope),
   };
 }
+
+/** Each location with its ancestry ("North America › United States"), sorted as they read in a list. */
+export function withPaths(locations: Location[]): (Location & { path: string })[] {
+  const byId = new Map(locations.map((l) => [l.id, l]));
+  const path = (l: Location, seen = new Set<LocationId>()): string[] => {
+    const parent = l.parentId !== null ? byId.get(l.parentId) : undefined;
+    if (!parent || seen.has(parent.id)) return [];
+    seen.add(parent.id);
+    return [...path(parent, seen), parent.name];
+  };
+  return locations.map((l) => ({ ...l, path: path(l).join(" › ") })).sort((a, b) => `${a.path} › ${a.name}`.localeCompare(`${b.path} › ${b.name}`));
+}

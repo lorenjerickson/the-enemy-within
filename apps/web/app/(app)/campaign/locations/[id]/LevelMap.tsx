@@ -7,7 +7,7 @@ import { listSecrets } from "@/lib/db/story";
 import { listMapTriggers } from "@/lib/db/traps";
 import { triggerSeen } from "@/lib/triggers";
 import { auraLooks } from "@/lib/auraSync";
-import { getPartyStart, listStructures, listTiles, type MapLevel } from "@/lib/db/maps";
+import { listStructures, listTiles, type MapLevel } from "@/lib/db/maps";
 import { listVfx, listControls, listLights, listNotes } from "@/lib/db/mapThings";
 import { listCharacters } from "@/lib/db/catalog";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
@@ -66,7 +66,8 @@ export default function LevelMap({
   const labels = tokenLabels(level.id);
   const mine = gm ? [] : listTokens(level.id).filter((t) => (fog?.viewers ?? []).includes(t.id)).map((t) => t.id); // fog.viewers: the tokens they see through (their characters, or a creature the GM plays)
   const replay = raw && (gm ? { ...raw, story: undefined } : playerReplay(raw, mine, (id) => labels.get(id) ?? "someone", blockingSegments(listStructures(level.id))));
-  const start = getPartyStart();
+  const s0 = services.maps.partyStart(currentScope()), sLevel = s0 && services.maps.level(currentScope(), s0.levelId);
+  const start = s0 && sLevel ? { ...s0, location: services.maps.location(currentScope(), sLevel.locationId)?.name ?? "?", level: sLevel.name } : undefined;
   // Senses: a player doesn't get invisible tokens (unless one of their characters sees invisible things), and a blind
   // character of theirs sees only what's around it.
   const all = listTokens(level.id);
@@ -109,8 +110,8 @@ export default function LevelMap({
         ...services.creatures.creatures(currentScope()).map(({ id, name, type, image, tokenOverhead: token_overhead, tokenSide: token_side, height }) => ({ kind: "creature" as const, id, name, type, image, token_overhead, token_side, height })),
       ]}
       toPlace={gm && placement && placement.start.level_id === level.id ? placement.unplaced : []}
-      partyStart={start && start.level_id === level.id ? { x: start.x, y: start.y, w: start.w, h: start.h } : null}
-      partyStartElsewhere={start && start.level_id !== level.id ? `${start.location} › ${start.level}` : null}
+      partyStart={start && start.levelId === level.id ? { x: start.x, y: start.y, w: start.w, h: start.h } : null}
+      partyStartElsewhere={start && start.levelId !== level.id ? `${start.location} › ${start.level}` : null}
       otherLevels={levels.filter((l) => l.id !== level.id).map(({ id, name }) => ({ id, name }))}
     />
   );
