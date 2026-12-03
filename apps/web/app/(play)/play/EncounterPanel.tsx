@@ -2,7 +2,7 @@ import { downTokens, characterPlayers, listTokens, tokenLabels, listTokenStatuse
 import { getGmLevelId } from "@/lib/levels";
 import { getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
 import { getLastRoundLog, getReplay, readyTokens, rollingTokens, getPendingRound, getRoundStories } from "@/lib/db/rounds";
-import { listLastingAreas } from "@/lib/db/areas";
+import { listLastingAreas } from "@/lib/levelHazards";
 import { currentScope, services } from "@/lib/services";
 import { gmStory } from "@/lib/roundStory";
 import GmRoundHistory, { type GmRound } from "./GmRoundHistory";

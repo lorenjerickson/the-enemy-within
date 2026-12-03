@@ -3,7 +3,7 @@
  * (remembered, active for its time, spent if once, seen by whoever saw it), then it lands like a trap did (its damage
  * save or its effects' own saves as one throw; the player rolls). Always-active hazards catch walkers in areas.ts.
  */
-import { getLastingArea, listLastingAreas } from "@/lib/db/areas";
+import { getLastingArea, listLastingAreas } from "@/lib/levelHazards";
 
 import { listStructures } from "@/lib/structures";
 import { listTokens } from "@/lib/db/tokens";

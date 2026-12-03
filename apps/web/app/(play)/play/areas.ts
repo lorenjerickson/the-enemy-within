@@ -4,7 +4,7 @@
  * work lasting areas out in round resolution instead. A player's character rolls its own save (it's asked, and the
  * area lands when the roll comes in); the server rolls for the GM's creatures.
  */
-import { exposedLevels, setLastingAreaFound, getExposures, listHazards, saveExposures } from "@/lib/db/areas";
+import { exposedLevels, setLastingAreaFound, getExposures, listHazards, saveExposures } from "@/lib/levelHazards";
 import { getEncounter } from "@/lib/db/encounters";
 import { getCharacterPlayer, listTokens } from "@/lib/db/tokens";
 import { leaveAreaEffectInstances } from "@/lib/db/effects";

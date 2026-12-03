@@ -51,7 +51,7 @@ import { REACH, distanceToDoor } from "./reach";
 import { catchInArea } from "./areas";
 import { agreedImprovisation, askImprovise, dropImprovisation, openImprovisation, seenImprovisationResult, setImprovisePlaced, templateOf } from "@/lib/improvise";
 import { improvisationRolled } from "./improvising";
-import { getLastingArea, listHazards, listLastingAreas, setLastingAreaFound } from "@/lib/db/areas";
+import { getLastingArea, listHazards, listLastingAreas, setLastingAreaFound } from "@/lib/levelHazards";
 import { inArea, type LastingArea } from "@/lib/aoe";
 import { currentScope, services } from "@/lib/services";
 import { revealAndRun } from "@/lib/game";

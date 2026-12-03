@@ -1,4 +1,4 @@
-import { moveBlockers } from "@/lib/db/areas";
+import { moveBlockers } from "@/lib/levelHazards";
 import { getTokenMover, downTokens, listStandingOrdersOn, listTokens, moveToken, setLinkPrompt } from "@/lib/db/tokens";
 import { getEncounter } from "@/lib/db/encounters";
 import { listStructures } from "@/lib/structures";

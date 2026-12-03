@@ -2,7 +2,7 @@
  * An improvisation playing out (out of combat when the GM accepts it; in a round when its planned step finishes): its
  * roll decides success or failure, and the matching outcome happens. What the improviser (and anyone it lands on) is told.
  */
-import { addLastingArea, getLastingArea, spreadFire } from "@/lib/db/areas";
+import { addLastingArea, getLastingArea, spreadFire } from "@/lib/levelHazards";
 import { currentScope, services } from "@/lib/services";
 import { getCharacterPlayer, listTokens, tokenLabels } from "@/lib/db/tokens";
 import { getEncounter } from "@/lib/db/encounters";

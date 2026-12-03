@@ -11,7 +11,7 @@ import { seesThem } from "@tew/engine/effects";
 import { blockersFor, sensesOf } from "@/lib/creatureChanges";
 import { allegianceOf, relation } from "@/lib/sides";
 import { seenFrom } from "@/lib/sight";
-import { FOG_SIGHT_FT, fogOn } from "@/lib/db/areas";
+import { FOG_SIGHT_FT, fogOn } from "@/lib/levelHazards";
 import { blindRangeOf } from "@tew/engine/effects";
 import { currentScope, services } from "@/lib/services";
 

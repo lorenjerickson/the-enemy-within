@@ -13,7 +13,7 @@ import { getCharacterPlayer, listTokens, tokenLabels, clearStandingOrdersOn, lis
 import { requestRoll, openInitiativeRequest, settleInitiative, saveRollResult, closeRollRequest } from "@/lib/db/rolls";
 import { saveEncounter, setEncounterWaiting, getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
 import { clearRoundPlans } from "@/lib/db/rounds";
-import { removeLastingArea } from "@/lib/db/areas";
+import { removeLastingArea } from "@/lib/levelHazards";
 import { skillCheckFor } from "@/lib/creatureChanges";
 import { tokenWho } from "@/lib/combat";
 import type { Attributes } from "@/lib/attributes";

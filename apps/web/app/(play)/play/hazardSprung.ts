@@ -1,5 +1,5 @@
 /** Remembering that a dormant hazard went off (walks and rounds both): kept apart so round code can use it without importing walk code. */
-import { updateLastingArea } from "@/lib/db/areas";
+import { updateLastingArea } from "@/lib/levelHazards";
 import { currentScope, services } from "@/lib/services";
 import { listTokens } from "@/lib/db/tokens";
 import { spring, type Hazard } from "@/lib/hazards";

@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { getAssetUrl, getLevelAmbient, listPositionalSounds } from "@/lib/db/media";
-import { listLastingAreas } from "@/lib/db/areas";
+import { listLastingAreas } from "@/lib/levelHazards";
 import { getTokenActor, type ActorToken, getLevelPlace, getPlayerTokenLevelId, listPlayerCharacters, listSightings, getPlayerToken, getLinkPrompt, getStandingOrder, listTokens, tokenLabels, downTokens } from "@/lib/db/tokens";
 import { listStructures } from "@/lib/structures";
 import { getGmLevelId, listLevels } from "@/lib/levels";

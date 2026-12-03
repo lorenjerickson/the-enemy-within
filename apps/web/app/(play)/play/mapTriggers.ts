@@ -19,7 +19,7 @@ import { setOffHazard } from "./hazards";
 import { isActive, type Hazard } from "@/lib/hazards";
 import { currentScope, services } from "@/lib/services";
 import { catchInArea } from "./areas";
-import { getLastingArea, setLastingAreaOff, spreadFire } from "@/lib/db/areas";
+import { getLastingArea, setLastingAreaOff, spreadFire } from "@/lib/levelHazards";
 import { inArea } from "@/lib/aoe";
 
 export interface Fired {
