@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Asset } from "@/lib/db/media";
-import type { MapTile } from "@/lib/db/structures";
+import type { MapTile } from "@/lib/structures";
 import ImagePicker from "../../ImagePicker";
 import { addTileAsset } from "../actions";
 import AssetPicker from "./AssetPicker";

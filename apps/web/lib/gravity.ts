@@ -1,4 +1,4 @@
-import type { MapStructure } from "@/lib/db/structures";
+import type { MapStructure } from "@/lib/structures";
 
 /**
  * Gravity on portrait (side-on) maps. Floors are the walls, windows and closed doors you've drawn that run
