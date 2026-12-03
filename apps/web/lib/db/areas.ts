@@ -6,7 +6,7 @@ import { getGameTime } from "@/lib/db/calendar";
 import type { Exposures, Exposure } from "@/lib/exposure";
 import { listVfx } from "@/lib/db/mapThings";
 import { impassableEdges, isActive, type Hazard } from "@/lib/hazards";
-import { listStructures } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/structures";
 import { movementBlockers, type Segment } from "@/lib/visibility";
 
 export function addLastingArea(levelId: number, a: Omit<LastingArea, "id">): number {

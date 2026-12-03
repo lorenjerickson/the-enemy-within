@@ -4,7 +4,7 @@ import { STRUCTURE_STYLES, type MapBackground, type MapGrid, type MapImage, type
 import { blockingSegments, visibilityPolygon, type Point } from "@/lib/visibility";
 import type { MapSecret } from "@/lib/db/story";
 import type { MapVfx, LightSource, MapNote } from "@/lib/db/mapThings";
-import type { MapStructure, MapTile } from "@/lib/db/maps";
+import type { MapStructure, MapTile } from "@/lib/db/structures";
 import type { MapToken } from "@/lib/db/tokens";
 import type { PositionalSound } from "@/lib/db/media";
 import { drawLasting } from "@/lib/vfx";

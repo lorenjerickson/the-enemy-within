@@ -10,7 +10,8 @@ import { auraEffectInstance, aurasOf, auraWants, syncAuras } from "@/lib/auras";
 import { NO_SAVE_DC, UNTIL_REMOVED, type LastingArea } from "@/lib/aoe";
 import { FEET_PER_SQUARE } from "@/lib/movement";
 import { afterLeaving, describeEffect, lingers, roundsLeftText } from "@tew/engine/effects";
-import { isGridlessLevel, listStructures } from "@/lib/db/maps";
+import { isGridlessLevel } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/structures";
 import { blockingSegments } from "@/lib/visibility";
 import { currentScope, services } from "@/lib/services";
 

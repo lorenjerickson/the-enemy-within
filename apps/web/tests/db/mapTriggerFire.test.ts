@@ -7,7 +7,7 @@ import { character, level } from "./seed";
 import { addLight, listLights } from "@/lib/db/mapThings";
 import { addMapTrigger, getMapTrigger, saveMapTrigger } from "@/lib/db/traps";
 import { addSecret, getVars, listSecrets } from "@/lib/db/story";
-import { addStructure, getDoor, listStructures, setDoorLocked } from "@/lib/db/maps";
+import { addStructure, getDoor, listStructures, setDoorLocked } from "@/lib/db/structures";
 import { placeCharacterToken } from "@/lib/db/tokens";
 import { tokenHealth } from "@/lib/health";
 import { fireTrigger, triggersOnStep, triggersWhereStopped } from "@/app/(play)/play/mapTriggers";

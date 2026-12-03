@@ -5,7 +5,7 @@
  */
 import { getLastingArea, listLastingAreas } from "@/lib/db/areas";
 
-import { listStructures } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/structures";
 import { listTokens } from "@/lib/db/tokens";
 import { resistancesOf } from "@/lib/creatureChanges";
 import { afterResist, combineResist, type Effect } from "@tew/engine/effects";

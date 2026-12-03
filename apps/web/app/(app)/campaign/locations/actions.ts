@@ -6,7 +6,7 @@ import { syncAurasOn } from "@/lib/auraSync";
 import { requireGm } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
-import { setDoorLocked, setLockDc, getTileLevel, listStructures, setDoorOpen, addStructure, addTile, deleteStructure, deleteLevelStructures, setStructureEnds, splitStructure, deleteTile, moveTile } from "@/lib/db/maps";
+import { setDoorLocked, setLockDc, getTileLevel, listStructures, setDoorOpen, addStructure, addTile, deleteStructure, deleteLevelStructures, setStructureEnds, splitStructure, deleteTile, moveTile } from "@/lib/db/structures";
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
 import { renameMapThing, setMapThingOn, moveVfx, addVfx, setVfxIntensity, deleteVfx, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";

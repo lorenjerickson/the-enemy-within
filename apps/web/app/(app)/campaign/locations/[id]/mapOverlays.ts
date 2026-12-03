@@ -1,7 +1,7 @@
 /** What's drawn over the map's layers: pings, and the editor's highlights and drafts (see MapView). */
 import { STRUCTURE_STYLES } from "@/lib/maps";
 import type { LightSource, MapNote } from "@/lib/db/mapThings";
-import type { MapStructure, MapTile } from "@/lib/db/maps";
+import type { MapStructure, MapTile } from "@/lib/db/structures";
 import type { MapToken } from "@/lib/db/tokens";
 import type { PositionalSound } from "@/lib/db/media";
 import type { TrapArea } from "@/lib/traps";

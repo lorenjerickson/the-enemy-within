@@ -1,6 +1,7 @@
 import { FOG_SIGHT_FT, inFog } from "@/lib/db/areas";
 import { blindRangeOf } from "@tew/engine/effects";
-import { getIllumination, listStructures } from "@/lib/db/maps";
+import { getIllumination } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/structures";
 import { listHidden, listTokens } from "@/lib/db/tokens";
 import { listLights } from "@/lib/db/mapThings";
 import { allegianceOf, relation } from "@/lib/sides";

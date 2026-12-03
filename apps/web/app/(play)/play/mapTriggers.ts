@@ -4,7 +4,7 @@
  * apply them after the round (see workOutRound).
  */
 import type { DiscoveryId } from "@tew/domain";
-import { getDoor, setDoorLocked, setDoorOpen } from "@/lib/db/maps";
+import { getDoor, setDoorLocked, setDoorOpen } from "@/lib/db/structures";
 import { listMapTriggers, markMapTriggerSprung, setMapTriggerFound } from "@/lib/db/traps";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { listTokens } from "@/lib/db/tokens";

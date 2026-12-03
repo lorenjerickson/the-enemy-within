@@ -11,7 +11,7 @@ import { clearRoundPlans, getPendingRound, getRoundPlan, setLastRoundLog, setPen
 import { closeRollRequest, closeRollOffRequests, openRollOffRequest, requestRoll, saveRollResult } from "@/lib/db/rolls";
 import { getEncounter, getEncounterWaiting, saveEncounter } from "@/lib/db/encounters";
 import { currentScope, services } from "@/lib/services";
-import { listStructures } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/structures";
 import { isGridlessLevel } from "@/lib/levels";
 import { ROUND_SECONDS } from "@/lib/roundPlan";
 import { fireTriggers } from "@/lib/game";
@@ -40,7 +40,7 @@ import { listMapTriggers } from "@/lib/db/traps";
 import { fireTrigger } from "./mapTriggers";
 import { clearAssist, clearHidden, setHidden, listHidden, listAssists, setAssist, setLinkPrompt } from "@/lib/db/tokens";
 import { getCharacter } from "@/lib/db/catalog";
-import { getDoor, setDoorOpen } from "@/lib/db/maps";
+import { getDoor, setDoorOpen } from "@/lib/db/structures";
 import type { RoundTrap } from "@/lib/resolveRound";
 
 /** A level's traps for a round, with the effects they put on filled in. */

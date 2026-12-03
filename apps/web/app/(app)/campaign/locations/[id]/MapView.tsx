@@ -13,7 +13,7 @@ import type { MapSecret } from "@/lib/db/story";
 import type { Effect } from "@tew/engine/effects";
 import type { MapVfx, LightSource, MapControl, MapNote } from "@/lib/db/mapThings";
 import type { AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
-import type { MapStructure, MapTile } from "@/lib/db/maps";
+import type { MapStructure, MapTile } from "@/lib/db/structures";
 import type { MapToken } from "@/lib/db/tokens";
 import SoundsEditor, { type PositionalTool } from "./SoundsEditor";
 import LightingEditor, { type LightTool } from "./LightingEditor";

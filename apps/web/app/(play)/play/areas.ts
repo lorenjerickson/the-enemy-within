@@ -8,7 +8,7 @@ import { exposedLevels, setLastingAreaFound, getExposures, listHazards, saveExpo
 import { getEncounter } from "@/lib/db/encounters";
 import { getCharacterPlayer, listTokens } from "@/lib/db/tokens";
 import { leaveAreaEffectInstances } from "@/lib/db/effects";
-import { listStructures } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/structures";
 import { requestRoll } from "@/lib/db/rolls";
 import { saveRollFor } from "@/lib/creatureChanges";
 import { decayed, exposedInside, exposureExtra, harmOf } from "@/lib/exposure";

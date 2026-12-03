@@ -20,7 +20,7 @@ import { type RollAction } from "@/lib/db/rolls";
 import type { Viewer as User } from "@/lib/actor";
 import { addPing, listPings, type Ping, listMapFx } from "@/lib/db/mapThings";
 import { closeRollRequest, settleInitiative, getOpenRollRequest, requestRoll, saveRollResult, assistOpenRequest } from "@/lib/db/rolls";
-import { getDoor, setDoorLocked, listStructures, setDoorOpen } from "@/lib/db/maps";
+import { getDoor, setDoorLocked, listStructures, setDoorOpen } from "@/lib/db/structures";
 import { isGridlessLevel, isPortraitLevel, getGmLevelId } from "@/lib/levels";
 import { getPlayerToken, walkToken, listSightings, moveToken, moveTokenToLevel, getLinkPrompt, clearLinkPrompt, setStandingOrder, clearStandingOrder, listTokens, addTokenWalk, listTokenWalks, tokenLabels, setAssist, listHidden, setHidden } from "@/lib/db/tokens";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
