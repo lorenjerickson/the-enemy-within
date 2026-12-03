@@ -20,7 +20,6 @@ Notes kept from the old list:
 | [30](#item-30) | Softer edges on hazard areas | After productization | 2026-11-29 | Two sources, both in drawLasting (app/(app)/campaign/locations/[id]/mapLayers.tsx, ~line 329): the area is clipped to what's visible past walls… |
 | [31](#item-31) | Action VFX on the @tew/vfx baseline | After productization (with 30) | 2026-12-01 | Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new packages/vfx package (VfxManager, particle… |
 | [32](#item-32) | No-code objective conditions, alongside scripts | After productization | 2026-11-29 | Today an objective's success and failure conditions are scripts (success_check, failure_check), evaluated only when the GM presses Check; the GM then… |
-| [33](#item-33) | Restructure the backlog and scripting docs | In progress (2026-12-03, with docs/productization.md) | 2026-12-01 | (1) BACKLOG.md: every item, finished ones included, becomes a row of a table instead of a bullet or a section, with columns for its notable data:… |
 | [34](#item-34) | WebRTC | Descoped (after productization) | 2026-11-27 | (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it. |
 | [M](#item-m) | Item damage | Next |  | Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is… |
 | [O](#item-o) | Rework the action definition form | Next | 2026-11-25 | The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting,… |
@@ -36,6 +35,7 @@ Notes kept from the old list:
 
 | ID | Item | Added | Done | Summary |
 |---|---|---|---|---|
+| [33](#item-33) | Restructure the backlog and scripting docs | 2026-12-01 | 2026-12-03 | The backlog as tables; scripting.md as an API reference; with docs/productization.md reorganized into tables and a log (Loren, 2026-12-03). |
 | [20](#item-20) | Next.js security upgrade |  | 2026-12-02 | — |
 | [21](#item-21) | Clothing and armor tiles |  | 2026-11-27 | — |
 | [22](#item-22) | Placeable tile artwork set 2 (21–40) |  | 2026-11-27 | — |
