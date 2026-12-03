@@ -22,6 +22,8 @@ export interface StructureRepository {
   /** Returns how many went. */
   removeLevelStructures(scope: WorldScope, levelId: LevelId): number;
   setEnds(scope: WorldScope, id: StructureId, ends: StructureEnds): void;
+  /** A door's name, for scripts (blank: its usual name). */
+  renameStructure(scope: WorldScope, id: StructureId, name: string): void;
   /** The line now ends at the point; a second piece, the same in every way (a door's state too), runs on to the old end. */
   splitStructure(scope: CampaignScope, id: StructureId, at: Point): StructureId;
   /** A door's state in this campaign. */
@@ -43,6 +45,8 @@ export interface StructuresService {
   removeLevelStructures(scope: WorldScope, levelId: LevelId): number;
   /** A line made longer or shorter; level links don't move. */
   setEnds(scope: CampaignScope, id: StructureId, ends: StructureEnds): void;
+  /** A door's name, for scripts (blank: its usual name). */
+  renameStructure(scope: WorldScope, id: StructureId, name: string): void;
   /** Breaks a line in two at a point on it; returns the new piece. A level link, or a point at an end: none. */
   splitStructure(scope: CampaignScope, id: StructureId, at: Point): StructureId | null;
   /** Opens or shuts a door; a locked door stays shut. Not a door: nothing. */
@@ -71,6 +75,7 @@ export function structuresService(repo: StructureRepository): StructuresService 
       const s = repo.structure(scope, id);
       if (s && !isLevelLink(s)) repo.setEnds(scope, id, ends);
     },
+    renameStructure: (scope, id, name) => repo.renameStructure(scope, id, name),
     splitStructure: (scope, id, at) => {
       const s = repo.structure(scope, id);
       if (!s || isLevelLink(s)) return null;

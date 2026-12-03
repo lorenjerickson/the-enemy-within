@@ -25,6 +25,7 @@ export function memoryStructures(): StructureRepository {
       return gone.length;
     },
     setEnds: (_s, id, ends) => void Object.assign(find(id)!, ends),
+    renameStructure: (_s, id, name) => void Object.assign(find(id)!, { name }),
     splitStructure: (_s, id, at) => {
       const s = find(id)!;
       const made: PlacedStructure = { ...s, id: next++ as StructureId, x1: at.x, y1: at.y };

@@ -45,6 +45,8 @@ export function structuresContract(name: string, repo: () => StructureRepository
     assert.deepEqual(((d) => [d?.open, d?.locked, d?.lockDc])(r.structure(scope, door)), [false, true, 17]);
     r.saveDoorState(scope, door, { open: true, locked: false });
     assert.deepEqual(((d) => [d?.open, d?.locked])(r.structures(scope, at)[0]), [true, false]);
+    r.renameStructure(scope, door, "Cellar door");
+    assert.equal(r.structure(scope, door)?.name, "Cellar door");
   });
 
   test(`${name}: tiles come back as placed, with their picture; they move and go`, () => {

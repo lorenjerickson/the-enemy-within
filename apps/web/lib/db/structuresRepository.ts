@@ -45,6 +45,11 @@ export const sqliteStructures: StructureRepository = {
     assertSingle(scope);
     db.prepare("UPDATE map_structures SET x1 = @x1, y1 = @y1, x2 = @x2, y2 = @y2 WHERE id = @id").run({ ...e, id });
   },
+  renameStructure(scope, id, name) {
+    assertSingle(scope);
+    db.prepare<[string, number]>("UPDATE map_structures SET name = ? WHERE id = ?").run(name.trim(), id);
+    nameUnnamed();
+  },
   splitStructure(scope, id, at) {
     assertSingle(scope);
     return db.transaction(() => {
