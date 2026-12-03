@@ -21,8 +21,8 @@ const HANDS: EquipSlot[] = ["main hand", "off hand"];
 function saveEquipment(characterId: number, equipment: Equipment) {
   const c = getCharacter(characterId);
   if (!c) return;
-  const { id: _id, started_from, started_from_name: _t, ...rest } = c;
-  saveCharacter(c.id, started_from, { ...rest, equipment });
+  const { id: _id, startedFrom, startedFromName: _t, ...rest } = c;
+  saveCharacter(c.id, startedFrom, { ...rest, equipment });
   afterUnequipping(tokensOfCharacter(c.id), c.equipment ?? {}, equipment); // its "runs" effects stay on (E6-5)
 }
 

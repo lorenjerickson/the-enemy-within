@@ -135,7 +135,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 <a id="item-p2-6a"></a>
 ### P2-6a. Characters: records, players and party, ranks, containers and stacks
 
-With P2-D1 and P2-D3. `lib/db/catalog`'s characters and `lib/db/tokens`' players and party behind a characters service. Part of P2-6 (split 2026-12-03); measured and split into 5-minute steps when it starts.
+With P2-D1 and P2-D3. `lib/db/catalog`'s characters and `lib/db/tokens`' players and party behind a characters service. Part of P2-6 (split 2026-12-03); measured and split into 5-minute steps when it starts. Steps (2026-12-03): 6a-1 `startedFrom`; 6a-2 `CharactersService` (records, player, party, rank, script state), contract, in-memory repository; 6a-3 containers and stacks (P2-D1); 6a-4 SQLite repository, `services.characters`; 6a-5 the catalogue's types out of `lib/db/catalog` (P2-D3); 6a-6 editor callers; 6a-7 play and lib/ callers; 6a-8 ratchet on `lib/db/catalog`. Progress: 6a-1 (`startedFrom`, `startedFromName`).
 
 <a id="item-p2-6b"></a>
 ### P2-6b. Tokens: placing, moving, levels, labels, who's down, allegiance

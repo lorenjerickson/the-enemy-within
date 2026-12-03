@@ -14,13 +14,13 @@ import type { Effect } from "@tew/engine/effects";
 import type { TargetWho, TargetCount } from "@/lib/sides";
 
 /** A single-instance creature, copied from a creature template. */
-export type Character = Creature & { started_from: number | null; started_from_name: string | null };
+export type Character = Creature & { startedFrom: number | null; startedFromName: string | null };
 
-const CHARACTER_SELECT = `SELECT c.id, c.started_from, k.name AS started_from_name, c.name, c.description, c.image,
+const CHARACTER_SELECT = `SELECT c.id, c.started_from AS startedFrom, k.name AS startedFromName, c.name, c.description, c.image,
   c.token_overhead AS tokenOverhead, c.token_side AS tokenSide, c.height, c.type,
   c.attributes, c.equipment, c.health, c.movement FROM characters c LEFT JOIN creatures k ON k.id = c.started_from`;
 
-type CharacterRow = CreatureRow & { started_from: number | null; started_from_name: string | null };
+type CharacterRow = CreatureRow & { startedFrom: number | null; startedFromName: string | null };
 
 export function listCharacters(): Character[] {
   return db.prepare<[], CharacterRow>(`${CHARACTER_SELECT} ORDER BY c.name`).all().map((r) => ({ ...r, ...parseCreature(r) }));

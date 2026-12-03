@@ -10,8 +10,8 @@ test("saving a character and reading it back", () => {
   const c = getCharacter(id)!;
   assert.equal(c.name, "Annis");
   assert.equal(c.attributes.might, 14);
-  const { id: _id, started_from, started_from_name: _t, ...rest } = c;
-  saveCharacter(id, started_from, { ...rest, name: "Annis Vale" });
+  const { id: _id, startedFrom, startedFromName: _t, ...rest } = c;
+  saveCharacter(id, startedFrom, { ...rest, name: "Annis Vale" });
   assert.equal(getCharacter(id)!.name, "Annis Vale");
 });
 

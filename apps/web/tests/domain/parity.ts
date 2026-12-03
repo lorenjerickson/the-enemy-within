@@ -72,9 +72,9 @@ export type Checks = [
   Expect<Same<Unbrand<D.Creature>, Creature>>, // the domain's fields (since C1)
   Expect<Same<Unbrand<D.Profession>, Profession>>,
   Expect<Same<Unbrand<D.Rank>, Rank>>, // the domain's fields (since A4a; professionId)
-  // A character: a creature's fields (the domain's, since C1), plus where it started from (the app's `started_from`, with its joined name).
+  // A character: a creature's fields (the domain's, since C1), plus where it started from (`startedFrom`, with its joined name).
   Expect<Same<Pick<Unbrand<D.Character>, Exclude<keyof Creature, "id">>, Pick<Character, Exclude<keyof Creature, "id">>>>,
-  Expect<Same<Unbrand<D.Character>["startedFrom"], Character["started_from"]>>,
+  Expect<Same<Unbrand<D.Character>["startedFrom"], Character["startedFrom"]>>,
   // Action: the domain's fields and booleans (since A1, A1b), but one `grantedBy` for its three owner columns (A2).
   Expect<Same<Omit<Unbrand<D.Action>, "effects" | "grantedBy">, Omit<Action, "effects" | ActionOwnerColumn>>>,
   Expect<Same<keyof D.Action["effects"][number], keyof Action["effects"][number]>>, // its effects' fields (ids branded, copies the domain's Effect)

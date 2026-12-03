@@ -17,7 +17,7 @@ export default async function Characters() {
         <h2 className="text-xl font-semibold">Characters</h2>
         <Link href="/campaign/characters/new" className="btn btn-primary btn-sm">Add character</Link>
       </div>
-      <FilterableList empty="No characters yet." entries={characters.map((c) => ({ id: c.id, href: `/campaign/characters/${c.id}`, name: c.name, description: c.description, image: c.image, type: c.type, note: [players.has(c.id) ? `played by ${players.get(c.id)}` : "no player", c.started_from_name ? `based on ${c.started_from_name}` : ""].filter(Boolean).join(" · ") }))} />
+      <FilterableList empty="No characters yet." entries={characters.map((c) => ({ id: c.id, href: `/campaign/characters/${c.id}`, name: c.name, description: c.description, image: c.image, type: c.type, note: [players.has(c.id) ? `played by ${players.get(c.id)}` : "no player", c.startedFromName ? `based on ${c.startedFromName}` : ""].filter(Boolean).join(" · ") }))} />
     </section>
   );
 }

@@ -160,7 +160,7 @@ export function saveRefit(tokenId: number, equipment: Equipment, swap?: Refit, b
   }
   if (t.character_id) {
     const c = getCharacter(t.character_id);
-    if (c) { const { id: _id, started_from, started_from_name: _t, ...rest } = c; saveCharacter(c.id, started_from, { ...rest, equipment }); }
+    if (c) { const { id: _id, startedFrom, startedFromName: _t, ...rest } = c; saveCharacter(c.id, startedFrom, { ...rest, equipment }); }
   } else db.prepare<[string, number]>("UPDATE map_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify(equipment), tokenId);
   afterUnequipping(t.character_id ? tokensOfCharacter(t.character_id) : [tokenId], was, equipment); // its "runs" effects stay on (E6-5)
 }
