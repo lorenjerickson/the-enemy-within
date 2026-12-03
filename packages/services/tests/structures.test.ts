@@ -1,0 +1,54 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { LevelId, StructureId } from "@tew/domain";
+import { structuresService, type PlacedStructure, type StructureRepository } from "../src/structures.ts";
+import { structuresContract } from "../src/contracts/structures.ts";
+import { SINGLE } from "../src/scope.ts";
+
+/** Structures in memory: the service's tests run on it, and it keeps the contract like any other. */
+export function memoryStructures(): StructureRepository {
+  const all: PlacedStructure[] = [];
+  let next = 1;
+  const find = (id: StructureId) => all.find((s) => s.id === id);
+  return {
+    structures: (_s, levelId) => all.filter((s) => s.levelId === levelId).map((s) => ({ ...s })),
+    structure: (_s, id) => ((s) => (s ? { ...s } : undefined))(find(id)),
+    addStructure: (_s, levelId, f) => {
+      const made: PlacedStructure = { ...f, id: next++ as StructureId, levelId, name: null, lockDc: 10, open: false, locked: false, targetName: null };
+      all.push(made);
+      return made.id;
+    },
+    removeStructure: (_s, id) => void all.splice(all.findIndex((s) => s.id === id), 1),
+    removeLevelStructures: (_s, levelId) => {
+      const gone = all.filter((s) => s.levelId === levelId);
+      for (const s of gone) all.splice(all.indexOf(s), 1);
+      return gone.length;
+    },
+    setEnds: (_s, id, ends) => void Object.assign(find(id)!, ends),
+    splitStructure: (_s, id, at) => {
+      const s = find(id)!;
+      const made: PlacedStructure = { ...s, id: next++ as StructureId, x1: at.x, y1: at.y };
+      Object.assign(s, { x2: at.x, y2: at.y });
+      all.push(made);
+      return made.id;
+    },
+  };
+}
+
+let levels = 0;
+structuresContract("memory structures", memoryStructures, SINGLE, () => ++levels as LevelId);
+
+test("a level link doesn't move or split; a line doesn't split at its ends", () => {
+  const structures = structuresService(memoryStructures());
+  const at = 1 as LevelId;
+  const link = structures.addStructure(SINGLE, at, { kind: "staircase", x1: 1, y1: 1, x2: 2, y2: 2, targetLevelId: 2 as LevelId });
+  structures.setEnds(SINGLE, link, { x1: 5, y1: 5, x2: 6, y2: 6 });
+  assert.equal(structures.structure(SINGLE, link)?.x1, 1);
+  assert.equal(structures.splitStructure(SINGLE, link, { x: 1.5, y: 1.5 }), null);
+  const wall = structures.addStructure(SINGLE, at, { kind: "wall", x1: 0, y1: 0, x2: 4, y2: 0, targetLevelId: null });
+  assert.equal(structures.splitStructure(SINGLE, wall, { x: 4, y: 0 }), null);
+  assert.equal(structures.splitStructure(SINGLE, wall, { x: 0, y: 0 }), null);
+  assert.notEqual(structures.splitStructure(SINGLE, wall, { x: 1, y: 0 }), null);
+  structures.setEnds(SINGLE, wall, { x1: 0, y1: 0, x2: 3, y2: 0 });
+  assert.equal(structures.structure(SINGLE, wall)?.x2, 3);
+});

@@ -1,0 +1,38 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { LevelId } from "@tew/domain";
+import type { StructureRepository } from "../structures.ts";
+import type { CampaignScope } from "../scope.ts";
+
+/** What every StructureRepository must do, whatever stores it. `level` gives a fresh level of its own for each test. */
+export function structuresContract(name: string, repo: () => StructureRepository, scope: CampaignScope, level: () => LevelId): void {
+  test(`${name}: structures come back as drawn, in the order added; doors start shut and unlocked`, () => {
+    const r = repo(), at = level();
+    const wall = r.addStructure(scope, at, { kind: "wall", x1: 0, y1: 0, x2: 4, y2: 0, targetLevelId: null });
+    const door = r.addStructure(scope, at, { kind: "door", x1: 4, y1: 0, x2: 5, y2: 0, targetLevelId: null });
+    assert.deepEqual(r.structures(scope, at).map((s) => [s.id, s.kind, s.x1, s.x2, s.levelId]), [[wall, "wall", 0, 4, at], [door, "door", 4, 5, at]]);
+    assert.deepEqual([r.structure(scope, door)?.open, r.structure(scope, door)?.locked], [false, false]);
+  });
+
+  test(`${name}: ends move, structures go one at a time or a whole level at once`, () => {
+    const r = repo(), at = level();
+    const a = r.addStructure(scope, at, { kind: "wall", x1: 0, y1: 0, x2: 4, y2: 0, targetLevelId: null });
+    r.addStructure(scope, at, { kind: "window", x1: 0, y1: 1, x2: 2, y2: 1, targetLevelId: null });
+    const b = r.addStructure(scope, at, { kind: "wall", x1: 0, y1: 2, x2: 4, y2: 2, targetLevelId: null });
+    r.setEnds(scope, a, { x1: 1, y1: 0, x2: 6, y2: 0 });
+    assert.deepEqual(((s) => [s?.x1, s?.x2])(r.structure(scope, a)), [1, 6]);
+    r.removeStructure(scope, b);
+    assert.equal(r.structure(scope, b), undefined);
+    assert.equal(r.removeLevelStructures(scope, at), 2);
+    assert.deepEqual(r.structures(scope, at), []);
+  });
+
+  test(`${name}: a split line ends at the point and a like piece runs on to the old end`, () => {
+    const r = repo(), at = level();
+    const door = r.addStructure(scope, at, { kind: "door", x1: 0, y1: 0, x2: 4, y2: 0, targetLevelId: null });
+    const made = r.splitStructure(scope, door, { x: 2, y: 0 });
+    const [first, second] = [r.structure(scope, door)!, r.structure(scope, made)!];
+    assert.deepEqual([first.x1, first.x2, second.x1, second.x2, second.kind, second.levelId], [0, 2, 2, 4, "door", at]);
+    assert.deepEqual([second.open, second.locked, second.lockDc], [first.open, first.locked, first.lockDc]);
+  });
+}
