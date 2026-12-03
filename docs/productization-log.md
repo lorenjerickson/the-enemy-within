@@ -15,6 +15,99 @@ What was done in each phase of [the productization plan](productization.md), ste
 
 ## Phase 2: Application services
 
+### Maps (M-A to M-E): every step
+
+61 steps and the working-agreement commit, 2h 44m 11s of step time, against an estimate of 25–30 steps and 1½–1¾ hours. Two steps went over 5 minutes (B1a, D1a); both were audited and their rules are in the working agreement.
+
+#### M-A: locations and levels (2026-12-02/03; 9 steps against 7 planned, 24m 28s)
+
+| Step | Commit | Time | What |
+|---|---|---|---|
+| A1a | `7c2b417` | 2m 23s | `Location.parentId` |
+| A1b | `c5afcb6` | 2m 34s | `MapLevel` = the domain's `Level` (camelCase, `hideWalls` boolean) |
+| A2 | `346efde` | 3m 59s | `MapsService`, `MapRepository`, contract, in-memory repository |
+| A3 | `d704748` | 2m 34s | `sqliteMaps`; `services.maps` |
+| A4a-1 | `5b5d3a0` | 3m 00s | Editor callers (part 1) |
+| A4a-2 | `3a30f03` | 2m 50s | Editor callers (part 2) |
+| A4a-3 | `22d18ac` | 2m 17s | Editor callers (part 3) |
+| A4b | `f32c3ba` | 2m 12s | Play callers through `lib/levels.ts` |
+| A5 | `1171cd3` | 2m 39s | Structures split out of `lib/db/maps.ts`; ratchet |
+
+#### M-B: structures, doors and tiles (2026-12-03; 10 steps against 7 planned, 26m 16s)
+
+| Step | Commit | Time | What |
+|---|---|---|---|
+| B1a | `5fc3e0a` | **5m 39s** (over: audit and rules in the working agreement) | A structure takes the domain's names (`targetLevelId`, `lockDc`, booleans) |
+| — | `433d8da` | 1m 29s | Working agreement: the rules from B1a's overrun |
+| B1b | `6d14c4b` | 2m 12s | `MapTile.assetId` |
+| B2a | `1f312d5` | 2m 26s | `StructuresService`: structures |
+| B2b | `6141323` | 1m 52s | Door state |
+| B2c | `0305d96` | 1m 51s | Tiles |
+| B3 | `64613ea` | 3m 31s | `sqliteStructures`; `services.structures` |
+| B4a-1 | `6477afc` | 2m 10s | Types to `lib/structures.ts` |
+| B4a-2 | `fb8f67e` | 2m 16s | Editor callers |
+| B4b | `a65f223` | 2m 31s | Play and lib/ callers through `lib/structures.ts` |
+| B5 | `7401d3d` | 1m 48s | Ratchet |
+
+#### M-C: lights, notes, controls, VFX and pings (2026-12-03; 13 steps, 30m 32s)
+
+| Step | Commit | Time | What |
+|---|---|---|---|
+| C1a | `2b4fad5` | 2m 53s | A light's `on` and `flicker` booleans |
+| C1b | `0546142` | 2m 31s | A VFX's `on` |
+| C1c | `93c2f95` | 2m 14s | A ping's `userId`, `gm`; a control script's `levelId` |
+| C2a | `1c192af` | 1m 57s | `MapThingsService`: lights |
+| C2b | `5f34fda` | 1m 57s | VFX |
+| C2c | `955268a` | 2m 26s | Notes and controls |
+| C2d | `d39b5e5` | 2m 01s | Pings and timed map effects |
+| C3 | `43185ee` | 3m 41s | `sqliteMapThings`; `services.mapThings` |
+| C4a | `e67be6c` | 2m 22s | Types to `lib/mapThings.ts` |
+| C4b-1 | `5ccd0f8` | 2m 10s | `renameStructure` (doors' names) |
+| C4b-2 | `a5b41ec` | 2m 21s | Editor callers |
+| C4c | `a9a6e41` | 2m 14s | Play and lib/ callers |
+| C5 | `e490021` | 1m 45s | Ratchet |
+
+#### M-D: map triggers (2026-12-03; 10 steps, 28m 01s)
+
+| Step | Commit | Time | What |
+|---|---|---|---|
+| D1a | `dacdb18` | **6m 05s** (over: audit and rules in the working agreement) | The hazard outcome is activate / deactivate; fixed: saving a trigger dropped its hazard outcomes |
+| D1b | `560ac95` | 3m 21s | Migration of stored outcomes; archive format 3 |
+| D2a | `d5fe0ba` | 3m 07s | `firesWhen`, `firedFor` |
+| D2b | `f8846d3` | 2m 26s | Required fields; `levelId` |
+| D3 | `728edb4` | 1m 58s | `TriggersService` |
+| D4 | `6dd5ad1` | 2m 49s | `sqliteTriggers`; `services.triggers` |
+| D5b | `9114d9e` | 2m 01s | Editor callers (D5a dropped: the types were the engine's) |
+| D5c | `dc2bacf` | 2m 01s | Play callers through `lib/mapTriggers.ts` |
+| D6 | `8328724` | 1m 40s | Ratchet |
+| D7 | `29d9f5b` | 3m 22s | Wording (approved); one message for an incompatible export |
+
+#### M-E: hazards (2026-12-03; 19 steps, 53m 25s)
+
+| Step | Commit | Time | What |
+|---|---|---|---|
+| E1a | `222dca4` | 2m 54s | The round trap in camelCase; `Extra.damageType` |
+| E1b | `cd32d84` | 2m 26s | Zone checks: `firesWhen`, `firedFor`, `mayFire`… |
+| E2a-1 | `475450b` | 2m 54s | `activatedBy`, `activatedByTrigger` |
+| E2a-2 | `709c601` | 2m 30s | `deactivated` |
+| E2a-3 | `e56496a` | 3m 41s | `activatedOn` |
+| E2a-fix | `10520f3` | 3m 19s | Players' triggers hide whom they fired for again (broken in D2a); `forPlayers` |
+| E2b | `ee1056d` | 2m 14s | Migration of stored specs; archive format 4 |
+| E2c | `73740ed` | 2m 14s | Hazard operations activate / deactivate / resume |
+| E3a | `aefc0e5` | 3m 18s | `HazardsService`: hazards and state |
+| E3b | `5430765` | 3m 19s | Exposure |
+| E4 | `c476733` | 3m 21s | `sqliteHazards`; `services.hazards` |
+| E3c | `f066977` | 2m 08s | `lib/levelHazards.ts`: the place rules over the services |
+| E5a | `22c8926` | 2m 47s | Editor callers |
+| E5b | `f8ab9d5` | 2m 24s | Play callers |
+| E5c | `9a3382b` | 2m 06s | lib/ callers |
+| E6a | `a600463` | 1m 51s | Ratchet |
+| E6b-1 | `afb20db` | 3m 26s | `lib/db/areas.ts` gone |
+| E6b-2 | `d0c8f68` | 2m 53s | `lib/db/structures`, `mapThings`, `traps` gone; tests set up through `tests/db/mapSetup.ts` |
+| E7 | `c098ea0` | 3m 40s | Wording (approved) |
+
+### The plan's Phase 2 section, as written
+
 The Phase 2 section of the plan as it stood on 2026-12-03, before the plan was reorganized into tables: the areas' progress, splits, audits and deferred items, word for word.
 
 
