@@ -13,7 +13,7 @@ import { allegianceOf } from "@/lib/sides";
 import { sprungByStep, sprungWhereStanding } from "@/lib/traps";
 import { describeOutcome, type MapTrigger } from "@/lib/triggers";
 import type { Point } from "@/lib/visibility";
-import { revealAndRun, runGameScript, setHazardOutcome, type HazardOp } from "@/lib/game";
+import { activating, revealAndRun, runGameScript, setHazardOutcome, type HazardOp } from "@/lib/game";
 import { ScriptError } from "@/lib/script";
 import { setOffHazard } from "./hazards";
 import { isActive, type Hazard } from "@/lib/hazards";
@@ -45,7 +45,11 @@ export function fireTrigger(levelId: number, t: MapTrigger, tokenId: number | nu
       const d = listSecrets(levelId).find((s) => s.id === o.secret)?.discovery_id;
       if (d) revealAndRun(d as DiscoveryId);
     } else if (o.kind === "discovery") revealAndRun(o.discovery as DiscoveryId);
-    else if (o.kind === "area") for (const [id, lines] of hazardNow(levelId, { id: o.area, to: o.to })) told.set(id, [...(told.get(id) ?? []), ...lines]);
+    else if (o.kind === "hazard") {
+      const h = getLastingArea(o.hazard) as Hazard | undefined;
+      const ops: HazardOp[] = o.to === "deactivate" ? [{ id: o.hazard, to: "off" }] : h ? activating(h) : [];
+      for (const op of ops) for (const [id, lines] of hazardNow(levelId, op)) told.set(id, [...(told.get(id) ?? []), ...lines]);
+    }
     else if (o.kind === "script") {
       try { runGameScript(o.script, levelId); } catch (e) {
         if (!(e instanceof ScriptError)) throw e;

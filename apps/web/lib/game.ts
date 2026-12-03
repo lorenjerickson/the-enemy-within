@@ -105,7 +105,7 @@ let hazardOutcome: ((levelId: number, op: HazardOp) => void) | null = null;
 /** The play code says how a hazard switched on or set off plays out (so this module needn't import it). */
 export const setHazardOutcome = (f: (levelId: number, op: HazardOp) => void) => void (hazardOutcome = f);
 /** Activating a hazard (a script's activate(), "Activates when…"): switched on if it's off (an always-active one then catches whoever is in it); a trap, or one already on, set off too. */
-const activating = (h: { id: number; off?: boolean; activation?: string }): HazardOp[] =>
+export const activating = (h: { id: number; off?: boolean; activation?: string }): HazardOp[] =>
   [...(h.off ? [{ id: h.id, to: "on" as const }] : []), ...(!h.off || h.activation === "dormant" ? [{ id: h.id, to: "set off" as const }] : [])];
 /** A door as scripts see it. */
 export interface ScriptDoor { id: number; name: string; open: boolean; locked: boolean }

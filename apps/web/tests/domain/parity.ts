@@ -121,7 +121,7 @@ export type Checks = [
   Expect<Same<D.Hazard["activatedBy"], NonNullable<Hazard["setOffBy"]>>>, Expect<Same<D.HazardState["deactivated"], NonNullable<Hazard["off"]>>>, Expect<Same<Unbrand<D.HazardState["activatedOn"]>, NonNullable<Hazard["sprung"]>>>,
   Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place" | "firesWhen" | "firedFor", "area" | "springs" | "sprung">>,
   Expect<Same<D.MapTrigger["firesWhen"], MapTrigger["springs"]>>, Expect<Same<Unbrand<D.TriggerState["firedFor"]>, MapTrigger["sprung"]>>,
-  Expect<SameByKind<Unbrand<Exclude<D.TriggerOutcome, { kind: "hazard" }>>, Exclude<TriggerOutcome, { kind: "area" }>>>,
+  Expect<SameByKind<Unbrand<D.TriggerOutcome>, TriggerOutcome>>, // the hazard outcome too (since D1a)
   // Story: each belongs to a story (or a campaign); where a discovery is found as one value for the app's three columns (and its
   // joined name); whom an objective is for (the app keeps them apart); booleans for 0 / 1.
   Expect<Parity<D.Discovery, Discovery, "found", "story_id" | "found_with", "found_with_location_id" | "found_with_character_id" | "found_with_item_id" | "owner_name">>,

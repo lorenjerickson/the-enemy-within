@@ -15,7 +15,7 @@ export type TriggerOutcome =
   | { kind: "vfx"; vfx: number; on: boolean } // a placed VFX (rain, fog…)
   | { kind: "secret"; secret: number } // revealed to the players
   | { kind: "discovery"; discovery: number } // into the party's journals
-  | { kind: "area"; area: number; to: "on" | "off" | "set off" } // a hazard: switched on (an active one catches whoever is in it) or off, or set off (a dormant one springs on whoever is in it, going off even if no one is; an active one catches whoever is in it, whatever its timings)
+  | { kind: "hazard"; hazard: number; to: "activate" | "deactivate" } // a hazard: activated (switched on if off; a dormant one goes off, an active one catches whoever is in it) or deactivated
   | { kind: "stop" } // stops whoever set it off where they are
   | { kind: "script"; script: string }; // a game script, run on this level
 
@@ -39,7 +39,7 @@ export const triggerSeen = (t: Pick<MapTrigger, "visibility" | "found">) => t.vi
 
 export const OUTCOME_KINDS: [TriggerOutcome["kind"], string][] = [
   ["door", "a door"], ["light", "a light"], ["vfx", "a VFX"], ["secret", "reveal a secret"], ["discovery", "reveal a discovery"],
-  ["area", "a hazard"], ["stop", "stop them"], ["script", "run a script"],
+  ["hazard", "a hazard"], ["stop", "stop them"], ["script", "run a script"],
 ];
 
 /** "opens Cellar door", "turns Lamp off", "sets off Spike pit"… (`name` names the thing by id). */
@@ -50,7 +50,7 @@ export function describeOutcome(o: TriggerOutcome, name: (kind: TriggerOutcome["
     case "vfx": return `turns ${name("vfx", o.vfx)} ${o.on ? "on" : "off"}`;
     case "secret": return `reveals ${name("secret", o.secret)}`;
     case "discovery": return `reveals ${name("discovery", o.discovery)}`;
-    case "area": return o.to === "set off" ? `sets off ${name("area", o.area)}` : `turns ${name("area", o.area)} ${o.to}`;
+    case "hazard": return o.to === "activate" ? `sets off ${name("hazard", o.hazard)}` : `turns ${name("hazard", o.hazard)} off`; // words until the M-D Wording step
     case "stop": return "stops them";
     case "script": return "runs a script";
   }

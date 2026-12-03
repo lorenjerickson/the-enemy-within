@@ -341,7 +341,7 @@ function improviseChoices(levelId: number): ImproviseChoices {
       vfx: listVfx(levelId).map((x) => ({ id: x.id, name: x.name })),
       secret: listSecrets(levelId).map((x) => ({ id: x.id, name: x.name })),
       discovery: services.story.discoveries(currentScope()).map((x) => ({ id: x.id, name: x.title })),
-      area: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),
+      hazard: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),
     },
     scripts: listLibraryScripts().map((x) => x.name),
     effects: services.effects.effects(currentScope()).filter(wearsOff), // whole: an agreed effect is tuned in place (backlog W)

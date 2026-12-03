@@ -57,7 +57,7 @@ test("a pressure plate sets off a dormant hazard elsewhere: it springs on whoeve
   const walker = placeCharacterToken(l2, character("Cass", { health: "20" }), 0, 0);
   const hz = addLastingArea(l2, stones({ area: areaFromDrawn({ shape: "rect", x: 9, y: 9, w: 3, h: 3 }) }));
   const plate = addMapTrigger(l2, { shape: "rect", x: 1, y: 0, w: 1, h: 1 });
-  saveMapTrigger(plate, { name: "Plate", springs: ["enter"], who: "", often: "once", outcomes: [{ kind: "area", area: hz, to: "set off" }] });
+  saveMapTrigger(plate, { name: "Plate", springs: ["enter"], who: "", often: "once", outcomes: [{ kind: "hazard", hazard: hz, to: "activate" }] });
   const fired = triggersOnStep(l2, walker, { x: 0, y: 0 }, { x: 1, y: 0 });
   assert.equal(fired.length, 1);
   assert.equal(tokenHealth(victim)!.current, 15);
@@ -71,7 +71,7 @@ test("a pressure plate sets off a dormant hazard elsewhere: it springs on whoeve
 test("set off with no one in it, a once-only hazard still goes off and is spent", () => {
   const l3 = level("Empty");
   const hz = addLastingArea(l3, stones({ area: areaFromDrawn({ shape: "rect", x: 9, y: 9, w: 1, h: 1 }) }));
-  fireTrigger(l3, { id: 0, name: "Lever", area: wire, springs: [], who: "", often: "always", outcomes: [{ kind: "area", area: hz, to: "set off" }], sprung: [] }, null);
+  fireTrigger(l3, { id: 0, name: "Lever", area: wire, springs: [], who: "", often: "always", outcomes: [{ kind: "hazard", hazard: hz, to: "activate" }], sprung: [] }, null);
   const h = getLastingArea(hz) as Hazard;
   assert.deepEqual(h.sprung, [0]);
   assert.equal(h.spent, true);

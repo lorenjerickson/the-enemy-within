@@ -1708,7 +1708,7 @@ export default function MapView({
                   vfx: optimisticVfx.map((x) => ({ id: x.id, name: x.name })),
                   secret: optimisticSecrets.map((x) => ({ id: x.id, name: x.name })),
                   discovery: discoveries.map((x) => ({ id: x.id, name: x.title })),
-                  area: lasting.map((x) => ({ id: x.id, name: x.name })),
+                  hazard: lasting.map((x) => ({ id: x.id, name: x.name })),
                 }}
                 shape={trapShape}
                 onShape={setTrapShape}

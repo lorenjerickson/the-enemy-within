@@ -40,6 +40,6 @@ test("traps become dormant hazards: what set them off, who, how often, stops, fo
   const b = hz.find((h) => h.name === "Blade")!;
   assert.ok(!setsOff(b, "enter") && b.byTrigger, "only a map trigger sets it off");
   assert.equal(b.dc, 99, "no save against its damage");
-  assert.deepEqual(listMapTriggers(lv)[0].outcomes, [{ kind: "area", area: b.id, to: "set off" }, { kind: "stop" }]);
+  assert.deepEqual(listMapTriggers(lv)[0].outcomes, [{ kind: "hazard", hazard: b.id, to: "activate" }, { kind: "stop" }]);
   assert.equal(db.prepare<[], { n: number }>("SELECT COUNT(*) n FROM map_traps").get()!.n, 0, "map_traps left empty");
 });

@@ -1,13 +1,17 @@
 import type { TrapArea } from "@/lib/traps";
 import { db } from "@/lib/db/connection";
-import type { MapTrigger } from "@/lib/triggers";
+import type { MapTrigger, TriggerOutcome } from "@/lib/triggers";
 import { areaFires } from "@/lib/aoe";
 
 /* Map triggers (the Traps layer is gone: traps are hazards, lib/hazards.ts; map_traps is kept empty for older exports). */
 
 type MapTriggerRow = Omit<MapTrigger, "area" | "springs" | "outcomes" | "sprung" | "interact" | "findDc" | "found"> & { area: string; springs: string; outcomes: string; sprung: string; interact: number; find_dc: number; found: number };
 
-const parseTrigger = ({ find_dc, ...r }: MapTriggerRow): MapTrigger => ({ ...r, area: JSON.parse(r.area), springs: areaFires(r.springs), outcomes: JSON.parse(r.outcomes), sprung: JSON.parse(r.sprung), interact: !!r.interact, findDc: find_dc, found: !!r.found });
+/** Until D1b's migration: an old hazard outcome (area: on / off / set off) read as the domain's (hazard: activate / deactivate). */
+const asOutcome = (o: TriggerOutcome | { kind: "area"; area: number; to: string }): TriggerOutcome =>
+  o.kind === "area" ? { kind: "hazard", hazard: o.area, to: o.to === "off" ? "deactivate" : "activate" } : o;
+
+const parseTrigger = ({ find_dc, ...r }: MapTriggerRow): MapTrigger => ({ ...r, area: JSON.parse(r.area), springs: areaFires(r.springs), outcomes: JSON.parse(r.outcomes).map(asOutcome), sprung: JSON.parse(r.sprung), interact: !!r.interact, findDc: find_dc, found: !!r.found });
 
 /** A level's map triggers. */
 export function listMapTriggers(levelId: number): MapTrigger[] {

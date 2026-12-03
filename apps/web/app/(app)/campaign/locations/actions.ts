@@ -752,6 +752,7 @@ function cleanOutcome(v: unknown): TriggerOutcome | null {
     case "vfx": return id("vfx") ? { kind: "vfx", vfx: id("vfx")!, on: !!o.on } : null;
     case "secret": return id("secret") ? { kind: "secret", secret: id("secret")! } : null;
     case "discovery": return id("discovery") ? { kind: "discovery", discovery: id("discovery")! } : null;
+    case "hazard": return id("hazard") && ["activate", "deactivate"].includes(String(o.to)) ? { kind: "hazard", hazard: id("hazard")!, to: o.to as "activate" } : null;
     case "stop": return { kind: "stop" };
     case "script": {
       const script = String(o.script ?? "").trim();
