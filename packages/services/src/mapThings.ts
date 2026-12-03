@@ -1,10 +1,14 @@
-import type { LevelId, Light, LightId } from "@tew/domain";
+import type { LevelId, Light, LightId, MapVfx, MapVfxId } from "@tew/domain";
 import type { CampaignScope, WorldScope } from "./scope.ts";
 
 /** A light as play sees it: the world's definition with whether it's switched on in this campaign. */
 export type PlacedLight = Light & { on: boolean };
 /** What the GM places (the repository gives it its id and a name). */
 export type LightFields = Pick<Light, "kind" | "x" | "y" | "radius" | "angle" | "spread" | "flicker">;
+/** A VFX as play sees it: the world's definition with whether it's on and how strong it is now, in this campaign. */
+export type PlacedVfx = MapVfx & { on: boolean };
+/** What the GM places: over the whole map (no rectangle) or in a rectangle. */
+export type VfxFields = Pick<MapVfx, "kind" | "x" | "y" | "w" | "h" | "intensity">;
 
 /** Lights on a level (the world's), with whether each is on (the campaign's). */
 export interface MapThingsRepository {
@@ -16,6 +20,14 @@ export interface MapThingsRepository {
   renameLight(scope: WorldScope, id: LightId, name: string): void;
   setLightOn(scope: CampaignScope, id: LightId, on: boolean): void;
   removeLight(scope: WorldScope, id: LightId): void;
+  /** In the order they were placed; new ones start on. */
+  vfx(scope: CampaignScope, levelId: LevelId): PlacedVfx[];
+  oneVfx(scope: CampaignScope, id: MapVfxId): PlacedVfx | undefined;
+  addVfx(scope: WorldScope, levelId: LevelId, v: VfxFields): MapVfxId;
+  moveVfx(scope: WorldScope, id: MapVfxId, x: number, y: number): void;
+  renameVfx(scope: WorldScope, id: MapVfxId, name: string): void;
+  setVfxState(scope: CampaignScope, id: MapVfxId, state: { on: boolean; intensity: number }): void;
+  removeVfx(scope: WorldScope, id: MapVfxId): void;
 }
 
 export interface MapThingsService {
@@ -27,8 +39,20 @@ export interface MapThingsService {
   renameLight(scope: WorldScope, id: LightId, name: string): void;
   setLightOn(scope: CampaignScope, id: LightId, on: boolean): void;
   removeLight(scope: WorldScope, id: LightId): void;
+  vfx(scope: CampaignScope, levelId: LevelId): PlacedVfx[];
+  oneVfx(scope: CampaignScope, id: MapVfxId): PlacedVfx | undefined;
+  /** Intensity 0..1. */
+  addVfx(scope: WorldScope, levelId: LevelId, v: VfxFields): MapVfxId;
+  /** Only a rectangle moves; one over the whole map stays. */
+  moveVfx(scope: CampaignScope, id: MapVfxId, x: number, y: number): void;
+  renameVfx(scope: WorldScope, id: MapVfxId, name: string): void;
+  setVfxOn(scope: CampaignScope, id: MapVfxId, on: boolean): void;
+  /** 0..1. */
+  setVfxIntensity(scope: CampaignScope, id: MapVfxId, intensity: number): void;
+  removeVfx(scope: WorldScope, id: MapVfxId): void;
 }
 
+const strength = (n: number) => Math.min(1, Math.max(0, n));
 const reach = (radius: number) => Math.max(0.5, radius);
 
 export function mapThingsService(repo: MapThingsRepository): MapThingsService {
@@ -40,5 +64,21 @@ export function mapThingsService(repo: MapThingsRepository): MapThingsService {
     renameLight: (scope, id, name) => repo.renameLight(scope, id, name),
     setLightOn: (scope, id, on) => repo.setLightOn(scope, id, on),
     removeLight: (scope, id) => repo.removeLight(scope, id),
+    vfx: (scope, levelId) => repo.vfx(scope, levelId),
+    oneVfx: (scope, id) => repo.oneVfx(scope, id),
+    addVfx: (scope, levelId, v) => repo.addVfx(scope, levelId, { ...v, intensity: strength(v.intensity) }),
+    moveVfx: (scope, id, x, y) => {
+      if (repo.oneVfx(scope, id)?.w != null) repo.moveVfx(scope, id, x, y);
+    },
+    renameVfx: (scope, id, name) => repo.renameVfx(scope, id, name),
+    setVfxOn: (scope, id, on) => {
+      const v = repo.oneVfx(scope, id);
+      if (v) repo.setVfxState(scope, id, { on, intensity: v.intensity });
+    },
+    setVfxIntensity: (scope, id, intensity) => {
+      const v = repo.oneVfx(scope, id);
+      if (v) repo.setVfxState(scope, id, { on: v.on, intensity: strength(intensity) });
+    },
+    removeVfx: (scope, id) => repo.removeVfx(scope, id),
   };
 }

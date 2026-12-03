@@ -30,4 +30,17 @@ export function mapThingsContract(name: string, repo: () => MapThingsRepository,
     assert.equal(r.light(scope, a), undefined);
     assert.deepEqual(r.lights(scope, at), []);
   });
+
+  test(`${name}: VFX come back as placed, switched on and named; they move, change and go`, () => {
+    const r = repo(), at = level();
+    const rain = r.addVfx(scope, at, { kind: "rain", x: null, y: null, w: null, h: null, intensity: 0.5 });
+    const fog = r.addVfx(scope, at, { kind: "fog", x: 1, y: 2, w: 3, h: 4, intensity: 1 });
+    assert.deepEqual(r.vfx(scope, at).map((v) => [v.id, v.levelId, v.kind, v.x, v.w, v.intensity, v.on]), [[rain, at, "rain", null, null, 0.5, true], [fog, at, "fog", 1, 3, 1, true]]);
+    r.moveVfx(scope, fog, 5, 6);
+    r.renameVfx(scope, fog, "Mist");
+    r.setVfxState(scope, fog, { on: false, intensity: 0.25 });
+    assert.deepEqual(((v) => [v?.x, v?.y, v?.w, v?.name, v?.on, v?.intensity])(r.oneVfx(scope, fog)), [5, 6, 3, "Mist", false, 0.25]);
+    r.removeVfx(scope, rain);
+    assert.deepEqual(r.vfx(scope, at).map((v) => v.id), [fog]);
+  });
 }
