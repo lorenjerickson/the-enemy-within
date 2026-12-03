@@ -6,7 +6,7 @@
  * act once the round is resolved (only stopping the mover is immediate).
  */
 import type { AreaFires } from "./aoe.ts";
-import { canSpring, distanceToTrap, type TrapArea, type TrapOften, type TrapWho } from "./traps.ts";
+import { mayFire, distanceToTrap, type TrapArea, type TrapOften, type TrapWho } from "./traps.ts";
 import type { Allegiance } from "./sides.ts";
 
 export type TriggerOutcome =
@@ -58,8 +58,6 @@ export function describeOutcome(o: TriggerOutcome, name: (kind: TriggerOutcome["
 
 /** Interactable triggers (levers, switches, objects) a token at `at` (its centre) can reach and set off: by name. */
 export function interactablesNear(triggers: MapTrigger[], tokenId: number, side: Allegiance, at: { x: number; y: number }, reach: number): { id: number; name: string }[] {
-  return triggers.filter((t) => t.interact && canSpring({ ...t, sprung: t.firedFor }, tokenId, side) && distanceToTrap(t.area, at) <= reach).map((t) => ({ id: t.id, name: t.name }));
+  return triggers.filter((t) => t.interact && mayFire(t, tokenId, side) && distanceToTrap(t.area, at) <= reach).map((t) => ({ id: t.id, name: t.name }));
 }
 
-/** A trigger as the zone checks (shared with hazards, which keep their names until M-E) take it, carrying the trigger. */
-export const asZone = (t: MapTrigger) => ({ area: t.area, springs: t.firesWhen, who: t.who, often: t.often, sprung: t.firedFor, trigger: t });

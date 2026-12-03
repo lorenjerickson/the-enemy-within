@@ -23,7 +23,7 @@ import type { EquipSlot } from "./itemTypes.ts";
 import type { Intent, StoryEvent } from "./roundStory.ts";
 import { fits, relation } from "./sides.ts";
 import { auraEffectInstance, auraWants, syncAuras } from "./auras.ts";
-import { canSpring, entersTrap, inTrap, type Trap } from "./traps.ts";
+import { mayFire, entersTrap, inTrap, type Trap } from "./traps.ts";
 import type { MapTrigger } from "./triggers.ts";
 import { linkEntered, type LevelLink } from "./levelLinks.ts";
 
@@ -630,7 +630,7 @@ export function resolveMovement(
     fx.push({ look: "area", from: 0, area: l.area, hits, lasting: true });
   };
   // Traps: whom each has sprung on (this round too), and what springing one does.
-  const trapSprung = new Map(traps.map((t) => [t.id, [...t.sprung]]));
+  const trapSprung = new Map(traps.map((t) => [t.id, [...t.firedFor]]));
   const trapped = new Set<number>(); // stopped by a trap: no more moving this round
   const sprungNow: { trapId: number; tokenId: number }[] = []; // to keep after the round (spent, found)
   const springTrap = (t: RoundTrap, id: number, sec: number): void => {
@@ -662,10 +662,10 @@ export function resolveMovement(
   /** Traps springing on whoever (not down, of the side it's for, not spent for them) `catches` says, at `sec`. */
   const trapsFor = (when: "enter" | "start" | "end", sec: number, catches: (t: RoundTrap, id: number) => boolean) => {
     for (const t of traps) {
-      if (!t.springs.includes(when)) continue;
+      if (!t.firesWhen.includes(when)) continue;
       for (const id of [...fighters.keys()]) {
         if (down.has(id) || !where(id)) continue;
-        if (!canSpring({ ...t, sprung: trapSprung.get(t.id)! }, id, fighters.get(id)?.allegiance ?? "hostile") || !catches(t, id)) continue;
+        if (!mayFire({ ...t, firedFor: trapSprung.get(t.id)! }, id, fighters.get(id)?.allegiance ?? "hostile") || !catches(t, id)) continue;
         springTrap(t, id, sec);
       }
     }
@@ -678,7 +678,7 @@ export function resolveMovement(
       if (!t.firesWhen.includes(when)) continue;
       for (const id of [...fighters.keys()]) {
         if (down.has(id) || !where(id)) continue;
-        if (!canSpring({ ...t, sprung: triggerSprung.get(t.id)! }, id, fighters.get(id)?.allegiance ?? "hostile") || !catches(t, id)) continue;
+        if (!mayFire({ ...t, firedFor: triggerSprung.get(t.id)! }, id, fighters.get(id)?.allegiance ?? "hostile") || !catches(t, id)) continue;
         triggerSprung.set(t.id, [...triggerSprung.get(t.id)!, id]);
         triggersFired.push({ triggerId: t.id, tokenId: id, sec });
         const stops = t.outcomes.some((o) => o.kind === "stop");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canSpring, describeTrapArea, distanceToTrap, entersTrap, inTrap, sprungByStep, sprungWhereStanding, type Trap, type TrapArea } from "../src/traps.ts";
+import { mayFire, describeTrapArea, distanceToTrap, entersTrap, inTrap, firedByStep, firedWhereStanding, type Trap, type TrapArea } from "../src/traps.ts";
 
 const pit: TrapArea = { shape: "rect", x: 3, y: 0, w: 1, h: 1 }; // one square, col 3 row 0
 const plate: TrapArea = { shape: "circle", x: 5.5, y: 5.5, r: 0.4 }; // a small plate in the middle of a square
@@ -8,8 +8,8 @@ const wire: TrapArea = { shape: "line", x1: 6, y1: -2, x2: 6, y2: 2 }; // across
 const c = (col: number, row: number) => ({ x: col + 0.5, y: row + 0.5 }); // a token's centre
 
 const trap = (area: TrapArea, t: Partial<Trap> = {}): Trap => ({
-  id: 1, name: "Trap", area, springs: ["enter"], who: "", often: "once", damage: "2d6", damageType: "piercing", saveAttr: "agility", saveDc: 12, saveHalf: true,
-  effects: [], stops: true, findDc: 14, found: false, sprung: [], ...t,
+  id: 1, name: "Trap", area, firesWhen: ["enter"], who: "", often: "once", damage: "2d6", damageType: "piercing", saveAttr: "agility", saveDc: 12, saveHalf: true,
+  effects: [], stops: true, findDc: 14, found: false, firedFor: [], ...t,
 });
 
 test("inside a circle, a rectangle, or standing on a tripwire", () => {
@@ -31,27 +31,27 @@ test("coming in: stepping onto it, passing through a small one, crossing a tripw
 });
 
 test("who it's for, and how often", () => {
-  assert.ok(canSpring(trap(pit), 1, "party"));
-  assert.ok(!canSpring(trap(pit, { who: "hostile" }), 1, "party"));
-  assert.ok(canSpring(trap(pit, { who: "hostile" }), 2, "hostile"));
-  assert.ok(!canSpring(trap(pit, { sprung: [7] }), 1, "party"), "once: spent by anyone");
-  assert.ok(canSpring(trap(pit, { often: "each", sprung: [7] }), 1, "party"));
-  assert.ok(!canSpring(trap(pit, { often: "each", sprung: [1] }), 1, "party"), "each: not twice on the same creature");
-  assert.ok(canSpring(trap(pit, { often: "always", sprung: [1] }), 1, "party"));
+  assert.ok(mayFire(trap(pit), 1, "party"));
+  assert.ok(!mayFire(trap(pit, { who: "hostile" }), 1, "party"));
+  assert.ok(mayFire(trap(pit, { who: "hostile" }), 2, "hostile"));
+  assert.ok(!mayFire(trap(pit, { firedFor: [7] }), 1, "party"), "once: spent by anyone");
+  assert.ok(mayFire(trap(pit, { often: "each", firedFor: [7] }), 1, "party"));
+  assert.ok(!mayFire(trap(pit, { often: "each", firedFor: [1] }), 1, "party"), "each: not twice on the same creature");
+  assert.ok(mayFire(trap(pit, { often: "always", firedFor: [1] }), 1, "party"));
 });
 
 test("a step springs the traps it comes into that spring on entering", () => {
-  const traps = [trap(pit, { id: 1 }), trap(wire, { id: 2 }), trap(pit, { id: 3, springs: ["end"] }), trap(pit, { id: 4, who: "hostile" })];
-  assert.deepEqual(sprungByStep(traps, 9, "party", c(2, 0), c(3, 0)).map((t) => t.id), [1]);
-  assert.deepEqual(sprungByStep(traps, 9, "party", c(5, 0), c(6, 0)).map((t) => t.id), [2]);
-  assert.deepEqual(sprungByStep(traps, 9, "party", c(0, 5), c(1, 5)), []);
+  const traps = [trap(pit, { id: 1 }), trap(wire, { id: 2 }), trap(pit, { id: 3, firesWhen: ["end"] }), trap(pit, { id: 4, who: "hostile" })];
+  assert.deepEqual(firedByStep(traps, 9, "party", c(2, 0), c(3, 0)).map((t) => t.id), [1]);
+  assert.deepEqual(firedByStep(traps, 9, "party", c(5, 0), c(6, 0)).map((t) => t.id), [2]);
+  assert.deepEqual(firedByStep(traps, 9, "party", c(0, 5), c(1, 5)), []);
 });
 
 test("standing in one at the start of a round, or at the end of a move", () => {
-  const traps = [trap(pit, { id: 1, springs: ["start"] }), trap(pit, { id: 2, springs: ["end", "enter"] }), trap(pit, { id: 3 })];
-  assert.deepEqual(sprungWhereStanding(traps, 9, "party", c(3, 0), "start").map((t) => t.id), [1]);
-  assert.deepEqual(sprungWhereStanding(traps, 9, "party", c(3, 0), "end").map((t) => t.id), [2]);
-  assert.deepEqual(sprungWhereStanding(traps, 9, "party", c(4, 0), "end"), []);
+  const traps = [trap(pit, { id: 1, firesWhen: ["start"] }), trap(pit, { id: 2, firesWhen: ["end", "enter"] }), trap(pit, { id: 3 })];
+  assert.deepEqual(firedWhereStanding(traps, 9, "party", c(3, 0), "start").map((t) => t.id), [1]);
+  assert.deepEqual(firedWhereStanding(traps, 9, "party", c(3, 0), "end").map((t) => t.id), [2]);
+  assert.deepEqual(firedWhereStanding(traps, 9, "party", c(4, 0), "end"), []);
 });
 
 test("descriptions in feet", () => {

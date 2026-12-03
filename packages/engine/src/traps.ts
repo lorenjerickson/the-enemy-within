@@ -23,7 +23,7 @@ export interface Trap {
   id: number;
   name: string;
   area: TrapArea;
-  springs: AreaFires[]; // when: as someone comes into it, starts a round in it, or ends a move in it ("end"); none: only when a trigger sets it off
+  firesWhen: AreaFires[]; // when: as someone comes into it, starts a round in it, or ends a move in it ("end"); none: only when a trigger sets it off
   who: TrapWho;
   often: TrapOften;
   damage: string | null; // dice ('' / null = none)
@@ -36,11 +36,11 @@ export interface Trap {
   findDc: number; // Search (Investigation) to find it
   found: boolean; // found (by a Search, or revealed by the GM): every player sees it
   seenBy?: number[]; // tokens that saw it go off: their players see it (going off out of sight reveals nothing)
-  sprung: number[]; // tokens it has sprung on (once: any spends it; each: those it won't spring on again)
+  firedFor: number[]; // tokens it has sprung on (once: any spends it; each: those it won't spring on again)
 }
 
 /** What zone checks need (traps and triggers alike). */
-export type Zone = Pick<Trap, "area" | "springs" | "who" | "often" | "sprung">;
+export type Zone = Pick<Trap, "area" | "firesWhen" | "who" | "often" | "firedFor">;
 
 export const TRAP_WHO: [TrapWho, string][] = [["", "anyone"], ["party", "the party"], ["hostile", "the party's enemies"]];
 export const TRAP_OFTEN: [TrapOften, string][] = [["once", "once"], ["each", "once for each creature"], ["always", "every time"]];
@@ -68,21 +68,21 @@ export function entersTrap(a: TrapArea, from: Point, to: Point): boolean {
 }
 
 /** Whether the trap may spring on this token now: it's for their side and isn't spent (for them). */
-export function canSpring(t: Pick<Trap, "who" | "often" | "sprung">, tokenId: number, side: Allegiance): boolean {
+export function mayFire(t: Pick<Trap, "who" | "often" | "firedFor">, tokenId: number, side: Allegiance): boolean {
   if (t.who && t.who !== side) return false;
-  if (t.often === "once") return t.sprung.length === 0;
-  if (t.often === "each") return !t.sprung.includes(tokenId);
+  if (t.often === "once") return t.firedFor.length === 0;
+  if (t.often === "each") return !t.firedFor.includes(tokenId);
   return true;
 }
 
 /** The traps a token's step springs (those it comes into that spring on entering), in the order given. */
-export function sprungByStep<T extends Zone>(traps: T[], tokenId: number, side: Allegiance, from: Point, to: Point): T[] {
-  return traps.filter((t) => t.springs.includes("enter") && canSpring(t, tokenId, side) && entersTrap(t.area, from, to));
+export function firedByStep<T extends Zone>(traps: T[], tokenId: number, side: Allegiance, from: Point, to: Point): T[] {
+  return traps.filter((t) => t.firesWhen.includes("enter") && mayFire(t, tokenId, side) && entersTrap(t.area, from, to));
 }
 
 /** The traps that spring on a token standing in them at the start of a round, or at the end of a move ("start" / "end"). */
-export function sprungWhereStanding<T extends Zone>(traps: T[], tokenId: number, side: Allegiance, at: Point, when: "start" | "end"): T[] {
-  return traps.filter((t) => t.springs.includes(when) && canSpring(t, tokenId, side) && inTrap(t.area, at));
+export function firedWhereStanding<T extends Zone>(traps: T[], tokenId: number, side: Allegiance, at: Point, when: "start" | "end"): T[] {
+  return traps.filter((t) => t.firesWhen.includes(when) && mayFire(t, tokenId, side) && inTrap(t.area, at));
 }
 
 /** How far a point is from the trap's edge (grid units; 0 inside it). */

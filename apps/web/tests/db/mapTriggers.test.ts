@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { level } from "./seed";
 import { addMapTrigger, deleteMapTrigger, getMapTrigger, listMapTriggers, markMapTriggerSprung, resetMapTrigger, saveMapTrigger } from "@/lib/db/traps";
-import { asZone, describeOutcome, type TriggerOutcome } from "@/lib/triggers";
-import { sprungByStep } from "@/lib/traps";
+import { describeOutcome, type TriggerOutcome } from "@/lib/triggers";
+import { firedByStep } from "@/lib/traps";
 
 const lv = level();
 
@@ -27,8 +27,8 @@ test("a placed trigger: defaults, saved outcomes, firing and re-arming, removal"
 test("triggers use the same zone checks as traps", () => {
   const id = addMapTrigger(lv, { shape: "line", x1: 6, y1: -2, x2: 6, y2: 2 });
   const t = getMapTrigger(id)!;
-  assert.equal(sprungByStep([asZone(t)], 1, "party", { x: 5.5, y: 0.5 }, { x: 6.5, y: 0.5 }).length, 1, "crossing the wire");
-  assert.equal(sprungByStep([asZone(t)], 1, "party", { x: 4.5, y: 0.5 }, { x: 5.5, y: 0.5 }).length, 0);
+  assert.equal(firedByStep([t], 1, "party", { x: 5.5, y: 0.5 }, { x: 6.5, y: 0.5 }).length, 1, "crossing the wire");
+  assert.equal(firedByStep([t], 1, "party", { x: 4.5, y: 0.5 }, { x: 5.5, y: 0.5 }).length, 0);
 });
 
 test("outcomes in words", () => {

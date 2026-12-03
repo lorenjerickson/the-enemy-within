@@ -5,8 +5,8 @@ import { anEffect, fighter, move, mover, resolve } from "./harness";
 import { SaveNeeded, type RoundTrap } from "@/lib/resolveRound";
 
 const pit = (t: Partial<RoundTrap> = {}): RoundTrap => ({
-  id: 1, name: "Spike pit", area: { shape: "rect", x: 2, y: 0, w: 1, h: 1 }, springs: ["enter"], who: "", often: "once", damage: "6", damageType: "piercing",
-  saveAttr: "", saveDc: 12, saveHalf: true, effects: [], stops: false, findDc: 14, found: false, sprung: [], given: [], ...t,
+  id: 1, name: "Spike pit", area: { shape: "rect", x: 2, y: 0, w: 1, h: 1 }, firesWhen: ["enter"], who: "", often: "once", damage: "6", damageType: "piercing",
+  saveAttr: "", saveDc: 12, saveHalf: true, effects: [], stops: false, findDc: 14, found: false, firedFor: [], given: [], ...t,
 });
 
 test("walking into a trap mid-round springs it in that second", () => {
@@ -21,7 +21,7 @@ test("once means once: the second creature through walks over a spent trap", () 
   assert.equal(r.trapsSprung.length, 1);
   const each = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)]), mover(2, { col: 0, row: 1 }, [move(1, 0, 5), move(4, 0, 15)])], { 1: fighter(), 2: fighter() }, { traps: [pit({ often: "each" })] });
   assert.equal(each.trapsSprung.length, 2);
-  const spent = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter() }, { traps: [pit({ sprung: [9] })] });
+  const spent = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter() }, { traps: [pit({ firedFor: [9] })] });
   assert.equal(spent.trapsSprung.length, 0, "spent before the round");
 });
 
@@ -64,9 +64,9 @@ test("a player's character rolls their own save against a trap: the round waits 
 });
 
 test("traps that catch whoever starts or ends the round in them", () => {
-  const start = resolve([mover(1, { col: 2, row: 0 }, [move(4, 0, 10)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ springs: ["start"] })] });
+  const start = resolve([mover(1, { col: 2, row: 0 }, [move(4, 0, 10)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ firesWhen: ["start"] })] });
   assert.match(start.at(1), /sets off Spike pit/);
-  const end = resolve([mover(1, { col: 0, row: 0 }, [move(2, 0, 10)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ springs: ["end"] })] });
+  const end = resolve([mover(1, { col: 0, row: 0 }, [move(2, 0, 10)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ firesWhen: ["end"] })] });
   assert.equal(end.at(2), "", "not on the way in");
   assert.match(end.at(6), /sets off Spike pit/);
 });

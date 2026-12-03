@@ -43,7 +43,7 @@ test("unhelped, the same check fails", () => {
 
 test("a player's own save mid-round, once helped: they're asked to roll it with advantage, and the help is spent on it", () => {
   // T1 helps T2 (1st second); T2 then walks into a pit that wants an Agility save (T2 rolls its own saves).
-  const pit: RoundTrap = { id: 1, name: "Pit", area: { shape: "rect" as const, x: 3, y: 0, w: 1, h: 1 }, springs: ["enter"], who: "", often: "once", damage: "6", damageType: "piercing", saveAttr: "agility", saveDc: 12, saveHalf: true, effects: [], stops: false, findDc: 14, found: false, sprung: [], given: [] };
+  const pit: RoundTrap = { id: 1, name: "Pit", area: { shape: "rect" as const, x: 3, y: 0, w: 1, h: 1 }, firesWhen: ["enter"], who: "", often: "once", damage: "6", damageType: "piercing", saveAttr: "agility", saveDc: 12, saveHalf: true, effects: [], stops: false, findDc: 14, found: false, firedFor: [], given: [] };
   const run = (decisions: Record<string, number> = {}) => resolve(
     [mover(1, { col: 0, row: 0 }, [assist(2)]), mover(2, { col: 1, row: 0 }, [act("wait"), { kind: "move", to: { col: 3, row: 0 }, feet: 10 }])],
     { 1: fighter(), 2: fighter({ hp: 20 }) },

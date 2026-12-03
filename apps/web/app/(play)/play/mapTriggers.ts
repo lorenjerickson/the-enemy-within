@@ -10,8 +10,8 @@ import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { listTokens } from "@/lib/db/tokens";
 import { setMapThingOn } from "@/lib/mapThings";
 import { allegianceOf } from "@/lib/sides";
-import { sprungByStep, sprungWhereStanding } from "@/lib/traps";
-import { asZone, describeOutcome, type MapTrigger } from "@/lib/triggers";
+import { firedByStep, firedWhereStanding } from "@/lib/traps";
+import { describeOutcome, type MapTrigger } from "@/lib/triggers";
 import type { Point } from "@/lib/visibility";
 import { activating, revealAndRun, runGameScript, setHazardOutcome, type HazardOp } from "@/lib/game";
 import { ScriptError } from "@/lib/script";
@@ -69,14 +69,14 @@ const centre = (p: Point) => ({ x: p.x + 0.5, y: p.y + 0.5 }); // a token's corn
 export function triggersOnStep(levelId: number, tokenId: number, from: Point, to: Point): Fired[] {
   const token = listTokens(levelId).find((t) => t.id === tokenId);
   if (!token) return [];
-  return sprungByStep(listMapTriggers(levelId).map(asZone), tokenId, allegianceOf(token), centre(from), centre(to)).map((z) => fireTrigger(levelId, z.trigger, tokenId));
+  return firedByStep(listMapTriggers(levelId), tokenId, allegianceOf(token), centre(from), centre(to)).map((t) => fireTrigger(levelId, t, tokenId));
 }
 
 /** The triggers that fire for a token ending its move where it stands, fired now. */
 export function triggersWhereStopped(levelId: number, tokenId: number, at: Point): Fired[] {
   const token = listTokens(levelId).find((t) => t.id === tokenId);
   if (!token) return [];
-  return sprungWhereStanding(listMapTriggers(levelId).map(asZone), tokenId, allegianceOf(token), centre(at), "end").map((z) => fireTrigger(levelId, z.trigger, tokenId));
+  return firedWhereStanding(listMapTriggers(levelId), tokenId, allegianceOf(token), centre(at), "end").map((t) => fireTrigger(levelId, t, tokenId));
 }
 
 /**

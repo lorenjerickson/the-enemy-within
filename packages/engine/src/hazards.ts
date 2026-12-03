@@ -10,7 +10,7 @@ import type { Segment } from "./visibility.ts";
 import type { Attribute } from "./attributes.ts";
 import type { Effect } from "./effects.ts";
 import type { Allegiance } from "./sides.ts";
-import { canSpring, type Trap, type TrapOften, type TrapWho } from "./traps.ts";
+import { mayFire, type Trap, type TrapOften, type TrapWho } from "./traps.ts";
 
 export type SetOffBy = "enter" | "start" | "end"; // someone coming into it, starting a round in it, ending a round (or move) in it
 
@@ -66,7 +66,7 @@ export const setsOff = (h: Hazard, what: SetOffBy): boolean => h.activation === 
 
 /** Whether it may go off on (or catch) this token: who it's for, and how often (once / once each / every time). */
 export const mayCatch = (h: Hazard, tokenId: number, side: Allegiance): boolean =>
-  canSpring({ who: h.who ?? "", often: h.often ?? "always", sprung: h.sprung ?? [] }, tokenId, side);
+  mayFire({ who: h.who ?? "", often: h.often ?? "always", firedFor: h.sprung ?? [] }, tokenId, side);
 
 /** Whether, while active, it catches whoever does `when` (comes in, starts or ends a round in it, stays in it, leaves). */
 export const catchesWhen = (h: Hazard, now: number, when: AreaFires): boolean => isActive(h, now) && (h.fires ?? ["end"]).includes(when);
@@ -100,14 +100,14 @@ export const heardBy = (h: Hazard, tokenId: number, now: number): boolean => !!h
  * from `effectOf`). Null for a "once" trap that has already gone off: it's spent.
  */
 export function hazardFromTrap(t: Trap, effectOf: (id: number) => Effect | undefined): Omit<Hazard, "id"> | null {
-  if (t.often === "once" && t.sprung.length) return null;
-  const setOffBy = t.springs.filter((s): s is SetOffBy => s === "enter" || s === "start" || s === "end");
+  if (t.often === "once" && t.firedFor.length) return null;
+  const setOffBy = t.firesWhen.filter((s): s is SetOffBy => s === "enter" || s === "start" || s === "end");
   return { effectsWhenEnds: "ends",
     name: t.name, look: "fog", noLook: true, area: areaFromDrawn(t.area), drawn: true, ends: UNTIL_REMOVED,
     damage: t.damage || null, damageType: t.damageType || undefined, save: (t.saveAttr || "agility") as Attribute, dc: t.saveAttr ? t.saveDc : NO_SAVE_DC, half: t.saveHalf,
     effects: t.effects.flatMap((id) => { const c = effectOf(id); return c ? [c] : []; }),
     activation: "dormant", setOffBy, byTrigger: true, activeFor: "instant", fires: ["enter"],
-    who: t.who, often: t.often, sprung: [...t.sprung], stops: t.stops,
+    who: t.who, often: t.often, sprung: [...t.firedFor], stops: t.stops,
     visibility: "hidden", findDc: t.findDc, found: t.found, seenBy: [...(t.seenBy ?? [])],
   };
 }
@@ -126,8 +126,8 @@ export function trapAreaOf(a: Hazard["area"]): Trap["area"] {
  */
 export function asRoundTrap(h: Hazard): Trap & { given: Effect[] } {
   return {
-    id: -h.id, name: h.name, area: trapAreaOf(h.area), springs: h.setOffBy ?? [], who: h.who ?? "", often: h.often ?? "always",
+    id: -h.id, name: h.name, area: trapAreaOf(h.area), firesWhen: h.setOffBy ?? [], who: h.who ?? "", often: h.often ?? "always",
     damage: h.damage, damageType: h.damageType ?? "", saveAttr: h.dc < NO_SAVE_DC ? h.save : "", saveDc: h.dc, saveHalf: h.half,
-    effects: [], stops: !!h.stops, findDc: h.findDc ?? 14, found: !!h.found, seenBy: h.seenBy ?? [], sprung: h.sprung ?? [], given: h.effects ?? [],
+    effects: [], stops: !!h.stops, findDc: h.findDc ?? 14, found: !!h.found, seenBy: h.seenBy ?? [], firedFor: h.sprung ?? [], given: h.effects ?? [],
   };
 }

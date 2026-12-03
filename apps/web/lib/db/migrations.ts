@@ -305,7 +305,7 @@ export function trapsToHazards(): void {
     const rows = db.prepare<[], Record<string, unknown>>("SELECT * FROM map_traps").all();
     const moved = new Map<number, number>();
     for (const r of rows) {
-      const t = { id: r.id, level_id: r.level_id, name: r.name, who: r.who, often: r.often, damage: r.damage, area: JSON.parse(String(r.area)), springs: String(r.springs).split(",").filter(Boolean), effects: JSON.parse(String(r.effects)), sprung: JSON.parse(String(r.sprung)), damageType: String(r.damage_type ?? ""), saveAttr: String(r.save_attr ?? ""), saveDc: Number(r.save_dc), saveHalf: r.save_half === 1, stops: r.stops === 1, findDc: Number(r.find_dc ?? 14), found: r.found === 1, seenBy: JSON.parse(String(r.seen_by ?? "[]")) } as unknown as Trap & { level_id: number };
+      const t = { id: r.id, level_id: r.level_id, name: r.name, who: r.who, often: r.often, damage: r.damage, area: JSON.parse(String(r.area)), firesWhen: String(r.springs).split(",").filter(Boolean), effects: JSON.parse(String(r.effects)), firedFor: JSON.parse(String(r.sprung)), damageType: String(r.damage_type ?? ""), saveAttr: String(r.save_attr ?? ""), saveDc: Number(r.save_dc), saveHalf: r.save_half === 1, stops: r.stops === 1, findDc: Number(r.find_dc ?? 14), found: r.found === 1, seenBy: JSON.parse(String(r.seen_by ?? "[]")) } as unknown as Trap & { level_id: number };
       const h = hazardFromTrap(t, effectToApply);
       if (!h) continue;
       const { name, ends, ...spec } = h;

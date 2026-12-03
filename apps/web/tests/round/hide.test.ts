@@ -56,7 +56,7 @@ test("fog in a round: someone in it further than 15 ft can't be seen (disadvanta
   const fog = areaFromDrawn({ shape: "circle", x: 7.5, y: 0.5, r: 2 });
   const { inArea } = await import("@/lib/aoe");
   assert.deepEqual(shoot({ fogAt: (p) => inArea(fog, p) }), ["disadvantage"], "in fog, 35 ft off");
-  const vent = { id: -5, name: "Smoke vent", area: { shape: "rect" as const, x: 8, y: 0, w: 1, h: 1 }, springs: ["enter" as const], who: "" as const, often: "always" as const, damage: null, damageType: "", saveAttr: "", saveDc: 99, saveHalf: false, effects: [], stops: false, findDc: 14, found: false, sprung: [], given: [] };
+  const vent = { id: -5, name: "Smoke vent", area: { shape: "rect" as const, x: 8, y: 0, w: 1, h: 1 }, firesWhen: ["enter" as const], who: "" as const, often: "always" as const, damage: null, damageType: "", saveAttr: "", saveDc: 99, saveHalf: false, effects: [], stops: false, findDc: 14, found: false, firedFor: [], given: [] };
   const smoke = areaFromDrawn({ shape: "circle", x: 8.5, y: 0.5, r: 2 });
   assert.deepEqual(shoot({ traps: [vent] as never, smokeTraps: new Map([[-5, smoke]]) }, [move(8, 0, 5)]), ["disadvantage"], "they step on the vent first: lost in its smoke");
   assert.deepEqual(shoot({ traps: [vent] as never, smokeTraps: new Map([[-5, smoke]]) }), [], "nobody set it off: no smoke");
