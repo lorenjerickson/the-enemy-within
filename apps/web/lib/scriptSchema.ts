@@ -67,8 +67,8 @@ const TYPES: Record<string, Member[]> = {
   ],
   light: [text("name", "read-only"), text("kind", "point / directional"), num("range", "cells"), flag("flicker", ""), flag("on", "switched on")],
   vfx: [text("name", "read-only"), text("kind", "rain, fire …"), num("intensity", "0 to 1"), flag("on", "switched on")],
-  door: [text("name", "read-only"), flag("open", "")],
-  hazard: [text("name", "read-only"), flag("on", "active, not deactivated (on: catches whoever is in it)"), { label: "inside", type: "coll:actor", detail: "who's in it now" }, { label: "activate", detail: "activate(): switches it on; a trap springs", method: true }],
+  door: [text("name", "read-only"), flag("open", ""), flag("locked", "locking shuts it; a locked door won't open")],
+  hazard: [text("name", "read-only"), flag("on", "active, not deactivated (on: catches whoever is in it)"), { label: "inside", type: "coll:actor", detail: "who's in it now" }, { label: "activate", detail: "activate(): resumes it if deactivated; a dormant one goes off", method: true }],
   calendar: [
     num("now", "game minutes since the campaign began"), { label: "timers", type: "coll:timer", detail: "start / stop" },
     { label: "advance", detail: "advance(2, 'hours')", method: true },

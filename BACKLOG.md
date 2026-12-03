@@ -12,8 +12,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P2-HS](#item-p2-hs) | Hazard save: "area save" → "hazard save"; the script editor's hints | Productization | In progress | 2026-12-03 | The missed M-E rename in code and messages, plus two script-editor suggestions behind the code (a door's `locked` isn't offered; `activate()`'s hint still says "switches it on; a trap springs"). Wording shown first. |
-| [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | Queued | 2026-11-29 | The next area: `services` for tokens and the effects on them. 41 app files import `lib/db/tokens`, 9 `lib/db/effects`; also map secrets (`lib/db/story`, 8) and the 2 direct `lib/db/connection` imports. Measured and split first. |
+| [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | Next | 2026-11-29 | The next area: `services` for tokens and the effects on them. 41 app files import `lib/db/tokens`, 9 `lib/db/effects`; also map secrets (`lib/db/story`, 8) and the 2 direct `lib/db/connection` imports. Measured and split first. |
 | [P2-D1](#item-p2-d1) | A character's containers and stacks move to the tokens area | Productization | Queued with P2-6 | 2026-12-01 | `characterContainers`, `addToContainer`, `takeFromStack`, `takeCarried`: campaign state, not the catalogue (found in items, 4b). |
 | [P2-D2](#item-p2-d2) | Map tokens' `token_overhead` / `token_side` in the domain's words | Productization | Queued with P2-6 | 2026-12-01 | Still snake_case on map tokens (found in creatures, 4c). |
 | [P2-D3](#item-p2-d3) | A character's rank and the catalogue's types out of `lib/db/catalog` | Productization | Queued with P2-6 | 2026-12-01 | Pages import them from storage (found in actions, 4d; 19 app imports). |
@@ -62,6 +61,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Added | Done | Summary |
 |---|---|---|---|---|---|
+| [P2-HS](#item-p2-hs) | Hazard save: "area save" → "hazard save"; the script editor's hints | Productization | 2026-12-03 | 2026-12-03 | One save against a hazard (`hazardSave` with `when`); the script editor offers a door's `locked` and says `activate()` in the activate words. |
 | [P0](#item-p0) | Phase 0: preparation | Productization |  | 2026-11-28 | Pushed; timing baseline (`docs/baseline-2026-11-28T06:12:30.293Z.json`); Turborepo monorepo on pnpm; CI. |
 | [P1](#item-p1) | Phase 1: domain model and engine | Productization |  | 2026-11-29 | `packages/domain`, `packages/engine`, import cycles 8 → 0, `docs/schema-draft.prisma`. [Log](docs/productization-log.md#phase-1-domain-model-and-engine-done-2026-11-29). |
 | [P2-1](#item-p2-1) | Phase 2: calendar (the pilot) | Productization | 2026-11-29 | 2026-11-29 | Service, repository and contract; the recipe in `packages/services/README.md`. |
@@ -130,7 +130,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 <a id="item-p2-hs"></a>
 ### P2-HS. Hazard save: "area save" → "hazard save"; the script editor's hints
 
-Planned in maps (M-E) and missed; open on the domain language list ("Hazard save"). Progress: code done 2026-12-03 (one save against a hazard: `hazardSave { levelId, hazardId, tokenId, when }`, `when` activated / enter / inside / leave, replacing `areaSave` and the dormant-only `hazardSave`; a one-time migration for pending rolls; archive format 5; no screen message said "area save"). Left: a Wording step with the rows shown to Loren first: messages saying "area save", and the script editor's suggestions (`apps/web/lib/scriptSchema.ts`: offer a door's `locked`; `activate()`'s hint in the activate words).
+Planned in maps (M-E) and missed; open on the domain language list ("Hazard save"). Progress: code done 2026-12-03 (one save against a hazard: `hazardSave { levelId, hazardId, tokenId, when }`, `when` activated / enter / inside / leave, replacing `areaSave` and the dormant-only `hazardSave`; a one-time migration for pending rolls; archive format 5; no screen message said "area save"). Then Wording (approved 2026-12-03): a door offers `locked` ("locking shuts it; a locked door won't open"); `activate()`'s hint "resumes it if deactivated; a dormant one goes off". Done 2026-12-03. Originally planned: a Wording step with the rows shown to Loren first: messages saying "area save", and the script editor's suggestions (`apps/web/lib/scriptSchema.ts`: offer a door's `locked`; `activate()`'s hint in the activate words).
 
 <a id="item-p2-6"></a>
 ### P2-6. Phase 2: tokens, and effects on tokens
