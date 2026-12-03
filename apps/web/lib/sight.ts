@@ -3,7 +3,7 @@ import { blindRangeOf } from "@tew/engine/effects";
 import { getIllumination } from "@/lib/db/maps";
 import { listStructures } from "@/lib/structures";
 import { listHidden, listTokens } from "@/lib/db/tokens";
-import { listLights } from "@/lib/db/mapThings";
+import { listLights } from "@/lib/mapThings";
 import { allegianceOf, relation } from "@/lib/sides";
 import { blockingSegments, insidePolygon, visibilityPolygon } from "@/lib/visibility";
 import { seesThem } from "@tew/engine/effects";

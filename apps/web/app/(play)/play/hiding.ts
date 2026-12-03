@@ -1,7 +1,7 @@
 import { clearHidden, setHidden, listHidden, listTokens, tokenLabels } from "@/lib/db/tokens";
 import { listStructures } from "@/lib/structures";
 import { getIllumination, isGridlessLevel } from "@/lib/levels";
-import { listLights } from "@/lib/db/mapThings";
+import { listLights } from "@/lib/mapThings";
 import { blindSpots, watched, type Watcher } from "@/lib/hiding";
 import { brightEnough } from "@/lib/light";
 import { FEET_PER_SQUARE, reachableSquares } from "@/lib/movement";

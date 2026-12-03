@@ -39,7 +39,7 @@ import SoundControl from "./SoundControl";
 import ImprovisingCard from "./ImprovisingCard";
 import ImproviseResult from "./ImproviseResult";
 import type { ImproviseChoices } from "./ImproviseWindow";
-import { listLights, listVfx } from "@/lib/db/mapThings";
+import { listLights, listVfx } from "@/lib/mapThings";
 import { listSecrets } from "@/lib/db/story";
 
 import { listLibraryScripts } from "@/lib/scriptLibrary";

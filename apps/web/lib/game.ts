@@ -14,7 +14,7 @@ import { characterHealth, saveCharacterHealth, saveTokenHealth, tokenHealth } fr
 import { currentScope, services } from "@/lib/services";
 import { getIllumination, saveIllumination, isPortraitLevel, isGridlessLevel, listLocations } from "@/lib/db/maps";
 import { setDoorOpen, setDoorLocked, listStructures, type MapStructure } from "@/lib/structures";
-import { listLights, updateLight, listVfx, updateVfx, addMapFx } from "@/lib/db/mapThings";
+import { listLights, updateLight, listVfx, updateVfx, addMapFx } from "@/lib/mapThings";
 import { addCreatureToken, getLevelPlace, listCharacterStates, listTokens, moveToken, saveCharacterState } from "@/lib/db/tokens";
 import { getEncounter, saveEncounter } from "@/lib/db/encounters";
 import { listCreatures } from "@/lib/db/creatures";

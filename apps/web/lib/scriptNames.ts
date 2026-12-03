@@ -1,5 +1,5 @@
 import { listCharacters } from "@/lib/db/catalog";
-import { listVfx, listLights } from "@/lib/db/mapThings";
+import { listVfx, listLights } from "@/lib/mapThings";
 import { listLocations } from "@/lib/db/maps";
 import { listStructures } from "@/lib/structures";
 import { currentScope, services } from "@/lib/services";

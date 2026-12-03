@@ -8,7 +8,7 @@ import { getDoor, setDoorLocked, setDoorOpen } from "@/lib/structures";
 import { listMapTriggers, markMapTriggerSprung, setMapTriggerFound } from "@/lib/db/traps";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { listTokens } from "@/lib/db/tokens";
-import { setMapThingOn } from "@/lib/db/mapThings";
+import { setMapThingOn } from "@/lib/mapThings";
 import { allegianceOf } from "@/lib/sides";
 import { sprungByStep, sprungWhereStanding } from "@/lib/traps";
 import { describeOutcome, type MapTrigger } from "@/lib/triggers";
