@@ -97,7 +97,7 @@ export type Checks = [
   Expect<Parity<D.Light & State<D.LightState, "lightId">, LightSource, "flicker", "level_id" | "on", "enabled">>,
   Expect<Parity<D.MapVfx & State<D.MapVfxState, "mapVfxId">, MapVfx, never, "level_id" | "on", "enabled">>,
   Expect<Parity<D.Secret & State<D.SecretState, "secretId">, MapSecret, "revealed", "level_id">>,
-  Expect<Parity<D.MapTile, MapTile, never, "level_id", "name" | "url">>,
+  Expect<Same<Omit<Unbrand<D.MapTile>, "levelId">, Omit<MapTile, "name" | "url">>>, // the domain's names (since B1b); the asset's name and url joined in
   Expect<Parity<D.MapNote, MapNote, never, "level_id">>,
   Expect<Parity<D.MapControl, MapControl, never, "level_id">>,
   Expect<Parity<D.PartyStart, PartyStart, never, never, "location_id" | "location" | "level">>,

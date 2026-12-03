@@ -1511,8 +1511,8 @@ export default function MapView({
       setPlacing(null);
       if (gridless && (span.cols < 0.25 || span.rows < 0.25)) return; // gridless: a click without a drag places nothing
       startTransition(async () => {
-        changeTiles({ add: { id: -Date.now(), asset_id: tileAsset.id, name: tileAsset.name, url: tileAsset.url, ...span } });
-        await placeTile(locationId, levelId, { asset_id: tileAsset.id, ...span });
+        changeTiles({ add: { id: -Date.now(), assetId: tileAsset.id, name: tileAsset.name, url: tileAsset.url, ...span } });
+        await placeTile(locationId, levelId, { assetId: tileAsset.id, ...span });
       });
     }
   };

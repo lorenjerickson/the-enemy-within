@@ -8,7 +8,7 @@ import type { MapBackground, MapImage, MapGrid, TemplateColors, MapLayer, Struct
 /** A placed tile, in grid cells (col/row of the top-left cell, plus size in cells). */
 export interface MapTile {
   id: number;
-  asset_id: number;
+  assetId: number;
   name: string; // asset name
   url: string;
   col: number;
@@ -20,7 +20,7 @@ export interface MapTile {
 export function listTiles(levelId: number): MapTile[] {
   return db
     .prepare<[number], MapTile>(
-      `SELECT t.id, t.asset_id, a.name, a.url, t.col, t.row, t.cols, t.rows FROM map_tiles t
+      `SELECT t.id, t.asset_id AS assetId, a.name, a.url, t.col, t.row, t.cols, t.rows FROM map_tiles t
        JOIN assets a ON a.id = t.asset_id WHERE t.level_id = ? ORDER BY t.id`
     )
     .all(levelId);
@@ -28,7 +28,7 @@ export function listTiles(levelId: number): MapTile[] {
 
 export function addTile(levelId: number, t: Omit<MapTile, "id" | "url" | "name">): void {
   db.prepare<Omit<MapTile, "id" | "url" | "name"> & { level_id: number }>(
-    "INSERT INTO map_tiles (level_id, asset_id, col, row, cols, rows) VALUES (@level_id, @asset_id, @col, @row, @cols, @rows)"
+    "INSERT INTO map_tiles (level_id, asset_id, col, row, cols, rows) VALUES (@level_id, @assetId, @col, @row, @cols, @rows)"
   ).run({ ...t, level_id: levelId });
 }
 

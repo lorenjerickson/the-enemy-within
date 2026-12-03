@@ -149,7 +149,7 @@ export async function addTileAsset(locationId: number, formData: FormData): Prom
 export async function placeTile(
   locationId: number,
   levelId: number,
-  tile: { asset_id: number; col: number; row: number; cols: number; rows: number }
+  tile: { assetId: number; col: number; row: number; cols: number; rows: number }
 ) {
   await requireGm();
   const int = (n: number) => Math.round(Number(n));
@@ -158,7 +158,7 @@ export async function placeTile(
   const at = gridless ? (n: number) => snapHeight(Number(n)) : int;
   const min = gridless ? 0.25 : 1;
   addTile(levelId, {
-    asset_id: int(tile.asset_id),
+    assetId: int(tile.assetId),
     col: at(tile.col),
     row: at(tile.row),
     cols: Math.max(min, at(tile.cols)),
