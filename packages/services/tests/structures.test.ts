@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { LevelId, StructureId } from "@tew/domain";
-import { structuresService, type PlacedStructure, type StructureRepository } from "../src/structures.ts";
+import type { AssetId, LevelId, StructureId } from "@tew/domain";
+import { structuresService, type PlacedStructure, type PlacedTile, type StructureRepository } from "../src/structures.ts";
 import { structuresContract } from "../src/contracts/structures.ts";
 import { SINGLE } from "../src/scope.ts";
 
 /** Structures in memory: the service's tests run on it, and it keeps the contract like any other. */
 export function memoryStructures(): StructureRepository {
-  const all: PlacedStructure[] = [];
+  const all: PlacedStructure[] = [], tiles: PlacedTile[] = [];
   let next = 1;
   const find = (id: StructureId) => all.find((s) => s.id === id);
   return {
@@ -34,11 +34,16 @@ export function memoryStructures(): StructureRepository {
     },
     saveDoorState: (_s, id, state) => void Object.assign(find(id)!, state),
     setLockDc: (_s, id, lockDc) => void Object.assign(find(id)!, { lockDc }),
+    tiles: (_s, levelId) => tiles.filter((t) => t.levelId === levelId).map((t) => ({ ...t })),
+    tile: (_s, id) => ((t) => (t ? { ...t } : undefined))(tiles.find((t) => t.id === id)),
+    addTile: (_s, levelId, f) => { const made = { ...f, id: next++, levelId, name: `asset ${f.assetId}`, url: `/media/${f.assetId}` }; tiles.push(made); return made.id; },
+    moveTile: (_s, id, col, row) => void Object.assign(tiles.find((t) => t.id === id)!, { col, row }),
+    removeTile: (_s, id) => void tiles.splice(tiles.findIndex((t) => t.id === id), 1),
   };
 }
 
 let levels = 0;
-structuresContract("memory structures", memoryStructures, SINGLE, () => ++levels as LevelId);
+structuresContract("memory structures", memoryStructures, SINGLE, () => ++levels as LevelId, () => 1 as AssetId);
 
 test("a level link doesn't move or split; a line doesn't split at its ends", () => {
   const structures = structuresService(memoryStructures());

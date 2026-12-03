@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { LevelId } from "@tew/domain";
+import type { AssetId, LevelId } from "@tew/domain";
 import type { StructureRepository } from "../structures.ts";
 import type { CampaignScope } from "../scope.ts";
 
 /** What every StructureRepository must do, whatever stores it. `level` gives a fresh level of its own for each test. */
-export function structuresContract(name: string, repo: () => StructureRepository, scope: CampaignScope, level: () => LevelId): void {
+/** `asset` gives a picture a tile can show. */
+export function structuresContract(name: string, repo: () => StructureRepository, scope: CampaignScope, level: () => LevelId, asset: () => AssetId): void {
   test(`${name}: structures come back as drawn, in the order added; doors start shut and unlocked`, () => {
     const r = repo(), at = level();
     const wall = r.addStructure(scope, at, { kind: "wall", x1: 0, y1: 0, x2: 4, y2: 0, targetLevelId: null });
@@ -44,5 +45,17 @@ export function structuresContract(name: string, repo: () => StructureRepository
     assert.deepEqual(((d) => [d?.open, d?.locked, d?.lockDc])(r.structure(scope, door)), [false, true, 17]);
     r.saveDoorState(scope, door, { open: true, locked: false });
     assert.deepEqual(((d) => [d?.open, d?.locked])(r.structures(scope, at)[0]), [true, false]);
+  });
+
+  test(`${name}: tiles come back as placed, with their picture; they move and go`, () => {
+    const r = repo(), at = level(), pic = asset();
+    const a = r.addTile(scope, at, { assetId: pic, col: 1, row: 2, cols: 2, rows: 1 });
+    const b = r.addTile(scope, at, { assetId: pic, col: 0, row: 0, cols: 1, rows: 1 });
+    assert.deepEqual(r.tiles(scope, at).map((t) => [t.id, t.levelId, t.assetId, t.col, t.row, t.cols, t.rows]), [[a, at, pic, 1, 2, 2, 1], [b, at, pic, 0, 0, 1, 1]]);
+    assert.equal(typeof r.tile(scope, a)?.url, "string");
+    r.moveTile(scope, a, 5, 6);
+    assert.deepEqual(((t) => [t?.col, t?.row])(r.tile(scope, a)), [5, 6]);
+    r.removeTile(scope, b);
+    assert.deepEqual(r.tiles(scope, at).map((t) => t.id), [a]);
   });
 }
