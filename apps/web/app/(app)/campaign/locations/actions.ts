@@ -1,12 +1,12 @@
 "use server";
 
-import type { DiscoveryId } from "@tew/domain";
+import type { DiscoveryId, LevelId, LocationId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
 import { requireGm } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
-import { setDoorLocked, setLockDc, saveHideWalls, savePartyStart, clearPartyStart, saveFigureHeight, getTileLevel, isGridlessLevel, isPortraitLevel, listStructures, setDoorOpen, saveIllumination, addStructure, addTile, deleteStructure, deleteLevelStructures, setStructureEnds, splitStructure, deleteTile, moveTile, addLevel, listLevels, listLocations, removeLevel, saveBackground, saveLocation, saveGrid, saveMapImage, saveTemplateColors, setLayerVisible } from "@/lib/db/maps";
+import { setDoorLocked, setLockDc, getTileLevel, listStructures, setDoorOpen, addStructure, addTile, deleteStructure, deleteLevelStructures, setStructureEnds, splitStructure, deleteTile, moveTile } from "@/lib/db/maps";
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
 import { renameMapThing, setMapThingOn, moveVfx, addVfx, setVfxIntensity, deleteVfx, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
@@ -22,6 +22,12 @@ import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/
 import { db } from "@/lib/db/connection";
 import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/db/areas";
 import { currentScope, services } from "@/lib/services";
+import type { LevelSettings } from "@tew/services/maps";
+
+/** The maps service with this file's plain ids (from forms and the map) taken as the domain's. */
+const setLevel = <K extends keyof LevelSettings>(levelId: number, key: K, value: LevelSettings[K]) => services.maps.saveLevelSettings(currentScope(), levelId as LevelId, { [key]: value });
+const isGridless = (levelId: number) => services.maps.isGridless(currentScope(), levelId as LevelId);
+const isPortrait = (levelId: number) => services.maps.isPortrait(currentScope(), levelId as LevelId);
 import { catchInArea } from "../../../(play)/play/areas";
 
 import { ATTRIBUTES } from "@/lib/attributes";
@@ -48,9 +54,7 @@ export async function submitLocation(id: number | null, formData: FormData) {
   await requireGm();
   const text = (k: string) => String(formData.get(k) ?? "").trim();
   const parentId = Number(formData.get("parentId")) || null;
-  if (parentId !== null && !listLocations().some((l) => l.id === parentId)) throw new Error("Unknown parent location");
-  if (parentId !== null && parentId === id) throw new Error("A location cannot be inside itself");
-  saveLocation(id, { parentId, name: text("name"), description: text("description") });
+  services.maps.saveLocation(currentScope(), id as LocationId | null, { parentId: parentId as LocationId | null, name: text("name"), description: text("description") }); // checks the parent
   // A new location goes back to the list; editing one stays put (its Save button is in the page header).
   if (id === null) redirect("/campaign/locations");
   revalidatePath(`/campaign/locations/${id}`);
@@ -60,7 +64,7 @@ export async function submitLocation(id: number | null, formData: FormData) {
 export async function toggleLayer(locationId: number, levelId: number, layer: MapLayer, visible: boolean) {
   await requireGm();
   if (!MAP_LAYERS.includes(layer)) throw new Error("Invalid layer");
-  setLayerVisible(levelId, layer, visible);
+  services.maps.setLayerHidden(currentScope(), levelId as LevelId, layer, !visible);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -69,14 +73,14 @@ export async function submitLevel(locationId: number, currentLevelId: number, fo
   await requireGm();
   const where = formData.get("where") === "below" ? "below" : "above";
   const name = String(formData.get("name") ?? "").trim() || "New level";
-  const id = addLevel(locationId, name, { levelId: currentLevelId, where });
+  const id = services.maps.addLevel(currentScope(), locationId as LocationId, name, { levelId: currentLevelId as LevelId, where });
   redirect(`/campaign/locations/${locationId}?level=${id}`);
 }
 
 export async function deleteLevel(locationId: number, levelId: number) {
   await requireGm();
-  if (listLevels(locationId).length <= 1) throw new Error("A map needs at least one level");
-  removeLevel(levelId);
+  if (services.maps.levels(currentScope(), locationId as LocationId).length <= 1) throw new Error("A map needs at least one level");
+  services.maps.removeLevel(currentScope(), levelId as LevelId);
   redirect(`/campaign/locations/${locationId}`);
 }
 
@@ -85,7 +89,7 @@ export async function submitBackground(locationId: number, levelId: number, form
   const mode = formData.get("mode") === "texture" ? "texture" : "color";
   const color = String(formData.get("color") ?? "");
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("Invalid colour");
-  saveBackground(levelId, {
+  setLevel(levelId, "background", {
     mode,
     color,
     image: await imageFromForm(formData, "background"),
@@ -99,7 +103,7 @@ export async function submitMapImage(locationId: number, levelId: number, formDa
   await requireGm();
   const perspective = String(formData.get("perspective")) as Perspective;
   if (!PERSPECTIVES.includes(perspective)) throw new Error("Invalid perspective");
-  saveMapImage(levelId, { image: await imageFromForm(formData, "map"), perspective });
+  setLevel(levelId, "mapImage", { image: await imageFromForm(formData, "map"), perspective });
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -107,7 +111,7 @@ export async function submitGrid(locationId: number, levelId: number, formData: 
   await requireGm();
   const color = String(formData.get("color") ?? "");
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("Invalid colour");
-  saveGrid(levelId, {
+  setLevel(levelId, "grid", {
     size: Math.max(5, Math.round(Number(formData.get("size")) || 50)),
     color,
     offsetX: Math.round(Number(formData.get("offsetX")) || 0),
@@ -121,7 +125,7 @@ export async function submitTemplateColors(locationId: number, levelId: number, 
   await requireGm();
   const colors = Object.fromEntries(TEMPLATE_KINDS.map((k) => [k, String(formData.get(k) ?? "")])) as TemplateColors;
   if (!Object.values(colors).every((c) => /^#[0-9a-f]{6}$/i.test(c))) throw new Error("Invalid colour");
-  saveTemplateColors(levelId, colors);
+  setLevel(levelId, "templateColors", colors);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -150,7 +154,7 @@ export async function placeTile(
   await requireGm();
   const int = (n: number) => Math.round(Number(n));
   // Whole cells, or anywhere and any size (to 1/20 of a unit) on gridless maps.
-  const gridless = isGridlessLevel(levelId);
+  const gridless = isGridless(levelId);
   const at = gridless ? (n: number) => snapHeight(Number(n)) : int;
   const min = gridless ? 0.25 : 1;
   addTile(levelId, {
@@ -166,7 +170,7 @@ export async function placeTile(
 export async function moveTileTo(locationId: number, tileId: number, col: number, row: number) {
   await requireGm();
   const levelId = getTileLevel(tileId);
-  const at = levelId !== undefined && isGridlessLevel(levelId) ? (n: number) => snapHeight(Number(n)) : (n: number) => Math.round(Number(n));
+  const at = levelId !== undefined && isGridless(levelId) ? (n: number) => snapHeight(Number(n)) : (n: number) => Math.round(Number(n));
   moveTile(tileId, at(col), at(row));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
@@ -184,12 +188,12 @@ export async function placeStructure(
 ) {
   await requireGm();
   if (!STRUCTURE_KINDS.includes(piece.kind)) throw new Error("Invalid structure kind");
-  const levels = listLevels(locationId);
+  const levels = services.maps.levels(currentScope(), locationId as LocationId);
   if (piece.kind === "staircase" && !levels.some((l) => l.id === piece.target_level_id && l.id !== levelId)) {
     throw new Error("A staircase needs another level to lead to");
   }
   // Level links sit in a cell (anywhere on gridless maps); lines may be off the grid (irregular maps), to 1/20 of a cell.
-  const at = piece.kind === "staircase" && !isGridlessLevel(levelId) ? (n: number) => Math.round(Number(n)) : (n: number) => snapHeight(Number(n));
+  const at = piece.kind === "staircase" && !isGridless(levelId) ? (n: number) => Math.round(Number(n)) : (n: number) => snapHeight(Number(n));
   addStructure(levelId, {
     kind: piece.kind,
     x1: at(piece.x1),
@@ -233,7 +237,7 @@ export async function removeAllStructures(locationId: number, levelId: number) {
 export async function changeFigureHeight(locationId: number, levelId: number, cells: number) {
   await requireGm();
   if (!Number.isFinite(cells)) throw new Error("Invalid figure height");
-  saveFigureHeight(levelId, cells);
+  setLevel(levelId, "figureHeight", cells);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -276,7 +280,7 @@ export async function moveTokenTo(locationId: number, id: number, col: number, r
 
 /** A token's column: a whole cell, or anywhere (to 1/20) on gridless maps. */
 function across(levelId: number, col: number): number {
-  return isGridlessLevel(levelId) ? snapHeight(Number(col)) : Math.round(Number(col));
+  return isGridless(levelId) ? snapHeight(Number(col)) : Math.round(Number(col));
 }
 
 /**
@@ -284,8 +288,8 @@ function across(levelId: number, col: number): number {
  * at any height; elsewhere it sits in a whole cell, or anywhere on gridless maps.
  */
 function settle(levelId: number, col: number, row: number): number {
-  if (isPortraitLevel(levelId)) return landingRow(listStructures(levelId), col, snapHeight(Number(row)));
-  return isGridlessLevel(levelId) ? snapHeight(Number(row)) : Math.round(row);
+  if (isPortrait(levelId)) return landingRow(listStructures(levelId), col, snapHeight(Number(row)));
+  return isGridless(levelId) ? snapHeight(Number(row)) : Math.round(row);
 }
 
 export async function submitAmbientSound(locationId: number, levelId: number, formData: FormData) {
@@ -426,13 +430,13 @@ export async function changeSoundVolume(locationId: number, kind: "ambient" | "p
 /** The GM hides or shows wall lines on their own view; walls keep working either way. */
 export async function setWallsHidden(locationId: number, levelId: number, hide: boolean) {
   await requireGm();
-  saveHideWalls(levelId, !!hide);
+  setLevel(levelId, "hideWalls", !!hide);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function changeIllumination(locationId: number, levelId: number, illumination: number) {
   await requireGm();
-  saveIllumination(levelId, Number(illumination));
+  setLevel(levelId, "illumination", Number(illumination));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -545,14 +549,14 @@ export async function removeControl(locationId: number, id: number) {
 export async function setPartyStart(locationId: number, levelId: number, a: { x: number; y: number; w: number; h: number }) {
   await requireGm();
   const n = (v: number) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  savePartyStart(levelId, { x: n(a.x), y: n(a.y), w: Math.max(0.25, n(a.w)), h: Math.max(0.25, n(a.h)) });
+  services.maps.savePartyStart(currentScope(), { levelId: levelId as LevelId, x: n(a.x), y: n(a.y), w: Math.max(0.25, n(a.w)), h: Math.max(0.25, n(a.h)) });
   revalidatePath(`/campaign/locations/${locationId}`);
   revalidatePath("/campaign");
 }
 
 export async function removePartyStart(locationId: number) {
   await requireGm();
-  clearPartyStart();
+  services.maps.savePartyStart(currentScope(), null);
   revalidatePath(`/campaign/locations/${locationId}`);
   revalidatePath("/campaign");
 }
