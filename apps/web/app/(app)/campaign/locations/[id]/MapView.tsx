@@ -1438,9 +1438,9 @@ export default function MapView({
       setLinkDrag(null);
       const target = otherLevels.find((l) => l.id === structureTool.targetLevelId);
       if (!target) return;
-      const piece = { kind: "staircase" as const, ...linkArea(linkDrag), target_level_id: target.id };
+      const piece = { kind: "staircase" as const, ...linkArea(linkDrag), targetLevelId: target.id };
       startTransition(async () => {
-        changeStructures({ add: { id: -Date.now(), ...piece, target_name: target.name, open: 0, name: null, locked: 0, lock_dc: 15 } });
+        changeStructures({ add: { id: -Date.now(), ...piece, targetName: target.name, open: false, name: null, locked: false, lockDc: 15 } });
         await placeStructure(locationId, levelId, piece);
       });
       return;
@@ -1487,9 +1487,9 @@ export default function MapView({
       }
       // On portrait maps a nearly level wall, window or door is drawn level (a floor), so hand-drawn floors come out flat.
       const level = portrait && structureTool.kind !== "stairs" && start.x !== end.x && Math.abs(end.y - start.y) <= 0.25;
-      const piece = { kind: structureTool.kind, x1: start.x, y1: start.y, x2: end.x, y2: level ? start.y : end.y, target_level_id: null };
+      const piece = { kind: structureTool.kind, x1: start.x, y1: start.y, x2: end.x, y2: level ? start.y : end.y, targetLevelId: null };
       startTransition(async () => {
-        changeStructures({ add: { id: -Date.now(), ...piece, target_name: null, open: 0, name: null, locked: 0, lock_dc: 15 } });
+        changeStructures({ add: { id: -Date.now(), ...piece, targetName: null, open: false, name: null, locked: false, lockDc: 15 } });
         await placeStructure(locationId, levelId, piece);
       });
       return;

@@ -33,7 +33,7 @@ test("out of encounters: a hidden one stepping into an enemy's view, or with an 
 
 test("hiding places: seen now or not, and the blind spots behind a wall from the enemies they can see", () => {
   const lv = level("Courtyard");
-  addStructure(lv, { kind: "wall", x1: 3, y1: -3, x2: 3, y2: 2, target_level_id: null } as never); // a wall along x = 3, from y -3 to 2
+  addStructure(lv, { kind: "wall", x1: 3, y1: -3, x2: 3, y2: 2, targetLevelId: null } as never); // a wall along x = 3, from y -3 to 2
   const milo = placeCharacterToken(lv, character("Milo"), 1, 0);
   addCreatureToken(lv, creature("Guard"), 0, 0); // on Milo's side of the wall, next to him
   const at = hidingPlaces(lv, milo, { col: 1, row: 0 }, 30);
@@ -43,7 +43,7 @@ test("hiding places: seen now or not, and the blind spots behind a wall from the
 
 test("the Stealth roll: hidden with that total, unless any enemy (known or not) sees them as they roll", () => {
   const lv = level("Hall");
-  addStructure(lv, { kind: "wall", x1: 3, y1: -3, x2: 3, y2: 3, target_level_id: null } as never);
+  addStructure(lv, { kind: "wall", x1: 3, y1: -3, x2: 3, y2: 3, targetLevelId: null } as never);
   const milo = placeCharacterToken(lv, character("Milo"), 1, 0);
   const guard = addCreatureToken(lv, creature("Guard"), 6, 0); // beyond the wall
   assert.deepEqual(settleHide(lv, milo, 16), { hidden: true, told: "You're hidden." });

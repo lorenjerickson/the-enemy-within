@@ -697,8 +697,8 @@ export function resolveMovement(
       if (!l) continue;
       trapped.add(id);
       linksReached.push({ linkId: l.id, tokenId: id, sec, back: from });
-      log.push(`${sec} s: ${nameOf(id)} reaches the way to ${l.target_name ?? "another level"} and stops there.`);
-      story.push({ sec, k: "link", who: id, to: l.target_name ?? "another level" });
+      log.push(`${sec} s: ${nameOf(id)} reaches the way to ${l.targetName ?? "another level"} and stops there.`);
+      story.push({ sec, k: "link", who: id, to: l.targetName ?? "another level" });
     }
   };
   const centreOf = (p: Pos) => ({ x: p.col + 0.5, y: p.row + 0.5 });

@@ -24,7 +24,7 @@ const trigger = (outcomes: TriggerOutcome[], t: Partial<{ springs: ("enter" | "s
 };
 
 test("a trigger opens a locked door, switches a light, reveals a secret and runs a script", () => {
-  addStructure(lv, { kind: "door", x1: 8, y1: 0, x2: 8, y2: 1, target_level_id: null } as never);
+  addStructure(lv, { kind: "door", x1: 8, y1: 0, x2: 8, y2: 1, targetLevelId: null } as never);
   const door = listStructures(lv).find((s) => s.kind === "door")!.id;
   setDoorLocked(door, true);
   addLight(lv, { x: 2, y: 2, radius: 4, kind: LIGHT_KINDS[0], angle: 0, spread: 0, flicker: 0 });
@@ -32,8 +32,8 @@ test("a trigger opens a locked door, switches a light, reveals a secret and runs
   addSecret(lv, { x: 5, y: 5, name: "Hidden lever", text: "", discovery_id: null });
   const secret = listSecrets(lv)[0].id;
   const f = fireTrigger(lv, trigger([{ kind: "door", door, to: "open" }, { kind: "light", light, on: false }, { kind: "secret", secret }, { kind: "script", script: "game.vars.alarm = true" }]), null);
-  assert.equal(getDoor(door)!.open, 1);
-  assert.equal(getDoor(door)!.locked, 0);
+  assert.equal(getDoor(door)!.open, true);
+  assert.equal(getDoor(door)!.locked, false);
   assert.equal(listLights(lv).find((l) => l.id === light)!.enabled, 0);
   assert.equal(listSecrets(lv)[0].revealed, 1);
   assert.equal(getVars().alarm, true);

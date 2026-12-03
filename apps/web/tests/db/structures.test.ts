@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { level } from "./seed";
 import { addStructure, deleteLevelStructures, listStructures, setStructureEnds, splitStructure } from "@/lib/db/structures";
 
-const wall = (lv: number, x1: number, y1: number, x2: number, y2: number) => addStructure(lv, { kind: "wall", x1, y1, x2, y2, target_level_id: null } as never);
+const wall = (lv: number, x1: number, y1: number, x2: number, y2: number) => addStructure(lv, { kind: "wall", x1, y1, x2, y2, targetLevelId: null } as never);
 
 test("removing all structures clears one level and leaves the others", () => {
   const a = level(), b = level();
@@ -16,7 +16,7 @@ test("removing all structures clears one level and leaves the others", () => {
 test("a line's ends move; a level link stays put", () => {
   const lv = level();
   wall(lv, 0, 0, 4, 0);
-  addStructure(lv, { kind: "staircase", x1: 2, y1: 2, x2: 2, y2: 2, target_level_id: null } as never);
+  addStructure(lv, { kind: "staircase", x1: 2, y1: 2, x2: 2, y2: 2, targetLevelId: null } as never);
   const [w, link] = listStructures(lv);
   setStructureEnds(w.id, { x1: -1, y1: 0, x2: 6, y2: 0 });
   setStructureEnds(link.id, { x1: 5, y1: 5, x2: 6, y2: 6 });
@@ -27,7 +27,7 @@ test("a line's ends move; a level link stays put", () => {
 
 test("breaking a line makes two of the same kind meeting at the point", () => {
   const lv = level();
-  addStructure(lv, { kind: "door", x1: 0, y1: 0, x2: 0, y2: 4, target_level_id: null } as never);
+  addStructure(lv, { kind: "door", x1: 0, y1: 0, x2: 0, y2: 4, targetLevelId: null } as never);
   const [door] = listStructures(lv);
   assert.equal(splitStructure(door.id, { x: 0, y: 0 }), null); // at an end: nothing to break
   const made = splitStructure(door.id, { x: 0, y: 1.5 });

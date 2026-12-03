@@ -74,10 +74,10 @@ test("visibility: a wall hides what's behind it", () => {
 
 test("which structures block sight versus movement", () => {
   const s = [
-    { kind: "wall", x1: 0, y1: 0, x2: 1, y2: 0, open: 0 },
-    { kind: "door", x1: 1, y1: 0, x2: 2, y2: 0, open: 0 },
-    { kind: "door", x1: 2, y1: 0, x2: 3, y2: 0, open: 1 },
-    { kind: "window", x1: 3, y1: 0, x2: 4, y2: 0, open: 0 },
+    { kind: "wall", x1: 0, y1: 0, x2: 1, y2: 0, open: false },
+    { kind: "door", x1: 1, y1: 0, x2: 2, y2: 0, open: false },
+    { kind: "door", x1: 2, y1: 0, x2: 3, y2: 0, open: true },
+    { kind: "window", x1: 3, y1: 0, x2: 4, y2: 0, open: false },
   ];
   assert.equal(blockingSegments(s).length, 2, "wall + closed door");
   assert.equal(movementBlockers(s).length, 3, "wall + closed door + window");

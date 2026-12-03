@@ -93,7 +93,7 @@ export type Checks = [
   Expect<Same<Omit<Unbrand<D.Location>, "worldId">, Location>>, // the domain's names (since A1a); one world until Phase 5
   Expect<Same<Unbrand<D.Level>, MapLevel>>, // the domain's names (since A1b)
   Expect<Same<Unbrand<D.MapImage>, MapImage>>, Expect<Same<Unbrand<D.TemplateColors>, TemplateColors>>, Expect<Same<Unbrand<D.MapBackground>, MapBackground>>, Expect<Same<Unbrand<D.MapGrid>, MapGrid>>,
-  Expect<Parity<D.Structure & State<D.StructureState, "structureId">, MapStructure, "open" | "locked", "level_id", "target_name">>,
+  Expect<Same<Omit<Unbrand<D.Structure & State<D.StructureState, "structureId">>, "levelId">, Omit<MapStructure, "targetName">>>, // the domain's names (since B1a); the linked level's name joined in
   Expect<Parity<D.Light & State<D.LightState, "lightId">, LightSource, "flicker", "level_id" | "on", "enabled">>,
   Expect<Parity<D.MapVfx & State<D.MapVfxState, "mapVfxId">, MapVfx, never, "level_id" | "on", "enabled">>,
   Expect<Parity<D.Secret & State<D.SecretState, "secretId">, MapSecret, "revealed", "level_id">>,

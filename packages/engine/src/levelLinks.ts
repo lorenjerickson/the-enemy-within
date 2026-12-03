@@ -7,8 +7,8 @@ export interface LevelLink {
   y1: number;
   x2: number;
   y2: number;
-  target_level_id: number | null;
-  target_name?: string | null;
+  targetLevelId: number | null;
+  targetName?: string | null;
 }
 
 type Spot = { x: number; y: number }; // a token's corner (col, row), grid units
@@ -21,7 +21,7 @@ export function inLink(l: LevelLink, at: Spot): boolean {
 
 /** The level link a step comes into (from outside it), if any. */
 export function linkEntered(links: LevelLink[], from: Spot, to: Spot): LevelLink | undefined {
-  return links.find((l) => l.kind === "staircase" && l.target_level_id !== null && inLink(l, to) && !inLink(l, from));
+  return links.find((l) => l.kind === "staircase" && l.targetLevelId !== null && inLink(l, to) && !inLink(l, from));
 }
 
 /**
@@ -29,6 +29,6 @@ export function linkEntered(links: LevelLink[], from: Spot, to: Spot): LevelLink
  * (its first cell), else at the same spot.
  */
 export function arrivalSpot(fromLevelId: number, at: Spot, targetLinks: LevelLink[]): Spot {
-  const back = targetLinks.find((l) => l.kind === "staircase" && l.target_level_id === fromLevelId);
+  const back = targetLinks.find((l) => l.kind === "staircase" && l.targetLevelId === fromLevelId);
   return back ? { x: Math.min(back.x1, back.x2), y: Math.min(back.y1, back.y2) } : at;
 }

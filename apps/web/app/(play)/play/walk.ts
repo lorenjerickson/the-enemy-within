@@ -58,7 +58,7 @@ export function walkRoute(levelId: number, tokenId: number, route: Point[]): Wal
     const onto = linkEntered(links, from, step);
     if (onto) {
       stopped = true;
-      link = { id: onto.id, to: links.find((l) => l.id === onto.id)?.target_name ?? "another level" };
+      link = { id: onto.id, to: links.find((l) => l.id === onto.id)?.targetName ?? "another level" };
       break;
     }
   }

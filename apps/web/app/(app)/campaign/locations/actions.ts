@@ -184,12 +184,12 @@ export async function removeTile(locationId: number, tileId: number) {
 export async function placeStructure(
   locationId: number,
   levelId: number,
-  piece: { kind: StructureKind; x1: number; y1: number; x2: number; y2: number; target_level_id: number | null }
+  piece: { kind: StructureKind; x1: number; y1: number; x2: number; y2: number; targetLevelId: number | null }
 ) {
   await requireGm();
   if (!STRUCTURE_KINDS.includes(piece.kind)) throw new Error("Invalid structure kind");
   const levels = services.maps.levels(currentScope(), locationId as LocationId);
-  if (piece.kind === "staircase" && !levels.some((l) => l.id === piece.target_level_id && l.id !== levelId)) {
+  if (piece.kind === "staircase" && !levels.some((l) => l.id === piece.targetLevelId && l.id !== levelId)) {
     throw new Error("A staircase needs another level to lead to");
   }
   // Level links sit in a cell (anywhere on gridless maps); lines may be off the grid (irregular maps), to 1/20 of a cell.
@@ -200,7 +200,7 @@ export async function placeStructure(
     y1: at(piece.y1),
     x2: at(piece.x2),
     y2: at(piece.y2),
-    target_level_id: piece.kind === "staircase" ? piece.target_level_id : null,
+    targetLevelId: piece.kind === "staircase" ? piece.targetLevelId : null,
   });
   revalidatePath(`/campaign/locations/${locationId}`);
 }

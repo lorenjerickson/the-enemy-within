@@ -261,7 +261,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
         ctx.fillStyle = "#e5e7eb";
         ctx.font = `${Math.max(9, size / 6)}px sans-serif`;
         ctx.textAlign = "center";
-        ctx.fillText(s.target_name ?? "?", r.x + r.w / 2, r.y + r.h - 4);
+        ctx.fillText(s.targetName ?? "?", r.x + r.w / 2, r.y + r.h - 4);
       } else if (s.kind === "stairs") {
         // A flight: treads and risers from one end to the other, about four steps per cell across.
         const [top, bottom] = s.y1 <= s.y2 ? [{ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }] : [{ x: s.x2, y: s.y2 }, { x: s.x1, y: s.y1 }];

@@ -131,7 +131,7 @@ export default function StructureEditor({
                   <span>{STRUCTURE_LABELS[s.kind]}{s.kind === "door" && (s.locked ? " (locked)" : s.open ? " (open)" : " (closed)")}</span>
                   <span className="text-xs opacity-60">
                     {s.kind === "staircase"
-                      ? `${s.x1 === s.x2 && s.y1 === s.y2 ? `cell ${s.x1}, ${s.y1}` : `(${s.x1}, ${s.y1}) – (${s.x2 + 1}, ${s.y2 + 1})`} → ${s.target_name ?? "(missing level)"}`
+                      ? `${s.x1 === s.x2 && s.y1 === s.y2 ? `cell ${s.x1}, ${s.y1}` : `(${s.x1}, ${s.y1}) – (${s.x2 + 1}, ${s.y2 + 1})`} → ${s.targetName ?? "(missing level)"}`
                       : `(${+s.x1.toFixed(2)}, ${+s.y1.toFixed(2)}) – (${+s.x2.toFixed(2)}, ${+s.y2.toFixed(2)})`}
                   </span>
                 </button>
@@ -149,7 +149,7 @@ export default function StructureEditor({
                 {s.kind === "door" && !!s.locked && (
                   <label className="flex items-center gap-1 text-xs" title="What a pick lock roll must reach">
                     DC
-                    <input type="number" min="1" max="40" aria-label="Lock DC" defaultValue={s.lock_dc} onBlur={(e) => Number(e.target.value) > 0 && Number(e.target.value) !== s.lock_dc && onLockDc(s.id, Number(e.target.value))} className="input input-xs w-14" />
+                    <input type="number" min="1" max="40" aria-label="Lock DC" defaultValue={s.lockDc} onBlur={(e) => Number(e.target.value) > 0 && Number(e.target.value) !== s.lockDc && onLockDc(s.id, Number(e.target.value))} className="input input-xs w-14" />
                   </label>
                 )}
                 {s.id === selectedId && (

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { attack, fighter, move, mover, resolve } from "./harness";
 import type { LevelLink } from "@/lib/levelLinks";
 
-const stairs: LevelLink = { id: 7, kind: "staircase", x1: 3, y1: 0, x2: 3, y2: 0, target_level_id: 2, target_name: "Cellar" };
+const stairs: LevelLink = { id: 7, kind: "staircase", x1: 3, y1: 0, x2: 3, y2: 0, targetLevelId: 2, targetName: "Cellar" };
 
 test("coming onto a level link stops the mover there and notes where they came from; their actions still happen", () => {
   const r = resolve(

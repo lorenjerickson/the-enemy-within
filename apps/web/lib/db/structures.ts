@@ -51,28 +51,33 @@ export interface MapStructure {
   y1: number;
   x2: number;
   y2: number;
-  target_level_id: number | null;
-  target_name: string | null;
-  open: 0 | 1; // doors only
+  targetLevelId: number | null; // a level link's other end
+  targetName: string | null; // that level's name (joined in)
+  open: boolean; // doors only
   name: string | null; // doors only, for scripts
-  locked: 0 | 1; // doors only: a locked door stays shut until the GM or a successful pick lock unlocks it
-  lock_dc: number; // doors only: the roll a pick lock needs
+  locked: boolean; // doors only: a locked door stays shut until the GM or a successful pick lock unlocks it
+  lockDc: number; // doors only: the roll a pick lock needs
 }
+
+/** A structure as stored (flags as 1 / 0), under the domain's names. */
+type StructureRow = Omit<MapStructure, "open" | "locked"> & { open: number; locked: number };
+const asStructure = (r: StructureRow): MapStructure => ({ ...r, open: r.open === 1, locked: r.locked === 1 });
+const STRUCTURE_COLUMNS = "s.id, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id AS targetLevelId, s.open, s.name, s.locked, s.lock_dc AS lockDc";
 
 export function listStructures(levelId: number): MapStructure[] {
   return db
-    .prepare<[number], MapStructure>(
-      `SELECT s.id, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id, l.name AS target_name, s.open, s.name, s.locked, s.lock_dc
+    .prepare<[number], StructureRow>(
+      `SELECT ${STRUCTURE_COLUMNS}, l.name AS targetName
        FROM map_structures s LEFT JOIN map_levels l ON l.id = s.target_level_id WHERE s.level_id = ? ORDER BY s.id`
     )
-    .all(levelId);
+    .all(levelId).map(asStructure);
 }
 
-export function addStructure(levelId: number, s: Omit<MapStructure, "id" | "target_name" | "open" | "name" | "locked" | "lock_dc">): void {
-  db.prepare<Omit<MapStructure, "id" | "target_name" | "open" | "name" | "locked" | "lock_dc"> & { level_id: number }>(
+export function addStructure(levelId: number, s: Omit<MapStructure, "id" | "targetName" | "open" | "name" | "locked" | "lockDc">): void {
+  db.prepare<Omit<MapStructure, "id" | "targetName" | "open" | "name" | "locked" | "lockDc"> & { levelId: number }>(
     `INSERT INTO map_structures (level_id, kind, x1, y1, x2, y2, target_level_id)
-     VALUES (@level_id, @kind, @x1, @y1, @x2, @y2, @target_level_id)`
-  ).run({ ...s, level_id: levelId });
+     VALUES (@levelId, @kind, @x1, @y1, @x2, @y2, @targetLevelId)`
+  ).run({ ...s, levelId });
   nameUnnamed();
 }
 
@@ -125,9 +130,8 @@ export function setLockDc(id: number, dc: number): void {
 
 /** A door as the structure list stores it, with its level (for pick lock). */
 export function getDoor(id: number): (MapStructure & { level_id: number }) | undefined {
-  return db
-    .prepare<[number], MapStructure & { level_id: number }>(
-      "SELECT id, kind, x1, y1, x2, y2, target_level_id, NULL AS target_name, open, name, locked, lock_dc, level_id FROM map_structures WHERE id = ? AND kind = 'door'"
-    )
+  const r = db
+    .prepare<[number], StructureRow & { level_id: number }>(`SELECT ${STRUCTURE_COLUMNS}, NULL AS targetName, s.level_id FROM map_structures s WHERE s.id = ? AND s.kind = 'door'`)
     .get(id);
+  return r ? { ...asStructure(r), level_id: r.level_id } : undefined;
 }

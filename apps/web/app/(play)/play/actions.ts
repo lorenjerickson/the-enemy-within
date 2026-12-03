@@ -86,7 +86,7 @@ async function pickLockNow(doorId: number): Promise<{ error?: string; told?: str
   if (distanceToDoor({ x: me.col + 0.5, y: me.row + 0.5 }, door) > REACH) return { error: "You're too far away" };
   const spec = skillCheckFor(me.token_id, "sleight of hand", JSON.parse(me.attributes) as Attributes);
   spec.label = `Pick the lock on ${door.name ?? `Door ${door.id}`}: ${spec.label}`;
-  const told = check(user.id, me, spec, { kind: "pickLock", doorId: door.id, dc: door.lock_dc });
+  const told = check(user.id, me, spec, { kind: "pickLock", doorId: door.id, dc: door.lockDc });
   revalidatePath("/play");
   return told ? { told } : {};
 }
@@ -490,14 +490,14 @@ async function takeLevelLinkNow(linkId: number, go: boolean, back: Point): Promi
   if (getEncounter(me.level_id) && asked?.id !== Number(linkId)) return { error: "In an encounter, movement is limited" };
   const link = listStructures(me.level_id).find((s) => s.id === Number(linkId) && s.kind === "staircase");
   const here = { x: me.col, y: me.row };
-  if (!link || link.target_level_id === null || !inLink(link, here)) return { error: "You're not on a way to another level" };
+  if (!link || link.targetLevelId === null || !inLink(link, here)) return { error: "You're not on a way to another level" };
   clearLinkPrompt(me.token_id);
   if (go) {
-    const to = arrivalSpot(me.level_id, here, listStructures(link.target_level_id));
-    moveTokenToLevel(me.token_id, link.target_level_id, to.x, to.y);
-    services.gameSessions.log(currentScope(), `${me.name} went to ${link.target_name ?? "another level"}`);
+    const to = arrivalSpot(me.level_id, here, listStructures(link.targetLevelId));
+    moveTokenToLevel(me.token_id, link.targetLevelId, to.x, to.y);
+    services.gameSessions.log(currentScope(), `${me.name} went to ${link.targetName ?? "another level"}`);
     syncAurasOn(me.level_id);
-    syncAurasOn(link.target_level_id);
+    syncAurasOn(link.targetLevelId);
   } else {
     const b = asked ? asked.back : { x: Number(back?.x), y: Number(back?.y) }; // after a round: where the server noted they came from
     if (!Number.isFinite(b.x) || !Number.isFinite(b.y) || (!asked && Math.hypot(b.x - here.x, b.y - here.y) > 1.5) || inLink(link, b)) return { error: "Can't step back there" };
