@@ -43,4 +43,26 @@ export function mapThingsContract(name: string, repo: () => MapThingsRepository,
     r.removeVfx(scope, rain);
     assert.deepEqual(r.vfx(scope, at).map((v) => v.id), [fog]);
   });
+
+  test(`${name}: notes come back as placed; their text and size change; they go`, () => {
+    const r = repo(), at = level();
+    const a = r.addNote(scope, at, { x: 1, y: 2, text: "Trapdoor" });
+    const b = r.addNote(scope, at, { x: 3, y: 4, text: "" });
+    r.setNoteText(scope, a, "Trapdoor (rusted)");
+    r.resizeNote(scope, a, 5, 2);
+    assert.deepEqual(r.notes(scope, at).map((n) => [n.id, n.levelId, n.x, n.y, n.text]), [[a, at, 1, 2, "Trapdoor (rusted)"], [b, at, 3, 4, ""]]);
+    assert.deepEqual(((n) => [n?.w, n?.h])(r.notes(scope, at)[0]), [5, 2]);
+    r.removeNote(scope, b);
+    assert.deepEqual(r.notes(scope, at).map((n) => n.id), [a]);
+  });
+
+  test(`${name}: controls come back as added, with no script at first; a script is kept; they go`, () => {
+    const r = repo(), at = level();
+    const a = r.addControl(scope, at, { edge: "top", icon: "GiDoorway", label: "Open the gate" });
+    assert.deepEqual(r.controls(scope, at).map((c) => [c.id, c.levelId, c.edge, c.icon, c.label, c.script]), [[a, at, "top", "GiDoorway", "Open the gate", ""]]);
+    r.saveControlScript(scope, a, "game.vars.gate = true");
+    assert.equal(r.control(scope, a)?.script, "game.vars.gate = true");
+    r.removeControl(scope, a);
+    assert.equal(r.control(scope, a), undefined);
+  });
 }

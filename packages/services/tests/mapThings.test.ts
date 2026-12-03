@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { LevelId, LightId, MapVfxId } from "@tew/domain";
+import type { LevelId, LightId, MapControl, MapNote, MapVfxId } from "@tew/domain";
 import { mapThingsService, type MapThingsRepository, type PlacedLight, type PlacedVfx } from "../src/mapThings.ts";
 import { mapThingsContract } from "../src/contracts/mapThings.ts";
 import { SINGLE } from "../src/scope.ts";
 
 /** Map things in memory: the service's tests run on it, and it keeps the contract like any other. */
 export function memoryMapThings(): MapThingsRepository {
-  const lights: PlacedLight[] = [], vfx: PlacedVfx[] = [];
+  const lights: PlacedLight[] = [], vfx: PlacedVfx[] = [], notes: MapNote[] = [], controls: MapControl[] = [];
   let next = 1;
   const light = (id: LightId) => lights.find((l) => l.id === id);
   return {
@@ -25,6 +25,16 @@ export function memoryMapThings(): MapThingsRepository {
     renameVfx: (_s, id, name) => void Object.assign(vfx.find((v) => v.id === id)!, { name }),
     setVfxState: (_s, id, state) => void Object.assign(vfx.find((v) => v.id === id)!, state),
     removeVfx: (_s, id) => void vfx.splice(vfx.findIndex((v) => v.id === id), 1),
+    notes: (_s, levelId) => notes.filter((n) => n.levelId === levelId).map((n) => ({ ...n })),
+    addNote: (_s, levelId, f) => { const made = { ...f, id: next++, levelId, w: 4, h: 2 }; notes.push(made); return made.id; },
+    setNoteText: (_s, id, text) => void Object.assign(notes.find((n) => n.id === id)!, { text }),
+    resizeNote: (_s, id, w, h) => void Object.assign(notes.find((n) => n.id === id)!, { w, h }),
+    removeNote: (_s, id) => void notes.splice(notes.findIndex((n) => n.id === id), 1),
+    controls: (_s, levelId) => controls.filter((c) => c.levelId === levelId).map((c) => ({ ...c })),
+    control: (_s, id) => ((c) => (c ? { ...c } : undefined))(controls.find((c) => c.id === id)),
+    addControl: (_s, levelId, f) => { const made = { ...f, id: next++, levelId, script: "" }; controls.push(made); return made.id; },
+    saveControlScript: (_s, id, script) => void Object.assign(controls.find((c) => c.id === id)!, { script }),
+    removeControl: (_s, id) => void controls.splice(controls.findIndex((c) => c.id === id), 1),
   };
 }
 

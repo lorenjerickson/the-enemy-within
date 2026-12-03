@@ -1,4 +1,4 @@
-import type { LevelId, Light, LightId, MapVfx, MapVfxId } from "@tew/domain";
+import type { LevelId, Light, LightId, MapControl, MapNote, MapVfx, MapVfxId } from "@tew/domain";
 import type { CampaignScope, WorldScope } from "./scope.ts";
 
 /** A light as play sees it: the world's definition with whether it's switched on in this campaign. */
@@ -28,6 +28,18 @@ export interface MapThingsRepository {
   renameVfx(scope: WorldScope, id: MapVfxId, name: string): void;
   setVfxState(scope: CampaignScope, id: MapVfxId, state: { on: boolean; intensity: number }): void;
   removeVfx(scope: WorldScope, id: MapVfxId): void;
+  /** In the order they were placed; a new note has the usual size. */
+  notes(scope: WorldScope, levelId: LevelId): MapNote[];
+  addNote(scope: WorldScope, levelId: LevelId, n: Pick<MapNote, "x" | "y" | "text">): number;
+  setNoteText(scope: WorldScope, id: number, text: string): void;
+  resizeNote(scope: WorldScope, id: number, w: number, h: number): void;
+  removeNote(scope: WorldScope, id: number): void;
+  /** In the order they were added; a new one has no script. */
+  controls(scope: WorldScope, levelId: LevelId): MapControl[];
+  control(scope: WorldScope, id: number): MapControl | undefined;
+  addControl(scope: WorldScope, levelId: LevelId, c: Pick<MapControl, "edge" | "icon" | "label">): number;
+  saveControlScript(scope: WorldScope, id: number, script: string): void;
+  removeControl(scope: WorldScope, id: number): void;
 }
 
 export interface MapThingsService {
@@ -50,6 +62,18 @@ export interface MapThingsService {
   /** 0..1. */
   setVfxIntensity(scope: CampaignScope, id: MapVfxId, intensity: number): void;
   removeVfx(scope: WorldScope, id: MapVfxId): void;
+  /** In the order they were placed; a new note has the usual size. */
+  notes(scope: WorldScope, levelId: LevelId): MapNote[];
+  addNote(scope: WorldScope, levelId: LevelId, n: Pick<MapNote, "x" | "y" | "text">): number;
+  setNoteText(scope: WorldScope, id: number, text: string): void;
+  resizeNote(scope: WorldScope, id: number, w: number, h: number): void;
+  removeNote(scope: WorldScope, id: number): void;
+  /** In the order they were added; a new one has no script. */
+  controls(scope: WorldScope, levelId: LevelId): MapControl[];
+  control(scope: WorldScope, id: number): MapControl | undefined;
+  addControl(scope: WorldScope, levelId: LevelId, c: Pick<MapControl, "edge" | "icon" | "label">): number;
+  saveControlScript(scope: WorldScope, id: number, script: string): void;
+  removeControl(scope: WorldScope, id: number): void;
 }
 
 const strength = (n: number) => Math.min(1, Math.max(0, n));
@@ -80,5 +104,15 @@ export function mapThingsService(repo: MapThingsRepository): MapThingsService {
       if (v) repo.setVfxState(scope, id, { on: v.on, intensity: strength(intensity) });
     },
     removeVfx: (scope, id) => repo.removeVfx(scope, id),
+    notes: (scope, levelId) => repo.notes(scope, levelId),
+    addNote: (scope, levelId, n) => repo.addNote(scope, levelId, n),
+    setNoteText: (scope, id, text) => repo.setNoteText(scope, id, text),
+    resizeNote: (scope, id, w, h) => repo.resizeNote(scope, id, w, h),
+    removeNote: (scope, id) => repo.removeNote(scope, id),
+    controls: (scope, levelId) => repo.controls(scope, levelId),
+    control: (scope, id) => repo.control(scope, id),
+    addControl: (scope, levelId, c) => repo.addControl(scope, levelId, c),
+    saveControlScript: (scope, id, script) => repo.saveControlScript(scope, id, script),
+    removeControl: (scope, id) => repo.removeControl(scope, id),
   };
 }
