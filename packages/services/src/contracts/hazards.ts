@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LevelId } from "@tew/domain";
+import type { Exposure } from "@tew/engine/exposure";
 import type { HazardFields, HazardRepository } from "../hazards.ts";
 import type { CampaignScope } from "../scope.ts";
 
@@ -30,5 +31,16 @@ export function hazardsContract(name: string, repo: () => HazardRepository, scop
     assert.deepEqual(((h) => [h?.name, h?.deactivated])(r.hazard(scope, pit)), ["Covered pit", true]);
     r.removeHazard(scope, pit);
     assert.equal(r.hazard(scope, pit), undefined);
+  });
+
+  test(`${name}: who's exposed on a level is kept, per level; levels with someone exposed are listed`, () => {
+    const r = repo(), at = level(), other = level();
+    const burning: Exposure = { kind: "fire", extra: 1, last: 3, buildUp: 1, decay: 2, source: "Burning oil" };
+    r.saveExposures(scope, at, new Map([[4, [burning]]]));
+    assert.deepEqual([...r.exposures(scope, at)], [[4, [burning]]]);
+    assert.deepEqual([...r.exposures(scope, other)], []);
+    assert.ok(r.exposedLevels(scope).includes(at) && !r.exposedLevels(scope).includes(other));
+    r.saveExposures(scope, at, new Map());
+    assert.ok(!r.exposedLevels(scope).includes(at), "no one exposed now");
   });
 }

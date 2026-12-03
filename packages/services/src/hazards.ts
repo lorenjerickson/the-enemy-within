@@ -1,4 +1,5 @@
 import type { HazardId, LevelId } from "@tew/domain";
+import type { Exposures } from "@tew/engine/exposure";
 import type { Hazard } from "@tew/engine/hazards";
 import type { CampaignScope } from "./scope.ts";
 
@@ -19,6 +20,11 @@ export interface HazardRepository {
   removeHazard(scope: CampaignScope, id: HazardId): void;
   /** Those run out by `now`. */
   runOut(scope: CampaignScope, now: number): HazardId[];
+  /** Who on a level is exposed to lingering harm (burning, poisoned…), and to what (the campaign's). */
+  exposures(scope: CampaignScope, levelId: LevelId): Exposures;
+  saveExposures(scope: CampaignScope, levelId: LevelId, all: Exposures): void;
+  /** Levels where someone is still exposed. */
+  exposedLevels(scope: CampaignScope): LevelId[];
 }
 
 /** What the hazards service needs from elsewhere: the game clock, and ending a hazard's effects on whoever is in it. */
@@ -42,6 +48,10 @@ export interface HazardsService {
   setFound(scope: CampaignScope, id: HazardId): void;
   /** Hazards on any level that a script condition activates or deactivates. */
   scriptedHazards(scope: CampaignScope): PlacedHazard[];
+  exposures(scope: CampaignScope, levelId: LevelId): Exposures;
+  /** Those no longer exposed to anything are dropped. */
+  saveExposures(scope: CampaignScope, levelId: LevelId, all: Exposures): void;
+  exposedLevels(scope: CampaignScope): LevelId[];
 }
 
 const fields = ({ id: _id, levelId: _l, ...h }: PlacedHazard): HazardFields => h;
@@ -73,6 +83,9 @@ export function hazardsService(repo: HazardRepository, ports: HazardPorts): Haza
       if (!h || h.found || (h.visibility ?? "shown") !== "hidden") return;
       repo.saveHazard(scope, id, { ...fields(h), found: true });
     },
+    exposures: (scope, levelId) => repo.exposures(scope, levelId),
+    saveExposures: (scope, levelId, all) => repo.saveExposures(scope, levelId, new Map([...all].filter(([, l]) => l.length))),
+    exposedLevels: (scope) => repo.exposedLevels(scope),
     scriptedHazards: (scope) => repo.everyHazard(scope, ports.now(scope)).filter((h) => !!h.activatesWhen || !!h.deactivatesWhen),
   };
 }

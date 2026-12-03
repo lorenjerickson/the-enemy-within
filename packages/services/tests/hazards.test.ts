@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HazardId, LevelId } from "@tew/domain";
+import type { Exposures } from "@tew/engine/exposure";
 import { hazardsService, type HazardRepository, type PlacedHazard } from "../src/hazards.ts";
 import { hazardsContract } from "../src/contracts/hazards.ts";
 import { SINGLE } from "../src/scope.ts";
@@ -8,6 +9,7 @@ import { SINGLE } from "../src/scope.ts";
 /** Hazards in memory: the service's tests run on it, and it keeps the contract like any other. */
 export function memoryHazards(): HazardRepository {
   let all: PlacedHazard[] = [];
+  const exposed = new Map<LevelId, Exposures>();
   let next = 1;
   const copy = (h: PlacedHazard) => structuredClone(h);
   return {
@@ -18,6 +20,9 @@ export function memoryHazards(): HazardRepository {
     saveHazard: (_s, id, f) => void (all = all.map((h) => (h.id === id ? { ...structuredClone(f), id: h.id, levelId: h.levelId } : h))),
     removeHazard: (_s, id) => void (all = all.filter((h) => h.id !== id)),
     runOut: (_s, now) => all.filter((h) => h.ends <= now).map((h) => h.id as HazardId),
+    exposures: (_s, levelId) => structuredClone(exposed.get(levelId) ?? new Map()),
+    saveExposures: (_s, levelId, e) => void exposed.set(levelId, structuredClone(e)),
+    exposedLevels: () => [...exposed].filter(([, e]) => e.size).map(([l]) => l),
   };
 }
 
@@ -48,4 +53,10 @@ test("a hazard's effects end when it's deactivated, removed or has run out (as t
   assert.deepEqual([ended, hazards.hazard(SINGLE, b)], [[a, b], undefined], "b ran out: its effects ended, gone");
   hazards.removeHazard(SINGLE, c);
   assert.deepEqual(ended, [a, b, c]);
+});
+
+test("someone no longer exposed to anything isn't kept", () => {
+  const repo = memoryHazards(), hazards = hazardsService(repo, { now: () => 0, endEffects: () => {} });
+  hazards.saveExposures(SINGLE, 1 as LevelId, new Map([[4, []], [5, [{ kind: "fire", extra: 0, last: 2, buildUp: 1, decay: 2, source: "Fire" }]]]));
+  assert.deepEqual([...repo.exposures(SINGLE, 1 as LevelId).keys()], [5]);
 });
