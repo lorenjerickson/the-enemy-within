@@ -1,4 +1,5 @@
 import type { LevelId, Light, LightId, MapControl, MapNote, MapVfx, MapVfxId } from "@tew/domain";
+import type { Fx } from "@tew/engine/fx";
 import type { CampaignScope, WorldScope } from "./scope.ts";
 
 /** A light as play sees it: the world's definition with whether it's switched on in this campaign. */
@@ -9,6 +10,10 @@ export type LightFields = Pick<Light, "kind" | "x" | "y" | "radius" | "angle" | 
 export type PlacedVfx = MapVfx & { on: boolean };
 /** What the GM places: over the whole map (no rectangle) or in a rectangle. */
 export type VfxFields = Pick<MapVfx, "kind" | "x" | "y" | "w" | "h" | "intensity">;
+/** Someone pointing at a spot on the map (the campaign's, for a few seconds). */
+export type Ping = { id: number; x: number; y: number; userId: number; name: string; gm: boolean };
+/** What a round left on a map to draw (an attack, an area), from when it starts (ms). */
+export type MapFx = { id: number; starts: number; fx: Fx };
 
 /** Lights on a level (the world's), with whether each is on (the campaign's). */
 export interface MapThingsRepository {
@@ -40,6 +45,14 @@ export interface MapThingsRepository {
   addControl(scope: WorldScope, levelId: LevelId, c: Pick<MapControl, "edge" | "icon" | "label">): number;
   saveControlScript(scope: WorldScope, id: number, script: string): void;
   removeControl(scope: WorldScope, id: number): void;
+  addPing(scope: CampaignScope, levelId: LevelId, p: Omit<Ping, "id">, at: number): void;
+  /** Newer than `afterId`, made after `since` (ms). */
+  pings(scope: CampaignScope, levelId: LevelId, afterId: number, since: number): Ping[];
+  forgetPings(scope: CampaignScope, before: number): void;
+  addMapFx(scope: CampaignScope, levelId: LevelId, starts: number, fx: Fx): void;
+  /** Newer than `afterId`, starting after `since` (ms). */
+  mapFx(scope: CampaignScope, levelId: LevelId, afterId: number, since: number): MapFx[];
+  forgetMapFx(scope: CampaignScope, before: number): void;
 }
 
 export interface MapThingsService {
@@ -74,12 +87,22 @@ export interface MapThingsService {
   addControl(scope: WorldScope, levelId: LevelId, c: Pick<MapControl, "edge" | "icon" | "label">): number;
   saveControlScript(scope: WorldScope, id: number, script: string): void;
   removeControl(scope: WorldScope, id: number): void;
+  /** Points at a spot; pings older than a minute are cleared. */
+  ping(scope: CampaignScope, levelId: LevelId, p: Omit<Ping, "id">): void;
+  /** Pings newer than `afterId` from the last few seconds. */
+  pingsSince(scope: CampaignScope, levelId: LevelId, afterId: number): Ping[];
+  /** Leaves something to draw; ones older than a minute are cleared. */
+  addMapFx(scope: CampaignScope, levelId: LevelId, starts: number, fx: Fx): void;
+  /** What's left to draw newer than `afterId`, from the last minute. */
+  mapFxSince(scope: CampaignScope, levelId: LevelId, afterId: number): MapFx[];
 }
 
+/** How long a ping shows and anything left to draw is kept (ms). */
+export const PING_SHOWS = 4000, KEPT = 60_000;
 const strength = (n: number) => Math.min(1, Math.max(0, n));
 const reach = (radius: number) => Math.max(0.5, radius);
 
-export function mapThingsService(repo: MapThingsRepository): MapThingsService {
+export function mapThingsService(repo: MapThingsRepository, now: () => number = Date.now): MapThingsService {
   return {
     lights: (scope, levelId) => repo.lights(scope, levelId),
     light: (scope, id) => repo.light(scope, id),
@@ -114,5 +137,16 @@ export function mapThingsService(repo: MapThingsRepository): MapThingsService {
     addControl: (scope, levelId, c) => repo.addControl(scope, levelId, c),
     saveControlScript: (scope, id, script) => repo.saveControlScript(scope, id, script),
     removeControl: (scope, id) => repo.removeControl(scope, id),
+    ping: (scope, levelId, p) => {
+      const at = now();
+      repo.forgetPings(scope, at - KEPT);
+      repo.addPing(scope, levelId, p, at);
+    },
+    pingsSince: (scope, levelId, afterId) => repo.pings(scope, levelId, afterId, now() - PING_SHOWS),
+    addMapFx: (scope, levelId, starts, fx) => {
+      repo.forgetMapFx(scope, now() - KEPT);
+      repo.addMapFx(scope, levelId, starts, fx);
+    },
+    mapFxSince: (scope, levelId, afterId) => repo.mapFx(scope, levelId, afterId, now() - KEPT),
   };
 }

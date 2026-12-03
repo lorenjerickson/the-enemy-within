@@ -65,4 +65,22 @@ export function mapThingsContract(name: string, repo: () => MapThingsRepository,
     r.removeControl(scope, a);
     assert.equal(r.control(scope, a), undefined);
   });
+
+  test(`${name}: pings and things to draw come back newer than an id and after a time, and are forgotten before one`, () => {
+    const r = repo(), at = level(), you = { x: 1, y: 2, userId: 7, name: "Ana", gm: false };
+    r.addPing(scope, at, you, 1000);
+    r.addPing(scope, at, { ...you, x: 5, gm: true }, 5000);
+    const [old, fresh] = r.pings(scope, at, 0, 0);
+    assert.deepEqual([fresh.x, fresh.userId, fresh.name, fresh.gm], [5, 7, "Ana", true]);
+    assert.deepEqual(r.pings(scope, at, 0, 2000).map((p) => p.id), [fresh.id]);
+    assert.deepEqual(r.pings(scope, at, fresh.id, 0), []);
+    r.forgetPings(scope, 2000);
+    assert.deepEqual(r.pings(scope, at, 0, 0).map((p) => p.id), [fresh.id], `${old.id} forgotten`);
+    const fx = { kind: "area", look: "fire" } as never;
+    r.addMapFx(scope, at, 1000, fx);
+    r.addMapFx(scope, at, 5000, fx);
+    assert.deepEqual(r.mapFx(scope, at, 0, 2000).map((f) => [f.starts, f.fx]), [[5000, fx]]);
+    r.forgetMapFx(scope, 2000);
+    assert.deepEqual(r.mapFx(scope, at, 0, 0).map((f) => f.starts), [5000]);
+  });
 }
