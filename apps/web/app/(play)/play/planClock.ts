@@ -1,7 +1,8 @@
 import type { UserId } from "@tew/domain";
 import { openImprovisation } from "@/lib/improvise";
 import { db } from "@/lib/db/connection";
-import { downTokens, getCharacterPlayer, listTokens, tokenLabels } from "@/lib/db/tokens";
+import { downTokens, listTokens, tokenLabels } from "@/lib/db/tokens";
+import { getCharacterPlayer } from "@/lib/characters";
 import { getEncounter } from "@/lib/db/encounters";
 import { getPendingRound, readyTokens, saveRoundPlan } from "@/lib/db/rounds";
 import { currentScope, services } from "@/lib/services";

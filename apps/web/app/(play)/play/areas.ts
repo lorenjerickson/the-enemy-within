@@ -6,7 +6,8 @@
  */
 import { exposedLevels, setLastingAreaFound, getExposures, listHazards, saveExposures } from "@/lib/levelHazards";
 import { getEncounter } from "@/lib/db/encounters";
-import { getCharacterPlayer, listTokens } from "@/lib/db/tokens";
+import { listTokens } from "@/lib/db/tokens";
+import { getCharacterPlayer } from "@/lib/characters";
 import { leaveAreaEffectInstances } from "@/lib/db/effects";
 import { listStructures } from "@/lib/structures";
 import { requestRoll } from "@/lib/db/rolls";

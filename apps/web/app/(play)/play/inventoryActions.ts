@@ -4,7 +4,7 @@ import { has } from "@tew/services/access";
 
 import { revalidatePath } from "next/cache";
 import { loggedInUser, requireUser } from "@/lib/auth";
-import { listPlayerCharacters } from "@/lib/db/tokens";
+import { listPlayerCharacters } from "@/lib/characters";
 import { changeInventory, inEncounter, type InventoryOp } from "@/lib/inventory";
 import { currentScope, services } from "@/lib/services";
 

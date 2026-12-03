@@ -6,7 +6,8 @@ import { playImprovisation } from "./improvising";
 import { changeWater, fogOn, igniteAreas, moveBlockers, listHazards, getExposures, saveExposures, setLastingAreaFound, addLastingArea, listLastingAreas, getLastingArea } from "@/lib/levelHazards";
 import { asRoundTrap, isActive, type Hazard } from "@/lib/hazards";
 import { markHazardSprung } from "./hazardSprung";
-import { addTokenStatus, downTokens, getCharacterPlayer, getTokenMover, listTokens, moveToken, tokenLabels } from "@/lib/db/tokens";
+import { addTokenStatus, downTokens, getTokenMover, listTokens, moveToken, tokenLabels } from "@/lib/db/tokens";
+import { getCharacterPlayer } from "@/lib/characters";
 import { clearRoundPlans, getPendingRound, getRoundPlan, setLastRoundLog, setPendingRound, setReplay } from "@/lib/db/rounds";
 import { closeRollRequest, closeRollOffRequests, openRollOffRequest, requestRoll, saveRollResult } from "@/lib/db/rolls";
 import { getEncounter, getEncounterWaiting, saveEncounter } from "@/lib/db/encounters";
@@ -39,7 +40,7 @@ import { listMapTriggers } from "@/lib/mapTriggers";
 
 import { fireTrigger } from "./mapTriggers";
 import { clearAssist, clearHidden, setHidden, listHidden, listAssists, setAssist, setLinkPrompt } from "@/lib/db/tokens";
-import { getCharacter } from "@/lib/db/catalog";
+import { getCharacter } from "@/lib/characters";
 import { getDoor, setDoorOpen } from "@/lib/structures";
 import type { RoundTrap } from "@/lib/resolveRound";
 
