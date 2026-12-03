@@ -106,8 +106,8 @@ export function addControl(levelId: number, edge: ControlEdge, icon: string, lab
   );
 }
 
-export function getControlScript(id: number): { script: string; level_id: number } | undefined {
-  return db.prepare<[number], { script: string; level_id: number }>("SELECT script, level_id FROM map_controls WHERE id = ?").get(id);
+export function getControlScript(id: number): { script: string; levelId: number } | undefined {
+  return db.prepare<[number], { script: string; levelId: number }>("SELECT script, level_id AS levelId FROM map_controls WHERE id = ?").get(id);
 }
 
 export function saveControlScript(id: number, script: string): void {
@@ -176,7 +176,7 @@ export function listMapFx(levelId: number, afterId: number): { id: number; start
     .map((r) => ({ ...r, fx: JSON.parse(r.fx) }));
 }
 
-export interface Ping { id: number; x: number; y: number; user_id: number; name: string; gm: 0 | 1 }
+export interface Ping { id: number; x: number; y: number; userId: number; name: string; gm: boolean }
 
 export function addPing(levelId: number, x: number, y: number, user: { id: number; name: string; gm: boolean }): void {
   const now = Date.now();
@@ -189,6 +189,6 @@ export function addPing(levelId: number, x: number, y: number, user: { id: numbe
 /** Pings on a level newer than `afterId`, from the last few seconds. */
 export function listPings(levelId: number, afterId: number): Ping[] {
   return db
-    .prepare<[number, number, number], Ping>("SELECT id, x, y, user_id, name, gm FROM pings WHERE level_id = ? AND id > ? AND created > ? ORDER BY id")
-    .all(levelId, afterId, Date.now() - 4000);
+    .prepare<[number, number, number], Omit<Ping, "gm"> & { gm: number }>("SELECT id, x, y, user_id AS userId, name, gm FROM pings WHERE level_id = ? AND id > ? AND created > ? ORDER BY id")
+    .all(levelId, afterId, Date.now() - 4000).map((p) => ({ ...p, gm: p.gm === 1 }));
 }

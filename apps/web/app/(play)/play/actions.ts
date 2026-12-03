@@ -358,7 +358,7 @@ export async function pingsSince(levelId: number, afterId: number): Promise<(Pin
 }
 async function pingsSinceNow(levelId: number, afterId: number): Promise<(Ping & { mine: boolean })[]> {
   const user = await requireUser();
-  return listPings(Number(levelId), Number(afterId)).map((p) => ({ ...p, mine: p.user_id === user.id }));
+  return listPings(Number(levelId), Number(afterId)).map((p) => ({ ...p, mine: p.userId === user.id }));
 }
 
 /** Walks out of encounters on a level since the last one this map saw (polled each second, with pings): `mine` ones

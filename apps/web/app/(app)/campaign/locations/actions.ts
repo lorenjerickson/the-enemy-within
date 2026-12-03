@@ -533,7 +533,7 @@ export async function runControl(locationId: number, id: number, answers: Script
   const control = getControlScript(id);
   if (!control) return { ok: false, error: "That button no longer exists" };
   if (!control.script.trim()) return { ok: false, error: "This button has no script yet" };
-  const result = tryGameScript(control.script, control.level_id, cleanAnswers(answers));
+  const result = tryGameScript(control.script, control.levelId, cleanAnswers(answers));
   revalidatePath(`/campaign/locations/${locationId}`);
   revalidatePath("/play");
   return result;

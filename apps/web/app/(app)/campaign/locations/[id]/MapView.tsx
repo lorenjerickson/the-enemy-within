@@ -396,7 +396,7 @@ export default function MapView({
       const fresh = await pingsSince(levelId, lastPingId.current).catch(() => []);
       if (!fresh.length) return;
       lastPingId.current = fresh[fresh.length - 1].id;
-      addPings(fresh.filter((p) => !p.mine).map((p) => ({ key: `p${p.id}`, x: p.x, y: p.y, name: p.name, gm: !!p.gm, at: Date.now() })));
+      addPings(fresh.filter((p) => !p.mine).map((p) => ({ key: `p${p.id}`, x: p.x, y: p.y, name: p.name, gm: p.gm, at: Date.now() })));
     }, 1000);
     return () => clearInterval(timer);
   }, [dockSide, levelId]);
