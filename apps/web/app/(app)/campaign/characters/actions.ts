@@ -4,7 +4,8 @@ import { characterHealth, parseHealthForm, saveCharacterHealth } from "@/lib/hea
 
 import { redirect } from "next/navigation";
 import { requireGm } from "@/lib/auth";
-import { addToContainer, getCharacter, takeFromStack, saveCharacter, setCharacterRank } from "@/lib/db/catalog";
+import { addToContainer, takeFromStack } from "@/lib/db/catalog";
+import { getCharacter, saveCharacter, setCharacterRank } from "@/lib/characters";
 import { afterUnequipping, tokensOfCharacter } from "@/lib/unequipping";
 import { deleteCharacter, setCharacterPlayer, setInParty } from "@/lib/db/tokens";
 import { revalidatePath } from "next/cache";

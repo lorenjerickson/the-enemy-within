@@ -1,4 +1,4 @@
-import { listCharacters } from "@/lib/db/catalog";
+import { listCharacters } from "@/lib/characters";
 import type { Objective } from "@tew/domain";
 import { currentScope, services } from "@/lib/services";
 import { removeObjective, submitObjective } from "./actions";

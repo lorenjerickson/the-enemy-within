@@ -3,7 +3,7 @@ import FilterableList from "@/app/(app)/FilterableList";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { characterPlayers } from "@/lib/db/tokens";
-import { listCharacters } from "@/lib/db/catalog";
+import { listCharacters } from "@/lib/characters";
 
 export default async function Characters() {
   await connection();

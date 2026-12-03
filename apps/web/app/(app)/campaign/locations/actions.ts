@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
-import { getCharacter } from "@/lib/db/catalog";
+import { getCharacter } from "@/lib/characters";
 import { getEncounter } from "@/lib/db/encounters";
 import { walkWithFollowers } from "../../../(play)/play/walk";
 import { speedFps } from "@/lib/creatureChanges";

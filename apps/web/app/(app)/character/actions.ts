@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getCharacterPlayer, setCharacterPlayer, setInParty } from "@/lib/db/tokens";
-import { saveCharacter, setCharacterRank } from "@/lib/db/catalog";
+import { saveCharacter, setCharacterRank } from "@/lib/characters";
 import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank, professionOptions } from "../campaign/characters/formOptions";
 import { findHuman } from "./human";

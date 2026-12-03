@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { characterPlayers, getCharacterPlayer, isInParty } from "@/lib/db/tokens";
-import { getCharacter, getCharacterRank } from "@/lib/db/catalog";
+import { getCharacter, getCharacterRank } from "@/lib/characters";
 import DeleteCharacter from "../DeleteCharacter";
 import CreatureForm from "../../bestiary/new/CreatureForm";
 import { setCharacterHealth, submitCharacter } from "../actions";

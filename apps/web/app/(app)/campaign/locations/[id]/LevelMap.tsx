@@ -7,7 +7,7 @@ import { listSecrets } from "@/lib/db/story";
 import { forPlayers, triggerSeen } from "@/lib/triggers";
 import { auraLooks } from "@/lib/auraSync";
 import type { Level as MapLevel } from "@tew/domain";
-import { listCharacters } from "@/lib/db/catalog";
+import { listCharacters } from "@/lib/characters";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
 import { allegianceOf, relation } from "@/lib/sides";
 import { scriptNames } from "@/lib/scriptNames";
