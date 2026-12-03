@@ -157,7 +157,7 @@ test("a trigger outcome sets an area off (it catches whoever is in it now) or sw
   const lv = level();
   const pit = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Trap door", look: "fog", area: areaFromDrawn({ shape: "rect", x: 4, y: 0, w: 2, h: 2 }), damage: "5", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["leave"], drawn: true, visibility: "hidden" });
   const tok = placeCharacterToken(lv, character("Max", { health: "20" }), 4, 0);
-  const lever = (to: "activate" | "deactivate") => fireTrigger(lv, { id: 0, name: "Lever", area: { shape: "rect", x: 0, y: 0, w: 1, h: 1 }, firesWhen: [], who: "", often: "always", outcomes: [{ kind: "hazard", hazard: pit, to }], firedFor: [] }, null);
+  const lever = (to: "activate" | "deactivate") => fireTrigger(lv, { id: 0, name: "Lever", area: { shape: "rect", x: 0, y: 0, w: 1, h: 1 }, firesWhen: [], who: "", often: "always", outcomes: [{ kind: "hazard", hazard: pit, to }], firedFor: [], interact: false, visibility: "gm", findDc: 14, found: false }, null);
   const f = lever("activate");
   assert.equal(tokenHealth(tok)!.current, 15, "it caught them where they stood");
   assert.ok(f.told.get(tok)?.some((t) => /Trap door/.test(t)));

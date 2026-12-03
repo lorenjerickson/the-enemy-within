@@ -28,10 +28,10 @@ export interface MapTrigger {
   often: TrapOften;
   outcomes: TriggerOutcome[];
   firedFor: number[]; // tokens it has fired for
-  interact?: boolean; // also fires when someone within reach Interacts with it (a lever, a switch, an object: by its name)
-  visibility?: "gm" | "hidden" | "shown"; // players: never see it (default); see it once found (a Search beating findDc, setting it off); always
-  findDc?: number;
-  found?: boolean;
+  interact: boolean; // also fires when someone within reach Interacts with it (a lever, a switch, an object: by its name)
+  visibility: "gm" | "hidden" | "shown"; // players: never see it (default); see it once found (a Search beating findDc, setting it off); always
+  findDc: number;
+  found: boolean;
 }
 
 /** Whether players see a trigger on the map (a found pressure plate, a lever in plain sight). */

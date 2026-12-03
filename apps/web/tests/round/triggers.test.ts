@@ -4,7 +4,7 @@ import { attack, fighter, move, mover, resolve } from "./harness";
 import type { MapTrigger } from "@/lib/triggers";
 
 const wire = (t: Partial<MapTrigger> = {}): MapTrigger => ({
-  id: 1, name: "Alarm wire", area: { shape: "line", x1: 3, y1: -2, x2: 3, y2: 2 }, firesWhen: ["enter"], who: "", often: "once", outcomes: [{ kind: "script", script: "game.vars.alarm = true" }], firedFor: [], ...t,
+  id: 1, name: "Alarm wire", area: { shape: "line", x1: 3, y1: -2, x2: 3, y2: 2 }, firesWhen: ["enter"], who: "", often: "once", outcomes: [{ kind: "script", script: "game.vars.alarm = true" }], firedFor: [], interact: false, visibility: "gm", findDc: 14, found: false, ...t,
 });
 
 test("crossing a trigger mid-round notes it, the second it happens, for the GM", () => {

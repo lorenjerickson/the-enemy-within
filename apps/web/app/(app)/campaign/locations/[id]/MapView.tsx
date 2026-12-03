@@ -1395,7 +1395,7 @@ export default function MapView({
       }
       if (selected === "triggers") {
         startTransition(async () => {
-          changeTriggers({ add: { id: -Date.now(), name: "Trigger", area, firesWhen: ["enter"], who: "", often: "once", outcomes: [], firedFor: [] } });
+          changeTriggers({ add: { id: -Date.now(), name: "Trigger", area, firesWhen: ["enter"], who: "", often: "once", outcomes: [], firedFor: [], interact: false, visibility: "gm", findDc: 14, found: false } });
           await placeTrigger(locationId, levelId, area);
         });
         return;
