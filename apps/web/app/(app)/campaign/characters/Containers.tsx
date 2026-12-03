@@ -1,4 +1,4 @@
-import { characterContainers } from "@/lib/db/catalog";
+import { characterContainers } from "@/lib/characters";
 import { addContainerItem, removeContainerStack } from "./actions";
 import { currentScope, services } from "@/lib/services";
 

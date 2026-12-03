@@ -2,7 +2,7 @@
  * Characters for the app (productization Phase 2, P2-6a-6): thin wrappers over services.characters with plain ids
  * (server code only: they reach the database; client components import the types from lib/catalog).
  */
-import type { CharacterId, CreatureId, RankId, UserId } from "@tew/domain";
+import type { CharacterId, CreatureId, ItemId, RankId, UserId } from "@tew/domain";
 import type { Creature } from "@/lib/catalog";
 import type { CharacterFields } from "@tew/services/characters";
 import { currentScope, services } from "@/lib/services";
@@ -43,3 +43,16 @@ export const listPartyMembers = () => services.characters.party(currentScope());
 
 /** A player's characters, by name. */
 export const listPlayerCharacters = (playerId: number) => services.characters.charactersOf(currentScope(), playerId as UserId);
+
+/** Their worn containers, each with its stacks. */
+export const characterContainers = (id: number) => services.characters.containers(currentScope(), id as CharacterId);
+
+/** Puts items in a container: onto a stack of the same item with room first, then into free slots. Returns how many didn't fit. */
+export const addToContainer = (id: number, containerId: number, itemId: number, qty: number): number =>
+  services.characters.addToContainer(currentScope(), id as CharacterId, containerId as ItemId, itemId as ItemId, qty);
+
+/** Takes up to `qty` off a stack (the stack goes when it's empty). */
+export const takeFromStack = (stackId: number, qty = 1) => services.characters.takeFromStack(currentScope(), stackId, qty);
+
+/** Takes one of an item out of whichever of their worn containers has it; the container it came from, or null. */
+export const takeCarried = (id: number, itemId: number): number | null => services.characters.takeCarried(currentScope(), id as CharacterId, itemId as ItemId);
