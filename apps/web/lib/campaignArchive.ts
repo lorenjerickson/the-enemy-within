@@ -53,11 +53,14 @@ export function exportCampaign(): Uint8Array {
 export async function importCampaignFile(zipPath: string): Promise<{ tables: number; rows: number; files: number }> {
   // First campaign.json alone: an archive this server can't take is refused before anything changes (media included).
   const json = JSON.parse(Buffer.concat((await readZip(zipPath, false)).json).toString("utf8")) as CampaignJson;
-  if (json.format !== ARCHIVE_FORMAT) throw new Error(json.format === "the-enemy-within/campaign/1"
-    ? "This export was made before effects' durations changed (December 2026) and can't be imported: nothing was changed. Export the campaign again from a server running the current version."
-    : json.format === "the-enemy-within/campaign/2"
-    ? "This export was made before map triggers' hazard outcomes changed to activate / deactivate (December 2026) and can't be imported: nothing was changed. Export the campaign again from a server running the current version."
-    : `Unknown export format "${json.format}": nothing was changed.`);
+  if (json.format !== ARCHIVE_FORMAT) {
+    // Why, for the server's log only (Loren, D7): the GM can't do anything about it.
+    const why = json.format === "the-enemy-within/campaign/1" ? "made before effects' durations changed (E6)"
+      : json.format === "the-enemy-within/campaign/2" ? "made before map triggers' hazard outcomes became activate / deactivate (M-D1b)"
+      : "an unknown format";
+    console.warn(`Campaign import refused: format "${json.format}" (${why}); this server takes "${ARCHIVE_FORMAT}". Nothing was changed.`);
+    throw new Error("This export cannot be imported because it is incompatible with the current application version.");
+  }
   const { files } = await readZip(zipPath, true);
   const counts = replaceTables(json);
   settleEffects(); // the built-in and seeded effects

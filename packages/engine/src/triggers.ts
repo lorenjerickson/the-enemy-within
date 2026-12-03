@@ -42,7 +42,7 @@ export const OUTCOME_KINDS: [TriggerOutcome["kind"], string][] = [
   ["hazard", "a hazard"], ["stop", "stop them"], ["script", "run a script"],
 ];
 
-/** "opens Cellar door", "turns Lamp off", "sets off Spike pit"… (`name` names the thing by id). */
+/** "opens Cellar door", "turns Lamp off", "activates Spike pit"… (`name` names the thing by id). */
 export function describeOutcome(o: TriggerOutcome, name: (kind: TriggerOutcome["kind"], id: number) => string = (_, id) => `#${id}`): string {
   switch (o.kind) {
     case "door": return `${o.to === "close" ? "closes" : `${o.to}s`} ${name("door", o.door)}`;
@@ -50,7 +50,7 @@ export function describeOutcome(o: TriggerOutcome, name: (kind: TriggerOutcome["
     case "vfx": return `turns ${name("vfx", o.vfx)} ${o.on ? "on" : "off"}`;
     case "secret": return `reveals ${name("secret", o.secret)}`;
     case "discovery": return `reveals ${name("discovery", o.discovery)}`;
-    case "hazard": return o.to === "activate" ? `sets off ${name("hazard", o.hazard)}` : `turns ${name("hazard", o.hazard)} off`; // words until the M-D Wording step
+    case "hazard": return `${o.to === "activate" ? "activates" : "deactivates"} ${name("hazard", o.hazard)}`;
     case "stop": return "stops them";
     case "script": return "runs a script";
   }

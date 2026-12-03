@@ -36,6 +36,6 @@ test("outcomes in words", () => {
   assert.equal(describeOutcome({ kind: "door", door: 1, to: "close" }, name), "closes door 1");
   assert.equal(describeOutcome({ kind: "door", door: 1, to: "unlock" }, name), "unlocks door 1");
   assert.equal(describeOutcome({ kind: "light", light: 2, on: false }, name), "turns light 2 off");
-  assert.equal(describeOutcome({ kind: "hazard", hazard: 4, to: "activate" }, name), "sets off hazard 4");
+  assert.equal(describeOutcome({ kind: "hazard", hazard: 4, to: "activate" }, name), "activates hazard 4");
   assert.equal(describeOutcome({ kind: "stop" }), "stops them");
 });

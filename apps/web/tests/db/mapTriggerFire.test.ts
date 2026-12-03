@@ -95,7 +95,7 @@ test("a pressure plate: hidden until found; setting it off finds it (they're tol
   const t = getMapTrigger(id)!;
   assert.deepEqual([t.visibility, t.findDc, t.found, triggerSeen(t)], ["hidden", 16, false, false]);
   const tok = placeCharacterToken(lv, character("Pell"), 20, 0);
-  assert.deepEqual(fireTrigger(lv, t, tok).told.get(tok), ["You set off Pressure plate."]);
+  assert.deepEqual(fireTrigger(lv, t, tok).told.get(tok), ["You activated Pressure plate."]);
   assert.equal(triggerSeen(getMapTrigger(id)!), true, "found");
   assert.equal(fireTrigger(lv, getMapTrigger(id)!, tok).told.get(tok), undefined, "found already: nothing more to tell");
   assert.equal(triggerSeen({ visibility: "gm", found: true }), false, "GM-only ones never");

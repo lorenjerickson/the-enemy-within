@@ -49,7 +49,7 @@ test("an import with extra or missing columns still loads; other formats are ref
   assert.equal(listCharacters().length, json.tables.characters.length);
 
   const wrong = zipAt("wrong.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ ...json, format: "someone-else/1" })) }));
-  await assert.rejects(importCampaignFile(wrong), /Unknown export format/);
+  await assert.rejects(importCampaignFile(wrong), /incompatible with the current application version/);
   const empty = zipAt("empty.zip", zipSync({ "readme.txt": strToU8("hi") }));
   await assert.rejects(importCampaignFile(empty), /campaign.json is missing/);
 });
@@ -67,7 +67,7 @@ test("an older export's lasting_areas come back as hazards (the table was rename
 test("an archive from before E6 (format 1) is refused with a clear message, and nothing changes: no tables, no media", async () => {
   const before = listItems().length;
   const zip = zipAt("old.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/1", exported: "2026-11-30", tables: { items: [] } })), "images/old-only.png": strToU8("x") }));
-  await assert.rejects(importCampaignFile(zip), /made before effects' durations changed.*nothing was changed/);
+  await assert.rejects(importCampaignFile(zip), /cannot be imported because it is incompatible with the current application version/);
   assert.equal(listItems().length, before, "tables untouched");
   assert.ok(!fs.existsSync(path.join(IMAGE_DIR, "old-only.png")), "no media written");
 });
@@ -75,6 +75,6 @@ test("an archive from before E6 (format 1) is refused with a clear message, and 
 test("an archive from before D1b (format 2) is refused with a clear message, and nothing changes", async () => {
   const before = listItems().length;
   const zip = zipAt("old2.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/2", exported: "2026-12-02", tables: { items: [] } })) }));
-  await assert.rejects(importCampaignFile(zip), /hazard outcomes changed.*nothing was changed/);
+  await assert.rejects(importCampaignFile(zip), /cannot be imported because it is incompatible with the current application version/);
   assert.equal(listItems().length, before, "tables untouched");
 });

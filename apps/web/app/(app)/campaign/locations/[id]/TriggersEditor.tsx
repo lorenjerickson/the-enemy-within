@@ -56,7 +56,7 @@ export function AddOutcome({ things, scripts = [], onAdd }: { things: TriggerThi
           </select>
         )}
         {(PICKS as string[]).includes(kind) && !list.length && <span className="text-xs opacity-60">none on this level yet</span>}
-        {kind === "hazard" && <select className="select select-xs w-auto" value={to === "deactivate" ? "deactivate" : "activate"} onChange={(e) => setTo(e.target.value)}>{(["activate", "deactivate"] as const).map((v) => <option key={v} value={v}>{v === "activate" ? "set it off" : "switch off"}</option>)}</select>}
+        {kind === "hazard" && <select className="select select-xs w-auto" value={to === "deactivate" ? "deactivate" : "activate"} onChange={(e) => setTo(e.target.value)}>{(["activate", "deactivate"] as const).map((v) => <option key={v} value={v}>{v === "activate" ? "activate it" : "deactivate it"}</option>)}</select>}
         {kind === "door" && <select className="select select-xs w-auto" value={to} onChange={(e) => setTo(e.target.value)}>{["open", "close", "lock", "unlock"].map((v) => <option key={v} value={v}>{v}</option>)}</select>}
         {(kind === "light" || kind === "vfx") && <select className="select select-xs w-auto" value={on} onChange={(e) => setOn(e.target.value)}><option value="on">on</option><option value="off">off</option></select>}
         <button type="button" className="btn btn-xs" disabled={!ready} onClick={add}>Add</button>
@@ -132,7 +132,7 @@ export default function TriggersEditor({ locationId, shape, onShape, triggers, t
           </button>
         ))}
       </div>
-      <p className="text-xs opacity-60">{SHAPES.find(([s]) => s === shape)![2]}. When someone comes into it, it opens doors, switches lights, sets off hazards, runs a script… Players never see triggers.</p>
+      <p className="text-xs opacity-60">{SHAPES.find(([s]) => s === shape)![2]}. When someone comes into it, it opens doors, switches lights, activates hazards, runs a script… Players never see triggers.</p>
       {triggers.length ? (
         <ul className="space-y-1">
           {triggers.map((t) => (

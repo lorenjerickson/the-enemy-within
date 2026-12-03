@@ -32,7 +32,7 @@ export interface Fired {
 export function fireTrigger(levelId: number, t: MapTrigger, tokenId: number | null): Fired {
   if (tokenId !== null) markMapTriggerSprung(t.id, tokenId);
   const told = new Map<number, string[]>(), done: string[] = [];
-  if (tokenId !== null && t.visibility === "hidden" && !t.found) { setMapTriggerFound(t.id); told.set(tokenId, [`You set off ${t.name}.`]); } // found: they felt it click
+  if (tokenId !== null && t.visibility === "hidden" && !t.found) { setMapTriggerFound(t.id); told.set(tokenId, [`You activated ${t.name}.`]); } // found: they felt it click
   for (const o of t.outcomes) {
     if (o.kind === "door") {
       if (o.to === "open") { setDoorLocked(o.door, false); setDoorOpen(o.door, true); } // a trigger's door opens even if locked (a portcullis)
@@ -59,7 +59,7 @@ export function fireTrigger(levelId: number, t: MapTrigger, tokenId: number | nu
     done.push(describeOutcome(o, (kind, id) => (kind === "door" ? getDoor(id)?.name || `door ${id}` : `${kind} ${id}`)));
   }
   const by = tokenId !== null ? listTokens(levelId).find((x) => x.id === tokenId)?.name : undefined;
-  services.gameSessions.log(currentScope(), `⚡ ${t.name}${by ? ` (set off by ${by})` : ""}: ${done.join(", ") || "nothing"}.`);
+  services.gameSessions.log(currentScope(), `⚡ ${t.name}${by ? ` (activated by ${by})` : ""}: ${done.join(", ") || "nothing"}.`);
   return { trigger: t, stops: t.outcomes.some((o) => o.kind === "stop"), told };
 }
 
