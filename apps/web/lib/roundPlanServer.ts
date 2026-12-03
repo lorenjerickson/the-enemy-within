@@ -4,7 +4,7 @@ import { getItem } from "@/lib/db/items";
 import { setPlanRolled, getRoundPlan, saveRoundPlan } from "@/lib/db/rounds";
 import { getEncounter } from "@/lib/db/encounters";
 import { isGridlessLevel } from "@/lib/db/maps";
-import { listStructures } from "@/lib/db/structures";
+import { listStructures } from "@/lib/structures";
 import { snapHeight } from "@/lib/gravity";
 import { FEET_PER_SQUARE, crosses, reachableSquares, shortestPath, squareKey } from "@/lib/movement";
 import { CHASE_ACTIONS, actionKind, type PlayerActionId } from "@/lib/playerActions";

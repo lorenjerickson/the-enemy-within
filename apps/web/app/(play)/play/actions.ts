@@ -20,7 +20,7 @@ import { type RollAction } from "@/lib/db/rolls";
 import type { Viewer as User } from "@/lib/actor";
 import { addPing, listPings, type Ping, listMapFx } from "@/lib/db/mapThings";
 import { closeRollRequest, settleInitiative, getOpenRollRequest, requestRoll, saveRollResult, assistOpenRequest } from "@/lib/db/rolls";
-import { getDoor, setDoorLocked, listStructures, setDoorOpen } from "@/lib/db/structures";
+import { getDoor, setDoorLocked, listStructures, setDoorOpen } from "@/lib/structures";
 import { isGridlessLevel, isPortraitLevel, getGmLevelId } from "@/lib/levels";
 import { getPlayerToken, walkToken, listSightings, moveToken, moveTokenToLevel, getLinkPrompt, clearLinkPrompt, setStandingOrder, clearStandingOrder, listTokens, addTokenWalk, listTokenWalks, tokenLabels, setAssist, listHidden, setHidden } from "@/lib/db/tokens";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
@@ -81,7 +81,7 @@ async function pickLockNow(doorId: number): Promise<{ error?: string; told?: str
   const { user, me, error } = await acting();
   if (error) return { error };
   const door = getDoor(Number(doorId));
-  if (!me || !door || door.level_id !== me.level_id) return { error: "That door isn't here" };
+  if (!me || !door || door.levelId !== me.level_id) return { error: "That door isn't here" };
   if (!door.locked) return { error: "It isn't locked" };
   if (distanceToDoor({ x: me.col + 0.5, y: me.row + 0.5 }, door) > REACH) return { error: "You're too far away" };
   const spec = skillCheckFor(me.token_id, "sleight of hand", JSON.parse(me.attributes) as Attributes);
@@ -99,7 +99,7 @@ async function interactDoorNow(doorId: number): Promise<{ error?: string }> {
   const { user, me, error } = await acting();
   if (error) return { error };
   const door = getDoor(Number(doorId));
-  if (!me || !door || door.level_id !== me.level_id) return { error: "That door isn't here" };
+  if (!me || !door || door.levelId !== me.level_id) return { error: "That door isn't here" };
   if (getEncounter(me.level_id)) return { error: "In an encounter, plan it for the round instead" };
   if (distanceToDoor({ x: me.col + 0.5, y: me.row + 0.5 }, door) > REACH) return { error: "You're too far away" };
   if (door.locked) return { error: "It's locked" };
