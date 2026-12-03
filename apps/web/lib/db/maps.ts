@@ -29,11 +29,12 @@ export function getLocation(id: number): Location | undefined {
 }
 
 /** Inserts when id is null, otherwise updates. */
-export function saveLocation(id: number | null, l: Omit<Location, "id">): void {
+export function saveLocation(id: number | null, l: Omit<Location, "id">): number {
   if (id === null) {
-    db.prepare<Omit<Location, "id">>("INSERT INTO locations (parent_id, name, description) VALUES (@parentId, @name, @description)").run(l);
+    return Number(db.prepare<Omit<Location, "id">>("INSERT INTO locations (parent_id, name, description) VALUES (@parentId, @name, @description)").run(l).lastInsertRowid);
   } else {
     db.prepare<Location>("UPDATE locations SET parent_id = @parentId, name = @name, description = @description WHERE id = @id").run({ ...l, id });
+    return id;
   }
 }
 

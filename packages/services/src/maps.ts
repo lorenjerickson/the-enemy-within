@@ -14,7 +14,8 @@ export interface MapRepository {
   saveLocation(scope: WorldScope, id: LocationId | null, l: LocationFields): LocationId;
   /** Top level first; a location always has at least one (a "Ground" is made if it has none). */
   levels(scope: WorldScope, locationId: LocationId): Level[];
-  addLevel(scope: WorldScope, locationId: LocationId, name: string): LevelId;
+  /** On top, or above / below another of its levels. */
+  addLevel(scope: WorldScope, locationId: LocationId, name: string, relativeTo?: { levelId: LevelId; where: "above" | "below" }): LevelId;
   removeLevel(scope: WorldScope, levelId: LevelId): void;
   saveLevelSettings(scope: WorldScope, levelId: LevelId, settings: LevelSettings): void;
   setLayerHidden(scope: WorldScope, levelId: LevelId, layer: MapLayer, hidden: boolean): void;
@@ -33,7 +34,8 @@ export interface MapsService {
   /** Adds (id null) or saves a location; its parent must exist and can't be itself or inside it. */
   saveLocation(scope: WorldScope, id: LocationId | null, l: LocationFields): LocationId;
   levels(scope: WorldScope, locationId: LocationId): Level[];
-  addLevel(scope: WorldScope, locationId: LocationId, name: string): LevelId;
+  /** On top, or above / below another of its levels. */
+  addLevel(scope: WorldScope, locationId: LocationId, name: string, relativeTo?: { levelId: LevelId; where: "above" | "below" }): LevelId;
   removeLevel(scope: WorldScope, levelId: LevelId): void;
   saveLevelSettings(scope: WorldScope, levelId: LevelId, settings: LevelSettings): void;
   setLayerHidden(scope: WorldScope, levelId: LevelId, layer: MapLayer, hidden: boolean): void;
@@ -58,7 +60,7 @@ export function mapsService(repo: MapRepository): MapsService {
       return repo.saveLocation(scope, id, l);
     },
     levels: (scope, locationId) => repo.levels(scope, locationId),
-    addLevel: (scope, locationId, name) => repo.addLevel(scope, locationId, name),
+    addLevel: (scope, locationId, name, relativeTo) => repo.addLevel(scope, locationId, name, relativeTo),
     removeLevel: (scope, levelId) => repo.removeLevel(scope, levelId),
     saveLevelSettings: (scope, levelId, settings) => repo.saveLevelSettings(scope, levelId, settings),
     setLayerHidden: (scope, levelId, layer, hidden) => repo.setLayerHidden(scope, levelId, layer, hidden),

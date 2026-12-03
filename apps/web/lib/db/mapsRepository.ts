@@ -1,0 +1,37 @@
+/**
+ * The maps service's SQLite repository (productization Phase 2, M-A): locations, levels and their settings, the party
+ * start and the GM's view, over lib/db/maps.ts. One world and one campaign until Phase 5.
+ */
+import type { LevelId, LocationId } from "@tew/domain";
+import type { MapRepository } from "@tew/services/maps";
+import { assertSingle } from "@tew/services/scope";
+import {
+  addLevel, clearPartyStart, getCurrentLevelId, getLocation, getPartyStart, listLevels, listLocations, removeLevel, saveBackground, saveFigureHeight,
+  saveGrid, saveHideWalls, saveIllumination, saveLocation, saveMapImage, savePartyStart, saveTemplateColors, setGmViewLevel, setLayerVisible,
+} from "@/lib/db/maps";
+import { db } from "@/lib/db/connection";
+
+export const sqliteMaps: MapRepository = {
+  locations(scope) { assertSingle(scope); return listLocations().map(({ path: _p, ...l }) => ({ ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId })); },
+  location(scope, id) { assertSingle(scope); const l = getLocation(id); return l ? { ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId } : undefined; },
+  saveLocation(scope, id, l) { assertSingle(scope); return saveLocation(id, l) as LocationId; },
+  levels(scope, locationId) { assertSingle(scope); return listLevels(locationId).map((l) => ({ ...l, id: l.id as LevelId, locationId: l.locationId as LocationId })); },
+  addLevel(scope, locationId, name, relativeTo) { assertSingle(scope); return addLevel(locationId, name, relativeTo) as LevelId; },
+  removeLevel(scope, levelId) { assertSingle(scope); removeLevel(levelId); },
+  saveLevelSettings(scope, levelId, s) {
+    assertSingle(scope);
+    if (s.background) saveBackground(levelId, s.background);
+    if (s.mapImage) saveMapImage(levelId, s.mapImage);
+    if (s.grid) saveGrid(levelId, s.grid);
+    if (s.templateColors) saveTemplateColors(levelId, s.templateColors);
+    if (s.illumination !== undefined) saveIllumination(levelId, s.illumination);
+    if (s.figureHeight !== undefined) saveFigureHeight(levelId, s.figureHeight);
+    if (s.hideWalls !== undefined) saveHideWalls(levelId, s.hideWalls);
+  },
+  setLayerHidden(scope, levelId, layer, hidden) { assertSingle(scope); setLayerVisible(levelId, layer, !hidden); },
+  partyStart(scope) { assertSingle(scope); const p = getPartyStart(); return p ? { levelId: p.level_id as LevelId, x: p.x, y: p.y, w: p.w, h: p.h } : undefined; },
+  savePartyStart(scope, start) { assertSingle(scope); if (start) savePartyStart(start.levelId, start); else clearPartyStart(); },
+  gmViewLevel(scope) { assertSingle(scope); return (db.prepare<[], { level_id: number | null }>("SELECT m.id AS level_id FROM gm_view g JOIN map_levels m ON m.id = g.level_id").get()?.level_id ?? undefined) as LevelId | undefined; },
+  setGmViewLevel(scope, levelId) { assertSingle(scope); setGmViewLevel(levelId); },
+  partyLevel(scope) { assertSingle(scope); return getCurrentLevelId() as LevelId | undefined; },
+};
