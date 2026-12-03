@@ -30,7 +30,7 @@ test("walking into a dormant hazard springs it: damage, effects, the walk stops;
   assert.equal(w.stopped, true);
   assert.deepEqual(w.walked.at(-1), { x: 3, y: 0 }, "stopped in the pit");
   assert.equal(tokenHealth(tok)!.current, 14);
-  assert.ok(w.told.some((t) => /You set off a trap \(Spike pit\)! You're hurt: moderate \(-6\), you're hobbled, you stop where you are\./.test(t)), w.told.join(" | "));
+  assert.ok(w.told.some((t) => /You activated a trap \(Spike pit\)! You're hurt: moderate \(-6\), you're hobbled, you stop where you are\./.test(t)), w.told.join(" | "));
   assert.ok(listEffectInstances(lv).get(tok)?.some((a) => a.effect.name === "Hobbled"));
   const h = getLastingArea(id) as Hazard;
   assert.deepEqual(h.activatedOn, [tok]);

@@ -12,7 +12,7 @@ const pit = (t: Partial<RoundTrap> = {}): RoundTrap => ({
 test("walking into a trap mid-round springs it in that second", () => {
   const r = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20 }) }, { traps: [pit()] });
   assert.equal(r.hp.get(1), 14);
-  assert.match(r.at(2), /T1 sets off Spike pit \(6 piercing damage; 14 left\)/);
+  assert.match(r.at(2), /T1 activates Spike pit \(6 piercing damage; 14 left\)/);
   assert.deepEqual(r.trapsSprung, [{ trapId: 1, tokenId: 1 }]);
 });
 
@@ -65,10 +65,10 @@ test("a player's character rolls their own save against a trap: the round waits 
 
 test("traps that catch whoever starts or ends the round in them", () => {
   const start = resolve([mover(1, { col: 2, row: 0 }, [move(4, 0, 10)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ firesWhen: ["start"] })] });
-  assert.match(start.at(1), /sets off Spike pit/);
+  assert.match(start.at(1), /activates Spike pit/);
   const end = resolve([mover(1, { col: 0, row: 0 }, [move(2, 0, 10)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ firesWhen: ["end"] })] });
   assert.equal(end.at(2), "", "not on the way in");
-  assert.match(end.at(6), /sets off Spike pit/);
+  assert.match(end.at(6), /activates Spike pit/);
 });
 
 test("a trap's damage can put someone down", () => {
@@ -90,10 +90,10 @@ test("round stories: whoever set it off learns how bad (and their own damage); t
   const { storyFor, gmStory } = await import("@/lib/roundStory");
   const r = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ stops: true })] });
   const mine = [...storyFor(r.story, 1, () => "Ann").values()].flat();
-  assert.deepEqual(mine, ["You set off a trap (Spike pit): moderate (-6), and it stops you in your tracks."]);
-  assert.deepEqual(gmStory(r.story, () => "Ann").flatMap((x) => x.lines), ["Ann sets off Spike pit: moderate damage (6); it stops them."]);
+  assert.deepEqual(mine, ["You activated a trap (Spike pit): moderate (-6), and it stops you in your tracks."]);
+  assert.deepEqual(gmStory(r.story, () => "Ann").flatMap((x) => x.lines), ["Ann activates Spike pit: moderate damage (6); it stops them."]);
   const saved = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ saveAttr: "agility", saveHalf: false, stops: false })] });
-  assert.deepEqual([...storyFor(saved.story, 1, () => "Ann").values()].flat(), ["You set off a trap (Spike pit): you get clear."]);
+  assert.deepEqual([...storyFor(saved.story, 1, () => "Ann").values()].flat(), ["You activated a trap (Spike pit): you get clear."]);
 });
 
 test("one d20 per interaction: a trap's two effects with saves of different kinds share one throw; the player is asked once", () => {

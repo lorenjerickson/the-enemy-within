@@ -652,7 +652,7 @@ export function resolveMovement(
       if (after <= 0 && before > 0) { down.add(id); story.push({ sec, k: "down", who: id }); }
     }
     if (t.stops && !down.has(id)) { trapped.add(id); parts.push("stopped where they are"); }
-    log.push(`${sec} s: ${nameOf(id)} sets off ${t.name}${parts.length ? ` (${parts.join("; ")})` : ""}.`);
+    log.push(`${sec} s: ${nameOf(id)} activates ${t.name}${parts.length ? ` (${parts.join("; ")})` : ""}.`);
     story.splice(story.length - (down.has(id) && dmg ? 1 : 0), 0, { sec, k: "trap", who: id, name: t.name, outcome: !s ? "hit" : saved ? (dmg ? "half" : "save") : "hit", hurt: hurt(id, dmg), ...(dmg ? { dmg } : {}), ...(t.stops ? { stops: true } : {}) }); // before their "down"
     if (down.has(id)) log.push(`${sec} s: ${nameOf(id)} is down.`);
     const hangs = !!t.damage && !!s; // its effects hang off its damage save (else each has its own)

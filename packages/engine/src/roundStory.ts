@@ -126,7 +126,7 @@ export function storyFor(events: StoryEvent[], me: number, name: (id: number) =>
       case "healed": add(e.sec, e.much > 0 ? `You feel better (+${e.much}, ${e.source}).` : `${e.source} does you no more good: you're already well.`); break;
       case "trap": {
         const how = e.outcome === "save" ? (e.dmg ? `you partly get clear: ${taken(e.hurt, e.dmg)}` : "you get clear") : e.dmg ? `${e.outcome === "half" ? "you partly get clear: " : ""}${taken(e.hurt, e.dmg)}` : "";
-        add(e.sec, mine ? `You set off a trap (${e.name})${how ? `: ${how}` : ""}${e.stops ? ", and it stops you in your tracks" : ""}.` : `${subj} sets off a trap (${e.name}).`);
+        add(e.sec, mine ? `You activated a trap (${e.name})${how ? `: ${how}` : ""}${e.stops ? ", and it stops you in your tracks" : ""}.` : `${subj} activates a trap (${e.name}).`);
         break;
       }
       case "caught": {
@@ -211,7 +211,7 @@ export function gmStory(events: StoryEvent[] | undefined, name: (id: number) => 
       }
       case "area": add(e.sec, `${who} uses ${e.name}.`); break;
       case "ability": add(e.sec, `${who} uses ${e.name}${e.target === null ? "" : e.target === e.who ? " on themselves" : ` on ${n(e.target)}`}.`); break;
-      case "trap": add(e.sec, `${who} sets off ${e.name}: ${e.outcome === "save" && !e.dmg ? "they get clear" : `${e.outcome === "half" ? "partly clear, " : ""}${hurt(e.hurt, e.dmg)}`}${e.stops ? "; it stops them" : ""}.`); break;
+      case "trap": add(e.sec, `${who} activates ${e.name}: ${e.outcome === "save" && !e.dmg ? "they get clear" : `${e.outcome === "half" ? "partly clear, " : ""}${hurt(e.hurt, e.dmg)}`}${e.stops ? "; it stops them" : ""}.`); break;
       case "link": add(e.sec, `${who} reaches the way to ${e.to}.`); break;
       case "stopShort": add(e.sec, `${who} stops short: ${n(e.by)} is in the way.`); break;
       case "door": add(e.sec, `${who} ${e.open ? "opens" : "closes"} ${e.name}.`); break;

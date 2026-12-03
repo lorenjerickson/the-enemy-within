@@ -38,9 +38,9 @@ export function landSprung(levelId: number, tokenId: number, t: SpringSpec, acti
   const checks: Check[] = hasSave ? [{ attr, dc: t.dc, decides: t.half ? "halves the damage" : "avoids the damage" }] : t.effects.flatMap(effectCheck);
   const totalOf = throwFor(levelId, tokenId, t.name, checks, action, rolled);
   if (!totalOf) {
-    const line = `${name} sets off ${t.name} (waiting for their roll).`;
+    const line = `${name} activates ${t.name} (waiting for their roll).`;
     services.gameSessions.log(currentScope(), line);
-    return { gm: line, player: `You set off a trap (${t.name})! Roll your ${checks[0].attr} save.${t.stops ? " You stop where you are." : ""}` };
+    return { gm: line, player: `You activated a trap (${t.name})! Roll your ${checks[0].attr} save.${t.stops ? " You stop where you are." : ""}` };
   }
   const save = hasSave ? { total: totalOf(attr) } : null;
   const saved = !!save && save.total >= t.dc;
@@ -67,9 +67,9 @@ export function landSprung(levelId: number, tokenId: number, t: SpringSpec, acti
     you.push(`you're ${c.name.toLowerCase()}`);
   }
   if (t.stops) you.push("you stop where you are");
-  const line = `${name} sets off ${t.name}${gm.length ? `: ${gm.join("; ")}` : ""}.`;
+  const line = `${name} activates ${t.name}${gm.length ? `: ${gm.join("; ")}` : ""}.`;
   services.gameSessions.log(currentScope(), line);
-  return { gm: line, player: `You set off a trap (${t.name})! ${you.join(", ").replace(/^./, (c) => c.toUpperCase()) || "Nothing seems to happen"}.` };
+  return { gm: line, player: `You activated a trap (${t.name})! ${you.join(", ").replace(/^./, (c) => c.toUpperCase()) || "Nothing seems to happen"}.` };
 }
 
 export interface HazardSprung { hazard: Hazard; tokenId: number; stops: boolean; gm: string; player: string }

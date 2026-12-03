@@ -34,10 +34,10 @@ test("presets fill in the answers, and the settings later questions ask about", 
 
 test("the card and the answer lines in plain words", () => {
   const t = applyPreset(answersFromHazard({ name: "Spike pit" }), "trap");
-  assert.deepEqual(hazardCard(t), ["It waits until someone comes into it or a map trigger sets it off; then it acts at once on whoever is in it.", "It's for anyone, once for each creature, and stops whoever sets it off.", "Players see it once it goes off, or a Search beats DC 14."]);
+  assert.deepEqual(hazardCard(t), ["It waits until someone comes into it or a map trigger activates it; then it acts at once on whoever is in it.", "It's for anyone, once for each creature, and stops whoever activates it.", "Players see it once it goes off, or a Search beats DC 14."]);
   const gas = { ...t, activatedBy: [], activeFor: "time" as const, activeRounds: 10, fires: ["start" as const], stops: false, often: "always" as const };
-  assert.deepEqual(hazardCard(gas), ["It waits until a map trigger sets it off; then it stays active for 10 rounds.", "While active, it catches whoever starts a round in it.", "It's for anyone, every time.", "Players see it once it goes off, or a Search beats DC 14."]);
-  assert.deepEqual(answerLine("activation", gas), ["Activation", "Waits until a map trigger sets it off"]);
+  assert.deepEqual(hazardCard(gas), ["It waits until a map trigger activates it; then it stays active for 10 rounds.", "While active, it catches whoever starts a round in it.", "It's for anyone, every time.", "Players see it once it goes off, or a Search beats DC 14."]);
+  assert.deepEqual(answerLine("activation", gas), ["Activation", "Waits until a map trigger activates it"]);
 });
 
 test("part 2: what it does, who sees and hears it, how long, to settings and back", () => {

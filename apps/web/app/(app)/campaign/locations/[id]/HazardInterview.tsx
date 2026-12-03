@@ -86,22 +86,22 @@ export default function HazardInterview({ locationId, hazard, isNew, effects, so
         )}
         {at === "activation" && (
           <>
-            <div className="font-semibold">Is it always active, or does it wait to be set off?</div>
-            <Choices value={a.activation} options={[["always", "Always active", "while it's switched on (a fire wall, a cloud)"], ["dormant", "Waits to be set off", "a trap: then it acts"]]} onPick={(activation) => set({ activation, ...(activation === "dormant" && !a.activatedBy.length && !a.activatedByTrigger ? { activatedBy: ["enter"] } : {}) })} />
+            <div className="font-semibold">Is it always active, or does it wait to be activated?</div>
+            <Choices value={a.activation} options={[["always", "Always active", "unless it's deactivated (a fire wall, a cloud)"], ["dormant", "Dormant until activated", "a trap: then it acts"]]} onPick={(activation) => set({ activation, ...(activation === "dormant" && !a.activatedBy.length && !a.activatedByTrigger ? { activatedBy: ["enter"] } : {}) })} />
             {a.activation === "dormant" && (
               <div className="grid gap-1 sm:grid-cols-2">
                 {SET_OFF_BY.map(([k, label]) => (
                   <label key={k} className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={a.activatedBy.includes(k)} onChange={(e) => set({ activatedBy: toggle(a.activatedBy, k, e.target.checked) })} />when {label}</label>
                 ))}
-                <label className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={a.activatedByTrigger} onChange={(e) => set({ activatedByTrigger: e.target.checked })} />when a map trigger sets it off (a lever, a plate elsewhere)</label>
+                <label className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={a.activatedByTrigger} onChange={(e) => set({ activatedByTrigger: e.target.checked })} />when a map trigger activates it (a lever, a plate elsewhere)</label>
               </div>
             )}
           </>
         )}
         {at === "activeFor" && (
           <>
-            <div className="font-semibold">Once it's set off, how long is it active?</div>
-            <Choices value={a.activeFor} options={[["instant", "An instant", "it acts once on whoever is in it (a pit)"], ["time", "A number of rounds", "it becomes a cloud, a fire… for a while"], ["untilOff", "Until it's switched off", ""]]} onPick={(activeFor) => set({ activeFor })} />
+            <div className="font-semibold">Once it's activated, how long is it active?</div>
+            <Choices value={a.activeFor} options={[["instant", "An instant", "it acts once on whoever is in it (a pit)"], ["time", "A number of rounds", "it becomes a cloud, a fire… for a while"], ["untilOff", "Until it's deactivated", ""]]} onPick={(activeFor) => set({ activeFor })} />
             {a.activeFor === "time" && <label className="flex items-center gap-2"><NumberBox min={1} max={600} value={a.activeRounds} onChange={(activeRounds) => set({ activeRounds })} className="input input-sm w-20" /> rounds</label>}
           </>
         )}
@@ -130,7 +130,7 @@ export default function HazardInterview({ locationId, hazard, isNew, effects, so
         {at === "visible" && (
           <>
             <div className="font-semibold">When do players see it?</div>
-            <Choices value={a.visibility} options={[["shown", "Always", "a fire wall, a cloud"], ["hidden", "Once it goes off, or it's found", "a trap: those who see it go off, or a Search"], ["gm", "Never", "only the GM sees it (a ward)"]]} onPick={(visibility) => set({ visibility })} />
+            <Choices value={a.visibility} options={[["shown", "Always", "a fire wall, a cloud"], ["hidden", "Once it's activated, or it's found", "a trap: those who see it activated, or a Search"], ["gm", "Never", "only the GM sees it (a ward)"]]} onPick={(visibility) => set({ visibility })} />
             {a.visibility === "hidden" && <label className="flex items-center gap-2">a Search finds it with <NumberBox min={1} max={40} value={a.findDc} onChange={(findDc) => set({ findDc })} className="input input-sm w-20" /> or more (within 10 feet)</label>}
           </>
         )}

@@ -13,7 +13,7 @@ import type { TrapOften, TrapWho } from "@/lib/traps";
 
 export type Preset = "trap" | "cloud" | "fire" | "ward";
 export const PRESETS: [Preset, string, string][] = [
-  ["trap", "Trap", "Hidden; set off by someone coming into it; once per creature; stops them."],
+  ["trap", "Trap", "Hidden; activated by someone coming into it; once per creature; stops them."],
   ["cloud", "Cloud", "Always there for a while; catches whoever starts a round in it or stays in it."],
   ["fire", "Fire", "Always burning; catches whoever comes into it or ends a round in it; lingers."],
   ["ward", "Ward", "Always there; catches the party's enemies coming into it; only the GM sees it."],
@@ -114,7 +114,7 @@ const or = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).j
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** How it's set off, in words. */
-const setOff = (a: Answers) => or([...a.activatedBy.map((s) => SET_OFF[s]), ...(a.activatedByTrigger ? ["a map trigger sets it off"] : [])]) || "nothing sets it off yet";
+const setOff = (a: Answers) => or([...a.activatedBy.map((s) => SET_OFF[s]), ...(a.activatedByTrigger ? ["a map trigger activates it"] : [])]) || "nothing activates it yet";
 
 /** Each answer in a few words, for the list of answers (click one to go back to it). */
 export function answerLine(q: Question, a: Answers): [string, string] {
@@ -122,12 +122,12 @@ export function answerLine(q: Question, a: Answers): [string, string] {
     case "name": return ["Name", a.name || "—"];
     case "preset": return ["Started from", "a preset (or by hand)"];
     case "activation": return ["Activation", a.activation === "always" ? "Always active" : `Waits until ${setOff(a)}`];
-    case "activeFor": return ["Once set off", a.activeFor === "instant" ? "Acts once (an instant)" : a.activeFor === "time" ? `Active ${a.activeRounds} round${a.activeRounds === 1 ? "" : "s"}` : "Active until switched off"];
+    case "activeFor": return ["Once activated", a.activeFor === "instant" ? "Acts once (an instant)" : a.activeFor === "time" ? `Active ${a.activeRounds} round${a.activeRounds === 1 ? "" : "s"}` : "Active until deactivated"];
     case "catches": return ["Catches whoever", or(a.fires.map((f) => FIRES[f]))];
     case "who": return ["For", cap(WHO[a.who])];
     case "often": return ["How often", cap(OFTEN[a.often])];
     case "stops": return ["Stops them", a.stops ? "Yes" : "No"];
-    case "visible": return ["Players see it", a.visibility === "shown" ? "Always" : a.visibility === "gm" ? "Never (GM only)" : `Once set off or found (Search DC ${a.findDc})`];
+    case "visible": return ["Players see it", a.visibility === "shown" ? "Always" : a.visibility === "gm" ? "Never (GM only)" : `Once activated or found (Search DC ${a.findDc})`];
     case "look": return ["Look and sound", `${a.look === "none" ? "An outline" : a.look}${a.sound ? `, a sound${a.soundHidden ? " (heard while hidden)" : ""}` : ""}${a.obscures ? ", obscures sight" : ""}`];
     case "damage": return ["Damage", a.damage ? `${a.damage}${a.damageType ? ` ${a.damageType}` : ""}${a.damageSave ? `, ${cap(a.saveAttr)} DC ${a.saveDc} for ${a.half ? "half" : "none"}` : ""}` : "None"];
     case "effects": return ["Effects", a.effectIds.length ? `${a.effectIds.length} from the catalog` : "None"];
@@ -142,13 +142,13 @@ export function answerLine(q: Question, a: Answers): [string, string] {
 /** The card, in plain words (part 1: how it's set off and whom it catches). */
 export function hazardCard(a: Answers): string[] {
   const out: string[] = [];
-  if (a.activation === "always") out.push("It's always active while it's switched on.");
+  if (a.activation === "always") out.push("It's always active unless it's deactivated.");
   else {
-    const then = a.activeFor === "instant" ? "it acts at once on whoever is in it" : a.activeFor === "time" ? `it stays active for ${a.activeRounds} round${a.activeRounds === 1 ? "" : "s"}` : "it stays active until it's switched off";
+    const then = a.activeFor === "instant" ? "it acts at once on whoever is in it" : a.activeFor === "time" ? `it stays active for ${a.activeRounds} round${a.activeRounds === 1 ? "" : "s"}` : "it stays active until it's deactivated";
     out.push(`It waits until ${setOff(a)}; then ${then}.`);
   }
   if (!(a.activation === "dormant" && a.activeFor === "instant")) out.push(`While active, it catches whoever ${or(a.fires.map((f) => FIRES[f]))}.`);
-  out.push(`It's for ${WHO[a.who]}, ${OFTEN[a.often]}${a.stops ? ", and stops whoever sets it off" : ""}.`);
+  out.push(`It's for ${WHO[a.who]}, ${OFTEN[a.often]}${a.stops ? ", and stops whoever activates it" : ""}.`);
   if (a.damage) out.push(`It deals ${a.damage}${a.damageType ? ` ${a.damageType}` : ""} damage${a.damageSave ? `, ${a.half ? "half" : "none"} on a successful ${cap(a.saveAttr)} save (DC ${a.saveDc})` : ""}.`);
   if (a.lingers) out.push(`Its harm lingers: ${a.buildUp} more each round inside, ${a.decay} less each round after leaving.`);
   if (a.flammable) out.push("Fire sets it burning.");
