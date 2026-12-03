@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { CreatureId, RankId, UserId } from "@tew/domain";
+import type { CreatureId, ItemId, RankId, UserId } from "@tew/domain";
 import type { CharacterFields, CharacterRepository } from "../characters.ts";
 import type { CampaignScope } from "../scope.ts";
 
@@ -41,5 +41,17 @@ export function charactersContract(name: string, repo: () => CharacterRepository
     r.saveScriptState(scope, id, { attributes: { ...SHEET.attributes, might: 16 }, tags: ["strong"] });
     const c = r.character(scope, id)!;
     assert.deepEqual([c.currentHealth, c.attributes.might, c.tags], [{ current: 7, maximum: 15, temporary: 3 }, 16, ["strong"]]);
+  });
+
+  test(`${name}: stacks in a character's containers come back in order; topped up, taken from, gone when empty`, () => {
+    const r = repo(), pack = 11 as ItemId, belt = 12 as ItemId, ammo = 13 as ItemId;
+    const id = r.saveCharacter(scope, null, null, SHEET);
+    const a = r.addStack(scope, id, pack, ammo, 10);
+    const b = r.addStack(scope, id, belt, ammo, 2);
+    r.addToStack(scope, a, 5);
+    assert.deepEqual(r.stacks(scope, id).map((s) => [s.id, s.containerId, s.itemId, s.qty]), [[a, pack, ammo, 15], [b, belt, ammo, 2]]);
+    r.takeFromStack(scope, b, 1);
+    r.takeFromStack(scope, a, 15);
+    assert.deepEqual(r.stacks(scope, id).map((s) => [s.id, s.qty]), [[b, 1]]);
   });
 }
