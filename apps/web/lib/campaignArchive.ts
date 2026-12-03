@@ -13,7 +13,7 @@ import "@/lib/scriptLibrary"; // its table, so it goes into (and comes out of) t
 import { effectCopies, trapsToHazards } from "@/lib/db/migrations";
 
 /** The archive format: 2 since effects say exactly how long they last and what their grants do (E6, 2026-12-02). */
-export const ARCHIVE_FORMAT = "the-enemy-within/campaign/2";
+export const ARCHIVE_FORMAT = "the-enemy-within/campaign/3";
 
 /** Tables left out: what happens at the table (and logins), not the campaign. */
 const SESSION_TABLES = new Set([
@@ -55,6 +55,8 @@ export async function importCampaignFile(zipPath: string): Promise<{ tables: num
   const json = JSON.parse(Buffer.concat((await readZip(zipPath, false)).json).toString("utf8")) as CampaignJson;
   if (json.format !== ARCHIVE_FORMAT) throw new Error(json.format === "the-enemy-within/campaign/1"
     ? "This export was made before effects' durations changed (December 2026) and can't be imported: nothing was changed. Export the campaign again from a server running the current version."
+    : json.format === "the-enemy-within/campaign/2"
+    ? "This export was made before map triggers' hazard outcomes changed to activate / deactivate (December 2026) and can't be imported: nothing was changed. Export the campaign again from a server running the current version."
     : `Unknown export format "${json.format}": nothing was changed.`);
   const { files } = await readZip(zipPath, true);
   const counts = replaceTables(json);

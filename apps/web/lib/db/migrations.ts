@@ -262,6 +262,25 @@ export function runMigrations(): void {
   // Effects copied into each use (backlog W): every action, item and creature gets its own copy of the catalog effects
   // it has, as they are now, so later catalog edits don't reach it. Once; after an import, uses without one get one too.
   once("effect-copies", effectCopies);
+  // A trigger's (or an improvisation's) hazard outcome says activate / deactivate (M-D1b; Loren, 2026-12-02): it was
+  // `{ kind: "area", area, to }`, on and set off now one (activate). Only that shape is touched.
+  once("hazard outcomes (D1b)", () => {
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (!v || typeof v !== "object") return v;
+      const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
+      if (o.kind !== "area" || typeof o.area !== "number" || !["on", "off", "set off"].includes(String(o.to))) return o;
+      const { area, to, ...rest } = o;
+      return { ...rest, kind: "hazard", hazard: area, to: to === "off" ? "deactivate" : "activate" };
+    };
+    for (const { name: table } of db.prepare<[], { name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").all())
+      for (const { name: column } of db.prepare<[], { name: string }>(`SELECT name FROM pragma_table_info('${table}')`).all())
+        for (const r of db.prepare<[], { id: unknown; v: string }>(`SELECT rowid AS id, "${column}" AS v FROM "${table}" WHERE typeof("${column}") = 'text' AND instr("${column}", '"kind":"area"') > 0`).all()) {
+          let next: string;
+          try { next = JSON.stringify(walk(JSON.parse(r.v))); } catch { continue; }
+          if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
+        }
+  });
 }
 
 /** Every action's, item's and creature's effects without a copy get one (the catalog effect as it is now). */
@@ -293,7 +312,7 @@ export function trapsToHazards(): void {
       moved.set(t.id, Number(db.prepare("INSERT INTO hazards (level_id, name, ends, spec) VALUES (?, ?, ?, ?)").run(t.level_id, name, ends, JSON.stringify(spec)).lastInsertRowid));
     }
     for (const tr of db.prepare<[], { id: number; outcomes: string }>("SELECT id, outcomes FROM map_triggers").all()) {
-      const outcomes = (JSON.parse(tr.outcomes) as { kind: string; trap?: number }[]).flatMap((o) => (o.kind !== "trap" ? [o] : moved.has(o.trap!) ? [{ kind: "area", area: moved.get(o.trap!), to: "set off" }] : []));
+      const outcomes = (JSON.parse(tr.outcomes) as { kind: string; trap?: number }[]).flatMap((o) => (o.kind !== "trap" ? [o] : moved.has(o.trap!) ? [{ kind: "hazard", hazard: moved.get(o.trap!), to: "activate" }] : []));
       db.prepare("UPDATE map_triggers SET outcomes = ? WHERE id = ?").run(JSON.stringify(outcomes), tr.id);
     }
     db.prepare("DELETE FROM map_traps").run();

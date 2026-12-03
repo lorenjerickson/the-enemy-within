@@ -71,3 +71,10 @@ test("an archive from before E6 (format 1) is refused with a clear message, and 
   assert.equal(listItems().length, before, "tables untouched");
   assert.ok(!fs.existsSync(path.join(IMAGE_DIR, "old-only.png")), "no media written");
 });
+
+test("an archive from before D1b (format 2) is refused with a clear message, and nothing changes", async () => {
+  const before = listItems().length;
+  const zip = zipAt("old2.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/2", exported: "2026-12-02", tables: { items: [] } })) }));
+  await assert.rejects(importCampaignFile(zip), /hazard outcomes changed.*nothing was changed/);
+  assert.equal(listItems().length, before, "tables untouched");
+});
