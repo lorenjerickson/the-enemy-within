@@ -121,12 +121,12 @@ export function restrictionsOf(mods: Modifier[], name: string, by: number | null
 }
 
 /** Extra damage on hits, as a creature carries it: on its own hits, and on hits it takes (from `from`, or anyone). */
-export type Extra = { value: string; damage_type: string; name: string; from?: number | null };
+export type Extra = { value: string; damageType: string; name: string; from?: number | null };
 export function extrasOf(mods: Modifier[], name: string, from: number | null = null): { dealing: Extra[]; taking: Extra[] } {
   const x = mods.filter((m) => m.kind === "extra") as Extract<Modifier, { kind: "extra" }>[];
   return {
-    dealing: x.filter((m) => m.when === "dealing").map((m) => ({ value: m.value, damage_type: m.damageType, name })),
-    taking: x.filter((m) => m.when === "taking").map((m) => ({ value: m.value, damage_type: m.damageType, name, from })),
+    dealing: x.filter((m) => m.when === "dealing").map((m) => ({ value: m.value, damageType: m.damageType, name })),
+    taking: x.filter((m) => m.when === "taking").map((m) => ({ value: m.value, damageType: m.damageType, name, from })),
   };
 }
 

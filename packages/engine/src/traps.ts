@@ -27,15 +27,15 @@ export interface Trap {
   who: TrapWho;
   often: TrapOften;
   damage: string | null; // dice ('' / null = none)
-  damage_type: string;
-  save_attr: string; // the save against its damage ('' = none: full damage)
-  save_dc: number;
-  save_half: 0 | 1; // a successful save takes half (else none)
+  damageType: string;
+  saveAttr: string; // the save against its damage ('' = none: full damage)
+  saveDc: number;
+  saveHalf: boolean; // a successful save takes half (else none)
   effects: number[]; // catalog effects put on whoever fails the save (or on anyone it springs on, with no save)
-  stops: 0 | 1; // stops the mover where they are
-  find_dc: number; // Search (Investigation) to find it
-  found: 0 | 1; // found (by a Search, or revealed by the GM): every player sees it
-  seen_by?: number[]; // tokens that saw it go off: their players see it (going off out of sight reveals nothing)
+  stops: boolean; // stops the mover where they are
+  findDc: number; // Search (Investigation) to find it
+  found: boolean; // found (by a Search, or revealed by the GM): every player sees it
+  seenBy?: number[]; // tokens that saw it go off: their players see it (going off out of sight reveals nothing)
   sprung: number[]; // tokens it has sprung on (once: any spends it; each: those it won't spring on again)
 }
 

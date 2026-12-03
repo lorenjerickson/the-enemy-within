@@ -170,7 +170,7 @@ test("shake off: spending the action rolls the save against effects that allow i
 
 test("extra damage on hits from an effect is added and labelled", () => {
   const flaming = anEffect(13, "Flaming weapon", [{ kind: "extra", value: "3", damageType: "fire", when: "dealing" }], { ...forRounds(10) });
-  const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter({ dmg: 2 }, { extras: { dealing: [{ value: "3", damage_type: "fire", name: "Flaming weapon" }], taking: [] } }), 2: fighter() }, { effectInstances: { 1: [on(flaming)] } });
+  const r = resolve([mover(1, { col: 0, row: 0 }, [attack(2)]), mover(2, { col: 1, row: 0 })], { 1: fighter({ dmg: 2 }, { extras: { dealing: [{ value: "3", damageType: "fire", name: "Flaming weapon" }], taking: [] } }), 2: fighter() }, { effectInstances: { 1: [on(flaming)] } });
   assert.equal(r.hp.get(2), 15);
   assert.match(r.text, /\+3 fire \(Flaming weapon\)/);
 });

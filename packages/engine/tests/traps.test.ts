@@ -8,8 +8,8 @@ const wire: TrapArea = { shape: "line", x1: 6, y1: -2, x2: 6, y2: 2 }; // across
 const c = (col: number, row: number) => ({ x: col + 0.5, y: row + 0.5 }); // a token's centre
 
 const trap = (area: TrapArea, t: Partial<Trap> = {}): Trap => ({
-  id: 1, name: "Trap", area, springs: ["enter"], who: "", often: "once", damage: "2d6", damage_type: "piercing", save_attr: "agility", save_dc: 12, save_half: 1,
-  effects: [], stops: 1, find_dc: 14, found: 0, sprung: [], ...t,
+  id: 1, name: "Trap", area, springs: ["enter"], who: "", often: "once", damage: "2d6", damageType: "piercing", saveAttr: "agility", saveDc: 12, saveHalf: true,
+  effects: [], stops: true, findDc: 14, found: false, sprung: [], ...t,
 });
 
 test("inside a circle, a rectangle, or standing on a tripwire", () => {

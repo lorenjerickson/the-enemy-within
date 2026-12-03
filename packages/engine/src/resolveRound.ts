@@ -196,9 +196,9 @@ export function resolveMovement(
     let n = 0;
     const parts: string[] = [];
     for (const e of x) {
-      const t = takenBy(target, Math.max(0, rollDice(e.value)), e.damage_type || undefined);
+      const t = takenBy(target, Math.max(0, rollDice(e.value)), e.damageType || undefined);
       n += t.n;
-      parts.push(`+${t.n}${e.damage_type ? ` ${e.damage_type}` : ""} (${e.name})${t.note}`);
+      parts.push(`+${t.n}${e.damageType ? ` ${e.damageType}` : ""} (${e.name})${t.note}`);
     }
     return { n, note: parts.length ? ` ${parts.join(" ")}` : "" };
   };
@@ -638,15 +638,15 @@ export function resolveMovement(
     trapSprung.set(t.id, [...trapSprung.get(t.id)!, id]);
     sprungNow.push({ trapId: t.id, tokenId: id });
     if (smokeTraps.has(t.id)) smokeOut.push(smokeTraps.get(t.id)!);
-    const s = t.save_attr ? saveRoll(id, t.save_attr as Attribute, t.save_dc, `trap:${sec}:${t.id}:${id}`, t.name, sec) : null;
-    const saved = !!s && s.total >= t.save_dc;
-    const parts: string[] = s ? [`${t.save_attr} ${s.total} vs DC ${t.save_dc}${saved ? ", saved" : ""}`] : [];
+    const s = t.saveAttr ? saveRoll(id, t.saveAttr as Attribute, t.saveDc, `trap:${sec}:${t.id}:${id}`, t.name, sec) : null;
+    const saved = !!s && s.total >= t.saveDc;
+    const parts: string[] = s ? [`${t.saveAttr} ${s.total} vs DC ${t.saveDc}${saved ? ", saved" : ""}`] : [];
     let dmg = 0;
     if (t.damage && hp.has(id)) {
-      const rolled = Math.max(0, rollDice(t.damage)), tk = takenBy(id, saved ? (t.save_half ? Math.floor(rolled / 2) : 0) : rolled, t.damage_type || undefined);
+      const rolled = Math.max(0, rollDice(t.damage)), tk = takenBy(id, saved ? (t.saveHalf ? Math.floor(rolled / 2) : 0) : rolled, t.damageType || undefined);
       const before = hp.get(id)!, after = Math.max(0, before - tk.n);
       hp.set(id, after);
-      parts.push(`${tk.n}${t.damage_type ? ` ${t.damage_type}` : ""} damage${tk.note}; ${after} left`);
+      parts.push(`${tk.n}${t.damageType ? ` ${t.damageType}` : ""} damage${tk.note}; ${after} left`);
       dmg = tk.n;
       if (tk.n > 0) { hitAt.set(id, [...(hitAt.get(id) ?? []), sec]); wasHurt(id, sec, tk.n); }
       if (after <= 0 && before > 0) { down.add(id); story.push({ sec, k: "down", who: id }); }
@@ -657,7 +657,7 @@ export function resolveMovement(
     if (down.has(id)) log.push(`${sec} s: ${nameOf(id)} is down.`);
     const hangs = !!t.damage && !!s; // its effects hang off its damage save (else each has its own)
     if (!hangs) for (const c of t.given) putOn(id, c, null, sec);
-    else if (!saved || t.save_half) for (const c of t.given) putOn(id, hanging(c), null, sec); // the damage landed (full or half)
+    else if (!saved || t.saveHalf) for (const c of t.given) putOn(id, hanging(c), null, sec); // the damage landed (full or half)
   };
   /** Traps springing on whoever (not down, of the side it's for, not spent for them) `catches` says, at `sec`. */
   const trapsFor = (when: "enter" | "start" | "end", sec: number, catches: (t: RoundTrap, id: number) => boolean) => {

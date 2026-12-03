@@ -104,11 +104,11 @@ export function hazardFromTrap(t: Trap, effectOf: (id: number) => Effect | undef
   const setOffBy = t.springs.filter((s): s is SetOffBy => s === "enter" || s === "start" || s === "end");
   return { effectsWhenEnds: "ends",
     name: t.name, look: "fog", noLook: true, area: areaFromDrawn(t.area), drawn: true, ends: UNTIL_REMOVED,
-    damage: t.damage || null, damageType: t.damage_type || undefined, save: (t.save_attr || "agility") as Attribute, dc: t.save_attr ? t.save_dc : NO_SAVE_DC, half: !!t.save_half,
+    damage: t.damage || null, damageType: t.damageType || undefined, save: (t.saveAttr || "agility") as Attribute, dc: t.saveAttr ? t.saveDc : NO_SAVE_DC, half: t.saveHalf,
     effects: t.effects.flatMap((id) => { const c = effectOf(id); return c ? [c] : []; }),
     activation: "dormant", setOffBy, byTrigger: true, activeFor: "instant", fires: ["enter"],
-    who: t.who, often: t.often, sprung: [...t.sprung], stops: !!t.stops,
-    visibility: "hidden", findDc: t.find_dc, found: !!t.found, seenBy: [...(t.seen_by ?? [])],
+    who: t.who, often: t.often, sprung: [...t.sprung], stops: t.stops,
+    visibility: "hidden", findDc: t.findDc, found: t.found, seenBy: [...(t.seenBy ?? [])],
   };
 }
 
@@ -127,7 +127,7 @@ export function trapAreaOf(a: Hazard["area"]): Trap["area"] {
 export function asRoundTrap(h: Hazard): Trap & { given: Effect[] } {
   return {
     id: -h.id, name: h.name, area: trapAreaOf(h.area), springs: h.setOffBy ?? [], who: h.who ?? "", often: h.often ?? "always",
-    damage: h.damage, damage_type: h.damageType ?? "", save_attr: h.dc < NO_SAVE_DC ? h.save : "", save_dc: h.dc, save_half: h.half ? 1 : 0,
-    effects: [], stops: h.stops ? 1 : 0, find_dc: h.findDc ?? 14, found: h.found ? 1 : 0, seen_by: h.seenBy ?? [], sprung: h.sprung ?? [], given: h.effects ?? [],
+    damage: h.damage, damageType: h.damageType ?? "", saveAttr: h.dc < NO_SAVE_DC ? h.save : "", saveDc: h.dc, saveHalf: h.half,
+    effects: [], stops: !!h.stops, findDc: h.findDc ?? 14, found: !!h.found, seenBy: h.seenBy ?? [], sprung: h.sprung ?? [], given: h.effects ?? [],
   };
 }

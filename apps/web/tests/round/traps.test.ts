@@ -5,8 +5,8 @@ import { anEffect, fighter, move, mover, resolve } from "./harness";
 import { SaveNeeded, type RoundTrap } from "@/lib/resolveRound";
 
 const pit = (t: Partial<RoundTrap> = {}): RoundTrap => ({
-  id: 1, name: "Spike pit", area: { shape: "rect", x: 2, y: 0, w: 1, h: 1 }, springs: ["enter"], who: "", often: "once", damage: "6", damage_type: "piercing",
-  save_attr: "", save_dc: 12, save_half: 1, effects: [], stops: 0, find_dc: 14, found: 0, sprung: [], given: [], ...t,
+  id: 1, name: "Spike pit", area: { shape: "rect", x: 2, y: 0, w: 1, h: 1 }, springs: ["enter"], who: "", often: "once", damage: "6", damageType: "piercing",
+  saveAttr: "", saveDc: 12, saveHalf: true, effects: [], stops: false, findDc: 14, found: false, sprung: [], given: [], ...t,
 });
 
 test("walking into a trap mid-round springs it in that second", () => {
@@ -32,13 +32,13 @@ test("who it's for: a party-only trap lets the GM's creatures through", () => {
 
 test("a save for half; its effects hang off the damage: half lands them (no saves of their own), a save that stops it stops them", () => {
   const slow = anEffect(5, "Hobbled", [{ kind: "speed", factor: 0.5 }], { ...forRounds(2), applySaveAttr: "agility", applySaveDc: 1 }); // would always resist on its own
-  const half = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ save_attr: "agility", given: [slow] })] });
+  const half = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ saveAttr: "agility", given: [slow] })] });
   assert.equal(half.hp.get(1), 17);
   assert.ok(half.effectInstances.get(1)?.some((a) => a.effect.name === "Hobbled"), "half the damage landed, so Hobbled did");
-  const none = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ save_attr: "agility", save_half: 0, given: [slow] })] });
+  const none = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ saveAttr: "agility", saveHalf: false, given: [slow] })] });
   assert.equal(none.hp.get(1), 20);
   assert.ok(!none.effectInstances.get(1)?.length);
-  const failed = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 5 }) }, { traps: [pit({ save_attr: "agility", given: [slow] })] });
+  const failed = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20, save: 5 }) }, { traps: [pit({ saveAttr: "agility", given: [slow] })] });
   assert.equal(failed.hp.get(1), 14);
   assert.ok(failed.effectInstances.get(1)?.some((a) => a.effect.name === "Hobbled"));
 });
@@ -53,13 +53,13 @@ test("a trap with no damage save (or no damage): each effect stands alone, rolli
 
 test("a player's character rolls their own save against a trap: the round waits for it", () => {
   let key = "";
-  assert.throws(() => resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter() }, { traps: [pit({ save_attr: "agility" })], rollers: [1] }), (e: unknown) => {
+  assert.throws(() => resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter() }, { traps: [pit({ saveAttr: "agility" })], rollers: [1] }), (e: unknown) => {
     assert.ok(e instanceof SaveNeeded);
     assert.equal(e.save.effectName, "Spike pit");
     key = e.save.key;
     return true;
   });
-  const r = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ save_attr: "agility" })], rollers: [1], decisions: { [key]: 20 } });
+  const r = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ saveAttr: "agility" })], rollers: [1], decisions: { [key]: 20 } });
   assert.equal(r.hp.get(1), 17);
 });
 
@@ -79,20 +79,20 @@ test("a trap's damage can put someone down", () => {
 });
 
 test("a trap that stops the mover ends their movement for the round; their actions still happen", () => {
-  const r = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ stops: 1 })] });
+  const r = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ stops: true })] });
   assert.deepEqual(r.final.get(1), { col: 2, row: 0 });
   assert.match(r.at(2), /stopped where they are/);
-  const free = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ stops: 0 })] });
+  const free = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ stops: false })] });
   assert.deepEqual(free.final.get(1), { col: 5, row: 0 });
 });
 
 test("round stories: whoever set it off learns how bad (and their own damage); the GM gets it all", async () => {
   const { storyFor, gmStory } = await import("@/lib/roundStory");
-  const r = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ stops: 1 })] });
+  const r = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20 }) }, { traps: [pit({ stops: true })] });
   const mine = [...storyFor(r.story, 1, () => "Ann").values()].flat();
   assert.deepEqual(mine, ["You set off a trap (Spike pit): moderate (-6), and it stops you in your tracks."]);
   assert.deepEqual(gmStory(r.story, () => "Ann").flatMap((x) => x.lines), ["Ann sets off Spike pit: moderate damage (6); it stops them."]);
-  const saved = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ save_attr: "agility", save_half: 0, stops: 0 })] });
+  const saved = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter({ hp: 20, save: 15 }) }, { traps: [pit({ saveAttr: "agility", saveHalf: false, stops: false })] });
   assert.deepEqual([...storyFor(saved.story, 1, () => "Ann").values()].flat(), ["You set off a trap (Spike pit): you get clear."]);
 });
 
@@ -129,7 +129,7 @@ test("a dormant hazard springs in a round like the trap it was: damage, stopped,
     const back = trapAreaOf(areaFromDrawn(a)) as unknown as Record<string, number>;
     for (const [k, v] of Object.entries(a)) if (k !== "shape") assert.ok(Math.abs(back[k] - (v as number)) < 1e-9, `${a.shape} ${k}`);
   }
-  const h = { id: 5, ...hazardFromTrap({ ...pit({ stops: 1, often: "each" }), effects: [] }, () => undefined)! };
+  const h = { id: 5, ...hazardFromTrap({ ...pit({ stops: true, often: "each" }), effects: [] }, () => undefined)! };
   const t = asRoundTrap(h);
   assert.equal(t.id, -5);
   const r = resolve([mover(1, { col: 0, row: 0 }, [move(4, 0, 20)])], { 1: fighter({ hp: 20 }) }, { traps: [t] });

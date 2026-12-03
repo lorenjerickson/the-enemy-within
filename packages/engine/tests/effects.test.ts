@@ -36,8 +36,8 @@ test("restrictions: forbids by step kind, autofail saves, sparing the source", (
 
 test("extras: dealing on their hits, taking from the one who put it on", () => {
   const x = extrasOf([{ kind: "extra", value: "1d6", damageType: "fire", when: "dealing" }, { kind: "extra", value: "1d4", damageType: "necrotic", when: "taking" }], "Hex", 4);
-  assert.deepEqual(x.dealing, [{ value: "1d6", damage_type: "fire", name: "Hex" }]);
-  assert.deepEqual(x.taking, [{ value: "1d4", damage_type: "necrotic", name: "Hex", from: 4 }]);
+  assert.deepEqual(x.dealing, [{ value: "1d6", damageType: "fire", name: "Hex" }]);
+  assert.deepEqual(x.taking, [{ value: "1d4", damageType: "necrotic", name: "Hex", from: 4 }]);
 });
 
 test("senses: best darkvision under the lowest cap, shortest blindness", () => {
