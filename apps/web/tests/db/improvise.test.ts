@@ -98,7 +98,7 @@ test("in a round: an agreed (and rolled) improvisation goes into the plan as one
 
 test("place an area: the template where it was put (a line from the improviser); a critical failure shifts it to a compass point by its size", async () => {
   const { templateArea, shifted, setImprovisePlaced, needsPlacing } = await import("@/lib/improvise");
-  const { listLastingAreas } = await import("@/lib/db/areas");
+  const { listLastingAreas } = await import("@/lib/levelHazards");
   assert.deepEqual(templateArea({ shape: "circle", ft: 10 }, { x: 5, y: 5 }, { x: 0, y: 0 }), { shape: "circle", origin: { x: 5, y: 5 }, dir: 0, size: 2 });
   assert.equal(templateArea({ shape: "line", ft: 15 }, { x: 3, y: 0.5 }, { x: 0.5, y: 0.5 }).dir, 0);
   const n = shifted({ x: 5, y: 5 }, { shape: "circle", ft: 10 }, 1), e = shifted({ x: 5, y: 5 }, { shape: "circle", ft: 10 }, 3);
@@ -117,7 +117,7 @@ test("place an area: the template where it was put (a line from the improviser);
 test("a template to place: nothing (no roll, no outcome) until it's placed and the GM goes ahead", async () => {
   const { setImprovisePlaced, goAheadImprovisation, waitingOnTemplate } = await import("@/lib/improvise");
   const { startImprovisation } = await import("@/app/(play)/play/improvising");
-  const { listLastingAreas } = await import("@/lib/db/areas");
+  const { listLastingAreas } = await import("@/lib/levelHazards");
   const lv = level(), tok = placeCharacterToken(lv, character("Sol"), 0, 0);
   const id = askImprovise(lv, tok, "spill the lamp oil");
   agreeImprovisation(id, { name: "Spill oil", cost: "action", seconds: 2, roll: null, success: { kind: "area", template: { shape: "circle", ft: 5 }, settings: { effectsWhenEnds: "ends", name: "Lamp oil", look: "oil", damage: null, dc: 12, save: "agility", half: true, fires: ["inside"], minutes: 0 } } });
@@ -135,7 +135,7 @@ test("a template to place: nothing (no roll, no outcome) until it's placed and t
 
 test("a plain miss that places an area waits for the GM to place where it lands; a natural 1 goes astray at once", async () => {
   const { setImprovisePlaced, listMissedImprovisations } = await import("@/lib/improvise");
-  const { listLastingAreas } = await import("@/lib/db/areas");
+  const { listLastingAreas } = await import("@/lib/levelHazards");
   const lv = level(), tok = placeCharacterToken(lv, character("Ivo"), 0, 0);
   const throwOil = (rolled: { total: number; natural: number }) => {
     const id = askImprovise(lv, tok, "throw the oil flask at them");

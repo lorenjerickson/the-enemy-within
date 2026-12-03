@@ -173,7 +173,7 @@ export function areaPolygon(a: AreaAt): Point[] {
 
 export const describeArea = (a: Pick<AreaSpec, "shape" | "ft">) => `${a.ft} ft ${a.shape === "circle" ? "radius" : a.shape}`;
 
-// ---------- Map effects as hazards (pure: the database side is lib/db/areas.ts) ----------
+// ---------- Map effects as hazards (pure: the server side is lib/levelHazards.ts) ----------
 
 /** A placed map effect, as far as hazards care: what it is, whether it's on, and its rectangle (none: the whole map). */
 export type PlacedEffect = { id: number; name: string | null; kind: string; on: boolean; x: number | null; y: number | null; w: number | null; h: number | null };

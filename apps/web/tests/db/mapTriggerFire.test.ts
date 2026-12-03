@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { addLastingArea, getLastingArea } from "@/lib/db/areas";
+import { addLastingArea, getLastingArea } from "@/lib/levelHazards";
 import { UNTIL_REMOVED, areaFromDrawn } from "@/lib/aoe";
 import type { Hazard } from "@/lib/hazards";
 import assert from "node:assert/strict";

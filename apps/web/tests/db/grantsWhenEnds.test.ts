@@ -50,7 +50,7 @@ test("switching a hazard off or removing it ends its effects on whoever is insid
   const { level } = await import("./seed");
   const { addCreatureToken } = await import("@/lib/db/tokens");
   const { addEffectInstance, listEffectInstances } = await import("@/lib/db/effects");
-  const { addLastingArea, removeLastingArea, setLastingAreaOff } = await import("@/lib/db/areas");
+  const { addLastingArea, removeLastingArea, setLastingAreaOff } = await import("@/lib/levelHazards");
   const { areaFromDrawn, UNTIL_REMOVED } = await import("@/lib/aoe");
   const { getEffectDef } = await import("@/lib/db/effectCatalog");
   const choke = saveEffectDef(null, { name: "Choking", description: "", modifiers: [{ kind: "boost", target: "defense", value: "-1" }], duration: { n: 3, unit: "rounds" } });

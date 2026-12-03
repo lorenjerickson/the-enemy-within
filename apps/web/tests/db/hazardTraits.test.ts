@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
-import { addLastingArea, setLastingAreaOff } from "@/lib/db/areas";
+import { addLastingArea, setLastingAreaOff } from "@/lib/levelHazards";
 import { moveToken, placeCharacterToken } from "@/lib/db/tokens";
 import { speedFps } from "@/lib/creatureChanges";
 import { UNTIL_REMOVED, areaFromDrawn } from "@/lib/aoe";
@@ -18,7 +18,7 @@ test("Frozen (ice): walking speed is halved while standing on it (moving costs d
 });
 
 test("Impassable (a chasm): moves go around it, as round a wall; not while it's off", async () => {
-  const { moveBlockers } = await import("@/lib/db/areas");
+  const { moveBlockers } = await import("@/lib/levelHazards");
   const { reachableSquares, squareKey } = await import("@/lib/movement");
   const lv = level();
   const chasm = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Chasm", look: "fog", noLook: true, area: areaFromDrawn({ shape: "rect", x: 3, y: -1, w: 1, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["impassable"] } as Omit<Hazard, "id">);
@@ -51,7 +51,7 @@ test("Deep (deep water): moving in it uses swimming speed; those who can't swim 
 });
 
 test("out of a round: a fire hazard touching a frozen pond thaws it (Deep again)", async () => {
-  const { spreadFire, getLastingArea } = await import("@/lib/db/areas");
+  const { spreadFire, getLastingArea } = await import("@/lib/levelHazards");
   const lv = level();
   const pond = addLastingArea(lv, { effectsWhenEnds: "ends", name: "Frozen pond", look: "snow", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 3, h: 3 }), drawn: true, ends: UNTIL_REMOVED, damage: null, dc: 99, save: "agility", half: false, fires: [], traits: ["frozen"] } as Omit<Hazard, "id">);
   addLastingArea(lv, { effectsWhenEnds: "ends", name: "Bonfire", look: "fire", area: areaFromDrawn({ shape: "circle", x: 4.5, y: 1.5, r: 1 }), drawn: true, ends: UNTIL_REMOVED, damage: "1d6", damageType: "fire", dc: 99, save: "agility", half: false, fires: ["inside"] } as Omit<Hazard, "id">);

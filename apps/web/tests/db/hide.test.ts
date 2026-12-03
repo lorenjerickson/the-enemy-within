@@ -66,7 +66,7 @@ test("a creature's Search (server-rolled) finds someone hiding from it within 10
 });
 
 test("hiding places: a smoke hazard (obscures sight) is a blind spot from an enemy more than 15 ft away, and cuts sight into it", async () => {
-  const { addLastingArea } = await import("@/lib/db/areas");
+  const { addLastingArea } = await import("@/lib/levelHazards");
   const { UNTIL_REMOVED, areaFromDrawn } = await import("@/lib/aoe");
   const lv = level("Smoky yard");
   const milo = placeCharacterToken(lv, character("Milo"), 2, 0), guard = addCreatureToken(lv, creature("Guard"), 12, 0);

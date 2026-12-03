@@ -5,7 +5,7 @@ import { character, creature, level } from "./seed";
 import { db } from "@/lib/db/connection";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
-import { addLastingArea, getLastingArea, listHazards } from "@/lib/db/areas";
+import { addLastingArea, getLastingArea, listHazards } from "@/lib/levelHazards";
 import { listEffectInstances } from "@/lib/db/effects";
 import { effectToApply, saveEffectDef } from "@/lib/db/effectCatalog";
 import { getOpenRollRequest } from "@/lib/db/rolls";

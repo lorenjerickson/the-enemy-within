@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
-import { addLastingArea, getExposures, saveExposures } from "@/lib/db/areas";
+import { addLastingArea, getExposures, saveExposures } from "@/lib/levelHazards";
 import { placeCharacterToken } from "@/lib/db/tokens";
 import { tokenHealth } from "@/lib/health";
 import { exposureOverTime } from "@/app/(play)/play/areas";

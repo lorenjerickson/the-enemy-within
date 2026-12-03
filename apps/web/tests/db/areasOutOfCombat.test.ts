@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
 import { addVfx } from "@/lib/db/mapThings";
-import { addLastingArea, listHazards, spreadFire, getLastingArea, listLastingAreas } from "@/lib/db/areas";
+import { addLastingArea, listHazards, spreadFire, getLastingArea, listLastingAreas } from "@/lib/levelHazards";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
 import { listEffectInstances } from "@/lib/db/effects";
