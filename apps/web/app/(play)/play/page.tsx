@@ -12,7 +12,7 @@ import { getTokenActor, type ActorToken, getLevelPlace, getPlayerTokenLevelId, l
 import { listStructures } from "@/lib/structures";
 import { getGmLevelId, listLevels } from "@/lib/levels";
 import { currentScope, services } from "@/lib/services";
-import { listMapTriggers } from "@/lib/db/traps";
+import { listMapTriggers } from "@/lib/mapTriggers";
 import { getOpenRollRequest, rollsWaiting } from "@/lib/db/rolls";
 import { getEncounter } from "@/lib/db/encounters";
 import { getRoundPlan, listPlanTargets, listPlanRoutes, getReplay } from "@/lib/db/rounds";

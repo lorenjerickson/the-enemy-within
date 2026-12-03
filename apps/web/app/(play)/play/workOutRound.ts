@@ -35,7 +35,7 @@ import { addStrain } from "@/lib/db/effects";
 import { clearTokenTargets, recordSightingAt } from "@/lib/db/tokens";
 import { openEffectSaveRequest } from "@/lib/db/rolls";
 
-import { listMapTriggers } from "@/lib/db/traps";
+import { listMapTriggers } from "@/lib/mapTriggers";
 
 import { fireTrigger } from "./mapTriggers";
 import { clearAssist, clearHidden, setHidden, listHidden, listAssists, setAssist, setLinkPrompt } from "@/lib/db/tokens";

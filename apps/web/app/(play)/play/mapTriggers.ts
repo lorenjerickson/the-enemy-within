@@ -5,7 +5,7 @@
  */
 import type { DiscoveryId } from "@tew/domain";
 import { getDoor, setDoorLocked, setDoorOpen } from "@/lib/structures";
-import { listMapTriggers, markMapTriggerSprung, setMapTriggerFound } from "@/lib/db/traps";
+import { listMapTriggers, markMapTriggerSprung, setMapTriggerFound } from "@/lib/mapTriggers";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { listTokens } from "@/lib/db/tokens";
 import { setMapThingOn } from "@/lib/mapThings";

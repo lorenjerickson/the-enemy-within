@@ -25,7 +25,7 @@ import { isGridlessLevel, isPortraitLevel, getGmLevelId } from "@/lib/levels";
 import { getPlayerToken, walkToken, listSightings, moveToken, moveTokenToLevel, getLinkPrompt, clearLinkPrompt, setStandingOrder, clearStandingOrder, listTokens, addTokenWalk, listTokenWalks, tokenLabels, setAssist, listHidden, setHidden } from "@/lib/db/tokens";
 import { listSecrets, setSecretRevealed } from "@/lib/db/story";
 import { getEncounter } from "@/lib/db/encounters";
-import { listMapTriggers, setMapTriggerFound } from "@/lib/db/traps";
+import { listMapTriggers, setMapTriggerFound } from "@/lib/mapTriggers";
 import { distanceToTrap } from "@/lib/traps";
 
 import { addPlanStep, setReady, startPlanRoll, submitPlanRoll, tokenPlanner, removePlanStep, moveStepEnd, type StepRequest } from "@/lib/roundPlanServer";
