@@ -1,6 +1,6 @@
 "use server";
 
-import type { AssetId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, StructureId } from "@tew/domain";
+import type { AssetId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, StructureId, TriggerId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
 import { requireGm } from "@/lib/auth";
@@ -14,7 +14,6 @@ import { walkWithFollowers } from "../../../(play)/play/walk";
 import { speedFps } from "@/lib/creatureChanges";
 import { revealAfterStep } from "../../../(play)/play/hiding";
 import { audioFromForm, imageFromForm } from "@/lib/images";
-import { addMapTrigger, deleteMapTrigger, getMapTrigger, resetMapTrigger, saveMapTrigger } from "@/lib/db/traps";
 
 import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/lib/aoe";
 import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/db/areas";
@@ -26,6 +25,7 @@ const setLevel = <K extends keyof LevelSettings>(levelId: number, key: K, value:
 const isGridless = (levelId: number) => services.maps.isGridless(currentScope(), levelId as LevelId);
 const structures = services.structures;
 const things = services.mapThings;
+const triggers = services.triggers;
 const isPortrait = (levelId: number) => services.maps.isPortrait(currentScope(), levelId as LevelId);
 import { catchInArea } from "../../../(play)/play/areas";
 
@@ -733,13 +733,13 @@ function cleanArea(area: TrapArea): TrapArea {
 /** GM places a map trigger (what it does is set on it afterwards). */
 export async function placeTrigger(locationId: number, levelId: number, area: TrapArea) {
   await requireGm();
-  addMapTrigger(Number(levelId), cleanArea(area));
+  triggers.addTrigger(currentScope(), Number(levelId) as LevelId, cleanArea(area));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function removeTrigger(locationId: number, id: number) {
   await requireGm();
-  deleteMapTrigger(Number(id));
+  triggers.removeTrigger(currentScope(), Number(id) as TriggerId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -768,7 +768,7 @@ function cleanOutcome(v: unknown): TriggerOutcome | null {
 /** GM saves what a map trigger does: when it fires, for whom, how often, and its outcomes. */
 export async function saveTriggerSettings(locationId: number, id: number, formData: FormData) {
   await requireGm();
-  const t = getMapTrigger(Number(id));
+  const t = triggers.trigger(currentScope(), Number(id) as TriggerId);
   if (!t) throw new Error("No such trigger");
   const text = (k: string) => String(formData.get(k) ?? "").trim();
   let raw: unknown = [];
@@ -776,7 +776,7 @@ export async function saveTriggerSettings(locationId: number, id: number, formDa
   const outcomes = (Array.isArray(raw) ? raw : []).map(cleanOutcome).filter((o): o is TriggerOutcome => !!o);
   const firesWhen = AREA_FIRES.map(([k]) => k).filter((k) => formData.get(`firesWhen_${k}`));
   const interact = !!formData.get("interact"); // a lever / switch / object: Interact sets it off
-  saveMapTrigger(t.id, {
+  triggers.saveTrigger(currentScope(), t.id as TriggerId, {
     name: text("name") || "Trigger",
     firesWhen: firesWhen.length || interact ? firesWhen : ["enter"], // only Interact: nothing else sets it off
     interact,
@@ -792,7 +792,7 @@ export async function saveTriggerSettings(locationId: number, id: number, formDa
 /** GM re-arms a map trigger: it forgets whom it has fired for. */
 export async function rearmTrigger(locationId: number, id: number) {
   await requireGm();
-  resetMapTrigger(Number(id));
+  triggers.rearm(currentScope(), Number(id) as TriggerId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
