@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { requireGm, requireUser } from "@/lib/auth";
 import { currentScope, services } from "@/lib/services";
 import { addAsset, type AssetUsage } from "@/lib/db/media";
-import { ACTION_TARGETS, type ActionTargets } from "@/lib/db/catalog";
+import { ACTION_TARGETS, type ActionTargets } from "@/lib/catalog";
 import type { ActionGrantor, ActionId } from "@tew/domain";
 import type { ActionFields } from "@tew/services/catalog";
 import { generateImage } from "@/lib/images";

@@ -1,4 +1,4 @@
-import type { Rank } from "@/lib/db/catalog";
+import type { Rank } from "@/lib/catalog";
 import { submitRank } from "./actions";
 
 /** A rank's name and description. */

@@ -4,7 +4,7 @@ import { assertSingle } from "@tew/services/scope";
 import { removeEffectDef } from "@/lib/db/effects";
 import { getEffectDef, listEffectDefs, saveEffectDef } from "@/lib/db/effectCatalog";
 import { db } from "@/lib/db/connection";
-import { type Action as ActionRow, type ActionOwner, type Creature as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/db/catalog";
+import { type Action as ActionRow, type ActionOwner, type Creature as KindRow, type Item as Row, type Profession as ProfessionRow, type Rank as RankRow } from "@/lib/catalog";
 import { addRankModifier, deleteProfession, deleteRank, grantItem, listRankItems, listRankModifiers, removeRankModifier, revokeItem, getProfession, getRank, linkRanks, listAllRanks, listNextRanks, listPreviousRanks, listProfessions, listRanks, moveRank, saveProfession, saveRank, unlinkRanks } from "@/lib/db/professions";
 import { listActions, removeAction, saveAction } from "@/lib/db/actions";
 import { getCreature, listCreatures, saveCreature } from "@/lib/db/creatures";

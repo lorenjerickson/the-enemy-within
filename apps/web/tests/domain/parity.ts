@@ -6,8 +6,8 @@
  */
 import type { z } from "zod";
 import type * as D from "@tew/domain";
-import type { Action, Character, Creature, Item, Profession, Rank } from "@/lib/db/catalog";
-import type { ActionOwnerColumn } from "@/lib/db/catalog";
+import type { Action, Character, Creature, Item, Profession, Rank } from "@/lib/catalog";
+import type { ActionOwnerColumn } from "@/lib/catalog";
 import type { EffectInstance as AppEffectInstance, Effect, EffectDef, Lifecycle, Modifier } from "@tew/engine/effects";
 import type { Location, MapLevel, PartyStart } from "@/lib/db/maps";
 import type { MapStructure, MapTile } from "@/lib/structures";

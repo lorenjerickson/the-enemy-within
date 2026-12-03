@@ -6,7 +6,7 @@ import { asSpeed, feetPerSecond, speedChangeFtPerRound } from "@/lib/speed";
  */
 import { getStrain, getStandingUses, type EffectUse } from "@/lib/db/effects";
 import { db } from "@/lib/db/connection";
-import { type Equipment } from "@/lib/db/catalog";
+import { type Equipment } from "@/lib/catalog";
 import { listCharacterRankIds } from "@/lib/db/professions";
 import { getRank, listRankModifiers } from "@/lib/db/professions";
 import { getItem } from "@/lib/db/items";

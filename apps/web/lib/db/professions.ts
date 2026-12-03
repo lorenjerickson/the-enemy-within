@@ -5,7 +5,8 @@
  */
 import { db } from "@/lib/db/connection";
 import { ITEM_COLUMNS, parseItem, type ItemRow } from "@/lib/db/items";
-import { getCharacterRank, type Item, type Profession, type Rank, type RankModifier } from "@/lib/db/catalog";
+import { getCharacterRank } from "@/lib/db/catalog";
+import { type Item, type Profession, type Rank, type RankModifier } from "@/lib/catalog";
 
 /** A rank and the ranks before it (following the first rank that advances to each), first rank first. */
 export function rankChain(rankId: number): number[] {

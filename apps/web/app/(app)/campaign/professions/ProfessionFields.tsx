@@ -1,4 +1,4 @@
-import type { Profession } from "@/lib/db/catalog";
+import type { Profession } from "@/lib/catalog";
 import { submitProfession } from "./actions";
 
 /** A profession's name and description (a new one: its starting rank too). */

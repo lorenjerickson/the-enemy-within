@@ -3,7 +3,7 @@
  * grantor). The app reaches them through services.actions (the ratchet bars app/ from this file).
  */
 import { db } from "@/lib/db/connection";
-import { ownerOf, type Action, type ActionOwner, type ActionOwnerColumn } from "@/lib/db/catalog";
+import { ownerOf, type Action, type ActionOwner, type ActionOwnerColumn } from "@/lib/catalog";
 
 type ActionFields = Omit<Action, "id" | ActionOwnerColumn>;
 
