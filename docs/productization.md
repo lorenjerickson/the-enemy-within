@@ -172,7 +172,25 @@ Step-by-step history, timings and audits for every area: [the log](productizatio
 
 #### Deferred
 
-To be filled from the log (next step).
+Cleanups and checks put off while an area moved, each with where it will be picked up. The effects area's own deferred list (items 1–5 and 7–9) is done; its audit is in [the log](productization-log.md#phase-2-application-services).
+
+| # | What | Found in | Picked up | Status |
+|---|---|---|---|---|
+| 1 | A character's containers and stacks (`characterContainers`, `addToContainer`, `takeFromStack`, `takeCarried`): campaign state, not the catalogue | Items (4b), 2026-12-01 | Tokens (6) | Open |
+| 2 | Map tokens' `token_overhead` / `token_side` (snake_case) | Creatures (4c), 2026-12-01 | Tokens (6) | Open |
+| 3 | A character's rank, and the catalogue's types, still in `lib/db/catalog` (pages import them) | Actions (4d), 2026-12-01 | Tokens (6) | Open |
+| 4 | The app's `Action` still carries the three owner columns inside lib (the repository maps them to `grantedBy`) | Actions (4d), 2026-12-01 | Tokens (6), with the actor | Open |
+| 5 | The round engine (`lib/combat`) reads actions and ranks through lib storage | Actions (4d), 2026-12-01 | Tokens (6): capabilities from their sources | Open |
+| 6 | Levels fill in defaults when read (`DEFAULT_GRID`, `DEFAULT_BACKGROUND`, `DEFAULT_MAP_IMAGE`, `DEFAULT_TEMPLATE_COLORS` in `listLevels`) | Maps (M-A), 2026-12-02 | Not yet placed (Loren) | Open |
+| 7 | A hazard's fields required, with the domain's defaults: 64 fill-ins when read, about 34 places that make hazards (mostly tests) | Maps (M-E2d), 2026-12-03 | Later | Open |
+| 8 | The domain's `place` (location and level stored with a hazard's or trigger's area) and `owner` (world or campaign) | Maps (M-D, M-E), 2026-12-03 | Phase 5 | Open |
+| 9 | Tests through a GM login for how the item form and the hazard interview save their answers | Effects (E6), 2026-12-02 | Later | Open |
+| 10 | Tests for the "still …" messages out of a round, and for "runs" effects landing through inventory changes and the character form | Effects (E6), 2026-12-02 | Later | Open |
+| 11 | Hazard edge cases: a once-only hazard spent mid-catch; a run-out hazard whose effects stay until the next hazard is made | Effects (E6), 2026-12-02 | Later | Open |
+| 12 | The order of the one-time migrations (the E steps sit before older ones in `migrations.ts`), checked against an old export | Effects (item 6), 2026-12-01 | Phase 5 | Open |
+| 13 | Durations in months and years | Effects (E6, item 10), 2026-12-02 | When the calendar has months and years | Open |
+| 14 | "While in use" activation (a pipe: "while in use, applies Smoky…") | Effects (E6, item 11), 2026-12-02 | When items are used over time (backlog) | Open |
+| 15 | Polling's server p50 rose (1.7 → 2.4 ms) in Phase 1's play session while its p95 fell; recheck | Phase 1 play session, 2026-11-29 | End of Phase 2 | Open |
 
 ### Phase 3: NestJS API alongside
 
