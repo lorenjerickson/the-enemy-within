@@ -1,4 +1,4 @@
-import { FOG_SIGHT_FT, inFog } from "@/lib/db/areas";
+import { FOG_SIGHT_FT, inFog } from "@/lib/levelHazards";
 import { blindRangeOf } from "@tew/engine/effects";
 import { getIllumination } from "@/lib/db/maps";
 import { listStructures } from "@/lib/structures";

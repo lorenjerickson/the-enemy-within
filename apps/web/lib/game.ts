@@ -3,7 +3,7 @@ import type { ScriptToRun, Step } from "@tew/services/story";
 import { MAX_SCORE, MIN_SCORE, modifier, type Attributes } from "./attributes";
 import { rollDice } from "./dice";
 import { AREA_SHAPES, inArea, placeArea, type AreaShape } from "./aoe";
-import { listLastingAreas, listScriptedHazards, setLastingAreaOff, updateLastingArea } from "@/lib/db/areas";
+import { listLastingAreas, listScriptedHazards, setLastingAreaOff, updateLastingArea } from "@/lib/levelHazards";
 import type { Hazard } from "@/lib/hazards";
 import type { AttackFx, Fx } from "./vfx";
 import type { Point } from "./visibility";
@@ -739,7 +739,7 @@ function hazardConditions(): void {
       if (!cond) continue;
       let holds = false;
       try {
-        const [game, changes] = loadGame(h.level_id);
+        const [game, changes] = loadGame(h.levelId);
         holds = truthy(runScript(cond, withLibrary({ game, ...HELPERS, ...mapHelpers(game, changes) })));
       } catch (e) {
         if (!(e instanceof ScriptError)) throw e;
@@ -749,12 +749,12 @@ function hazardConditions(): void {
       held[key] = holds;
     }
     if (JSON.stringify(held) !== JSON.stringify(h.whenHeld ?? {})) {
-      const { id: _id, level_id: _l, ...rest } = h;
+      const { id: _id, levelId: _l, ...rest } = h;
       updateLastingArea(h.id, { ...rest, whenHeld: held });
     }
     for (const op of ops) {
       if (op === ops[0] || op.to === "deactivate") services.gameSessions.log(currentScope(), `⚡ ${h.name} ${op.to === "deactivate" ? "deactivates" : "activates"} (${op.to === "deactivate" ? h.deactivatesWhen : h.activatesWhen}).`);
-      if (hazardOutcome) hazardOutcome(h.level_id, op);
+      if (hazardOutcome) hazardOutcome(h.levelId, op);
       else setLastingAreaOff(op.id, op.to === "deactivate");
     }
   }

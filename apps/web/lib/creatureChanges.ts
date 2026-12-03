@@ -14,7 +14,7 @@ import { getStandingEffects, listEffectInstances } from "@/lib/db/effects";
 import { listEffectDefs } from "@/lib/db/effectCatalog";
 import { listTokenStatuses } from "@/lib/db/tokens";
 import { blindRangeOf, sensesFrom, type Senses } from "@tew/engine/effects";
-import { FOG_SIGHT_FT, inFog, listLastingAreas, moveBlockers } from "@/lib/db/areas";
+import { FOG_SIGHT_FT, inFog, listLastingAreas, moveBlockers } from "@/lib/levelHazards";
 import { getTokenMover } from "@/lib/db/tokens";
 import type { Segment } from "@/lib/visibility";
 import { currentScope, services } from "@/lib/services";
