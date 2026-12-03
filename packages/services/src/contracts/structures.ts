@@ -35,4 +35,14 @@ export function structuresContract(name: string, repo: () => StructureRepository
     assert.deepEqual([first.x1, first.x2, second.x1, second.x2, second.kind, second.levelId], [0, 2, 2, 4, "door", at]);
     assert.deepEqual([second.open, second.locked, second.lockDc], [first.open, first.locked, first.lockDc]);
   });
+
+  test(`${name}: a door's state and lock are kept`, () => {
+    const r = repo(), at = level();
+    const door = r.addStructure(scope, at, { kind: "door", x1: 0, y1: 0, x2: 1, y2: 0, targetLevelId: null });
+    r.saveDoorState(scope, door, { open: false, locked: true });
+    r.setLockDc(scope, door, 17);
+    assert.deepEqual(((d) => [d?.open, d?.locked, d?.lockDc])(r.structure(scope, door)), [false, true, 17]);
+    r.saveDoorState(scope, door, { open: true, locked: false });
+    assert.deepEqual(((d) => [d?.open, d?.locked])(r.structures(scope, at)[0]), [true, false]);
+  });
 }

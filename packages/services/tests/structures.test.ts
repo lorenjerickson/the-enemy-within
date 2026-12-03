@@ -32,6 +32,8 @@ export function memoryStructures(): StructureRepository {
       all.push(made);
       return made.id;
     },
+    saveDoorState: (_s, id, state) => void Object.assign(find(id)!, state),
+    setLockDc: (_s, id, lockDc) => void Object.assign(find(id)!, { lockDc }),
   };
 }
 
@@ -51,4 +53,27 @@ test("a level link doesn't move or split; a line doesn't split at its ends", () 
   assert.notEqual(structures.splitStructure(SINGLE, wall, { x: 1, y: 0 }), null);
   structures.setEnds(SINGLE, wall, { x1: 0, y1: 0, x2: 3, y2: 0 });
   assert.equal(structures.structure(SINGLE, wall)?.x2, 3);
+});
+
+test("a locked door stays shut; locking shuts it; only doors have state; a lock needs a whole number, at least 1", () => {
+  const structures = structuresService(memoryStructures());
+  const at = 1 as LevelId;
+  const door = structures.addStructure(SINGLE, at, { kind: "door", x1: 0, y1: 0, x2: 1, y2: 0, targetLevelId: null });
+  const state = () => ((d) => [d?.open, d?.locked])(structures.structure(SINGLE, door));
+  structures.setDoorOpen(SINGLE, door, true);
+  assert.deepEqual(state(), [true, false]);
+  structures.setDoorLocked(SINGLE, door, true);
+  assert.deepEqual(state(), [false, true]);
+  structures.setDoorOpen(SINGLE, door, true);
+  assert.deepEqual(state(), [false, true]);
+  structures.setDoorLocked(SINGLE, door, false);
+  assert.deepEqual(state(), [false, false]);
+  structures.setLockDc(SINGLE, door, 0.2);
+  assert.equal(structures.structure(SINGLE, door)?.lockDc, 1);
+  structures.setLockDc(SINGLE, door, 14.6);
+  assert.equal(structures.structure(SINGLE, door)?.lockDc, 15);
+  const wall = structures.addStructure(SINGLE, at, { kind: "wall", x1: 0, y1: 1, x2: 1, y2: 1, targetLevelId: null });
+  structures.setDoorOpen(SINGLE, wall, true);
+  structures.setLockDc(SINGLE, wall, 20);
+  assert.deepEqual(((w) => [w?.open, w?.lockDc])(structures.structure(SINGLE, wall)), [false, 10]);
 });

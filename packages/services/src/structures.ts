@@ -20,6 +20,9 @@ export interface StructureRepository {
   setEnds(scope: WorldScope, id: StructureId, ends: StructureEnds): void;
   /** The line now ends at the point; a second piece, the same in every way (a door's state too), runs on to the old end. */
   splitStructure(scope: CampaignScope, id: StructureId, at: Point): StructureId;
+  /** A door's state in this campaign. */
+  saveDoorState(scope: CampaignScope, id: StructureId, state: { open: boolean; locked: boolean }): void;
+  setLockDc(scope: WorldScope, id: StructureId, dc: number): void;
 }
 
 export interface StructuresService {
@@ -32,6 +35,12 @@ export interface StructuresService {
   setEnds(scope: CampaignScope, id: StructureId, ends: StructureEnds): void;
   /** Breaks a line in two at a point on it; returns the new piece. A level link, or a point at an end: none. */
   splitStructure(scope: CampaignScope, id: StructureId, at: Point): StructureId | null;
+  /** Opens or shuts a door; a locked door stays shut. Not a door: nothing. */
+  setDoorOpen(scope: CampaignScope, id: StructureId, open: boolean): void;
+  /** Locks (and shuts) or unlocks a door. */
+  setDoorLocked(scope: CampaignScope, id: StructureId, locked: boolean): void;
+  /** What picking the door's lock needs: a whole number, at least 1. */
+  setLockDc(scope: CampaignScope, id: StructureId, dc: number): void;
 }
 
 const isLevelLink = (s: Structure) => s.kind === "staircase";
@@ -52,6 +61,17 @@ export function structuresService(repo: StructureRepository): StructuresService 
       if (!s || isLevelLink(s)) return null;
       if ((at.x === s.x1 && at.y === s.y1) || (at.x === s.x2 && at.y === s.y2)) return null;
       return repo.splitStructure(scope, id, at);
+    },
+    setDoorOpen: (scope, id, open) => {
+      const door = repo.structure(scope, id);
+      if (door?.kind === "door" && !(open && door.locked)) repo.saveDoorState(scope, id, { open, locked: door.locked });
+    },
+    setDoorLocked: (scope, id, locked) => {
+      const door = repo.structure(scope, id);
+      if (door?.kind === "door") repo.saveDoorState(scope, id, { open: locked ? false : door.open, locked });
+    },
+    setLockDc: (scope, id, dc) => {
+      if (repo.structure(scope, id)?.kind === "door") repo.setLockDc(scope, id, Math.max(1, Math.round(dc)));
     },
   };
 }
