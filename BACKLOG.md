@@ -6,7 +6,6 @@ Statuses: **Now** (cheap, real payoff), **Next**, **When next touching that area
 
 Notes kept from the old list:
 
-- Added 2026-11-23 and 24 (Loren). Highest priority first.
 - Paused (Loren, 2026-11-27): after P is finished, everything else here (S, M, H/J gone, the code-review items below) waits until after the productization refactoring (docs/productization.md).
 
 ## Open
@@ -31,6 +30,7 @@ Notes kept from the old list:
 | [6](#item-6) | Route groups import each other's internals | Now |  | MapView imports 8 modules from (play)/play; the play page imports 8 from (app). Move the shared pieces to private folders (app/_map/, app/_session/).… |
 | [12](#item-12) | /play polls every 3 s | Later |  | (AutoRefresh), re-rendering the whole server tree for every client. Fine at this table size. |
 | [13](#item-13) | Gaps the tests found | Later |  | Two gaps the tests found are still open (each a { todo } test): an effect rule that renders badly, and script ternary branches that can't assign. |
+| [8](#item-8) | Split MapView.tsx | When next touching that area |  | Steps 1–3 done 2026-11-13 (2,899 → 1,591 lines); still to do: pointer handling per mode (~500 lines), with click-testing after. |
 
 ## Done
 
@@ -47,7 +47,7 @@ Notes kept from the old list:
 | [D](#item-d) | Search box for actions |  | 2026-11-24 | A search box in the planning panel to find an action (basic or gear) quickly. |
 | [E](#item-e) | Chase time as 1-second slices |  | 2026-11-24 | Pursue, Evade and Follow: the player decides how long (perhaps filling the rest of the plan by default), and the movement is laid out as separate… |
 | [F](#item-f) | Refit from a pack to the belt |  | 2026-11-24 | (Refit also puts things away now). Refit can only swap something into an equipment slot (a hand) today. In rounds, Use only reaches items in a hand… |
-| [G](#item-g) | GM playing as a player sees the player's interface |  | 2026-11-24 | , grown into actors: the GM clicks any token (map or turn order) to see and act as it: a creature to play, an absent player's character to play, a… |
+| [G](#item-g) | GM playing as a player sees the player's interface |  | 2026-11-24 | Grown into actors: the GM clicks any token (map or turn order) to see and act as it. |
 | [I](#item-i) | Wait (planning) |  | 2026-11-24 | A Wait card in the planning panel: each click adds 1 second of waiting to the plan. It uses no action, movement, bonus action or reaction; it's a… |
 | [K](#item-k) | BUG: dice rolls stop being visible after the first few attempts |  | 2026-11-24 | The 3D dice (dice-box) show for the first few rolls in a session, then rolls no longer appear on screen. To investigate: the dice-box canvas /… |
 | [L](#item-l) | Scripts library (GM) |  | 2026-11-24 | A Scripts section in the campaign (alongside Items, Creatures, Effects…): a library of reusable, named game scripts. Anywhere a script can be written… |
@@ -61,14 +61,14 @@ Notes kept from the old list:
 | [U](#item-u) | Decouple pure logic from the database before the productization refactor | 2026-11-25 | 2026-11-26 | (storage split into lib/db/<area>.ts, every caller importing the module it uses, lib/db.ts gone; tables in lib/db/connection.ts, migrations at… |
 | [R](#item-r) | Playtest notes (R1–R19) | 2026-11-25 | 2026-11-26 | Nineteen small fixes and checks from the playtest of 2026-11-25; each is its own row (R1–R19). |
 | [R1](#item-r1) | The Web action should cause no damage, only immobilize |  | 2026-11-25 | Loren rebuilds it in the action interview (an effect with its own Might save, no damage). |
-| [R2](#item-r2) | Sound for remote players |  | 2026-11-25 | (2026-11-25; walls don't muffle yet, one-off placed sounds aren't shared) Sound for remote players (Loren, 2026-11-25: all players are remote; sound… |
+| [R2](#item-r2) | Sound for remote players |  | 2026-11-25 | All players are remote; walls don't muffle yet, and one-off placed sounds aren't shared. |
 | [R3](#item-r3) | Clicking a previous round's target again deselects it |  |  | — |
 | [R4](#item-r4) | Targets that die in a round are deselected automatically |  |  | — |
 | [R5](#item-r5) | Check that Dodge really works |  | 2026-11-25 | it works; R15 now says when it counts (log and stories). |
 | [R6](#item-r6) | A trap set off out of a player's sight shows no set-off marker to them |  |  | (any lasting effect it left is still seen). |
-| [R7](#item-r7) | During a round replay |  |  | a large banner, and players can't use the planning panel. |
+| [R7](#item-r7) | During a round replay, a large banner and no planning panel for players |  |  | — |
 | [R8](#item-r8) | Check that weapon range overlays really work |  | 2026-11-25 | they match resolution (refits included). |
-| [R9](#item-r9) | An action that pursues to get in range moves only so far that enough time is left to do th |  | 2026-11-26 | e action. Closed 2026-11-26: already so (round 12 confirmed it). |
+| [R9](#item-r9) | A pursuing action moves only as far as leaves time to do the action |  | 2026-11-26 | Already so (round 12 confirmed it). |
 | [R10](#item-r10) | A planned move's length can be changed by click-dragging the end of its overlay |  |  | — |
 | [R11](#item-r11) | Attack bonuses are shown in action descriptions |  | 2026-11-25 | (the card shows them; Loren will reopen with a case). |
 | [R12](#item-r12) | Players can change their target at any time; targets from previous rounds don't carry over |  |  | — |
@@ -76,8 +76,8 @@ Notes kept from the old list:
 | [R14](#item-r14) | A token shows its player's name on hover |  |  | — |
 | [R15](#item-r15) | A round recap with the numbers for the GM, kept after the replay ends |  |  | (every roll, modifier, DC, save and damage, as in the round log), so rules like Dodge can be checked. Dodge seems to work (R5) but can't be seen: the… |
 | [R16](#item-r16) | After rolling, the 3D dice stay on the game area |  |  | (also the blur: the canvas was sized after the dice library measured it) After rolling, the 3D dice stay on the game area: clear them once the roll… |
-| [R17](#item-r17) | Fixed 2026-11-25 |  | 2026-11-25 | (round 12 showed it: the held token had a planned move into the one closing in; now it stops short, touching, said once). A token with no movement… |
-| [R18](#item-r18) | The player's round log |  |  | the newest round's card is easy to miss once the log has scrolled (Loren read round 6's card as the latest). Keep the newest card in view (scroll to… |
+| [R17](#item-r17) | A token with no movement planned was "held up" every second |  | 2026-11-25 | When an enemy had to close in on it first; now it stops short, touching, said once. |
+| [R18](#item-r18) | The player's round log keeps the newest round's card in view |  |  | It was easy to miss once the log had scrolled. |
 | [R19](#item-r19) | Several move orders in one round are drawn as a trail through each waypoint, not a straigh |  | 2026-11-26 | (2026-11-26) Several move orders in one round are drawn as a trail through each waypoint, not a straight line from the token to the last one. |
 | [0](#item-0) | Collapse conditions and effects into one thing: effects |  | 2026-11-13 | An effect is a name, its rules and how long it lasts: so many rounds (with its saves and what ends it), while equipped (offered to items), or always… |
 | [0a](#item-0a) | Traps |  | 2026-11-13 | Traps layer (GM): drag out a rectangle, circle or tripwire; set when it springs (coming into it, starting a round in it, ending a move in it), on… |
@@ -87,7 +87,6 @@ Notes kept from the old list:
 | [3](#item-3) | Health written twice |  | 2026-11-10 | saveGame writes hp via saveCharacterState and again via saveCharacterHealth; drop hp from saveCharacterState, and the hp argument of addCreatureToken. |
 | [4](#item-4) | Health form duplicated |  |  | Done (HealthFields, parseHealthForm). Health dock tool and character page each have their own fields and number parsing: one HealthFields component… |
 | [7](#item-7) | Untracked Claude outputs/ folder |  | 2026-11-10 | gitignored (kept on disk). in the repo: delete or gitignore. |
-| [8](#item-8) | Split MapView.tsx |  | 2026-11-13 | steps 1–3 done 2026-11-13 (2,899 → 1,591 lines): helpers and layer renderers in mapLayers.tsx; pings, editor highlights/drafts and session overlays… |
 | [9](#item-9) | Split lib/db.ts |  | 2026-11-26 | Done by U (storage split into lib/db/<area>.ts, lib/db.ts gone). |
 | [10](#item-10) | Light visibility polygons recomputed per light per frame |  | 2026-11-10 | viewPast caches each spot's view (grid units) per walls array; lights, the darkness mask, sounds, lasting areas and area effects use it. while… |
 | [11](#item-11) | No tests |  | 2026-11-12 | npm test (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (tests/engine),… |
