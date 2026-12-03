@@ -8,7 +8,7 @@ import type { Attribute } from "@/lib/attributes";
 import type { VfxKind } from "@/lib/vfxDraw";
 import type { Effect, WhenEnds } from "@tew/engine/effects";
 import { tunableCopy } from "@/lib/effectCopy";
-import { TRAITS, type Hazard, type SetOffBy, type Trait } from "@/lib/hazards";
+import { TRAITS, type Hazard, type ActivatedBy, type Trait } from "@/lib/hazards";
 import type { TrapOften, TrapWho } from "@/lib/traps";
 
 export type Preset = "trap" | "cloud" | "fire" | "ward";
@@ -22,8 +22,8 @@ export const PRESETS: [Preset, string, string][] = [
 export interface Answers {
   name: string;
   activation: "always" | "dormant";
-  setOffBy: SetOffBy[];
-  byTrigger: boolean;
+  activatedBy: ActivatedBy[];
+  activatedByTrigger: boolean;
   activeFor: "instant" | "time" | "untilOff";
   activeRounds: number; // "time": how many rounds it stays active once set off
   fires: AreaFires[]; // while active, it catches whoever…
@@ -66,7 +66,7 @@ export function questions(a: Answers, isNew = false): Question[] {
 /** The answers for a hazard as it is (`now`: game minutes, for how long it has left). */
 export function answersFromHazard(h: Partial<Hazard>, now = 0): Answers {
   return {
-    name: h.name ?? "", activation: h.activation ?? "always", setOffBy: h.setOffBy ?? (h.activation === "dormant" ? ["enter"] : []), byTrigger: !!h.byTrigger,
+    name: h.name ?? "", activation: h.activation ?? "always", activatedBy: h.activatedBy ?? (h.activation === "dormant" ? ["enter"] : []), activatedByTrigger: !!h.activatedByTrigger,
     activeFor: h.activeFor ?? "instant", activeRounds: Math.max(1, Math.round((h.activeMinutes ?? 1) * 10)),
     fires: h.fires ?? ["enter"], effectsWhenEnds: h.effectsWhenEnds ?? "ends", who: h.who ?? "", often: h.often ?? "always", stops: !!h.stops,
     visibility: h.visibility ?? "shown", findDc: h.findDc ?? 14, look: h.noLook ? "none" : h.look ?? "fog", sound: h.sound ?? null, soundHidden: !!h.soundHidden, obscures: !!h.obscures, traits: h.traits ?? [],
@@ -82,7 +82,7 @@ export function hazardPatch(a: Answers): Partial<Hazard> {
   const dormant = a.activation === "dormant";
   return {
     name: a.name.trim() || "Hazard", activation: a.activation,
-    setOffBy: dormant ? a.setOffBy : [], byTrigger: dormant && a.byTrigger,
+    activatedBy: dormant ? a.activatedBy : [], activatedByTrigger: dormant && a.activatedByTrigger,
     activeFor: dormant ? a.activeFor : "instant", activeMinutes: dormant && a.activeFor === "time" ? a.activeRounds / 10 : undefined,
     fires: a.fires.length ? a.fires : ["enter"], effectsWhenEnds: a.effectsWhenEnds, who: a.who, often: a.often, stops: a.stops,
     visibility: a.visibility, findDc: a.findDc, noLook: a.look === "none", ...(a.look !== "none" ? { look: a.look } : {}), sound: a.sound ?? undefined, soundHidden: !!a.sound && a.soundHidden, obscures: a.obscures, traits: a.traits,
@@ -97,16 +97,16 @@ export const hazardExtras = (a: Answers) => ({ effectIds: a.effectIds, effectCop
 
 /** A preset's answers (it only fills them in: everything stays editable). */
 export function applyPreset(a: Answers, p: Preset): Answers {
-  const base = { ...a, setOffBy: [] as SetOffBy[], byTrigger: false, activeFor: "instant" as const, who: "" as TrapWho, stops: false };
-  if (p === "trap") return { ...base, activation: "dormant", setOffBy: ["enter"], byTrigger: true, often: "each", stops: true, visibility: "hidden", look: "none" };
+  const base = { ...a, activatedBy: [] as ActivatedBy[], activatedByTrigger: false, activeFor: "instant" as const, who: "" as TrapWho, stops: false };
+  if (p === "trap") return { ...base, activation: "dormant", activatedBy: ["enter"], activatedByTrigger: true, often: "each", stops: true, visibility: "hidden", look: "none" };
   if (p === "cloud") return { ...base, activation: "always", fires: ["start", "inside"], often: "always", visibility: "shown", look: "fog" };
   if (p === "fire") return { ...base, activation: "always", fires: ["enter", "end"], often: "always", visibility: "shown", look: "fire", lingers: true };
   return { ...base, activation: "always", fires: ["enter"], who: "hostile", often: "always", visibility: "gm", look: "none" };
 }
 
-const SET_OFF: Record<SetOffBy, string> = { enter: "someone comes into it", start: "someone starts a round in it", end: "someone ends a round or a move in it" };
+const SET_OFF: Record<ActivatedBy, string> = { enter: "someone comes into it", start: "someone starts a round in it", end: "someone ends a round or a move in it" };
 const FIRES: Record<AreaFires, string> = { enter: "comes into it", start: "starts a round in it", end: "ends a round in it", inside: "stays in it (its effects only while inside)", leave: "leaves it" };
-export const SET_OFF_BY: [SetOffBy, string][] = Object.entries(SET_OFF) as [SetOffBy, string][];
+export const SET_OFF_BY: [ActivatedBy, string][] = Object.entries(SET_OFF) as [ActivatedBy, string][];
 export const CATCHES: [AreaFires, string][] = Object.entries(FIRES) as [AreaFires, string][];
 const WHO: Record<TrapWho, string> = { "": "anyone", party: "the party", hostile: "the party's enemies" };
 const OFTEN: Record<TrapOften, string> = { once: "once, then it's spent", each: "once for each creature", always: "every time" };
@@ -114,7 +114,7 @@ const or = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).j
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** How it's set off, in words. */
-const setOff = (a: Answers) => or([...a.setOffBy.map((s) => SET_OFF[s]), ...(a.byTrigger ? ["a map trigger sets it off"] : [])]) || "nothing sets it off yet";
+const setOff = (a: Answers) => or([...a.activatedBy.map((s) => SET_OFF[s]), ...(a.activatedByTrigger ? ["a map trigger sets it off"] : [])]) || "nothing sets it off yet";
 
 /** Each answer in a few words, for the list of answers (click one to go back to it). */
 export function answerLine(q: Question, a: Answers): [string, string] {

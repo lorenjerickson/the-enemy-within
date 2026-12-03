@@ -117,8 +117,8 @@ export type Checks = [
   // booleans; null for "not activated yet" where the app leaves it out; a "hazard" outcome (activate / deactivate) where
   // the app says "area" (on / off / set off). The activate vocabulary (Loren) where the app says set off, sprung, off,
   // springs: the same values under the domain's names, checked one by one below.
-  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "activeUntil" | "effects", "owner" | "place" | HazardRenamed, "area" | "drawn" | "setOffBy" | "byTrigger" | "off" | "sprung">>,
-  Expect<Same<D.Hazard["activatedBy"], NonNullable<Hazard["setOffBy"]>>>, Expect<Same<D.HazardState["deactivated"], NonNullable<Hazard["off"]>>>, Expect<Same<Unbrand<D.HazardState["activatedOn"]>, NonNullable<Hazard["sprung"]>>>,
+  Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "activeUntil" | "effects", "owner" | "place" | HazardRenamed, "area" | "drawn" | "off" | "sprung">>,
+  Expect<Same<D.Hazard["activatedBy"], NonNullable<Hazard["activatedBy"]>>>, Expect<Same<D.HazardState["deactivated"], NonNullable<Hazard["off"]>>>, Expect<Same<Unbrand<D.HazardState["activatedOn"]>, NonNullable<Hazard["sprung"]>>>,
   Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place", "area">>,
   Expect<SameByKind<Unbrand<D.TriggerOutcome>, TriggerOutcome>>, // the hazard outcome too (since D1a)
   // Story: each belongs to a story (or a campaign); where a discovery is found as one value for the app's three columns (and its
@@ -150,7 +150,7 @@ export type Checks = [
   Expect<SameFields<D.Agreed, Agreed, "success" | "failure">>,
   Expect<Parity<D.Improvisation, Improvisation, "agreed", "campaign_id">>,
 ];
-type HazardRenamed = "activatedBy" | "activatedByTrigger" | "deactivated" | "activatedOn";
+type HazardRenamed = "deactivated" | "activatedOn";
 /** The same field names (but for those named), each the same type, optionality aside. */
 type SameFields<Dom, App, Differ extends string = never, DomOnly extends string = never, AppOnly extends string = never> =
   Equal<Exclude<keyof Dom, DomOnly>, Exclude<keyof App, AppOnly>> extends true

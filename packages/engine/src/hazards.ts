@@ -12,13 +12,13 @@ import type { Effect } from "./effects.ts";
 import type { Allegiance } from "./sides.ts";
 import { mayFire, type Trap, type TrapOften, type TrapWho } from "./traps.ts";
 
-export type SetOffBy = "enter" | "start" | "end"; // someone coming into it, starting a round in it, ending a round (or move) in it
+export type ActivatedBy = "enter" | "start" | "end"; // someone coming into it, starting a round in it, ending a round (or move) in it
 
 /** What a hazard adds to a lasting area (all optional: an area as it was is an always-active hazard). */
 export interface HazardSettings {
   activation?: "always" | "dormant"; // default always
-  setOffBy?: SetOffBy[]; // dormant: what someone does to set it off (none: only a map trigger can)
-  byTrigger?: boolean; // dormant: a map trigger can set it off
+  activatedBy?: ActivatedBy[]; // dormant: what someone does to set it off (none: only a map trigger can)
+  activatedByTrigger?: boolean; // dormant: a map trigger can set it off
   activeFor?: "instant" | "time" | "untilOff"; // once triggered (default instant)
   activeMinutes?: number; // "time": how long, in game minutes (a round is 0.1)
   activeUntil?: number; // triggered: active until this game time (set when it springs)
@@ -62,7 +62,7 @@ export function isActive(h: Hazard, now: number): boolean {
 }
 
 /** Whether someone doing `what` there sets a dormant hazard off. */
-export const setsOff = (h: Hazard, what: SetOffBy): boolean => h.activation === "dormant" && !h.off && !h.spent && (h.setOffBy ?? []).includes(what);
+export const setsOff = (h: Hazard, what: ActivatedBy): boolean => h.activation === "dormant" && !h.off && !h.spent && (h.activatedBy ?? []).includes(what);
 
 /** Whether it may go off on (or catch) this token: who it's for, and how often (once / once each / every time). */
 export const mayCatch = (h: Hazard, tokenId: number, side: Allegiance): boolean =>
@@ -101,12 +101,12 @@ export const heardBy = (h: Hazard, tokenId: number, now: number): boolean => !!h
  */
 export function hazardFromTrap(t: Trap, effectOf: (id: number) => Effect | undefined): Omit<Hazard, "id"> | null {
   if (t.often === "once" && t.firedFor.length) return null;
-  const setOffBy = t.firesWhen.filter((s): s is SetOffBy => s === "enter" || s === "start" || s === "end");
+  const activatedBy = t.firesWhen.filter((s): s is ActivatedBy => s === "enter" || s === "start" || s === "end");
   return { effectsWhenEnds: "ends",
     name: t.name, look: "fog", noLook: true, area: areaFromDrawn(t.area), drawn: true, ends: UNTIL_REMOVED,
     damage: t.damage || null, damageType: t.damageType || undefined, save: (t.saveAttr || "agility") as Attribute, dc: t.saveAttr ? t.saveDc : NO_SAVE_DC, half: t.saveHalf,
     effects: t.effects.flatMap((id) => { const c = effectOf(id); return c ? [c] : []; }),
-    activation: "dormant", setOffBy, byTrigger: true, activeFor: "instant", fires: ["enter"],
+    activation: "dormant", activatedBy, activatedByTrigger: true, activeFor: "instant", fires: ["enter"],
     who: t.who, often: t.often, sprung: [...t.firedFor], stops: t.stops,
     visibility: "hidden", findDc: t.findDc, found: t.found, seenBy: [...(t.seenBy ?? [])],
   };
@@ -126,7 +126,7 @@ export function trapAreaOf(a: Hazard["area"]): Trap["area"] {
  */
 export function asRoundTrap(h: Hazard): Trap & { given: Effect[] } {
   return {
-    id: -h.id, name: h.name, area: trapAreaOf(h.area), firesWhen: h.setOffBy ?? [], who: h.who ?? "", often: h.often ?? "always",
+    id: -h.id, name: h.name, area: trapAreaOf(h.area), firesWhen: h.activatedBy ?? [], who: h.who ?? "", often: h.often ?? "always",
     damage: h.damage, damageType: h.damageType ?? "", saveAttr: h.dc < NO_SAVE_DC ? h.save : "", saveDc: h.dc, saveHalf: h.half,
     effects: [], stops: !!h.stops, findDc: h.findDc ?? 14, found: !!h.found, seenBy: h.seenBy ?? [], firedFor: h.sprung ?? [], given: h.effects ?? [],
   };

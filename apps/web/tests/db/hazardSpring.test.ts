@@ -17,7 +17,7 @@ import type { Hazard } from "@/lib/hazards";
 
 const pit = (o: Partial<Hazard> = {}): Omit<Hazard, "id"> => ({ effectsWhenEnds: "ends",
   name: "Spike pit", look: "fog", noLook: true, area: areaFromDrawn({ shape: "rect", x: 3, y: 0, w: 1, h: 1 }), drawn: true, ends: UNTIL_REMOVED,
-  damage: "6", damageType: "piercing", save: "agility", dc: 99, half: true, activation: "dormant", setOffBy: ["enter"], activeFor: "instant", often: "each", stops: true, visibility: "hidden", findDc: 14, ...o,
+  damage: "6", damageType: "piercing", save: "agility", dc: 99, half: true, activation: "dormant", activatedBy: ["enter"], activeFor: "instant", often: "each", stops: true, visibility: "hidden", findDc: 14, ...o,
 });
 const row = (y: number, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ x: from + i, y }));
 

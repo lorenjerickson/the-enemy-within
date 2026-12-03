@@ -16,7 +16,7 @@ test("an area as it was is an always-active hazard: active until it ends or is s
 });
 
 test("a spike pit: dormant, set off by coming in, an instant, once per creature; re-armed", () => {
-  const pit = base({ name: "Spike pit", activation: "dormant", setOffBy: ["enter"], activeFor: "instant", often: "each", stops: true, visibility: "hidden" });
+  const pit = base({ name: "Spike pit", activation: "dormant", activatedBy: ["enter"], activeFor: "instant", often: "each", stops: true, visibility: "hidden" });
   assert.ok(setsOff(pit, "enter") && !setsOff(pit, "start"));
   assert.ok(!isActive(pit, now), "dormant");
   const sprung = spring(pit, [7], now);
@@ -28,14 +28,14 @@ test("a spike pit: dormant, set off by coming in, an instant, once per creature;
 });
 
 test("a collapsing floor: once; spent once it has gone off, gone from the map, never re-armed", () => {
-  const floor = spring(base({ activation: "dormant", setOffBy: ["enter"], often: "once", visibility: "shown" }), [3], now);
+  const floor = spring(base({ activation: "dormant", activatedBy: ["enter"], often: "once", visibility: "shown" }), [3], now);
   assert.equal(floor.spent, true);
   assert.ok(!setsOff(floor, "enter") && !seenBy(floor, 3) && !isActive(floor, now));
   assert.equal(rearm(floor), floor);
 });
 
 test("a gas trap: set off by a map trigger (no one in it) or stepping in, then a cloud for 10 rounds; its hiss heard while hidden", () => {
-  const gas = base({ name: "Gas trap", activation: "dormant", setOffBy: ["enter"], byTrigger: true, activeFor: "time", activeMinutes: 1, fires: ["start"], visibility: "hidden", sound: 5, soundHidden: true });
+  const gas = base({ name: "Gas trap", activation: "dormant", activatedBy: ["enter"], activatedByTrigger: true, activeFor: "time", activeMinutes: 1, fires: ["start"], visibility: "hidden", sound: 5, soundHidden: true });
   assert.ok(heardBy(gas, 4, now), "a hiss before anyone finds it");
   const cloud = spring(gas, [], now);
   assert.deepEqual(cloud.sprung, [0], "went off on no one");
@@ -51,6 +51,6 @@ test("a ward: for the party's enemies only, never seen by players", () => {
 });
 
 test("triggered until switched off: stays active once set off", () => {
-  const h = spring(base({ activation: "dormant", setOffBy: ["start"], activeFor: "untilOff" }), [2], now);
+  const h = spring(base({ activation: "dormant", activatedBy: ["start"], activeFor: "untilOff" }), [2], now);
   assert.ok(isActive(h, now + 50));
 });

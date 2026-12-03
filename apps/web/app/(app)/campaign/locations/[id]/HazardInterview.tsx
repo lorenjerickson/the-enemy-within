@@ -28,7 +28,7 @@ export default function HazardInterview({ locationId, hazard, isNew, effects, so
   const i = Math.max(0, qs.indexOf(at));
   const last = i === qs.length - 1;
   const valid = (q: Question) => q === "name" ? !!a.name.trim()
-    : q === "activation" ? a.activation === "always" || a.setOffBy.length > 0 || a.byTrigger
+    : q === "activation" ? a.activation === "always" || a.activatedBy.length > 0 || a.activatedByTrigger
     : q === "catches" ? a.fires.length > 0
     : q === "damage" ? !a.damage.trim() || isDiceFormula(a.damage.toLowerCase().replace(/\s/g, "")) || /^\d+$/.test(a.damage.trim())
     : true;
@@ -87,13 +87,13 @@ export default function HazardInterview({ locationId, hazard, isNew, effects, so
         {at === "activation" && (
           <>
             <div className="font-semibold">Is it always active, or does it wait to be set off?</div>
-            <Choices value={a.activation} options={[["always", "Always active", "while it's switched on (a fire wall, a cloud)"], ["dormant", "Waits to be set off", "a trap: then it acts"]]} onPick={(activation) => set({ activation, ...(activation === "dormant" && !a.setOffBy.length && !a.byTrigger ? { setOffBy: ["enter"] } : {}) })} />
+            <Choices value={a.activation} options={[["always", "Always active", "while it's switched on (a fire wall, a cloud)"], ["dormant", "Waits to be set off", "a trap: then it acts"]]} onPick={(activation) => set({ activation, ...(activation === "dormant" && !a.activatedBy.length && !a.activatedByTrigger ? { activatedBy: ["enter"] } : {}) })} />
             {a.activation === "dormant" && (
               <div className="grid gap-1 sm:grid-cols-2">
                 {SET_OFF_BY.map(([k, label]) => (
-                  <label key={k} className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={a.setOffBy.includes(k)} onChange={(e) => set({ setOffBy: toggle(a.setOffBy, k, e.target.checked) })} />when {label}</label>
+                  <label key={k} className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={a.activatedBy.includes(k)} onChange={(e) => set({ activatedBy: toggle(a.activatedBy, k, e.target.checked) })} />when {label}</label>
                 ))}
-                <label className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={a.byTrigger} onChange={(e) => set({ byTrigger: e.target.checked })} />when a map trigger sets it off (a lever, a plate elsewhere)</label>
+                <label className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={a.activatedByTrigger} onChange={(e) => set({ activatedByTrigger: e.target.checked })} />when a map trigger sets it off (a lever, a plate elsewhere)</label>
               </div>
             )}
           </>

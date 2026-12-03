@@ -15,7 +15,7 @@ import type { TriggerOutcome } from "@/lib/triggers";
 import { LIGHT_KINDS } from "@/lib/maps";
 
 const lv = level();
-const stones = (o: Partial<Hazard>): Omit<Hazard, "id"> => ({ effectsWhenEnds: "ends", name: "Falling stones", look: "fog", noLook: true, area: o.area!, ends: UNTIL_REMOVED, damage: "5", damageType: "bludgeoning", save: "agility", dc: 99, half: true, activation: "dormant", setOffBy: [], byTrigger: true, activeFor: "instant", often: "once", visibility: "hidden", findDc: 18, ...o });
+const stones = (o: Partial<Hazard>): Omit<Hazard, "id"> => ({ effectsWhenEnds: "ends", name: "Falling stones", look: "fog", noLook: true, area: o.area!, ends: UNTIL_REMOVED, damage: "5", damageType: "bludgeoning", save: "agility", dc: 99, half: true, activation: "dormant", activatedBy: [], activatedByTrigger: true, activeFor: "instant", often: "once", visibility: "hidden", findDc: 18, ...o });
 const wire = { shape: "line" as const, x1: 3, y1: -2, x2: 3, y2: 3 };
 const trigger = (outcomes: TriggerOutcome[], t: Partial<{ firesWhen: ("enter" | "start" | "end")[]; who: "" | "party" | "hostile"; often: "once" | "each" | "always" }> = {}, area: typeof wire | { shape: "rect"; x: number; y: number; w: number; h: number } = wire) => {
   const id = addMapTrigger(lv, area);
