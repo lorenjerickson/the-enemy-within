@@ -34,6 +34,9 @@ export interface MapTrigger {
   found: boolean;
 }
 
+/** A trigger as players get it: where it is and its name, but not what it does or whom it has fired for. */
+export const forPlayers = <T extends MapTrigger>(t: T): T => ({ ...t, outcomes: [], firedFor: [] });
+
 /** Whether players see a trigger on the map (a found pressure plate, a lever in plain sight). */
 export const triggerSeen = (t: Pick<MapTrigger, "visibility" | "found">) => t.visibility === "shown" || (t.visibility === "hidden" && !!t.found);
 
