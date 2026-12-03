@@ -1,134 +1,478 @@
 # Backlog
 
-## Next.js security upgrade — complete 2026-12-02
+Every item, open or done, is a row below; its full write-up is under [Details](#details), by ID. Letters and small numbers are the original IDs (letters: features added from 2026-11-13; 1–13: the code review of 2026-11-06; R1–R19: playtest notes of 2026-11-25); 20 and up were given to items that had none when the backlog became tables (2026-12-03).
 
+Statuses: **Now** (cheap, real payoff), **Next**, **When next touching that area**, **Later**, **After productization** (waits for the productization refactoring, docs/productization.md), **Before Phase 5**, **Descoped**.
+
+Notes kept from the old list:
+
+- Added 2026-11-23 and 24 (Loren). Highest priority first.
+- Paused (Loren, 2026-11-27): after P is finished, everything else here (S, M, H/J gone, the code-review items below) waits until after the productization refactoring (docs/productization.md).
+
+## Open
+
+| ID | Item | Status | Added | Summary |
+|---|---|---|---|---|
+| [25](#item-25) | Item rarity and quality | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
+| [26](#item-26) | Relationships, not sides | After productization | 2026-11-28 | Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a… |
+| [27](#item-27) | One presence per character and creature | After productization | 2026-11-28 | Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two… |
+| [28](#item-28) | Backgrounds | After productization (low) | 2026-11-28 | A character's background (upbringing, trade, social standing) as a capability source of its own, beside professions, equipment and a creature's kind:… |
+| [29](#item-29) | The schema draft's open questions | Before Phase 5 |  | (docs/schema-draft.prisma, end). (1) Presence: see "one presence" above (staging a creature off-map would make a token's level optional). (2) Where… |
+| [30](#item-30) | Softer edges on hazard areas | After productization | 2026-11-29 | Two sources, both in drawLasting (app/(app)/campaign/locations/[id]/mapLayers.tsx, ~line 329): the area is clipped to what's visible past walls… |
+| [31](#item-31) | Action VFX on the @tew/vfx baseline | After productization (with 30) | 2026-12-01 | Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new packages/vfx package (VfxManager, particle… |
+| [32](#item-32) | No-code objective conditions, alongside scripts | After productization | 2026-11-29 | Today an objective's success and failure conditions are scripts (success_check, failure_check), evaluated only when the GM presses Check; the GM then… |
+| [33](#item-33) | Restructure the backlog and scripting docs | In progress (2026-12-03, with docs/productization.md) | 2026-12-01 | (1) BACKLOG.md: every item, finished ones included, becomes a row of a table instead of a bullet or a section, with columns for its notable data:… |
+| [34](#item-34) | WebRTC | Descoped (after productization) | 2026-11-27 | (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it. |
+| [M](#item-m) | Item damage | Next |  | Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is… |
+| [O](#item-o) | Rework the action definition form | Next | 2026-11-25 | The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting,… |
+| [S](#item-s) | Reactions that watch others | Next | 2026-11-25 | A reaction readies an effect whose trigger does the reacting, and triggers today only watch whoever has the effect (hit, attacked, would be hit,… |
+| [Y](#item-y) | Roll visibility | After productization | 2026-12-02 | When the GM asks a player for a roll, they choose who sees it: public (everyone), GM only, GM and player, or player only. This changes the earlier… |
+| [5](#item-5) | Six hand-rolled useSyncExternalStore stores | Now |  | (targetMode, scrub, moveMode, gmPlanner, ScriptPick, ambientPlayer): a small generic createStore<T>(). |
+| [6](#item-6) | Route groups import each other's internals | Now |  | MapView imports 8 modules from (play)/play; the play page imports 8 from (app). Move the shared pieces to private folders (app/_map/, app/_session/).… |
+| [12](#item-12) | /play polls every 3 s | Later |  | (AutoRefresh), re-rendering the whole server tree for every client. Fine at this table size. |
+| [13](#item-13) | Gaps the tests found | Later |  | Two gaps the tests found are still open (each a { todo } test): an effect rule that renders badly, and script ternary branches that can't assign. |
+
+## Done
+
+| ID | Item | Added | Done | Summary |
+|---|---|---|---|---|
+| [20](#item-20) | Next.js security upgrade |  | 2026-12-02 | — |
+| [21](#item-21) | Clothing and armor tiles |  | 2026-11-27 | — |
+| [22](#item-22) | Placeable tile artwork set 2 (21–40) |  | 2026-11-27 | — |
+| [23](#item-23) | Placeable tile artwork |  | 2026-11-27 | — |
+| [24](#item-24) | Item artwork |  | 2026-11-26 | — |
+| [A](#item-a) | Speed as distance over time, with units (highest priority) |  | 2026-11-24 | (lib/speed.ts; start-up migration to ft/s; forms with units; rounds in ft/s; effect speed changes with units; out of combat real-time walks, Run,… |
+| [B](#item-b) | Planning countdown |  | 2026-11-24 | (app/(play)/play/planClock.ts, PlanCountdown.tsx). When round planning is waiting on one player only (not the GM), a 30 s countdown shows on that… |
+| [C](#item-c) | Planning timeline stays put |  | 2026-11-24 | (sticky plan header in both planning panels). The round plan timeline stays fixed at the top of the planning panel while the action lists scroll… |
+| [D](#item-d) | Search box for actions |  | 2026-11-24 | A search box in the planning panel to find an action (basic or gear) quickly. |
+| [E](#item-e) | Chase time as 1-second slices |  | 2026-11-24 | Pursue, Evade and Follow: the player decides how long (perhaps filling the rest of the plan by default), and the movement is laid out as separate… |
+| [F](#item-f) | Refit from a pack to the belt |  | 2026-11-24 | (Refit also puts things away now). Refit can only swap something into an equipment slot (a hand) today. In rounds, Use only reaches items in a hand… |
+| [G](#item-g) | GM playing as a player sees the player's interface |  | 2026-11-24 | , grown into actors: the GM clicks any token (map or turn order) to see and act as it: a creature to play, an absent player's character to play, a… |
+| [I](#item-i) | Wait (planning) |  | 2026-11-24 | A Wait card in the planning panel: each click adds 1 second of waiting to the plan. It uses no action, movement, bonus action or reaction; it's a… |
+| [K](#item-k) | BUG: dice rolls stop being visible after the first few attempts |  | 2026-11-24 | The 3D dice (dice-box) show for the first few rolls in a session, then rolls no longer appear on screen. To investigate: the dice-box canvas /… |
+| [L](#item-l) | Scripts library (GM) |  | 2026-11-24 | A Scripts section in the campaign (alongside Items, Creatures, Effects…): a library of reusable, named game scripts. Anywhere a script can be written… |
+| [N](#item-n) | Improvise | 2026-11-24 | 2026-11-25 | (the areas lean steps 1–10, then Improvise: ask, the GM settles how it plays out (narrative, script, map change, effect, place an area), cost and… |
+| [P](#item-p) | Areas: the rest of the full design |  | 2026-11-27 | Finished on top of X (Hazards): switched-off hazards a faint outline on the GM's map; fire (a thrown torch, a lit arrow) lights the flammable hazard… |
+| [Q](#item-q) | A save belongs to the harm it guards against | 2026-11-25 | 2026-11-26 | A save belongs to the harm it guards against (Loren, 2026-11-25 / 26; first written as "saves belong to effects, damage unavoidable", a misreading:… |
+| [V](#item-v) | Effects as an interview |  | 2026-11-26 | (lib/effectWizard.ts, EffectInterview.tsx; the rules stay in the existing sentence builder, inside the interview: common rule types as their own… |
+| [W](#item-w) | Effects copied into each use | 2026-11-26 | 2026-11-27 | (lib/effectCopy.ts: tunablesOf, tune, retune, effectOfCondition; TuneEffect.tsx in the action and hazard interviews, Improvise and the item /… |
+| [X](#item-x) | Hazards | 2026-11-26 | 2026-11-27 | Hazards (claude/hazards-design.md; lib/hazards.ts, lib/hazardWizard.ts, the Hazards layer and its interview; traps moved to dormant hazards at… |
+| [T](#item-t) | Hold end states until their animation has played |  | 2026-11-25 | (lib/walkHold.ts; replays use Replay.newAreas; awaiting Loren's smoke test). Hold end states until their animation has played (Loren, 2026-11-25).… |
+| [U](#item-u) | Decouple pure logic from the database before the productization refactor | 2026-11-25 | 2026-11-26 | (storage split into lib/db/<area>.ts, every caller importing the module it uses, lib/db.ts gone; tables in lib/db/connection.ts, migrations at… |
+| [R](#item-r) | Playtest notes (R1–R19) | 2026-11-25 | 2026-11-26 | Nineteen small fixes and checks from the playtest of 2026-11-25; each is its own row (R1–R19). |
+| [R1](#item-r1) | The Web action should cause no damage, only immobilize |  | 2026-11-25 | Loren rebuilds it in the action interview (an effect with its own Might save, no damage). |
+| [R2](#item-r2) | Sound for remote players |  | 2026-11-25 | (2026-11-25; walls don't muffle yet, one-off placed sounds aren't shared) Sound for remote players (Loren, 2026-11-25: all players are remote; sound… |
+| [R3](#item-r3) | Clicking a previous round's target again deselects it |  |  | — |
+| [R4](#item-r4) | Targets that die in a round are deselected automatically |  |  | — |
+| [R5](#item-r5) | Check that Dodge really works |  | 2026-11-25 | it works; R15 now says when it counts (log and stories). |
+| [R6](#item-r6) | A trap set off out of a player's sight shows no set-off marker to them |  |  | (any lasting effect it left is still seen). |
+| [R7](#item-r7) | During a round replay |  |  | a large banner, and players can't use the planning panel. |
+| [R8](#item-r8) | Check that weapon range overlays really work |  | 2026-11-25 | they match resolution (refits included). |
+| [R9](#item-r9) | An action that pursues to get in range moves only so far that enough time is left to do th |  | 2026-11-26 | e action. Closed 2026-11-26: already so (round 12 confirmed it). |
+| [R10](#item-r10) | A planned move's length can be changed by click-dragging the end of its overlay |  |  | — |
+| [R11](#item-r11) | Attack bonuses are shown in action descriptions |  | 2026-11-25 | (the card shows them; Loren will reopen with a case). |
+| [R12](#item-r12) | Players can change their target at any time; targets from previous rounds don't carry over |  |  | — |
+| [R13](#item-r13) | Level transitions |  | 2026-11-26 | (2026-11-26: the "Go to …?" prompt was only in the editor's layout, never in sessions; in a round it now waits until the replay shows them reaching… |
+| [R14](#item-r14) | A token shows its player's name on hover |  |  | — |
+| [R15](#item-r15) | A round recap with the numbers for the GM, kept after the replay ends |  |  | (every roll, modifier, DC, save and damage, as in the round log), so rules like Dodge can be checked. Dodge seems to work (R5) but can't be seen: the… |
+| [R16](#item-r16) | After rolling, the 3D dice stay on the game area |  |  | (also the blur: the canvas was sized after the dice library measured it) After rolling, the 3D dice stay on the game area: clear them once the roll… |
+| [R17](#item-r17) | Fixed 2026-11-25 |  | 2026-11-25 | (round 12 showed it: the held token had a planned move into the one closing in; now it stops short, touching, said once). A token with no movement… |
+| [R18](#item-r18) | The player's round log |  |  | the newest round's card is easy to miss once the log has scrolled (Loren read round 6's card as the latest). Keep the newest card in view (scroll to… |
+| [R19](#item-r19) | Several move orders in one round are drawn as a trail through each waypoint, not a straigh |  | 2026-11-26 | (2026-11-26) Several move orders in one round are drawn as a trail through each waypoint, not a straight line from the token to the last one. |
+| [0](#item-0) | Collapse conditions and effects into one thing: effects |  | 2026-11-13 | An effect is a name, its rules and how long it lasts: so many rounds (with its saves and what ends it), while equipped (offered to items), or always… |
+| [0a](#item-0a) | Traps |  | 2026-11-13 | Traps layer (GM): drag out a rectangle, circle or tripwire; set when it springs (coming into it, starting a round in it, ending a move in it), on… |
+| [0b](#item-0b) | Triggers |  | 2026-11-13 | Triggers layer (GM only, never sent to players): zones drawn like traps; fire when someone comes into one, starts a round in one or ends a move in… |
+| [1](#item-1) | Player fog recomputes every frame |  | 2026-11-10 | explored polygons keyed on sightings + walls, current sight on where the viewers stand (not every frame); freeMove works out views lazily, nearest… |
+| [2](#item-2) | Dead / duplicate code |  | 2026-11-10 | Unused: setTokenHp, getSecretLevel, audible. MapView has its own insidePolygon (use lib/visibility's) and a segmentDistance duplicating… |
+| [3](#item-3) | Health written twice |  | 2026-11-10 | saveGame writes hp via saveCharacterState and again via saveCharacterHealth; drop hp from saveCharacterState, and the hp argument of addCreatureToken. |
+| [4](#item-4) | Health form duplicated |  |  | Done (HealthFields, parseHealthForm). Health dock tool and character page each have their own fields and number parsing: one HealthFields component… |
+| [7](#item-7) | Untracked Claude outputs/ folder |  | 2026-11-10 | gitignored (kept on disk). in the repo: delete or gitignore. |
+| [8](#item-8) | Split MapView.tsx |  | 2026-11-13 | steps 1–3 done 2026-11-13 (2,899 → 1,591 lines): helpers and layer renderers in mapLayers.tsx; pings, editor highlights/drafts and session overlays… |
+| [9](#item-9) | Split lib/db.ts |  | 2026-11-26 | Done by U (storage split into lib/db/<area>.ts, lib/db.ts gone). |
+| [10](#item-10) | Light visibility polygons recomputed per light per frame |  | 2026-11-10 | viewPast caches each spot's view (grid units) per walls array; lights, the darkness mask, sounds, lasting areas and area effects use it. while… |
+| [11](#item-11) | No tests |  | 2026-11-12 | npm test (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (tests/engine),… |
+
+## Details
+
+<a id="item-25"></a>
+### 25. Item rarity and quality
+
+**First after productization: item rarity and quality** (Loren, 2026-11-28). Today one `rarity` field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: **rarity** (common, uncommon, rare, legendary, unique: how hard it is to come by) and **quality** (ramshackle, crude, basic, fine, exquisite: how well it's made). Domain model (`Item`), the item editor and list, migrating existing items (fine → quality fine; ramshackle → quality ramshackle; epic → rare?, to settle with Loren), export / import, and any rule that reads rarity. Not slipped into Phase 1: the domain mirrors the app there (checked by the parity check), and this changes what items are, data and UI included, so it waits for the domain to own the type.
+
+<a id="item-26"></a>
+### 26. Relationships, not sides
+
+**After productization: relationships, not sides** (Loren, 2026-11-28). Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a hostile creature can't be the town watch's enemy without being the party's too, and "turning" a character means switching their whole side. Generalize to **directed relationships**: how each token regards each other present token (ally, enemy, neutral), not necessarily returned (a charmed character regards their friends as enemies while the friends still regard them as an ally). Defaults from **factions** (the party, a cult, the watch, wildlife) and the GM's stances between factions; then per-pair overrides set by the GM, scripts (`game…`) and effects (a modifier like "regards its allies as enemies" for a charm, generalizing today's "can't attack whoever caused it"). Effects over pair overrides over faction stances. Used wherever sides are today: targeting friendlies or enemies, auras' "who", Hide's watchers, sparing. A rule change, so not in the refactor (its non-goals); the domain model gets a Relationship concept when it's built.
+
+<a id="item-27"></a>
+### 27. One presence per character and creature
+
+**After productization: one presence per character and creature** (Loren, 2026-11-28). Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two maps they seem to be in two places at once, and the GM can switch between them. Rule: **a character or creature exists in one place**: its presence (one `MapPosition`) is where play happens with it. A token on any other level is a **placeholder** (a stand-in where it will appear when that level is staged for play: shown faded, not an actor: no turns, no sight, not a target, not in encounters). Staging a level for play (moving the party there) moves each presence to its placeholder. To settle: what happens to an encounter the character leaves unresolved (they drop out of it? the GM must end it first?), and whether a creature can be staged too. The domain records the invariant now (one presence per character per campaign; a unique index in the PostgreSQL schema).
+
+<a id="item-28"></a>
+### 28. Backgrounds
+
+**Low priority, after productization: backgrounds** (Loren, 2026-11-28). A character's background (upbringing, trade, social standing) as a **capability source** of its own, beside professions, equipment and a creature's kind: what it grants (skills, boosts, actions) is combined into the character's capabilities like the others. This is where bonuses or penalties tied to who a character is belong, rather than to an ethnicity (the concern raised earlier): a background is chosen and describes what they've lived, not what they were born as. With capabilities worked out from independent sources (domain: Actor and Capabilities), adding it means adding one source and its editor.
+
+<a id="item-29"></a>
+### 29. The schema draft's open questions
+
+**Before Phase 5: the schema draft's open questions** (docs/schema-draft.prisma, end). (1) Presence: see "one presence" above (staging a creature off-map would make a token's level optional). (2) Where "epic" goes in the rarity split (above). (3) Whether lasting effects (a curse) follow a character to their next campaign: today effects sit on tokens, so they stay in the campaign. (4) Lists of ids the database can't check (whom a hazard activated on, whom a trigger fired for, targets): join tables if stale ids ever matter.
+
+<a id="item-30"></a>
+### 30. Softer edges on hazard areas
+
+**After productization: softer edges on hazard areas** (Loren, 2026-11-29, from a playtest screenshot: a green gas cloud cut off in straight lines along the walls, a hard rim on the round pool). Two sources, both in `drawLasting` (`app/(app)/campaign/locations/[id]/mapLayers.tsx`, ~line 329): the area is clipped to what's visible past walls (`viewPast`), which gives hard straight cuts; and its shape is filled to a crisp edge. Fix: feather both, e.g. fade the fill out over the last ~10–15% of the radius (a radial gradient, or the shape's own falloff per look), and soften the wall clip by drawing it through a mask blurred a few pixels (as the light layer's `ctx.filter = blur(…)` already does), so gas seems to press against walls rather than be sliced by them. Keep it readable: the area's true extent still shows (a faint line or the fade's start), since it decides who's caught. Check every hazard look (gas, fire, smoke, water, ice) on overhead and portrait maps, in the editor and in play.
+
+<a id="item-31"></a>
+### 31. Action VFX on the @tew/vfx baseline
+
+**Alongside softer hazard edges: action VFX on the `@tew/vfx` baseline** (Loren, 2026-12-01). Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new `packages/vfx` package (`VfxManager`, particle pool, decal layer, weapon strokes, damage presets) as the baseline. Bring the package's intent into the game engine where it makes sense (what an attack or a stacked weapon effect looks like follows from the action and its damage, as a round resolves). The weapon and action effects in `@tew/vfx` are the minimum visual baseline for the feature: nothing shipped looks less than they do. Done with the softer edges, or right after: both are how effects read on the map. VFX is the word (Loren, 2026-12-01): see docs/domain-language.md.
+
+<a id="item-32"></a>
+### 32. No-code objective conditions, alongside scripts
+
+**After productization: no-code objective conditions, alongside scripts** (Loren, 2026-11-29). Today an objective's success and failure conditions are scripts (`success_check`, `failure_check`), evaluated only when the GM presses Check; the GM then settles it (Succeeded / Failed), or a script does. Add a second way to write a condition, **in addition to scripts, not replacing them**: a small builder of clauses picked from lists ("discovery X is found", "timer Y has run N days", "character Z is down / dead", "variable V equals …", combined with all / any). Either kind can be used per condition (or both, with all / any between them). When a condition is met, the GM is told and offered to settle it ("suggest settling"); nothing settles on its own, so the GM keeps control of every consequence. While there: drop or revive the two fields nothing acts on (`success_within_days`, a hidden field; `penalty_after_days`, stored but unused). Lives in the story service (Phase 2), with the condition evaluation beside the script runner.
+
+<a id="item-33"></a>
+### 33. Restructure the backlog and scripting docs
+
+**Restructure two docs: the backlog as tables, scripting as API documentation** (Loren, 2026-12-01). (1) `BACKLOG.md`: every item, finished ones included, becomes a row of a table instead of a bullet or a section, with columns for its notable data: status, date added, date completed and the like (the right columns settled when it starts). (2) `docs/scripting.md`: reads and works like typical API documentation, for other GMs in advanced playtests: a well-structured way to look up the query and command language (what each object, property, function and command is, its parameters, what it returns, examples). Not tied to productization; the script language's `conditions` → `tags` (E4f) lands first, so the reference documents the new words.
+
+<a id="item-34"></a>
+### 34. WebRTC
+
+**WebRTC** (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it.
+
+<a id="item-m"></a>
+### M. Item damage
+
+**Item damage.** Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is protected.
+
+<a id="item-o"></a>
+### O. Rework the action definition form
+
+**Rework the action definition form** (Loren, 2026-11-25; next priority once the areas KISS steps are done). The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting, timing and duration controls are always shown with a long paragraph explaining them; range, targets and "can be used on" are spread out; "Attack fields are optional" is the only hint for non-attacks. Likely shape: pick what kind of action it is first (an attack, an area, an effect on someone, on yourself…) and show only the fields that kind uses, in plain sentences, with the lasting-area part reusing the GM's Areas settings.
+
+<a id="item-s"></a>
+### S. Reactions that watch others
+
+**Reactions that watch others** (Loren, 2026-11-25). A reaction readies an effect whose trigger does the reacting, and triggers today only watch whoever has the effect (hit, attacked, would be hit, damaged, hitting, moving, start of round). Add triggers on another creature (an ally, or anyone) within N feet being hit, attacked or damaged ("when an ally within 30 feet takes damage from an attack…"), with the reaction able to act on that creature (heal it, raise its defense) rather than on its user. Later question: should the action interview ask "what sets it off?" and make the trigger effect, or keep building trigger effects in the catalog (like saves)?
+
+<a id="item-y"></a>
+### Y. Roll visibility
+
+**Roll visibility** (Loren, 2026-12-02; after the productization effort). When the GM asks a player for a roll, they choose who sees it: public (everyone), GM only, GM and player, or player only. This changes the earlier rule that a player sees only their own rolls: that still holds where the roll's visibility includes them, but a roll can now also be shown to the GM and the other players, or hidden from the player who rolls it.
+
+<a id="item-5"></a>
+### 5. Six hand-rolled useSyncExternalStore stores
+
+**Six hand-rolled `useSyncExternalStore` stores** (`targetMode`, `scrub`, `moveMode`, `gmPlanner`, `ScriptPick`, `ambientPlayer`): a small generic `createStore<T>()`.
+
+<a id="item-6"></a>
+### 6. Route groups import each other's internals
+
+**Route groups import each other's internals.** `MapView` imports 8 modules from `(play)/play`; the play page imports 8 from `(app)`. Move the shared pieces to private folders (`app/_map/`, `app/_session/`). File moves only.
+
+<a id="item-12"></a>
+### 12. /play polls every 3 s
+
+**`/play` polls every 3 s** (`AutoRefresh`), re-rendering the whole server tree for every client. Fine at this table size.
+
+<a id="item-13"></a>
+### 13. Gaps the tests found
+
+**Gaps the tests found** (each is a `{ todo }` test: fix, then drop the todo):
+- ~~Open-ground routes arc off the straight line~~ Fixed 2026-11-13 (of equally short routes, the straightest wins; found while testing traps).
+- Two effect rules render badly: a "when you take damage" damage trigger ("your Might increases by ? for ? rounds") and an "it takes" amount from an attribute modifier ("your:fortitude"). Not makeable in the builder; only older data. Likely moot after #0. (`tests/editing/effectGrammar.test.ts`)
+- Script ternary branches can't assign (`a ? x = 1 : x = 2`). (`tests/editing/script.test.ts`)
+
+<a id="item-20"></a>
+### 20. Next.js security upgrade
+
+Next.js security upgrade — complete 2026-12-02
 Upgraded apps/web Next.js and @next/env from 16.4.3 to exact 16.5.0; preserved pnpm 10.12.4 and configured experimental.agentUpgrade = "security". Separate branch security/next-16.5.0; original checkout unchanged. Local/remote branches, package files, history and open PR checks found no equivalent work.
-
 Verification: frozen-lockfile install, next --version (16.5.0), workspace tests (638 passed, 3 existing TODOs), typecheck and production build passed. Build requires NODE_ENV unset rather than inherited development; ran env -u NODE_ENV pnpm build. npm bulk advisory lookup for 16.5.0 returned no advisories. Production standalone server started against isolated temporary data. Existing Turbo output/cache warnings remain non-blocking. No delegates; account allowance telemetry unavailable. No unrelated refactors or Future Defaults adoption. Next: merge branch, install dependencies and restart development server; PR publication requires permission.
 
-## Clothing and armor tiles — complete 2026-11-27
+<a id="item-21"></a>
+### 21. Clothing and armor tiles
 
+Clothing and armor tiles — complete 2026-11-27
 Generate 20 tiles: four each for head, chest, hands, legs and feet, ranging visually from everyday clothing through reinforced/padded/mail/plate equipment. Exact selected inventory and prompts: `data/equipment-tiles/manifest.json`. Same weathered palette, strict overhead flat lay, genuine transparency, separate 256 × 256 PNGs with high-resolution originals. Paired equipment shares one tile; no wearers/mannequins. Qualitative protection categories only, no game statistics or real-world protection claims. No app/database changes. Deliver assets, preview and ZIP.
-
 Bound: 20 sequential built-in image calls plus at most 4 targeted corrections, no delegates; reuse established export/checks. Stop at completion, exhausted bound, service block or more than five percentage points of observed account usage increase. Weekly usage baseline 3% before generation on 2026-11-27; check between calls. Shared account usage is not request attribution; separate image allowance unavailable. Preserve other working-tree edits.
-
 Delivered 20 transparent 256 × 256 tiles under `data/equipment-tiles/tiles/`, high-resolution originals in `originals/`, slot-organized preview `preview.png`, prompts/provenance `manifest.json`, checks/hashes `verification.json`, and package `data/equipment-tiles.zip`. Verified four assets per slot, image decoding, dimensions and alpha transparency; visually inspected isolated equipment, overhead/flat-lay orientation and material differentiation at tile size. Used 20 sequential built-in image calls, no corrections or delegates. Weekly account usage stayed at 3% at reported precision from approximately 16:52 to 17:04 PST on 2026-11-27; this does not measure exact request/image cost. No remaining asset-delivery work; no game-stat assignment or app integration performed.
 
-## Placeable tile artwork set 2 (21–40) — complete 2026-11-27
+<a id="item-22"></a>
+### 22. Placeable tile artwork set 2 (21–40)
 
+Placeable tile artwork set 2 (21–40) — complete 2026-11-27
 Approved: stool, bench, writing desk, footlocker, wicker basket, wooden bucket, clay urn, candle cluster, bedroll, ladder, pickaxe, shovel, hammer, crowbar, chain coil, key ring, coin pouch, scroll bundle, pressure plate, coffin. Same contracts as set 1: strictly overhead, matching weathered palette, separate transparent 256 × 256 PNGs, untouched high-resolution originals, preserved aspect ratio. Output `data/placeable-tiles-02/`, manifest and preview; no app/database changes. Reuse set 1 export and checks.
-
 Bound: 20 sequential built-in image calls plus at most 4 targeted corrections, no delegates. Stop on completion, exhausted bound, service block or usage increase above five percentage points. Baseline weekly account-wide usage: 2% before generation on 2026-11-27; check between calls. Account-wide movement is shared consumption, not request attribution; separate image allowance unavailable. Existing unrelated working-tree edits preserved.
-
 Delivered all 20 tiles under `data/placeable-tiles-02/tiles/`, untouched selected high-resolution originals under `originals/`, and complete package `data/placeable-tiles-02.zip`. Used 22 sequential calls: 20 initial plus ladder-framing and bedroll-viewpoint corrections. Superseded originals retained in `rejected/`. Verified dimensions, decoded pixels and alpha for every 256 × 256 tile; visually inspected overhead composition and contact sheet at actual tile size. Prompts/provenance in `manifest.json`, checks/hashes in `verification.json`, preview in `preview.png`. Weekly account usage remained 2% from approximately 16:21 to 16:34 PST, 2026-11-27, at reported precision; this is shared account telemetry, not exact request/image cost. No remaining work in this asset-delivery scope.
 
-## Placeable tile artwork — complete 2026-11-27
+<a id="item-23"></a>
+### 23. Placeable tile artwork
 
+Placeable tile artwork — complete 2026-11-27
 Generate the approved 20 objects (chest, wardrobe, trapdoor, torch, lever, net, crate, barrel, sack, rope coil, lantern, brazier, table, chair, bed, rug, book, backpack, floor grate, bear trap). Each must be strictly overhead, transparent, separately saved at 256 × 256 with its higher-resolution original preserved. Match existing painted, weathered earth-toned artwork. Deliver under `data/placeable-tiles/`; no application/database integration requested.
-
 Bound: 20 sequential built-in image generation calls plus at most 4 targeted correction calls; no delegates. Stop at completion, exhausted bound, service block, or usage stop threshold. Codex weekly account-wide baseline: 1% used on 2026-11-27 before generation; check before/after calls, stop above a five-percentage-point increase. Shared account usage is not request attribution; separate image-service allowance is not exposed. Preserve prompts, source paths and validation in the asset manifest. Verify alpha, dimensions and overhead composition. Existing `docs/productization.md` changes are unrelated.
-
 Delivered all 20 individual transparent 256 × 256 PNGs in `data/placeable-tiles/tiles/`, with unmodified high-resolution originals in `originals/`. Used 22 sequential built-in calls (20 initial, 2 viewpoint corrections for chair and bed), no delegates. Superseded originals retained in `rejected/`. Verified every tile's dimensions, alpha transparency and decoded pixels, reviewed overhead composition and the full contact sheet at tile size. Aspect ratios preserved with transparent padding. Prompts and provenance: `manifest.json`; checks and hashes: `verification.json`; preview: `preview.png`; package: `data/placeable-tiles.zip`. No remaining work in this asset-delivery scope. Account-wide weekly usage moved from 1% at about 16:03 PST to 2% at about 16:19 PST on 2026-11-27 (one percentage point, not proven task attribution; separate image usage unavailable).
 
-From the code review on 2026-11-06. Roughly in the order to tackle them.
+<a id="item-24"></a>
+### 24. Item artwork
 
-## ~~Item artwork~~ — closed 2026-11-26 (Loren supplied art for the eight rejected items; every item now has art)
-
+~~Item artwork~~ — closed 2026-11-26 (Loren supplied art for the eight rejected items; every item now has art)
 Generated and linked 58 of the 66 missing item illustrations using built-in `image_gen`: muted detailed illustrations on ivory backgrounds, early twentieth-century equipment, preserving explicitly named models. All 9 existing item images preserved; 67/75 items now have art. Outputs: `data/images/item-*-generated.png` (Great Axe: `item-1-great-axe.png`). Database backup and original inventory: `data/item-artwork/`; exact prompts, per-item outputs and errors: `manifest.json`; checks: `verification.json`.
-
 Verified all 58 PNGs (square, at least 1024px, CRC/decompression), matching database links and exactly one matching asset-library entry each. All other item fields and original artwork references equal the backup. SQLite integrity check passed. Visually inspected generated outputs as returned. No application code changed; no deployment performed.
-
 Remaining blank after image service output moderation rejections: Police Positive Revolver (38), Mk 2 Grenade (50), Dynamite and Fuse (53), Tarot Deck (55), Switchblade (70), Brass Knuckles (71), Lockpicks (72), Tommy Gun (74). Tarot output was flagged sexual; other rejected outputs were flagged illicit. No retries or substitutes. Next action: user-provided replacement artwork or a separately reviewed follow-up for these eight only; preserve the 58 completed outputs.
-
 Bound exhausted: 66 sequential generation attempts, 58 successes, 8 rejections, zero retries/delegates. Codex weekly account-wide usage moved from 1% at approximately 16:16 PST to 3% at 16:42 PST on 2026-11-22 (two percentage points; not proven request-level attribution, separate image allowance not exposed). No observed reset during work. Original limit: stop above five percentage points; further generation requires a reviewed extension of the 66-call bound. Existing package/public-asset changes were present before this task and were left untouched.
 
-## Next
+<a id="item-a"></a>
+### A. Speed as distance over time, with units (highest priority)
 
-**Added 2026-11-23 and 24 (Loren). Highest priority first.**
+~~**Speed as distance over time, with units (highest priority).**~~ Done 2026-11-24 (`lib/speed.ts`; start-up migration to ft/s; forms with units; rounds in ft/s; effect speed changes with units; out of combat real-time walks, Run, followers second by second). Every speed becomes a quantity with its own units (distance ÷ time), not a bare D&D number: 30 walking = 5 ft/s, 60 running = 10 ft/s (60 ft in a 6 s round), and a zombie cheetah's run could be entered as 70 mph. Each part of the equation carries units (ft, m, mi… per s, min, h…), converted to one internal rate (ft/s) for the rules. It applies in and out of combat: in rounds a token covers its rate × seconds; out of combat, tokens with different walking/running speeds move across the map at visibly different paces, worked out in 1-second slices (free moves, followers, walk playback), not all at the same animation speed. Touches: creature/character Movement stats and their forms, `speedOf`, round planning and resolution (`walking / 6` everywhere), Dash, chases, standing orders, `walkRoute` and the client's `WALK_MS`. Needs a migration of stored speeds (today's numbers are feet per 6 s round). Note: Loren's example said "human running speed is 60 ft/sec"; read as 60 ft per round (10 ft/s), to confirm.
 
-**Paused (Loren, 2026-11-27): after P is finished, everything else here (S, M, H/J gone, the code-review items below) waits until after the productization refactoring (docs/productization.md).**
+<a id="item-b"></a>
+### B. Planning countdown
 
-- **First after productization: item rarity and quality** (Loren, 2026-11-28). Today one `rarity` field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: **rarity** (common, uncommon, rare, legendary, unique: how hard it is to come by) and **quality** (ramshackle, crude, basic, fine, exquisite: how well it's made). Domain model (`Item`), the item editor and list, migrating existing items (fine → quality fine; ramshackle → quality ramshackle; epic → rare?, to settle with Loren), export / import, and any rule that reads rarity. Not slipped into Phase 1: the domain mirrors the app there (checked by the parity check), and this changes what items are, data and UI included, so it waits for the domain to own the type.
-- **After productization: relationships, not sides** (Loren, 2026-11-28). Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a hostile creature can't be the town watch's enemy without being the party's too, and "turning" a character means switching their whole side. Generalize to **directed relationships**: how each token regards each other present token (ally, enemy, neutral), not necessarily returned (a charmed character regards their friends as enemies while the friends still regard them as an ally). Defaults from **factions** (the party, a cult, the watch, wildlife) and the GM's stances between factions; then per-pair overrides set by the GM, scripts (`game…`) and effects (a modifier like "regards its allies as enemies" for a charm, generalizing today's "can't attack whoever caused it"). Effects over pair overrides over faction stances. Used wherever sides are today: targeting friendlies or enemies, auras' "who", Hide's watchers, sparing. A rule change, so not in the refactor (its non-goals); the domain model gets a Relationship concept when it's built.
-- **After productization: one presence per character and creature** (Loren, 2026-11-28). Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two maps they seem to be in two places at once, and the GM can switch between them. Rule: **a character or creature exists in one place**: its presence (one `MapPosition`) is where play happens with it. A token on any other level is a **placeholder** (a stand-in where it will appear when that level is staged for play: shown faded, not an actor: no turns, no sight, not a target, not in encounters). Staging a level for play (moving the party there) moves each presence to its placeholder. To settle: what happens to an encounter the character leaves unresolved (they drop out of it? the GM must end it first?), and whether a creature can be staged too. The domain records the invariant now (one presence per character per campaign; a unique index in the PostgreSQL schema).
-- **Low priority, after productization: backgrounds** (Loren, 2026-11-28). A character's background (upbringing, trade, social standing) as a **capability source** of its own, beside professions, equipment and a creature's kind: what it grants (skills, boosts, actions) is combined into the character's capabilities like the others. This is where bonuses or penalties tied to who a character is belong, rather than to an ethnicity (the concern raised earlier): a background is chosen and describes what they've lived, not what they were born as. With capabilities worked out from independent sources (domain: Actor and Capabilities), adding it means adding one source and its editor.
-- **Before Phase 5: the schema draft's open questions** (docs/schema-draft.prisma, end). (1) Presence: see "one presence" above (staging a creature off-map would make a token's level optional). (2) Where "epic" goes in the rarity split (above). (3) Whether lasting effects (a curse) follow a character to their next campaign: today effects sit on tokens, so they stay in the campaign. (4) Lists of ids the database can't check (whom a hazard activated on, whom a trigger fired for, targets): join tables if stale ids ever matter.
-- **After productization: softer edges on hazard areas** (Loren, 2026-11-29, from a playtest screenshot: a green gas cloud cut off in straight lines along the walls, a hard rim on the round pool). Two sources, both in `drawLasting` (`app/(app)/campaign/locations/[id]/mapLayers.tsx`, ~line 329): the area is clipped to what's visible past walls (`viewPast`), which gives hard straight cuts; and its shape is filled to a crisp edge. Fix: feather both, e.g. fade the fill out over the last ~10–15% of the radius (a radial gradient, or the shape's own falloff per look), and soften the wall clip by drawing it through a mask blurred a few pixels (as the light layer's `ctx.filter = blur(…)` already does), so gas seems to press against walls rather than be sliced by them. Keep it readable: the area's true extent still shows (a faint line or the fade's start), since it decides who's caught. Check every hazard look (gas, fire, smoke, water, ice) on overhead and portrait maps, in the editor and in play.
-- **Alongside softer hazard edges: action VFX on the `@tew/vfx` baseline** (Loren, 2026-12-01). Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new `packages/vfx` package (`VfxManager`, particle pool, decal layer, weapon strokes, damage presets) as the baseline. Bring the package's intent into the game engine where it makes sense (what an attack or a stacked weapon effect looks like follows from the action and its damage, as a round resolves). The weapon and action effects in `@tew/vfx` are the minimum visual baseline for the feature: nothing shipped looks less than they do. Done with the softer edges, or right after: both are how effects read on the map. VFX is the word (Loren, 2026-12-01): see docs/domain-language.md.
-- **After productization: no-code objective conditions, alongside scripts** (Loren, 2026-11-29). Today an objective's success and failure conditions are scripts (`success_check`, `failure_check`), evaluated only when the GM presses Check; the GM then settles it (Succeeded / Failed), or a script does. Add a second way to write a condition, **in addition to scripts, not replacing them**: a small builder of clauses picked from lists ("discovery X is found", "timer Y has run N days", "character Z is down / dead", "variable V equals …", combined with all / any). Either kind can be used per condition (or both, with all / any between them). When a condition is met, the GM is told and offered to settle it ("suggest settling"); nothing settles on its own, so the GM keeps control of every consequence. While there: drop or revive the two fields nothing acts on (`success_within_days`, a hidden field; `penalty_after_days`, stored but unused). Lives in the story service (Phase 2), with the condition evaluation beside the script runner.
-- **Restructure two docs: the backlog as tables, scripting as API documentation** (Loren, 2026-12-01). (1) `BACKLOG.md`: every item, finished ones included, becomes a row of a table instead of a bullet or a section, with columns for its notable data: status, date added, date completed and the like (the right columns settled when it starts). (2) `docs/scripting.md`: reads and works like typical API documentation, for other GMs in advanced playtests: a well-structured way to look up the query and command language (what each object, property, function and command is, its parameters, what it returns, examples). Not tied to productization; the script language's `conditions` → `tags` (E4f) lands first, so the reference documents the new words.
-- **WebRTC** (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it.
+~~**Planning countdown.**~~ Done 2026-11-24 (`app/(play)/play/planClock.ts`, `PlanCountdown.tsx`). When round planning is waiting on one player only (not the GM), a 30 s countdown shows on that player's planning panel and on the GM's. If it runs out before they're ready, they go without a plan that round.
 
-- **A.** ~~**Speed as distance over time, with units (highest priority).**~~ Done 2026-11-24 (`lib/speed.ts`; start-up migration to ft/s; forms with units; rounds in ft/s; effect speed changes with units; out of combat real-time walks, Run, followers second by second). Every speed becomes a quantity with its own units (distance ÷ time), not a bare D&D number: 30 walking = 5 ft/s, 60 running = 10 ft/s (60 ft in a 6 s round), and a zombie cheetah's run could be entered as 70 mph. Each part of the equation carries units (ft, m, mi… per s, min, h…), converted to one internal rate (ft/s) for the rules. It applies in and out of combat: in rounds a token covers its rate × seconds; out of combat, tokens with different walking/running speeds move across the map at visibly different paces, worked out in 1-second slices (free moves, followers, walk playback), not all at the same animation speed. Touches: creature/character Movement stats and their forms, `speedOf`, round planning and resolution (`walking / 6` everywhere), Dash, chases, standing orders, `walkRoute` and the client's `WALK_MS`. Needs a migration of stored speeds (today's numbers are feet per 6 s round). Note: Loren's example said "human running speed is 60 ft/sec"; read as 60 ft per round (10 ft/s), to confirm.
-- **B.** ~~**Planning countdown.**~~ Done 2026-11-24 (`app/(play)/play/planClock.ts`, `PlanCountdown.tsx`). When round planning is waiting on one player only (not the GM), a 30 s countdown shows on that player's planning panel and on the GM's. If it runs out before they're ready, they go without a plan that round.
-- **C.** ~~**Planning timeline stays put.**~~ Done 2026-11-24 (sticky plan header in both planning panels). The round plan timeline stays fixed at the top of the planning panel while the action lists scroll beneath it.
-- **D.** ~~**Search box for actions.**~~ Done 2026-11-24. A search box in the planning panel to find an action (basic or gear) quickly.
-- **E.** ~~**Chase time as 1-second slices.**~~ Done 2026-11-24. Pursue, Evade and Follow: the player decides how long (perhaps filling the rest of the plan by default), and the movement is laid out as separate 1-second slices that can each be removed. Removing a slice in the middle removes every planned step after it.
-- **F.** ~~**Refit from a pack to the belt.**~~ Done 2026-11-24 (Refit also puts things away now). Refit can only swap something into an equipment slot (a hand) today. In rounds, Use only reaches items in a hand or on a belt, so Refit should also move an item from a pack into a belt container (its time like other refits).
-- **G.** ~~**GM playing as a player sees the player's interface.**~~ Done 2026-11-24, grown into actors: the GM clicks any token (map or turn order) to see and act as it: a creature to play, an absent player's character to play, a present player's to watch (look, don't touch). Back to GM in the top bar. Lobby Play as removed; GM planning mode gone.
-- **I.** ~~**Wait (planning).**~~ Done 2026-11-24. A Wait card in the planning panel: each click adds 1 second of waiting to the plan. It uses no action, movement, bonus action or reaction; it's a no-op so the battle can move on before what's planned next (let someone come into reach, let an ally's Assist land first). Each Wait second sits on the timeline like any other step and can be removed.
-- **K.** ~~**BUG: dice rolls stop being visible after the first few attempts** (Loren, 2026-11-24). The 3D dice (dice-box) show for the first few rolls in a session, then rolls no longer appear on screen. To investigate: the dice-box canvas / instance being reused or re-created per roll, or left hidden after a roll is closed.~~ Fixed 2026-11-24 (likely cause, unconfirmed): each prompt made its own 3D dice box in its own element; the plan-dice prompt kept drawing into an element it had lost between rounds. Now one shared dice layer per page.
-- **L.** ~~**Scripts library (GM).** A Scripts section in the campaign (alongside Items, Creatures, Effects…): a library of reusable, named game scripts. Anywhere a script can be written today (map controls, map triggers, ON … DO triggers, session scripts) can use one from the library by name instead of (or as well as) writing its own.~~ Done 2026-11-24: Campaign › Scripts; run('name') from any script.
-- **M.** **Item damage.** Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is protected.
-- **N.** ~~**Improvise**~~ Done 2026-11-25 (the areas lean steps 1–10, then Improvise: ask, the GM settles how it plays out (narrative, script, map change, effect, place an area), cost and roll, placing the template, going ahead, playing out by the roll; deferred: see claude/areas-design.md section 5). (Loren, 2026-11-24). An action card for anything the rules don't cover (tip a barrel of oil: the floor goes slippery, half movement, and flammable, Burning if lit), settled by talking at the table, with the app recording what was agreed. Flow: (1) the player picks Improvise and types a line of intent ("tip the oil barrel toward the door"); (2) the GM is notified (toast plus an "Improvising" card in the Encounter tab), and that player's planning clock pauses; (3) the GM fills in the details, with the player's help where it's theirs to say: how long it takes and what it costs (action / bonus / free), the area (the GM asks the player to draw it on the map with the usual circle / rectangle / cone / line overlay), the roll (a skill check against a DC, an attack against someone, or a save by whoever's in the area), and what success does (and failure, if anything): effects from the catalogue on the area, which can stay on the map as a lasting area, on a target, on themselves, damage, or a script (library run('…')); (4) the step appears in the player's plan like any other, and Ready rolls its dice with the rest. Out of combat the same, happening at once. Riffs: an agreed improvisation is just a one-off gear action (time, range, area, roll, statuses), so resolution needs little new; "Save as an action" keeps it for next time (oil barrels recur); the GM can also pre-author improvisations on map objects (interactable triggers) so common ones need no negotiation. Needs new rules: areas carrying traits (slippery: movement costs double; flammable: fire in it, or a lit flame, sets it burning, leaving a fire area that applies Burning); plan dice learn skill checks (today they're attacks and Dodge). Loren (2026-11-24): areas have two kinds of thing. Effects applied to whoever is in them (Slippery; Poisoned gas: added to any token starting, entering or ending its turn there, maybe removed on leaving: like traps and auras), and traits of the place itself (Flammable, Frozen, Impassable, Sunk…). Design this carefully, as a written design reviewed before any code. Decided (2026-11-24): one solution for every area-of-effect behaviour (auras too: an area that follows a creature; lasting areas, traps' zones, triggers' zones fold into it); no "while inside" timing for now; whether players see an area depends on the area (a burning hallway is obvious, an odourless gas isn't); areas last a duration that may include an "off" condition, the GM draws them directly and they also come from traps, actions, improvisations; rounds and out of combat both go through the existing step-by-step checks. Next: the design doc (existing systems, model, worked examples: oil plus fire, poison gas, ice, deep water; migration; build order), reviewed before code. Design approved 2026-11-25: project doc claude/areas-design.md (areas and triggers; build order in its section 5, about 35 steps, A1 first).
-- **O.** **Rework the action definition form** (Loren, 2026-11-25; next priority once the areas KISS steps are done). The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting, timing and duration controls are always shown with a long paragraph explaining them; range, targets and "can be used on" are spread out; "Attack fields are optional" is the only hint for non-attacks. Likely shape: pick what kind of action it is first (an attack, an area, an effect on someone, on yourself…) and show only the fields that kind uses, in plain sentences, with the lasting-area part reusing the GM's Areas settings.
-- ~~**P.** Areas: the rest of the full design~~ — **done 2026-11-27.** Finished on top of X (Hazards): switched-off hazards a faint outline on the GM's map; fire (a thrown torch, a lit arrow) lights the flammable hazard its target stands in, hit or plain miss, a natural 1 lighting one in range half the time; ranged attacks aimed at a spot; a plain-miss improvisation template placed by the GM; lingering harm over game time (moving time on, rests); hazards in scripts (`game.locations.current.hazards[...]`: `on`, `inside`, `activate()`) and "Activates / Deactivates when…" script conditions; roll prompts queue; map triggers with their own visibility and Search DC (a findable pressure plate); hazards that obscure sight (Hide's blind spots, sight in rounds, smoke a trap lets out mid-round); traits Frozen (walking speed halved), Impassable (moves go around it), Deep (swimming speed; no swimming, no moving in it), cold freezing Deep water and fire thawing ice; auras blocked by walls, with an optional look. "Save as an action" dropped (Loren). Auras stay their own code (not folded into hazards; Loren chose the two-step version). **Known gaps, for later:** Frozen and Deep speed is worked out where someone stands when the move is planned (not per square crossed); the map's move area doesn't show deep water as closed to non-swimmers (the server refuses it) and chases in a round can wade in; round rolls don't jump the roll queue; actions that stay on the map can't obscure sight; no per-aura "reaches through walls"; no water or ice look; cold and fire changing water is permanent (not for the cold's duration); a hidden Impassable hazard gives itself away when a move through it is refused.
-- **Q.** ✅ **Done 2026-11-26. A save belongs to the harm it guards against** (Loren, 2026-11-25 / 26; first written as "saves belong to effects, damage unavoidable", a misreading: undone). Damage carries its own save (ability, DC, half or none on a success) on traps, areas and area attacks; effects either hang off that damage save (they land if the damage did, full or half, with no save of their own; a save that stops the damage stops them) or, with no damage save, stand alone with their own save as they land (Enervate: an effect lowering speed, Fortitude DC 12). One d20 per interaction (one cause, one creature, one moment): every save it asks shares the throw, each with its own ability modifier. Players always roll their own saves and checks, in rounds and out of combat (one prompt listing what the throw decides: traps, areas, Use, Improvise); the server rolls only for the GM's creatures. Editors: "save against its damage" (none allowed) on traps, areas and improvised areas; the action interview asks it for area attacks. Sweep, Throw grenade and Light and throw keep their saves (against their damage). Left out: a single effect marked "stands alone" on a cause with a damage save (with W); listing every check in a mid-round prompt (Q3c, only if the cause's name alone confuses).
-- **V.** ✅ **Done 2026-11-26** (`lib/effectWizard.ts`, `EffectInterview.tsx`; the rules stay in the existing sentence builder, inside the interview: common rule types as their own questions could be a later item; awaiting Loren's smoke test). **Rework effect creation as an interview** (Loren, 2026-11-26; next highest priority after Q). Give the effect editor (Campaign › Effects: `EffectBuilder.tsx`, the sentence grammar in `lib/effectGrammar.ts`) the same treatment the action editor got (O, `ActionInterview.tsx`): one question at a time, branching on the answers, with a live card in plain sentences that don't repeat themselves, Enter to go on, and Save only once every answer is valid. Likely order: name and description; how long it lasts (rounds with what ends it, while equipped, always); what it does (each rule in turn, with its follow-up questions); its save when applied (after Q, effects carry the saves); what ends it early. Existing effects open in it with their answers filled in. Follow the project doc's "Editors as interviews" pattern (claude/working-agreement.md).
-- **W.** ✅ **Done 2026-11-27** (`lib/effectCopy.ts`: `tunablesOf`, `tune`, `retune`, `effectOfCondition`; `TuneEffect.tsx` in the action and hazard interviews, Improvise and the item / creature effects; copies stored with each use, a once migration copied existing ones; removing a catalog effect leaves the copies; one successful save always shakes an effect off; awaiting Loren's smoke test. Not done: a single effect marked "stands alone" on a cause with a damage save; "update from the catalog" for a use). **Effects copied into each use, tuned there** (Loren, 2026-11-26). Decided (Loren, 2026-11-26): every new use is a literal copy of the catalog effect; only what changes its duration, magnitude or escape difficulty (saving throws) can be changed in the copy. Never its description, damage types or anything else that isn't about how strong it is. Its name can be changed (Loren: the GM names the variant and is responsible for justifying the changes; the app makes no assumptions about their net effect, no automatic "(severe)" labels). Confirmed: tunable in a copy are its rounds, the numbers in its rules (dice, amounts, how much: halved → quartered), a trigger rule's damage dice (not its type), save DCs (as it lands, to shake it off); locked are which ability a save uses, whether it has a save and what a success does, rounds / while equipped / always, what ends it, stacking, and its rules' wording. A copy lives where the pointer to the catalog effect lives today, with its cause (action, trap, area, item, creature, rank, improvisation). A rule naming another effect ("…you gain the Burning effect") keeps pointing at the catalog's effect, not a copy (Loren, 2026-11-26). Only one successful save is ever needed to shake an effect off (Loren, 2026-11-26): "successes needed" goes from the effect interview, the sentence grammar and the engine, existing effects set to 1. X (the Areas layer) is settled before W. Adding an effect to an action, trap, area, item or the like binds a copy of it, not its name: the effect's definition form opens in line with the catalog's defaults, and the GM accepts them or changes them for this use (strength, rounds, its save and DC…). So one common effect can come in variants (a mild, severe or fatal Poisoned), and changing the catalog's effect doesn't quietly nerf or buff the uses already made. To explore first: what's copied and what stays linked (name, icon; maybe "update from the catalog" on request), where copies live (in the action / trap / area row, as today's lasting areas keep `conditions` snapshots), how the card names a variant, the stored ids today's actions, traps and areas point at (a migration making them copies), and how it fits the effect interview (V).
-- **X.** ✅ **Done 2026-11-27: Hazards** (claude/hazards-design.md; `lib/hazards.ts`, `lib/hazardWizard.ts`, the Hazards layer and its interview; traps moved to dormant hazards at start-up, 22 → 18 with 4 spent once-only traps dropped; awaiting Loren's smoke test; a gas trap set off mid-round becomes a cloud from the next round). **Revisit the Areas layer in the GM tools** (Loren, 2026-11-26: not sure why it exists; perhaps fold it into Traps, as long as its possible outcomes carry over). What an area does today that a trap doesn't: a look drawn on the map and players seeing it (or not), a sound, switching on / off, lasting a set time, timings "stays in it" (its effects only while inside) and "leaves it", lingering harm that builds and decays, flammable (catching fire), and trigger outcomes and improvisations that place one; actions leave lasting areas in the same table. What a trap does that an area doesn't: who it's for, how often (once / per creature / every time), stopping the mover, being found (Search DC) and re-armed. To decide: one GM tool (a trap with a look, a duration, lingering…) or keep both with a clear line between them; ties in with P (one areas table) and Q's saves.
-- **S.** **Reactions that watch others** (Loren, 2026-11-25). A reaction readies an effect whose trigger does the reacting, and triggers today only watch whoever has the effect (hit, attacked, would be hit, damaged, hitting, moving, start of round). Add triggers on another creature (an ally, or anyone) within N feet being hit, attacked or damaged ("when an ally within 30 feet takes damage from an attack…"), with the reaction able to act on that creature (heal it, raise its defense) rather than on its user. Later question: should the action interview ask "what sets it off?" and make the trigger effect, or keep building trigger effects in the catalog (like saves)?
-- **T.** ✅ **Done 2026-11-25** (`lib/walkHold.ts`; replays use `Replay.newAreas`; awaiting Loren's smoke test). **Hold end states until their animation has played** (Loren, 2026-11-25). Two polls race: the page refresh (every 3 s) carries a token's final position, the map's walk poll (every 1 s) carries the path to animate; when the refresh wins, watchers see the token jump to its destination. The same "end state before the animation" shows in round replays (a smoke bomb's overlay at the start of the round instead of at 5 s). Fix: a token with a walk still to play keeps its old drawn position until the walk has played; a replay draws an area only from the moment it's used. Carries over to WebSockets (docs/productization.md).
-- **U.** ✅ Done 2026-11-26 (storage split into lib/db/<area>.ts, every caller importing the module it uses, lib/db.ts gone; tables in lib/db/connection.ts, migrations at start-up; rules in lib/aoe.ts, lib/containers.ts, lib/fighter.ts; docs/coupling-baseline.md before / after. Still mixed but harmless: the save / load functions that convert values, listed in docs/db-inventory.md.) **Decouple pure logic from the database before the productization refactor** (Loren, 2026-11-25; sooner than later: productization is coming). `lib/db.ts` is 3,500 lines and ~300 exports mixing SQL (≈420 prepared statements) with game rules, and 16 lib modules import it; `lib/combat.ts` and parts of `lib/resolveRound.ts` mix rules with database reads too. Goal: every rule lives in a pure, database-free module (as `lib/actionCard.ts`, `lib/templates.ts`, `lib/roundPlan.ts` already do), and `db.ts` keeps only storage (rows in, rows out). Approach, in small steps each with tests: (0) a coupling baseline (docs/productization.md, Governing Principles: surface area between modules): per module, imports in and out, export counts, cycles, from a dependency tool, re-run after each step so the numbers shrink; (1) inventory db.ts exports as storage / pure / mixed; (2) move the pure ones out, by area (areas and fire, exposure, effects and conditions parsing, traps and triggers, sight and fog, tokens), re-exporting from db.ts at first so callers don't change; (3) split mixed ones into a pure core taking plain data plus a thin loader; (4) the same for combat.ts (`fighterOf`, `gearActions`' rules) and resolveRound's database reads (pass them in); (5) drop the re-exports and point callers at the pure modules. Done when the pure modules import nothing that reaches better-sqlite3 (checked by a test), so they can become the shared engine package (docs/productization.md). Worth doing regardless of the platform move (Loren): also split what stays storage into one module per area (`lib/db/` — connection and migrations, then tokens, maps and levels, areas, traps and triggers, effects, actions, characters and items, sessions…), with `lib/db.ts` re-exporting them until callers move, so no file is thousands of lines and each area's SQL sits beside its tests.
-- **R.** **Playtest notes** (Loren, 2026-11-25). Each its own small fix or check:
-  - R1. ~~The Web action should cause no damage, only immobilize.~~ Closed 2026-11-25: Loren rebuilds it in the action interview (an effect with its own Might save, no damage).
-  - R2. ✅ (2026-11-25; walls don't muffle yet, one-off placed sounds aren't shared) Sound for remote players (Loren, 2026-11-25: all players are remote; sound must play for them). Today every sound plays only on the GM's screen (ambient, area sounds; positional sounds only as editor previews). To do, ~3 steps: (1) the server keeps what's playing (ambient sound and its volume, area sounds on, positional sounds on the level) and every browser in the session plays it, starting where the GM's is; (2) positional sounds louder the nearer that player's token (walls muffling, later); (3) an "Enable sound" click per browser (browsers block sound until the page is clicked), remembered, with a mute / volume control for each player.
-  - R3. ✅ Clicking a previous round's target again deselects it.
-  - R4. ✅ Targets that die in a round are deselected automatically.
-  - R5. ✅ Check that Dodge really works. Closed 2026-11-25: it works; R15 now says when it counts (log and stories).
-  - R6. ✅ A trap set off out of a player's sight shows no set-off marker to them (any lasting effect it left is still seen).
-  - R7. ✅ During a round replay: a large banner, and players can't use the planning panel.
-  - R8. ✅ Check that weapon range overlays really work. Closed 2026-11-25: they match resolution (refits included).
-  - R9. ✅ An action that pursues to get in range moves only so far that enough time is left to do the action. Closed 2026-11-26: already so (round 12 confirmed it).
-  - R10. ✅ A planned move's length can be changed by click-dragging the end of its overlay.
-  - R11. ~~Attack bonuses are shown in action descriptions.~~ Closed 2026-11-25 (the card shows them; Loren will reopen with a case).
-  - R12. ✅ Players can change their target at any time; targets from previous rounds don't carry over.
-  - R13. ✅ Level transitions (2026-11-26: the "Go to …?" prompt was only in the editor's layout, never in sessions; in a round it now waits until the replay shows them reaching the link; confirmed by Loren in and out of combat).
-  - R14. ✅ A token shows its player's name on hover.
-  - R15. ✅ A round recap with the numbers for the GM, kept after the replay ends (every roll, modifier, DC, save and damage, as in the round log), so rules like Dodge can be checked. Dodge seems to work (R5) but can't be seen: the attacker's line should say "with disadvantage (Dodge)", and players' stories "you dodge: their attack has disadvantage".
-  - R16. ✅ (also the blur: the canvas was sized after the dice library measured it) After rolling, the 3D dice stay on the game area: clear them once the roll has settled.
-  - R17. ✅ Fixed 2026-11-25 (round 12 showed it: the held token had a planned move into the one closing in; now it stops short, touching, said once). A token with no movement planned is "held up" every second, when an enemy has to close in on it first (rounds 7–9, the same test with the tokens already adjacent, were fine) (Loren, round 6 on level 17: Sigmund planned only Dodge; the spider closed in to attack; Sigmund's story then says "Blind Boiler 2 gets in your way, holding you up" ×5). The saved story has `blocked` events for Sigmund with intent "move": the resolver thought Sigmund wanted to move every second from 2 s on. Likely: at 1 s the spider's close-in ended overlapping Sigmund (gridless "same spot" is < 0.9 apart), the move was contested and Sigmund pushed aside, after which his plan (stand at his starting spot) kept trying to walk back into the spider. Fix to try: a token whose plan has no moves wants to stay wherever it is (not its starting spot), and closing in never ends within 0.9 of anyone; reproduce first with a gridless round test. Round 6's GM log wasn't kept (only the last round's is): see R15. (2026-11-25: not reproduced: 15 gridless variations of close-in + Dodge come out clean, and the code only moves a token with no planned moves through a contested spot, which a token standing still can't be part of. Parked until it happens again with R15's recap kept: note the round.)
-  - R18. ✅ The player's round log: the newest round's card is easy to miss once the log has scrolled (Loren read round 6's card as the latest). Keep the newest card in view (scroll to it when a round ends) and label each card with its round.
-  - R19. ✅ (2026-11-26) Several move orders in one round are drawn as a trail through each waypoint, not a straight line from the token to the last one.
+<a id="item-c"></a>
+### C. Planning timeline stays put
 
-Earlier:
+~~**Planning timeline stays put.**~~ Done 2026-11-24 (sticky plan header in both planning panels). The round plan timeline stays fixed at the top of the planning panel while the action lists scroll beneath it.
 
-- **Y.** **Roll visibility** (Loren, 2026-12-02; after the productization effort). When the GM asks a player for a roll, they choose who sees it: public (everyone), GM only, GM and player, or player only. This changes the earlier rule that a player sees only their own rolls: that still holds where the roll's visibility includes them, but a roll can now also be shown to the GM and the other players, or hidden from the player who rolls it.
-- **0.** ~~**Collapse conditions and effects into one thing: effects.**~~ Done 2026-11-13. An effect is a name, its rules and how long it lasts: so many rounds (with its saves and what ends it), while equipped (offered to items), or always (offered to creatures). Actions and the GM put on effects lasting rounds. The conditions table is kept empty: at start-up and after importing an older export, any conditions become effects (`migrateConditions`): a custom condition with one effect of its own merges into it (keeping the effect's name and id), anything else becomes a new effect named after the condition; actions, trigger/aura rules, effects on tokens and aura passes are repointed; the old built-ins' building blocks go unless something has one or no built-in uses it. Built-ins are single effects with all their rules. Rules now say "gains the X effect". Engine unchanged (it still keeps an effect put on someone as a `Condition` snapshot). Still to do as its own slice: fold actions' own boosts and advantage/disadvantage ("statuses") into effects.
-- **0a.** ~~**Traps**~~ Done 2026-11-13. Traps layer (GM): drag out a rectangle, circle or tripwire; set when it springs (coming into it, starting a round in it, ending a move in it), on whom (anyone / the party / their enemies), how often (once / once per creature / every time), damage with a save (half or none), effects on a failed save, whether it stops the mover, and the Search DC to find it; re-arm, reveal/hide, remove. Springs in free movement (stops the walk; the player is told how bad, the GM logged) and in each second of a round (players roll their own saves; a stopping trap ends their movement for the round; in round stories). Springing reveals it; Search (Investigation vs its DC, within 10 ft) finds it; players see found traps (where, not what they do). Saves outside rounds are rolled by the server. Disarming later. `lib/traps.ts`, `map_traps`, `app/(play)/play/traps.ts`.
-- **0b.** ~~**Triggers**~~ Done 2026-11-13. Triggers layer (GM only, never sent to players): zones drawn like traps; fire when someone comes into one, starts a round in one or ends a move in one; for anyone / the party / their enemies; once / per creature / every time. Outcomes: a door (open — also unlocks — close, lock, unlock), a light or map effect on/off, reveal a secret or discovery, set off a trap anywhere on the level (it springs on whoever is in it; a once-only trap goes off even if empty), stop them, run a script. Free movement: at once, per step (players learn only what happens to them). Rounds: noted the second they fire, "stop them" at once, other outcomes after the round. Traps with no "when" ticked are set off only by triggers. `lib/triggers.ts`, `map_triggers`, `app/(play)/play/mapTriggers.ts`.
+<a id="item-d"></a>
+### D. Search box for actions
 
-## Now (cheap, real payoff)
+~~**Search box for actions.**~~ Done 2026-11-24. A search box in the planning panel to find an action (basic or gear) quickly.
 
-1. ~~**Player fog recomputes every frame.**~~ Done 2026-11-10: explored polygons keyed on sightings + walls, current sight on where the viewers stand (not every frame); `freeMove` works out views lazily, nearest first. `MapView`'s `fogged` memo depends on `drawnTokens` (a new array each render), so during replays/effects (~30 fps) it redoes one visibility polygon per sighting (43 on level 14 already; free move adds one per step). Memoize the explored polygons on sightings + structures only. `freeMove` (server) has the same growing cost per click.
-2. ~~**Dead / duplicate code.**~~ Done (found already done 2026-11-10). Unused: `setTokenHp`, `getSecretLevel`, `audible`. `MapView` has its own `insidePolygon` (use `lib/visibility`'s) and a `segmentDistance` duplicating `lib/movement`'s point-to-segment distance.
-3. ~~**Health written twice.**~~ Done (found already done 2026-11-10). `saveGame` writes `hp` via `saveCharacterState` and again via `saveCharacterHealth`; drop `hp` from `saveCharacterState`, and the `hp` argument of `addCreatureToken`.
-4. ~~**Health form duplicated.**~~ Done (`HealthFields`, `parseHealthForm`). Health dock tool and character page each have their own fields and number parsing: one `HealthFields` component and one `parseHealthForm` in `lib/health`.
-5. **Six hand-rolled `useSyncExternalStore` stores** (`targetMode`, `scrub`, `moveMode`, `gmPlanner`, `ScriptPick`, `ambientPlayer`): a small generic `createStore<T>()`.
-6. **Route groups import each other's internals.** `MapView` imports 8 modules from `(play)/play`; the play page imports 8 from `(app)`. Move the shared pieces to private folders (`app/_map/`, `app/_session/`). File moves only.
-7. ~~**Untracked `Claude outputs/` folder**~~ Done 2026-11-10: gitignored (kept on disk). in the repo: delete or gitignore.
+<a id="item-e"></a>
+### E. Chase time as 1-second slices
 
-## When next touching that area
+~~**Chase time as 1-second slices.**~~ Done 2026-11-24. Pursue, Evade and Follow: the player decides how long (perhaps filling the rest of the plan by default), and the movement is laid out as separate 1-second slices that can each be removed. Removing a slice in the middle removes every planned step after it.
 
-8. **Split `MapView.tsx`**: steps 1–3 done 2026-11-13 (2,899 → 1,591 lines): helpers and layer renderers in `mapLayers.tsx`; pings, editor highlights/drafts and session overlays in `mapOverlays.ts`; `ControlButtons.tsx`. Still to do when next touching it: pointer handling per mode (onPointerDown/Move/Up, ~500 lines; editor tools vs session play) — needs click-testing the editor and /play afterwards.
-9. **Split `lib/db.ts`** (2,118 lines, 185 exports; 40 tables and 74 migrations scattered through it) into `lib/db/*.ts` behind an index re-export, or at least gather the schema at the top.
-10. ~~**Light visibility polygons recomputed per light per frame**~~ Done 2026-11-10: `viewPast` caches each spot's view (grid units) per walls array; lights, the darkness mask, sounds, lasting areas and area effects use it. while flicker/effects animate: memoize per light + structures.
+<a id="item-f"></a>
+### F. Refit from a pack to the belt
 
-## Later / leave for now
+~~**Refit from a pack to the belt.**~~ Done 2026-11-24 (Refit also puts things away now). Refit can only swap something into an equipment slot (a hand) today. In rounds, Use only reaches items in a hand or on a belt, so Refit should also move an item from a pack into a belt container (its time like other refits).
 
-11. ~~**No tests.**~~ Done 2026-11-12: `npm test` (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (`tests/engine`), round resolution scenarios (`tests/round`, via `harness.ts`), effect sentences, scripts and formatter (`tests/editing`), and characters, inventory, professions, fighters, game scripts, triggers and campaign export/import against a real database (`tests/db`).
-12. **`/play` polls every 3 s** (`AutoRefresh`), re-rendering the whole server tree for every client. Fine at this table size.
-13. **Gaps the tests found** (each is a `{ todo }` test: fix, then drop the todo):
-    - ~~Open-ground routes arc off the straight line~~ Fixed 2026-11-13 (of equally short routes, the straightest wins; found while testing traps).
-    - Two effect rules render badly: a "when you take damage" damage trigger ("your Might increases by ? for ? rounds") and an "it takes" amount from an attribute modifier ("your:fortitude"). Not makeable in the builder; only older data. Likely moot after #0. (`tests/editing/effectGrammar.test.ts`)
-    - Script ternary branches can't assign (`a ? x = 1 : x = 2`). (`tests/editing/script.test.ts`)
+<a id="item-g"></a>
+### G. GM playing as a player sees the player's interface
+
+~~**GM playing as a player sees the player's interface.**~~ Done 2026-11-24, grown into actors: the GM clicks any token (map or turn order) to see and act as it: a creature to play, an absent player's character to play, a present player's to watch (look, don't touch). Back to GM in the top bar. Lobby Play as removed; GM planning mode gone.
+
+<a id="item-i"></a>
+### I. Wait (planning)
+
+~~**Wait (planning).**~~ Done 2026-11-24. A Wait card in the planning panel: each click adds 1 second of waiting to the plan. It uses no action, movement, bonus action or reaction; it's a no-op so the battle can move on before what's planned next (let someone come into reach, let an ally's Assist land first). Each Wait second sits on the timeline like any other step and can be removed.
+
+<a id="item-k"></a>
+### K. BUG: dice rolls stop being visible after the first few attempts
+
+~~**BUG: dice rolls stop being visible after the first few attempts** (Loren, 2026-11-24). The 3D dice (dice-box) show for the first few rolls in a session, then rolls no longer appear on screen. To investigate: the dice-box canvas / instance being reused or re-created per roll, or left hidden after a roll is closed.~~ Fixed 2026-11-24 (likely cause, unconfirmed): each prompt made its own 3D dice box in its own element; the plan-dice prompt kept drawing into an element it had lost between rounds. Now one shared dice layer per page.
+
+<a id="item-l"></a>
+### L. Scripts library (GM)
+
+~~**Scripts library (GM).** A Scripts section in the campaign (alongside Items, Creatures, Effects…): a library of reusable, named game scripts. Anywhere a script can be written today (map controls, map triggers, ON … DO triggers, session scripts) can use one from the library by name instead of (or as well as) writing its own.~~ Done 2026-11-24: Campaign › Scripts; run('name') from any script.
+
+<a id="item-n"></a>
+### N. Improvise
+
+~~**Improvise**~~ Done 2026-11-25 (the areas lean steps 1–10, then Improvise: ask, the GM settles how it plays out (narrative, script, map change, effect, place an area), cost and roll, placing the template, going ahead, playing out by the roll; deferred: see claude/areas-design.md section 5). (Loren, 2026-11-24). An action card for anything the rules don't cover (tip a barrel of oil: the floor goes slippery, half movement, and flammable, Burning if lit), settled by talking at the table, with the app recording what was agreed. Flow: (1) the player picks Improvise and types a line of intent ("tip the oil barrel toward the door"); (2) the GM is notified (toast plus an "Improvising" card in the Encounter tab), and that player's planning clock pauses; (3) the GM fills in the details, with the player's help where it's theirs to say: how long it takes and what it costs (action / bonus / free), the area (the GM asks the player to draw it on the map with the usual circle / rectangle / cone / line overlay), the roll (a skill check against a DC, an attack against someone, or a save by whoever's in the area), and what success does (and failure, if anything): effects from the catalogue on the area, which can stay on the map as a lasting area, on a target, on themselves, damage, or a script (library run('…')); (4) the step appears in the player's plan like any other, and Ready rolls its dice with the rest. Out of combat the same, happening at once. Riffs: an agreed improvisation is just a one-off gear action (time, range, area, roll, statuses), so resolution needs little new; "Save as an action" keeps it for next time (oil barrels recur); the GM can also pre-author improvisations on map objects (interactable triggers) so common ones need no negotiation. Needs new rules: areas carrying traits (slippery: movement costs double; flammable: fire in it, or a lit flame, sets it burning, leaving a fire area that applies Burning); plan dice learn skill checks (today they're attacks and Dodge). Loren (2026-11-24): areas have two kinds of thing. Effects applied to whoever is in them (Slippery; Poisoned gas: added to any token starting, entering or ending its turn there, maybe removed on leaving: like traps and auras), and traits of the place itself (Flammable, Frozen, Impassable, Sunk…). Design this carefully, as a written design reviewed before any code. Decided (2026-11-24): one solution for every area-of-effect behaviour (auras too: an area that follows a creature; lasting areas, traps' zones, triggers' zones fold into it); no "while inside" timing for now; whether players see an area depends on the area (a burning hallway is obvious, an odourless gas isn't); areas last a duration that may include an "off" condition, the GM draws them directly and they also come from traps, actions, improvisations; rounds and out of combat both go through the existing step-by-step checks. Next: the design doc (existing systems, model, worked examples: oil plus fire, poison gas, ice, deep water; migration; build order), reviewed before code. Design approved 2026-11-25: project doc claude/areas-design.md (areas and triggers; build order in its section 5, about 35 steps, A1 first).
+
+<a id="item-p"></a>
+### P. Areas: the rest of the full design
+
+Areas: the rest of the full design~~ — **done 2026-11-27.** Finished on top of X (Hazards): switched-off hazards a faint outline on the GM's map; fire (a thrown torch, a lit arrow) lights the flammable hazard its target stands in, hit or plain miss, a natural 1 lighting one in range half the time; ranged attacks aimed at a spot; a plain-miss improvisation template placed by the GM; lingering harm over game time (moving time on, rests); hazards in scripts (`game.locations.current.hazards[...]`: `on`, `inside`, `activate()`) and "Activates / Deactivates when…" script conditions; roll prompts queue; map triggers with their own visibility and Search DC (a findable pressure plate); hazards that obscure sight (Hide's blind spots, sight in rounds, smoke a trap lets out mid-round); traits Frozen (walking speed halved), Impassable (moves go around it), Deep (swimming speed; no swimming, no moving in it), cold freezing Deep water and fire thawing ice; auras blocked by walls, with an optional look. "Save as an action" dropped (Loren). Auras stay their own code (not folded into hazards; Loren chose the two-step version). **Known gaps, for later:** Frozen and Deep speed is worked out where someone stands when the move is planned (not per square crossed); the map's move area doesn't show deep water as closed to non-swimmers (the server refuses it) and chases in a round can wade in; round rolls don't jump the roll queue; actions that stay on the map can't obscure sight; no per-aura "reaches through walls"; no water or ice look; cold and fire changing water is permanent (not for the cold's duration); a hidden Impassable hazard gives itself away when a move through it is refused.
+
+<a id="item-q"></a>
+### Q. A save belongs to the harm it guards against
+
+✅ **Done 2026-11-26. A save belongs to the harm it guards against** (Loren, 2026-11-25 / 26; first written as "saves belong to effects, damage unavoidable", a misreading: undone). Damage carries its own save (ability, DC, half or none on a success) on traps, areas and area attacks; effects either hang off that damage save (they land if the damage did, full or half, with no save of their own; a save that stops the damage stops them) or, with no damage save, stand alone with their own save as they land (Enervate: an effect lowering speed, Fortitude DC 12). One d20 per interaction (one cause, one creature, one moment): every save it asks shares the throw, each with its own ability modifier. Players always roll their own saves and checks, in rounds and out of combat (one prompt listing what the throw decides: traps, areas, Use, Improvise); the server rolls only for the GM's creatures. Editors: "save against its damage" (none allowed) on traps, areas and improvised areas; the action interview asks it for area attacks. Sweep, Throw grenade and Light and throw keep their saves (against their damage). Left out: a single effect marked "stands alone" on a cause with a damage save (with W); listing every check in a mid-round prompt (Q3c, only if the cause's name alone confuses).
+
+<a id="item-v"></a>
+### V. Effects as an interview
+
+✅ **Done 2026-11-26** (`lib/effectWizard.ts`, `EffectInterview.tsx`; the rules stay in the existing sentence builder, inside the interview: common rule types as their own questions could be a later item; awaiting Loren's smoke test). **Rework effect creation as an interview** (Loren, 2026-11-26; next highest priority after Q). Give the effect editor (Campaign › Effects: `EffectBuilder.tsx`, the sentence grammar in `lib/effectGrammar.ts`) the same treatment the action editor got (O, `ActionInterview.tsx`): one question at a time, branching on the answers, with a live card in plain sentences that don't repeat themselves, Enter to go on, and Save only once every answer is valid. Likely order: name and description; how long it lasts (rounds with what ends it, while equipped, always); what it does (each rule in turn, with its follow-up questions); its save when applied (after Q, effects carry the saves); what ends it early. Existing effects open in it with their answers filled in. Follow the project doc's "Editors as interviews" pattern (claude/working-agreement.md).
+
+<a id="item-w"></a>
+### W. Effects copied into each use
+
+✅ **Done 2026-11-27** (`lib/effectCopy.ts`: `tunablesOf`, `tune`, `retune`, `effectOfCondition`; `TuneEffect.tsx` in the action and hazard interviews, Improvise and the item / creature effects; copies stored with each use, a once migration copied existing ones; removing a catalog effect leaves the copies; one successful save always shakes an effect off; awaiting Loren's smoke test. Not done: a single effect marked "stands alone" on a cause with a damage save; "update from the catalog" for a use). **Effects copied into each use, tuned there** (Loren, 2026-11-26). Decided (Loren, 2026-11-26): every new use is a literal copy of the catalog effect; only what changes its duration, magnitude or escape difficulty (saving throws) can be changed in the copy. Never its description, damage types or anything else that isn't about how strong it is. Its name can be changed (Loren: the GM names the variant and is responsible for justifying the changes; the app makes no assumptions about their net effect, no automatic "(severe)" labels). Confirmed: tunable in a copy are its rounds, the numbers in its rules (dice, amounts, how much: halved → quartered), a trigger rule's damage dice (not its type), save DCs (as it lands, to shake it off); locked are which ability a save uses, whether it has a save and what a success does, rounds / while equipped / always, what ends it, stacking, and its rules' wording. A copy lives where the pointer to the catalog effect lives today, with its cause (action, trap, area, item, creature, rank, improvisation). A rule naming another effect ("…you gain the Burning effect") keeps pointing at the catalog's effect, not a copy (Loren, 2026-11-26). Only one successful save is ever needed to shake an effect off (Loren, 2026-11-26): "successes needed" goes from the effect interview, the sentence grammar and the engine, existing effects set to 1. X (the Areas layer) is settled before W. Adding an effect to an action, trap, area, item or the like binds a copy of it, not its name: the effect's definition form opens in line with the catalog's defaults, and the GM accepts them or changes them for this use (strength, rounds, its save and DC…). So one common effect can come in variants (a mild, severe or fatal Poisoned), and changing the catalog's effect doesn't quietly nerf or buff the uses already made. To explore first: what's copied and what stays linked (name, icon; maybe "update from the catalog" on request), where copies live (in the action / trap / area row, as today's lasting areas keep `conditions` snapshots), how the card names a variant, the stored ids today's actions, traps and areas point at (a migration making them copies), and how it fits the effect interview (V).
+
+<a id="item-x"></a>
+### X. Hazards
+
+✅ **Done 2026-11-27: Hazards** (claude/hazards-design.md; `lib/hazards.ts`, `lib/hazardWizard.ts`, the Hazards layer and its interview; traps moved to dormant hazards at start-up, 22 → 18 with 4 spent once-only traps dropped; awaiting Loren's smoke test; a gas trap set off mid-round becomes a cloud from the next round). **Revisit the Areas layer in the GM tools** (Loren, 2026-11-26: not sure why it exists; perhaps fold it into Traps, as long as its possible outcomes carry over). What an area does today that a trap doesn't: a look drawn on the map and players seeing it (or not), a sound, switching on / off, lasting a set time, timings "stays in it" (its effects only while inside) and "leaves it", lingering harm that builds and decays, flammable (catching fire), and trigger outcomes and improvisations that place one; actions leave lasting areas in the same table. What a trap does that an area doesn't: who it's for, how often (once / per creature / every time), stopping the mover, being found (Search DC) and re-armed. To decide: one GM tool (a trap with a look, a duration, lingering…) or keep both with a clear line between them; ties in with P (one areas table) and Q's saves.
+
+<a id="item-t"></a>
+### T. Hold end states until their animation has played
+
+✅ **Done 2026-11-25** (`lib/walkHold.ts`; replays use `Replay.newAreas`; awaiting Loren's smoke test). **Hold end states until their animation has played** (Loren, 2026-11-25). Two polls race: the page refresh (every 3 s) carries a token's final position, the map's walk poll (every 1 s) carries the path to animate; when the refresh wins, watchers see the token jump to its destination. The same "end state before the animation" shows in round replays (a smoke bomb's overlay at the start of the round instead of at 5 s). Fix: a token with a walk still to play keeps its old drawn position until the walk has played; a replay draws an area only from the moment it's used. Carries over to WebSockets (docs/productization.md).
+
+<a id="item-u"></a>
+### U. Decouple pure logic from the database before the productization refactor
+
+✅ Done 2026-11-26 (storage split into lib/db/<area>.ts, every caller importing the module it uses, lib/db.ts gone; tables in lib/db/connection.ts, migrations at start-up; rules in lib/aoe.ts, lib/containers.ts, lib/fighter.ts; docs/coupling-baseline.md before / after. Still mixed but harmless: the save / load functions that convert values, listed in docs/db-inventory.md.) **Decouple pure logic from the database before the productization refactor** (Loren, 2026-11-25; sooner than later: productization is coming). `lib/db.ts` is 3,500 lines and ~300 exports mixing SQL (≈420 prepared statements) with game rules, and 16 lib modules import it; `lib/combat.ts` and parts of `lib/resolveRound.ts` mix rules with database reads too. Goal: every rule lives in a pure, database-free module (as `lib/actionCard.ts`, `lib/templates.ts`, `lib/roundPlan.ts` already do), and `db.ts` keeps only storage (rows in, rows out). Approach, in small steps each with tests: (0) a coupling baseline (docs/productization.md, Governing Principles: surface area between modules): per module, imports in and out, export counts, cycles, from a dependency tool, re-run after each step so the numbers shrink; (1) inventory db.ts exports as storage / pure / mixed; (2) move the pure ones out, by area (areas and fire, exposure, effects and conditions parsing, traps and triggers, sight and fog, tokens), re-exporting from db.ts at first so callers don't change; (3) split mixed ones into a pure core taking plain data plus a thin loader; (4) the same for combat.ts (`fighterOf`, `gearActions`' rules) and resolveRound's database reads (pass them in); (5) drop the re-exports and point callers at the pure modules. Done when the pure modules import nothing that reaches better-sqlite3 (checked by a test), so they can become the shared engine package (docs/productization.md). Worth doing regardless of the platform move (Loren): also split what stays storage into one module per area (`lib/db/` — connection and migrations, then tokens, maps and levels, areas, traps and triggers, effects, actions, characters and items, sessions…), with `lib/db.ts` re-exporting them until callers move, so no file is thousands of lines and each area's SQL sits beside its tests.
+
+<a id="item-r"></a>
+### R. Playtest notes (R1–R19)
+
+**Playtest notes** (Loren, 2026-11-25). Each its own small fix or check:
+
+<a id="item-r1"></a>
+### R1. The Web action should cause no damage, only immobilize
+
+~~The Web action should cause no damage, only immobilize.~~ Closed 2026-11-25: Loren rebuilds it in the action interview (an effect with its own Might save, no damage).
+
+<a id="item-r2"></a>
+### R2. Sound for remote players
+
+✅ (2026-11-25; walls don't muffle yet, one-off placed sounds aren't shared) Sound for remote players (Loren, 2026-11-25: all players are remote; sound must play for them). Today every sound plays only on the GM's screen (ambient, area sounds; positional sounds only as editor previews). To do, ~3 steps: (1) the server keeps what's playing (ambient sound and its volume, area sounds on, positional sounds on the level) and every browser in the session plays it, starting where the GM's is; (2) positional sounds louder the nearer that player's token (walls muffling, later); (3) an "Enable sound" click per browser (browsers block sound until the page is clicked), remembered, with a mute / volume control for each player.
+
+<a id="item-r3"></a>
+### R3. Clicking a previous round's target again deselects it
+
+✅ Clicking a previous round's target again deselects it.
+
+<a id="item-r4"></a>
+### R4. Targets that die in a round are deselected automatically
+
+✅ Targets that die in a round are deselected automatically.
+
+<a id="item-r5"></a>
+### R5. Check that Dodge really works
+
+✅ Check that Dodge really works. Closed 2026-11-25: it works; R15 now says when it counts (log and stories).
+
+<a id="item-r6"></a>
+### R6. A trap set off out of a player's sight shows no set-off marker to them
+
+✅ A trap set off out of a player's sight shows no set-off marker to them (any lasting effect it left is still seen).
+
+<a id="item-r7"></a>
+### R7. During a round replay
+
+✅ During a round replay: a large banner, and players can't use the planning panel.
+
+<a id="item-r8"></a>
+### R8. Check that weapon range overlays really work
+
+✅ Check that weapon range overlays really work. Closed 2026-11-25: they match resolution (refits included).
+
+<a id="item-r9"></a>
+### R9. An action that pursues to get in range moves only so far that enough time is left to do th
+
+✅ An action that pursues to get in range moves only so far that enough time is left to do the action. Closed 2026-11-26: already so (round 12 confirmed it).
+
+<a id="item-r10"></a>
+### R10. A planned move's length can be changed by click-dragging the end of its overlay
+
+✅ A planned move's length can be changed by click-dragging the end of its overlay.
+
+<a id="item-r11"></a>
+### R11. Attack bonuses are shown in action descriptions
+
+~~Attack bonuses are shown in action descriptions.~~ Closed 2026-11-25 (the card shows them; Loren will reopen with a case).
+
+<a id="item-r12"></a>
+### R12. Players can change their target at any time; targets from previous rounds don't carry over
+
+✅ Players can change their target at any time; targets from previous rounds don't carry over.
+
+<a id="item-r13"></a>
+### R13. Level transitions
+
+✅ Level transitions (2026-11-26: the "Go to …?" prompt was only in the editor's layout, never in sessions; in a round it now waits until the replay shows them reaching the link; confirmed by Loren in and out of combat).
+
+<a id="item-r14"></a>
+### R14. A token shows its player's name on hover
+
+✅ A token shows its player's name on hover.
+
+<a id="item-r15"></a>
+### R15. A round recap with the numbers for the GM, kept after the replay ends
+
+✅ A round recap with the numbers for the GM, kept after the replay ends (every roll, modifier, DC, save and damage, as in the round log), so rules like Dodge can be checked. Dodge seems to work (R5) but can't be seen: the attacker's line should say "with disadvantage (Dodge)", and players' stories "you dodge: their attack has disadvantage".
+
+<a id="item-r16"></a>
+### R16. After rolling, the 3D dice stay on the game area
+
+✅ (also the blur: the canvas was sized after the dice library measured it) After rolling, the 3D dice stay on the game area: clear them once the roll has settled.
+
+<a id="item-r17"></a>
+### R17. Fixed 2026-11-25
+
+✅ Fixed 2026-11-25 (round 12 showed it: the held token had a planned move into the one closing in; now it stops short, touching, said once). A token with no movement planned is "held up" every second, when an enemy has to close in on it first (rounds 7–9, the same test with the tokens already adjacent, were fine) (Loren, round 6 on level 17: Sigmund planned only Dodge; the spider closed in to attack; Sigmund's story then says "Blind Boiler 2 gets in your way, holding you up" ×5). The saved story has `blocked` events for Sigmund with intent "move": the resolver thought Sigmund wanted to move every second from 2 s on. Likely: at 1 s the spider's close-in ended overlapping Sigmund (gridless "same spot" is < 0.9 apart), the move was contested and Sigmund pushed aside, after which his plan (stand at his starting spot) kept trying to walk back into the spider. Fix to try: a token whose plan has no moves wants to stay wherever it is (not its starting spot), and closing in never ends within 0.9 of anyone; reproduce first with a gridless round test. Round 6's GM log wasn't kept (only the last round's is): see R15. (2026-11-25: not reproduced: 15 gridless variations of close-in + Dodge come out clean, and the code only moves a token with no planned moves through a contested spot, which a token standing still can't be part of. Parked until it happens again with R15's recap kept: note the round.)
+
+<a id="item-r18"></a>
+### R18. The player's round log
+
+✅ The player's round log: the newest round's card is easy to miss once the log has scrolled (Loren read round 6's card as the latest). Keep the newest card in view (scroll to it when a round ends) and label each card with its round.
+
+<a id="item-r19"></a>
+### R19. Several move orders in one round are drawn as a trail through each waypoint, not a straigh
+
+✅ (2026-11-26) Several move orders in one round are drawn as a trail through each waypoint, not a straight line from the token to the last one.
+
+<a id="item-0"></a>
+### 0. Collapse conditions and effects into one thing: effects
+
+~~**Collapse conditions and effects into one thing: effects.**~~ Done 2026-11-13. An effect is a name, its rules and how long it lasts: so many rounds (with its saves and what ends it), while equipped (offered to items), or always (offered to creatures). Actions and the GM put on effects lasting rounds. The conditions table is kept empty: at start-up and after importing an older export, any conditions become effects (`migrateConditions`): a custom condition with one effect of its own merges into it (keeping the effect's name and id), anything else becomes a new effect named after the condition; actions, trigger/aura rules, effects on tokens and aura passes are repointed; the old built-ins' building blocks go unless something has one or no built-in uses it. Built-ins are single effects with all their rules. Rules now say "gains the X effect". Engine unchanged (it still keeps an effect put on someone as a `Condition` snapshot). Still to do as its own slice: fold actions' own boosts and advantage/disadvantage ("statuses") into effects.
+
+<a id="item-0a"></a>
+### 0a. Traps
+
+~~**Traps**~~ Done 2026-11-13. Traps layer (GM): drag out a rectangle, circle or tripwire; set when it springs (coming into it, starting a round in it, ending a move in it), on whom (anyone / the party / their enemies), how often (once / once per creature / every time), damage with a save (half or none), effects on a failed save, whether it stops the mover, and the Search DC to find it; re-arm, reveal/hide, remove. Springs in free movement (stops the walk; the player is told how bad, the GM logged) and in each second of a round (players roll their own saves; a stopping trap ends their movement for the round; in round stories). Springing reveals it; Search (Investigation vs its DC, within 10 ft) finds it; players see found traps (where, not what they do). Saves outside rounds are rolled by the server. Disarming later. `lib/traps.ts`, `map_traps`, `app/(play)/play/traps.ts`.
+
+<a id="item-0b"></a>
+### 0b. Triggers
+
+~~**Triggers**~~ Done 2026-11-13. Triggers layer (GM only, never sent to players): zones drawn like traps; fire when someone comes into one, starts a round in one or ends a move in one; for anyone / the party / their enemies; once / per creature / every time. Outcomes: a door (open — also unlocks — close, lock, unlock), a light or map effect on/off, reveal a secret or discovery, set off a trap anywhere on the level (it springs on whoever is in it; a once-only trap goes off even if empty), stop them, run a script. Free movement: at once, per step (players learn only what happens to them). Rounds: noted the second they fire, "stop them" at once, other outcomes after the round. Traps with no "when" ticked are set off only by triggers. `lib/triggers.ts`, `map_triggers`, `app/(play)/play/mapTriggers.ts`.
+
+<a id="item-1"></a>
+### 1. Player fog recomputes every frame
+
+~~**Player fog recomputes every frame.**~~ Done 2026-11-10: explored polygons keyed on sightings + walls, current sight on where the viewers stand (not every frame); `freeMove` works out views lazily, nearest first. `MapView`'s `fogged` memo depends on `drawnTokens` (a new array each render), so during replays/effects (~30 fps) it redoes one visibility polygon per sighting (43 on level 14 already; free move adds one per step). Memoize the explored polygons on sightings + structures only. `freeMove` (server) has the same growing cost per click.
+
+<a id="item-2"></a>
+### 2. Dead / duplicate code
+
+~~**Dead / duplicate code.**~~ Done (found already done 2026-11-10). Unused: `setTokenHp`, `getSecretLevel`, `audible`. `MapView` has its own `insidePolygon` (use `lib/visibility`'s) and a `segmentDistance` duplicating `lib/movement`'s point-to-segment distance.
+
+<a id="item-3"></a>
+### 3. Health written twice
+
+~~**Health written twice.**~~ Done (found already done 2026-11-10). `saveGame` writes `hp` via `saveCharacterState` and again via `saveCharacterHealth`; drop `hp` from `saveCharacterState`, and the `hp` argument of `addCreatureToken`.
+
+<a id="item-4"></a>
+### 4. Health form duplicated
+
+~~**Health form duplicated.**~~ Done (`HealthFields`, `parseHealthForm`). Health dock tool and character page each have their own fields and number parsing: one `HealthFields` component and one `parseHealthForm` in `lib/health`.
+
+<a id="item-7"></a>
+### 7. Untracked Claude outputs/ folder
+
+~~**Untracked `Claude outputs/` folder**~~ Done 2026-11-10: gitignored (kept on disk). in the repo: delete or gitignore.
+
+<a id="item-8"></a>
+### 8. Split MapView.tsx
+
+**Split `MapView.tsx`**: steps 1–3 done 2026-11-13 (2,899 → 1,591 lines): helpers and layer renderers in `mapLayers.tsx`; pings, editor highlights/drafts and session overlays in `mapOverlays.ts`; `ControlButtons.tsx`. Still to do when next touching it: pointer handling per mode (onPointerDown/Move/Up, ~500 lines; editor tools vs session play) — needs click-testing the editor and /play afterwards.
+
+<a id="item-9"></a>
+### 9. Split lib/db.ts
+
+**Split `lib/db.ts`** (2,118 lines, 185 exports; 40 tables and 74 migrations scattered through it) into `lib/db/*.ts` behind an index re-export, or at least gather the schema at the top.
+
+<a id="item-10"></a>
+### 10. Light visibility polygons recomputed per light per frame
+
+~~**Light visibility polygons recomputed per light per frame**~~ Done 2026-11-10: `viewPast` caches each spot's view (grid units) per walls array; lights, the darkness mask, sounds, lasting areas and area effects use it. while flicker/effects animate: memoize per light + structures.
+
+<a id="item-11"></a>
+### 11. No tests
+
+~~**No tests.**~~ Done 2026-11-12: `npm test` (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (`tests/engine`), round resolution scenarios (`tests/round`, via `harness.ts`), effect sentences, scripts and formatter (`tests/editing`), and characters, inventory, professions, fighters, game scripts, triggers and campaign export/import against a real database (`tests/db`).
