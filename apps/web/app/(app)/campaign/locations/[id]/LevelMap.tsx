@@ -8,7 +8,6 @@ import { listMapTriggers } from "@/lib/db/traps";
 import { triggerSeen } from "@/lib/triggers";
 import { auraLooks } from "@/lib/auraSync";
 import type { Level as MapLevel } from "@tew/domain";
-import { listVfx, listControls, listLights, listNotes } from "@/lib/db/mapThings";
 import { listCharacters } from "@/lib/db/catalog";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
 import { listLastingAreas } from "@/lib/db/areas";
@@ -96,11 +95,11 @@ export default function LevelMap({
       positional={gm ? listPositionalSounds(level.id) : []}
       illumination={level.illumination}
       figureHeight={level.figureHeight}
-      lights={listLights(level.id)}
-      notes={gm ? listNotes(level.id) : []}
-      vfx={listVfx(level.id)}
+      lights={services.mapThings.lights(currentScope(), level.id)}
+      notes={gm ? services.mapThings.notes(currentScope(), level.id) : []}
+      vfx={services.mapThings.vfx(currentScope(), level.id)}
       scriptNames={gm ? scriptNames(level.id) : {}}
-      controls={gm ? listControls(level.id) : []}
+      controls={gm ? services.mapThings.controls(currentScope(), level.id) : []}
       audioAssets={gm ? listAssets({ type: "audio", usage: "ambient" }) : []}
       creatures={!gm ? [] : [
         ...listCharacters().map(({ id, name, type, image, tokenOverhead: token_overhead, tokenSide: token_side, height }) => ({

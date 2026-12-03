@@ -1,13 +1,12 @@
 "use server";
 
-import type { AssetId, DiscoveryId, LevelId, LocationId, StructureId } from "@tew/domain";
+import type { AssetId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, StructureId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
 import { requireGm } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
 import { getPartyPlacement, placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
-import { renameMapThing, setMapThingOn, moveVfx, addVfx, setVfxIntensity, deleteVfx, addControl, deleteControl, getControlScript, saveControlScript, addNote, deleteNote, resizeNote, updateNoteText, addLight, deleteLight } from "@/lib/db/mapThings";
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
 import { getCharacter } from "@/lib/db/catalog";
 import { getEncounter } from "@/lib/db/encounters";
@@ -18,7 +17,6 @@ import { audioFromForm, imageFromForm } from "@/lib/images";
 import { addMapTrigger, deleteMapTrigger, getMapTrigger, resetMapTrigger, saveMapTrigger } from "@/lib/db/traps";
 
 import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/lib/aoe";
-import { db } from "@/lib/db/connection";
 import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/db/areas";
 import { currentScope, services } from "@/lib/services";
 import type { LevelSettings } from "@tew/services/maps";
@@ -27,6 +25,7 @@ import type { LevelSettings } from "@tew/services/maps";
 const setLevel = <K extends keyof LevelSettings>(levelId: number, key: K, value: LevelSettings[K]) => services.maps.saveLevelSettings(currentScope(), levelId as LevelId, { [key]: value });
 const isGridless = (levelId: number) => services.maps.isGridless(currentScope(), levelId as LevelId);
 const structures = services.structures;
+const things = services.mapThings;
 const isPortrait = (levelId: number) => services.maps.isPortrait(currentScope(), levelId as LevelId);
 import { catchInArea } from "../../../(play)/play/areas";
 
@@ -348,7 +347,7 @@ export async function placeVfx(
   await requireGm();
   if (!VFX_KINDS.includes(e.kind)) throw new Error("Unknown effect");
   const placed = e.x !== null && e.y !== null && e.w !== null && e.h !== null;
-  addVfx(levelId, {
+  things.addVfx(currentScope(), levelId as LevelId, {
     kind: e.kind,
     x: placed ? Number(e.x) : null,
     y: placed ? Number(e.y) : null,
@@ -363,7 +362,10 @@ export async function placeVfx(
 export async function renameThing(locationId: number, table: "light_sources" | "map_vfx" | "map_structures", id: number, name: string) {
   await requireGm();
   if (!["light_sources", "map_vfx", "map_structures"].includes(table)) throw new Error("Can't rename that");
-  renameMapThing(table, id, String(name).slice(0, 60));
+  const to = String(name).slice(0, 60);
+  if (table === "light_sources") things.renameLight(currentScope(), id as LightId, to);
+  else if (table === "map_vfx") things.renameVfx(currentScope(), id as MapVfxId, to);
+  else structures.renameStructure(currentScope(), id as StructureId, to);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -371,8 +373,9 @@ export async function renameThing(locationId: number, table: "light_sources" | "
 export async function switchThing(locationId: number, table: "light_sources" | "map_vfx", id: number, on: boolean) {
   await requireGm();
   if (!["light_sources", "map_vfx"].includes(table)) throw new Error("Can't switch that");
-  setMapThingOn(table, id, !!on);
-  const lv = table === "map_vfx" ? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_vfx WHERE id = ?").get(Number(id))?.level_id : undefined;
+  if (table === "light_sources") things.setLightOn(currentScope(), id as LightId, !!on);
+  else things.setVfxOn(currentScope(), id as MapVfxId, !!on);
+  const lv = table === "map_vfx" ? things.oneVfx(currentScope(), id as MapVfxId)?.levelId : undefined;
   if (lv !== undefined) spreadFire(lv); // a fire switched on next to something flammable
   revalidatePath("/play");
   revalidatePath(`/campaign/locations/${locationId}`);
@@ -381,19 +384,19 @@ export async function switchThing(locationId: number, table: "light_sources" | "
 /** Moves a placed effect so its area's top-left is at (x, y). */
 export async function moveVfxTo(locationId: number, id: number, x: number, y: number) {
   await requireGm();
-  moveVfx(id, Number(x), Number(y));
+  things.moveVfx(currentScope(), id as MapVfxId, Number(x), Number(y));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function changeVfxIntensity(locationId: number, id: number, intensity: number) {
   await requireGm();
-  setVfxIntensity(id, Number(intensity));
+  things.setVfxIntensity(currentScope(), id as MapVfxId, Number(intensity));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function removeVfx(locationId: number, id: number) {
   await requireGm();
-  deleteVfx(id);
+  things.removeVfx(currentScope(), id as MapVfxId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -447,7 +450,7 @@ export async function placeLight(
 ) {
   await requireGm();
   if (!LIGHT_KINDS.includes(light.kind)) throw new Error("Invalid light kind");
-  addLight(levelId, {
+  things.addLight(currentScope(), levelId as LevelId, {
     kind: light.kind,
     x: Number(light.x),
     y: Number(light.y),
@@ -461,7 +464,7 @@ export async function placeLight(
 
 export async function removeLight(locationId: number, id: number) {
   await requireGm();
-  deleteLight(id);
+  things.removeLight(currentScope(), id as LightId);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -485,25 +488,25 @@ export async function toggleDoor(locationId: number, id: number, open: boolean) 
 
 export async function placeNote(locationId: number, levelId: number, x: number, y: number, text: string) {
   await requireGm();
-  addNote(levelId, { x: Number(x), y: Number(y), text: String(text).trim() || "Note" });
+  things.addNote(currentScope(), levelId as LevelId, { x: Number(x), y: Number(y), text: String(text).trim() || "Note" });
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function editNote(locationId: number, id: number, text: string) {
   await requireGm();
-  updateNoteText(id, String(text).trim() || "Note");
+  things.setNoteText(currentScope(), id, String(text).trim() || "Note");
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function removeNote(locationId: number, id: number) {
   await requireGm();
-  deleteNote(id);
+  things.removeNote(currentScope(), id);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
 export async function changeNoteSize(locationId: number, id: number, w: number, h: number) {
   await requireGm();
-  resizeNote(id, Math.max(0.6, Number(w) || 1.6), Math.max(0.6, Number(h) || 1.6));
+  things.resizeNote(currentScope(), id, Math.max(0.6, Number(w) || 1.6), Math.max(0.6, Number(h) || 1.6));
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -513,7 +516,7 @@ export async function submitControl(locationId: number, levelId: number, formDat
   if (!CONTROL_EDGES.includes(edge)) throw new Error("Invalid edge");
   const icon = String(formData.get("icon") ?? "");
   if (!/^Gi[A-Za-z0-9]+$/.test(icon)) throw new Error("Choose an icon");
-  addControl(levelId, edge, icon, String(formData.get("label") ?? "").trim() || "Button");
+  things.addControl(currentScope(), levelId as LevelId, { edge, icon, label: String(formData.get("label") ?? "").trim() || "Button" });
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -522,7 +525,7 @@ export async function changeControlScript(locationId: number, id: number, script
   await requireGm();
   const error = checkScript(script);
   if (error) return error;
-  saveControlScript(id, script);
+  things.saveControlScript(currentScope(), id, script);
   revalidatePath(`/campaign/locations/${locationId}`);
   return null;
 }
@@ -530,7 +533,7 @@ export async function changeControlScript(locationId: number, id: number, script
 /** Runs a button's script (a GM clicked it on the map). */
 export async function runControl(locationId: number, id: number, answers: ScriptAnswers = []): Promise<ScriptResult> {
   await requireGm();
-  const control = getControlScript(id);
+  const control = things.control(currentScope(), id);
   if (!control) return { ok: false, error: "That button no longer exists" };
   if (!control.script.trim()) return { ok: false, error: "This button has no script yet" };
   const result = tryGameScript(control.script, control.levelId, cleanAnswers(answers));
@@ -541,7 +544,7 @@ export async function runControl(locationId: number, id: number, answers: Script
 
 export async function removeControl(locationId: number, id: number) {
   await requireGm();
-  deleteControl(id);
+  things.removeControl(currentScope(), id);
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
