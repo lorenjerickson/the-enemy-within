@@ -119,8 +119,7 @@ export type Checks = [
   // springs: the same values under the domain's names, checked one by one below.
   Expect<SameFields<Unbrand<D.Hazard & State<D.HazardState, "hazardId">>, Hazard, "activeUntil" | "effects", "owner" | "place" | HazardRenamed, "area" | "drawn" | "setOffBy" | "byTrigger" | "off" | "sprung">>,
   Expect<Same<D.Hazard["activatedBy"], NonNullable<Hazard["setOffBy"]>>>, Expect<Same<D.HazardState["deactivated"], NonNullable<Hazard["off"]>>>, Expect<Same<Unbrand<D.HazardState["activatedOn"]>, NonNullable<Hazard["sprung"]>>>,
-  Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place" | "firesWhen" | "firedFor", "area" | "springs" | "sprung">>,
-  Expect<Same<D.MapTrigger["firesWhen"], MapTrigger["springs"]>>, Expect<Same<Unbrand<D.TriggerState["firedFor"]>, MapTrigger["sprung"]>>,
+  Expect<SameFields<Unbrand<D.MapTrigger & State<D.TriggerState, "triggerId">>, MapTrigger, "outcomes", "place", "area">>,
   Expect<SameByKind<Unbrand<D.TriggerOutcome>, TriggerOutcome>>, // the hazard outcome too (since D1a)
   // Story: each belongs to a story (or a campaign); where a discovery is found as one value for the app's three columns (and its
   // joined name); whom an objective is for (the app keeps them apart); booleans for 0 / 1.

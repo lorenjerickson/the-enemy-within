@@ -23,7 +23,7 @@ test("traps become dormant hazards: what set them off, who, how often, stops, fo
   const lever = oldTrap(lv, { name: "Blade", area: JSON.stringify({ shape: "line", x1: 0, y1: 0, x2: 3, y2: 0 }), springs: "", often: "always", damage: "1d8", damage_type: "slashing", save_attr: "", stops: 0 });
   const spent = oldTrap(lv, { name: "Floor", area: JSON.stringify({ shape: "circle", x: 6, y: 6, r: 1 }), damage: "1d6", save_attr: "", sprung: "[3]" });
   const trig = addMapTrigger(lv, { shape: "rect", x: 9, y: 9, w: 1, h: 1 }, "Plate");
-  saveMapTrigger(trig, { name: "Plate", springs: ["enter"], who: "", often: "always", outcomes: [{ kind: "trap", trap: lever }, { kind: "trap", trap: spent }, { kind: "stop" }] as never, interact: false }); // outcomes as an older campaign had them
+  saveMapTrigger(trig, { name: "Plate", firesWhen: ["enter"], who: "", often: "always", outcomes: [{ kind: "trap", trap: lever }, { kind: "trap", trap: spent }, { kind: "stop" }] as never, interact: false }); // outcomes as an older campaign had them
 
   trapsToHazards();
 

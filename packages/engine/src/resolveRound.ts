@@ -671,11 +671,11 @@ export function resolveMovement(
     }
   };
   // Map triggers: noted as they fire (for whom, when), applied once the round is resolved; "stop them" stops the mover now.
-  const triggerSprung = new Map(triggers.map((t) => [t.id, [...t.sprung]]));
+  const triggerSprung = new Map(triggers.map((t) => [t.id, [...t.firedFor]]));
   const triggersFired: { triggerId: number; tokenId: number; sec: number }[] = [];
   const triggersFor = (when: "enter" | "start" | "end", sec: number, catches: (t: MapTrigger, id: number) => boolean) => {
     for (const t of triggers) {
-      if (!t.springs.includes(when)) continue;
+      if (!t.firesWhen.includes(when)) continue;
       for (const id of [...fighters.keys()]) {
         if (down.has(id) || !where(id)) continue;
         if (!canSpring({ ...t, sprung: triggerSprung.get(t.id)! }, id, fighters.get(id)?.allegiance ?? "hostile") || !catches(t, id)) continue;

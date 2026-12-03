@@ -28,7 +28,7 @@ export function playOutcome(levelId: number, o: ImproviseOutcome, tokenId: numbe
       services.gameSessions.log(currentScope(), `💡 ${name}: its script failed (${e.message}).`);
     }
   } else if (o.kind === "map") {
-    const f = fireTrigger(levelId, { id: 0, name, area: { shape: "rect", x: 0, y: 0, w: 0, h: 0 }, springs: [], who: "", often: "always", outcomes: o.outcomes, sprung: [] }, null);
+    const f = fireTrigger(levelId, { id: 0, name, area: { shape: "rect", x: 0, y: 0, w: 0, h: 0 }, firesWhen: [], who: "", often: "always", outcomes: o.outcomes, firedFor: [] }, null);
     for (const [id, lines] of f.told) for (const l of lines) tell(id, l);
   } else if (o.kind === "area") {
     // Place an area: where it was put (a critical failure: the d8 shifts it to a compass point, by its own size).

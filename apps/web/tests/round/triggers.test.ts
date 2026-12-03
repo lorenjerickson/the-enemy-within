@@ -4,7 +4,7 @@ import { attack, fighter, move, mover, resolve } from "./harness";
 import type { MapTrigger } from "@/lib/triggers";
 
 const wire = (t: Partial<MapTrigger> = {}): MapTrigger => ({
-  id: 1, name: "Alarm wire", area: { shape: "line", x1: 3, y1: -2, x2: 3, y2: 2 }, springs: ["enter"], who: "", often: "once", outcomes: [{ kind: "script", script: "game.vars.alarm = true" }], sprung: [], ...t,
+  id: 1, name: "Alarm wire", area: { shape: "line", x1: 3, y1: -2, x2: 3, y2: 2 }, firesWhen: ["enter"], who: "", often: "once", outcomes: [{ kind: "script", script: "game.vars.alarm = true" }], firedFor: [], ...t,
 });
 
 test("crossing a trigger mid-round notes it, the second it happens, for the GM", () => {
@@ -29,10 +29,10 @@ test("who it's for, how often, and starting or ending the round in one", () => {
   const two = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)]), mover(2, { col: 0, row: 1 }, [move(5, 1, 25)])], { 1: fighter({ side: "party" }), 2: fighter({ side: "hostile" }) }, { triggers: [wire({ who: "hostile", often: "each" })] });
   assert.deepEqual(two.triggersFired.map((f) => f.tokenId), [2]);
   const plate = { shape: "rect" as const, x: 2, y: 0, w: 1, h: 1 };
-  const start = resolve([mover(1, { col: 2, row: 0 })], { 1: fighter() }, { triggers: [wire({ area: plate, springs: ["start"] })] });
+  const start = resolve([mover(1, { col: 2, row: 0 })], { 1: fighter() }, { triggers: [wire({ area: plate, firesWhen: ["start"] })] });
   assert.equal(start.triggersFired[0]?.sec, 1);
-  const end = resolve([mover(1, { col: 0, row: 0 }, [move(2, 0, 10)])], { 1: fighter() }, { triggers: [wire({ area: plate, springs: ["end"] })] });
+  const end = resolve([mover(1, { col: 0, row: 0 }, [move(2, 0, 10)])], { 1: fighter() }, { triggers: [wire({ area: plate, firesWhen: ["end"] })] });
   assert.equal(end.triggersFired[0]?.sec, 6);
-  const spent = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter() }, { triggers: [wire({ sprung: [9] })] });
+  const spent = resolve([mover(1, { col: 0, row: 0 }, [move(5, 0, 25)])], { 1: fighter() }, { triggers: [wire({ firedFor: [9] })] });
   assert.deepEqual(spent.triggersFired, []);
 });

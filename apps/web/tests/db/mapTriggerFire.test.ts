@@ -17,9 +17,9 @@ import { LIGHT_KINDS } from "@/lib/maps";
 const lv = level();
 const stones = (o: Partial<Hazard>): Omit<Hazard, "id"> => ({ effectsWhenEnds: "ends", name: "Falling stones", look: "fog", noLook: true, area: o.area!, ends: UNTIL_REMOVED, damage: "5", damageType: "bludgeoning", save: "agility", dc: 99, half: true, activation: "dormant", setOffBy: [], byTrigger: true, activeFor: "instant", often: "once", visibility: "hidden", findDc: 18, ...o });
 const wire = { shape: "line" as const, x1: 3, y1: -2, x2: 3, y2: 3 };
-const trigger = (outcomes: TriggerOutcome[], t: Partial<{ springs: ("enter" | "start" | "end")[]; who: "" | "party" | "hostile"; often: "once" | "each" | "always" }> = {}, area: typeof wire | { shape: "rect"; x: number; y: number; w: number; h: number } = wire) => {
+const trigger = (outcomes: TriggerOutcome[], t: Partial<{ firesWhen: ("enter" | "start" | "end")[]; who: "" | "party" | "hostile"; often: "once" | "each" | "always" }> = {}, area: typeof wire | { shape: "rect"; x: number; y: number; w: number; h: number } = wire) => {
   const id = addMapTrigger(lv, area);
-  saveMapTrigger(id, { name: "Wire", springs: t.springs ?? ["enter"], who: t.who ?? "", often: t.often ?? "once", outcomes });
+  saveMapTrigger(id, { name: "Wire", firesWhen: t.firesWhen ?? ["enter"], who: t.who ?? "", often: t.often ?? "once", outcomes });
   return getMapTrigger(id)!;
 };
 
@@ -47,7 +47,7 @@ test("crossing a tripwire fires it once, and it can stop them", () => {
   const fired = triggersOnStep(lv, tok, { x: 2, y: 0 }, { x: 3, y: 0 }).filter((f) => f.trigger.id === t.id);
   assert.equal(fired.length, 1);
   assert.equal(fired[0].stops, true);
-  assert.deepEqual(getMapTrigger(t.id)!.sprung, [tok]);
+  assert.deepEqual(getMapTrigger(t.id)!.firedFor, [tok]);
   assert.equal(triggersOnStep(lv, tok, { x: 2, y: 0 }, { x: 3, y: 0 }).filter((f) => f.trigger.id === t.id).length, 0, "once");
 });
 
@@ -57,7 +57,7 @@ test("a pressure plate sets off a dormant hazard elsewhere: it springs on whoeve
   const walker = placeCharacterToken(l2, character("Cass", { health: "20" }), 0, 0);
   const hz = addLastingArea(l2, stones({ area: areaFromDrawn({ shape: "rect", x: 9, y: 9, w: 3, h: 3 }) }));
   const plate = addMapTrigger(l2, { shape: "rect", x: 1, y: 0, w: 1, h: 1 });
-  saveMapTrigger(plate, { name: "Plate", springs: ["enter"], who: "", often: "once", outcomes: [{ kind: "hazard", hazard: hz, to: "activate" }] });
+  saveMapTrigger(plate, { name: "Plate", firesWhen: ["enter"], who: "", often: "once", outcomes: [{ kind: "hazard", hazard: hz, to: "activate" }] });
   const fired = triggersOnStep(l2, walker, { x: 0, y: 0 }, { x: 1, y: 0 });
   assert.equal(fired.length, 1);
   assert.equal(tokenHealth(victim)!.current, 15);
@@ -71,7 +71,7 @@ test("a pressure plate sets off a dormant hazard elsewhere: it springs on whoeve
 test("set off with no one in it, a once-only hazard still goes off and is spent", () => {
   const l3 = level("Empty");
   const hz = addLastingArea(l3, stones({ area: areaFromDrawn({ shape: "rect", x: 9, y: 9, w: 1, h: 1 }) }));
-  fireTrigger(l3, { id: 0, name: "Lever", area: wire, springs: [], who: "", often: "always", outcomes: [{ kind: "hazard", hazard: hz, to: "activate" }], sprung: [] }, null);
+  fireTrigger(l3, { id: 0, name: "Lever", area: wire, firesWhen: [], who: "", often: "always", outcomes: [{ kind: "hazard", hazard: hz, to: "activate" }], firedFor: [] }, null);
   const h = getLastingArea(hz) as Hazard;
   assert.deepEqual(h.sprung, [0]);
   assert.equal(h.spent, true);
@@ -82,7 +82,7 @@ test("a trigger that fires when a move ends in it", () => {
   const l4 = level("Vault");
   const tok = placeCharacterToken(l4, character("Dee", { health: "10" }), 4, 4);
   const id = addMapTrigger(l4, { shape: "rect", x: 4, y: 4, w: 1, h: 1 });
-  saveMapTrigger(id, { name: "Plate", springs: ["end"], who: "", often: "always", outcomes: [{ kind: "script", script: "game.vars.plate += 1" }] });
+  saveMapTrigger(id, { name: "Plate", firesWhen: ["end"], who: "", often: "always", outcomes: [{ kind: "script", script: "game.vars.plate += 1" }] });
   assert.equal(triggersWhereStopped(l4, tok, { x: 4, y: 4 }).length, 1);
   assert.equal(triggersWhereStopped(l4, tok, { x: 6, y: 4 }).length, 0);
   assert.equal(getVars().plate, 1);
@@ -91,7 +91,7 @@ test("a trigger that fires when a move ends in it", () => {
 test("a pressure plate: hidden until found; setting it off finds it (they're told), and players see it from then on", async () => {
   const { triggerSeen } = await import("@/lib/triggers");
   const id = addMapTrigger(lv, { shape: "rect", x: 20, y: 0, w: 1, h: 1 });
-  saveMapTrigger(id, { name: "Pressure plate", springs: ["enter"], who: "", often: "always", outcomes: [], visibility: "hidden", findDc: 16 });
+  saveMapTrigger(id, { name: "Pressure plate", firesWhen: ["enter"], who: "", often: "always", outcomes: [], visibility: "hidden", findDc: 16 });
   const t = getMapTrigger(id)!;
   assert.deepEqual([t.visibility, t.findDc, t.found, triggerSeen(t)], ["hidden", 16, false, false]);
   const tok = placeCharacterToken(lv, character("Pell"), 20, 0);

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { level } from "./seed";
 import { addMapTrigger, deleteMapTrigger, getMapTrigger, listMapTriggers, markMapTriggerSprung, resetMapTrigger, saveMapTrigger } from "@/lib/db/traps";
-import { describeOutcome, type TriggerOutcome } from "@/lib/triggers";
+import { asZone, describeOutcome, type TriggerOutcome } from "@/lib/triggers";
 import { sprungByStep } from "@/lib/traps";
 
 const lv = level();
@@ -10,16 +10,16 @@ const lv = level();
 test("a placed trigger: defaults, saved outcomes, firing and re-arming, removal", () => {
   const id = addMapTrigger(lv, { shape: "line", x1: 6, y1: -2, x2: 6, y2: 2 });
   let t = getMapTrigger(id)!;
-  assert.deepEqual([t.name, t.springs, t.who, t.often, t.outcomes, t.sprung], ["Trigger", ["enter"], "", "once", [], []]);
+  assert.deepEqual([t.name, t.firesWhen, t.who, t.often, t.outcomes, t.firedFor], ["Trigger", ["enter"], "", "once", [], []]);
   const outcomes: TriggerOutcome[] = [{ kind: "door", door: 3, to: "lock" }, { kind: "hazard", hazard: 2, to: "activate" }, { kind: "stop" }, { kind: "script", script: "game.vars.alarm = true" }];
-  saveMapTrigger(id, { name: "Alarm wire", springs: ["enter"], who: "party", often: "each", outcomes });
+  saveMapTrigger(id, { name: "Alarm wire", firesWhen: ["enter"], who: "party", often: "each", outcomes });
   markMapTriggerSprung(id, 7);
   t = getMapTrigger(id)!;
   assert.equal(t.name, "Alarm wire");
   assert.deepEqual(t.outcomes, outcomes);
-  assert.deepEqual(t.sprung, [7]);
+  assert.deepEqual(t.firedFor, [7]);
   resetMapTrigger(id);
-  assert.deepEqual(getMapTrigger(id)!.sprung, []);
+  assert.deepEqual(getMapTrigger(id)!.firedFor, []);
   deleteMapTrigger(id);
   assert.ok(!listMapTriggers(lv).some((x) => x.id === id));
 });
@@ -27,8 +27,8 @@ test("a placed trigger: defaults, saved outcomes, firing and re-arming, removal"
 test("triggers use the same zone checks as traps", () => {
   const id = addMapTrigger(lv, { shape: "line", x1: 6, y1: -2, x2: 6, y2: 2 });
   const t = getMapTrigger(id)!;
-  assert.equal(sprungByStep([t], 1, "party", { x: 5.5, y: 0.5 }, { x: 6.5, y: 0.5 }).length, 1, "crossing the wire");
-  assert.equal(sprungByStep([t], 1, "party", { x: 4.5, y: 0.5 }, { x: 5.5, y: 0.5 }).length, 0);
+  assert.equal(sprungByStep([asZone(t)], 1, "party", { x: 5.5, y: 0.5 }, { x: 6.5, y: 0.5 }).length, 1, "crossing the wire");
+  assert.equal(sprungByStep([asZone(t)], 1, "party", { x: 4.5, y: 0.5 }, { x: 5.5, y: 0.5 }).length, 0);
 });
 
 test("outcomes in words", () => {

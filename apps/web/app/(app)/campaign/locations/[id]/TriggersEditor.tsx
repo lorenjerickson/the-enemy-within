@@ -11,7 +11,7 @@ const SHAPES: [TrapShape, string, string][] = [
   ["circle", "Circle", "drag from its centre"],
   ["line", "Tripwire", "drag end to end, across a corridor"],
 ];
-const WHEN: [MapTrigger["springs"][number], string][] = [["enter", "comes into it"], ["start", "starts a round in it"], ["end", "ends a move in it"]];
+const WHEN: [MapTrigger["firesWhen"][number], string][] = [["enter", "comes into it"], ["start", "starts a round in it"], ["end", "ends a move in it"]];
 
 /** The things on this level (and the campaign's discoveries) an outcome can name. */
 export interface TriggerThings {
@@ -83,7 +83,7 @@ function TriggerSettings({ locationId, trigger: t, things, scripts }: { location
       <input name="name" defaultValue={t.name} placeholder="Name (e.g. Pressure plate)" className="input input-xs w-full" />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="opacity-70">Fires when someone</span>
-        {WHEN.map(([k, label]) => <label key={k} className="flex items-center gap-1"><input type="checkbox" name={`springs_${k}`} defaultChecked={t.springs.includes(k)} className="checkbox checkbox-xs" />{label}</label>)}
+        {WHEN.map(([k, label]) => <label key={k} className="flex items-center gap-1"><input type="checkbox" name={`firesWhen_${k}`} defaultChecked={t.firesWhen.includes(k)} className="checkbox checkbox-xs" />{label}</label>)}
         <label className="flex items-center gap-1" title="Players within 5 ft see it by its name under Interact (a lever, a switch, an object)"><input type="checkbox" name="interact" defaultChecked={!!t.interact} className="checkbox checkbox-xs" />interacts with it</label>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@ function TriggerSettings({ locationId, trigger: t, things, scripts }: { location
       </div>
       <div className="flex items-center gap-2">
         <button className="btn btn-primary btn-xs">Save trigger</button>
-        {t.sprung.length > 0 && <button type="button" className="btn btn-ghost btn-xs" onClick={() => rearmTrigger(locationId, t.id)} data-rearm-trigger>Re-arm ({t.often === "once" ? "spent" : `fired for ${t.sprung.length}`})</button>}
+        {t.firedFor.length > 0 && <button type="button" className="btn btn-ghost btn-xs" onClick={() => rearmTrigger(locationId, t.id)} data-rearm-trigger>Re-arm ({t.often === "once" ? "spent" : `fired for ${t.firedFor.length}`})</button>}
       </div>
     </form>
   );
@@ -139,7 +139,7 @@ export default function TriggersEditor({ locationId, shape, onShape, triggers, t
             <li key={`${t.id}:${JSON.stringify(t)}`} data-trigger={t.id}>
               <details>
                 <summary className="flex cursor-pointer items-center gap-2">
-                  <span className="flex-1"><span className="font-medium">{t.name}</span> <span className="opacity-60">{describeTrapArea(t.area)} · {t.outcomes.length ? `${t.outcomes.length} thing${t.outcomes.length === 1 ? "" : "s"}` : "does nothing yet"}{t.sprung.length && t.often === "once" ? " · spent" : ""}</span></span>
+                  <span className="flex-1"><span className="font-medium">{t.name}</span> <span className="opacity-60">{describeTrapArea(t.area)} · {t.outcomes.length ? `${t.outcomes.length} thing${t.outcomes.length === 1 ? "" : "s"}` : "does nothing yet"}{t.firedFor.length && t.often === "once" ? " · spent" : ""}</span></span>
                   <button type="button" className="btn btn-ghost btn-xs" onClick={(e) => { e.preventDefault(); onRemove(t.id); }}>Remove</button>
                 </summary>
                 {t.id > 0 && <TriggerSettings locationId={locationId} trigger={t} things={things} scripts={scripts} />}

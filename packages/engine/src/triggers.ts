@@ -23,11 +23,11 @@ export interface MapTrigger {
   id: number;
   name: string;
   area: TrapArea;
-  springs: AreaFires[];
+  firesWhen: AreaFires[];
   who: TrapWho;
   often: TrapOften;
   outcomes: TriggerOutcome[];
-  sprung: number[]; // tokens it has fired for
+  firedFor: number[]; // tokens it has fired for
   interact?: boolean; // also fires when someone within reach Interacts with it (a lever, a switch, an object: by its name)
   visibility?: "gm" | "hidden" | "shown"; // players: never see it (default); see it once found (a Search beating findDc, setting it off); always
   findDc?: number;
@@ -58,5 +58,8 @@ export function describeOutcome(o: TriggerOutcome, name: (kind: TriggerOutcome["
 
 /** Interactable triggers (levers, switches, objects) a token at `at` (its centre) can reach and set off: by name. */
 export function interactablesNear(triggers: MapTrigger[], tokenId: number, side: Allegiance, at: { x: number; y: number }, reach: number): { id: number; name: string }[] {
-  return triggers.filter((t) => t.interact && canSpring(t, tokenId, side) && distanceToTrap(t.area, at) <= reach).map((t) => ({ id: t.id, name: t.name }));
+  return triggers.filter((t) => t.interact && canSpring({ ...t, sprung: t.firedFor }, tokenId, side) && distanceToTrap(t.area, at) <= reach).map((t) => ({ id: t.id, name: t.name }));
 }
+
+/** A trigger as the zone checks (shared with hazards, which keep their names until M-E) take it, carrying the trigger. */
+export const asZone = (t: MapTrigger) => ({ area: t.area, springs: t.firesWhen, who: t.who, often: t.often, sprung: t.firedFor, trigger: t });
