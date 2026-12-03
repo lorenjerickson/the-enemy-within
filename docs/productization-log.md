@@ -106,7 +106,229 @@ What was done in each phase of [the productization plan](productization.md), ste
 | E6b-2 | `d0c8f68` | 2m 53s | `lib/db/structures`, `mapThings`, `traps` gone; tests set up through `tests/db/mapSetup.ts` |
 | E7 | `c098ea0` | 3m 40s | Wording (approved) |
 
+### Every Phase 2 commit
+
+Each commit since Phase 2 began, oldest first; a step's name leads its message (A1, E4d-2, M-B3…). From `git log`, 2026-12-03.
+
+| Date | Commit | Message |
+|---|---|---|
+| 2026-11-29 | `8e4fb2f1` | Phase 2 begins: packages/services (@tew/services) with world and campaign scopes, its import rule, and the Phase 2 plan |
+| 2026-11-29 | `49d1f327` | Calendar repository (A2): the interface in @tew/services, its contract tests, and the SQLite implementation passing them |
+| 2026-11-29 | `49ebaac3` | Calendar service (A3): now, advance, later, setTime and timers over the repository; lib/services.ts builds the services |
+| 2026-11-29 | `c42fa698` | Calendar callers in app/ use the service (A4a); app-uses-services-not-db rule, starting with the calendar |
+| 2026-11-29 | `3077cc9b` | Calendar callers in lib/ use the service (A4b): scripts, journals, sheets, the session log, script names, creature changes |
+| 2026-11-29 | `566226a9` | Calendar pilot done (A5): the per-area recipe and its pitfalls in packages/services/README.md |
+| 2026-11-29 | `a532060a` | Users (B1): User in the domain, the user repository (with logins) and its contract; "login" for the cookie kind of session |
+| 2026-11-29 | `7ae1539f` | Multiple GMs, prepared (B2): gm and admin flags on users, owners on worlds and campaigns, the access rules (pure, tested), and Phase 5b for the bake-off |
+| 2026-11-29 | `128107b6` | Roles (B2b): a user has a set of roles (Role: player, gm, admin; spectator to come), never implied by one another; access rules grant and revoke by role |
+| 2026-11-29 | `82b1c598` | Admins grant the admin role, at most three admins (access rules) |
+| 2026-11-29 | `04e035ff` | Users service (B3): sign in and out, first start, passwords, users for GMs and admins; SQLite and in-memory repositories pass the contract |
+| 2026-11-29 | `13e64cb4` | The signed-in user through the users service (B4a): logins, Viewer (a domain User plus whom the GM acts as), role checks as has(user, role) |
+| 2026-11-29 | `e8ef2c36` | Users pages and actions through the service (B4b): first start, login, players, passwords, player lists; app/ barred from lib/db/users |
+| 2026-11-29 | `17c85f30` | Game sessions (B5): the repository interface (campaign-scoped, times passed in) and its contract |
+| 2026-11-29 | `b48fda55` | Game sessions service (B6): opening and running sessions, presence, members, the log at the game time; SQLite and in-memory repositories pass the contract |
+| 2026-11-29 | `6b9dcf8c` | Game sessions in app/(app) through the service (B7a): sessions, lobby, layout and home pages and actions |
+| 2026-11-29 | `5202b119` | Game sessions in app/(play) through the service (B7b): the log, the open session, presence and who the GM plays, across play |
+| 2026-11-29 | `29bc1698` | Game sessions in lib/ through the service (B7c); app/ barred from lib/db/sessions; users and game sessions done |
+| 2026-11-29 | `46e6c19e` | Backlog: softer edges on hazard areas (after productization) |
+| 2026-11-29 | `7ec3feed` | Story (C1): the story repository interface (discoveries, links, objectives and whom they're for) and its contract |
+| 2026-11-29 | `62321a88` | Backlog: no-code objective conditions, alongside scripts (after productization) |
+| 2026-11-29 | `8b48018e` | Journal (C2): the journal repository interface and its contract |
+| 2026-11-29 | `7186ebaf` | Story and journal repositories (C3a): SQLite and in-memory, both passing the contracts |
+| 2026-11-30 | `889fdb87` | Story service (C3b): revealing discoveries and settling objectives (returning the GM's scripts for the caller to run), recipients, objective journals |
+| 2026-11-30 | `1a9ec9f6` | Script state (C4): game variables and script triggers as a repository (contract, SQLite, in memory) and a service stamping game time |
+| 2026-11-30 | `e3a01917` | Story editor through the story service (C5a): discoveries, objectives, links, revealing and settling (the GM's scripts run by the action: runAttached, runSteps) |
+| 2026-11-30 | `6817d2ac` | Journals through the story service (C5b): a character's journal and notes, objective journals for new party members |
+| 2026-11-30 | `16faf5d5` | Story in app/ through the services (C6a): revealing from secrets and map triggers (revealAndRun), discovery lists, script triggers |
+| 2026-11-30 | `704de5b4` | Story done (C6b): the script runner loads and saves the story and scripts' state through the services and runs what settling hands back; storyRules.ts and game.ts's story rules gone; app/ barred from lib/story |
+| 2026-11-30 | `f9acc685` | Load the repo root's .env files in apps/web (next.config: @next/env), so OPENAI_API_KEY and the rest are found again since the monorepo move |
+| 2026-11-30 | `b66bb7c8` | Catalogue (D1): items, the first world-scoped repository (contract, SQLite, in memory) |
+| 2026-11-30 | `7b2c10f1` | Catalogue (D2): creature kinds (contract, SQLite over the creatures table, in memory) |
+| 2026-11-30 | `d76b9d6d` | Catalogue (D3a): Profession and Rank in the domain (actions granted by a rank), the professions repository with ranks and advancements |
+| 2026-12-01 | `4e4aeb02` | The ubiquitous language reaches the database (R0): the rule in the plan, the glossary and the recipe; the renames still to do on the checklist |
+| 2026-12-01 | `083008e6` | Logins (R2): the sessions table is logins (renamed at start-up), the cookie is login (everyone signs in once more) |
+| 2026-12-01 | `878b1a68` | User roles (R3): a user_roles table (migrated from users.role, which is dropped); SQLite now keeps any set of roles |
+| 2026-12-01 | `a82c7e75` | Creature kinds in the database (R4): creature_kinds table, creature_kind_id on tokens and actions, started_from on characters, and the lib/db names to match |
+| 2026-12-01 | `bc963e18` | Professions and ranks in the database (R5): professions, ranks, rank_advancements / _modifiers / _items, rank_id and profession_id, the lib/db names to match; obsolete profession migrations removed |
+| 2026-12-01 | `87b7271b` | Story in the database (R6): script_triggers with held_at_last_check, and where a discovery is found (found_with_location_id / _character_id / _item_id) |
+| 2026-12-01 | `707abc6f` | Catalogue (D3b): what a rank grants (RankModifier in the domain; modifiers and starting items: contract, SQLite, in memory) |
+| 2026-12-01 | `34fe8960` | Catalogue (D4): actions by who grants them (contract, SQLite, in memory); stored effect copies read as the domain's Effect (lib/db/effectShape.ts) |
+| 2026-12-01 | `67e06cd5` | Catalogue (D5a): the effect catalogue (contract, SQLite through effectShape, in memory); all 57 stored effects read as the domain's Effect |
+| 2026-12-01 | `84256476` | Glossary (D5b-0): Effect, one word for the definition and its instance on a creature; Condition only for what must be true |
+| 2026-12-01 | `2bb161c0` | Effects in the domain (D5b-1): EffectInstance (its snapshot an Effect) replaces Condition and Affliction; actions, statuses and hazards have effects |
+| 2026-12-01 | `74791aab` | Section D re-planned: concept by concept (effects, items, creature kinds, actions and ranks, wording), the engine on the domain's types with its callers and stored data in the same steps |
+| 2026-12-01 | `8f993c03` | E1: effect lifecycles in the domain's words (camelCase, boolean flags) |
+| 2026-12-01 | `f6c3e8e5` | E2a: modifiers' trigger fields in the domain's words |
+| 2026-12-01 | `5c6adc65` | E2b: modifiers' own saves in the domain's words |
+| 2026-12-01 | `a9801ec4` | E2c: modifiers' damage types in the domain's words |
+| 2026-12-01 | `08977a18` | E2d: effects stored as the domain has them; effectShape.ts removed |
+| 2026-12-01 | `5b05086c` | E3a: Affliction becomes EffectInstance (effect, roundsLeft) |
+| 2026-12-01 | `1bf8d1ec` | E3b-1: a Condition's rules are read through modifiersOf alone |
+| 2026-12-01 | `6479882e` | E3b-2: an effect as it landed keeps its rules in one modifiers list |
+| 2026-12-01 | `7ad87eda` | Plan: E6 duration and activation (open), and every deferred cleanup recorded with its home |
+| 2026-12-01 | `1eae3fbd` | Plan: E6 decisions recorded (rounds a unit; each grant says what happens when activation ends; E3b-3 first) |
+| 2026-12-01 | `b54c2179` | E3b-3: the app's Condition is the engine's Effect |
+| 2026-12-01 | `289a65fa` | Plan: E4 split into E4a-E4f, with Loren's names (effect/effectOn; script tags) |
+| 2026-12-01 | `13942d18` | E4a-1: the import path for older exports removed (retired conditions and first-version effects) |
+| 2026-12-01 | `1bef8bfe` | Backlog: the backlog as tables, and scripting.md as API documentation (Loren) |
+| 2026-12-01 | `6dbaed96` | E4a-2: effects in storage's words (actions.effects, effect_instances, aura_passes.effect_id) |
+| 2026-12-01 | `8b02a9d9` | E4b: triggers and auras give an effect (effect, effectOn), domain included |
+| 2026-12-01 | `25854432` | E4c: statuses, lasting areas and hazards list `effects` |
+| 2026-12-01 | `fc984fd9` | Plan: E4d measured and split (E4d-1 to E4d-5) |
+| 2026-12-01 | `de5b1a8f` | E4d-1: effects.ts and builtinEffects.ts; the app imports the engine's directly |
+| 2026-12-01 | `20638f1d` | Domain language: VFX and SFX for visual and audio effects (Loren); rename planned after E4 |
+| 2026-12-01 | `61d02aba` | E4d-2: the engine's and lib's effect functions say effect |
+| 2026-12-01 | `6ebb95f6` | E4d-3: the play side says effect (and effectSave requests) |
+| 2026-12-01 | `6ec9f928` | E4d-4: the effect sentences' code names; fix the effect page's made effect (E4b miss) |
+| 2026-12-01 | `dcd918bc` | E4d-5a: the engine says effect for effects (comments, the auras' working field) |
+| 2026-12-01 | `0df646a1` | E4d-5b: lib says effect for effects (locals, parameters, comments) |
+| 2026-12-01 | `a51451a7` | visual effects baseline |
+| 2026-12-01 | `746a919d` | E4d-5c: the app and tests say effect for effects; the effect page's save tested |
+| 2026-12-01 | `f3784357` | Backlog: action VFX on the @tew/vfx baseline, alongside softer hazard edges (Loren) |
+| 2026-12-01 | `a12404dc` | E4e-1: effect instances' functions say so; the waiting save names its effect; `saved` gone |
+| 2026-12-01 | `ae9e4ec2` | E4e-2: no more afflictions: effectsOn, effectInstances, putOn, instanceId |
+| 2026-12-01 | `8d18b95f` | E4f: scripts' character tags (was conditions); E4 done |
+| 2026-12-01 | `6956fde4` | Plan: E5 measured (E5a service, E5b callers, E5c split and ratchet) |
+| 2026-12-01 | `593cd73e` | E5a: the effects service (services.effects) |
+| 2026-12-01 | `0bf3f8a7` | E5b: the catalogue's effects through services.effects |
+| 2026-12-02 | `da4b1a89` | E5c: lib/db/effectCatalog.ts, ratcheted: app/ reaches the catalogue only through services.effects |
+| 2026-12-02 | `c8fffaf0` | V1: the map's placed visual effects are VFX in storage and code (map_vfx, MapVfx) |
+| 2026-12-02 | `1af321b3` | V2: VFX outcomes ({ kind: "vfx" }) and the script language's L.vfx |
+| 2026-12-02 | `f45422fd` | V3: VFX looks, drawing and editor (VfxKind, lib/vfxDraw.ts, VfxEditor) |
+| 2026-12-02 | `44b0654a` | I1: the engine's Item is the domain's (maxStack, rangeFt) |
+| 2026-12-02 | `4b22c97c` | I2: the items service (services.items); item callers move to it |
+| 2026-12-02 | `fdb6cdb7` | I3: lib/db/items.ts, ratcheted; items done |
+| 2026-12-01 | `a75df2f9` | fix lock file |
+| 2026-12-02 | `65470aef` | C1: the engine's creature kind is the domain's (CreatureKind, tokenOverhead, tokenSide) |
+| 2026-12-02 | `d8ad2553` | C2: the creature kinds service (services.creatureKinds); callers move to it |
+| 2026-12-02 | `a65d2f32` | C3: lib/db/creatureKinds.ts, ratcheted; creature kinds done |
+| 2026-12-02 | `6badc8f8` | A1: an action's fields in the domain's words (rollGrants, durationUnit, areaShape, saveDc…) |
+| 2026-12-02 | `0aee46b4` | A1b: an action's flags are booleans (split, saveHalf, areaLasts) |
+| 2026-12-02 | `c2901a57` | A2: the actions service (services.actions); the action pages say who grants, not which column |
+| 2026-12-02 | `06ad31e0` | A3: the professions service (services.professions), with the rank chain rules |
+| 2026-12-02 | `5240dc25` | A4: professions and ranks through services.professions; Rank.professionId |
+| 2026-12-02 | `1a56e9db` | A5: lib/db/actions.ts and lib/db/professions.ts, ratcheted; section D's catalogue steps done |
+| 2026-12-02 | `028944f9` | B0: Bestiary and creature in the domain language and the plan (Loren; replaces creature kind) |
+| 2026-12-02 | `ac508442` | B1: Creature is the bestiary entry in code (was CreatureKind) |
+| 2026-12-02 | `8d2d6888` | B2: storage names the bestiary's creatures (creature_kinds -> creatures, creature_kind_id -> creature_id) |
+| 2026-12-02 | `0ad4e7a5` | B3: Wording — the Bestiary, effects for conditions, the VFX layer |
+| 2026-12-02 | `812de917` | E6-1: the Duration type (instant, permanent, n of a unit) and its helpers |
+| 2026-12-02 | `ff34e28e` | E6-2a: reading an effect's duration goes through wearsOff and landingRounds |
+| 2026-12-02 | `8da27f1c` | E6-2b-1: effects lasting rounds are written through forRounds(n) |
+| 2026-12-02 | `8cedf6b6` | E6-2b-2: effects carry their Duration (instant, permanent, n of a unit); rounds and DurationKind gone |
+| 2026-12-02 | `6303b525` | docs: the working agreement lives in the repo; audits state only verified causes; E6-2b-2's mitigations |
+| 2026-12-02 | `f0b6a68f` | docs: working agreement brought up to date: the 5-minute budget for every step, the pnpm checks and build before every commit, how changes are made |
+| 2026-12-02 | `439bc953` | E6-3a: an effect on someone may have no rounds left (permanent): effect_instances.rounds_left nullable |
+| 2026-12-02 | `eb95f3b1` | E6-3b: an effect on someone counts roundsLeft: number \| null (null: permanent; aura and area ones too) |
+| 2026-12-02 | `878bed9b` | E6-3c: an instant effect does what it does as it lands, then isn't kept |
+| 2026-12-02 | `4edb7139` | E6-3d: passing time runs long effects out: 600 rounds ticked, the rest taken off at once |
+| 2026-12-02 | `df5e9d03` | E6-3e: one halving rule: a save that halves an effect halves it in rounds, rounded down, at least 1 |
+| 2026-12-02 | `06335262` | E6-4a: items and creatures may grant any effect |
+| 2026-12-02 | `6f3bf464` | E6-4b: an item's effects say what happens when it's unequipped (whenEnds: ends \| runs) |
+| 2026-12-02 | `19052522` | E6-4c: an aura rule says what happens to its effect as they leave (whenEnds); an aura's instant effect isn't kept |
+| 2026-12-02 | `9596c1d3` | Upgrade Next.js from 16.4.3 to 16.5.0 for security fixes |
+| 2026-12-02 | `9ff9988f` | Merge pull request #2 from lorenjerickson/security/next-16.5.0 |
+| 2026-12-02 | `957ff57d` | E6-4d-1: hazards (every lasting area) say what their effects do once someone leaves (effectsWhenEnds), in storage |
+| 2026-12-02 | `77e8d190` | E6-4d-2: effectsWhenEnds is required on every lasting area; the seam is closed |
+| 2026-12-02 | `5d32a207` | E6-5a: an effect from an aura or area remembers what its grant does as they leave (whenEnds), in storage |
+| 2026-12-02 | `d823dc1b` | E6-5b: effects put on by an aura or area carry their grant's whenEnds |
+| 2026-12-02 | `58c6299e` | E6-5c: leaving an aura or area whose grant says "runs" keeps its effect, counting down its own duration |
+| 2026-12-02 | `b4f4e22e` | E6-5d-1: the unequipping rule: an item's effects that say "runs" go on the token as it leaves its slot |
+| 2026-12-02 | `22260333` | E6-5d-2: where an item leaves its slot, its "runs" effects stay on the token |
+| 2026-12-02 | `de154165` | E6-5e: what importing an archive from before E6 does, found by trying it (plan only) |
+| 2026-12-02 | `f72c7558` | Docker: install the workspace's packages too (the deploy build couldn't resolve zod) |
+| 2026-12-02 | `ed02e032` | GameIcon: typed by the props it passes, not react-icons' own (the build's type check failed on one install) |
+| 2026-12-02 | `dd9bccaf` | E6-6 W2: how long an effect lasts, as a sentence: "It lasts 3 minutes.", "It is permanent.", "It is instant." |
+| 2026-12-02 | `dec7d90e` | E6-6 W1: the effect form asks how long: Instant, Permanent, or For a while (a number and a unit) |
+| 2026-12-02 | `f2201037` | E6-6 W3, W7: an item's effects ask what happens when it's unequipped; the empty list's message |
+| 2026-12-02 | `215d0cd9` | E6-6 W4: an aura sentence can say its effect lasts its own duration after they leave |
+| 2026-12-02 | `c8474970` | E6-6 W5a: the hazard interview asks what its effects do when someone leaves (rules module) |
+| 2026-12-02 | `2780f38a` | E6-6 W5b: the hazard interview's "When someone leaves it, its effects…" question, and its save |
+| 2026-12-02 | `192df08c` | E6-6 W6: a kept effect is said as someone leaves: "still choking (3 rounds)" |
+| 2026-12-02 | `e9cb289a` | E6-6 W8: an archive from before E6 is refused completely, with a clear message |
+| 2026-12-02 | `73209318` | language changes |
+| 2026-12-02 | `63338b35` | Fix: a rectangular hazard was drawn as a circle bound by its rectangle |
+| 2026-12-02 | `3666b5da` | Fix: switching a hazard off or removing it ends its effects on whoever is inside, as if they'd left |
+| 2026-12-02 | `7a3bcfb1` | CI: build the Docker image in the check job, before deploying |
+| 2026-12-02 | `90fe0faa` | remove dist from tracking |
+| 2026-12-02 | `93aed440` | Section D audit: what's left of the deferred list and of Profession and rank (plan only) |
+| 2026-12-02 | `58b854c7` | S1: profession and rank names finished; gmApplyEffect takes an effectId |
+| 2026-12-02 | `3cb8feb7` | remove dist files |
+| 2026-12-02 | `7cc27f70` | S2: MadeEffect carries a duration and stackLimit (was rounds and stack_limit, from before E6) |
+| 2026-12-02 | `8560728e` | S3a: every lifecycle field is required; the domain's Lifecycle fills nothing in |
+| 2026-12-02 | `c837ac57` | S3b: nothing is filled in when an effect is read; a new effect starts from NEW_EFFECT_LIFECYCLE |
+| 2026-12-02 | `7c2b4172` | M-A1a: a Location's parent is parentId (the domain's name) |
+| 2026-12-02 | `c5afcb69` | M-A1b: a level is the domain's Level (locationId, figureHeight, hideWalls as a boolean) |
+| 2026-12-03 | `346efde4` | M-A2: the maps service (locations, levels, the party start, the GM's view) and its repository contract |
+| 2026-12-03 | `d704748e` | M-A3: the maps service's SQLite repository, as services.maps |
+| 2026-12-03 | `5b5d3a0f` | M-A4a-1: the maps service gives one level by its id, and whether it's gridless or side-on |
+| 2026-12-03 | `3a30f033` | M-A4a-2: location and story pages, the party start, read locations and levels through services.maps |
+| 2026-12-03 | `22d18ace` | M-A4a-3: the locations actions go through services.maps for locations, levels and their settings |
+| 2026-12-03 | `f32c3ba7` | M-A4b: play reads locations, levels and the GM's view through services.maps |
+| 2026-12-03 | `1171cd3d` | M-A5: structures, tiles and doors split out of lib/db/maps.ts; the ratchet bars app/ from locations and levels |
+| 2026-12-03 | `5fc3e0aa` | M-B1a: a structure takes the domain's names |
+| 2026-12-03 | `433d8da3` | Working agreement: mitigations from the M-B1a overrun |
+| 2026-12-03 | `6d14c4b5` | M-B1b: a tile takes the domain's names (assetId) |
+| 2026-12-03 | `1f312d5a` | M-B2a: StructuresService for structures, with its contract |
+| 2026-12-03 | `6141323a` | M-B2b: door state in StructuresService |
+| 2026-12-03 | `0305d96f` | M-B2c: tiles in StructuresService |
+| 2026-12-03 | `64613eaf` | M-B3: SQLite repository for structures; services.structures |
+| 2026-12-03 | `6477afcd` | M-B4a-1: the app's structure and tile types move to lib/structures.ts |
+| 2026-12-03 | `fb8f67e7` | M-B4a-2: the location editor uses services.structures |
+| 2026-12-03 | `a65f2230` | M-B4b: play and lib callers reach structures through services.structures |
+| 2026-12-03 | `7401d3db` | M-B5: the ratchet bars app/ from structures storage |
+| 2026-12-02 | `8b211386` | make dist a turbo ouput |
+| 2026-12-03 | `2b4fad50` | M-C1a: a light takes the domain's names (on, flicker as booleans) |
+| 2026-12-03 | `05461422` | M-C1b: a VFX takes the domain's names (on as a boolean) |
+| 2026-12-03 | `93c2f95f` | M-C1c: a ping and a control's script take the domain's names |
+| 2026-12-03 | `1c192af6` | M-C2a: MapThingsService for lights, with its contract |
+| 2026-12-03 | `5f34fda9` | M-C2b: VFX in MapThingsService |
+| 2026-12-03 | `955268af` | M-C2c: notes and controls in MapThingsService |
+| 2026-12-03 | `d39b5e5d` | M-C2d: pings and timed map effects in MapThingsService |
+| 2026-12-03 | `43185eeb` | M-C3: SQLite repository for map things; services.mapThings |
+| 2026-12-03 | `e67be6cb` | M-C4a: the app's map thing types move to lib/mapThings.ts |
+| 2026-12-03 | `5ccd0f83` | M-C4b-1: StructuresService renames a structure (a door's name) |
+| 2026-12-03 | `a5b41ec3` | M-C4b-2: the location editor uses services.mapThings |
+| 2026-12-03 | `a9a6e414` | M-C4c: play and lib callers reach map things through services.mapThings |
+| 2026-12-03 | `e4900211` | M-C5: the ratchet bars app/ from map things storage |
+| 2026-12-03 | `dacdb185` | M-D1a: a trigger's hazard outcome is activate / deactivate |
+| 2026-12-03 | `560ac95d` | M-D1b: stored hazard outcomes become activate / deactivate; archive format 3 |
+| 2026-12-03 | `d5fe0bae` | M-D2a: a trigger's firesWhen and firedFor |
+| 2026-12-03 | `f8846d32` | M-D2b: a trigger's interact, visibility, findDc and found are required |
+| 2026-12-03 | `728edb47` | M-D3: TriggersService, with its contract |
+| 2026-12-03 | `6dd5ad15` | M-D4: SQLite repository for triggers; services.triggers |
+| 2026-12-03 | `9114d9e9` | M-D5b: the location editor uses services.triggers |
+| 2026-12-03 | `dc2bacf6` | M-D5c: play reaches triggers through services.triggers |
+| 2026-12-03 | `83287240` | M-D6: the ratchet bars app/ from trigger storage |
+| 2026-12-03 | `29d9f5b6` | M-D7: Wording for map triggers (activate / deactivate); one message for an incompatible export |
+| 2026-12-03 | `222dca4a` | M-E1a: the engine's round trap and damage extras in camelCase |
+| 2026-12-03 | `cd32d84d` | M-E1b: the zone checks say fires when and fired for |
+| 2026-12-03 | `475450b4` | M-E2a-1: a hazard's activatedBy and activatedByTrigger |
+| 2026-12-03 | `709c601b` | M-E2a-2: a hazard's deactivated |
+| 2026-12-03 | `e56496ab` | M-E2a-3: a hazard's activatedOn |
+| 2026-12-03 | `10520f37` | M-E2a-fix: players' triggers again leave out whom they fired for |
+| 2026-12-03 | `ee1056d3` | M-E2b: stored hazard settings take the domain's names; archive format 4 |
+| 2026-12-03 | `73740ed0` | M-E2c: play's hazard operations are activate / deactivate / resume |
+| 2026-12-03 | `aefc0e5a` | M-E3a: HazardsService for hazards and their state, with its contract |
+| 2026-12-03 | `54307656` | M-E3b: exposure (lingering harm) in HazardsService |
+| 2026-12-03 | `c4767337` | M-E4: SQLite repository for hazards; services.hazards |
+| 2026-12-03 | `f0669778` | M-E3c: lib/levelHazards.ts: hazards and the place rules over the services |
+| 2026-12-03 | `22c89263` | M-E5a: the location editor reaches hazards through services.hazards |
+| 2026-12-03 | `f8ab9d5a` | M-E5b: play reaches hazards through services.hazards |
+| 2026-12-03 | `9a3382b6` | M-E5c: lib/ reaches hazards through services.hazards |
+| 2026-12-03 | `a600463f` | M-E6a: the ratchet bars app/ from hazard storage |
+| 2026-12-03 | `afb20dbf` | M-E6b-1: lib/db/areas.ts goes; tests set up hazards through lib/levelHazards.ts |
+| 2026-12-03 | `d0c8f682` | M-E6b-2: the duplicate map storage modules go; tests set up maps through the services |
+| 2026-12-03 | `c098ea0f` | M-E7: Wording for hazards (activate / deactivate) |
+| 2026-12-03 | `eb226659` | Docs-1: the backlog as tables (Open, Done), write-ups under Details |
+| 2026-12-03 | `f273fc99` | Docs-2: backlog rows read cleanly; MapView split is still open |
+| 2026-12-03 | `069330cf` | Docs-3: the productization plan says what's done and what's left in tables; the history moves to a log |
+| 2026-12-03 | `749799e0` | Docs-4: the plan's deferred items as one table, each with its home |
+| 2026-12-03 | `46f6e13f` | Docs-5a: the log's maps steps as tables (step, commit, time, what) |
+
 ### The plan's Phase 2 section, as written
+
+<details><summary>The areas' progress, splits, audits and deferred lists, word for word (click to open)</summary>
 
 The Phase 2 section of the plan as it stood on 2026-12-03, before the plan was reorganized into tables: the areas' progress, splits, audits and deferred items, word for word.
 
@@ -151,3 +373,5 @@ The Phase 2 section of the plan as it stood on 2026-12-03, before the plan was r
   4. **Actions, professions and ranks:** the engine's actions, gear actions and fighters on the domain's `Action`; the catalogue service's rules (rank chains, starting ranks); their pages onto the services; the ratchet covers all of the catalogue. Done 2026-12-01: A1 `6badc8f` (the action's fields in camelCase), A1b `0aee46b` (its flags booleans), A2 `c2901a5` (`services.actions`, pages by grantor), A3 `06ad31e` (`services.professions` with the rank chain rules), A4 `5240dc2` (callers; `Rank.professionId`), A5 (`lib/db/actions.ts`, `lib/db/professions.ts`, ratcheted). Left for later: the app's `Action` still carries the three owner columns inside lib (the repository maps them to `grantedBy`); the round engine (`lib/combat`) reads actions and ranks through lib storage; a character's rank stays in `lib/db/catalog.ts` with characters, and the catalogue's types stay there too (pages import them).
   6. **Maps area (Phase 2, after the catalogue; measured 2026-12-02):** maps, map things, triggers, hazards (about 60 imports from app/). Concepts in order: M-A locations and levels; M-B structures, doors and tiles; M-C map things (lights, notes, controls, VFX, pings); M-D triggers ("activate", "held at last check", their snake_case); M-E hazards ("hazard save", their snake_case, exposure and fire). Each: types to the domain's, a service with repository and contract tests, callers move, ratchet, storage once (checked on data from before the change). M-A split: A1a `Location.parentId`; A1b `MapLevel` camelCase; A2 `MapsService` and contracts; A3 SQLite repository; A4a / A4b callers; A5 split `lib/db/maps.ts`, ratchet. Progress: A1a `7c2b417` (2m 23s), A1b (`MapLevel` = the domain's `Level`: `locationId`, `figureHeight`, `hideWalls` boolean; found for A2: the party start's and a token's place still say `location_id`, and levels fill defaults in when read (`DEFAULT_GRID`, `DEFAULT_BACKGROUND`…), as effects did), A2 (`MapsService` and `MapRepository`: locations (a parent must exist and not be itself or inside it), levels and their settings, hidden layers, the party start, the GM's view (chosen, else where the party is); the contract, an in-memory repository, the service's rules tested), A3 (`sqliteMaps` in `lib/db/mapsRepository.ts` keeps the contract; `services.maps`; `addLevel` also takes above / below another level; `saveLocation` returns its id), A4a-1 `5b5d3a0` (3m 00s), A4a-2 `3a30f03` (2m 50s), A4a-3 `22d18ac` (2m 17s), A4b `f32c3ba` (2m 12s, `lib/levels.ts`), A5 (structures, tiles and doors split out to `lib/db/structures.ts` for M-B; `lib/db/maps.ts` is locations and levels; the ratchet bars app/ from it and `mapsRepository`, checked by planting an import). M-A done. Found in M-A, for later (Loren to place): levels fill defaults in when read (`DEFAULT_GRID`, `DEFAULT_BACKGROUND`, `DEFAULT_MAP_IMAGE`, `DEFAULT_TEMPLATE_COLORS` in `listLevels`), as effects did before S3. M-B split: B1a a structure takes the domain's names; B1b tiles get `assetId`; B2 `StructuresService` (definitions the world's, door state the campaign's), contract, in-memory repository; B3 SQLite repository, `services.structures`; B4a editing callers; B4b play callers through a thin module; B5 ratchet bars app/ from `lib/db/structures`. Progress: B1a (`targetLevelId`, `lockDc`, `open` and `locked` booleans; `targetName` stays the app's, joined in) `5fc3e0a` (5m 39s, over: audit and rules in the working agreement), B1b (`MapTile.assetId`; the asset's name and url joined in) `6d14c4b` (2m 12s). B2 split (14 operations): B2a structures (the world's), B2b door state (the campaign's), B2c tiles. B2a (`StructuresService`, `StructureRepository`, `PlacedStructure` = the domain's `Structure` with door state and `targetName`; level links don't move or split, nor a line at its ends; the contract, an in-memory repository) `1f312d5` (2m 26s), B2b (door state: a locked door stays shut, locking shuts it, a lock's difficulty a whole number at least 1, doors only; the repository's `saveDoorState` is the campaign's, `setLockDc` the world's) `6141323` (1m 52s), B2c (tiles in the same service and repository: `PlacedTile` = the domain's `MapTile` with its picture's name and url; list, one, place, move, remove) `0305d96` (1m 51s), B3 (`sqliteStructures` in `lib/db/structuresRepository.ts` keeps the contract, door state still on the structure until Phase 5; `services.structures`) `64613ea` (3m 31s). B4 split: B4a-1 the app's types to `lib/structures.ts`; B4a-2 the location editor onto `services.structures`; B4b play and lib/ callers through thin wrappers in `lib/structures.ts` (`lib/db/areas.ts` stays on storage). B4a-1 (`MapStructure`, `MapTile` in `lib/structures.ts`; pages, `lib/gravity.ts`, `lib/game.ts` and the parity check import them from there) `6477afc` (2m 10s), B4a-2 (the location editor's server actions and `LevelMap.tsx` call `services.structures`; a tile's level comes from `tile()`) `fb8f67e` (2m 16s), B4b (play's and lib/'s callers use `listStructures`, `getDoor`, `setDoorOpen`, `setDoorLocked` from `lib/structures.ts` over `services.structures`; a door's `levelId`; no import cycles (`pnpm coupling`); tests still reach `lib/db/structures` to set up) `a65f223` (2m 31s), B5 (the ratchet bars app/ from `lib/db/structures` and `structuresRepository`, checked by planting an import). M-B done. Left for later (recorded here): `lib/db/structures.ts` now repeats `sqliteStructures`; only `lib/db/areas.ts` (`listStructures`) and tests' set-up use it. Remove it once areas (M-E) and those tests read through the repository. M-B: 10 steps, 26m 16s of step time against 7 planned. M-C split: C1a a light's `on` and `flicker` booleans; C1b a VFX's `on`; C1c a ping's `userId` and `gm`, a control script's `levelId`; C2a–d `MapThingsService` (lights, VFX, notes and controls, pings and timed map effects), contract, in-memory repository; C3 SQLite repository, `services.mapThings`; C4a types to `lib/mapThings.ts`; C4b editor callers; C4c play and lib/ callers; C5 ratchet. Progress: C1a (`LightSource.on`, `flicker` booleans; the engine's `Light.on`) `2b4fad5` (2m 53s), C1b (`MapVfx.on` boolean; the engine's fog and fire read `on`) `0546142` (2m 31s), C1c (a ping's `userId` and `gm` boolean; a control script's `levelId`) `93c2f95` (2m 14s), C2a (`MapThingsService`, `MapThingsRepository`: lights, `PlacedLight` = the domain's `Light` with the campaign's `on`; a light reaches at least half a cell; the contract, an in-memory repository) `1c192af` (1m 57s), C2b (VFX: `PlacedVfx`, on and intensity the campaign's; intensity 0..1; one over the whole map doesn't move) `5f34fda` (1m 57s), C2c (notes and controls, the world's; no rules of their own) `955268a` (2m 26s), C2d (pings and timed map effects, the campaign's: a ping shows 4 s, both kept a minute; the service reads its own clock, `now` given in tests) `d39b5e5` (2m 01s), C3 (`sqliteMapThings` in `lib/db/mapThingsRepository.ts` keeps the contract, on / off and intensity still on the thing until Phase 5; `services.mapThings`) `43185ee` (3m 41s), C4a (`LightSource`, `MapVfx`, `MapNote`, `MapControl`, `Ping` in `lib/mapThings.ts`; pages and the parity check import them from there) `e67be6c` (2m 22s). C4b split (found: the editor's rename also names doors, and `StructuresService` had no rename): C4b-1 `renameStructure` (blank: its usual name), contract and both repositories; C4b-2 the editor onto `services.mapThings`. C4b-1 `5ccd0f8` (2m 10s), C4b-2 (the location editor's server actions and `LevelMap.tsx` call `services.mapThings`, door names `services.structures`; the editor no longer reaches the database directly for a VFX's level) `a5b41ec` (2m 21s), C4c (play's and lib/'s callers use the old names from `lib/mapThings.ts` over `services.mapThings`: lights, VFX, script changes, trigger switches, pings, timed map effects; no import cycles) `a9a6e41` (2m 14s), C5 (the ratchet bars app/ from `lib/db/mapThings` and `mapThingsRepository`, checked by planting an import). M-C done. Left for later (recorded here): `lib/db/mapThings.ts` now repeats `sqliteMapThings`; only `lib/db/areas.ts` and tests' set-up use it. Remove it with `lib/db/structures.ts` (M-E). M-C: 13 steps, 30m 32s of step time. M-D (Loren, 2026-12-02: a trigger's hazard outcome is activate / deactivate, "on" and "set off" merged into activate; Wording at the end of M-D and of M-E) split: D1a the outcome `{ kind: "hazard", hazard, to: "activate" | "deactivate" }` (activate plays out as a script's `activate()`); D1b migration rewrites stored outcomes, archive format 3; D2 the trigger's own fields (`firesWhen`, `firedFor`, `levelId`, required `interact` / `visibility` / `findDc` / `found`; measured again first); D3 `TriggersService`, contract, in-memory repository; D4 SQLite repository, `services.triggers`; D5a types, D5b editor, D5c play callers; D6 ratchet on `lib/db/traps.ts`; D7 Wording (trigger rows, shown first). Gap for M-E: a trigger's place (location and level with its area), with hazards' place. Script triggers' held at last check was already done (`heldAtLastCheck`). Progress: D1a (the hazard outcome; seam until D1b: old outcomes are read as the new ones in `lib/db/traps.ts`, and an improvisation in progress keeps an old outcome until D1b's migration; the editor's two choices keep the old words "set it off" / "switch off" until D7; found and fixed: saving a trigger's settings dropped its hazard outcomes (`cleanOutcome` had no case for them; read, not reproduced)) `dacdb18` (6m 05s, over: audit and rules in the working agreement), D1b (migration "hazard outcomes (D1b)" rewrites every stored `{ kind: "area" }` outcome, checked on a copy of the test database with old outcomes; the read seam is gone; traps-to-hazards writes the new shape; archive format 3, format 2 refused with its own message, to be confirmed with D7's rows) `560ac95` (3m 21s). D2 split: D2a `firesWhen`, `firedFor`; D2b required `interact` / `visibility` / `findDc` / `found`, `levelId`. D2a (a trigger's `firesWhen`, `firedFor` in the engine, storage, editor (form fields `firesWhen_…`), play and tests; seam until M-E: the zone checks shared with hazards keep `springs` / `sprung`, a trigger handed to them through `asZone`; a stored trigger no longer carries its raw `springs` / `sprung` columns) `d5fe0ba` (3m 07s), D2b (`interact`, `visibility`, `findDc`, `found` required; storage reads named columns; `getMapTrigger` gives `levelId`) `f8846d3` (2m 26s), D3 (`TriggersService`, `TriggerRepository`: `PlacedTrigger` = the engine's trigger with `levelId`; fired for once each, re-arm, found; the contract, an in-memory repository) `728edb4` (1m 58s), D4 (`sqliteTriggers` in `lib/db/triggersRepository.ts` keeps the contract, fired for and found still on the trigger until Phase 5; `services.triggers`) `6dd5ad1` (2m 49s). D5a dropped (the trigger types are the engine's, re-exported by `lib/triggers.ts` for client components; play's wrappers go in a new `lib/mapTriggers.ts`). D5b (the location editor's server actions and `LevelMap.tsx` call `services.triggers`) `9114d9e` (2m 01s), D5c (play's and `lib/roundPlanServer.ts`'s callers use `listMapTriggers`, `setMapTriggerFound`, `markMapTriggerSprung` from `lib/mapTriggers.ts` over `services.triggers`; no import cycles) `dc2bacf` (2m 01s), D6 (the ratchet bars app/ from `lib/db/traps` and `triggersRepository`, checked by planting an import). Left for later (recorded here): `lib/db/traps.ts` now repeats `sqliteTriggers`; only tests' set-up use it. Remove it with `lib/db/structures.ts` and `lib/db/mapThings.ts` (M-E). `8328724` (1m 40s), D7 Wording (approved by Loren, 2026-12-03): a hazard outcome's choices "activate it" / "deactivate it"; outcomes read "activates / deactivates Spike pit"; the editor's help "activates hazards"; a player told "You activated Pressure plate."; the log "(activated by Ana)"; an archive this server can't take: "This export cannot be imported because it is incompatible with the current application version." for every other format (the reason goes to the server's log only). M-D done. M-D: 10 steps, 28m 01s of step time. M-E split: E1a the engine's round trap in camelCase; E1b the zone checks' `firesWhen` / `firedFor` (`asZone` goes); E2a a hazard's domain names (`activatedBy`, `activatedByTrigger`, `deactivated`, `activatedOn`; old specs read as new until E2b); E2b migration of stored specs, archive format 4; E2c play's hazard operations resume / deactivate / activate; E2d required fields with the domain's defaults, `levelId`; E3a–c `HazardsService` (hazards and state; exposure; place rules), contract, in-memory repository; E4 SQLite repository, `services.hazards`; E5a editor, E5b play (measured again), E5c lib/; E6a ratchet; E6b the duplicate storage modules go (`lib/db/structures`, `mapThings`, `traps`); E7 Wording (hazard rows, shown first). For Phase 5 (recommended to Loren 2026-12-03): the domain's `place` (location and level with a hazard's or trigger's area) and `owner` (world or campaign). Progress: E1a (`damageType`, `saveAttr`, `saveDc`, `saveHalf`, `stops`, `findDc`, `found`, `seenBy`; `Extra.damageType`; traps-to-hazards maps old rows field by field, no cast) `222dca4` (2m 54s), E1b (the zone and the round trap: `firesWhen`, `firedFor`; `mayFire`, `firedByStep`, `firedWhereStanding`; triggers pass straight in, `asZone` gone) `cd32d84` (2m 26s). E2a split: E2a-1 `activatedBy`, `activatedByTrigger`; E2a-2 `deactivated`; E2a-3 `activatedOn`. E2a-1 (`ActivatedBy`; seam until E2b: `asSpec` in `lib/db/areas.ts` reads old spec keys under the new names) `475450b` (2m 54s), E2a-2 (`deactivated`; `asSpec` reads `off` too) `709c601` (2m 30s), E2a-3 (`activatedOn`; `asSpec` reads `sprung` too). Found during E2a-3, fixed on its own (E2a-fix): since D2a, players' copies of triggers no longer had whom they fired for blanked (`LevelMap.tsx` still blanked the old `sprung`); `10520f3`, 3m 19s: `forPlayers` in the engine, tested). E2a-3 `e56496a` (3m 41s). E2b (migration "hazard names (E2b)" renames the four keys in every hazard's spec, checked on a copy of the test database with an old-shaped hazard; `asSpec` gone; archive format 4, format 3 refused with the one message) `ee1056d` (2m 14s), E2c (`HazardOp.to`: activate / deactivate / resume, was set off / off / on) `73740ed` (2m 14s). E2d deferred (recorded here, for later): a hazard's fields required with the domain's defaults; measured 64 fill-ins when read and about 34 places that make hazards (mostly tests), for no change in behaviour. E3a (`HazardsService`, `HazardRepository`: `PlacedHazard` = the engine's `Hazard` with `levelId`; ports for the game clock and ending a hazard's effects; run-out hazards go as the next is made, deactivating or removing ends its effects, only a hidden one is found, scripted ones listed; the contract, an in-memory repository) `aefc0e5` (3m 18s), E3b (exposure, the campaign's: per level, those no longer exposed dropped, levels with someone exposed) `5430765` (3m 19s). E3c moved after E4 (the place rules span hazards, VFX and walls: app code over the services). E4 (`sqliteHazards` in `lib/db/hazardsRepository.ts` keeps the contract; `services.hazards`, its clock the calendar's, ending effects `endAreaEffects`; no import cycles) `c476733` (3m 21s), E3c (`lib/levelHazards.ts`: the names of `lib/db/areas.ts` over `services.hazards`, and the place rules (active hazards with fire VFX, igniting, water, fire spreading, fog, movement blockers) over the hazards, map things and structures services; `getLastingArea` and `listScriptedHazards` give `levelId`) `f066977` (2m 08s), E5a (the location editor's server actions and `LevelMap.tsx` use `lib/levelHazards.ts`; `rearm` keeps the hazard's own type; the repository strips a hazard's id and level from what it stores in `spec`) `22c8926` (2m 54s), E5b (play's 12 files use `lib/levelHazards.ts`; no import cycles) `f8ab9d5` (2m 24s), E5c (`lib/sight.ts`, `scriptNames.ts`, `game.ts`, `creatureChanges.ts` use `lib/levelHazards.ts`; a scripted hazard's `levelId`) `9a3382b` (2m 06s), E6a (the ratchet bars app/ from `lib/db/areas` and `hazardsRepository`, checked by planting an import) `a600463` (1m 51s). E6b split: E6b-1 `lib/db/areas.ts` goes; E6b-2 a test setup module, and `lib/db/structures.ts`, `mapThings.ts`, `traps.ts` go. E6b-1 (11 tests import `lib/levelHazards.ts`; the ratchet's entry for `areas` dropped) `afb20db` (3m 26s), E6b-2 (tests set up maps through `tests/db/mapSetup.ts` over the services; `lib/db/structures.ts`, `mapThings.ts`, `traps.ts` gone, and their ratchet entries; the working agreement's storage list follows) `d0c8f68` (2m 53s), E7 Wording (approved by Loren, 2026-12-03, rows 1–20): the hazard interview, presets, card and answer lines say activated / deactivated / dormant ("Dormant until activated", "Once activated", "unless it's deactivated"…); the Hazards list "· dormant, activated 2×", "Deactivate" / "Resume", "· deactivated"; players "You activated a trap (Spike pit)…", the round story and GM logs "Ana activates Spike pit"; the script reference's `on` "active, not deactivated". Two more lines with the same words, under the approved rows: the answer line "Active until deactivated" and the GM log out of a round "Ana activates Spike pit…". M-E done. M done.
   5. **Wording (was D8):** the screens' words and URLs (creature kinds, professions and ranks, effects), shown to Loren before they change. Done 2026-12-02 (B3): the Bestiary (`/campaign/bestiary`, old links redirected), "choose a creature", "Add a creature to the bestiary first.", "no Human in the bestiary", "Profession and rank", `/campaign/conditions` removed, "an effect" for "a condition" (rule descriptions, Shake off, the effect builder's note), the VFX layer (id `vfx`, hidden layers carried over once), "a VFX", "Choose a VFX".
+
+</details>
