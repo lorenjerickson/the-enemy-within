@@ -1,97 +1,301 @@
 # Backlog
 
-Every item, open or done, is a row below; its full write-up is under [Details](#details), by ID. Letters and small numbers are the original IDs (letters: features added from 2026-11-13; 1–13: the code review of 2026-11-06; R1–R19: playtest notes of 2026-11-25); 20 and up were given to items that had none when the backlog became tables (2026-12-03).
+All work, done and to do, is tracked here: one row per item, its write-up under [Details](#details) by ID. [docs/productization.md](docs/productization.md) holds the productization strategy only; its work is the **P** rows here.
 
-Statuses: **Now** (cheap, real payoff), **Next**, **When next touching that area**, **Later**, **After productization** (waits for the productization refactoring, docs/productization.md), **Before Phase 5**, **Descoped**.
+**IDs:** P0–P7 are the productization phases, P2-1… Phase 2's areas, P2-D… cleanups deferred during Phase 2. Letters are features added from 2026-11-13; 1–13 the code review of 2026-11-06; R1–R19 the playtest notes of 2026-11-25; 20 and up items that had no ID when the backlog became tables (2026-12-03).
 
-Notes kept from the old list:
-
-- Paused (Loren, 2026-11-27): after P is finished, everything else here (S, M, H/J gone, the code-review items below) waits until after the productization refactoring (docs/productization.md).
+**Statuses:** In progress, Next, Queued (in order), After productization (waits for the refactoring), Later, Descoped. **Tracks:** Productization, Feature, Code health, Maintenance, Art, Docs.
 
 ## Open
 
-| ID | Item | Status | Added | Summary |
-|---|---|---|---|---|
-| [25](#item-25) | Item rarity and quality | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
-| [26](#item-26) | Relationships, not sides | After productization | 2026-11-28 | Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a… |
-| [27](#item-27) | One presence per character and creature | After productization | 2026-11-28 | Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two… |
-| [28](#item-28) | Backgrounds | After productization (low) | 2026-11-28 | A character's background (upbringing, trade, social standing) as a capability source of its own, beside professions, equipment and a creature's kind:… |
-| [29](#item-29) | The schema draft's open questions | Before Phase 5 |  | (docs/schema-draft.prisma, end). (1) Presence: see "one presence" above (staging a creature off-map would make a token's level optional). (2) Where… |
-| [30](#item-30) | Softer edges on hazard areas | After productization | 2026-11-29 | Two sources, both in drawLasting (app/(app)/campaign/locations/[id]/mapLayers.tsx, ~line 329): the area is clipped to what's visible past walls… |
-| [31](#item-31) | Action VFX on the @tew/vfx baseline | After productization (with 30) | 2026-12-01 | Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new packages/vfx package (VfxManager, particle… |
-| [32](#item-32) | No-code objective conditions, alongside scripts | After productization | 2026-11-29 | Today an objective's success and failure conditions are scripts (success_check, failure_check), evaluated only when the GM presses Check; the GM then… |
-| [34](#item-34) | WebRTC | Descoped (after productization) | 2026-11-27 | (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it. |
-| [M](#item-m) | Item damage | Next |  | Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is… |
-| [O](#item-o) | Rework the action definition form | Next | 2026-11-25 | The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting,… |
-| [S](#item-s) | Reactions that watch others | Next | 2026-11-25 | A reaction readies an effect whose trigger does the reacting, and triggers today only watch whoever has the effect (hit, attacked, would be hit,… |
-| [Y](#item-y) | Roll visibility | After productization | 2026-12-02 | When the GM asks a player for a roll, they choose who sees it: public (everyone), GM only, GM and player, or player only. This changes the earlier… |
-| [5](#item-5) | Six hand-rolled useSyncExternalStore stores | Now |  | (targetMode, scrub, moveMode, gmPlanner, ScriptPick, ambientPlayer): a small generic createStore<T>(). |
-| [6](#item-6) | Route groups import each other's internals | Now |  | MapView imports 8 modules from (play)/play; the play page imports 8 from (app). Move the shared pieces to private folders (app/_map/, app/_session/).… |
-| [12](#item-12) | /play polls every 3 s | Later |  | (AutoRefresh), re-rendering the whole server tree for every client. Fine at this table size. |
-| [13](#item-13) | Gaps the tests found | Later |  | Two gaps the tests found are still open (each a { todo } test): an effect rule that renders badly, and script ternary branches that can't assign. |
-| [8](#item-8) | Split MapView.tsx | When next touching that area |  | Steps 1–3 done 2026-11-13 (2,899 → 1,591 lines); still to do: pointer handling per mode (~500 lines), with click-testing after. |
+Rows in the order work is done: **In progress**, **Next**, then **Queued** (in order; "Queued with X" goes with X), then the rest. The productization refactoring (strategy: [docs/productization.md](docs/productization.md); history: [the log](docs/productization-log.md)) is the current work, so everything else waits for it.
+
+| ID | Item | Track | Status | Added | Summary |
+|---|---|---|---|---|---|
+| [P2-HS](#item-p2-hs) | Hazard save: "area save" → "hazard save"; the script editor's hints | Productization | Next | 2026-12-03 | The missed M-E rename in code and messages, plus two script-editor suggestions behind the code (a door's `locked` isn't offered; `activate()`'s hint still says "switches it on; a trap springs"). Wording shown first. |
+| [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | Queued | 2026-11-29 | The next area: `services` for tokens and the effects on them. 41 app files import `lib/db/tokens`, 9 `lib/db/effects`; also map secrets (`lib/db/story`, 8) and the 2 direct `lib/db/connection` imports. Measured and split first. |
+| [P2-D1](#item-p2-d1) | A character's containers and stacks move to the tokens area | Productization | Queued with P2-6 | 2026-12-01 | `characterContainers`, `addToContainer`, `takeFromStack`, `takeCarried`: campaign state, not the catalogue (found in items, 4b). |
+| [P2-D2](#item-p2-d2) | Map tokens' `token_overhead` / `token_side` in the domain's words | Productization | Queued with P2-6 | 2026-12-01 | Still snake_case on map tokens (found in creatures, 4c). |
+| [P2-D3](#item-p2-d3) | A character's rank and the catalogue's types out of `lib/db/catalog` | Productization | Queued with P2-6 | 2026-12-01 | Pages import them from storage (found in actions, 4d; 19 app imports). |
+| [P2-D4](#item-p2-d4) | The app's `Action` loses its three owner columns | Productization | Queued with P2-6 | 2026-12-01 | Inside lib it still carries them; the repository maps them to `grantedBy` (found in 4d). |
+| [P2-D5](#item-p2-d5) | The round engine reads actions and ranks through services | Productization | Queued with P2-6 | 2026-12-01 | `lib/combat` reads them through lib storage (found in 4d); with capabilities from their sources. |
+| [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Queued | 2026-11-29 | "Characters are their players'" on the domain language list: membership and the Tavern, wherever their screens fit (with users or tokens). |
+| [P2-7](#item-p2-7) | Phase 2: live play (encounters, rolls, rounds), thin | Productization | Queued | 2026-11-29 | Behind services, kept thin: Phase 4 rewrites it. 11, 10 and 8 app imports; also the language item "roll purpose" (a roll request's `action` → `purpose`). |
+| [P2-8](#item-p2-8) | Phase 2: media, thin | Productization | Queued | 2026-11-29 | Behind a service, kept thin: Phase 6 rewrites it. 12 app imports. |
+| [P2-9](#item-p2-9) | Phase 2 close-out | Productization | Queued | 2026-11-29 | `app/` imports no `lib/db`; the domain language list is empty; the end-of-phase checks and a play session; recheck polling's p50 against the baseline (P2-D15). |
+| [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P2-9 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. |
+| [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Queued |  | `apps/api`: the services behind pure REST routes; Next calls it through a typed client, one area at a time. |
+| [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Queued |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
+| [P5](#item-p5) | Phase 5: PostgreSQL | Productization | Queued |  | Prisma behind the repositories; today's data becomes one world and one campaign; behind a flag. With 29, P2-D8, P2-D12. |
+| [P2-D8](#item-p2-d8) | The domain's `place` and `owner` for hazards and triggers | Productization | Queued with P5 | 2026-12-03 | Location and level stored with a hazard's or trigger's area; world- or campaign-owned (found in maps, M-D / M-E). |
+| [P2-D12](#item-p2-d12) | Check the one-time migrations' order against an old export | Productization | Queued with P5 | 2026-12-01 | The effects steps sit before older ones in `migrations.ts`; harmless for today's database. |
+| [29](#item-29) | The schema draft's open questions | Productization | Queued with P5 |  | (docs/schema-draft.prisma, end). (1) Presence: see "one presence" above (staging a creature off-map would make a token's level optional). (2) Where… |
+| [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Queued | 2026-11-29 | Two GMs each build a world and campaign; roles; a GM authors only their own worlds. |
+| [P6](#item-p6) | Phase 6: media in object storage | Productization | Queued |  | Object storage and an asset library in the API; existing media migrated. |
+| [P7](#item-p7) | Phase 7: platform | Productization | Queued |  | Auth0; separate services (Docker) with a migration script. |
+| [25](#item-25) | Item rarity and quality | Feature | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
+| [P2-D13](#item-p2-d13) | Durations in months and years | Productization | After productization | 2026-12-02 | When the calendar has months and years (it only knows days). |
+| [P2-D14](#item-p2-d14) | "While in use" activation | Productization | After productization | 2026-12-02 | When items are used over time (a pipe: "while in use, applies Smoky…"). |
+| [26](#item-26) | Relationships, not sides | Feature | After productization | 2026-11-28 | Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a… |
+| [27](#item-27) | One presence per character and creature | Feature | After productization | 2026-11-28 | Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two… |
+| [30](#item-30) | Softer edges on hazard areas | Feature | After productization | 2026-11-29 | Two sources, both in drawLasting (app/(app)/campaign/locations/[id]/mapLayers.tsx, ~line 329): the area is clipped to what's visible past walls… |
+| [31](#item-31) | Action VFX on the @tew/vfx baseline | Feature | After productization (with 30) | 2026-12-01 | Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new packages/vfx package (VfxManager, particle… |
+| [32](#item-32) | No-code objective conditions, alongside scripts | Feature | After productization | 2026-11-29 | Today an objective's success and failure conditions are scripts (success_check, failure_check), evaluated only when the GM presses Check; the GM then… |
+| [M](#item-m) | Item damage | Feature | After productization |  | Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is… |
+| [O](#item-o) | Rework the action definition form | Feature | After productization | 2026-11-25 | The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting,… |
+| [S](#item-s) | Reactions that watch others | Feature | After productization | 2026-11-25 | A reaction readies an effect whose trigger does the reacting, and triggers today only watch whoever has the effect (hit, attacked, would be hit,… |
+| [Y](#item-y) | Roll visibility | Feature | After productization | 2026-12-02 | When the GM asks a player for a roll, they choose who sees it: public (everyone), GM only, GM and player, or player only. This changes the earlier… |
+| [5](#item-5) | Six hand-rolled useSyncExternalStore stores | Code health | After productization |  | (targetMode, scrub, moveMode, gmPlanner, ScriptPick, ambientPlayer): a small generic createStore<T>(). |
+| [6](#item-6) | Route groups import each other's internals | Code health | After productization |  | MapView imports 8 modules from (play)/play; the play page imports 8 from (app). Move the shared pieces to private folders (app/_map/, app/_session/).… |
+| [8](#item-8) | Split MapView.tsx | Code health | After productization |  | Steps 1–3 done 2026-11-13 (2,899 → 1,591 lines); still to do: pointer handling per mode (~500 lines), with click-testing after. |
+| [28](#item-28) | Backgrounds | Feature | After productization (low) | 2026-11-28 | A character's background (upbringing, trade, social standing) as a capability source of its own, beside professions, equipment and a creature's kind:… |
+| [P2-D6](#item-p2-d6) | Levels stop filling in defaults when read | Productization | Later | 2026-12-02 | `DEFAULT_GRID`, `DEFAULT_BACKGROUND`, `DEFAULT_MAP_IMAGE`, `DEFAULT_TEMPLATE_COLORS` in `listLevels` (found in maps, M-A). Not yet placed. |
+| [P2-D7](#item-p2-d7) | A hazard's fields required, with the domain's defaults | Productization | Later | 2026-12-03 | 64 fill-ins when read, about 34 places that make hazards (mostly tests); no change in behaviour (M-E2d, deferred). |
+| [P2-D9](#item-p2-d9) | Tests through a GM login for how the item form and hazard interview save | Productization | Later | 2026-12-02 | Found in effects (E6). |
+| [P2-D10](#item-p2-d10) | Tests for the "still …" messages out of a round, and "runs" effects through inventory and the character form | Productization | Later | 2026-12-02 | Found in effects (E6). |
+| [P2-D11](#item-p2-d11) | Hazard edge cases: once-only spent mid-catch; a run-out hazard's effects staying until the next is made | Productization | Later | 2026-12-02 | Found in effects (E6). |
+| [12](#item-12) | /play polls every 3 s | Code health | Later |  | (AutoRefresh), re-rendering the whole server tree for every client. Fine at this table size. |
+| [13](#item-13) | Gaps the tests found | Code health | Later |  | Two gaps the tests found are still open (each a { todo } test): an effect rule that renders badly, and script ternary branches that can't assign. |
+| [34](#item-34) | WebRTC | Feature | Descoped (after productization) | 2026-11-27 | (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it. |
 
 ## Done
 
-| ID | Item | Added | Done | Summary |
-|---|---|---|---|---|
-| [33](#item-33) | Restructure the backlog and scripting docs | 2026-12-01 | 2026-12-03 | The backlog as tables; scripting.md as an API reference; with docs/productization.md reorganized into tables and a log (Loren, 2026-12-03). |
-| [20](#item-20) | Next.js security upgrade |  | 2026-12-02 | — |
-| [21](#item-21) | Clothing and armor tiles |  | 2026-11-27 | — |
-| [22](#item-22) | Placeable tile artwork set 2 (21–40) |  | 2026-11-27 | — |
-| [23](#item-23) | Placeable tile artwork |  | 2026-11-27 | — |
-| [24](#item-24) | Item artwork |  | 2026-11-26 | — |
-| [A](#item-a) | Speed as distance over time, with units (highest priority) |  | 2026-11-24 | (lib/speed.ts; start-up migration to ft/s; forms with units; rounds in ft/s; effect speed changes with units; out of combat real-time walks, Run,… |
-| [B](#item-b) | Planning countdown |  | 2026-11-24 | (app/(play)/play/planClock.ts, PlanCountdown.tsx). When round planning is waiting on one player only (not the GM), a 30 s countdown shows on that… |
-| [C](#item-c) | Planning timeline stays put |  | 2026-11-24 | (sticky plan header in both planning panels). The round plan timeline stays fixed at the top of the planning panel while the action lists scroll… |
-| [D](#item-d) | Search box for actions |  | 2026-11-24 | A search box in the planning panel to find an action (basic or gear) quickly. |
-| [E](#item-e) | Chase time as 1-second slices |  | 2026-11-24 | Pursue, Evade and Follow: the player decides how long (perhaps filling the rest of the plan by default), and the movement is laid out as separate… |
-| [F](#item-f) | Refit from a pack to the belt |  | 2026-11-24 | (Refit also puts things away now). Refit can only swap something into an equipment slot (a hand) today. In rounds, Use only reaches items in a hand… |
-| [G](#item-g) | GM playing as a player sees the player's interface |  | 2026-11-24 | Grown into actors: the GM clicks any token (map or turn order) to see and act as it. |
-| [I](#item-i) | Wait (planning) |  | 2026-11-24 | A Wait card in the planning panel: each click adds 1 second of waiting to the plan. It uses no action, movement, bonus action or reaction; it's a… |
-| [K](#item-k) | BUG: dice rolls stop being visible after the first few attempts |  | 2026-11-24 | The 3D dice (dice-box) show for the first few rolls in a session, then rolls no longer appear on screen. To investigate: the dice-box canvas /… |
-| [L](#item-l) | Scripts library (GM) |  | 2026-11-24 | A Scripts section in the campaign (alongside Items, Creatures, Effects…): a library of reusable, named game scripts. Anywhere a script can be written… |
-| [N](#item-n) | Improvise | 2026-11-24 | 2026-11-25 | (the areas lean steps 1–10, then Improvise: ask, the GM settles how it plays out (narrative, script, map change, effect, place an area), cost and… |
-| [P](#item-p) | Areas: the rest of the full design |  | 2026-11-27 | Finished on top of X (Hazards): switched-off hazards a faint outline on the GM's map; fire (a thrown torch, a lit arrow) lights the flammable hazard… |
-| [Q](#item-q) | A save belongs to the harm it guards against | 2026-11-25 | 2026-11-26 | A save belongs to the harm it guards against (Loren, 2026-11-25 / 26; first written as "saves belong to effects, damage unavoidable", a misreading:… |
-| [V](#item-v) | Effects as an interview |  | 2026-11-26 | (lib/effectWizard.ts, EffectInterview.tsx; the rules stay in the existing sentence builder, inside the interview: common rule types as their own… |
-| [W](#item-w) | Effects copied into each use | 2026-11-26 | 2026-11-27 | (lib/effectCopy.ts: tunablesOf, tune, retune, effectOfCondition; TuneEffect.tsx in the action and hazard interviews, Improvise and the item /… |
-| [X](#item-x) | Hazards | 2026-11-26 | 2026-11-27 | Hazards (claude/hazards-design.md; lib/hazards.ts, lib/hazardWizard.ts, the Hazards layer and its interview; traps moved to dormant hazards at… |
-| [T](#item-t) | Hold end states until their animation has played |  | 2026-11-25 | (lib/walkHold.ts; replays use Replay.newAreas; awaiting Loren's smoke test). Hold end states until their animation has played (Loren, 2026-11-25).… |
-| [U](#item-u) | Decouple pure logic from the database before the productization refactor | 2026-11-25 | 2026-11-26 | (storage split into lib/db/<area>.ts, every caller importing the module it uses, lib/db.ts gone; tables in lib/db/connection.ts, migrations at… |
-| [R](#item-r) | Playtest notes (R1–R19) | 2026-11-25 | 2026-11-26 | Nineteen small fixes and checks from the playtest of 2026-11-25; each is its own row (R1–R19). |
-| [R1](#item-r1) | The Web action should cause no damage, only immobilize |  | 2026-11-25 | Loren rebuilds it in the action interview (an effect with its own Might save, no damage). |
-| [R2](#item-r2) | Sound for remote players |  | 2026-11-25 | All players are remote; walls don't muffle yet, and one-off placed sounds aren't shared. |
-| [R3](#item-r3) | Clicking a previous round's target again deselects it |  |  | — |
-| [R4](#item-r4) | Targets that die in a round are deselected automatically |  |  | — |
-| [R5](#item-r5) | Check that Dodge really works |  | 2026-11-25 | it works; R15 now says when it counts (log and stories). |
-| [R6](#item-r6) | A trap set off out of a player's sight shows no set-off marker to them |  |  | (any lasting effect it left is still seen). |
-| [R7](#item-r7) | During a round replay, a large banner and no planning panel for players |  |  | — |
-| [R8](#item-r8) | Check that weapon range overlays really work |  | 2026-11-25 | they match resolution (refits included). |
-| [R9](#item-r9) | A pursuing action moves only as far as leaves time to do the action |  | 2026-11-26 | Already so (round 12 confirmed it). |
-| [R10](#item-r10) | A planned move's length can be changed by click-dragging the end of its overlay |  |  | — |
-| [R11](#item-r11) | Attack bonuses are shown in action descriptions |  | 2026-11-25 | (the card shows them; Loren will reopen with a case). |
-| [R12](#item-r12) | Players can change their target at any time; targets from previous rounds don't carry over |  |  | — |
-| [R13](#item-r13) | Level transitions |  | 2026-11-26 | (2026-11-26: the "Go to …?" prompt was only in the editor's layout, never in sessions; in a round it now waits until the replay shows them reaching… |
-| [R14](#item-r14) | A token shows its player's name on hover |  |  | — |
-| [R15](#item-r15) | A round recap with the numbers for the GM, kept after the replay ends |  |  | (every roll, modifier, DC, save and damage, as in the round log), so rules like Dodge can be checked. Dodge seems to work (R5) but can't be seen: the… |
-| [R16](#item-r16) | After rolling, the 3D dice stay on the game area |  |  | (also the blur: the canvas was sized after the dice library measured it) After rolling, the 3D dice stay on the game area: clear them once the roll… |
-| [R17](#item-r17) | A token with no movement planned was "held up" every second |  | 2026-11-25 | When an enemy had to close in on it first; now it stops short, touching, said once. |
-| [R18](#item-r18) | The player's round log keeps the newest round's card in view |  |  | It was easy to miss once the log had scrolled. |
-| [R19](#item-r19) | Several move orders in one round are drawn as a trail through each waypoint, not a straigh |  | 2026-11-26 | (2026-11-26) Several move orders in one round are drawn as a trail through each waypoint, not a straight line from the token to the last one. |
-| [0](#item-0) | Collapse conditions and effects into one thing: effects |  | 2026-11-13 | An effect is a name, its rules and how long it lasts: so many rounds (with its saves and what ends it), while equipped (offered to items), or always… |
-| [0a](#item-0a) | Traps |  | 2026-11-13 | Traps layer (GM): drag out a rectangle, circle or tripwire; set when it springs (coming into it, starting a round in it, ending a move in it), on… |
-| [0b](#item-0b) | Triggers |  | 2026-11-13 | Triggers layer (GM only, never sent to players): zones drawn like traps; fire when someone comes into one, starts a round in one or ends a move in… |
-| [1](#item-1) | Player fog recomputes every frame |  | 2026-11-10 | explored polygons keyed on sightings + walls, current sight on where the viewers stand (not every frame); freeMove works out views lazily, nearest… |
-| [2](#item-2) | Dead / duplicate code |  | 2026-11-10 | Unused: setTokenHp, getSecretLevel, audible. MapView has its own insidePolygon (use lib/visibility's) and a segmentDistance duplicating… |
-| [3](#item-3) | Health written twice |  | 2026-11-10 | saveGame writes hp via saveCharacterState and again via saveCharacterHealth; drop hp from saveCharacterState, and the hp argument of addCreatureToken. |
-| [4](#item-4) | Health form duplicated |  |  | Done (HealthFields, parseHealthForm). Health dock tool and character page each have their own fields and number parsing: one HealthFields component… |
-| [7](#item-7) | Untracked Claude outputs/ folder |  | 2026-11-10 | gitignored (kept on disk). in the repo: delete or gitignore. |
-| [9](#item-9) | Split lib/db.ts |  | 2026-11-26 | Done by U (storage split into lib/db/<area>.ts, lib/db.ts gone). |
-| [10](#item-10) | Light visibility polygons recomputed per light per frame |  | 2026-11-10 | viewPast caches each spot's view (grid units) per walls array; lights, the darkness mask, sounds, lasting areas and area effects use it. while… |
-| [11](#item-11) | No tests |  | 2026-11-12 | npm test (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (tests/engine),… |
+| ID | Item | Track | Added | Done | Summary |
+|---|---|---|---|---|---|
+| [P0](#item-p0) | Phase 0: preparation | Productization |  | 2026-11-28 | Pushed; timing baseline (`docs/baseline-2026-11-28T06:12:30.293Z.json`); Turborepo monorepo on pnpm; CI. |
+| [P1](#item-p1) | Phase 1: domain model and engine | Productization |  | 2026-11-29 | `packages/domain`, `packages/engine`, import cycles 8 → 0, `docs/schema-draft.prisma`. [Log](docs/productization-log.md#phase-1-domain-model-and-engine-done-2026-11-29). |
+| [P2-1](#item-p2-1) | Phase 2: calendar (the pilot) | Productization | 2026-11-29 | 2026-11-29 | Service, repository and contract; the recipe in `packages/services/README.md`. |
+| [P2-2](#item-p2-2) | Phase 2: users and game sessions | Productization | 2026-11-29 | 2026-11-29 | Users with roles and access rules; logins; game nights, presence, members, the log. |
+| [P2-3](#item-p2-3) | Phase 2: story | Productization | 2026-11-29 | 2026-11-30 | Discoveries, links, objectives, journals, scripts' saved state; the story rules in the service. |
+| [P2-4](#item-p2-4) | Phase 2: the catalogue (effects, items, creatures, actions, professions and ranks; wording) | Productization | 2026-11-30 | 2026-12-02 | The effect in the domain's words with its duration and activation (E1–E6); items; the Bestiary; actions and rank chains. [Log](docs/productization-log.md#phase-2-application-services). |
+| [P2-5](#item-p2-5) | Phase 2: maps (locations and levels, structures, map things, triggers, hazards) | Productization | 2026-12-02 | 2026-12-03 | Five services; activate / deactivate; 61 steps, 2h 44m against 25–30 steps and 1½–1¾ h. [Log](docs/productization-log.md#maps-m-a-to-m-e-every-step). |
+| [33](#item-33) | Restructure the backlog and scripting docs | Docs | 2026-12-01 | 2026-12-03 | The backlog as tables; scripting.md as an API reference; with docs/productization.md reorganized into tables and a log (Loren, 2026-12-03). |
+| [20](#item-20) | Next.js security upgrade | Maintenance |  | 2026-12-02 | — |
+| [21](#item-21) | Clothing and armor tiles | Art |  | 2026-11-27 | — |
+| [22](#item-22) | Placeable tile artwork set 2 (21–40) | Art |  | 2026-11-27 | — |
+| [23](#item-23) | Placeable tile artwork | Art |  | 2026-11-27 | — |
+| [24](#item-24) | Item artwork | Art |  | 2026-11-26 | — |
+| [A](#item-a) | Speed as distance over time, with units (highest priority) | Feature |  | 2026-11-24 | (lib/speed.ts; start-up migration to ft/s; forms with units; rounds in ft/s; effect speed changes with units; out of combat real-time walks, Run,… |
+| [B](#item-b) | Planning countdown | Feature |  | 2026-11-24 | (app/(play)/play/planClock.ts, PlanCountdown.tsx). When round planning is waiting on one player only (not the GM), a 30 s countdown shows on that… |
+| [C](#item-c) | Planning timeline stays put | Feature |  | 2026-11-24 | (sticky plan header in both planning panels). The round plan timeline stays fixed at the top of the planning panel while the action lists scroll… |
+| [D](#item-d) | Search box for actions | Feature |  | 2026-11-24 | A search box in the planning panel to find an action (basic or gear) quickly. |
+| [E](#item-e) | Chase time as 1-second slices | Feature |  | 2026-11-24 | Pursue, Evade and Follow: the player decides how long (perhaps filling the rest of the plan by default), and the movement is laid out as separate… |
+| [F](#item-f) | Refit from a pack to the belt | Feature |  | 2026-11-24 | (Refit also puts things away now). Refit can only swap something into an equipment slot (a hand) today. In rounds, Use only reaches items in a hand… |
+| [G](#item-g) | GM playing as a player sees the player's interface | Feature |  | 2026-11-24 | Grown into actors: the GM clicks any token (map or turn order) to see and act as it. |
+| [I](#item-i) | Wait (planning) | Feature |  | 2026-11-24 | A Wait card in the planning panel: each click adds 1 second of waiting to the plan. It uses no action, movement, bonus action or reaction; it's a… |
+| [K](#item-k) | BUG: dice rolls stop being visible after the first few attempts | Feature |  | 2026-11-24 | The 3D dice (dice-box) show for the first few rolls in a session, then rolls no longer appear on screen. To investigate: the dice-box canvas /… |
+| [L](#item-l) | Scripts library (GM) | Feature |  | 2026-11-24 | A Scripts section in the campaign (alongside Items, Creatures, Effects…): a library of reusable, named game scripts. Anywhere a script can be written… |
+| [N](#item-n) | Improvise | Feature | 2026-11-24 | 2026-11-25 | (the areas lean steps 1–10, then Improvise: ask, the GM settles how it plays out (narrative, script, map change, effect, place an area), cost and… |
+| [P](#item-p) | Areas: the rest of the full design | Productization |  | 2026-11-27 | Finished on top of X (Hazards): switched-off hazards a faint outline on the GM's map; fire (a thrown torch, a lit arrow) lights the flammable hazard… |
+| [Q](#item-q) | A save belongs to the harm it guards against | Feature | 2026-11-25 | 2026-11-26 | A save belongs to the harm it guards against (Loren, 2026-11-25 / 26; first written as "saves belong to effects, damage unavoidable", a misreading:… |
+| [V](#item-v) | Effects as an interview | Feature |  | 2026-11-26 | (lib/effectWizard.ts, EffectInterview.tsx; the rules stay in the existing sentence builder, inside the interview: common rule types as their own… |
+| [W](#item-w) | Effects copied into each use | Feature | 2026-11-26 | 2026-11-27 | (lib/effectCopy.ts: tunablesOf, tune, retune, effectOfCondition; TuneEffect.tsx in the action and hazard interviews, Improvise and the item /… |
+| [X](#item-x) | Hazards | Feature | 2026-11-26 | 2026-11-27 | Hazards (claude/hazards-design.md; lib/hazards.ts, lib/hazardWizard.ts, the Hazards layer and its interview; traps moved to dormant hazards at… |
+| [T](#item-t) | Hold end states until their animation has played | Feature |  | 2026-11-25 | (lib/walkHold.ts; replays use Replay.newAreas; awaiting Loren's smoke test). Hold end states until their animation has played (Loren, 2026-11-25).… |
+| [U](#item-u) | Decouple pure logic from the database before the productization refactor | Feature | 2026-11-25 | 2026-11-26 | (storage split into lib/db/<area>.ts, every caller importing the module it uses, lib/db.ts gone; tables in lib/db/connection.ts, migrations at… |
+| [R](#item-r) | Playtest notes (R1–R19) | Feature | 2026-11-25 | 2026-11-26 | Nineteen small fixes and checks from the playtest of 2026-11-25; each is its own row (R1–R19). |
+| [R1](#item-r1) | The Web action should cause no damage, only immobilize | Feature |  | 2026-11-25 | Loren rebuilds it in the action interview (an effect with its own Might save, no damage). |
+| [R2](#item-r2) | Sound for remote players | Feature |  | 2026-11-25 | All players are remote; walls don't muffle yet, and one-off placed sounds aren't shared. |
+| [R3](#item-r3) | Clicking a previous round's target again deselects it | Feature |  |  | — |
+| [R4](#item-r4) | Targets that die in a round are deselected automatically | Feature |  |  | — |
+| [R5](#item-r5) | Check that Dodge really works | Feature |  | 2026-11-25 | it works; R15 now says when it counts (log and stories). |
+| [R6](#item-r6) | A trap set off out of a player's sight shows no set-off marker to them | Feature |  |  | (any lasting effect it left is still seen). |
+| [R7](#item-r7) | During a round replay, a large banner and no planning panel for players | Feature |  |  | — |
+| [R8](#item-r8) | Check that weapon range overlays really work | Feature |  | 2026-11-25 | they match resolution (refits included). |
+| [R9](#item-r9) | A pursuing action moves only as far as leaves time to do the action | Feature |  | 2026-11-26 | Already so (round 12 confirmed it). |
+| [R10](#item-r10) | A planned move's length can be changed by click-dragging the end of its overlay | Feature |  |  | — |
+| [R11](#item-r11) | Attack bonuses are shown in action descriptions | Feature |  | 2026-11-25 | (the card shows them; Loren will reopen with a case). |
+| [R12](#item-r12) | Players can change their target at any time; targets from previous rounds don't carry over | Feature |  |  | — |
+| [R13](#item-r13) | Level transitions | Feature |  | 2026-11-26 | (2026-11-26: the "Go to …?" prompt was only in the editor's layout, never in sessions; in a round it now waits until the replay shows them reaching… |
+| [R14](#item-r14) | A token shows its player's name on hover | Feature |  |  | — |
+| [R15](#item-r15) | A round recap with the numbers for the GM, kept after the replay ends | Feature |  |  | (every roll, modifier, DC, save and damage, as in the round log), so rules like Dodge can be checked. Dodge seems to work (R5) but can't be seen: the… |
+| [R16](#item-r16) | After rolling, the 3D dice stay on the game area | Feature |  |  | (also the blur: the canvas was sized after the dice library measured it) After rolling, the 3D dice stay on the game area: clear them once the roll… |
+| [R17](#item-r17) | A token with no movement planned was "held up" every second | Feature |  | 2026-11-25 | When an enemy had to close in on it first; now it stops short, touching, said once. |
+| [R18](#item-r18) | The player's round log keeps the newest round's card in view | Feature |  |  | It was easy to miss once the log had scrolled. |
+| [R19](#item-r19) | Several move orders in one round are drawn as a trail through each waypoint, not a straigh | Feature |  | 2026-11-26 | (2026-11-26) Several move orders in one round are drawn as a trail through each waypoint, not a straight line from the token to the last one. |
+| [0](#item-0) | Collapse conditions and effects into one thing: effects | Feature |  | 2026-11-13 | An effect is a name, its rules and how long it lasts: so many rounds (with its saves and what ends it), while equipped (offered to items), or always… |
+| [0a](#item-0a) | Traps | Feature |  | 2026-11-13 | Traps layer (GM): drag out a rectangle, circle or tripwire; set when it springs (coming into it, starting a round in it, ending a move in it), on… |
+| [0b](#item-0b) | Triggers | Feature |  | 2026-11-13 | Triggers layer (GM only, never sent to players): zones drawn like traps; fire when someone comes into one, starts a round in one or ends a move in… |
+| [1](#item-1) | Player fog recomputes every frame | Code health |  | 2026-11-10 | explored polygons keyed on sightings + walls, current sight on where the viewers stand (not every frame); freeMove works out views lazily, nearest… |
+| [2](#item-2) | Dead / duplicate code | Code health |  | 2026-11-10 | Unused: setTokenHp, getSecretLevel, audible. MapView has its own insidePolygon (use lib/visibility's) and a segmentDistance duplicating… |
+| [3](#item-3) | Health written twice | Code health |  | 2026-11-10 | saveGame writes hp via saveCharacterState and again via saveCharacterHealth; drop hp from saveCharacterState, and the hp argument of addCreatureToken. |
+| [4](#item-4) | Health form duplicated | Code health |  |  | Done (HealthFields, parseHealthForm). Health dock tool and character page each have their own fields and number parsing: one HealthFields component… |
+| [7](#item-7) | Untracked Claude outputs/ folder | Code health |  | 2026-11-10 | gitignored (kept on disk). in the repo: delete or gitignore. |
+| [9](#item-9) | Split lib/db.ts | Code health |  | 2026-11-26 | Done by U (storage split into lib/db/<area>.ts, lib/db.ts gone). |
+| [10](#item-10) | Light visibility polygons recomputed per light per frame | Code health |  | 2026-11-10 | viewPast caches each spot's view (grid units) per walls array; lights, the darkness mask, sounds, lasting areas and area effects use it. while… |
+| [11](#item-11) | No tests | Code health |  | 2026-11-12 | npm test (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (tests/engine),… |
 
 ## Details
+
+<a id="item-p2-hs"></a>
+### P2-HS. Hazard save: "area save" → "hazard save"; the script editor's hints
+
+Planned in maps (M-E) and missed; open on the domain language list ("Hazard save"). Code names in one step, then a Wording step with the rows shown to Loren first: messages saying "area save", and the script editor's suggestions (`apps/web/lib/scriptSchema.ts`: offer a door's `locked`; `activate()`'s hint in the activate words).
+
+<a id="item-p2-6"></a>
+### P2-6. Phase 2: tokens, and effects on tokens
+
+Phase 2's next area (docs/productization.md, Phase 2). Brings along: P2-D1 to P2-D5; map secrets still in `lib/db/story`; the two direct `lib/db/connection` imports; and the domain language list's open items that are tokens' and actors': one token per individual with its position as one `MapPosition`; `Fighter` / `Combatant` / `Mover` → `Actor` (engine and app, `ActorPlan`); capabilities gathered by a service from their sources; the remaining snake_case and 0 / 1 flags; the app's `GearAction` → `UsableAction`.
+
+<a id="item-p2-d1"></a>
+### P2-D1. A character's containers and stacks move to the tokens area
+
+Found while moving items (Phase 2, catalogue 4b, 2026-12-01).
+
+<a id="item-p2-d2"></a>
+### P2-D2. Map tokens' `token_overhead` / `token_side` in the domain's words
+
+Found while moving creatures (Phase 2, catalogue 4c, 2026-12-01).
+
+<a id="item-p2-d3"></a>
+### P2-D3. A character's rank and the catalogue's types out of `lib/db/catalog`
+
+Found while moving actions, professions and ranks (Phase 2, catalogue 4d, 2026-12-01).
+
+<a id="item-p2-d4"></a>
+### P2-D4. The app's `Action` loses its three owner columns
+
+Found in 4d; goes with the actor work.
+
+<a id="item-p2-d5"></a>
+### P2-D5. The round engine reads actions and ranks through services
+
+Found in 4d.
+
+<a id="item-p2-t"></a>
+### P2-T. Campaign membership and the Tavern (new screens)
+
+From the Phase 2 plan (2026-11-29): "Membership and the Tavern with users or tokens, wherever their screens fit."
+
+<a id="item-p2-7"></a>
+### P2-7. Phase 2: live play (encounters, rolls, rounds), thin
+
+Phase 2's seventh area.
+
+<a id="item-p2-8"></a>
+### P2-8. Phase 2: media, thin
+
+Phase 2's eighth area.
+
+<a id="item-p2-9"></a>
+### P2-9. Phase 2 close-out
+
+The end-of-phase checks are in docs/productization.md ("Checked at the end of every phase").
+
+<a id="item-p2-d15"></a>
+### P2-D15. Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell)
+
+From Phase 1's play session (2026-11-29).
+
+<a id="item-p3"></a>
+### P3. Phase 3: NestJS API alongside
+
+docs/productization.md, Phase 3.
+
+<a id="item-p4"></a>
+### P4. Phase 4: live play over WebSockets, event-sourced
+
+docs/productization.md, Phase 4.
+
+<a id="item-p5"></a>
+### P5. Phase 5: PostgreSQL
+
+docs/productization.md, Phase 5.
+
+<a id="item-p2-d8"></a>
+### P2-D8. The domain's `place` and `owner` for hazards and triggers
+
+Recommended for Phase 5 (2026-12-03).
+
+<a id="item-p2-d12"></a>
+### P2-D12. Check the one-time migrations' order against an old export
+
+Effects' deferred item 6.
+
+<a id="item-p5b"></a>
+### P5b. Phase 5b: multiple GMs (the bake-off)
+
+docs/productization.md, Phase 5b.
+
+<a id="item-p6"></a>
+### P6. Phase 6: media in object storage
+
+docs/productization.md, Phase 6.
+
+<a id="item-p7"></a>
+### P7. Phase 7: platform
+
+docs/productization.md, Phase 7.
+
+<a id="item-p2-d6"></a>
+### P2-D6. Levels stop filling in defaults when read
+
+Found in M-A (2026-12-02).
+
+<a id="item-p2-d7"></a>
+### P2-D7. A hazard's fields required, with the domain's defaults
+
+Measured in M-E2d (2026-12-03).
+
+<a id="item-p2-d9"></a>
+### P2-D9. Tests through a GM login for how the item form and hazard interview save
+
+Effects E6.
+
+<a id="item-p2-d10"></a>
+### P2-D10. Tests for the "still …" messages out of a round, and "runs" effects through inventory and the character form
+
+Effects E6.
+
+<a id="item-p2-d11"></a>
+### P2-D11. Hazard edge cases: once-only spent mid-catch; a run-out hazard's effects staying until the next is made
+
+Effects E6.
+
+<a id="item-p2-d13"></a>
+### P2-D13. Durations in months and years
+
+Effects' deferred item 10.
+
+<a id="item-p2-d14"></a>
+### P2-D14. "While in use" activation
+
+Effects' deferred item 11.
+
+<a id="item-p0"></a>
+### P0. Phase 0: preparation
+
+Pushed; timing baseline (`docs/baseline-2026-11-28T06:12:30.293Z.json`); Turborepo monorepo on pnpm; CI.
+
+<a id="item-p1"></a>
+### P1. Phase 1: domain model and engine
+
+`packages/domain`, `packages/engine`, import cycles 8 → 0, `docs/schema-draft.prisma`. [Log](docs/productization-log.md#phase-1-domain-model-and-engine-done-2026-11-29).
+
+<a id="item-p2-1"></a>
+### P2-1. Phase 2: calendar (the pilot)
+
+Service, repository and contract; the recipe in `packages/services/README.md`.
+
+<a id="item-p2-2"></a>
+### P2-2. Phase 2: users and game sessions
+
+Users with roles and access rules; logins; game nights, presence, members, the log.
+
+<a id="item-p2-3"></a>
+### P2-3. Phase 2: story
+
+Discoveries, links, objectives, journals, scripts' saved state; the story rules in the service.
+
+<a id="item-p2-4"></a>
+### P2-4. Phase 2: the catalogue (effects, items, creatures, actions, professions and ranks; wording)
+
+The effect in the domain's words with its duration and activation (E1–E6); items; the Bestiary; actions and rank chains. [Log](docs/productization-log.md#phase-2-application-services).
+
+<a id="item-p2-5"></a>
+### P2-5. Phase 2: maps (locations and levels, structures, map things, triggers, hazards)
+
+Five services; activate / deactivate; 61 steps, 2h 44m against 25–30 steps and 1½–1¾ h. [Log](docs/productization-log.md#maps-m-a-to-m-e-every-step).
 
 <a id="item-25"></a>
 ### 25. Item rarity and quality

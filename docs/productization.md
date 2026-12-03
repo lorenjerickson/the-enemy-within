@@ -92,17 +92,19 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 
 ## Phased Implementation
 
-| Phase | Goal | Status | Done |
-|---|---|---|---|
-| [0](#phase-0-preparation) | Preparation: push, timing baseline, monorepo, CI | Done | 2026-11-28 |
-| [1](#phase-1-domain-model-and-engine) | Domain model and engine as packages | Done | 2026-11-29 |
-| [2](#phase-2-application-services) | Application services over repositories | **In progress**: 5 of 8 areas done | |
-| [3](#phase-3-nestjs-api-alongside) | NestJS API alongside | To do | |
-| [4](#phase-4-live-play) | Live play over WebSockets, event-sourced | To do | |
-| [5](#phase-5-postgresql) | PostgreSQL | To do | |
-| [5b](#phase-5b-multiple-gms) | Multiple GMs (the bake-off) | To do | |
-| [6](#phase-6-media) | Media in object storage | To do | |
-| [7](#phase-7-platform) | Platform: Auth0, separate services | To do | |
+The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BACKLOG.md) (the P rows); this section is the plan.
+
+| Phase | Goal |
+|---|---|
+| [0](#phase-0-preparation) | Preparation: push, timing baseline, monorepo, CI |
+| [1](#phase-1-domain-model-and-engine) | Domain model and engine as packages |
+| [2](#phase-2-application-services) | Application services over repositories |
+| [3](#phase-3-nestjs-api-alongside) | NestJS API alongside |
+| [4](#phase-4-live-play) | Live play over WebSockets, event-sourced |
+| [5](#phase-5-postgresql) | PostgreSQL |
+| [5b](#phase-5b-multiple-gms) | Multiple GMs (the bake-off) |
+| [6](#phase-6-media) | Media in object storage |
+| [7](#phase-7-platform) | Platform: Auth0, separate services |
 
 **How the work is done:**
 - **Trunk-based:** small steps merged to main (or branches merged within a day), each one tested and deployable.
@@ -130,7 +132,6 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 - `packages/engine`: the pure rules moved in (`resolveRound`, `hazards`, `aoe`, `effectCopy`, `exposure`, `auras` and the rest already checked as pure), depending only on the domain.
 - Break the remaining import cycles.
 - A draft Prisma schema from the domain model, reviewed but not yet used.
-- **Done 2026-11-29.** The domain (13 modules, zod only), the engine (36 modules, imports only the domain), import cycles 8 → 0 with CI failing on any new one, and `docs/schema-draft.prisma` (63 models). A play session afterwards was the same or faster than the baseline everywhere. Details: [the log](productization-log.md#phase-1-domain-model-and-engine-done-2026-11-29).
 
 ### Phase 2: Application services
 
@@ -143,54 +144,9 @@ Today's database has exactly one world and one campaign. The migration in Phase 
 
 **Done when** `app/` imports no `lib/db` module and the "Where the app still differs" list in `docs/domain-language.md` is empty.
 
-#### Areas
+**Areas, in order:** calendar (the pilot), users and game sessions, story, the catalogue (effects, items, creatures, actions, professions and ranks), maps (locations and levels, structures, map things, triggers, hazards), tokens and the effects on them, live play (thin: Phase 4 rewrites it), media (thin: Phase 6 rewrites it). Campaign membership and the Tavern go with users or tokens, wherever their screens fit. Each area moves concept by concept: the engine adopts the domain's type, callers move to the service, then the stored data takes the domain's shape, so nothing is converted twice.
 
-| # | Area | Status | Done | Steps | What it covered | Left / deferred |
-|---|---|---|---|---|---|---|
-| 1 | Calendar (the pilot) | Done | 2026-11-29 | A1–A5 (`8e4fb2f`…`3077cc9`) | Service, repository and contract; the recipe | — |
-| 2 | Users and game sessions | Done | 2026-11-29 | B1–B7c (`a532060`…) | Users with roles and the access rules (ready for Phase 5b); logins; game nights, presence, members, the log | — |
-| 3 | Story | Done | 2026-11-30 | C1–C6b (`7ec3fee`…) | Discoveries, links, objectives, journals, scripts' saved state; the story rules in the service | Map secrets still in `lib/db/story` (8 app imports) |
-| 4a | Catalogue: effects | Done | 2026-12-02 | E1–E6 | The effect in the domain's words; its duration and activation (E6); archive format 2 | See [Deferred](#deferred) |
-| 4b | Catalogue: items and equipment | Done | 2026-12-01 | I1–I3 (`44b0654`…) | The engine's `Item` = the domain's; `services.items` | A character's containers and stacks → tokens |
-| 4c | Catalogue: creatures (the Bestiary) | Done | 2026-12-02 | C1–C3, B1–B3 (`65470ae`…) | `Creature`, `services.creatures`; storage renamed; the Bestiary wording | Map tokens' `token_overhead` / `token_side` → tokens |
-| 4d | Catalogue: actions, professions and ranks | Done | 2026-12-01 | A1–A5 (`6badc8f`…) | The action's fields in camelCase; rank chains; `services.actions`, `services.professions` | Characters and their ranks still in `lib/db/catalog` (19 app imports) → tokens |
-| 4e | Catalogue wording | Done | 2026-12-02 | D8 / B3 | Bestiary, "an effect" for "a condition", the VFX layer | — |
-| 5 | Maps: locations and levels, structures, map things, triggers, hazards | Done | 2026-12-03 | M-A to M-E, 61 steps (2h 44m) | Five services (`maps`, `structures`, `mapThings`, `triggers`, `hazards`); activate / deactivate for triggers and hazards; archive formats 3 and 4 | See [Deferred](#deferred) |
-| 6 | Tokens, and effects on tokens | **Next** | | | | 41 app imports of `lib/db/tokens`, 9 of `lib/db/effects` |
-| 7 | Live play: encounters, rolls, rounds | To do (thin: Phase 4 rewrites it) | | | | 11, 10 and 8 app imports |
-| 8 | Media | To do (thin: Phase 6 rewrites it) | | | | 12 app imports |
-
-Step-by-step history, timings and audits for every area: [the log](productization-log.md#phase-2-application-services).
-
-#### What's left
-
-| What | Where it is now | Goes with |
-|---|---|---|
-| Rename "area save" to "hazard save" in code and messages | `docs/domain-language.md`, open; was planned in maps (M-E) and missed | First, before tokens |
-| `app/` still imports storage: `lib/db/tokens` (41 files), `catalog` (19), `media` (12), `encounters` (11), `rolls` (10), `effects` (9), `story` (8), `rounds` (8), `connection` (2) | 54 app files (2026-12-03) | Areas 6–8; map secrets and the two direct `connection` imports with tokens |
-| The language list's open items: token (one per individual, its position as one `MapPosition`), actor (`Fighter` / `Combatant` / `Mover` → `Actor`), capabilities from their sources, camelCase and booleans, actor names in the app, usable action (`GearAction`), roll purpose, hazard save, characters are their players' (membership, the Tavern) | `docs/domain-language.md` | Mostly tokens (6); roll purpose with live play (7); the Tavern is new screens |
-
-#### Deferred
-
-Cleanups and checks put off while an area moved, each with where it will be picked up. The effects area's own deferred list (items 1–5 and 7–9) is done; its audit is in [the log](productization-log.md#phase-2-application-services).
-
-| # | What | Found in | Picked up | Status |
-|---|---|---|---|---|
-| 1 | A character's containers and stacks (`characterContainers`, `addToContainer`, `takeFromStack`, `takeCarried`): campaign state, not the catalogue | Items (4b), 2026-12-01 | Tokens (6) | Open |
-| 2 | Map tokens' `token_overhead` / `token_side` (snake_case) | Creatures (4c), 2026-12-01 | Tokens (6) | Open |
-| 3 | A character's rank, and the catalogue's types, still in `lib/db/catalog` (pages import them) | Actions (4d), 2026-12-01 | Tokens (6) | Open |
-| 4 | The app's `Action` still carries the three owner columns inside lib (the repository maps them to `grantedBy`) | Actions (4d), 2026-12-01 | Tokens (6), with the actor | Open |
-| 5 | The round engine (`lib/combat`) reads actions and ranks through lib storage | Actions (4d), 2026-12-01 | Tokens (6): capabilities from their sources | Open |
-| 6 | Levels fill in defaults when read (`DEFAULT_GRID`, `DEFAULT_BACKGROUND`, `DEFAULT_MAP_IMAGE`, `DEFAULT_TEMPLATE_COLORS` in `listLevels`) | Maps (M-A), 2026-12-02 | Not yet placed (Loren) | Open |
-| 7 | A hazard's fields required, with the domain's defaults: 64 fill-ins when read, about 34 places that make hazards (mostly tests) | Maps (M-E2d), 2026-12-03 | Later | Open |
-| 8 | The domain's `place` (location and level stored with a hazard's or trigger's area) and `owner` (world or campaign) | Maps (M-D, M-E), 2026-12-03 | Phase 5 | Open |
-| 9 | Tests through a GM login for how the item form and the hazard interview save their answers | Effects (E6), 2026-12-02 | Later | Open |
-| 10 | Tests for the "still …" messages out of a round, and for "runs" effects landing through inventory changes and the character form | Effects (E6), 2026-12-02 | Later | Open |
-| 11 | Hazard edge cases: a once-only hazard spent mid-catch; a run-out hazard whose effects stay until the next hazard is made | Effects (E6), 2026-12-02 | Later | Open |
-| 12 | The order of the one-time migrations (the E steps sit before older ones in `migrations.ts`), checked against an old export | Effects (item 6), 2026-12-01 | Phase 5 | Open |
-| 13 | Durations in months and years | Effects (E6, item 10), 2026-12-02 | When the calendar has months and years | Open |
-| 14 | "While in use" activation (a pipe: "while in use, applies Smoky…") | Effects (E6, item 11), 2026-12-02 | When items are used over time (backlog) | Open |
-| 15 | Polling's server p50 rose (1.7 → 2.4 ms) in Phase 1's play session while its p95 fell; recheck | Phase 1 play session, 2026-11-29 | End of Phase 2 | Open |
+**Work and progress:** the P rows in [BACKLOG.md](../BACKLOG.md); the history of each step in [the log](productization-log.md).
 
 ### Phase 3: NestJS API alongside
 
