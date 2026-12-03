@@ -1,7 +1,8 @@
 import { moveBlockers } from "@/lib/db/areas";
 import { getTokenMover, downTokens, listStandingOrdersOn, listTokens, moveToken, setLinkPrompt } from "@/lib/db/tokens";
 import { getEncounter } from "@/lib/db/encounters";
-import { isGridlessLevel, listStructures } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/maps";
+import { isGridlessLevel } from "@/lib/levels";
 import { pointAlong, routeTimes, standingRoute, truncateRoute, walkLength, type StandingMode } from "@/lib/standing";
 import { revealAfterStep } from "./hiding";
 import { speedFps } from "@/lib/creatureChanges";

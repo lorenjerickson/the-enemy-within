@@ -1,4 +1,4 @@
-import { getGmLevelId, listLevels, listLocations } from "@/lib/db/maps";
+import { getGmLevelId, listLevels, listLocations } from "@/lib/levels";
 import { listPlayerPlaces } from "@/lib/db/tokens";
 import { getEncounter, listEncounterLevels } from "@/lib/db/encounters";
 import { loadLevel } from "./gmActions";

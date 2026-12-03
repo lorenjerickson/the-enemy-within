@@ -7,7 +7,7 @@ import { playImprovisation, startImprovisation } from "./improvising";
 
 import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
-import { setGmViewLevel, getGmLevelId } from "@/lib/db/maps";
+import { setGmViewLevel, getGmLevelId } from "@/lib/levels";
 import { getCharacter } from "@/lib/db/catalog";
 import { getCharacterPlayer, listTokens, tokenLabels, clearStandingOrdersOn, listHidden } from "@/lib/db/tokens";
 import { requestRoll, openInitiativeRequest, settleInitiative, saveRollResult, closeRollRequest } from "@/lib/db/rolls";

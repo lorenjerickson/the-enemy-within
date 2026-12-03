@@ -50,6 +50,8 @@ export interface MapsService {
   setGmViewLevel(scope: CampaignScope, levelId: LevelId | null): void;
   /** The level the GM is looking at: the one they chose, else where the party is. */
   gmLevel(scope: CampaignScope): LevelId | undefined;
+  /** Where the party is: the level of a party character's token, if any. */
+  partyLevel(scope: CampaignScope): LevelId | undefined;
 }
 
 export function mapsService(repo: MapRepository): MapsService {
@@ -77,6 +79,7 @@ export function mapsService(repo: MapRepository): MapsService {
     savePartyStart: (scope, start) => repo.savePartyStart(scope, start),
     setGmViewLevel: (scope, levelId) => repo.setGmViewLevel(scope, levelId),
     gmLevel: (scope) => repo.gmViewLevel(scope) ?? repo.partyLevel(scope),
+    partyLevel: (scope) => repo.partyLevel(scope),
   };
 }
 

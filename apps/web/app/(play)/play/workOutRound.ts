@@ -11,7 +11,8 @@ import { clearRoundPlans, getPendingRound, getRoundPlan, setLastRoundLog, setPen
 import { closeRollRequest, closeRollOffRequests, openRollOffRequest, requestRoll, saveRollResult } from "@/lib/db/rolls";
 import { getEncounter, getEncounterWaiting, saveEncounter } from "@/lib/db/encounters";
 import { currentScope, services } from "@/lib/services";
-import { isGridlessLevel, listStructures } from "@/lib/db/maps";
+import { listStructures } from "@/lib/db/maps";
+import { isGridlessLevel } from "@/lib/levels";
 import { ROUND_SECONDS } from "@/lib/roundPlan";
 import { fireTriggers } from "@/lib/game";
 import { ContestedMove, SaveNeeded, resolveMovement, type Mover } from "@/lib/resolveRound";

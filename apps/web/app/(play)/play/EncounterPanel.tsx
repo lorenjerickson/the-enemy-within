@@ -1,5 +1,5 @@
 import { downTokens, characterPlayers, listTokens, tokenLabels, listTokenStatuses } from "@/lib/db/tokens";
-import { getGmLevelId } from "@/lib/db/maps";
+import { getGmLevelId } from "@/lib/levels";
 import { getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
 import { getLastRoundLog, getReplay, readyTokens, rollingTokens, getPendingRound, getRoundStories } from "@/lib/db/rounds";
 import { listLastingAreas } from "@/lib/db/areas";
