@@ -8,6 +8,7 @@ import { structuresService } from "@tew/services/structures";
 import { mapThingsService } from "@tew/services/mapThings";
 import { triggersService } from "@tew/services/triggers";
 import { hazardsService } from "@tew/services/hazards";
+import { charactersService } from "@tew/services/characters";
 import { professionsService } from "@tew/services/professions";
 import { gameSessionsService } from "@tew/services/gameSessions";
 import { scriptStateService } from "@tew/services/scriptState";
@@ -22,6 +23,7 @@ import { sqliteStructures } from "@/lib/db/structuresRepository";
 import { sqliteMapThings } from "@/lib/db/mapThingsRepository";
 import { sqliteTriggers } from "@/lib/db/triggersRepository";
 import { sqliteHazards } from "@/lib/db/hazardsRepository";
+import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { endAreaEffects } from "@/lib/db/effects";
 import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
@@ -35,18 +37,20 @@ import type { CharacterId } from "@tew/domain";
  * these, never lib/db; areas move here one at a time (docs/productization.md).
  */
 const calendar = calendarService(sqliteCalendar);
+const items = itemsService(sqliteItems);
 
 export const services = {
   actions: actionsService(sqliteActions),
   calendar,
   creatures: creaturesService(sqliteCreatures),
   effects: effectsService(sqliteEffects),
-  items: itemsService(sqliteItems),
+  items,
   maps: mapsService(sqliteMaps),
   structures: structuresService(sqliteStructures),
   mapThings: mapThingsService(sqliteMapThings),
   triggers: triggersService(sqliteTriggers),
   hazards: hazardsService(sqliteHazards, { now: (scope) => calendar.now(scope), endEffects: (_scope, id) => endAreaEffects(id) }),
+  characters: charactersService(sqliteCharacters, (scope, id) => items.item(scope, id)),
   professions: professionsService(sqliteProfessions, sqliteRankGrants),
   users: usersService(sqliteUsers),
   gameSessions: gameSessionsService(sqliteGameSessions, calendar),
