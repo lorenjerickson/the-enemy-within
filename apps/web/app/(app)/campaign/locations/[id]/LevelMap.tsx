@@ -9,12 +9,11 @@ import { auraLooks } from "@/lib/auraSync";
 import type { Level as MapLevel } from "@tew/domain";
 import { listCharacters } from "@/lib/db/catalog";
 import { listAmbientSounds, listPositionalSounds, listAssets } from "@/lib/db/media";
-import { listLastingAreas } from "@/lib/db/areas";
 import { allegianceOf, relation } from "@/lib/sides";
 import { scriptNames } from "@/lib/scriptNames";
 import MapView from "./MapView";
 import { listAgreedImprovisations, templateOf } from "@/lib/improvise";
-import { FOG_SIGHT_FT, inFog } from "@/lib/db/areas";
+import { FOG_SIGHT_FT, inFog, listLastingAreas } from "@/lib/levelHazards";
 import { blindRangeOf, wearsOff } from "@tew/engine/effects";
 
 import { seenBy, type Hazard } from "@/lib/hazards";

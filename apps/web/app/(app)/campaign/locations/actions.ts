@@ -16,7 +16,7 @@ import { revealAfterStep } from "../../../(play)/play/hiding";
 import { audioFromForm, imageFromForm } from "@/lib/images";
 
 import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/lib/aoe";
-import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/db/areas";
+import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/levelHazards";
 import { currentScope, services } from "@/lib/services";
 import type { LevelSettings } from "@tew/services/maps";
 
@@ -618,7 +618,7 @@ export async function setAreaAlight(locationId: number, id: number) {
   const a = getLastingArea(Number(id));
   if (!a) return;
   igniteAreas([a.id]);
-  spreadFire(a.level_id);
+  spreadFire(a.levelId);
   revalidatePath("/play");
   revalidatePath(`/campaign/locations/${locationId}`);
 }
@@ -631,8 +631,8 @@ export async function switchArea(locationId: number, id: number, on: boolean) {
   setLastingAreaOff(a.id, !on);
   if (on) {
     const l = getLastingArea(a.id)!;
-    for (const t of listTokens(a.level_id)) if (inArea(l.area, { x: t.col + 0.5, y: t.row + 0.5 })) catchInArea(a.level_id, l, t.id);
-    spreadFire(a.level_id);
+    for (const t of listTokens(a.levelId)) if (inArea(l.area, { x: t.col + 0.5, y: t.row + 0.5 })) catchInArea(a.levelId, l, t.id);
+    spreadFire(a.levelId);
   }
   revalidatePath("/play");
   revalidatePath(`/campaign/locations/${locationId}`);
@@ -654,13 +654,13 @@ const clampInt = (v: unknown, lo: number, hi: number, d: number) => { const n = 
  */
 export async function saveHazardAnswers(locationId: number, id: number, patchJson: string) {
   await requireGm();
-  const h = getLastingArea(Number(id)) as (Hazard & { level_id: number }) | undefined;
+  const h = getLastingArea(Number(id));
   if (!h) throw new Error("No such hazard");
   const p = JSON.parse(String(patchJson)) as Record<string, unknown>;
   const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
   const subset = <T extends string>(v: unknown, ok: readonly T[]): T[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is T => ok.includes(x as T)))] : []);
   const minutes = Number(p.activeMinutes);
-  const { id: _id, level_id: _l, ...rest } = h;
+  const { id: _id, levelId: _l, ...rest } = h;
   updateLastingArea(h.id, {
     ...rest,
     name: String(p.name ?? "").trim().slice(0, 80) || "Hazard",
@@ -706,7 +706,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
     }) } : {}),
     ...("lasts" in p ? { ends: Number(p.lasts) > 0 ? services.calendar.later(currentScope(), Math.min(100000, Number(p.lasts))) : UNTIL_REMOVED } : {}),
   });
-  spreadFire(h.level_id); // a fire now, or flammable next to one
+  spreadFire(h.levelId); // a fire now, or flammable next to one
   revalidatePath("/play");
   revalidatePath(`/campaign/locations/${locationId}`);
 }
@@ -714,9 +714,9 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
 /** The GM re-arms a dormant hazard: it forgets whom it has sprung on and waits again (a spent "once" one doesn't). */
 export async function rearmHazard(locationId: number, id: number) {
   await requireGm();
-  const h = getLastingArea(Number(id)) as Hazard | undefined;
+  const h = getLastingArea(Number(id));
   if (!h) return;
-  const { id: hid, level_id: _l, ...rest } = rearm(h) as Hazard & { level_id: number };
+  const { id: hid, levelId: _l, ...rest } = rearm(h);
   updateLastingArea(hid, rest);
   revalidatePath("/play");
   revalidatePath(`/campaign/locations/${locationId}`);

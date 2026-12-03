@@ -82,7 +82,7 @@ export function spring(h: Hazard, on: number[], now: number): Hazard {
 }
 
 /** Re-armed: back to dormant, it has gone off on no one. A spent "once" hazard doesn't re-arm. */
-export const rearm = (h: Hazard): Hazard => (h.spent ? h : { ...h, activatedOn: [], activeUntil: undefined });
+export const rearm = <H extends Hazard>(h: H): H => (h.spent ? h : { ...h, activatedOn: [], activeUntil: undefined });
 
 /** Whether a player's character sees it: always (shown), once triggered or found (hidden: found, or saw it go off), never (GM only). */
 export function seenBy(h: Hazard, tokenId: number): boolean {
