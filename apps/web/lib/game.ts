@@ -217,7 +217,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   const lights = listLights(levelId).map((l): ScriptLight => ({
     id: l.id, name: l.name, kind: l.kind, range: l.radius, flicker: l.flicker, on: l.on,
   }));
-  const vfx = listVfx(levelId).map((e): ScriptVfx => ({ id: e.id, name: e.name, kind: e.kind, intensity: e.intensity, on: !!e.enabled }));
+  const vfx = listVfx(levelId).map((e): ScriptVfx => ({ id: e.id, name: e.name, kind: e.kind, intensity: e.intensity, on: e.on }));
   const doors = changes.structures
     .filter((s) => s.kind === "door")
     .map((s): ScriptDoor => ({ id: s.id, name: s.name ?? `Door ${s.id}`, open: !!s.open, locked: !!s.locked }));

@@ -95,7 +95,7 @@ export type Checks = [
   Expect<Same<Unbrand<D.MapImage>, MapImage>>, Expect<Same<Unbrand<D.TemplateColors>, TemplateColors>>, Expect<Same<Unbrand<D.MapBackground>, MapBackground>>, Expect<Same<Unbrand<D.MapGrid>, MapGrid>>,
   Expect<Same<Omit<Unbrand<D.Structure & State<D.StructureState, "structureId">>, "levelId">, Omit<MapStructure, "targetName">>>, // the domain's names (since B1a); the linked level's name joined in
   Expect<Same<Omit<Unbrand<D.Light & State<D.LightState, "lightId">>, "levelId">, LightSource>>, // the domain's names (since C1a)
-  Expect<Parity<D.MapVfx & State<D.MapVfxState, "mapVfxId">, MapVfx, never, "level_id" | "on", "enabled">>,
+  Expect<Same<Omit<Unbrand<D.MapVfx & State<D.MapVfxState, "mapVfxId">>, "levelId">, MapVfx>>, // the domain's names (since C1b)
   Expect<Parity<D.Secret & State<D.SecretState, "secretId">, MapSecret, "revealed", "level_id">>,
   Expect<Same<Omit<Unbrand<D.MapTile>, "levelId">, Omit<MapTile, "name" | "url">>>, // the domain's names (since B1b); the asset's name and url joined in
   Expect<Parity<D.MapNote, MapNote, never, "level_id">>,

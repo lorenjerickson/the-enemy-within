@@ -308,7 +308,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
   vfx: (state) => (ctx, w, h) => {
     const { x0, y0, size } = gridOrigin(state, w, h);
     for (const e of state.vfx) {
-      if (!e.enabled) continue; // switched off
+      if (!e.on) continue; // switched off
       const placed = e.x !== null && e.y !== null && e.w !== null && e.h !== null;
       const area = placed
         ? { x: x0 + e.x! * size, y: y0 + e.y! * size, w: e.w! * size, h: e.h! * size, placed: true }

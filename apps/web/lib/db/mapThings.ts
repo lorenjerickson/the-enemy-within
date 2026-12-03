@@ -130,15 +130,17 @@ export interface MapVfx {
   h: number | null;
   intensity: number; // 0..1
   name: string;
-  enabled: 0 | 1; // switched on
+  on: boolean; // switched on
 }
 
 export function listVfx(levelId: number): MapVfx[] {
-  return db.prepare<[number], MapVfx>("SELECT id, kind, x, y, w, h, intensity, name, enabled FROM map_vfx WHERE level_id = ? ORDER BY id").all(levelId);
+  return db
+    .prepare<[number], Omit<MapVfx, "on"> & { on: number }>(`SELECT id, kind, x, y, w, h, intensity, name, enabled AS "on" FROM map_vfx WHERE level_id = ? ORDER BY id`)
+    .all(levelId).map((r) => ({ ...r, on: r.on === 1 }));
 }
 
-export function addVfx(levelId: number, e: Omit<MapVfx, "id" | "name" | "enabled">): void {
-  db.prepare<Omit<MapVfx, "id" | "name" | "enabled"> & { level_id: number }>(
+export function addVfx(levelId: number, e: Omit<MapVfx, "id" | "name" | "on">): void {
+  db.prepare<Omit<MapVfx, "id" | "name" | "on"> & { level_id: number }>(
     "INSERT INTO map_vfx (level_id, kind, x, y, w, h, intensity) VALUES (@level_id, @kind, @x, @y, @w, @h, @intensity)"
   ).run({ ...e, level_id: levelId });
   nameUnnamed();

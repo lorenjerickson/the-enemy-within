@@ -93,14 +93,14 @@ export default function VfxEditor({
             {vfx.map((e) => (
               <li key={e.id} data-effect={e.kind} className="space-y-1 rounded bg-base-100 px-2 py-1">
                 <div className="flex items-center gap-2">
-                  <input type="checkbox" className="toggle toggle-xs" aria-label="On" title="On / off" checked={!!e.enabled} onChange={(ev) => onSwitch(e.id, ev.target.checked)} />
+                  <input type="checkbox" className="toggle toggle-xs" aria-label="On" title="On / off" checked={e.on} onChange={(ev) => onSwitch(e.id, ev.target.checked)} />
                   <NameInput label="Effect name" value={e.name} onRename={(name) => onRename(e.id, name)} />
                   <span className="flex-1" />
                   <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => onRemove(e.id)}>Remove</button>
                 </div>
-                <div className={`pl-9 text-xs ${e.enabled ? "opacity-60" : "opacity-40"}`}>
+                <div className={`pl-9 text-xs ${e.on ? "opacity-60" : "opacity-40"}`}>
                   {EFFECT_LABELS[e.kind]} · {e.x === null ? "whole map" : `at ${Math.floor(e.x)}, ${Math.floor(e.y!)} · ${round(e.w!)} × ${round(e.h!)} cells`}
-                  {e.enabled ? "" : " · off"}
+                  {e.on ? "" : " · off"}
                 </div>
                 <label className="flex items-center gap-2 text-xs">
                   intensity
