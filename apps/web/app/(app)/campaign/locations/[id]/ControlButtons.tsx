@@ -1,4 +1,4 @@
-import type { MapControl } from "@/lib/db/mapThings";
+import type { MapControl } from "@/lib/mapThings";
 import GameIcon from "./GameIcon";
 
 /**

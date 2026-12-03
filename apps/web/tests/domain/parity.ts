@@ -11,7 +11,7 @@ import type { ActionOwnerColumn } from "@/lib/db/catalog";
 import type { EffectInstance as AppEffectInstance, Effect, EffectDef, Lifecycle, Modifier } from "@tew/engine/effects";
 import type { Location, MapLevel, PartyStart } from "@/lib/db/maps";
 import type { MapStructure, MapTile } from "@/lib/structures";
-import type { LightSource, MapControl, MapVfx, MapNote } from "@/lib/db/mapThings";
+import type { LightSource, MapControl, MapVfx, MapNote } from "@/lib/mapThings";
 import type { MapSecret } from "@/lib/db/story";
 import type { AmbientClip, AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
 import type { MapBackground, MapGrid, MapImage, TemplateColors } from "@/lib/maps";

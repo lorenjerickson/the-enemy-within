@@ -1,20 +1,8 @@
-import type { LightKind, ControlEdge } from "@/lib/maps";
+import type { ControlEdge } from "@/lib/maps";
 import { db, nameUnnamed } from "@/lib/db/connection";
-import type { VfxKind } from "@/lib/vfxDraw";
 import type { Fx } from "@/lib/vfx";
+import type { LightSource, MapControl, MapNote, MapVfx, Ping } from "@/lib/mapThings";
 
-export interface LightSource {
-  id: number;
-  kind: LightKind;
-  x: number; // grid units; cell centre = col + 0.5
-  y: number;
-  radius: number; // cells
-  angle: number; // degrees, directional only
-  spread: number; // degrees, directional only
-  flicker: boolean;
-  name: string;
-  on: boolean; // switched on
-}
 
 /** A light as stored (flags as 1 / 0). */
 type LightRow = Omit<LightSource, "flicker" | "on"> & { flicker: number; on: number };
@@ -54,15 +42,6 @@ export function deleteLight(id: number): void {
   db.prepare<[number]>("DELETE FROM light_sources WHERE id = ?").run(id);
 }
 
-/** A GM-only sticky note on the map. */
-export interface MapNote {
-  id: number;
-  x: number;
-  y: number;
-  w: number; // width in grid cells
-  h: number; // minimum height in grid cells (taller if the text needs it)
-  text: string;
-}
 
 export function listNotes(levelId: number): MapNote[] {
   return db.prepare<[number], MapNote>("SELECT id, x, y, w, h, text FROM map_notes WHERE level_id = ? ORDER BY id").all(levelId);
@@ -87,14 +66,6 @@ export function resizeNote(id: number, w: number, h: number): void {
   db.prepare<[number, number, number]>("UPDATE map_notes SET w = ?, h = ? WHERE id = ?").run(w, h, id);
 }
 
-/** A GM button floating along an edge of the scene. */
-export interface MapControl {
-  id: number;
-  edge: ControlEdge;
-  icon: string; // react-icons Game Icons component name, e.g. "GiDoorway"
-  label: string; // shown as a tooltip
-  script: string; // game script run on click (docs/scripting.md)
-}
 
 export function listControls(levelId: number): MapControl[] {
   return db.prepare<[number], MapControl>("SELECT id, edge, icon, label, script FROM map_controls WHERE level_id = ? ORDER BY id").all(levelId);
@@ -120,18 +91,6 @@ export function deleteControl(id: number): void {
 
 // ---------- Effects ----------
 
-/** An animated effect on a level. With no area it covers the whole map; otherwise the w × h cells from (x, y). */
-export interface MapVfx {
-  id: number;
-  kind: VfxKind;
-  x: number | null;
-  y: number | null;
-  w: number | null;
-  h: number | null;
-  intensity: number; // 0..1
-  name: string;
-  on: boolean; // switched on
-}
 
 export function listVfx(levelId: number): MapVfx[] {
   return db
@@ -176,7 +135,6 @@ export function listMapFx(levelId: number, afterId: number): { id: number; start
     .map((r) => ({ ...r, fx: JSON.parse(r.fx) }));
 }
 
-export interface Ping { id: number; x: number; y: number; userId: number; name: string; gm: boolean }
 
 export function addPing(levelId: number, x: number, y: number, user: { id: number; name: string; gm: boolean }): void {
   const now = Date.now();

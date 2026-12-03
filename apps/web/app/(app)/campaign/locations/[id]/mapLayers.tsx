@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { STRUCTURE_STYLES, type MapBackground, type MapGrid, type MapImage, type MapLayer } from "@/lib/maps";
 import { blockingSegments, visibilityPolygon, type Point } from "@/lib/visibility";
 import type { MapSecret } from "@/lib/db/story";
-import type { MapVfx, LightSource, MapNote } from "@/lib/db/mapThings";
+import type { MapVfx, LightSource, MapNote } from "@/lib/mapThings";
 import type { MapStructure, MapTile } from "@/lib/structures";
 import type { MapToken } from "@/lib/db/tokens";
 import type { PositionalSound } from "@/lib/db/media";

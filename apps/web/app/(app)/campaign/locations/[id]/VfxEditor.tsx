@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { MapVfx } from "@/lib/db/mapThings";
+import type { MapVfx } from "@/lib/mapThings";
 import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
 import NameInput from "./NameInput";
 
