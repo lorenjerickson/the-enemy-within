@@ -96,7 +96,7 @@ export function setOffHazard(levelId: number, h: Hazard): HazardSprung[] {
 
 /** A sprung hazard lands on a token: its damage save or its effects' own saves as one throw (the player rolls), then its damage and effects. */
 function landHazard(levelId: number, h: Hazard, tokenId: number, rolled?: number): HazardSprung {
-  const r = landSprung(levelId, tokenId, { name: h.name, damage: h.damage, damageType: h.damageType ?? "", saveAttr: h.dc < NO_SAVE_DC ? h.save : "", dc: h.dc, half: h.half, effects: h.effects ?? [], stops: !!h.stops }, { kind: "hazardSave", levelId, hazardId: h.id, tokenId }, rolled);
+  const r = landSprung(levelId, tokenId, { name: h.name, damage: h.damage, damageType: h.damageType ?? "", saveAttr: h.dc < NO_SAVE_DC ? h.save : "", dc: h.dc, half: h.half, effects: h.effects ?? [], stops: !!h.stops }, { kind: "hazardSave", levelId, hazardId: h.id, tokenId, when: "activated" }, rolled);
   return { hazard: h, tokenId, stops: !!h.stops, ...r };
 }
 

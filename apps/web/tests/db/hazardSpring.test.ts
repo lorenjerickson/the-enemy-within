@@ -62,7 +62,7 @@ test("a player's character rolls its own throw for a hazard (one prompt); it lan
   const tok = placeCharacterToken(lv, dee, 2, 0);
   const [s] = hazardsOnStep(lv, tok, { x: 2, y: 0 }, { x: 3, y: 0 });
   assert.match(s.player, /Roll your agility save/);
-  assert.deepEqual(getOpenRollRequest(pid)!.action, { kind: "hazardSave", levelId: lv, hazardId: id, tokenId: tok });
+  assert.deepEqual(getOpenRollRequest(pid)!.action, { kind: "hazardSave", levelId: lv, hazardId: id, tokenId: tok, when: "activated" });
   assert.equal(tokenHealth(tok)!.current, 20, "nothing yet");
   assert.match(hazardRolled(lv, id, tok, 20), /partly get clear/);
   assert.equal(tokenHealth(tok)!.current, 17, "saved: half of 6");

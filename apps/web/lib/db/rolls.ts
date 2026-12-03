@@ -21,10 +21,9 @@ export type RollAction =
   | { kind: "rolloff"; levelId: number; tokenId: number } // a roll-off for a contested spot
   | { kind: "effectSave"; levelId: number; tokenId: number; key: string } // a save against an effect as it lands, mid-round
   | { kind: "improvise"; id: number } // the roll an improvisation needs (its outcome shown when it plays out)
-  | { kind: "areaSave"; levelId: number; areaId: number; tokenId: number; leaving?: boolean; staying?: boolean }
   | { kind: "trapSave"; levelId: number; trapId: number; tokenId: number } // out of combat: the one throw for a trap that sprang on them
   | { kind: "landSave"; levelId: number; tokenId: number; source: string; effects: number[] }
-  | { kind: "hazardSave"; levelId: number; hazardId: number; tokenId: number }; // out of combat: the one throw for a dormant hazard that sprang on them // out of combat: the one throw against effects landing from an item or improvisation
+  | { kind: "hazardSave"; levelId: number; hazardId: number; tokenId: number; when: "activated" | "enter" | "inside" | "leave" }; // out of combat: a save against a hazard, and what happened
 
  // out of combat: a save against a lasting area they walked into (left, stayed in)
 

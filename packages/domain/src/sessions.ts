@@ -58,9 +58,8 @@ export const RollPurpose = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rolloff"), levelId: LevelId, tokenId: TokenId }), // for a contested spot
   z.object({ kind: z.literal("effectSave"), levelId: LevelId, tokenId: TokenId, key: z.string() }), // against an effect landing mid-round
   z.object({ kind: z.literal("improvise"), id: z.number().int().positive() }),
-  z.object({ kind: z.literal("areaSave"), levelId: LevelId, areaId: HazardId, tokenId: TokenId, leaving: z.boolean().optional(), staying: z.boolean().optional() }), // out of a round: a hazard they walked into, stayed in or left
   z.object({ kind: z.literal("landSave"), levelId: LevelId, tokenId: TokenId, source: z.string(), effects: z.array(EffectId) }), // out of a round: effects landing from an item or improvisation
-  z.object({ kind: z.literal("hazardSave"), levelId: LevelId, hazardId: HazardId, tokenId: TokenId }), // out of a round: a dormant hazard activated on them
+  z.object({ kind: z.literal("hazardSave"), levelId: LevelId, hazardId: HazardId, tokenId: TokenId, when: z.enum(["activated", "enter", "inside", "leave"]) }), // out of a round: a save against a hazard, and what happened (activated on them; they came in, stayed in or left)
 ]);
 export type RollPurpose = z.infer<typeof RollPurpose>;
 

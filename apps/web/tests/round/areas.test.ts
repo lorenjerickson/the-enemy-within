@@ -99,7 +99,7 @@ test("a lasting area's effects land on those who fail its save", () => {
   assert.ok(r.effectInstances.get(2)?.some((a) => a.effect.name === "Burning"));
 });
 
-test("a player's character rolls their own area save: the round waits for it, then uses it", () => {
+test("a player's character rolls their own hazard save: the round waits for it, then uses it", () => {
   const movers = () => [mover(1, { col: 0, row: 0 }, [act("attack", { use: fireball(), aim: aimAt(5, 5) })]), mover(2, { col: 5, row: 5 })];
   const fighters = () => ({ 1: fighter({ dmg: 8 }), 2: fighter({ save: 1 }) });
   let key = "";

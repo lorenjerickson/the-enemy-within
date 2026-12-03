@@ -12,7 +12,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P2-HS](#item-p2-hs) | Hazard save: "area save" → "hazard save"; the script editor's hints | Productization | Next | 2026-12-03 | The missed M-E rename in code and messages, plus two script-editor suggestions behind the code (a door's `locked` isn't offered; `activate()`'s hint still says "switches it on; a trap springs"). Wording shown first. |
+| [P2-HS](#item-p2-hs) | Hazard save: "area save" → "hazard save"; the script editor's hints | Productization | In progress | 2026-12-03 | The missed M-E rename in code and messages, plus two script-editor suggestions behind the code (a door's `locked` isn't offered; `activate()`'s hint still says "switches it on; a trap springs"). Wording shown first. |
 | [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | Queued | 2026-11-29 | The next area: `services` for tokens and the effects on them. 41 app files import `lib/db/tokens`, 9 `lib/db/effects`; also map secrets (`lib/db/story`, 8) and the 2 direct `lib/db/connection` imports. Measured and split first. |
 | [P2-D1](#item-p2-d1) | A character's containers and stacks move to the tokens area | Productization | Queued with P2-6 | 2026-12-01 | `characterContainers`, `addToContainer`, `takeFromStack`, `takeCarried`: campaign state, not the catalogue (found in items, 4b). |
 | [P2-D2](#item-p2-d2) | Map tokens' `token_overhead` / `token_side` in the domain's words | Productization | Queued with P2-6 | 2026-12-01 | Still snake_case on map tokens (found in creatures, 4c). |
@@ -130,7 +130,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 <a id="item-p2-hs"></a>
 ### P2-HS. Hazard save: "area save" → "hazard save"; the script editor's hints
 
-Planned in maps (M-E) and missed; open on the domain language list ("Hazard save"). Code names in one step, then a Wording step with the rows shown to Loren first: messages saying "area save", and the script editor's suggestions (`apps/web/lib/scriptSchema.ts`: offer a door's `locked`; `activate()`'s hint in the activate words).
+Planned in maps (M-E) and missed; open on the domain language list ("Hazard save"). Progress: code done 2026-12-03 (one save against a hazard: `hazardSave { levelId, hazardId, tokenId, when }`, `when` activated / enter / inside / leave, replacing `areaSave` and the dormant-only `hazardSave`; a one-time migration for pending rolls; archive format 5; no screen message said "area save"). Left: a Wording step with the rows shown to Loren first: messages saying "area save", and the script editor's suggestions (`apps/web/lib/scriptSchema.ts`: offer a door's `locked`; `activate()`'s hint in the activate words).
 
 <a id="item-p2-6"></a>
 ### P2-6. Phase 2: tokens, and effects on tokens

@@ -31,7 +31,7 @@ export function catchInArea(levelId: number, l: LastingArea, tokenId: number, le
   // for it, settled when the roll comes in (this again, with its total); the GM's creatures roll now.
   const hasSave = !!l.damage && l.dc < NO_SAVE_DC;
   const checks: Check[] = hasSave ? [{ attr: l.save, dc: l.dc, decides: l.half ? "halves the damage" : "avoids the damage" }] : (l.effects ?? []).flatMap(effectCheck);
-  const totalOf = throwFor(levelId, tokenId, l.name, checks, { kind: "areaSave", levelId, areaId: l.id, tokenId, ...(leaving ? { leaving } : {}), ...(staying ? { staying } : {}) }, saveTotal);
+  const totalOf = throwFor(levelId, tokenId, l.name, checks, { kind: "hazardSave", levelId, hazardId: l.id, tokenId, when: leaving ? "leave" : staying ? "inside" : "enter" }, saveTotal);
   if (!totalOf) return `You ${doing[1]} ${l.name}! Roll your ${checks[0].attr} save.`;
   const exposures = l.lingers && !leaving ? getExposures(levelId) : null, extra = exposures ? exposureExtra(exposures, tokenId, harmOf(l)) : 0; // lingering: plus the build-up so far
   const whileIn = (l.fires ?? []).includes("inside") && !leaving; // its effects last while they're in it

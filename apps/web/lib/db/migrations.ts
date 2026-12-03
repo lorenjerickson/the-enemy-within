@@ -266,6 +266,17 @@ export function runMigrations(): void {
   // `{ kind: "area", area, to }`, on and set off now one (activate). Only that shape is touched.
   // A hazard's settings say activated by / by a trigger, deactivated, activated on (M-E2b; the domain's words): they
   // were setOffBy, byTrigger, off, sprung.
+  // One save against a hazard (P2-HS): { kind: "hazardSave", hazardId, when } (activated / enter / inside / leave); it
+  // was areaSave (areaId, leaving, staying) for a hazard catching someone, and hazardSave for a dormant one activating.
+  once("hazard saves (P2-HS)", () => {
+    for (const r of db.prepare<[], { id: number; action: string }>("SELECT id, action FROM roll_requests").all()) {
+      const a = JSON.parse(r.action) as Record<string, unknown>;
+      let next: Record<string, unknown> | null = null;
+      if (a.kind === "areaSave") { const { areaId, leaving, staying, ...rest } = a; next = { ...rest, kind: "hazardSave", hazardId: areaId, when: leaving ? "leave" : staying ? "inside" : "enter" }; }
+      else if (a.kind === "hazardSave" && a.when === undefined) next = { ...a, when: "activated" };
+      if (next) db.prepare("UPDATE roll_requests SET action = ? WHERE id = ?").run(JSON.stringify(next), r.id);
+    }
+  });
   once("hazard names (E2b)", () => {
     const names: Record<string, string> = { setOffBy: "activatedBy", byTrigger: "activatedByTrigger", off: "deactivated", sprung: "activatedOn" };
     for (const r of db.prepare<[], { id: number; spec: string }>("SELECT id, spec FROM hazards").all()) {

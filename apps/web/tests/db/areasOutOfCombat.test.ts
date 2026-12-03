@@ -106,7 +106,7 @@ test("a player's character rolls its own save against an area: asked as they wal
   assert.ok(w.told.some((t) => /You walk into Fire wall! Roll your agility save\./.test(t)), w.told.join(" | "));
   assert.equal(tokenHealth(tok)!.current, 20, "nothing yet");
   const req = getOpenRollRequest(pid)!;
-  assert.deepEqual(req.action, { kind: "areaSave", levelId: lv, areaId: id, tokenId: tok });
+  assert.deepEqual(req.action, { kind: "hazardSave", levelId: lv, hazardId: id, tokenId: tok, when: "enter" });
   assert.match(catchInArea(lv, getLastingArea(id)!, tok, false, false, 16), /You walk into Fire wall! You partly get clear but are hurt/);
   assert.equal(tokenHealth(tok)!.current, 17, "saved (16 vs 15): half of 6");
 });

@@ -302,11 +302,11 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
     success = true;
     outcome = improvisationRolled(a.id, { total: scored.total, natural: scored.parts?.[0]?.dice[0] ?? 0 });
   }
-  if (a.kind === "areaSave") {
-    // A lasting area they walked into (out of combat): it lands now, with their save.
-    const l = getLastingArea(a.areaId) ?? listHazards(a.levelId).find((x) => x.id === a.areaId);
+  if (a.kind === "hazardSave" && a.when !== "activated") {
+    // A hazard that caught them as they came in, stayed or left (out of combat): it lands now, with their save.
+    const l = getLastingArea(a.hazardId) ?? listHazards(a.levelId).find((x) => x.id === a.hazardId);
     success = !!l && scored.total >= l.dc;
-    outcome = l ? catchInArea(a.levelId, l, a.tokenId, a.leaving, a.staying, scored.total) : "It's gone.";
+    outcome = l ? catchInArea(a.levelId, l, a.tokenId, a.when === "leave", a.when === "inside", scored.total) : "It's gone.";
   }
   if (a.kind === "landSave") {
     // Effects landing on them from an item or improvisation (out of combat): their own saves, with this throw.
@@ -316,8 +316,8 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
     outcome = `${a.source}: ${lines.join("; ") || "no effect"}.`;
     services.gameSessions.log(currentScope(), `${me0?.name ?? who} rolls against ${a.source}: ${lines.join("; ")}.`);
   }
-  if (a.kind === "hazardSave") {
-    // A dormant hazard that sprang on them (out of combat): it lands now, with their throw.
+  if (a.kind === "hazardSave" && a.when === "activated") {
+    // A dormant hazard activated on them (out of combat): it lands now, with their throw.
     success = true;
     outcome = hazardRolled(a.levelId, a.hazardId, a.tokenId, scored.total);
   }
