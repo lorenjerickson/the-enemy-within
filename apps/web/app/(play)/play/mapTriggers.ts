@@ -47,7 +47,7 @@ export function fireTrigger(levelId: number, t: MapTrigger, tokenId: number | nu
     } else if (o.kind === "discovery") revealAndRun(o.discovery as DiscoveryId);
     else if (o.kind === "hazard") {
       const h = getLastingArea(o.hazard) as Hazard | undefined;
-      const ops: HazardOp[] = o.to === "deactivate" ? [{ id: o.hazard, to: "off" }] : h ? activating(h) : [];
+      const ops: HazardOp[] = o.to === "deactivate" ? [{ id: o.hazard, to: "deactivate" }] : h ? activating(h) : [];
       for (const op of ops) for (const [id, lines] of hazardNow(levelId, op)) told.set(id, [...(told.get(id) ?? []), ...lines]);
     }
     else if (o.kind === "script") {
@@ -80,14 +80,14 @@ export function triggersWhereStopped(levelId: number, tokenId: number, at: Point
 }
 
 /**
- * A hazard switched off; switched on (an active one catches whoever is in it now); set off (a dormant one springs, an
+ * A hazard deactivated; resumed (an active one catches whoever is in it now); activated (a dormant one goes off, an
  * active one catches whoever is in it now, whatever its timings). By a map trigger or a script. What each token is told.
  */
 export function hazardNow(levelId: number, op: HazardOp): Map<number, string[]> {
   const told = new Map<number, string[]>();
-  if (op.to !== "set off") setLastingAreaOff(op.id, op.to === "off");
-  const l = op.to === "off" ? undefined : (getLastingArea(op.id) as Hazard | undefined);
-  if (l && !l.deactivated && l.activation === "dormant" && op.to === "set off") for (const s of setOffHazard(levelId, l)) told.set(s.tokenId, [...(told.get(s.tokenId) ?? []), s.player]);
+  if (op.to !== "activate") setLastingAreaOff(op.id, op.to === "deactivate");
+  const l = op.to === "deactivate" ? undefined : (getLastingArea(op.id) as Hazard | undefined);
+  if (l && !l.deactivated && l.activation === "dormant" && op.to === "activate") for (const s of setOffHazard(levelId, l)) told.set(s.tokenId, [...(told.get(s.tokenId) ?? []), s.player]);
   else if (l && isActive(l, services.calendar.now(currentScope()))) for (const tok of listTokens(levelId)) if (inArea(l.area, { x: tok.col + 0.5, y: tok.row + 0.5 })) told.set(tok.id, [...(told.get(tok.id) ?? []), catchInArea(levelId, l, tok.id)]);
   spreadFire(levelId);
   return told;

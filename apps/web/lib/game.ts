@@ -100,13 +100,14 @@ export interface ScriptVfx { id: number; name: string; kind: string; intensity: 
 /** A hazard as scripts see it (by name, e.g. hazards['fog']): on switches it; inside is who's in it now; activate() switches it on and sets it off. */
 export interface ScriptHazard { id: number; name: string; on: boolean; readonly inside: Collection<Actor> }
 /** What a script did to a hazard, done after it's saved (by the play code: catching whoever is in it, fire spreading). */
-export type HazardOp = { id: number; to: "on" | "off" | "set off" };
+/** What happens to a hazard: activated (a dormant one goes off; an active one catches whoever is in it), deactivated, or resumed (a deactivated one active again). */
+export type HazardOp = { id: number; to: "activate" | "deactivate" | "resume" };
 let hazardOutcome: ((levelId: number, op: HazardOp) => void) | null = null;
 /** The play code says how a hazard switched on or set off plays out (so this module needn't import it). */
 export const setHazardOutcome = (f: (levelId: number, op: HazardOp) => void) => void (hazardOutcome = f);
 /** Activating a hazard (a script's activate(), "Activates when…"): switched on if it's off (an always-active one then catches whoever is in it); a trap, or one already on, set off too. */
 export const activating = (h: { id: number; deactivated?: boolean; activation?: string }): HazardOp[] =>
-  [...(h.deactivated ? [{ id: h.id, to: "on" as const }] : []), ...(!h.deactivated || h.activation === "dormant" ? [{ id: h.id, to: "set off" as const }] : [])];
+  [...(h.deactivated ? [{ id: h.id, to: "resume" as const }] : []), ...(!h.deactivated || h.activation === "dormant" ? [{ id: h.id, to: "activate" as const }] : [])];
 /** A door as scripts see it. */
 export interface ScriptDoor { id: number; name: string; open: boolean; locked: boolean }
 
@@ -418,10 +419,10 @@ function saveGame(game: Game, changes: ActorChanges | null, triggers: TriggerDef
   });
   // Hazards switched or set off: after saving (switching on catches whoever is in it; fire spreads).
   if (changes && game.locations.current) {
-    const switched = (game.locations.current as CurrentLocation).hazards.items.filter((h) => changes.hazardsOn.get(h.id) !== !!h.on).map((h): HazardOp => ({ id: h.id, to: h.on ? "on" : "off" }));
+    const switched = (game.locations.current as CurrentLocation).hazards.items.filter((h) => changes.hazardsOn.get(h.id) !== !!h.on).map((h): HazardOp => ({ id: h.id, to: h.on ? "resume" : "deactivate" }));
     for (const op of [...switched, ...changes.hazardOps]) {
       if (hazardOutcome) hazardOutcome(changes.levelId, op);
-      else if (op.to !== "set off") setLastingAreaOff(op.id, op.to === "off");
+      else if (op.to !== "activate") setLastingAreaOff(op.id, op.to === "deactivate");
     }
   }
   return settled;
@@ -734,7 +735,7 @@ export function fireTriggers(depth = 0): string[] {
 function hazardConditions(): void {
   for (const h of listScriptedHazards()) {
     const held = { ...h.whenHeld }, ops: HazardOp[] = [];
-    for (const [key, cond, to] of [["activates", h.activatesWhen, "on"], ["deactivates", h.deactivatesWhen, "off"]] as const) {
+    for (const [key, cond, to] of [["activates", h.activatesWhen, "resume"], ["deactivates", h.deactivatesWhen, "deactivate"]] as const) {
       if (!cond) continue;
       let holds = false;
       try {
@@ -744,7 +745,7 @@ function hazardConditions(): void {
         if (!(e instanceof ScriptError)) throw e;
         if (held[key] === undefined) services.gameSessions.log(currentScope(), `⚠ ${h.name}: "${cond}" failed (${e.message}).`);
       }
-      if (holds && !held[key]) ops.push(...(to === "on" ? activating(h) : [{ id: h.id, to }]));
+      if (holds && !held[key]) ops.push(...(to === "resume" ? activating(h) : [{ id: h.id, to }]));
       held[key] = holds;
     }
     if (JSON.stringify(held) !== JSON.stringify(h.whenHeld ?? {})) {
@@ -752,9 +753,9 @@ function hazardConditions(): void {
       updateLastingArea(h.id, { ...rest, whenHeld: held });
     }
     for (const op of ops) {
-      if (op === ops[0] || op.to === "off") services.gameSessions.log(currentScope(), `⚡ ${h.name} ${op.to === "off" ? "deactivates" : "activates"} (${op.to === "off" ? h.deactivatesWhen : h.activatesWhen}).`);
+      if (op === ops[0] || op.to === "deactivate") services.gameSessions.log(currentScope(), `⚡ ${h.name} ${op.to === "deactivate" ? "deactivates" : "activates"} (${op.to === "deactivate" ? h.deactivatesWhen : h.activatesWhen}).`);
       if (hazardOutcome) hazardOutcome(h.level_id, op);
-      else setLastingAreaOff(op.id, op.to === "off");
+      else setLastingAreaOff(op.id, op.to === "deactivate");
     }
   }
 }
