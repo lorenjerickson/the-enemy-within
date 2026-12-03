@@ -1,7 +1,7 @@
 import { SKILLS_BY_ATTRIBUTE } from "@/lib/attributes";
 import { listCharacters } from "@/lib/characters";
 import { withPaths } from "@tew/services/maps";
-import { listPartyMembers } from "@/lib/db/tokens";
+import { listPartyMembers } from "@/lib/characters";
 import { DiscoveryKind, type Discovery } from "@tew/domain";
 import type { Link } from "@tew/services/story";
 import { currentScope, services } from "@/lib/services";

@@ -3,7 +3,7 @@ import { has } from "@tew/services/access";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { listPlayerCharacters } from "@/lib/db/tokens";
+import { listPlayerCharacters } from "@/lib/characters";
 import { removePlayer, savePlayer } from "../actions";
 import { services } from "@/lib/services";
 

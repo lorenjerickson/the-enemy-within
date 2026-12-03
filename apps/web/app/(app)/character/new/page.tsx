@@ -2,7 +2,7 @@ import { has } from "@tew/services/access";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { listPlayerCharacters } from "@/lib/db/tokens";
+import { listPlayerCharacters } from "@/lib/characters";
 import CreatureForm from "../../campaign/bestiary/new/CreatureForm";
 import { equippableItems, professionOptions } from "../../campaign/characters/formOptions";
 import RankInput from "../../campaign/characters/RankInput";

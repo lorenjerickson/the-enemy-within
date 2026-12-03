@@ -2,7 +2,7 @@
  * Characters for the app (productization Phase 2, P2-6a-6): thin wrappers over services.characters with plain ids
  * (server code only: they reach the database; client components import the types from lib/catalog).
  */
-import type { CharacterId, CreatureId, RankId } from "@tew/domain";
+import type { CharacterId, CreatureId, RankId, UserId } from "@tew/domain";
 import type { Creature } from "@/lib/catalog";
 import type { CharacterFields } from "@tew/services/characters";
 import { currentScope, services } from "@/lib/services";
@@ -23,3 +23,23 @@ export const setCharacterRank = (id: number, rankId: number | null) =>
 
 /** Characters at a rank, by name. */
 export const charactersAtRank = (rankId: number) => services.characters.atRank(currentScope(), rankId as RankId);
+
+/** The player who plays a character, if any (null: the GM's own). */
+export const getCharacterPlayer = (id: number): number | null => getCharacter(id)?.playerId ?? null;
+
+export const setCharacterPlayer = (id: number, playerId: number | null) =>
+  services.characters.setPlayer(currentScope(), id as CharacterId, playerId as UserId | null);
+
+/** Each played character's player's name, by character id. */
+export const characterPlayers = (): Map<number, string> =>
+  new Map(listCharacters().flatMap((c): [number, string][] => { const p = c.playerId === null ? undefined : services.users.find(c.playerId); return p ? [[c.id, p.name]] : []; }));
+
+export const isInParty = (id: number): boolean => getCharacter(id)?.inParty ?? false;
+
+export const setInParty = (id: number, inParty: boolean) => services.characters.setInParty(currentScope(), id as CharacterId, inParty);
+
+/** The party (ticked "In the party"), by name. */
+export const listPartyMembers = () => services.characters.party(currentScope());
+
+/** A player's characters, by name. */
+export const listPlayerCharacters = (playerId: number) => services.characters.charactersOf(currentScope(), playerId as UserId);

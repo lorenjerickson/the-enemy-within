@@ -1,5 +1,5 @@
 import type { SessionId } from "@tew/domain";
-import { listPlayerCharacters } from "@/lib/db/tokens";
+import { listPlayerCharacters } from "@/lib/characters";
 import { setMember } from "./actions";
 import { currentScope, services } from "@/lib/services";
 

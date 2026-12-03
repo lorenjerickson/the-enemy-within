@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { listPlayerCharacters } from "@/lib/db/tokens";
+import { listPlayerCharacters } from "@/lib/characters";
 import FilterableList from "../../FilterableList";
 import { invitePlayer } from "./actions";
 import { services } from "@/lib/services";

@@ -2,7 +2,7 @@ import { has } from "@tew/services/access";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { listPlayerCharacters } from "@/lib/db/tokens";
+import { listPlayerCharacters } from "@/lib/characters";
 import AutoRefresh from "../AutoRefresh";
 import PlayerPresence from "../sessions/PlayerPresence";
 import { checkIn } from "./actions";
