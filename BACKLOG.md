@@ -12,14 +12,19 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | Next | 2026-11-29 | The next area: `services` for tokens and the effects on them. 41 app files import `lib/db/tokens`, 9 `lib/db/effects`; also map secrets (`lib/db/story`, 8) and the 2 direct `lib/db/connection` imports. Measured and split first. |
+| [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | In progress | 2026-11-29 | Split 2026-12-03 into P2-6a–6e, done in order (Loren). Live play on tokens goes with P2-7; one token per individual stays with 27. |
+| [P2-6a](#item-p2-6a) | Characters: records, players and party, ranks, containers and stacks | Productization | Next | 2026-12-03 | With P2-D1 and P2-D3. `lib/db/catalog`'s characters and `lib/db/tokens`' players and party behind a characters service. |
+| [P2-6b](#item-p2-6b) | Tokens: placing, moving, levels, labels, who's down, allegiance | Productization | Queued | 2026-12-03 | `MapToken` in the domain's words (with P2-D2) behind a tokens service. |
+| [P2-6c](#item-p2-6c) | Effects on tokens | Productization | Queued | 2026-12-03 | Effect instances, strain, aura passes, items' and creatures' standing effects (`lib/db/effects`) behind a service. |
+| [P2-6d](#item-p2-6d) | Map secrets, and the two direct database imports | Productization | Queued | 2026-12-03 | `lib/db/story`'s map secrets behind a service; the two `lib/db/connection` imports in `app/` gone. |
+| [P2-6e](#item-p2-6e) | The actor | Productization | Queued | 2026-12-03 | `Fighter` / `Combatant` / `Mover` → `Actor` (engine and app, `ActorPlan`); capabilities gathered from their sources (P2-D4, P2-D5); `GearAction` → `UsableAction`. |
 | [P2-D1](#item-p2-d1) | A character's containers and stacks move to the tokens area | Productization | Queued with P2-6 | 2026-12-01 | `characterContainers`, `addToContainer`, `takeFromStack`, `takeCarried`: campaign state, not the catalogue (found in items, 4b). |
 | [P2-D2](#item-p2-d2) | Map tokens' `token_overhead` / `token_side` in the domain's words | Productization | Queued with P2-6 | 2026-12-01 | Still snake_case on map tokens (found in creatures, 4c). |
 | [P2-D3](#item-p2-d3) | A character's rank and the catalogue's types out of `lib/db/catalog` | Productization | Queued with P2-6 | 2026-12-01 | Pages import them from storage (found in actions, 4d; 19 app imports). |
 | [P2-D4](#item-p2-d4) | The app's `Action` loses its three owner columns | Productization | Queued with P2-6 | 2026-12-01 | Inside lib it still carries them; the repository maps them to `grantedBy` (found in 4d). |
 | [P2-D5](#item-p2-d5) | The round engine reads actions and ranks through services | Productization | Queued with P2-6 | 2026-12-01 | `lib/combat` reads them through lib storage (found in 4d); with capabilities from their sources. |
 | [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Queued | 2026-11-29 | "Characters are their players'" on the domain language list: membership and the Tavern, wherever their screens fit (with users or tokens). |
-| [P2-7](#item-p2-7) | Phase 2: live play (encounters, rolls, rounds), thin | Productization | Queued | 2026-11-29 | Behind services, kept thin: Phase 4 rewrites it. 11, 10 and 8 app imports; also the language item "roll purpose" (a roll request's `action` → `purpose`). |
+| [P2-7](#item-p2-7) | Phase 2: live play (encounters, rolls, rounds), thin | Productization | Queued | 2026-11-29 | Behind services, kept thin: Phase 4 rewrites it. Also live play on tokens (statuses, hiding, assists, standing orders, walks, sightings, level-link prompts, targets; moved from P2-6, Loren 2026-12-03). 11, 10 and 8 app imports; also the language item "roll purpose" (a roll request's `action` → `purpose`). |
 | [P2-8](#item-p2-8) | Phase 2: media, thin | Productization | Queued | 2026-11-29 | Behind a service, kept thin: Phase 6 rewrites it. 12 app imports. |
 | [P2-9](#item-p2-9) | Phase 2 close-out | Productization | Queued | 2026-11-29 | `app/` imports no `lib/db`; the domain language list is empty; the end-of-phase checks and a play session; recheck polling's p50 against the baseline (P2-D15). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P2-9 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. |
@@ -126,6 +131,31 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [11](#item-11) | No tests | Code health |  | 2026-11-12 | npm test (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (tests/engine),… |
 
 ## Details
+
+<a id="item-p2-6a"></a>
+### P2-6a. Characters: records, players and party, ranks, containers and stacks
+
+With P2-D1 and P2-D3. `lib/db/catalog`'s characters and `lib/db/tokens`' players and party behind a characters service. Part of P2-6 (split 2026-12-03); measured and split into 5-minute steps when it starts.
+
+<a id="item-p2-6b"></a>
+### P2-6b. Tokens: placing, moving, levels, labels, who's down, allegiance
+
+`MapToken` in the domain's words (with P2-D2) behind a tokens service. Part of P2-6 (split 2026-12-03); measured and split into 5-minute steps when it starts.
+
+<a id="item-p2-6c"></a>
+### P2-6c. Effects on tokens
+
+Effect instances, strain, aura passes, items' and creatures' standing effects (`lib/db/effects`) behind a service. Part of P2-6 (split 2026-12-03); measured and split into 5-minute steps when it starts.
+
+<a id="item-p2-6d"></a>
+### P2-6d. Map secrets, and the two direct database imports
+
+`lib/db/story`'s map secrets behind a service; the two `lib/db/connection` imports in `app/` gone. Part of P2-6 (split 2026-12-03); measured and split into 5-minute steps when it starts.
+
+<a id="item-p2-6e"></a>
+### P2-6e. The actor
+
+`Fighter` / `Combatant` / `Mover` → `Actor` (engine and app, `ActorPlan`); capabilities gathered from their sources (P2-D4, P2-D5); `GearAction` → `UsableAction`. Part of P2-6 (split 2026-12-03); measured and split into 5-minute steps when it starts.
 
 <a id="item-p2-hs"></a>
 ### P2-HS. Hazard save: "area save" → "hazard save"; the script editor's hints
