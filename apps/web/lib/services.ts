@@ -4,6 +4,7 @@ import { creaturesService } from "@tew/services/creatures";
 import { effectsService } from "@tew/services/effects";
 import { itemsService } from "@tew/services/items";
 import { mapsService } from "@tew/services/maps";
+import { structuresService } from "@tew/services/structures";
 import { professionsService } from "@tew/services/professions";
 import { gameSessionsService } from "@tew/services/gameSessions";
 import { scriptStateService } from "@tew/services/scriptState";
@@ -14,6 +15,7 @@ import { sqliteCalendar } from "@/lib/db/calendarRepository";
 import { sqliteActions, sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { sqliteMaps } from "@/lib/db/mapsRepository";
+import { sqliteStructures } from "@/lib/db/structuresRepository";
 import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
 import { sqliteScriptState } from "@/lib/db/scriptStateRepository";
@@ -34,6 +36,7 @@ export const services = {
   effects: effectsService(sqliteEffects),
   items: itemsService(sqliteItems),
   maps: mapsService(sqliteMaps),
+  structures: structuresService(sqliteStructures),
   professions: professionsService(sqliteProfessions, sqliteRankGrants),
   users: usersService(sqliteUsers),
   gameSessions: gameSessionsService(sqliteGameSessions, calendar),
