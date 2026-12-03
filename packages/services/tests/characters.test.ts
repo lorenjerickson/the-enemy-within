@@ -23,6 +23,8 @@ export function memoryCharacters(creatures: Map<number, string> = new Map([[1, "
     setPlayer: (_s, id, playerId) => set(id, { playerId }),
     setRank: (_s, id, rankId) => set(id, { rankId }),
     setInParty: (_s, id, inParty) => set(id, { inParty }),
+    saveHealth: (_s, id, currentHealth) => set(id, { currentHealth: { ...currentHealth } }),
+    saveScriptState: (_s, id, st) => set(id, structuredClone(st)),
   };
 }
 
@@ -38,4 +40,12 @@ test("a player's characters, the party and who holds a rank are read from the ch
   assert.deepEqual(chars.charactersOf(SINGLE, 5 as UserId).map((c) => c.name), ["Bea"]);
   assert.deepEqual(chars.party(SINGLE).map((c) => c.name), ["Al"]);
   assert.deepEqual(chars.atRank(SINGLE, 3 as RankId).map((c) => c.name), ["Bea"]);
+});
+
+test("health is rolled from the formula the first time, then kept; saved as whole numbers", () => {
+  const chars = charactersService(memoryCharacters());
+  const id = chars.saveCharacter(SINGLE, null, null, { startedFrom: null, name: "Cy", description: "", image: null, tokenOverhead: null, tokenSide: null, height: 1.7, type: "humanoid", attributes: {}, equipment: {}, health: "12", movement: {} } as never);
+  assert.deepEqual(chars.health(SINGLE, id), { current: 12, maximum: 12, temporary: 0 });
+  chars.saveHealth(SINGLE, id, { current: 4.6, maximum: -2, temporary: -1 });
+  assert.deepEqual(chars.health(SINGLE, id), { current: 5, maximum: 0, temporary: 0 });
 });

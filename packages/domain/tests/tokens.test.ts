@@ -6,7 +6,7 @@ const here = { locationId: 1, levelId: 2, col: 4, row: 5 };
 
 test("individuals and tokens: a creature placed in the world and its state in a campaign; a player's character; one token per individual", () => {
   assert.equal(PlacedCreature.parse({ id: 1, creatureId: 3, start: here, allegiance: null }).creatureId, 3);
-  const state = PlacedCreatureState.parse({ campaignId: 1, placedCreatureId: 1, health: { current: 3, max: 7, temp: 0 }, equipment: null, allegiance: "hostile" });
+  const state = PlacedCreatureState.parse({ campaignId: 1, placedCreatureId: 1, health: { current: 3, maximum: 7, temporary: 0 }, equipment: null, allegiance: "hostile" });
   assert.equal(state.health?.current, 3);
   assert.equal(PlacedCreatureState.safeParse({ ...state, allegiance: "friend" }).success, false);
   const ada = { id: 4, playerId: 2, worldId: 1, startedFrom: null, name: "Ada", description: "", image: null, tokenOverhead: null, tokenSide: null, height: 1.7, type: "humanoid",

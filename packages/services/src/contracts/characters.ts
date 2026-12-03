@@ -33,4 +33,13 @@ export function charactersContract(name: string, repo: () => CharacterRepository
     r.removeCharacter(scope, id);
     assert.equal(r.character(scope, id), undefined);
   });
+
+  test(`${name}: a character's health, attributes and tags are kept`, () => {
+    const r = repo();
+    const id = r.saveCharacter(scope, null, null, SHEET);
+    r.saveHealth(scope, id, { current: 7, maximum: 15, temporary: 3 });
+    r.saveScriptState(scope, id, { attributes: { ...SHEET.attributes, might: 16 }, tags: ["strong"] });
+    const c = r.character(scope, id)!;
+    assert.deepEqual([c.currentHealth, c.attributes.might, c.tags], [{ current: 7, maximum: 15, temporary: 3 }, 16, ["strong"]]);
+  });
 }

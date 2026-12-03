@@ -26,8 +26,8 @@ export type MapPosition = z.infer<typeof MapPosition>;
 export const Allegiance = z.enum(["party", "hostile", "neutral"]);
 export type Allegiance = z.infer<typeof Allegiance>;
 
-/** Health on a token: now, the most, and temporary health (lost first). */
-export const Health = z.object({ current: z.number(), max: z.number(), temp: z.number() });
+/** Health now, its maximum (rolled once from a health formula), and temporary health (lost first): the words scripts use. */
+export const Health = z.object({ current: z.number(), maximum: z.number(), temporary: z.number() });
 export type Health = z.infer<typeof Health>;
 
 /** An individual: a character or a creature. Each has exactly one token. */
