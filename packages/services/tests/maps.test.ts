@@ -22,6 +22,7 @@ export function memoryMaps(): MapRepository {
       Object.assign(locations.find((x) => x.id === id)!, l);
       return id;
     },
+    level: (_s, id) => levels.find((l) => l.id === id),
     levels: (_s, at) => { if (!of(at).length) levels.push(newLevel(at, "Ground", 0)); return of(at).map((l) => ({ ...l, hidden: [...l.hidden] })); },
     addLevel: (_s, at, name) => { const l = newLevel(at, name, Math.max(-1, ...of(at).map((x) => x.position)) + 1); levels.push(l); return l.id; },
     removeLevel: (_s, id) => void levels.splice(levels.findIndex((l) => l.id === id), 1),

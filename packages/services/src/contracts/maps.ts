@@ -24,6 +24,7 @@ export function mapsContract(name: string, repo: () => MapRepository, scope: Cam
     r.saveLevelSettings(scope, up, { illumination: 0.25, figureHeight: 2, hideWalls: true });
     r.setLayerHidden(scope, up, "notes", true);
     const attic = r.levels(scope, at)[0];
+    assert.deepEqual(r.level(scope, up), attic, "one level by its id");
     assert.deepEqual([attic.illumination, attic.figureHeight, attic.hideWalls, attic.hidden, attic.locationId], [0.25, 2, true, ["notes"], at]);
     r.setLayerHidden(scope, up, "notes", false);
     r.removeLevel(scope, r.levels(scope, at)[1].id);

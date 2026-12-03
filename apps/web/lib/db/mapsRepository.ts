@@ -16,6 +16,11 @@ export const sqliteMaps: MapRepository = {
   location(scope, id) { assertSingle(scope); const l = getLocation(id); return l ? { ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId } : undefined; },
   saveLocation(scope, id, l) { assertSingle(scope); return saveLocation(id, l) as LocationId; },
   levels(scope, locationId) { assertSingle(scope); return listLevels(locationId).map((l) => ({ ...l, id: l.id as LevelId, locationId: l.locationId as LocationId })); },
+  level(scope, levelId) {
+    assertSingle(scope);
+    const at = db.prepare<[number], { location_id: number }>("SELECT location_id FROM map_levels WHERE id = ?").get(levelId)?.location_id;
+    return at === undefined ? undefined : this.levels(scope, at as LocationId).find((l) => l.id === levelId);
+  },
   addLevel(scope, locationId, name, relativeTo) { assertSingle(scope); return addLevel(locationId, name, relativeTo) as LevelId; },
   removeLevel(scope, levelId) { assertSingle(scope); removeLevel(levelId); },
   saveLevelSettings(scope, levelId, s) {
