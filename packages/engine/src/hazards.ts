@@ -56,13 +56,13 @@ export const traitAt = (hazards: Hazard[], trait: Trait, p: { x: number; y: numb
 
 /** Whether it's doing anything at `now` (game minutes): on, not spent, and always active until it ends, or triggered and still active. */
 export function isActive(h: Hazard, now: number): boolean {
-  if (h.off || h.spent || now >= h.ends) return false;
+  if (h.deactivated || h.spent || now >= h.ends) return false;
   if ((h.activation ?? "always") === "always") return true;
   return h.activeUntil !== undefined && now < h.activeUntil;
 }
 
 /** Whether someone doing `what` there sets a dormant hazard off. */
-export const setsOff = (h: Hazard, what: ActivatedBy): boolean => h.activation === "dormant" && !h.off && !h.spent && (h.activatedBy ?? []).includes(what);
+export const setsOff = (h: Hazard, what: ActivatedBy): boolean => h.activation === "dormant" && !h.deactivated && !h.spent && (h.activatedBy ?? []).includes(what);
 
 /** Whether it may go off on (or catch) this token: who it's for, and how often (once / once each / every time). */
 export const mayCatch = (h: Hazard, tokenId: number, side: Allegiance): boolean =>
@@ -86,13 +86,13 @@ export const rearm = (h: Hazard): Hazard => (h.spent ? h : { ...h, sprung: [], a
 
 /** Whether a player's character sees it: always (shown), once triggered or found (hidden: found, or saw it go off), never (GM only). */
 export function seenBy(h: Hazard, tokenId: number): boolean {
-  if (h.spent || h.off) return false;
+  if (h.spent || h.deactivated) return false;
   const v = h.visibility ?? "shown";
   return v === "shown" || (v === "hidden" && (!!h.found || (h.seenBy ?? []).includes(tokenId)));
 }
 
 /** Whether a player near it hears its sound: when they can see it, or always with "play sound while hidden". */
-export const heardBy = (h: Hazard, tokenId: number, now: number): boolean => !!h.sound && !h.off && !h.spent && now < h.ends && h.visibility !== "gm" && (seenBy(h, tokenId) || !!h.soundHidden); // a dormant one too (a hiss before the gas)
+export const heardBy = (h: Hazard, tokenId: number, now: number): boolean => !!h.sound && !h.deactivated && !h.spent && now < h.ends && h.visibility !== "gm" && (seenBy(h, tokenId) || !!h.soundHidden); // a dormant one too (a hiss before the gas)
 
 /**
  * A trap as a hazard (the one-time move from the Traps layer): dormant, set off by what set it off (none: only a map

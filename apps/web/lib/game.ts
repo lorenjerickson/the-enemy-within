@@ -105,8 +105,8 @@ let hazardOutcome: ((levelId: number, op: HazardOp) => void) | null = null;
 /** The play code says how a hazard switched on or set off plays out (so this module needn't import it). */
 export const setHazardOutcome = (f: (levelId: number, op: HazardOp) => void) => void (hazardOutcome = f);
 /** Activating a hazard (a script's activate(), "Activates when…"): switched on if it's off (an always-active one then catches whoever is in it); a trap, or one already on, set off too. */
-export const activating = (h: { id: number; off?: boolean; activation?: string }): HazardOp[] =>
-  [...(h.off ? [{ id: h.id, to: "on" as const }] : []), ...(!h.off || h.activation === "dormant" ? [{ id: h.id, to: "set off" as const }] : [])];
+export const activating = (h: { id: number; deactivated?: boolean; activation?: string }): HazardOp[] =>
+  [...(h.deactivated ? [{ id: h.id, to: "on" as const }] : []), ...(!h.deactivated || h.activation === "dormant" ? [{ id: h.id, to: "set off" as const }] : [])];
 /** A door as scripts see it. */
 export interface ScriptDoor { id: number; name: string; open: boolean; locked: boolean }
 
@@ -222,10 +222,10 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
     .filter((s) => s.kind === "door")
     .map((s): ScriptDoor => ({ id: s.id, name: s.name ?? `Door ${s.id}`, open: !!s.open, locked: !!s.locked }));
   const hazards = (listLastingAreas(levelId) as Hazard[]).filter((h) => !h.spent).map((h): ScriptHazard => {
-    changes.hazardsOn.set(h.id, !h.off);
-    const z = { id: h.id, name: h.name, on: !h.off } as ScriptHazard;
+    changes.hazardsOn.set(h.id, !h.deactivated);
+    const z = { id: h.id, name: h.name, on: !h.deactivated } as ScriptHazard;
     Object.defineProperty(z, "inside", { enumerable: false, get: () => new Collection("actor", actorsColl.items.filter((a) => a.position && inArea(h.area, { x: a.position.col + 0.5, y: a.position.row + 0.5 }))) });
-    Object.defineProperty(z, "activate", { enumerable: false, value: new Method(() => void changes.hazardOps.push(...activating({ ...h, off: !z.on }))) });
+    Object.defineProperty(z, "activate", { enumerable: false, value: new Method(() => void changes.hazardOps.push(...activating({ ...h, deactivated: !z.on }))) });
     return z;
   });
   return [

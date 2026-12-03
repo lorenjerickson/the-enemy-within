@@ -45,8 +45,8 @@ import type { RoundTrap } from "@/lib/resolveRound";
 
 /** A level's traps for a round, with the effects they put on filled in. */
 /** Dormant hazards that obscure sight once set off (smoke), by their trap ids in the round. */
-const smokeTrapsOn = (levelId: number) => new Map((listLastingAreas(levelId) as Hazard[]).filter((h) => h.activation === "dormant" && h.obscures && !h.off && !h.spent).map((h) => [-h.id, h.area]));
-const roundTraps = (levelId: number): RoundTrap[] => (listLastingAreas(levelId) as Hazard[]).filter((h) => h.activation === "dormant" && !h.off && !h.spent).map(asRoundTrap); // dormant hazards spring as the engine's traps (negative ids)
+const smokeTrapsOn = (levelId: number) => new Map((listLastingAreas(levelId) as Hazard[]).filter((h) => h.activation === "dormant" && h.obscures && !h.deactivated && !h.spent).map((h) => [-h.id, h.area]));
+const roundTraps = (levelId: number): RoundTrap[] => (listLastingAreas(levelId) as Hazard[]).filter((h) => h.activation === "dormant" && !h.deactivated && !h.spent).map(asRoundTrap); // dormant hazards spring as the engine's traps (negative ids)
 
 /**
  * Game time passing out of an encounter: every 6 s is a round for effects (Poisoned…) on a level with no encounter

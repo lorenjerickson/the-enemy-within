@@ -11,8 +11,8 @@ import { movementBlockers, type Segment } from "@/lib/visibility";
 
 /** Until E2b's migration: a hazard's stored settings under their old names (set off by…) read under the domain's. */
 function asSpec(spec: Record<string, unknown>): Omit<Hazard, "id" | "name" | "ends"> {
-  const { setOffBy, byTrigger, ...rest } = spec;
-  return { ...rest, ...(setOffBy !== undefined && { activatedBy: setOffBy }), ...(byTrigger !== undefined && { activatedByTrigger: byTrigger }) } as Omit<Hazard, "id" | "name" | "ends">;
+  const { setOffBy, byTrigger, off, ...rest } = spec;
+  return { ...rest, ...(setOffBy !== undefined && { activatedBy: setOffBy }), ...(byTrigger !== undefined && { activatedByTrigger: byTrigger }), ...(off !== undefined && { deactivated: off }) } as Omit<Hazard, "id" | "name" | "ends">;
 }
 
 export function addLastingArea(levelId: number, a: Omit<LastingArea, "id">): number {
@@ -97,7 +97,7 @@ export function setLastingAreaOff(id: number, off: boolean): void {
   const a = getLastingArea(id);
   if (!a) return;
   const { id: _id, level_id: _l, ...rest } = a;
-  updateLastingArea(id, { ...rest, off: off || undefined });
+  updateLastingArea(id, { ...rest, deactivated: off || undefined });
   if (off) endAreaEffects(id); // switched off: its effects on whoever is inside end as if they'd left (E6-5)
 }
 

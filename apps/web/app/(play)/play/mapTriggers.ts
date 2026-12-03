@@ -87,7 +87,7 @@ export function hazardNow(levelId: number, op: HazardOp): Map<number, string[]> 
   const told = new Map<number, string[]>();
   if (op.to !== "set off") setLastingAreaOff(op.id, op.to === "off");
   const l = op.to === "off" ? undefined : (getLastingArea(op.id) as Hazard | undefined);
-  if (l && !l.off && l.activation === "dormant" && op.to === "set off") for (const s of setOffHazard(levelId, l)) told.set(s.tokenId, [...(told.get(s.tokenId) ?? []), s.player]);
+  if (l && !l.deactivated && l.activation === "dormant" && op.to === "set off") for (const s of setOffHazard(levelId, l)) told.set(s.tokenId, [...(told.get(s.tokenId) ?? []), s.player]);
   else if (l && isActive(l, services.calendar.now(currentScope()))) for (const tok of listTokens(levelId)) if (inArea(l.area, { x: tok.col + 0.5, y: tok.row + 0.5 })) told.set(tok.id, [...(told.get(tok.id) ?? []), catchInArea(levelId, l, tok.id)]);
   spreadFire(levelId);
   return told;

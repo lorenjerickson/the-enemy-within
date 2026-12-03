@@ -269,7 +269,7 @@ function settleRoll(who: string, me0: ActorToken | undefined, a: RollAction, sco
       if (s.discovery_id) revealAndRun(s.discovery_id as DiscoveryId); // into the party's journals
     }
     // Hidden hazards (a pit, a pocket of gas) in range whose find DC they beat (each has its own); not spent or off.
-    const areas = me ? (listLastingAreas(me.level_id) as Hazard[]).filter((l) => l.visibility === "hidden" && !l.found && !l.spent && !l.off && scored.total >= (l.findDc ?? 14) && caughtByNear(l, { x: me.col + 0.5, y: me.row + 0.5 })) : [];
+    const areas = me ? (listLastingAreas(me.level_id) as Hazard[]).filter((l) => l.visibility === "hidden" && !l.found && !l.spent && !l.deactivated && scored.total >= (l.findDc ?? 14) && caughtByNear(l, { x: me.col + 0.5, y: me.row + 0.5 })) : [];
     for (const l of areas) setLastingAreaFound(l.id);
     // Hidden map triggers (a pressure plate) in range whose Search DC they beat.
     const plates = me ? listMapTriggers(me.level_id).filter((t) => t.visibility === "hidden" && !t.found && scored.total >= (t.findDc ?? 14) && distanceToTrap(t.area, { x: me.col + 0.5, y: me.row + 0.5 }) <= SEARCH_RANGE + 0.5) : [];

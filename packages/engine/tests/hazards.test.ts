@@ -11,7 +11,7 @@ test("an area as it was is an always-active hazard: active until it ends or is s
   assert.ok(isActive(wall, now));
   assert.ok(catchesWhen(wall, now, "enter") && !catchesWhen(wall, now, "start"));
   assert.ok(!isActive(wall, now + 1), "burnt out");
-  assert.ok(!isActive({ ...wall, off: true }, now));
+  assert.ok(!isActive({ ...wall, deactivated: true }, now));
   assert.ok(!setsOff(wall, "enter"), "nothing to set off");
 });
 

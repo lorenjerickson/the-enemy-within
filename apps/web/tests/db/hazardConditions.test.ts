@@ -13,9 +13,9 @@ test("a hazard activates or deactivates as its script condition becomes true (no
   const lv = level(), rat = addCreatureToken(lv, creature("Rat", { health: "20" }), 2, 0), hp = tokenHealth(rat)!.current;
   const id = addLastingArea(lv, {
     name: "Steam vent", look: "fog", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 1, h: 1 }), drawn: true, ends: UNTIL_REMOVED,
-    damage: "4", damageType: "fire", save: "agility", dc: 99, half: false, fires: ["enter"], off: true, activatesWhen: "game.vars.valveOpen", deactivatesWhen: "game.vars.valveShut",
+    damage: "4", damageType: "fire", save: "agility", dc: 99, half: false, fires: ["enter"], deactivated: true, activatesWhen: "game.vars.valveOpen", deactivatesWhen: "game.vars.valveShut",
   } as Omit<Hazard, "id">);
-  const off = () => !!(getLastingArea(id) as Hazard).off;
+  const off = () => !!(getLastingArea(id) as Hazard).deactivated;
   tryGameScript("game.vars.other = 1"); // a change: checked, nothing holds
   assert.equal(off(), true);
   tryGameScript("game.vars.valveOpen = true");
