@@ -78,3 +78,10 @@ test("an archive from before D1b (format 2) is refused with a clear message, and
   await assert.rejects(importCampaignFile(zip), /cannot be imported because it is incompatible with the current application version/);
   assert.equal(listItems().length, before, "tables untouched");
 });
+
+test("an archive from before E2b (format 3) is refused, and nothing changes", async () => {
+  const before = listItems().length;
+  const zip = zipAt("old3.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/3", exported: "2026-12-03", tables: { items: [] } })) }));
+  await assert.rejects(importCampaignFile(zip), /incompatible with the current application version/);
+  assert.equal(listItems().length, before, "tables untouched");
+});

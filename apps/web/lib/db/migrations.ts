@@ -264,6 +264,16 @@ export function runMigrations(): void {
   once("effect-copies", effectCopies);
   // A trigger's (or an improvisation's) hazard outcome says activate / deactivate (M-D1b; Loren, 2026-12-02): it was
   // `{ kind: "area", area, to }`, on and set off now one (activate). Only that shape is touched.
+  // A hazard's settings say activated by / by a trigger, deactivated, activated on (M-E2b; the domain's words): they
+  // were setOffBy, byTrigger, off, sprung.
+  once("hazard names (E2b)", () => {
+    const names: Record<string, string> = { setOffBy: "activatedBy", byTrigger: "activatedByTrigger", off: "deactivated", sprung: "activatedOn" };
+    for (const r of db.prepare<[], { id: number; spec: string }>("SELECT id, spec FROM hazards").all()) {
+      const spec = JSON.parse(r.spec) as Record<string, unknown>;
+      const next = JSON.stringify(Object.fromEntries(Object.entries(spec).map(([k, v]) => [names[k] ?? k, v])));
+      if (next !== r.spec) db.prepare("UPDATE hazards SET spec = ? WHERE id = ?").run(next, r.id);
+    }
+  });
   once("hazard outcomes (D1b)", () => {
     const walk = (v: unknown): unknown => {
       if (Array.isArray(v)) return v.map(walk);

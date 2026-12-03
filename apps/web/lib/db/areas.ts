@@ -9,12 +9,6 @@ import { impassableEdges, isActive, type Hazard } from "@/lib/hazards";
 import { listStructures } from "@/lib/db/structures";
 import { movementBlockers, type Segment } from "@/lib/visibility";
 
-/** Until E2b's migration: a hazard's stored settings under their old names (set off by…) read under the domain's. */
-function asSpec(spec: Record<string, unknown>): Omit<Hazard, "id" | "name" | "ends"> {
-  const { setOffBy, byTrigger, off, sprung, ...rest } = spec;
-  return { ...rest, ...(setOffBy !== undefined && { activatedBy: setOffBy }), ...(byTrigger !== undefined && { activatedByTrigger: byTrigger }), ...(off !== undefined && { deactivated: off }), ...(sprung !== undefined && { activatedOn: sprung }) } as Omit<Hazard, "id" | "name" | "ends">;
-}
-
 export function addLastingArea(levelId: number, a: Omit<LastingArea, "id">): number {
   const { name, ends, ...spec } = a;
   for (const { id } of db.prepare<[number], { id: number }>("SELECT id FROM hazards WHERE ends <= ?").all(getGameTime())) endAreaEffects(id); // run out: as if left
@@ -59,7 +53,7 @@ export function listHazards(levelId: number): LastingArea[] {
 /** One lasting area (or none, gone or run out). */
 export function getLastingArea(id: number): (LastingArea & { level_id: number }) | undefined {
   const r = db.prepare<[number], { id: number; level_id: number; name: string; ends: number; spec: string }>("SELECT id, level_id, name, ends, spec FROM hazards WHERE id = ?").get(id);
-  return r ? { id: r.id, level_id: r.level_id, name: r.name, ends: r.ends, ...asSpec(JSON.parse(r.spec)) } : undefined;
+  return r ? { id: r.id, level_id: r.level_id, name: r.name, ends: r.ends, ...JSON.parse(r.spec) } : undefined;
 }
 
 /** Fire reaches these flammable areas: each burns for a few rounds (`ignite`), then it's spent. */
@@ -123,7 +117,7 @@ export function listScriptedHazards(): (Hazard & { level_id: number })[] {
   return db
     .prepare<[number], { id: number; level_id: number; name: string; ends: number; spec: string }>("SELECT id, level_id, name, ends, spec FROM hazards WHERE ends > ? AND (spec LIKE '%\"activatesWhen\":\"_%' OR spec LIKE '%\"deactivatesWhen\":\"_%') ORDER BY id")
     .all(getGameTime())
-    .map((r) => ({ id: r.id, level_id: r.level_id, name: r.name, ends: r.ends, ...asSpec(JSON.parse(r.spec)) }));
+    .map((r) => ({ id: r.id, level_id: r.level_id, name: r.name, ends: r.ends, ...JSON.parse(r.spec) }));
 }
 
 /** A level's lasting areas still in effect. */
@@ -131,7 +125,7 @@ export function listLastingAreas(levelId: number): LastingArea[] {
   return db
     .prepare<[number, number], { id: number; name: string; ends: number; spec: string }>("SELECT id, name, ends, spec FROM hazards WHERE level_id = ? AND ends > ? ORDER BY id")
     .all(levelId, getGameTime())
-    .map((r) => ({ id: r.id, name: r.name, ends: r.ends, ...asSpec(JSON.parse(r.spec)) }));
+    .map((r) => ({ id: r.id, name: r.name, ends: r.ends, ...JSON.parse(r.spec) }));
 }
 
 export function removeLastingArea(id: number): void {
