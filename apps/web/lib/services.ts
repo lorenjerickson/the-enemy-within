@@ -24,6 +24,9 @@ import { sqliteMapThings } from "@/lib/db/mapThingsRepository";
 import { sqliteTriggers } from "@/lib/db/triggersRepository";
 import { sqliteHazards } from "@/lib/db/hazardsRepository";
 import { sqliteCharacters } from "@/lib/db/charactersRepository";
+import { sqliteTokens } from "@/lib/db/tokensRepository";
+import { tokensService } from "@tew/services/tokens";
+import { leaveEncounter, recordSighting } from "@/lib/db/tokens";
 import { endAreaEffects } from "@/lib/db/effects";
 import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
@@ -50,6 +53,7 @@ export const services = {
   triggers: triggersService(sqliteTriggers),
   hazards: hazardsService(sqliteHazards, { now: (scope) => calendar.now(scope), endEffects: (_scope, id) => endAreaEffects(id) }),
   characters,
+  tokens: tokensService(sqliteTokens, { sighted: (_s, id) => recordSighting(id), leftLevel: (_s, id, from) => leaveEncounter(id, from) }),
   professions: professionsService(sqliteProfessions, sqliteRankGrants),
   users: usersService(sqliteUsers),
   gameSessions: gameSessionsService(sqliteGameSessions, calendar),

@@ -183,7 +183,13 @@ export function moveTokenToLevel(id: number, levelId: number, col: number, row: 
     const from = db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(id)?.level_id;
     db.prepare<[number, number, number, number]>("UPDATE map_tokens SET level_id = ?, col = ?, row = ? WHERE id = ?").run(levelId, col, row, id);
     recordSighting(id);
-    if (from === undefined) return;
+    if (from !== undefined) leaveEncounter(id, from);
+  })();
+}
+
+/** A token that left a level leaves the encounter there: its round plan, its place in the turn order, the waiting list. */
+export function leaveEncounter(id: number, from: number): void {
+  db.transaction(() => {
     db.prepare("DELETE FROM round_plans WHERE level_id = ? AND token_id = ?").run(from, id);
     const enc = getEncounter(from);
     if (!enc) return;
@@ -196,7 +202,7 @@ export function moveTokenToLevel(id: number, levelId: number, col: number, row: 
   })();
 }
 
-function recordSighting(tokenId: number): void {
+export function recordSighting(tokenId: number): void {
   db.prepare<[number]>(
     "INSERT OR IGNORE INTO sightings SELECT character_id, level_id, col + 0.5, row + 0.5 FROM map_tokens WHERE id = ? AND character_id IS NOT NULL"
   ).run(tokenId);
