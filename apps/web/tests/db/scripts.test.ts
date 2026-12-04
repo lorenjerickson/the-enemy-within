@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character } from "./seed";
-import { getCharacter } from "@/lib/db/catalog";
+import { getCharacter } from "@/lib/characters";
 import { getVars, listActiveScriptTriggers } from "@/lib/db/story";
 import { setGameTime } from "@/lib/db/calendar";
 import { characterHealth } from "@/lib/health";

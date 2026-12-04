@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
 import { db } from "@/lib/db/connection";
-import { getCharacter } from "@/lib/db/catalog";
+import { getCharacter } from "@/lib/characters";
 import { placeCharacterToken } from "@/lib/db/tokens";
 import { settleSpeeds } from "@/lib/db/effectCatalog";
 import { speedFps, speedOf } from "@/lib/creatureChanges";

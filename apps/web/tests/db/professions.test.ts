@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character } from "./seed";
-import { getCharacterRank, setCharacterRank } from "@/lib/db/catalog";
+import { getCharacterRank, setCharacterRank } from "@/lib/characters";
 import { listCharacterRankIds } from "@/lib/db/professions";
 import { addRankModifier, deleteRank, laterRanks, linkRanks, moveRank, rankChain, saveRank, saveProfession, startingRanks } from "@/lib/db/professions";
 import { professionStatuses } from "@/lib/creatureChanges";

@@ -5,7 +5,7 @@ import { character, creature, item, level } from "./seed";
 import { addEffectInstance, setStandingEffects } from "@/lib/db/effects";
 import { effectToApply, saveEffectDef } from "@/lib/db/effectCatalog";
 import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
-import { setCharacterRank } from "@/lib/db/catalog";
+import { setCharacterRank } from "@/lib/characters";
 import { addRankModifier, saveRank, saveProfession } from "@/lib/db/professions";
 import { fightersOn } from "@/lib/combat";
 import { withSeed } from "@/lib/dice";

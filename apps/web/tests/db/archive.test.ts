@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { character, item } from "./seed";
 import { db } from "@/lib/db/connection";
-import { getCharacter, listCharacters } from "@/lib/db/catalog";
+import { getCharacter, listCharacters } from "@/lib/characters";
 import { listItems } from "@/lib/db/items";
 import { exportCampaign, importCampaignFile } from "@/lib/campaignArchive";
 import { IMAGE_DIR } from "@/lib/images";

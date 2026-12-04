@@ -29,7 +29,6 @@ import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
 import { sqliteScriptState } from "@/lib/db/scriptStateRepository";
 import { sqliteStory } from "@/lib/db/storyRepository";
-import type { CharacterId } from "@tew/domain";
 
 /**
  * The application services, built on the SQLite repositories (productization Phase 2). Server actions and pages call
