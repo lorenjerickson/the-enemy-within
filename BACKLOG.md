@@ -263,7 +263,7 @@ Found in the Phase 2 play session (2026-12-04): two item secrets placed on the m
 <a id="item-p2-9"></a>
 ### P2-9. Phase 2 close-out
 
-The end-of-phase checks are in docs/productization.md ("Checked at the end of every phase").
+The end-of-phase checks are in docs/productization.md ("Checked at the end of every phase"). P2-9a (2026-12-04, branch `m/p2-9a`): 35 found not to be a bug, 36 and 40 fixed; about 36 minutes of work (09:13–09:50 UTC, less a 1-minute hold), of which about 22 went on the checks: the tests now take about 3 minutes and had to be run in chunks (two runs stopped at the 3-minute limit first).
 
 <a id="item-p2-d15"></a>
 ### P2-D15. Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell)
