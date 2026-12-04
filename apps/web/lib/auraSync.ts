@@ -3,7 +3,7 @@
  * or sides change, those within an aura get its effect and those out of it lose it. (In a round, the engine does
  * this every second.) A save as it lands is rolled here by the server for now (backlog: players roll their own).
  */
-import { downTokens, listTokens, tokenLabels } from "@/lib/db/tokens";
+import { downTokens, listTokens, tokenLabels } from "@/lib/tokens";
 import { listEffectInstances, listAuraPasses, saveEffectInstances, saveAuraPasses } from "@/lib/db/effects";
 import { fightersOn } from "@/lib/combat";
 import { auraEffectInstance, aurasOf, auraWants, syncAuras } from "@/lib/auras";

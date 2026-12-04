@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { character, level } from "./seed";
 import { addVfx } from "./mapSetup";
 import { db } from "@/lib/db/connection";
-import { placeCharacterToken } from "@/lib/db/tokens";
+import { placeCharacterToken } from "@/lib/tokens";
 import { seenFrom } from "@/lib/sight";
 import { sensesOf } from "@/lib/creatureChanges";
 

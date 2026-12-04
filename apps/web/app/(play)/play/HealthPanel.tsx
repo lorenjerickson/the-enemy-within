@@ -1,4 +1,4 @@
-import { downTokens, listTokens } from "@/lib/db/tokens";
+import { downTokens, listTokens } from "@/lib/tokens";
 import { getGmLevelId } from "@/lib/levels";
 import { tokenHealth } from "@/lib/health";
 import { setHealth } from "./gmActions";

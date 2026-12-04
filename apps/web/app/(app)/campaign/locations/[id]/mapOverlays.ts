@@ -2,7 +2,7 @@
 import { STRUCTURE_STYLES } from "@/lib/maps";
 import type { LightSource, MapNote } from "@/lib/mapThings";
 import type { MapStructure, MapTile } from "@/lib/structures";
-import type { MapToken } from "@/lib/db/tokens";
+import type { MapToken } from "@/lib/tokens";
 import type { PositionalSound } from "@/lib/db/media";
 import type { TrapArea } from "@/lib/traps";
 import { drawTrap } from "./trapDraw";

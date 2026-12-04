@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { character, item, level } from "./seed";
 import { addToContainer, characterContainers, getCharacter } from "@/lib/characters";
 import { saveAction } from "@/lib/db/actions";
-import { placeCharacterToken } from "@/lib/db/tokens";
+import { placeCharacterToken } from "@/lib/tokens";
 import { gearActions, useUpItem } from "@/lib/combat";
 
 const act = (name: string) => ({ name, description: "", roll: "normal", attack: null, damage: null, damageType: "", radius: 0, split: false, boosts: [], rollGrants: [], durationAmount: 1, durationUnit: "", seconds: 2, rangeFt: 5, areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", saveHalf: true, areaLasts: false, areaFires: "end", targets: "anyone", targetWho: "", targetCount: "one", targetN: 1, effects: [], kind: "action" }) as never;

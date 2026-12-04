@@ -4,7 +4,8 @@ import { character, level } from "./seed";
 import { assistOpenRequest, getOpenRollRequest, requestRoll } from "@/lib/db/rolls";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { db } from "@/lib/db/connection";
-import { listAssists, placeCharacterToken, setAssist } from "@/lib/db/tokens";
+import { listAssists, setAssist } from "@/lib/db/tokens";
+import { placeCharacterToken } from "@/lib/tokens";
 
 const player = (username: string) => {
   sqliteUsers.create({ name: username, username, contact: "", roles: ["player"] }, "pw");

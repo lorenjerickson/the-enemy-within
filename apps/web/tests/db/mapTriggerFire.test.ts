@@ -8,7 +8,7 @@ import { addLight, listLights } from "./mapSetup";
 import { addMapTrigger, getMapTrigger, saveMapTrigger } from "./mapSetup";
 import { addSecret, getVars, listSecrets } from "@/lib/db/story";
 import { addStructure, getDoor, listStructures, setDoorLocked } from "./mapSetup";
-import { placeCharacterToken } from "@/lib/db/tokens";
+import { placeCharacterToken } from "@/lib/tokens";
 import { tokenHealth } from "@/lib/health";
 import { fireTrigger, triggersOnStep, triggersWhereStopped } from "@/app/(play)/play/mapTriggers";
 import type { TriggerOutcome } from "@/lib/triggers";

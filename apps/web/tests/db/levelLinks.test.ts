@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creature, level } from "./seed";
-import { addCreatureToken, clearStandingOrdersOn, getStandingOrder, listStandingOrdersOn, setStandingOrder, listTokens, moveTokenToLevel, placeCharacterToken } from "@/lib/db/tokens";
+import { clearStandingOrdersOn, getStandingOrder, listStandingOrdersOn, setStandingOrder } from "@/lib/db/tokens";
+import { addCreatureToken, listTokens, moveTokenToLevel, placeCharacterToken } from "@/lib/tokens";
 import { getEncounter, getEncounterWaiting, saveEncounter, setEncounterWaiting } from "@/lib/db/encounters";
 import { getRoundPlan, saveRoundPlan } from "@/lib/db/rounds";
 

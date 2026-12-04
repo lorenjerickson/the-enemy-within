@@ -6,7 +6,7 @@
 import { getLastingArea, listLastingAreas } from "@/lib/levelHazards";
 
 import { listStructures } from "@/lib/structures";
-import { listTokens } from "@/lib/db/tokens";
+import { listTokens } from "@/lib/tokens";
 import { resistancesOf } from "@/lib/creatureChanges";
 import { afterResist, combineResist, type Effect } from "@tew/engine/effects";
 import { rollDice } from "@/lib/dice";

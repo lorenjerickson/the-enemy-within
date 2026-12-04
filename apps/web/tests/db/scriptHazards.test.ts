@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { creature, level } from "./seed";
 import { addLastingArea, getLastingArea } from "@/lib/levelHazards";
-import { addCreatureToken } from "@/lib/db/tokens";
+import { addCreatureToken } from "@/lib/tokens";
 import { tokenHealth } from "@/lib/health";
 import { tryGameScript } from "@/lib/game";
 import { UNTIL_REMOVED, areaFromDrawn } from "@/lib/aoe";

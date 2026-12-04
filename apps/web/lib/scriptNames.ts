@@ -3,7 +3,7 @@ import { listVfx, listLights } from "@/lib/mapThings";
 import { listLocations } from "@/lib/db/maps";
 import { listStructures } from "@/lib/structures";
 import { currentScope, services } from "@/lib/services";
-import { listTokens } from "@/lib/db/tokens";
+import { listTokens } from "@/lib/tokens";
 import { listLastingAreas } from "@/lib/levelHazards";
 import type { ScriptNames } from "./scriptSchema";
 import { listLibraryScripts } from "./scriptLibrary";

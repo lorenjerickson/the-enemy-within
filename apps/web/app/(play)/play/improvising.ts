@@ -4,7 +4,7 @@
  */
 import { addLastingArea, getLastingArea, spreadFire } from "@/lib/levelHazards";
 import { currentScope, services } from "@/lib/services";
-import { listTokens, tokenLabels } from "@/lib/db/tokens";
+import { listTokens, tokenLabels } from "@/lib/tokens";
 import { getCharacterPlayer } from "@/lib/characters";
 import { getEncounter } from "@/lib/db/encounters";
 import { requestRoll } from "@/lib/db/rolls";

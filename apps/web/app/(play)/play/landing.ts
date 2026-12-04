@@ -1,5 +1,5 @@
 import { fightersOn } from "@/lib/combat";
-import { listTokens } from "@/lib/db/tokens";
+import { listTokens } from "@/lib/tokens";
 import { getCharacterPlayer } from "@/lib/characters";
 import { requestRoll, type RollAction } from "@/lib/db/rolls";
 import { saveRollFor, effectiveMaxHp } from "@/lib/creatureChanges";

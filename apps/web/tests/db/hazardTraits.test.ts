@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
 import { addLastingArea, setLastingAreaOff } from "@/lib/levelHazards";
-import { moveToken, placeCharacterToken } from "@/lib/db/tokens";
+import { moveToken, placeCharacterToken } from "@/lib/tokens";
 import { speedFps } from "@/lib/creatureChanges";
 import { UNTIL_REMOVED, areaFromDrawn } from "@/lib/aoe";
 import type { Hazard } from "@/lib/hazards";

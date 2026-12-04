@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, creature, level } from "./seed";
-import { addCreatureToken, placeCharacterToken } from "@/lib/db/tokens";
+import { addCreatureToken, placeCharacterToken } from "@/lib/tokens";
 import { beginGameSession, setSessionMember, startGameSession } from "@/lib/db/sessions";
 import type { User } from "@tew/domain";
 import { sqliteUsers } from "@/lib/db/usersRepository";

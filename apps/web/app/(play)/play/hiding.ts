@@ -1,4 +1,5 @@
-import { clearHidden, setHidden, listHidden, listTokens, tokenLabels } from "@/lib/db/tokens";
+import { clearHidden, setHidden, listHidden } from "@/lib/db/tokens";
+import { listTokens, tokenLabels } from "@/lib/tokens";
 import { listStructures } from "@/lib/structures";
 import { getIllumination, isGridlessLevel } from "@/lib/levels";
 import { listLights } from "@/lib/mapThings";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { creature, level } from "./seed";
 import { setStandingEffects } from "@/lib/db/effects";
 import { saveEffectDef } from "@/lib/db/effectCatalog";
-import { addCreatureToken } from "@/lib/db/tokens";
+import { addCreatureToken } from "@/lib/tokens";
 import { auraLooks } from "@/lib/auraSync";
 
 test("an aura with a look is drawn round whoever gives it off (a circle of its radius following them); one without isn't", () => {

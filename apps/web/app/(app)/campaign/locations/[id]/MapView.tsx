@@ -14,7 +14,7 @@ import type { Effect } from "@tew/engine/effects";
 import type { MapVfx, LightSource, MapControl, MapNote } from "@/lib/mapThings";
 import type { AmbientSound, Asset, PositionalSound } from "@/lib/db/media";
 import type { MapStructure, MapTile } from "@/lib/structures";
-import type { MapToken } from "@/lib/db/tokens";
+import type { MapToken } from "@/lib/tokens";
 import SoundsEditor, { type PositionalTool } from "./SoundsEditor";
 import LightingEditor, { type LightTool } from "./LightingEditor";
 import NotesEditor from "./NotesEditor";
@@ -1142,9 +1142,9 @@ export default function MapView({
         if (existing) changeTokens({ remove: existing.id });
         changeTokens({
           add: {
-            id: -Date.now(), creatureId: character ? null : c.id, characterId: character ? c.id : null, name: c.name, image: c.image,
-            tokenOverhead: c.tokenOverhead, tokenSide: c.tokenSide, height: c.height, col, row: settle(col, row), hp: null, allegiance: null,
-          },
+            id: -Date.now(), levelId, creatureId: character ? null : c.id, characterId: character ? c.id : null, name: c.name, image: c.image,
+            tokenOverhead: c.tokenOverhead, tokenSide: c.tokenSide, height: c.height, col, row: settle(col, row), hp: null, currentHealth: null, allegiance: null, playerName: null,
+          } as MapToken, // shown at once, before the server's copy
         });
         if (character) await placeCharacterTokenAt(locationId, levelId, c.id, col, row);
         else await placeCreatureToken(locationId, levelId, c.id, col, row);

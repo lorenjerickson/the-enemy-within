@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { character, level } from "./seed";
 import { db } from "@/lib/db/connection";
-import { listTokens, moveToken, placeCharacterToken, setStandingOrder } from "@/lib/db/tokens";
+import { setStandingOrder } from "@/lib/db/tokens";
+import { listTokens, moveToken, placeCharacterToken } from "@/lib/tokens";
 import { saveEncounter } from "@/lib/db/encounters";
 import { walkWithFollowers } from "../../app/(play)/play/walk";
 

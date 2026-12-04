@@ -5,7 +5,7 @@ import { blockingSegments, visibilityPolygon, type Point } from "@/lib/visibilit
 import type { MapSecret } from "@/lib/db/story";
 import type { MapVfx, LightSource, MapNote } from "@/lib/mapThings";
 import type { MapStructure, MapTile } from "@/lib/structures";
-import type { MapToken } from "@/lib/db/tokens";
+import type { MapToken } from "@/lib/tokens";
 import type { PositionalSound } from "@/lib/db/media";
 import { drawLasting } from "@/lib/vfx";
 import { areaReach, type LastingArea } from "@/lib/aoe";

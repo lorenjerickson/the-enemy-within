@@ -10,7 +10,7 @@ import { listEffectInstances } from "@/lib/db/effects";
 import { effectToApply, saveEffectDef } from "@/lib/db/effectCatalog";
 import { getOpenRollRequest } from "@/lib/db/rolls";
 import { getGameTime } from "@/lib/db/calendar";
-import { placeCharacterToken } from "@/lib/db/tokens";
+import { placeCharacterToken } from "@/lib/tokens";
 import { tokenHealth } from "@/lib/health";
 import { walkRoute } from "@/app/(play)/play/walk";
 import { catchInArea } from "@/app/(play)/play/areas";

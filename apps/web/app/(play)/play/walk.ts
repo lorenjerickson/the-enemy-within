@@ -1,5 +1,6 @@
 import { moveBlockers } from "@/lib/levelHazards";
-import { getTokenMover, downTokens, listStandingOrdersOn, listTokens, moveToken, setLinkPrompt } from "@/lib/db/tokens";
+import { getTokenMover, listStandingOrdersOn, setLinkPrompt } from "@/lib/db/tokens";
+import { downTokens, listTokens, moveToken } from "@/lib/tokens";
 import { getEncounter } from "@/lib/db/encounters";
 import { listStructures } from "@/lib/structures";
 import { isGridlessLevel } from "@/lib/levels";

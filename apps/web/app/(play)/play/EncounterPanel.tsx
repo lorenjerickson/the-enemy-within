@@ -1,4 +1,5 @@
-import { downTokens, listTokens, tokenLabels, listTokenStatuses } from "@/lib/db/tokens";
+import { listTokenStatuses } from "@/lib/db/tokens";
+import { downTokens, listTokens, tokenLabels } from "@/lib/tokens";
 import { characterPlayers } from "@/lib/characters";
 import { getGmLevelId } from "@/lib/levels";
 import { getEncounter, getEncounterWaiting } from "@/lib/db/encounters";
@@ -30,7 +31,7 @@ export default function EncounterPanel() {
   // Tokens by id; several with the same name get numbers (Human 1, Human 2) so the GM can tell them apart.
   const labels = levelId === undefined ? new Map<number, string>() : tokenLabels(levelId);
   const names = new Map(
-    (levelId === undefined ? [] : listTokens(levelId)).map((t) => [t.id, { name: labels.get(t.id)!, player: (t.characterId !== null && characterPlayers().get(t.characterId)) || null, allegiance: allegianceOf(t), character_id: t.characterId }])
+    (levelId === undefined ? [] : listTokens(levelId)).map((t) => [t.id as number, { name: labels.get(t.id)!, player: (t.characterId !== null && characterPlayers().get(t.characterId)) || null, allegiance: allegianceOf(t), character_id: t.characterId }])
   );
   return (
     <div className="space-y-3 text-sm" data-encounter-panel>

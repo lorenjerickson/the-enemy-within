@@ -5,7 +5,7 @@ import { character, level } from "./seed";
 import { listEffectInstances } from "@/lib/db/effects";
 import { effectToApply, saveEffectDef } from "@/lib/db/effectCatalog";
 import { getVars } from "@/lib/db/story";
-import { placeCharacterToken } from "@/lib/db/tokens";
+import { placeCharacterToken } from "@/lib/tokens";
 import { agreeImprovisation, agreedImprovisation, askImprovise, dropImprovisation, getImprovisation, listOpenImprovisations, openImprovisation, rollSucceeds, setImproviseRolled } from "@/lib/improvise";
 import { playImprovisation } from "@/app/(play)/play/improvising";
 
