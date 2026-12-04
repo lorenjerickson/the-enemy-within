@@ -1,4 +1,4 @@
-import type { Attributes, Character, CharacterId, CreatureId, Health, Item, ItemId, RankId, UserId } from "@tew/domain";
+import type { Attributes, Character, CharacterId, CreatureId, EquipSlot, Health, Item, ItemId, RankId, UserId } from "@tew/domain";
 import { rollDice } from "@tew/engine/dice";
 import { fillStacks } from "@tew/engine/containers";
 import type { CampaignScope, WorldScope } from "./scope.ts";
@@ -10,7 +10,7 @@ export type CharacterFields = Omit<Character, "id" | "worldId" | "playerId" | "r
 /** A stack of one item in one of a character's containers (a stack fills one of its slots). */
 export type Stack = { id: number; containerId: ItemId; itemId: ItemId; qty: number };
 /** A container a character wears, with what's in it. */
-export type WornContainer = { slot: string; container: Item; stacks: { id: number; item: Item; qty: number }[] };
+export type WornContainer = { slot: EquipSlot; container: Item; stacks: { id: number; item: Item; qty: number }[] };
 
 /** Characters (the world's, each owned by a player), with whether each is in the campaign's party. */
 export interface CharacterRepository {
@@ -72,7 +72,7 @@ export function charactersService(repo: CharacterRepository, item: ItemLookup = 
     const c = repo.character(scope, characterId);
     if (!c) return [];
     const stacks = repo.stacks(scope, characterId);
-    return Object.entries(c.equipment ?? {}).flatMap(([slot, id]) => {
+    return (Object.entries(c.equipment ?? {}) as [EquipSlot, ItemId | null | undefined][]).flatMap(([slot, id]) => {
       const container = id ? item(scope, id as ItemId) : undefined;
       if (!container?.capacity) return [];
       return [{ slot, container, stacks: stacks.filter((s) => s.containerId === container.id).flatMap((s) => ((it) => (it ? [{ id: s.id, item: it, qty: s.qty }] : []))(item(scope, s.itemId))) }];

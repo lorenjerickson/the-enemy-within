@@ -1,4 +1,4 @@
-import { listCharacters } from "@/lib/db/catalog";
+import { listCharacters } from "@/lib/characters";
 import { listVfx, listLights } from "@/lib/mapThings";
 import { listLocations } from "@/lib/db/maps";
 import { listStructures } from "@/lib/structures";

@@ -1,4 +1,4 @@
-import { addToContainer, characterContainers, getCharacter, saveCharacter, takeFromStack } from "@/lib/db/catalog";
+import { addToContainer, characterContainers, getCharacter, saveCharacter, takeFromStack } from "@/lib/characters";
 import { type Equipment } from "@/lib/catalog";
 import { afterUnequipping, tokensOfCharacter } from "@/lib/unequipping";
 import { getItem } from "@/lib/db/items";
