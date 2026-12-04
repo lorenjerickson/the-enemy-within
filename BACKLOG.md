@@ -309,7 +309,7 @@ Found in P2-6a-6 (2026-12-03). `deleteCharacter` in `lib/db/tokens` removes the 
 
 docs/productization.md, Phase 3.
 
-P3-1 (2026-12-04, branch `m/p3-1`): `apps/api`, a NestJS app on port 3001 (`API_PORT`) with a socket.io gateway, one room per campaign so campaigns played at once (Phase 5b) only hear their own. The web app's `playChanged()` (68 places) tells it, by `POST /campaigns/:id/changed` with a shared key (`API_KEY`; `API_URL` for where); play pages refresh when told, every 30 s to be safe, and every 3 s as before while the API can't be reached (`API_PUBLIC_URL` for where browsers find it). Not deployed yet: Fly runs without it, on the 3-second refresh.
+P3-1 (2026-12-04, branch `m/p3-1`): `apps/api`, a NestJS app on port 3001 (`API_PORT`) with a socket.io gateway, one room per campaign so campaigns played at once (Phase 5b) only hear their own. The web app's `playChanged()` (68 places) tells it, by `POST /campaigns/:id/changed` with a shared key (`API_KEY`; `API_URL` for where); play pages refresh when told, every 30 s to be safe, and every 3 s as before while the API can't be reached (`API_PUBLIC_URL` for where browsers find it). Not deployed yet: Fly runs without it, on the 3-second refresh. Checked 2026-12-04 in Loren's Chrome: play pages refresh about every 30 s while idle (was every ~1.5 s); the built-in browser can't reach port 3001. Fixes after the merge: the dev and start scripts' path (dist/src), a line when the API starts listening.
 
 <a id="item-p4"></a>
 ### P4. Phase 4: live play over WebSockets, event-sourced
