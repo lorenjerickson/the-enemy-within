@@ -32,6 +32,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [P2-6e](#item-p2-6e) | The actor | Productization | After productization | 2026-12-03 | Phase 2 narrowed 2026-12-03 (Loren): an engine-wide rename nothing needs yet. `Fighter` / `Combatant` / `Mover` → `Actor`; capabilities from their sources (P2-D4, P2-D5); `GearAction` → `UsableAction`. |
 | [P2-D4](#item-p2-d4) | The app's `Action` loses its three owner columns | Productization | After productization | 2026-12-01 | Inside lib it still carries them; the repository maps them to `grantedBy` (found in 4d). |
 | [P2-D5](#item-p2-d5) | The round engine reads actions and ranks through services | Productization | After productization | 2026-12-01 | `lib/combat` reads them through lib storage (found in 4d); with capabilities from their sources. |
+| [42](#item-42) | Discoveries grant things: items to take, effects and more | Feature | After productization | 2026-12-04 | A hidden item secret can be takable or not (a rusty dagger with a gem in the pommel vs. an old size 9 boot: a clue worth nothing taken). More generally any discovery can grant: items (takable is one way of saying it), effects, other grants. |
 | [25](#item-25) | Item rarity and quality | Feature | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
 | [P2-D13](#item-p2-d13) | Durations in months and years | Productization | After productization | 2026-12-02 | When the calendar has months and years (it only knows days). |
 | [P2-D14](#item-p2-d14) | "While in use" activation | Productization | After productization | 2026-12-02 | When items are used over time (a pipe: "while in use, applies Smoky…"). |
@@ -259,6 +260,14 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 ### 41. Item secrets found on the map don't reach the journal
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Left for the milestone after P2-9a (Loren).
+
+<a id="item-42"></a>
+### 42. Discoveries grant things: items to take, effects and more
+
+Loren, 2026-12-04, after the Phase 2 play session:
+- A hidden item secret is optionally takable: a rusty dagger with a valuable gemstone in its pommel can be taken; an old boot, size 9, may be a clue but has no value if taken.
+- Any discovery can carry grants: items (perhaps the same thing as takable), effects, and other kinds of grant.
+Not designed yet. Status After productization by default (features wait for the refactoring); Loren to say if it should come sooner.
 
 <a id="item-p2-9"></a>
 ### P2-9. Phase 2 close-out
