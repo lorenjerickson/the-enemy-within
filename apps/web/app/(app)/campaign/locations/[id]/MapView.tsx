@@ -18,6 +18,7 @@ import type { MapToken } from "@/lib/tokens";
 import SoundsEditor, { type PositionalTool } from "./SoundsEditor";
 import LightingEditor, { type LightTool } from "./LightingEditor";
 import NotesEditor from "./NotesEditor";
+import { liveConnected, onLive } from "@/lib/liveSocket";
 import PlayDock, { type DockTool } from "../../../../(play)/play/PlayDock";
 import { expired, pageMoved, walksEnded, walksStarted, type At, type Holds } from "@/lib/walkHold";
 import { dragMoveEnd, assistNow, freeMove, hideAt, fxSince, planStep, pingsSince, selectTarget, sendPing, takeLevelLink, walksSince } from "../../../../(play)/play/actions";
@@ -380,25 +381,40 @@ export default function MapView({
   const addPings = (more: typeof pings) => setPings((ps) => [...ps.filter((p) => Date.now() - p.at < PING_MS), ...more]);
   useEffect(() => {
     if (!dockSide) return;
-    const timer = setInterval(async () => {
-      // Effects scripts played (scheduled a moment ahead, so every map catches them together).
+    // Effects scripts played (scheduled a moment ahead, so every map catches them together).
+    const fetchFx = async () => {
       const moreFx = await fxSince(levelId, lastFxId.current).catch(() => []);
-      if (moreFx.length) {
-        lastFxId.current = moreFx[moreFx.length - 1].id;
-        setScriptFx((fs) => [...fs.filter((f) => Date.now() < f.starts + FX_MS), ...moreFx.filter((f) => Date.now() < f.starts + FX_MS)]);
-      }
-      // Walks out of encounters recorded by other maps (or the GM dragging someone others follow).
+      if (!moreFx.length) return;
+      lastFxId.current = moreFx[moreFx.length - 1].id;
+      setScriptFx((fs) => [...fs.filter((f) => Date.now() < f.starts + FX_MS), ...moreFx.filter((f) => Date.now() < f.starts + FX_MS)]);
+    };
+    // Walks out of encounters recorded by other maps (or the GM dragging someone others follow).
+    const fetchWalks = async () => {
       const moreWalks = await walksSince(levelId, lastWalkId.current).catch(() => []);
-      if (moreWalks.length) {
-        lastWalkId.current = moreWalks[moreWalks.length - 1].id;
-        startWalks(moreWalks.filter((w) => !w.mine));
-      }
+      if (!moreWalks.length) return;
+      lastWalkId.current = moreWalks[moreWalks.length - 1].id;
+      startWalks(moreWalks.filter((w) => !w.mine));
+    };
+    const fetchPings = async () => {
       const fresh = await pingsSince(levelId, lastPingId.current).catch(() => []);
       if (!fresh.length) return;
       lastPingId.current = fresh[fresh.length - 1].id;
       addPings(fresh.filter((p) => !p.mine).map((p) => ({ key: `p${p.id}`, x: p.x, y: p.y, name: p.name, gm: p.gm, at: Date.now() })));
+    };
+    // Told by the live-play API what was recorded on which level (P3-2); polled every second only while it can't be reached.
+    const stop = onLive("news", (n) => {
+      const news = n as { kind: string; levelId: number };
+      if (news.levelId !== levelId) return;
+      void (news.kind === "walk" ? fetchWalks() : news.kind === "ping" ? fetchPings() : fetchFx());
+    });
+    let wasConnected = liveConnected();
+    const timer = setInterval(() => {
+      const now = liveConnected();
+      if (now && wasConnected) return;
+      wasConnected = now; // just (re)connected: one catch-up fetch, for anything missed while away
+      void fetchFx().then(fetchWalks).then(fetchPings);
     }, 1000);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); stop(); };
   }, [dockSide, levelId]);
   const anyPing = pings.some((p) => Date.now() - p.at < PING_MS);
   const anyFx = scriptFx.some((f) => Date.now() < f.starts + FX_MS);
