@@ -247,8 +247,8 @@ Not verified: why the same queries got slower (machine load from two browsers on
 - The browser isn't the bottleneck: one long task (55 ms) in 12 s; 277 elements on the page.
 - Each player's page also makes 3 polling requests a second (fx, walks, pings), about 20 ms each (some 50–80 ms).
 - Database reads per render that grew most against the baseline: catalogue items 71 → 130, items' effects 60 → 108, effects on tokens 37 → 52 (table renamed in Phase 2), user roles 0 → 43 (new: `characterPlayers` looking up each character's player one at a time, P2-6a-6b), whole character records 0 → 33 (new: `getCharacterPlayer` / `getCharacter` load a whole character where storage read one column, P2-6a), calendar 25 → 45. The call sites are inferred from the queries' text, not traced.
-Not measured: how much of the render is `next dev` itself (a production build would tell: `pnpm build && pnpm start`).
-Likely fixes, for 37b: the per-render reads above (the two new ones are Claude's); rendering the whole play page every 3 s per client is backlog 12, and P4 replaces polling.
+Production build (`pnpm build && pnpm start`, measured 16:22 UTC, 15 s, same player): a refresh takes 240–260 ms, nearly all of it (226–250 ms) before the first byte, so the server render is the cost in production too (dev adds roughly 100–300 ms on top). Polling requests p50 6 ms (dev about 20). No long tasks in the browser. 10 refreshes in 15 s, alternating 1 KB and 8 KB: about twice what a 3-second refresh would make; not explained yet.
+Next (37b): find which parts of the play page's server render take the ~230 ms (time its sections), and why it refreshes twice as often as expected; then fix the biggest. Candidates: the per-render reads above (the two new ones are Claude's); rendering the whole play page every 3 s per client is backlog 12, and P4 replaces polling.
 
 <a id="item-38"></a>
 ### 38. Fixing a map mid-session needs world editing, and switching is slow
