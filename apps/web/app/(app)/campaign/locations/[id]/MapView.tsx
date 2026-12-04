@@ -1142,7 +1142,7 @@ export default function MapView({
         if (existing) changeTokens({ remove: existing.id });
         changeTokens({
           add: {
-            id: -Date.now(), creature_id: character ? null : c.id, character_id: character ? c.id : null, name: c.name, image: c.image,
+            id: -Date.now(), creatureId: character ? null : c.id, character_id: character ? c.id : null, name: c.name, image: c.image,
             tokenOverhead: c.tokenOverhead, tokenSide: c.tokenSide, height: c.height, col, row: settle(col, row), hp: null, allegiance: null,
           },
         });

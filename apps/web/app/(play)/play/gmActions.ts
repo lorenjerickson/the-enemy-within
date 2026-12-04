@@ -58,7 +58,7 @@ async function rollInitiativeNow() {
       requestRoll(player, t.character_id, initiativeRoll(getCharacter(t.character_id)!.attributes), { kind: "initiative", levelId, tokenId: t.id });
       waiting.push(t.id);
     } else {
-      const who = t.character_id ? getCharacter(t.character_id) : t.creature_id ? services.creatures.creature(currentScope(), t.creature_id as CreatureId) : undefined;
+      const who = t.character_id ? getCharacter(t.character_id) : t.creatureId ? services.creatures.creature(currentScope(), t.creatureId as CreatureId) : undefined;
       if (who) order.push({ token_id: t.id, initiative: rollSpec(initiativeRoll(who.attributes)).total });
     }
   }
