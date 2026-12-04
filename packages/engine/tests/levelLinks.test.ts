@@ -19,6 +19,6 @@ test("only a step coming into a link enters it", () => {
 });
 
 test("arrival is on the link leading back, else the same spot", () => {
-  assert.deepEqual(arrivalSpot(5, { x: 3, y: 2 }, [link({ x1: 8, y1: 7, x2: 7, y2: 7, targetLevelId: 5 })]), { x: 7, y: 7 });
-  assert.deepEqual(arrivalSpot(5, { x: 3, y: 2 }, [link({ targetLevelId: 6 })]), { x: 3, y: 2 });
+  assert.deepEqual(arrivalSpot(5, [link({ x1: 8, y1: 7, x2: 7, y2: 7, targetLevelId: 5 })]), { x: 7, y: 7 });
+  assert.equal(arrivalSpot(5, [link({ targetLevelId: 6 })]), null, "no link back: nowhere to arrive");
 });

@@ -26,9 +26,10 @@ export function linkEntered(links: LevelLink[], from: Spot, to: Spot): LevelLink
 
 /**
  * Where a token taking a link from `fromLevelId` arrives on the target level: on the link there that leads back
- * (its first cell), else at the same spot.
+ * (its first cell). Null when there's none: levels are shaped differently, so the same spot may be outside the other
+ * level's walls; links go both ways, each drawn where the way is on its own level (Loren, 2026-12-04).
  */
-export function arrivalSpot(fromLevelId: number, at: Spot, targetLinks: LevelLink[]): Spot {
+export function arrivalSpot(fromLevelId: number, targetLinks: LevelLink[]): Spot | null {
   const back = targetLinks.find((l) => l.kind === "staircase" && l.targetLevelId === fromLevelId);
-  return back ? { x: Math.min(back.x1, back.x2), y: Math.min(back.y1, back.y2) } : at;
+  return back ? { x: Math.min(back.x1, back.x2), y: Math.min(back.y1, back.y2) } : null;
 }

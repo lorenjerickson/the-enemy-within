@@ -492,9 +492,13 @@ async function takeLevelLinkNow(linkId: number, go: boolean, back: Point): Promi
   const link = listStructures(me.level_id).find((s) => s.id === Number(linkId) && s.kind === "staircase");
   const here = { x: me.col, y: me.row };
   if (!link || link.targetLevelId === null || !inLink(link, here)) return { error: "You're not on a way to another level" };
+  const to = arrivalSpot(me.level_id, listStructures(link.targetLevelId));
+  if (go && !to) {
+    services.gameSessions.log(currentScope(), `${me.name} couldn't go to ${link.targetName ?? "another level"}: it has no level link back here`);
+    return { error: `The way to ${link.targetName ?? "that level"} isn't finished: the GM needs to draw its way back` };
+  }
   clearLinkPrompt(me.token_id);
-  if (go) {
-    const to = arrivalSpot(me.level_id, here, listStructures(link.targetLevelId));
+  if (go && to) {
     moveTokenToLevel(me.token_id, link.targetLevelId, to.x, to.y);
     services.gameSessions.log(currentScope(), `${me.name} went to ${link.targetName ?? "another level"}`);
     syncAurasOn(me.level_id);
