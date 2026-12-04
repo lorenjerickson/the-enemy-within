@@ -13,7 +13,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Later | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
-| [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Next |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
+| [P4](#item-p4) | Phase 4: live play, light | Productization | Next |  | Play stops rebuilding the whole page on every change (37); what polling remains goes if still worth it. Narrowed 2026-12-04 (Loren): event sourcing deferred (45). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P4 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. Deferred to P4 with 37: polling goes away there. |
 | [37](#item-37) | Play is sluggish in both browsers | Productization | Queued with P4 | 2026-12-04 | /play refresh p50 241 → 640 ms against the baseline; database queries per /play render 798 → 1,040, calendar reads 25 → 45 per render. Details under the item. Deferred to P4 (Loren, 2026-12-04): the cost is rebuilding the whole play page on every poll, which WebSockets replace. Two extra reads Claude added in P2-6a (player names one character at a time; whole characters for one field) go with it. |
 | [P2-D16](#item-p2-d16) | Removing a character goes through the services | Productization | Queued with P4 | 2026-12-03 | `deleteCharacter` in `lib/db/tokens` also removes the character's map tokens, round plans, stacks and sightings (found in P2-6a-6). |
@@ -34,6 +34,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [25](#item-25) | Item rarity and quality | Feature | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
 | [P2-D13](#item-p2-d13) | Durations in months and years | Productization | After productization | 2026-12-02 | When the calendar has months and years (it only knows days). |
 | [P2-D14](#item-p2-d14) | "While in use" activation | Productization | After productization | 2026-12-02 | When items are used over time (a pipe: "while in use, applies Smoky…"). |
+| [45](#item-45) | Event-sourced live play (CQRS), every die an event | Productization | Later | 2026-12-04 | Was Phase 4's core; deferred by Loren as architectural overreach for what this app is. Kept in case replays, undo or the GM bake-off need it. |
 | [26](#item-26) | Relationships, not sides | Feature | After productization | 2026-11-28 | Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a… |
 | [27](#item-27) | One presence per character and creature | Feature | After productization | 2026-11-28 | Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two… |
 | [30](#item-30) | Softer edges on hazard areas | Feature | After productization | 2026-11-29 | Two sources, both in drawLasting (app/(app)/campaign/locations/[id]/mapLayers.tsx, ~line 329): the area is clipped to what's visible past walls… |
@@ -270,6 +271,11 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 ### 41. Item secrets found on the map don't reach the journal
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
+
+<a id="item-45"></a>
+### 45. Event-sourced live play (CQRS), every die an event
+
+Phase 4 as first planned: session commands become events (CQRS, event-sourced), with every die an event (as plan dice already are). Deferred 2026-12-04 (Loren): architectural overreach for what this is. Revisit only for a concrete need (replays, undo, the GM bake-off).
 
 <a id="item-44"></a>
 ### 44. Simplify inventory and equipment management

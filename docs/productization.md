@@ -157,8 +157,9 @@ The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BAC
 
 ### Phase 4: Live play
 
-- A WebSocket gateway. Session commands become events (CQRS, event-sourced), with every die an event (as plan dice already are).
-- Polling is replaced through a client abstraction: walks and script effects first, which fixes the out-of-order jumps, then the play page.
+**Narrowed 2026-12-04 (Loren):** event-sourcing live play (session commands as events, CQRS, every die an event) is architectural overreach for one campaign's app; it's kept in the backlog (45), not planned. Phase 3 already put play on the WebSocket gateway (pages refresh when told; walks, pings and effects arrive when recorded).
+- Play stops rebuilding the whole page on every change: find what the ~230 ms server render of /play spends its time on and cut it, then send only what changed where that's still needed (backlog 37).
+- What polling remains (the presence check-in every 3 s) goes only if it's still worth it after that.
 
 ### Phase 5: PostgreSQL
 
