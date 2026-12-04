@@ -242,6 +242,14 @@ Phase 2 play session, 2026-12-04 08:35–09:09 UTC, against the Phase 0 baseline
 - Database: queries per /play render 798 → 1,040; calendar reads 25 → 45 per render; the effects catalogue read whole 71 → 90 times per render. Each query is also about 1.7× slower than in the baseline, the same SQL included (`SELECT now FROM calendar`: 0.035 → 0.058 ms).
 Not verified: why the same queries got slower (machine load from two browsers on one machine is a guess), and why the browser's refresh grew far more than the server's render (638 ms of 640 is outside the server; a guess: client rendering and `next dev`). The extra queries per render are measured; that the characters and tokens wrappers (P2-6a, 6b) cause part of them is a guess to check.
 
+**37a, where the time goes (measured 2026-12-04, 16:15–16:18 UTC, built-in browser on Loren's `next dev` with timing on, one player signed in):**
+- A /play refresh (every ~3.6 s) takes 300–550 ms: 39–107 ms until the first byte, then 259–341 ms while the rest streams in. The payload is small (11 KB, 49 KB unpacked), so that streaming time is the server rendering the later parts of the page, not the network. The server's own "page" timing (38 ms) covers only the start of the render.
+- The browser isn't the bottleneck: one long task (55 ms) in 12 s; 277 elements on the page.
+- Each player's page also makes 3 polling requests a second (fx, walks, pings), about 20 ms each (some 50–80 ms).
+- Database reads per render that grew most against the baseline: catalogue items 71 → 130, items' effects 60 → 108, effects on tokens 37 → 52 (table renamed in Phase 2), user roles 0 → 43 (new: `characterPlayers` looking up each character's player one at a time, P2-6a-6b), whole character records 0 → 33 (new: `getCharacterPlayer` / `getCharacter` load a whole character where storage read one column, P2-6a), calendar 25 → 45. The call sites are inferred from the queries' text, not traced.
+Not measured: how much of the render is `next dev` itself (a production build would tell: `pnpm build && pnpm start`).
+Likely fixes, for 37b: the per-render reads above (the two new ones are Claude's); rendering the whole play page every 3 s per client is backlog 12, and P4 replaces polling.
+
 <a id="item-38"></a>
 ### 38. Fixing a map mid-session needs world editing, and switching is slow
 
