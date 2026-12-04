@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Headers, HttpCode, Param, ParseIntPipe, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Headers, HttpCode, Param, ParseIntPipe, Post } from "@nestjs/common";
 import { WebSocketGateway, WebSocketServer, type OnGatewayConnection } from "@nestjs/websockets";
 import type { Server, Socket } from "socket.io";
 
@@ -20,7 +20,16 @@ export class LiveGateway implements OnGatewayConnection {
   changed(campaignId: number): void {
     this.server.to(room(campaignId)).emit("changed");
   }
+
+  /** Tells the campaign's play pages that a walk, a ping or a script's effect was recorded on a level (they fetch it). */
+  news(campaignId: number, news: News): void {
+    this.server.to(room(campaignId)).emit("news", news);
+  }
 }
+
+/** What was recorded, and on which level. */
+export type News = { kind: "walk" | "ping" | "fx"; levelId: number };
+const KINDS = new Set(["walk", "ping", "fx"]);
 
 const room = (campaignId: number) => `campaign:${campaignId}`;
 
@@ -34,5 +43,14 @@ export class LiveController {
   changed(@Param("id", ParseIntPipe) id: number, @Headers("x-tew-key") key: string | undefined, @Body() _body: unknown): void {
     if (key !== apiKey()) throw new ForbiddenException();
     this.live.changed(id);
+  }
+
+  @Post(":id/news")
+  @HttpCode(204)
+  news(@Param("id", ParseIntPipe) id: number, @Headers("x-tew-key") key: string | undefined, @Body() body: { kind?: unknown; levelId?: unknown }): void {
+    if (key !== apiKey()) throw new ForbiddenException();
+    const levelId = Number(body?.levelId);
+    if (!KINDS.has(String(body?.kind)) || !Number.isInteger(levelId)) throw new BadRequestException();
+    this.live.news(id, { kind: body.kind as News["kind"], levelId });
   }
 }

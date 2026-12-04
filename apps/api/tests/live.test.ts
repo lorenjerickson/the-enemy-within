@@ -23,3 +23,19 @@ test("a change in one campaign reaches that campaign's play pages, not another's
   one.close(); two.close();
   await app.close();
 });
+
+test("news of a walk, a ping or an effect reaches the campaign's play pages with its level; anything else is refused", async () => {
+  const app = await NestFactory.create(AppModule, { logger: false });
+  await app.listen(0);
+  const url = await app.getUrl();
+  const s = await new Promise<ReturnType<typeof io>>((ok) => { const c = io(url, { query: { campaign: 1 }, transports: ["websocket"] }); c.on("connect", () => ok(c)); });
+  const heard: unknown[] = [];
+  s.on("news", (n) => heard.push(n));
+  const post = (body: unknown) => fetch(`${url}/campaigns/1/news`, { method: "POST", headers: { "x-tew-key": apiKey(), "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await post({ kind: "walk", levelId: 7 })).status, 204);
+  assert.equal((await post({ kind: "teleport", levelId: 7 })).status, 400);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(heard, [{ kind: "walk", levelId: 7 }]);
+  s.close();
+  await app.close();
+});
