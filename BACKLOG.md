@@ -12,7 +12,12 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P2-9](#item-p2-9) | Phase 2 close-out | Productization | Next | 2026-11-29 | What's behind services stays there (the ratchet); the end-of-phase checks and a play session; recheck polling's p50 against the baseline (P2-D15). |
+| [P2-9](#item-p2-9) | Phase 2 close-out | Productization | In progress | 2026-11-29 | Play session 2026-12-04 08:35–09:09 UTC (Loren: GM in Chrome, a player in Firefox): mostly successful; found 35–39. What's behind services stays there (the ratchet); polling's p50 against the baseline (P2-D15). |
+| [35](#item-35) | No character sheet when playing a character | Productization | Next | 2026-12-04 | Acting as a character (GM) or as a player, only the Actions panel shows, no sheet: journals and damage out of combat can't be checked. Possibly a Phase 2 regression (`lib/sheet.ts` changed in P2-6a-7b, 6b-1c, 6b-4): check first. |
+| [36](#item-36) | A token taking a level link to a level with no link back is lost | Productization | Next | 2026-12-04 | It should land on the same spot. Possibly a Phase 2 regression (taking a level link moved behind `services.tokens` in P2-6b-3): check first. |
+| [37](#item-37) | Play is sluggish in both browsers | Productization | Queued with P2-9 | 2026-12-04 | /play refresh p50 241 → 640 ms against the baseline; database queries per /play render 798 → 1,040, calendar reads 25 → 45 per render. Details under the item. |
+| [38](#item-38) | Fixing a map mid-session needs world editing, and switching is slow | Feature | Later | 2026-12-04 | Loren had to switch to world editing to fix map problems; better not to need it. Which interactions needed it: to go through later. |
+| [39](#item-39) | Containers in play: test with a character wearing one | Productization | Queued with P2-9 | 2026-12-04 | Not tested in the session (no character had one equipped). Players don't fill containers themselves (the GM does, on the character's page; Refit and Use move things in play). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P2-9 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. |
 | [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Queued |  | `apps/api`: the services behind pure REST routes; Next calls it through a typed client, one area at a time. |
 | [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Queued |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
@@ -213,6 +218,35 @@ Phase 2's seventh area.
 ### P2-8. Phase 2: media, thin
 
 Phase 2's eighth area.
+
+<a id="item-35"></a>
+### 35. No character sheet when playing a character
+
+Found in the Phase 2 play session (2026-12-04). Playing a character as the GM, or as a player in another browser, showed only the Actions panel: no sheet, so journal entries from discoveries and damage out of combat couldn't be checked. Hazard damage appeared to be dealt correctly.
+
+<a id="item-36"></a>
+### 36. A token taking a level link to a level with no link back is lost
+
+Found in the Phase 2 play session (2026-12-04). By the rules (working agreement, Level links) it should land on the same spot when the other level has no link leading back. Loren fixed it up in world editing.
+
+<a id="item-37"></a>
+### 37. Play is sluggish in both browsers
+
+Phase 2 play session, 2026-12-04 08:35–09:09 UTC, against the Phase 0 baseline (both under `next dev`). Measured:
+- Browser: /play refresh p50 241 → 640 ms, p95 496 ms → 1.19 s; polling actions (fx, walks, pings) p50 about 20 → 40 ms.
+- Server: the page renders p50 19 → 38 ms; polling p50 1.7 → 3.3 ms (P2-D15: risen again).
+- Database: queries per /play render 798 → 1,040; calendar reads 25 → 45 per render; the effects catalogue read whole 71 → 90 times per render. Each query is also about 1.7× slower than in the baseline, the same SQL included (`SELECT now FROM calendar`: 0.035 → 0.058 ms).
+Not verified: why the same queries got slower (machine load from two browsers on one machine is a guess), and why the browser's refresh grew far more than the server's render (638 ms of 640 is outside the server; a guess: client rendering and `next dev`). The extra queries per render are measured; that the characters and tokens wrappers (P2-6a, 6b) cause part of them is a guess to check.
+
+<a id="item-38"></a>
+### 38. Fixing a map mid-session needs world editing, and switching is slow
+
+Found in the Phase 2 play session (2026-12-04). Loren: probably just don't require it; go through the interactions that needed it later.
+
+<a id="item-39"></a>
+### 39. Containers in play: test with a character wearing one
+
+Not covered by the Phase 2 play session (2026-12-04).
 
 <a id="item-p2-9"></a>
 ### P2-9. Phase 2 close-out
