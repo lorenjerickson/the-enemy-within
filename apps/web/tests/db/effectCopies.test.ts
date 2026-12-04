@@ -52,7 +52,7 @@ test("a +1 ring tuned to +2: the item's tuned copy is what its wearer gets; the 
   const { tune } = await import("@/lib/effectCopy");
   const { standingEffects } = await import("@/lib/creatureChanges");
   const { level, character } = await import("./seed");
-  const { placeCharacterToken } = await import("@/lib/db/tokens");
+  const { placeCharacterToken } = await import("@/lib/tokens");
   const plus = saveEffectDef(null, { name: "Warded", description: "", modifiers: [{ kind: "boost", target: "defense", value: "+1" }] as Modifier[], duration: "permanent" });
   const ring = item({ name: "Ring of warding" });
   setStandingEffects({ item_id: ring }, [{ id: plus, copy: tune(catalogCopy(plus)!, { "modifiers.0.value": "+2" }) }]);

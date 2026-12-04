@@ -1,5 +1,4 @@
 import { db } from "@/lib/db/connection";
-import { numberedNames } from "@/lib/containers";
 import { getEncounter, saveEncounter, setEncounterWaiting, getEncounterWaiting } from "@/lib/db/encounters";
 import type { CreatureType } from "@/lib/creatureTypes";
 import type { Attributes } from "@/lib/attributes";
@@ -9,67 +8,6 @@ import { getOpenGameSession } from "@/lib/db/sessions";
 import type { Status } from "@/lib/status";
 import { getGameTime } from "@/lib/db/calendar";
 
-/** A token on a level: who it is (creature or character), how it looks, and its cell. */
-export interface MapToken {
-  id: number;
-  creatureId: number | null;
-  characterId: number | null;
-  name: string;
-  image: string | null;
-  col: number;
-  row: number;
-  hp: number | null; // creature tokens only; characters use their own
-  tokenOverhead: string | null; // the creature's / character's token art
-  tokenSide: string | null;
-  height: number; // metres
-  allegiance: string | null; // party / hostile / neutral as the GM set it (null: by kind; see lib/sides.ts)
-  playerName?: string | null; // a character's player (shown on hover)
-}
-
-export function listTokens(levelId: number): MapToken[] {
-  return db
-    .prepare<[number], MapToken>(
-      `SELECT t.id, t.creature_id AS creatureId, t.character_id AS characterId, COALESCE(ch.name, cr.name) AS name, COALESCE(ch.image, cr.image) AS image, t.col, t.row, t.hp,
-         CASE WHEN t.character_id IS NULL THEN cr.token_overhead ELSE ch.token_overhead END AS tokenOverhead,
-         CASE WHEN t.character_id IS NULL THEN cr.token_side ELSE ch.token_side END AS tokenSide,
-         CASE WHEN t.character_id IS NULL THEN cr.height ELSE ch.height END AS height, t.allegiance,
-         (SELECT u.name FROM users u WHERE u.id = ch.player_id) AS playerName
-       FROM map_tokens t
-       LEFT JOIN creatures cr ON cr.id = t.creature_id
-       LEFT JOIN characters ch ON ch.id = t.character_id
-       WHERE t.level_id = ? ORDER BY t.id`
-    )
-    .all(levelId);
-}
-
-/** Places a creature token; its health is rolled the first time it's needed (or saved with saveTokenHealth). */
-export function addCreatureToken(levelId: number, creatureId: number, col: number, row: number): number {
-  return Number(
-    db.prepare<[number, number, number, number]>("INSERT INTO map_tokens (level_id, creature_id, col, row) VALUES (?, ?, ?, ?)").run(levelId, creatureId, col, row).lastInsertRowid
-  );
-}
-
-export function getTokenLevel(id: number): number | undefined {
-  return db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(id)?.level_id;
-}
-
-/**
- * Places a character on a level. A character can have tokens in several locations at once, but one per level:
- * placing it again on the same level moves that token.
- */
-export function placeCharacterToken(levelId: number, characterId: number, col: number, row: number): number {
-  return db.transaction(() => {
-    db.prepare<[number, number]>("DELETE FROM map_tokens WHERE character_id = ? AND level_id = ?").run(characterId, levelId);
-    const id = Number(
-      db.prepare<[number, number, number, number]>("INSERT INTO map_tokens (level_id, character_id, col, row) VALUES (?, ?, ?, ?)").run(
-        levelId, characterId, col, row
-      ).lastInsertRowid
-    );
-    recordSighting(id);
-    return id;
-  })();
-}
-
 /** The location a map level belongs to, with the level's name. */
 export function getLevelPlace(levelId: number): { location_id: number; location: string; level: string } | undefined {
   return db
@@ -77,10 +15,6 @@ export function getLevelPlace(levelId: number): { location_id: number; location:
       "SELECT l.id AS location_id, l.name AS location, m.name AS level FROM map_levels m JOIN locations l ON l.id = m.location_id WHERE m.id = ?"
     )
     .get(levelId);
-}
-
-export function deleteToken(id: number): void {
-  db.prepare<[number]>("DELETE FROM map_tokens WHERE id = ?").run(id);
 }
 
 /** The token a token has selected as its target (its last one planned, or one its player clicked), if any. */
@@ -95,11 +29,6 @@ export function setTokenTarget(id: number, target: number | null): void {
 /** Everyone's selected target on a level let go (after each round: targets don't carry over). */
 export function clearTokenTargets(levelId: number): void {
   db.prepare<[number]>("UPDATE map_tokens SET target = NULL WHERE level_id = ?").run(levelId);
-}
-
-export function moveToken(id: number, col: number, row: number): void {
-  db.prepare<[number, number, number]>("UPDATE map_tokens SET col = ?, row = ? WHERE id = ?").run(col, row, id);
-  recordSighting(id);
 }
 
 // Standing orders out of encounters: a player's character follows, pursues or evades another token, moving whenever
@@ -172,19 +101,6 @@ export function getLinkPrompt(tokenId: number): { id: number; to: string; back: 
 
 export function clearLinkPrompt(tokenId: number): void {
   db.prepare("DELETE FROM link_prompts WHERE token_id = ?").run(tokenId);
-}
-
-/**
- * Moves a token to another level (taking a level link). It leaves the encounter on the level it was on (turn order,
- * round plan, waiting list); on the new level it arrives outside any encounter there (the GM adds it).
- */
-export function moveTokenToLevel(id: number, levelId: number, col: number, row: number): void {
-  db.transaction(() => {
-    const from = db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(id)?.level_id;
-    db.prepare<[number, number, number, number]>("UPDATE map_tokens SET level_id = ?, col = ?, row = ? WHERE id = ?").run(levelId, col, row, id);
-    recordSighting(id);
-    if (from !== undefined) leaveEncounter(id, from);
-  })();
 }
 
 /** A token that left a level leaves the encounter there: its round plan, its place in the turn order, the waiting list. */
@@ -373,7 +289,8 @@ export function clearAssist(tokenId: number): void {
 /** A token spends movement: it moves to (col, row) and `feet` is added to what it has moved this turn. */
 export function walkToken(id: number, col: number, row: number, feet: number): void {
   db.prepare<[number, number]>("UPDATE map_tokens SET moved = moved + ? WHERE id = ?").run(feet, id);
-  moveToken(id, col, row);
+  db.prepare<[number, number, number]>("UPDATE map_tokens SET col = ?, row = ? WHERE id = ?").run(col, row, id);
+  recordSighting(id);
 }
 
 /** A token as a mover in an encounter: where it is and its creature's or character's movement (JSON). */
@@ -384,11 +301,6 @@ export function getTokenMover(tokenId: number): { token_id: number; level_id: nu
        FROM map_tokens t LEFT JOIN characters ch ON ch.id = t.character_id LEFT JOIN creatures cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
-}
-
-/** Token names on a level, with several of the same name numbered (Human 1, Human 2) so they can be told apart. */
-export function tokenLabels(levelId: number): Map<number, string> {
-  return numberedNames(listTokens(levelId));
 }
 
 /** Every player's character and where its tokens are (a row per token: location and level), or nowhere yet. */
@@ -422,17 +334,3 @@ export function deleteCharacter(id: number): void {
   })();
 }
 
-/** Tokens on a level that are down (health 0 or less): they sit out planning until revived (health above 0). */
-export function downTokens(levelId: number): Set<number> {
-  return new Set(
-    db.prepare<[number], { id: number }>(
-      `SELECT t.id FROM map_tokens t LEFT JOIN characters c ON c.id = t.character_id
-       WHERE t.level_id = ? AND COALESCE(CASE WHEN t.character_id IS NULL THEN t.hp ELSE c.hp END, 1) <= 0`
-    ).all(levelId).map((r) => r.id)
-  );
-}
-
-/** The GM sets a token's side (null: back to its kind's default). */
-export function setTokenAllegiance(tokenId: number, allegiance: string | null): void {
-  db.prepare("UPDATE map_tokens SET allegiance = ? WHERE id = ?").run(allegiance, tokenId);
-}

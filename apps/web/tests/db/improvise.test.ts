@@ -74,7 +74,7 @@ test("settled: a player is asked for its roll; out of combat it plays out when t
 
 test("in a round: an agreed (and rolled) improvisation goes into the plan as one step at its cost and time; done, it plays out after the round", async () => {
   const { creature } = await import("./seed");
-  const { addCreatureToken } = await import("@/lib/db/tokens"), { getRoundPlan } = await import("@/lib/db/rounds"), { saveEncounter } = await import("@/lib/db/encounters"), { db } = await import("@/lib/db/connection");
+  const { addCreatureToken } = await import("@/lib/tokens"), { getRoundPlan } = await import("@/lib/db/rounds"), { saveEncounter } = await import("@/lib/db/encounters"), { db } = await import("@/lib/db/connection");
   const { addPlanStep, tokenPlanner } = await import("@/lib/roundPlanServer");
   const { resolveMovement } = await import("@/lib/resolveRound");
   const lv = level(), pc = character("Quin");

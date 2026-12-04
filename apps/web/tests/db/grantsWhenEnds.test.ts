@@ -19,7 +19,7 @@ test("an item's effect says what happens when it's unequipped: a new one 'ends',
 
 test("unequipping an item: its effects that say 'runs' go on the token with their own duration; 'ends' ones don't (E6-5d)", async () => {
   const { level } = await import("./seed");
-  const { addCreatureToken } = await import("@/lib/db/tokens");
+  const { addCreatureToken } = await import("@/lib/tokens");
   const { listEffectInstances } = await import("@/lib/db/effects");
   const { afterUnequipping } = await import("@/lib/unequipping");
   const smoky = saveEffectDef(null, { name: "Smoky", description: "", modifiers: [{ kind: "boost", target: "defense", value: "+1" }], duration: { n: 3, unit: "minutes" } });
@@ -33,7 +33,7 @@ test("unequipping an item: its effects that say 'runs' go on the token with thei
 
 test("a creature token's refit or used-up item goes through saveRefit: its 'runs' effects stay on (E6-5d-2)", async () => {
   const { level } = await import("./seed");
-  const { addCreatureToken } = await import("@/lib/db/tokens");
+  const { addCreatureToken } = await import("@/lib/tokens");
   const { listEffectInstances } = await import("@/lib/db/effects");
   const { saveRefit } = await import("@/lib/combat");
   const { db } = await import("@/lib/db/connection");
@@ -48,7 +48,7 @@ test("a creature token's refit or used-up item goes through saveRefit: its 'runs
 
 test("switching a hazard off or removing it ends its effects on whoever is inside as if they'd left: 'runs' ones stay (E6-5)", async () => {
   const { level } = await import("./seed");
-  const { addCreatureToken } = await import("@/lib/db/tokens");
+  const { addCreatureToken } = await import("@/lib/tokens");
   const { addEffectInstance, listEffectInstances } = await import("@/lib/db/effects");
   const { addLastingArea, removeLastingArea, setLastingAreaOff } = await import("@/lib/levelHazards");
   const { areaFromDrawn, UNTIL_REMOVED } = await import("@/lib/aoe");
