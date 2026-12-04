@@ -14,7 +14,16 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 - Game system is bespoke — borrow D&D conventions only where Loren says so.
 - Players always roll their own saves and checks (Loren, 2026-11-26): rolling the dice is pivotal to the experience; never take it from them. The server rolls only for the GM's creatures (and characters the GM plays).
 
-## Time budget: 5 minutes per request (decided 2026-11-13)
+## Milestones (Loren, 2026-12-03; this section wins over older rules below)
+
+- **A milestone is 30–60 minutes and ends with something Loren can see:** a screen, a click, a behaviour (not only "the app still runs"). Before it starts, Claude lists its tasks (about 5 minutes each) and what Loren will be able to see at the end; Loren approves the list.
+- **The task list is the scope.** Anything not on it goes to BACKLOG.md, not into the milestone. The milestone's budget is its tasks plus 10%: past that, stop and report (with an audit, rules below) rather than carry on.
+- **Overhead is at most 10% of a milestone.** Per task: a commit on the milestone's branch and the clock, nothing else. The full checks (type check, tests, `pnpm deps`, build) run once, at the end of the milestone, before the merge to main; anything they turn up is fixed as a task in the same milestone.
+- **Work in the repo itself, on one branch per milestone** (`git switch -c m/<id>`), not in worktrees; main gets only finished, checked milestones (fast-forward merge). Main carries no half-done work of Claude's.
+- **Reporting:** one report per milestone: what Loren can see and where ("go to /tavern and…"), the commits, the time from clock readings. BACKLOG.md's table is kept accurate at all times (status changes as they happen); a milestone adds one line to its item's details, no step-by-step logs (`git log` has them).
+- **The simplest thing that works:** no in-memory repositories, no ports, no wrapper layers unless something needs them now. Renames only in code being changed anyway.
+
+## Time budget: 5 minutes per task (decided 2026-11-13; per-step checks and reports replaced by Milestones, 2026-12-03)
 
 - **5 minutes is the budget for every step, always (Loren, 2026-12-02).** Push every step to fit it. When a step truly can't be split further, say so and why before starting, and ask for a larger budget for that step only; an exemption (7 minutes was granted once, for steps reported as indivisible) never becomes the planning unit for later steps.
 - **Expected to take longer than 5 minutes:** before starting, tell Loren and give a structured plan whose steps each fit in 5 minutes. Wherever possible, each step leaves the system stable (tests pass, app runs, committed), so work can stop after any step. Wait for Loren to approve the plan before doing any of it. (Reading the code to estimate is fine before approval; changing it is not.)
@@ -42,7 +51,7 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 
 - The repo is a pnpm / Turborepo monorepo: `packages/domain`, `packages/engine`, `packages/services`, `apps/web`. From the root: `pnpm typecheck` (tsc in every package, tests included), `pnpm test` (every package's tests), `pnpm deps` (dependency-cruiser's coupling rules, `.dependency-cruiser.cjs`), `pnpm build` (the Next build). CI (`.github/workflows/deploy.yml`) runs `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm deps`, `pnpm test`, the build, then `docker build` (the image Fly builds, whose install differs: added 2026-12-02 after the deploy alone showed a broken image), then deploys. No Docker in Claude's shells: a Dockerfile change is checked by repeating its steps by hand in a scratch folder.
 - **A commit that changes only `.md` files** (Loren, 2026-12-03) skips those four: instead every internal link and anchor in the changed files resolves, and `git diff --name-only` shows nothing but `.md` files.
-- **Before every commit: type check, tests, `pnpm deps` and the build all pass** (`pnpm deps` passes only on "no dependency violations"; warnings are reported, not taken as a pass), in the same command chain as the commit (`… && git commit`). Run turbo with `--continue` so one failing package doesn't hide the others (see Time budget).
+- **Before every merge to main (the end of a milestone): type check, tests, `pnpm deps` and the build all pass** (`pnpm deps` passes only on "no dependency violations"; warnings are reported, not taken as a pass), in the same command chain as the commit (`… && git commit`). Run turbo with `--continue` so one failing package doesn't hide the others (see Time budget).
 - Each package's tests use Node's own test runner, no dependencies (`node --experimental-transform-types --test "tests/**/*.test.ts"`; needs Node 22.7+). In `apps/web`, `tests/register.mjs` gives each test file its own empty SQLite database in a temp folder (`DATA_DIR`) and resolves `@/…` and extensionless imports; `tests/` is in `.dockerignore`.
 - The build migrates `apps/web/data/game.db` (a test database kept in git) with several workers at once; migrating an unmigrated copy concurrently fails (reproduced 2026-12-02). After adding a migration, migrate that file once in a single process before building, and commit it migrated.
 - Layout: `tests/engine/` (pure rules: dice, round plans, movement, areas, statuses, conditions, trap zones, hazards, effect copies, the action / effect / hazard interviews), `tests/round/` (round resolution through `tests/round/harness.ts`: fighters with fixed rolls, movers, traps (dormant hazards), triggers, `resolve()`), `tests/editing/` (effect grammar round trips, script interpreter, formatter), `tests/db/` (editing and game state against a real temp database).
@@ -56,10 +65,10 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 ## How changes are made (Loren, productization 2026-11-29 to 2026-12-02)
 
 - **KISS.** The simplest thing that works; no speculative generality.
-- **One shared vocabulary through every layer:** the words in `docs/domain-language.md` are used in the code, the screens, the messages and the database alike, from domain types to table and column names. Each area adopts them as it's worked on; that doc's "Where the app still differs" list is ticked off as it goes.
+- **One shared vocabulary through every layer:** the words in `docs/domain-language.md` are used in the code, the screens, the messages and the database alike. Adopted only in code being changed anyway (Loren, 2026-12-03): never renamed for its own sake.
 - **Screen wording and URLs change only in a Wording step,** shown to Loren first: the old and new words for each, approved before anything changes. Other steps keep what players and the GM read as it is.
 - **Breaking changes are fine:** no backward compatibility (older exports, old shapes). Stored data is brought up to date by a one-time migration, checked on a copy of the real data.
-- **Every deferred cleanup is recorded individually in the plan** (`docs/productization.md`'s deferred list, each with where it will be done), so none is lost at the end.
+- **Every deferred cleanup is recorded individually in BACKLOG.md** (a P2-D… row, with where it will be done), so none is lost at the end.
 
 ## Code layout: storage and rules (decided 2026-11-26, backlog U)
 

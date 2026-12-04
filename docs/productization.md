@@ -107,15 +107,15 @@ The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BAC
 | [7](#phase-7-platform) | Platform: Auth0, separate services |
 
 **How the work is done:**
-- **Trunk-based:** small steps merged to main (or branches merged within a day), each one tested and deployable.
+- **Milestones you can see (Loren, 2026-12-03):** work goes in milestones of 30–60 minutes, each ending in something Loren can open or click, on a branch merged to main when the milestone is done. Inside a milestone, tasks of about 5 minutes, all listed up front.
 - **Strangler pattern:** the game stays playable after every step, and each phase ends with a play session.
-- **Tests:** tsc, the full test suite and the coupling checks pass on every commit, so no coverage is lost along the way. Each phase's steps are planned at about 5 minutes each and approved before work starts.
+- **Tests:** tsc, the full test suite, the coupling checks and the build pass before every merge to main, so no coverage is lost along the way. Each milestone's tasks are approved before work starts.
 
 **Why PostgreSQL comes late:** the domain model is the contract. The schema is designed from it once the domain model and repositories exist, so switching databases becomes one adapter behind a flag. Moving the data first would make today's SQLite schema the contract by default.
 
 **Making the late move safe:**
 - **Phase 1:** a draft Prisma schema is written from the domain model, including world and campaign ownership, and reviewed but not used.
-- **Phase 2:** every repository gets contract tests, so the PostgreSQL adapter must pass the same tests as the SQLite one.
+- **Phase 2:** repositories behind services get contract tests, run against SQLite; in Phase 5 the PostgreSQL adapter must pass the same tests.
 
 ### Phase 0: Preparation
 
@@ -135,16 +135,16 @@ The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BAC
 
 ### Phase 2: Application services
 
-**Goal:** one application service per area of the domain, with repository interfaces and contract tests behind it, still on SQLite. Server actions and pages call services, never the database, and every area adopts the words in `docs/domain-language.md` (code, screens and messages) as it moves.
+**Goal:** application services over repositories, still on SQLite, for the areas Phase 3's API needs first. Narrowed 2026-12-03 (Loren): the original goal (every area behind a service, every area in the domain's words) was too broad, and live play and media would have been moved only to be rewritten in Phases 4 and 6.
 
 **How:**
-- `packages/services` (`@tew/services`) imports only the domain and the engine: one service per area, its repository interface and the contract tests every repository must pass. SQLite repositories live in `apps/web/lib/db/<area>Repository.ts`; `apps/web/lib/services.ts` builds the services.
+- `packages/services` (`@tew/services`) imports only the domain and the engine: one service per area, its repository interface and the contract tests its repository must pass (no in-memory repositories: services are tested against SQLite). SQLite repositories live in `apps/web/lib/db/<area>Repository.ts`; `apps/web/lib/services.ts` builds the services.
 - Every call carries the world (`WorldScope`) and, for a campaign's data, the campaign (`CampaignScope`). Until Phase 5 the SQLite repositories hold one of each and refuse any other.
 - A ratchet: when an area is finished, a dependency rule (`app-uses-services-not-db` in `.dependency-cruiser.cjs`) stops `app/` importing its storage. The recipe is in `packages/services/README.md`.
 
-**Done when** `app/` imports no `lib/db` module and the "Where the app still differs" list in `docs/domain-language.md` is empty.
+**Done when** the areas below are behind services and stay there (the ratchet), and Phase 2 ends with a play session. Words from `docs/domain-language.md` are adopted only in code being changed anyway.
 
-**Areas, in order:** calendar (the pilot), users and game sessions, story, the catalogue (effects, items, creatures, actions, professions and ranks), maps (locations and levels, structures, map things, triggers, hazards), tokens and the effects on them, live play (thin: Phase 4 rewrites it), media (thin: Phase 6 rewrites it). Campaign membership and the Tavern go with users or tokens, wherever their screens fit. Each area moves concept by concept: the engine adopts the domain's type, callers move to the service, then the stored data takes the domain's shape, so nothing is converted twice.
+**Areas:** done: calendar (the pilot), users and game sessions, story, the catalogue (effects, items, creatures, actions, professions and ranks), maps (locations and levels, structures, map things, triggers, hazards), characters, tokens. Still to do: the in-memory repositories removed; campaign membership and the Tavern (new screens). Not in Phase 2: effects on tokens and live play (Phase 4 rewrites them), media (Phase 6 rewrites it), the actor rename (after productization).
 
 **Work and progress:** the P rows in [BACKLOG.md](../BACKLOG.md); the history of each step in [the log](productization-log.md).
 
