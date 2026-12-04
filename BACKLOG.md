@@ -12,7 +12,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [38](#item-38) | Fixing a map mid-session needs world editing, and switching is slow | Feature | Later | 2026-12-04 | Loren had to switch to world editing to fix map problems; better not to need it. Which interactions needed it: to go through later. |
+| [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Later | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
 | [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Next |  | `apps/api` (NestJS) hosting the live-play WebSocket gateway and the routes live play needs; design pages stay in Next, in-process. Narrowed 2026-12-04 (Loren). |
 | [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Queued |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P4 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. Deferred to P4 with 37: polling goes away there. |
@@ -252,9 +252,9 @@ Production build (`pnpm build && pnpm start`, measured 16:22 UTC, 15 s, same pla
 Deferred to P4 (Loren, 2026-12-04), since polling is the likely cause. When it's picked up: find which parts of the play page's server render take the ~230 ms (time its sections), and why it refreshes twice as often as expected; then fix the biggest. Candidates: the per-render reads above (the two new ones are Claude's); rendering the whole play page every 3 s per client is backlog 12, and P4 replaces polling.
 
 <a id="item-38"></a>
-### 38. Fixing a map mid-session needs world editing, and switching is slow
+### 38. Editing the campaign mid-session without switching modes
 
-Found in the Phase 2 play session (2026-12-04). Loren: probably just don't require it; go through the interactions that needed it later.
+Found in the Phase 2 play session (2026-12-04): fixing the map needed world editing, and switching was slow. Loren: probably just don't require it. Widened the same day: editing library scripts (and creating or editing anything else on the fly) also means leaving the session for the campaign pages, an impedance mismatch between the two modes. Idea: layer the session's state and UI over the campaign interface instead of two separate modes. To solve later.
 
 <a id="item-39"></a>
 ### 39. Containers in play: test with a character wearing one
