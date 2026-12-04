@@ -1,13 +1,15 @@
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
+import { db } from "@/lib/db/connection";
 import assert from "node:assert/strict";
-import { usersContract } from "../src/contracts/users.ts";
-import { NotAllowed, usersService } from "../src/users.ts";
-import { memoryUsers } from "./memoryUsers.ts";
+import { NotAllowed, usersService } from "@tew/services/users";
+import { sqliteUsers } from "@/lib/db/usersRepository";
 
-usersContract("memory users", memoryUsers);
+// Each test starts before the first start: no users yet.
+beforeEach(() => db.exec("DELETE FROM logins; DELETE FROM session_presence; DELETE FROM user_roles; DELETE FROM users;"));
+
 
 test("first start makes the admin GM, once", () => {
-  const s = usersService(memoryUsers());
+  const s = usersService(sqliteUsers);
   assert.equal(s.isSetUp(), false);
   const admin = s.setUpAdmin({ name: "Loren", username: "loren", contact: null }, "pw");
   assert.deepEqual(admin.roles, ["admin", "gm"]);
@@ -17,7 +19,7 @@ test("first start makes the admin GM, once", () => {
 });
 
 test("signing in gives a login until signed out; a wrong password gives nothing", () => {
-  const s = usersService(memoryUsers());
+  const s = usersService(sqliteUsers);
   const admin = s.setUpAdmin({ name: "Loren", username: "loren", contact: null }, "pw");
   assert.equal(s.signIn("loren", "nope"), undefined);
   const { user, token } = s.signIn("loren", "pw")!;
@@ -28,7 +30,7 @@ test("signing in gives a login until signed out; a wrong password gives nothing"
 });
 
 test("a GM invites a player (signing in with their name, password to change); players can't manage users", () => {
-  const s = usersService(memoryUsers());
+  const s = usersService(sqliteUsers);
   const admin = s.setUpAdmin({ name: "Loren", username: "loren", contact: null }, "pw");
   const ada = s.invite(admin, { name: "Ada", contact: "ada@example.com" }, "temp");
   assert.deepEqual([ada.username, ada.roles, ada.mustChangePassword], ["Ada", ["player"], true]);
@@ -44,7 +46,7 @@ test("a GM invites a player (signing in with their name, password to change); pl
 });
 
 test("players: the users with the player role (not the admin GM), by name", () => {
-  const s = usersService(memoryUsers());
+  const s = usersService(sqliteUsers);
   const admin = s.setUpAdmin({ name: "Loren", username: "loren", contact: null }, "pw");
   s.invite(admin, { name: "Zed", contact: "" }, "t");
   s.invite(admin, { name: "Ada", contact: "" }, "t");

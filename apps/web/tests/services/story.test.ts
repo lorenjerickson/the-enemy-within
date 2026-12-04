@@ -1,23 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calendarService } from "../src/calendar.ts";
-import { storyService, type DiscoveryFields, type ObjectiveFields } from "../src/story.ts";
-import type { CharacterId, DiscoveryId, ObjectiveId } from "@tew/domain";
-import { journalContract } from "../src/contracts/journal.ts";
-import { storyContract } from "../src/contracts/story.ts";
-import { SINGLE } from "../src/scope.ts";
-import { memoryJournal, memoryStory } from "./memoryStory.ts";
-
-let n = 1000;
-storyContract("memory story", memoryStory, SINGLE, () => [++n as CharacterId, ++n as CharacterId]);
-journalContract("memory journal", memoryJournal, SINGLE, () => ({ characters: [++n as CharacterId, ++n as CharacterId], discovery: ++n as DiscoveryId, objective: ++n as ObjectiveId }));
+import { calendarService } from "@tew/services/calendar";
+import { storyService, type DiscoveryFields, type ObjectiveFields } from "@tew/services/story";
+import type { CharacterId } from "@tew/domain";
+import { SINGLE } from "@tew/services/scope";
+import { sqliteStory } from "@/lib/db/storyRepository";
+import { sqliteJournal } from "@/lib/db/journalRepository";
+import { sqliteCalendar } from "@/lib/db/calendarRepository";
+import { character } from "../db/seed";
 
 
-const ada = 1 as CharacterId, bo = 2 as CharacterId, cy = 3 as CharacterId;
-const clock = { gameTime: () => 42, setGameTime: () => {}, timers: () => [], saveTimers: () => {} };
+
+let n = 0;
+/** Three new characters each time (the party is Ada and Bo), at game time 42. */
 const setup = () => {
-  const story = memoryStory(), journal = memoryJournal();
-  return { story, journal, s: storyService(story, journal, calendarService(clock), () => [ada, bo]) };
+  const [ada, bo, cy] = ["Ada", "Bo", "Cy"].map((x) => character(`${x} ${++n}`) as CharacterId);
+  const calendar = calendarService(sqliteCalendar);
+  calendar.setTime(SINGLE, 42);
+  return { ada, bo, cy, s: storyService(sqliteStory, sqliteJournal, calendar, () => [ada, bo]) };
 };
 const d = (title: string, more: Partial<DiscoveryFields> = {}): DiscoveryFields =>
   ({ title, text: `${title} text`, kind: "truth", foundWith: null, objectiveId: null, found: false, reveal: "", revealSkill: null, revealDc: null, onFound: "", ...more });
@@ -27,7 +27,7 @@ const o = (title: string, more: Partial<ObjectiveFields> = {}): ObjectiveFields 
 });
 
 test("revealing a discovery: journals at the game time, found once, the objective it grants made known, its script returned", () => {
-  const { s } = setup();
+  const { s, ada, bo, cy } = setup();
   const quest = s.saveObjective(SINGLE, null, o("Find the heir", { characterIds: [cy] }));
   const clue = s.saveDiscovery(SINGLE, null, d("A letter", { objectiveId: quest, onFound: "game.timers.start('heir')" }));
   assert.deepEqual(s.reveal(SINGLE, clue), { script: "game.timers.start('heir')", ran: 'Its "when found" script ran: ', failed: 'Its "when found" script failed: ' });
@@ -40,13 +40,13 @@ test("revealing a discovery: journals at the game time, found once, the objectiv
 });
 
 test("whom an objective is for: its characters, or the whole party", () => {
-  const { s } = setup();
+  const { s, ada, bo, cy } = setup();
   assert.deepEqual(s.recipients(SINGLE, s.saveObjective(SINGLE, null, o("Party"))), [ada, bo]);
   assert.deepEqual(s.recipients(SINGLE, s.saveObjective(SINGLE, null, o("Cy's", { characterIds: [cy] }))), [cy]);
 });
 
 test("settling: success reveals the reward discovery to those it's for, then its script, then the reward script, in order", () => {
-  const { s } = setup();
+  const { s, ada, bo, cy } = setup();
   const reward = s.saveDiscovery(SINGLE, null, d("The will", { onFound: "game.vars.will = 1" }));
   const quest = s.saveObjective(SINGLE, null, o("Find the heir", { characterIds: [cy], rewardDiscoveryId: reward, rewardScript: "game.vars.gold = 10", penaltyScript: "game.vars.shame = 1" }));
   assert.deepEqual(s.settle(SINGLE, quest, "succeeded"), [
@@ -60,7 +60,7 @@ test("settling: success reveals the reward discovery to those it's for, then its
 });
 
 test("settling: failure gives the penalty script; reopening gives nothing; no scripts, no steps", () => {
-  const { s } = setup();
+  const { s, ada, bo, cy } = setup();
   const quest = s.saveObjective(SINGLE, null, o("Hold the bridge", { penaltyScript: "game.vars.bridge = 0" }));
   assert.deepEqual(s.settle(SINGLE, quest, "failed"), [{ script: "game.vars.bridge = 0", ran: "Penalty script ran: ", failed: "Script error: " }]);
   assert.deepEqual(s.settle(SINGLE, quest, "open"), []);
