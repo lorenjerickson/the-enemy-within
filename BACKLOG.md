@@ -12,8 +12,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Next | 2026-11-29 | "Characters are their players'" on the domain language list: membership and the Tavern, wherever their screens fit (with users or tokens). |
-| [P2-9](#item-p2-9) | Phase 2 close-out | Productization | Queued | 2026-11-29 | What's behind services stays there (the ratchet); the end-of-phase checks and a play session; recheck polling's p50 against the baseline (P2-D15). |
+| [P2-9](#item-p2-9) | Phase 2 close-out | Productization | Next | 2026-11-29 | What's behind services stays there (the ratchet); the end-of-phase checks and a play session; recheck polling's p50 against the baseline (P2-D15). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P2-9 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. |
 | [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Queued |  | `apps/api`: the services behind pure REST routes; Next calls it through a typed client, one area at a time. |
 | [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Queued |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
@@ -23,6 +22,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [P2-D12](#item-p2-d12) | Check the one-time migrations' order against an old export | Productization | Queued with P5 | 2026-12-01 | The effects steps sit before older ones in `migrations.ts`; harmless for today's database. |
 | [29](#item-29) | The schema draft's open questions | Productization | Queued with P5 |  | (docs/schema-draft.prisma, end). (1) Presence: see "one presence" above (staging a creature off-map would make a token's level optional). (2) Where… |
 | [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Queued | 2026-11-29 | Two GMs each build a world and campaign; roles; a GM authors only their own worlds. |
+| [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Queued with P5b | 2026-11-29 | Membership is inferred: a character is bound to its campaign until it ends or the character dies; the Tavern is whoever's campaign has ended. With one ongoing campaign nothing to build until campaigns can end (Loren, 2026-12-04). |
 | [P6](#item-p6) | Phase 6: media in object storage | Productization | Queued |  | Object storage and an asset library in the API; existing media migrated. |
 | [P7](#item-p7) | Phase 7: platform | Productization | Queued |  | Auth0; separate services (Docker) with a migration script. |
 | [P2-6e](#item-p2-6e) | The actor | Productization | After productization | 2026-12-03 | Phase 2 narrowed 2026-12-03 (Loren): an engine-wide rename nothing needs yet. `Fighter` / `Combatant` / `Mover` → `Actor`; capabilities from their sources (P2-D4, P2-D5); `GearAction` → `UsableAction`. |
@@ -202,7 +202,7 @@ Decided 2026-12-03 (Loren) when Phase 2 was narrowed: the in-memory repositories
 <a id="item-p2-t"></a>
 ### P2-T. Campaign membership and the Tavern (new screens)
 
-From the Phase 2 plan (2026-11-29): "Membership and the Tavern with users or tokens, wherever their screens fit."
+From the Phase 2 plan (2026-11-29): "Membership and the Tavern with users or tokens, wherever their screens fit." Simplified 2026-12-04 (Loren): no tickbox, nothing stored. A character joins a campaign and stays bound to it until the campaign ends or the character dies; a player who withdraws leaves the character in it, just missing sessions. The Tavern is inferred: characters whose campaign has ended. While there's one campaign that hasn't ended, every character is in it, so there's nothing to build until P5b (campaigns that end, others that start).
 
 <a id="item-p2-7"></a>
 ### P2-7. Phase 2: live play (encounters, rolls, rounds), thin

@@ -144,7 +144,7 @@ The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BAC
 
 **Done when** the areas below are behind services and stay there (the ratchet), and Phase 2 ends with a play session. Words from `docs/domain-language.md` are adopted only in code being changed anyway.
 
-**Areas:** done: calendar (the pilot), users and game sessions, story, the catalogue (effects, items, creatures, actions, professions and ranks), maps (locations and levels, structures, map things, triggers, hazards), characters, tokens. Still to do: the in-memory repositories removed; campaign membership and the Tavern (new screens). Not in Phase 2: effects on tokens and live play (Phase 4 rewrites them), media (Phase 6 rewrites it), the actor rename (after productization).
+**Areas:** done: calendar (the pilot), users and game sessions, story, the catalogue (effects, items, creatures, actions, professions and ranks), maps (locations and levels, structures, map things, triggers, hazards), characters, tokens. Done since: the in-memory repositories removed (P2-C). Moved to P5b: campaign membership and the Tavern, inferred from campaigns that have ended (nothing to build while there's one ongoing campaign). Not in Phase 2: effects on tokens and live play (Phase 4 rewrites them), media (Phase 6 rewrites it), the actor rename (after productization).
 
 **Work and progress:** the P rows in [BACKLOG.md](../BACKLOG.md); the history of each step in [the log](productization-log.md).
 
