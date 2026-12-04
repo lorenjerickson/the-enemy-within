@@ -15,7 +15,7 @@ test("actions are kept by grantor: added, saved, listed by name and removed", ()
     name: "Shine", description: "", roll: "normal", attack: "", damage: "", damageType: "", radius: 0, split: false, boosts: [], rollGrants: [],
     durationAmount: 0, durationUnit: "", seconds: 2, rangeFt: 5, areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "", saveHalf: false, areaLasts: false,
     areaAt: "", areaFires: "end", targetWho: "any", targetCount: "one", targetN: 1, targets: "others", effects: [], kind: "action",
-  } as ActionFields;
+  } as unknown as ActionFields; // only the name matters here
   const id = s.save(world, null, lamp, fields);
   s.save(world, null, lamp, { ...fields, name: "Dim" });
   s.save(world, null, axe, { ...fields, name: "Chop" });
