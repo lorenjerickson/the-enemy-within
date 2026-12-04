@@ -361,7 +361,9 @@ export default function MapView({
   // Animate: ~25 frames a second while effects are showing, ~8 while any light flickers.
   const [, setFlickerTick] = useState(0);
   const anyFlicker = optimisticLights.some((l) => l.flicker) && !hiddenSet.has("lighting");
-  const anyVfx = (vfx.length > 0 || lasting.length > 0) && !hiddenSet.has("vfx");
+  // Measuring (P4-1): localStorage "tew:fx" = "off" draws no effects or hazards' looks, to see what they cost the browser.
+  const fxOff = typeof window !== "undefined" && window.localStorage?.getItem("tew:fx") === "off";
+  const anyVfx = (vfx.length > 0 || lasting.length > 0) && !hiddenSet.has("vfx") && !fxOff;
   // Placed effects, with moves shown straight away (optimistic) and the one being dragged offset by the drag.
   const [optimisticVfx, moveVfxLocally] = useOptimistic(vfx, (es: MapVfx[], m: { id: number; x: number; y: number }) =>
     es.map((e) => (e.id === m.id ? { ...e, x: m.x, y: m.y } : e))
@@ -1551,7 +1553,7 @@ export default function MapView({
       const k = view.zoom * fit.s; // screen pixels per map unit (keeps outlines a constant width on screen)
       ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (view.x + view.zoom * fit.ox), dpr * (view.y + view.zoom * fit.oy));
       for (const layer of MAP_LAYERS) {
-        if (!hiddenSet.has(layer)) LAYER_RENDERERS[layer]?.(state)(ctx, SCENE.w, SCENE.h);
+        if (!hiddenSet.has(layer) && !(layer === "vfx" && fxOff)) LAYER_RENDERERS[layer]?.(state)(ctx, SCENE.w, SCENE.h);
       }
       drawSessionOverlays(ctx, state, k, { canvas, fogged, fogCanvas, fogWalls, replayFrame, scriptFx, readOnly, gmSel, pickEntity, pickIds, scriptPick, targetMode, aimAt, aimFrom, actingToken, targetCandidates, gridless, contest, planRoutes: routeDrag ? planRoutes.map((r) => ({ ...r, points: r.points.map((p) => (p.step === routeDrag.step ? { ...p, col: routeDrag.col, row: routeDrag.row } : p)) })) : planRoutes, planTargets, selectedTarget, drawnTokens, reach });
       if (hideSpots) drawHideSpots(ctx, state, hideSpots); // Hide: blind spots to pick

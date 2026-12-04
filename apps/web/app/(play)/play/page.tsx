@@ -98,7 +98,11 @@ function NoMap({ children }: { children: React.ReactNode }) {
   return <div className="flex size-full items-center justify-center p-8 text-center opacity-80">{children}</div>;
 }
 
-function GmView({ session }: { session: GameSession }) {
+/** Timed by part (P4-1): the GM's view, a player's view and the map each get their own line in the timing report. */
+function GmView(p: { session: GameSession }) {
+  return timed("page", "play:gm view", () => GmViewNow(p));
+}
+function GmViewNow({ session }: { session: GameSession }) {
   const tools: DockTool[] = [
     { id: "locations", label: "Locations", icon: "map", content: <LocationsPanel /> },
     { id: "encounter", label: "Encounter", icon: "swords", content: <EncounterPanel /> },
@@ -190,7 +194,10 @@ function GmView({ session }: { session: GameSession }) {
  * What an actor on the map sees and does: a player's own character; or the GM acting as someone (an absent player
  * they play, a present player they only watch, or a creature of theirs, which sees through its own eyes).
  */
-function PlayerView({ session, user }: { session: GameSession; user: User }) {
+function PlayerView(p: { session: GameSession; user: User }) {
+  return timed("page", "play:player view", () => PlayerViewNow(p));
+}
+function PlayerViewNow({ session, user }: { session: GameSession; user: User }) {
   const real = has(user, "player") && !user.playedBy; // the player themselves (the GM acting as them doesn't make them present)
   if (real) services.gameSessions.markPresent(currentScope(), session.id, user.id);
   const creature = has(user, "gm") ? user.actingToken ?? null : null; // the GM playing a creature: its token

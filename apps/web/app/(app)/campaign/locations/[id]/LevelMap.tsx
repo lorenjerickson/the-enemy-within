@@ -1,3 +1,4 @@
+import { timed } from "@/lib/timing";
 import { currentScope, services } from "@/lib/services";
 import { playerReplay } from "@/lib/replayView";
 import { blockingSegments } from "@/lib/visibility";
@@ -24,7 +25,11 @@ import type { Contest } from "@/lib/resolveRound";
 import type { DockTool } from "../../../../(play)/play/PlayDock";
 
 /** One map level with everything on it, editable: used by the location editor and the GM's session view. */
-export default function LevelMap({
+export default function LevelMap(p: Parameters<typeof LevelMapNow>[0]) {
+  return timed("page", "play:map", () => LevelMapNow(p)); // timed by part (P4-1)
+}
+
+function LevelMapNow({
   locationId,
   level,
   levels,
