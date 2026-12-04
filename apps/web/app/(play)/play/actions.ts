@@ -56,7 +56,7 @@ import { inArea, type LastingArea } from "@/lib/aoe";
 import { currentScope, services } from "@/lib/services";
 import { revealAndRun } from "@/lib/game";
 import type { EffectId } from "@tew/domain";
-import { playChanged } from "@/lib/playChanged";
+import { liveNews, playChanged } from "@/lib/playChanged";
 
 /** Whether a Search from `p` reaches an area: within 10 ft of it (inside it, or near its middle or edge). */
 const caughtByNear = (l: LastingArea, p: { x: number; y: number }) => inArea(l.area, p) || Math.hypot(p.x - l.area.origin.x, p.y - l.area.origin.y) <= l.area.size + SEARCH_RANGE + 0.5;
@@ -175,7 +175,7 @@ export async function hideAt(col: number, row: number): Promise<{ error?: string
   if (!squares) return { error: "You can't get there" };
   clearStandingOrder(me.token_id);
   const w = walkRoute(me.level_id, me.token_id, squares.map((s) => ({ x: s.col, y: s.row })));
-  if (w.walked.length > 1) addTokenWalk(me.level_id, me.token_id, w.walked, user.id, speedFps(me.token_id, me.movement) || 5);
+  if (w.walked.length > 1) { addTokenWalk(me.level_id, me.token_id, w.walked, user.id, speedFps(me.token_id, me.movement) || 5); liveNews("walk", me.level_id); }
   const told = w.stopped ? null : askStealth(user.id, { ...me, col: goal.col, row: goal.row }, true);
   playChanged();
   return { route: w.walked, ...(told ? { told } : {}), ...(w.stopped ? { error: "Something stops you on the way" } : {}) };
@@ -470,7 +470,8 @@ async function freeMoveNow(gx: number, gy: number, run = false): Promise<{ route
   // They walk, and those following / pursuing / evading them move alongside, second by second at their own speeds.
   const { leader, walks } = walkWithFollowers(me.level_id, me.token_id, route, fps);
   const { walked, stopped, told, link } = leader;
-  for (const w of walks) addTokenWalk(me.level_id, w.tokenId, w.route, user.id, fps, w.times); // everyone else's map plays them, in real time
+  for (const w of walks) addTokenWalk(me.level_id, w.tokenId, w.route, user.id, fps, w.times);
+  if (walks.length) liveNews("walk", me.level_id); // everyone else's map plays them, in real time
   const followers = walks.filter((w) => w.tokenId !== me.token_id);
   playChanged();
   return { route: walked, fps, stopped, followers, ...(told.length ? { trap: told.join(" ") } : {}), ...(link ? { link } : {}) };

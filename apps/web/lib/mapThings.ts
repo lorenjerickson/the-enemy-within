@@ -6,6 +6,7 @@
 import type { LevelId, LightId, MapVfxId } from "@tew/domain";
 import type { Fx } from "@tew/engine/fx";
 import type { LightKind, ControlEdge } from "@/lib/maps";
+import { liveNews } from "@/lib/playChanged";
 import { currentScope, services } from "@/lib/services";
 import type { VfxKind } from "@/lib/vfxDraw";
 
@@ -74,8 +75,10 @@ export function setMapThingOn(table: "light_sources" | "map_vfx", id: number, on
   if (table === "light_sources") things().setLightOn(currentScope(), id as LightId, on);
   else things().setVfxOn(currentScope(), id as MapVfxId, on);
 }
-export const addMapFx = (levelId: number, starts: number, fx: Fx) => things().addMapFx(currentScope(), levelId as LevelId, starts, fx);
+export const addMapFx = (levelId: number, starts: number, fx: Fx) => { const id = things().addMapFx(currentScope(), levelId as LevelId, starts, fx); liveNews("fx", levelId); return id; };
 export const listMapFx = (levelId: number, afterId: number) => things().mapFxSince(currentScope(), levelId as LevelId, afterId);
-export const addPing = (levelId: number, x: number, y: number, user: { id: number; name: string; gm: boolean }) =>
+export const addPing = (levelId: number, x: number, y: number, user: { id: number; name: string; gm: boolean }) => {
   things().ping(currentScope(), levelId as LevelId, { x, y, userId: user.id, name: user.name, gm: user.gm });
+  liveNews("ping", levelId);
+};
 export const listPings = (levelId: number, afterId: number): Ping[] => things().pingsSince(currentScope(), levelId as LevelId, afterId);

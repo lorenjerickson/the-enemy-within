@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { io } from "socket.io-client";
+import { connectLive, liveConnected, onLive } from "@/lib/liveSocket";
 
 /**
  * Re-renders the page every few seconds (e.g. a lobby filling up), checking in first when given checkIn. With `live`
@@ -11,21 +11,18 @@ import { io } from "socket.io-client";
  */
 export default function AutoRefresh({ seconds = 3, checkIn, live }: { seconds?: number; checkIn?: () => Promise<void>; live?: { url: string; campaign: number } }) {
   const router = useRouter();
-  const connected = useRef(false);
   useEffect(() => {
     let last = Date.now();
     const refresh = () => { last = Date.now(); router.refresh(); };
     const tick = async () => {
       if (checkIn) await checkIn().catch(() => {});
-      if (!connected.current || Date.now() - last >= 30_000) refresh();
+      if (!live || !liveConnected() || Date.now() - last >= 30_000) refresh();
     };
     const timer = setInterval(tick, seconds * 1000);
     let soon: ReturnType<typeof setTimeout> | undefined;
-    const socket = live ? io(live.url, { query: { campaign: live.campaign }, transports: ["websocket"], reconnectionDelayMax: 30_000 }) : null;
-    socket?.on("connect", () => { connected.current = true; });
-    socket?.on("disconnect", () => { connected.current = false; });
-    socket?.on("changed", () => { clearTimeout(soon); soon = setTimeout(refresh, 50); }); // several changes at once: one refresh
-    return () => { clearInterval(timer); clearTimeout(soon); socket?.close(); connected.current = false; };
+    if (live) connectLive(live.url, live.campaign);
+    const stop = live ? onLive("changed", () => { clearTimeout(soon); soon = setTimeout(refresh, 50); }) : () => {}; // several changes at once: one refresh
+    return () => { clearInterval(timer); clearTimeout(soon); stop(); };
   }, [router, seconds, checkIn, live?.url, live?.campaign]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }

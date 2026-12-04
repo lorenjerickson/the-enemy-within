@@ -46,7 +46,7 @@ import { tunableCopy, retune } from "@/lib/effectCopy";
 import type { Effect } from "@tew/engine/effects";
 import type { EffectId } from "@tew/domain";
 import type { CreatureId } from "@tew/domain";
-import { playChanged } from "@/lib/playChanged";
+import { liveNews, playChanged } from "@/lib/playChanged";
 
 const paddingFromForm = (formData: FormData) =>
   Object.fromEntries(EDGES.map((e) => [e, Math.max(0, Math.round(Number(formData.get(`pad_${e}`)) || 0))])) as Padding;
@@ -275,6 +275,7 @@ export async function moveTokenTo(locationId: number, id: number, col: number, r
   const now = listTokens(levelId).find((t) => t.id === id);
   // Out of encounters: those following / pursuing / evading it move alongside, as if it had walked there at its walking speed (every map plays their walks).
   if (was && now) for (const w of walkWithFollowers(levelId, id, [], speedFps(id, getTokenMover(id)?.movement ?? "{}") || 5, [{ x: was.col, y: was.row }, { x: now.col, y: now.row }]).walks) if (w.tokenId !== id) addTokenWalk(levelId, w.tokenId, w.route, 0, 5, w.times);
+  liveNews("walk", levelId); // followers' walks, if any
   playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
