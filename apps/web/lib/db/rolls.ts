@@ -64,8 +64,11 @@ export function assistOpenRequest(tokenId: number): boolean {
 export function requestRoll(playerId: number, characterId: number, spec: RollSpec, action: RollAction): void {
   spec = withAssist(characterId, spec, action);
   db.transaction(() => {
-    db.prepare<[number, string]>("UPDATE roll_requests SET done = 1 WHERE player_id = ? AND done = 0 AND result IS NULL AND action = ?").run(playerId, JSON.stringify(action));
-    db.prepare("INSERT INTO roll_requests (player_id, character_id, spec, action) VALUES (?, ?, ?, ?)").run(playerId, characterId, JSON.stringify(spec), JSON.stringify(action));
+    // Asked the same again before rolling (a double click on a slow page): the one already asked keeps its place and id, so a
+    // prompt already on screen still rolls it; only its formula is brought up to date.
+    const same = db.prepare<[number, string], { id: number }>("SELECT id FROM roll_requests WHERE player_id = ? AND done = 0 AND result IS NULL AND action = ?").get(playerId, JSON.stringify(action));
+    if (same) db.prepare("UPDATE roll_requests SET character_id = ?, spec = ? WHERE id = ?").run(characterId, JSON.stringify(spec), same.id);
+    else db.prepare("INSERT INTO roll_requests (player_id, character_id, spec, action) VALUES (?, ?, ?, ?)").run(playerId, characterId, JSON.stringify(spec), JSON.stringify(action));
   })();
 }
 
