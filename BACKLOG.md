@@ -311,6 +311,8 @@ docs/productization.md, Phase 3.
 
 P3-1 (2026-12-04, branch `m/p3-1`): `apps/api`, a NestJS app on port 3001 (`API_PORT`) with a socket.io gateway, one room per campaign so campaigns played at once (Phase 5b) only hear their own. The web app's `playChanged()` (68 places) tells it, by `POST /campaigns/:id/changed` with a shared key (`API_KEY`; `API_URL` for where); play pages refresh when told, every 30 s to be safe, and every 3 s as before while the API can't be reached (`API_PUBLIC_URL` for where browsers find it). Not deployed yet: Fly runs without it, on the 3-second refresh. Checked 2026-12-04 in Loren's Chrome: play pages refresh about every 30 s while idle (was every ~1.5 s); the built-in browser can't reach port 3001. Fixes after the merge: the dev and start scripts' path (dist/src), a line when the API starts listening.
 
+P3-2 (2026-12-04, branch `m/p3-2`): walks, pings and script effects arrive when recorded. The server tells the API (`POST /campaigns/:id/news` with the kind and level; `lib/liveNews.ts`); the API passes it to the campaign's pages; a map fetches just that kind, as before. Maps poll every second only while the API can't be reached, with one catch-up fetch on (re)connecting. One socket per page (`lib/liveSocket.ts`), shared by auto-refresh and the map. About 6 minutes of work, 4 of checks (18:42–18:49 UTC); one test file failed on the first run (`lib/mapThings` reached `next/cache` through the new notice; the notice moved to its own module).
+
 <a id="item-p4"></a>
 ### P4. Phase 4: live play over WebSockets, event-sourced
 

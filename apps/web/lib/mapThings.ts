@@ -6,7 +6,7 @@
 import type { LevelId, LightId, MapVfxId } from "@tew/domain";
 import type { Fx } from "@tew/engine/fx";
 import type { LightKind, ControlEdge } from "@/lib/maps";
-import { liveNews } from "@/lib/playChanged";
+import { liveNews } from "@/lib/liveNews";
 import { currentScope, services } from "@/lib/services";
 import type { VfxKind } from "@/lib/vfxDraw";
 
