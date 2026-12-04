@@ -29,7 +29,6 @@ import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
 import { sqliteScriptState } from "@/lib/db/scriptStateRepository";
 import { sqliteStory } from "@/lib/db/storyRepository";
-import { listPartyMembers } from "@/lib/db/tokens";
 import type { CharacterId } from "@tew/domain";
 
 /**
@@ -38,6 +37,7 @@ import type { CharacterId } from "@tew/domain";
  */
 const calendar = calendarService(sqliteCalendar);
 const items = itemsService(sqliteItems);
+const characters = charactersService(sqliteCharacters, (scope, id) => items.item(scope, id));
 
 export const services = {
   actions: actionsService(sqliteActions),
@@ -50,13 +50,13 @@ export const services = {
   mapThings: mapThingsService(sqliteMapThings),
   triggers: triggersService(sqliteTriggers),
   hazards: hazardsService(sqliteHazards, { now: (scope) => calendar.now(scope), endEffects: (_scope, id) => endAreaEffects(id) }),
-  characters: charactersService(sqliteCharacters, (scope, id) => items.item(scope, id)),
+  characters,
   professions: professionsService(sqliteProfessions, sqliteRankGrants),
   users: usersService(sqliteUsers),
   gameSessions: gameSessionsService(sqliteGameSessions, calendar),
   scriptState: scriptStateService(sqliteScriptState, calendar),
   // The whole party: from the tokens area until it moves to its own service.
-  story: storyService(sqliteStory, sqliteJournal, calendar, () => listPartyMembers().map((c) => c.id as CharacterId)),
+  story: storyService(sqliteStory, sqliteJournal, calendar, () => characters.party(SINGLE).map((c) => c.id)),
 };
 
 /** The world and campaign a request is in: today's only one, until worlds and campaigns can be chosen (Phase 5b). */

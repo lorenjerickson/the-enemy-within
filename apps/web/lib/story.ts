@@ -1,6 +1,7 @@
 import { addColumn, db, renameColumn } from "@/lib/db/connection";
 import { getGameTime } from "@/lib/db/calendar"; // storage reads the clock from storage (lib/services builds on this module)
-import { listPartyMembers } from "@/lib/db/tokens";
+import { SINGLE } from "@tew/services/scope";
+import { sqliteCharacters } from "@/lib/db/charactersRepository";
 
 /**
  * The story: discoveries (what the party can learn) and objectives (what it's asked to do).
@@ -295,7 +296,7 @@ export function discoveryRecipients(discoveryId: number): number[] {
 /** Who an objective is for: its assigned characters, or the whole party when none are. */
 export function objectiveRecipients(objectiveId: number): number[] {
   const assigned = listObjectiveCharacters(objectiveId);
-  return assigned.length ? assigned : listPartyMembers().map((c) => c.id);
+  return assigned.length ? assigned : sqliteCharacters.characters(SINGLE).filter((c) => c.inParty).map((c) => c.id);
 }
 
 /** Writes each revealed objective into the journals of everyone it's for who doesn't have it yet. */
