@@ -7,6 +7,7 @@ import { loggedInUser, requireUser } from "@/lib/auth";
 import { listPlayerCharacters } from "@/lib/characters";
 import { changeInventory, inEncounter, type InventoryOp } from "@/lib/inventory";
 import { currentScope, services } from "@/lib/services";
+import { playChanged } from "@/lib/playChanged";
 
 /**
  * Changes what a character carries (stow, equip, move between containers). A player may change their own character's,
@@ -23,7 +24,7 @@ export async function changeCarried(characterId: number, op: InventoryOp): Promi
     if (inEncounter(id)) return { error: "In an encounter, swap gear with Refit (a bonus action)" };
   }
   const error = changeInventory(id, op);
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/characters/${id}`);
   return error ? { error } : {};
 }

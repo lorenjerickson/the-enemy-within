@@ -11,6 +11,7 @@ import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank, professionOptions } from "../campaign/characters/formOptions";
 import { findHuman } from "./human";
 import { currentScope, services } from "@/lib/services";
+import { playChanged } from "@/lib/playChanged";
 
 /** A player's own notes on a journal entry (the GM may edit them too). */
 export async function saveNotes(entryId: number, notes: string) {
@@ -20,7 +21,7 @@ export async function saveNotes(entryId: number, notes: string) {
   if (!has(user, "gm") && getCharacterPlayer(entry.characterId) !== user.id) throw new Error("Not your journal");
   services.story.saveNotes(currentScope(), entry.id, String(notes).slice(0, 20000));
   revalidatePath(`/campaign/characters/${entry.characterId}`);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** A player creates their own character, from the Human creature; it joins the party and they play it. */

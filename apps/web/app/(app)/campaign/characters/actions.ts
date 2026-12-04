@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank } from "./formOptions";
 import { currentScope, services } from "@/lib/services";
+import { playChanged } from "@/lib/playChanged";
 
 /** Creates the character from creatureId's template when id is null, otherwise updates it. */
 export async function submitCharacter(id: number | null, creatureId: number | null, formData: FormData) {
@@ -44,7 +45,7 @@ export async function setCharacterHealth(id: number, form: FormData) {
   if (!h) return;
   saveCharacterHealth(id, parseHealthForm(form, h));
   revalidatePath(`/campaign/characters/${id}`);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** Puts items from the catalogue into one of the character's containers (what doesn't fit is left out). */

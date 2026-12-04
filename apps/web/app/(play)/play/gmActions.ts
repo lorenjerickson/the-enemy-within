@@ -5,7 +5,6 @@ import { agreeImprovisation, dropImprovisation, getImprovisation, goAheadImprovi
 import { checkScript } from "@/lib/script";
 import { playImprovisation, startImprovisation } from "./improvising";
 
-import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { setGmViewLevel, getGmLevelId } from "@/lib/levels";
 import { getCharacter } from "@/lib/characters";
@@ -39,6 +38,7 @@ import { retune } from "@/lib/effectCopy";
 import { currentScope, services } from "@/lib/services";
 import type { EffectId } from "@tew/domain";
 import type { CreatureId } from "@tew/domain";
+import { playChanged } from "@/lib/playChanged";
 
 /**
  * Starts an encounter on the party's map: every player character there is asked to roll initiative, and the GM's
@@ -69,7 +69,7 @@ async function rollInitiativeNow() {
   setEncounterWaiting(levelId, waiting);
   clearStandingOrdersOn(levelId); // following / pursuing / evading out of combat ends: rounds take over
   services.gameSessions.log(currentScope(), "The GM called for initiative.");
-  revalidatePath("/play");
+  playChanged();
 }
 
 export async function endEncounter() {
@@ -79,7 +79,7 @@ export async function endEncounter() {
   saveEncounter(levelId, null);
   clearRoundPlans(levelId);
   services.gameSessions.log(currentScope(), "The encounter ended.");
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM plans a creature's round (same rules as players). */
@@ -91,7 +91,7 @@ async function gmPlanStepNow(tokenId: number, step: StepRequest): Promise<{ erro
   const p = tokenPlanner(Number(tokenId));
   if (!p) return { error: "Not in an encounter" };
   const error = addPlanStep(p, step);
-  revalidatePath("/play");
+  playChanged();
   return error ? { error } : {};
 }
 
@@ -100,7 +100,7 @@ export async function gmRemoveStep(tokenId: number, index: number): Promise<{ er
   await requireGm();
   const p = tokenPlanner(Number(tokenId));
   const error = p ? removePlanStep(p, Number(index)) : "Nothing planned";
-  revalidatePath("/play");
+  playChanged();
   return error ? { error } : {};
 }
 
@@ -111,7 +111,7 @@ async function gmSetReadyNow(tokenId: number, ready: boolean) {
   await requireGm();
   const p = tokenPlanner(Number(tokenId));
   if (p) setReady(p, ready);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /**
@@ -126,7 +126,7 @@ async function resolveRoundNow() {
   const levelId = getGmLevelId();
   if (levelId === undefined || !getEncounter(levelId) || getPendingRound(levelId)) return;
   workOutRound(levelId, Math.floor(Math.random() * 2 ** 32), {});
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM settles a contested move (`winner` gets the spot): the round is worked out again with that call. */
@@ -141,7 +141,7 @@ async function decideContestNow(winner: number) {
   const { a, b, key } = pending.contest;
   if (winner !== a.id && winner !== b.id) return;
   workOutRound(levelId, pending.seed, { ...pending.decisions, [key]: winner });
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM leaves a contested move to chance: a roll-off, d20 each. A player's character's player rolls their own
@@ -151,7 +151,7 @@ export async function rollOffContest() {
   const levelId = getGmLevelId();
   if (levelId === undefined || !getPendingRound(levelId)) return;
   startRollOff(levelId);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM rolls a waiting effect save for its player (they're away, or slow). */
@@ -160,7 +160,7 @@ export async function gmRollEffectSave() {
   const levelId = getGmLevelId();
   if (levelId === undefined) return;
   rollEffectSaveFor(levelId);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM rolls a player's roll-off for them (they're away, or slow). */
@@ -169,7 +169,7 @@ export async function gmRollOffFor(tokenId: number) {
   const levelId = getGmLevelId();
   if (levelId === undefined) return;
   rollOffFor(levelId, Number(tokenId), true);
-  revalidatePath("/play");
+  playChanged();
 }
 
 
@@ -180,7 +180,7 @@ export async function loadLevel(levelId: number | null) {
 async function loadLevelNow(levelId: number | null) {
   await requireGm();
   setGmViewLevel(levelId === null ? null : Number(levelId));
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM sets a token's health, or restores it (a character token's is the character's). */
@@ -189,14 +189,14 @@ export async function setHealth(tokenId: number, form: FormData) {
   const h = tokenHealth(tokenId);
   if (!h) return;
   saveTokenHealth(tokenId, parseHealthForm(form, h));
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM clears a lasting area (a fire wall) before it runs out. */
 export async function removeLasting(id: number) {
   await requireGm();
   removeLastingArea(Number(id));
-  revalidatePath("/play");
+  playChanged();
 }
 
 /**
@@ -221,7 +221,7 @@ export async function gmRollInitiativeFor(tokenId: number | null) {
     }
     services.gameSessions.log(currentScope(), `The GM rolled ${rolled.total} for ${labels.get(id) ?? who.name}'s initiative.`);
   }
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** A token's character sheet, for the GM (who may look at anyone's). */
@@ -236,7 +236,7 @@ export async function gmSetAllegiance(tokenId: number, allegiance: string) {
   setTokenAllegiance(Number(tokenId), (ALLEGIANCES as string[]).includes(allegiance) ? allegiance : null);
   const t = listTokensById(Number(tokenId));
   if (t) syncAurasOn(t.level_id); // allies and enemies changed
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** Out of an encounter, the GM hides a token (one of theirs, say): the server rolls its Stealth; it fails if an enemy sees it. Or reveals it. */
@@ -244,12 +244,12 @@ export async function gmHide(tokenId: number, hide: boolean): Promise<{ told: st
   await requireGm();
   const t = listTokensById(Number(tokenId));
   if (!t) return { told: "No such token" };
-  if (!hide) { revealToken(t.level_id, t.id, "the GM revealed them"); revalidatePath("/play"); return { told: "Revealed." }; }
+  if (!hide) { revealToken(t.level_id, t.id, "the GM revealed them"); playChanged(); return { told: "Revealed." }; }
   if (getEncounter(t.level_id)) return { told: "In an encounter, plan Hide for the round instead" };
   const who = tokenWho(t.id);
   const total = rollSpec(skillCheckFor(t.id, "stealth", (who?.attributes ?? {}) as Attributes)).total;
   const r = settleHide(t.level_id, t.id, total);
-  revalidatePath("/play");
+  playChanged();
   return { told: r.hidden ? `Hidden (Stealth ${total}).` : "An enemy can see them: they can't hide." };
 }
 
@@ -282,7 +282,7 @@ export async function gmApplyEffect(tokenId: number, effectId: number) {
   const happened = applyEffectNow(t.level_id, t.id, c); // instant parts now (healing, temporary health), the rest stays
   services.gameSessions.log(currentScope(), `The GM puts ${c.name} on ${tokenLabels(t.level_id).get(t.id) ?? "someone"}${happened.length ? `: ${happened.join(", ")}` : ""}.`);
   syncAurasOn(t.level_id); // it may carry an aura
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM takes an effect off. */
@@ -290,14 +290,14 @@ export async function gmRemoveEffectInstance(id: number) {
   await requireGm();
   const levelId = removeEffectInstance(Number(id));
   if (levelId !== undefined) syncAurasOn(levelId); // it may have carried an aura
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM turns an improvisation down (or it's been dealt with by hand). */
 export async function gmDropImprovisation(id: number): Promise<void> {
   await requireGm();
   dropImprovisation(Number(id));
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM settles an improvisation: how it plays out, what it costs, the roll; checked first (scripts must parse). */
@@ -320,7 +320,7 @@ async function gmAgreeImprovisationNow(id: number, agreed: Agreed): Promise<{ er
   };
   agreeImprovisation(Number(id), { ...agreed, success: copied(agreed.success)!, failure: copied(agreed.failure), seconds: Math.max(0, Math.min(6, Number(agreed.seconds) || 0)) });
   startImprovisation(Number(id)); // its roll asked for (or, out of combat with none, it plays out now)
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -328,7 +328,7 @@ async function gmAgreeImprovisationNow(id: number, agreed: Agreed): Promise<{ er
 export async function gmPlaceImprovise(id: number, x: number, y: number): Promise<void> {
   await requireGm();
   setImprovisePlaced(Number(id), { x: Number(x), y: Number(y) });
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM places where a missed improvisation lands: it plays out there. */
@@ -338,7 +338,7 @@ export async function gmLandMiss(id: number, x: number, y: number): Promise<void
   if (i?.status !== "missed") return;
   setImprovisePlaced(i.id, { x: Number(x), y: Number(y) });
   playImprovisation(getImprovisation(i.id)!);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The GM goes ahead with where the template was put: its roll is asked for (out of combat with no roll, it plays out now). */
@@ -346,5 +346,5 @@ export async function gmGoAheadImprovise(id: number): Promise<void> {
   await requireGm();
   goAheadImprovisation(Number(id));
   startImprovisation(Number(id));
-  revalidatePath("/play");
+  playChanged();
 }

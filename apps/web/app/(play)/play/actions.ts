@@ -13,7 +13,6 @@ import { blockersFor, skillCheckFor, speedFps } from "@/lib/creatureChanges";
 import { setTokenTarget } from "@/lib/db/tokens";
 import { seenFrom } from "@/lib/sight";
 import { ROUND_SECONDS, planEnd, timeline } from "@/lib/roundPlan";
-import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { getTokenActor, type ActorToken } from "@/lib/db/tokens";
 import { type RollAction } from "@/lib/db/rolls";
@@ -57,6 +56,7 @@ import { inArea, type LastingArea } from "@/lib/aoe";
 import { currentScope, services } from "@/lib/services";
 import { revealAndRun } from "@/lib/game";
 import type { EffectId } from "@tew/domain";
+import { playChanged } from "@/lib/playChanged";
 
 /** Whether a Search from `p` reaches an area: within 10 ft of it (inside it, or near its middle or edge). */
 const caughtByNear = (l: LastingArea, p: { x: number; y: number }) => inArea(l.area, p) || Math.hypot(p.x - l.area.origin.x, p.y - l.area.origin.y) <= l.area.size + SEARCH_RANGE + 0.5;
@@ -88,7 +88,7 @@ async function pickLockNow(doorId: number): Promise<{ error?: string; told?: str
   const spec = skillCheckFor(me.token_id, "sleight of hand", JSON.parse(me.attributes) as Attributes);
   spec.label = `Pick the lock on ${door.name ?? `Door ${door.id}`}: ${spec.label}`;
   const told = check(user.id, me, spec, { kind: "pickLock", doorId: door.id, dc: door.lockDc });
-  revalidatePath("/play");
+  playChanged();
   return told ? { told } : {};
 }
 
@@ -106,7 +106,7 @@ async function interactDoorNow(doorId: number): Promise<{ error?: string }> {
   if (door.locked) return { error: "It's locked" };
   setDoorOpen(door.id, !door.open);
   services.gameSessions.log(currentScope(), `${me.name} ${door.open ? "closed" : "opened"} ${door.name ?? `Door ${door.id}`}.`);
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -121,7 +121,7 @@ export async function interactThing(triggerId: number): Promise<{ error?: string
   const t = listMapTriggers(me.level_id).find((x) => x.id === Number(triggerId));
   if (!t || !near.some((n) => n.id === t.id)) return { error: "That's out of reach" };
   const fired = fireTrigger(me.level_id, t, me.token_id);
-  revalidatePath("/play");
+  playChanged();
   return { told: [`You work ${t.name}.`, ...(fired.told.get(me.token_id) ?? [])].join(" ") };
 }
 
@@ -143,7 +143,7 @@ export async function assistNow(targetId: number): Promise<{ error?: string; tol
   reveal(me.level_id, me.token_id, "helped someone"); // acting on someone gives a hidden one away
   const now = assistOpenRequest(t.id); // a roll they're about to make (not rolled yet) gets it straight away
   services.gameSessions.log(currentScope(), `${me.name} helps ${name}: advantage on ${now ? "the roll they're making" : "their next roll"}.`);
-  revalidatePath("/play");
+  playChanged();
   return { told: `You help ${name}: ${now ? "the roll they're making" : "their next roll"} has advantage.` };
 }
 
@@ -158,7 +158,7 @@ export async function startHide(): Promise<{ error?: string; told?: string; seen
   if (getEncounter(me.level_id)) return { error: "In an encounter, plan it for the round instead" };
   const places = hidingPlaces(me.level_id, me.token_id, { col: me.col, row: me.row }, speedFps(me.token_id, me.movement) * ROUND_SECONDS);
   const told = places.seen ? null : askStealth(user.id, me, false);
-  revalidatePath("/play");
+  playChanged();
   return { ...places, ...(told ? { told } : {}) };
 }
 
@@ -177,7 +177,7 @@ export async function hideAt(col: number, row: number): Promise<{ error?: string
   const w = walkRoute(me.level_id, me.token_id, squares.map((s) => ({ x: s.col, y: s.row })));
   if (w.walked.length > 1) addTokenWalk(me.level_id, me.token_id, w.walked, user.id, speedFps(me.token_id, me.movement) || 5);
   const told = w.stopped ? null : askStealth(user.id, { ...me, col: goal.col, row: goal.row }, true);
-  revalidatePath("/play");
+  playChanged();
   return { route: w.walked, ...(told ? { told } : {}), ...(w.stopped ? { error: "Something stops you on the way" } : {}) };
 }
 
@@ -210,7 +210,7 @@ async function searchNow(): Promise<{ error?: string; told?: string }> {
   const spec = skillCheckFor(me.token_id, "investigation", JSON.parse(me.attributes) as Attributes);
   spec.label = `Search: ${spec.label}`;
   const told = check(user.id, me, spec, { kind: "search", dc: SEARCH_DC });
-  revalidatePath("/play");
+  playChanged();
   return told ? { told } : {};
 }
 
@@ -229,18 +229,18 @@ async function submitRollNow(requestId: number, thrown: number[][]): Promise<{ e
   if (a.kind === "effectSave") {
     saveRollResult(req.id, { ...scored, outcome: `You rolled ${scored.total}.`, success: true });
     recordEffectSave(a.levelId, a.key, scored.total);
-    revalidatePath("/play");
+    playChanged();
     return {};
   }
   if (a.kind === "rolloff") {
     saveRollResult(req.id, { ...scored, outcome: `You rolled ${scored.total}.`, success: true }); // first: settling may ask them to roll again (a tie)
     recordRollOff(a.levelId, a.tokenId, scored.total);
-    revalidatePath("/play");
+    playChanged();
     return {};
   }
   const { success, outcome } = settleRoll(user.name, has(user, "player") ? getPlayerToken(user.id) : user.actingToken ? getTokenActor(user.actingToken) : undefined, a, scored);
   saveRollResult(req.id, { ...scored, outcome, success });
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -340,7 +340,7 @@ export async function closeRoll(requestId: number): Promise<void> {
   const user = await requireUser();
   if (user.watching) return;
   closeRollRequest(Number(requestId), user.id);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** Points at a spot on the map for everyone in the session. */
@@ -412,7 +412,7 @@ async function moveMyTokenNow(col: number, row: number): Promise<{ error?: strin
   }
   if (feet <= 0) return {};
   walkToken(me.token_id, Number(col), Number(row), feet);
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -472,7 +472,7 @@ async function freeMoveNow(gx: number, gy: number, run = false): Promise<{ route
   const { walked, stopped, told, link } = leader;
   for (const w of walks) addTokenWalk(me.level_id, w.tokenId, w.route, user.id, fps, w.times); // everyone else's map plays them, in real time
   const followers = walks.filter((w) => w.tokenId !== me.token_id);
-  revalidatePath("/play");
+  playChanged();
   return { route: walked, fps, stopped, followers, ...(told.length ? { trap: told.join(" ") } : {}), ...(link ? { link } : {}) };
 }
 
@@ -508,7 +508,7 @@ async function takeLevelLinkNow(linkId: number, go: boolean, back: Point): Promi
     if (!Number.isFinite(b.x) || !Number.isFinite(b.y) || (!asked && Math.hypot(b.x - here.x, b.y - here.y) > 1.5) || inLink(link, b)) return { error: "Can't step back there" };
     moveToken(me.token_id, b.x, b.y);
   }
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -530,7 +530,7 @@ export async function setStanding(mode: "follow" | "pursue" | "evade" | null, ta
     if (!seenFrom(me.level_id, { col: me.col, row: me.row }, me.token_id).has(id)) return { error: "You can't see them" };
     setStandingOrder(me.token_id, id, mode);
   }
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -571,7 +571,7 @@ async function useItemNowNow(actionId: number, targetId?: number): Promise<{ err
   if (target !== me.token_id) reveal(me.level_id, me.token_id, `used ${g.name} on someone`); // acting on someone gives a hidden one away
   const line = `${me.name} uses ${g.name}${target !== me.token_id ? ` on ${labels.get(target)}` : ""}: ${told.join("; ") || "no effect"}${usedUp ? " (used up)" : ""}`;
   services.gameSessions.log(currentScope(), line);
-  revalidatePath("/play");
+  playChanged();
   return { told: line };
 }
 
@@ -590,7 +590,7 @@ async function checkPlanClockNow(): Promise<void> {
   const user = await requireUser();
   const levelId = has(user, "gm") ? getGmLevelId() : getPlayerToken(user.id)?.level_id;
   if (levelId !== undefined) planClock(levelId);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The acting token's planner in a running encounter (none while the GM only watches). */
@@ -603,12 +603,12 @@ async function planner() {
 export async function selectTarget(tokenId: number | null): Promise<{ error?: string }> {
   const p = await planner();
   if (!p) return { error: "Not in an encounter" };
-  if (tokenId === null) { setTokenTarget(p.tok.token_id, null); revalidatePath("/play"); return {}; }
+  if (tokenId === null) { setTokenTarget(p.tok.token_id, null); playChanged(); return {}; }
   const id = Number(tokenId);
   if (id === p.tok.token_id) return {};
   if (!seenFrom(p.tok.level_id, planEnd(p.plan, { col: p.tok.col, row: p.tok.row }), p.tok.token_id).has(id)) return { error: "You can't see them from there" };
   setTokenTarget(p.tok.token_id, id);
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -622,7 +622,7 @@ async function planStepNow(step: StepRequest): Promise<{ error?: string }> {
   const asked = getLinkPrompt(p.tok.token_id);
   if (asked) return { error: `First say whether you'll take the way to ${asked.to}` };
   const error = addPlanStep(p, step);
-  revalidatePath("/play");
+  playChanged();
   return error ? { error } : {};
 }
 
@@ -635,7 +635,7 @@ export async function dragMoveEnd(index: number, col: number, row: number): Prom
 async function dragMoveEndNow(index: number, col: number, row: number): Promise<{ error?: string }> {
   const p = await planner();
   const error = p ? moveStepEnd(p, Number(index), { col: Number(col), row: Number(row) }) : "Nothing planned";
-  revalidatePath("/play");
+  playChanged();
   return error ? { error } : {};
 }
 
@@ -645,7 +645,7 @@ export async function removeStep(index: number): Promise<{ error?: string }> {
 async function removeStepNow(index: number): Promise<{ error?: string }> {
   const p = await planner();
   const error = p ? removePlanStep(p, Number(index)) : "Nothing planned";
-  revalidatePath("/play");
+  playChanged();
   return error ? { error } : {};
 }
 
@@ -655,7 +655,7 @@ export async function setPlanReady(ready: boolean): Promise<{ error?: string }> 
 async function setPlanReadyNow(ready: boolean): Promise<{ error?: string }> {
   const p = await planner();
   const error = p ? setReady(p, ready, has(await requireUser(), "player")) : null; // a player rolls their plan's dice; the GM's creatures' roll themselves
-  revalidatePath("/play");
+  playChanged();
   return error ? { error } : {};
 }
 
@@ -663,7 +663,7 @@ async function setPlanReadyNow(ready: boolean): Promise<{ error?: string }> {
 export async function rollPlan(rolling: boolean): Promise<void> {
   const p = await planner();
   if (p) startPlanRoll(p, rolling);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The plan's dice have landed (per roll, per part): checked and kept on the plan, which is then set. */
@@ -673,7 +673,7 @@ export async function submitPlanDice(thrown: number[][][]): Promise<{ error?: st
 async function submitPlanDiceNow(thrown: number[][][]): Promise<{ error?: string }> {
   const p = await planner();
   const error = p ? submitPlanRoll(p, thrown) : "Not in an encounter";
-  revalidatePath("/play");
+  playChanged();
   return error ? { error } : {};
 }
 
@@ -688,7 +688,7 @@ async function improviseNow(intent: string): Promise<{ error?: string }> {
   if (!String(intent ?? "").trim()) return { error: "Say what you want to do" };
   askImprovise(me.level_id, me.token_id, String(intent));
   services.gameSessions.log(currentScope(), `💡 ${me.name} wants to improvise: ${String(intent).trim()}`);
-  revalidatePath("/play");
+  playChanged();
   return {};
 }
 
@@ -697,14 +697,14 @@ export async function cancelImprovise(): Promise<void> {
   const { me, error } = await acting();
   const open = !error && me ? openImprovisation(me.token_id) : undefined;
   if (open) dropImprovisation(open.id);
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** The player has seen how their improvisation went. */
 export async function seenImprovise(id: number): Promise<void> {
   await requireUser();
   seenImprovisationResult(Number(id));
-  revalidatePath("/play");
+  playChanged();
 }
 
 /** Puts their improvisation's template down where they clicked (again, until the GM goes ahead). */
@@ -715,6 +715,6 @@ export async function placeImprovise(x: number, y: number): Promise<{ error?: st
   if (!i || !templateOf(i)) return { error: "Nothing to place" };
   if (i.agreed?.go) return { error: "The GM has gone ahead with it" };
   setImprovisePlaced(i.id, { x: Number(x), y: Number(y) });
-  revalidatePath("/play");
+  playChanged();
   return {};
 }

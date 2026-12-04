@@ -12,12 +12,13 @@ import { restStrain } from "@/lib/db/effects";
 import { getGmLevelId } from "@/lib/levels";
 import { currentScope, services } from "@/lib/services";
 import { endSession as end, startSession as start } from "@/lib/sessionLog";
+import { playChanged } from "@/lib/playChanged";
 
 /** Runs a console script; `answers` are the GM's choices so far for its select() prompts. */
 export async function runScript(source: string, answers: ScriptAnswers = []): Promise<ScriptResult> {
   await requireGm();
   const result = tryGameScript(source, getGmLevelId(), cleanAnswers(answers)); // the console works on the map the GM has loaded (normally the party's)
-  revalidatePath("/play");
+  playChanged();
   revalidatePath("/campaign/characters");
   revalidatePath("/sessions", "layout");
   return result;
@@ -81,7 +82,7 @@ export async function setMember(sessionId: number, userId: number, status: "gm" 
   services.gameSessions.setMember(currentScope(), Number(sessionId) as SessionId, Number(userId) as UserId, status === "gm" || status === "removed" ? status : null);
   if (status !== "gm") await setActingAs(null); // no longer theirs to play
   revalidatePath("/sessions");
-  revalidatePath("/play");
+  playChanged();
 }
 
 /**

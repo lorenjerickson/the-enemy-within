@@ -46,6 +46,7 @@ import { tunableCopy, retune } from "@/lib/effectCopy";
 import type { Effect } from "@tew/engine/effects";
 import type { EffectId } from "@tew/domain";
 import type { CreatureId } from "@tew/domain";
+import { playChanged } from "@/lib/playChanged";
 
 const paddingFromForm = (formData: FormData) =>
   Object.fromEntries(EDGES.map((e) => [e, Math.max(0, Math.round(Number(formData.get(`pad_${e}`)) || 0))])) as Padding;
@@ -274,7 +275,7 @@ export async function moveTokenTo(locationId: number, id: number, col: number, r
   const now = listTokens(levelId).find((t) => t.id === id);
   // Out of encounters: those following / pursuing / evading it move alongside, as if it had walked there at its walking speed (every map plays their walks).
   if (was && now) for (const w of walkWithFollowers(levelId, id, [], speedFps(id, getTokenMover(id)?.movement ?? "{}") || 5, [{ x: was.col, y: was.row }, { x: now.col, y: now.row }]).walks) if (w.tokenId !== id) addTokenWalk(levelId, w.tokenId, w.route, 0, 5, w.times);
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -378,7 +379,7 @@ export async function switchThing(locationId: number, table: "light_sources" | "
   else things.setVfxOn(currentScope(), id as MapVfxId, !!on);
   const lv = table === "map_vfx" ? things.oneVfx(currentScope(), id as MapVfxId)?.levelId : undefined;
   if (lv !== undefined) spreadFire(lv); // a fire switched on next to something flammable
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -539,7 +540,7 @@ export async function runControl(locationId: number, id: number, answers: Script
   if (!control.script.trim()) return { ok: false, error: "This button has no script yet" };
   const result = tryGameScript(control.script, control.levelId, cleanAnswers(answers));
   revalidatePath(`/campaign/locations/${locationId}`);
-  revalidatePath("/play");
+  playChanged();
   return result;
 }
 
@@ -609,7 +610,7 @@ export async function placeArea(locationId: number, levelId: number, drawn: Trap
     : drawn.shape === "rect" ? { shape: "rect", x: n(drawn.x), y: n(drawn.y), w: Math.max(0.25, n(drawn.w)), h: Math.max(0.25, n(drawn.h)) }
     : { shape: "line", x1: n(drawn.x1), y1: n(drawn.y1), x2: n(drawn.x2), y2: n(drawn.y2) };
   addLastingArea(Number(levelId), { effectsWhenEnds: "ends", name: "Hazard", look: "fog", area: areaFromDrawn(clean), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true });
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -620,7 +621,7 @@ export async function setAreaAlight(locationId: number, id: number) {
   if (!a) return;
   igniteAreas([a.id]);
   spreadFire(a.levelId);
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -635,7 +636,7 @@ export async function switchArea(locationId: number, id: number, on: boolean) {
     for (const t of listTokens(a.levelId)) if (inArea(l.area, { x: t.col + 0.5, y: t.row + 0.5 })) catchInArea(a.levelId, l, t.id);
     spreadFire(a.levelId);
   }
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -643,7 +644,7 @@ export async function switchArea(locationId: number, id: number, on: boolean) {
 export async function removeArea(locationId: number, id: number) {
   await requireGm();
   removeLastingArea(Number(id));
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -708,7 +709,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
     ...("lasts" in p ? { ends: Number(p.lasts) > 0 ? services.calendar.later(currentScope(), Math.min(100000, Number(p.lasts))) : UNTIL_REMOVED } : {}),
   });
   spreadFire(h.levelId); // a fire now, or flammable next to one
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -719,7 +720,7 @@ export async function rearmHazard(locationId: number, id: number) {
   if (!h) return;
   const { id: hid, levelId: _l, ...rest } = rearm(h);
   updateLastingArea(hid, rest);
-  revalidatePath("/play");
+  playChanged();
   revalidatePath(`/campaign/locations/${locationId}`);
 }
 
@@ -801,5 +802,5 @@ export async function rearmTrigger(locationId: number, id: number) {
 export async function shareAmbient(levelId: number, play: { soundId: number; clipId?: number | null; volume: number } | null, volumeOnly = false) {
   await requireGm();
   setLevelAmbient(Number(levelId), play && { soundId: Number(play.soundId), clipId: play.clipId == null ? null : Number(play.clipId), volume: Math.min(1, Math.max(0, Number(play.volume))) }, volumeOnly);
-  revalidatePath("/play");
+  playChanged();
 }
