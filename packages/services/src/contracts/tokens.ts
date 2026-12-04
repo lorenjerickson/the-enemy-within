@@ -10,7 +10,9 @@ export function tokensContract(name: string, repo: () => TokenRepository, scope:
     const r = repo(), at = level(), cr = creature(), ch = character();
     const a = r.addToken(scope, at, { creatureId: cr.id }, 2, 3), b = r.addToken(scope, at, { characterId: ch.id }, 4, 5);
     assert.deepEqual(r.tokens(scope, at).map((t) => [t.id, t.levelId, t.creatureId, t.characterId, t.name, t.col, t.row]), [[a, at, cr.id, null, cr.name, 2, 3], [b, at, null, ch.id, ch.name, 4, 5]]);
-    assert.deepEqual(((t) => [t?.allegiance, t?.hp])(r.token(scope, a)), [null, null], "a new token: allegiance by kind, health not rolled yet");
+    assert.deepEqual(((t) => [t?.allegiance, t?.hp, t?.currentHealth])(r.token(scope, a)), [null, null, null], "a new token: allegiance by kind, health not rolled yet");
+    r.setAllegiance(scope, a, "neutral");
+    assert.equal(r.token(scope, a)?.allegiance, "neutral");
   });
 
   test(`${name}: a token moves, to another level too, and goes`, () => {

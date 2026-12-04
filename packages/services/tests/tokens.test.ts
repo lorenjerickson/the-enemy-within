@@ -6,7 +6,7 @@ import { tokensContract } from "../src/contracts/tokens.ts";
 import { SINGLE } from "../src/scope.ts";
 
 /** Tokens in memory: the service's tests run on it, and it keeps the contract like any other. */
-export function memoryTokens(names: { creatures: Map<number, string>; characters: Map<number, string> } = { creatures: new Map([[1, "Rat"]]), characters: new Map([[1, "Annis"]]) }): TokenRepository {
+export function memoryTokens(names: { creatures: Map<number, string>; characters: Map<number, string> } = { creatures: new Map([[1, "Rat"]]), characters: new Map([[1, "Annis"]]) }): TokenRepository & { hurt(id: TokenId, currentHealth: number): void } {
   let all: MapToken[] = [];
   let next = 1;
   return {
@@ -15,12 +15,14 @@ export function memoryTokens(names: { creatures: Map<number, string>; characters
     addToken: (_s, levelId, who, col, row) => {
       const creatureId = "creatureId" in who ? who.creatureId : null, characterId = "characterId" in who ? who.characterId : null;
       const name = (creatureId !== null ? names.creatures.get(creatureId) : names.characters.get(characterId!)) ?? "";
-      const made: MapToken = { id: next++ as TokenId, levelId, creatureId, characterId, name, image: null, col, row, hp: null, tokenOverhead: null, tokenSide: null, height: 1, allegiance: null, playerName: null };
+      const made: MapToken = { id: next++ as TokenId, levelId, creatureId, characterId, name, image: null, col, row, hp: null, currentHealth: null, tokenOverhead: null, tokenSide: null, height: 1, allegiance: null, playerName: null };
       all.push(made);
       return made.id;
     },
     moveToken: (_s, id, levelId, col, row) => void (all = all.map((t) => (t.id === id ? { ...t, levelId, col, row } : t))),
     removeToken: (_s, id) => void (all = all.filter((t) => t.id !== id)),
+    setAllegiance: (_s, id, allegiance) => void (all = all.map((t) => (t.id === id ? { ...t, allegiance } : t))),
+    hurt: (id: TokenId, currentHealth: number) => void (all = all.map((t) => (t.id === id ? { ...t, currentHealth } : t))),
   };
 }
 
@@ -43,4 +45,16 @@ test("taking a token to another level leaves the encounter on the one it was on;
   tokens.moveToLevel(SINGLE, rat, 2 as LevelId, 5, 5);
   assert.deepEqual(left, [[rat, 1]]);
   assert.deepEqual(((t) => [t?.levelId, t?.col])(tokens.token(SINGLE, rat)), [2, 5]);
+});
+
+test("same-named tokens are numbered; who's at 0 health or below is down; an allegiance the GM can't set goes back to by kind", () => {
+  const repo = memoryTokens(), tokens = tokensService(repo), L = 1 as LevelId;
+  const a = tokens.placeCreature(SINGLE, L, 1 as CreatureId, 0, 0), b = tokens.placeCreature(SINGLE, L, 1 as CreatureId, 1, 0), c = tokens.placeCharacter(SINGLE, L, 1 as CharacterId, 2, 0);
+  assert.deepEqual([...tokens.labels(SINGLE, L).values()], ["Rat 1", "Rat 2", "Annis"]);
+  repo.hurt(a, 0);
+  repo.hurt(c, 4);
+  assert.deepEqual([...tokens.down(SINGLE, L)], [a]);
+  tokens.setAllegiance(SINGLE, b, "party");
+  tokens.setAllegiance(SINGLE, c, "friendly");
+  assert.deepEqual([tokens.token(SINGLE, b)?.allegiance, tokens.token(SINGLE, c)?.allegiance], ["party", null]);
 });

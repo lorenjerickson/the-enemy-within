@@ -2,7 +2,8 @@
  * Tokens on map levels (productization Phase 2, P2-6b): placing creatures and characters, moving them, taking them to
  * another level, removing them.
  */
-import type { CharacterId, CreatureId, LevelId, TokenId } from "@tew/domain";
+import { Allegiance, type CharacterId, type CreatureId, type LevelId, type TokenId } from "@tew/domain";
+import { numberedNames } from "@tew/engine/containers";
 import type { CampaignScope } from "./scope.ts";
 
 /** A token as the map shows it: who it is (a creature or a character), where, and its art. */
@@ -16,6 +17,7 @@ export type MapToken = {
   col: number;
   row: number;
   hp: number | null; // creature tokens only; characters use their own
+  currentHealth: number | null; // whoever it is: the creature token's or the character's (null: not rolled yet)
   tokenOverhead: string | null;
   tokenSide: string | null;
   height: number; // metres
@@ -34,6 +36,7 @@ export interface TokenRepository {
   /** Puts a token at a cell, on the same level or another. */
   moveToken(scope: CampaignScope, id: TokenId, levelId: LevelId, col: number, row: number): void;
   removeToken(scope: CampaignScope, id: TokenId): void;
+  setAllegiance(scope: CampaignScope, id: TokenId, allegiance: Allegiance | null): void;
 }
 
 /** What tokens' moves set off elsewhere. */
@@ -55,6 +58,12 @@ export interface TokensService {
   /** Takes a token to another level (a level link): it leaves the encounter on the level it was on. */
   moveToLevel(scope: CampaignScope, id: TokenId, levelId: LevelId, col: number, row: number): void;
   remove(scope: CampaignScope, id: TokenId): void;
+  /** Each token's name on the map: same-named ones numbered (Rat 1, Rat 2). */
+  labels(scope: CampaignScope, levelId: LevelId): Map<TokenId, string>;
+  /** Who's down: at 0 health or below. */
+  down(scope: CampaignScope, levelId: LevelId): Set<TokenId>;
+  /** Party, hostile or neutral as the GM sets it; anything else (or null) goes back to by kind. */
+  setAllegiance(scope: CampaignScope, id: TokenId, allegiance: string | null): void;
 }
 
 export function tokensService(repo: TokenRepository, ports: TokenPorts = { sighted: () => {}, leftLevel: () => {} }): TokensService {
@@ -82,5 +91,8 @@ export function tokensService(repo: TokenRepository, ports: TokenPorts = { sight
       if (t.levelId !== levelId) ports.leftLevel(scope, id, t.levelId);
     },
     remove: (scope, id) => repo.removeToken(scope, id),
+    labels: (scope, levelId) => numberedNames(repo.tokens(scope, levelId)) as Map<TokenId, string>,
+    down: (scope, levelId) => new Set(repo.tokens(scope, levelId).filter((t) => t.currentHealth !== null && t.currentHealth <= 0).map((t) => t.id)),
+    setAllegiance: (scope, id, allegiance) => repo.setAllegiance(scope, id, Allegiance.safeParse(allegiance).success ? (allegiance as Allegiance) : null),
   };
 }
