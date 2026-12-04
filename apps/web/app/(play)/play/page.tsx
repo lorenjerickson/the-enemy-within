@@ -76,6 +76,9 @@ import Journal from "../../(app)/character/Journal";
 import { REACH, distanceToDoor } from "./reach";
 import { heardBy, type Hazard } from "@/lib/hazards";
 
+/** Where play pages listen for changes: the live-play API (P3-1), for this campaign. */
+const liveApi = () => ({ url: process.env.API_PUBLIC_URL ?? "http://localhost:3001", campaign: currentScope().campaignId });
+
 /** The running session, full screen: the GM's tools dock on the left, a player's panel on the right. */
 export default async function Play() {
   return timed("page", "play", playPage);
@@ -163,7 +166,7 @@ function GmView({ session }: { session: GameSession }) {
   return (
     <>
       {/* Players move their own tokens now, so the GM's map keeps up. */}
-      <AutoRefresh />
+      <AutoRefresh live={liveApi()} />
       <GmSheetPanel />
       <ImprovisingCard asks={listOpenImprovisations(levelId!).map((i) => ({ id: i.id, intent: i.intent, who: tokenLabels(levelId!).get(i.token_id) ?? "Someone" }))} choices={improviseChoices(levelId!)}
         agreed={listAgreedImprovisations(levelId!).map((i) => {
@@ -285,7 +288,7 @@ function PlayerView({ session, user }: { session: GameSession; user: User }) {
   return (
     <>
       {/* Waiting on an improvisation: refresh every second, so its outcome shows as soon as the GM settles it. */}
-      <AutoRefresh checkIn={real ? checkIn : undefined} seconds={me && (openImprovisation(me.token_id) || agreedImprovisation(me.token_id)) ? 1 : 3} />
+      <AutoRefresh live={liveApi()} checkIn={real ? checkIn : undefined} seconds={me && (openImprovisation(me.token_id) || agreedImprovisation(me.token_id)) ? 1 : 3} />
       <ImproviseResult result={me ? improvisationResult(me.token_id) ?? null : null} />
       {/* The GM's ambient sound on their level, on their own speakers (the GM acting as someone already hears it). */}
       {real && levelId !== undefined && <SharedAmbient ambient={getLevelAmbient(levelId)} />}
