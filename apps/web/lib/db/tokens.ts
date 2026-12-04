@@ -272,33 +272,6 @@ export function saveCharacterState(s: Pick<CharacterState, "id" | "attributes" |
   db.prepare<[string, string, number]>("UPDATE characters SET attributes = ?, tags = ? WHERE id = ?").run(JSON.stringify(s.attributes), JSON.stringify(s.tags), s.id);
 }
 
-export function isInParty(characterId: number): boolean {
-  return !!db.prepare<[number], { in_party: number }>("SELECT in_party FROM characters WHERE id = ?").get(characterId)?.in_party;
-}
-
-export function setInParty(characterId: number, inParty: boolean): void {
-  db.prepare<[number, number]>("UPDATE characters SET in_party = ? WHERE id = ?").run(inParty ? 1 : 0, characterId);
-}
-
-/** The player who plays a character, if any. */
-export function getCharacterPlayer(characterId: number): number | null {
-  return db.prepare<[number], { player_id: number | null }>("SELECT player_id FROM characters WHERE id = ?").get(characterId)?.player_id ?? null;
-}
-
-export function setCharacterPlayer(characterId: number, playerId: number | null): void {
-  db.prepare<[number | null, number]>("UPDATE characters SET player_id = ? WHERE id = ?").run(playerId, characterId);
-}
-
-/** The party's characters (ticked "In the party"), by name. */
-export function listPartyMembers(): { id: number; name: string; player_id: number | null }[] {
-  return db.prepare<[], { id: number; name: string; player_id: number | null }>("SELECT id, name, player_id FROM characters WHERE in_party = 1 ORDER BY name").all();
-}
-
-/** The characters a player plays. */
-export function listPlayerCharacters(playerId: number): { id: number; name: string }[] {
-  return db.prepare<[number], { id: number; name: string }>("SELECT id, name FROM characters WHERE player_id = ? ORDER BY name").all(playerId);
-}
-
 // ---------- Party placement ----------
 
 export interface UnplacedCharacter {
@@ -441,13 +414,6 @@ export function deleteCharacter(id: number): void {
     db.prepare("UPDATE discoveries SET character_id = NULL WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM characters WHERE id = ?").run(id);
   })();
-}
-
-/** Player names by character id (characters nobody plays are left out). */
-export function characterPlayers(): Map<number, string> {
-  return new Map(
-    db.prepare<[], { id: number; name: string }>("SELECT c.id, u.name FROM characters c JOIN users u ON u.id = c.player_id").all().map((r) => [r.id, r.name])
-  );
 }
 
 /** Tokens on a level that are down (health 0 or less): they sit out planning until revived (health above 0). */
