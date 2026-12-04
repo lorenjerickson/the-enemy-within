@@ -13,7 +13,6 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [P2-9](#item-p2-9) | Phase 2 close-out | Productization | In progress | 2026-11-29 | Play session 2026-12-04 08:35–09:09 UTC (Loren: GM in Chrome, a player in Firefox): mostly successful; found 35–39. What's behind services stays there (the ratchet); polling's p50 against the baseline (P2-D15). |
-| [41](#item-41) | Item secrets found on the map don't reach the journal | Productization | Next | 2026-12-04 | Loren placed two item secrets; neither showed up in the journal when discovered. Possibly a Phase 2 regression (story moved behind services): check first. |
 | [37](#item-37) | Play is sluggish in both browsers | Productization | Queued with P2-9 | 2026-12-04 | /play refresh p50 241 → 640 ms against the baseline; database queries per /play render 798 → 1,040, calendar reads 25 → 45 per render. Details under the item. |
 | [38](#item-38) | Fixing a map mid-session needs world editing, and switching is slow | Feature | Later | 2026-12-04 | Loren had to switch to world editing to fix map problems; better not to need it. Which interactions needed it: to go through later. |
 | [39](#item-39) | Containers in play: test with a character wearing one | Productization | Queued with P2-9 | 2026-12-04 | Not tested in the session (no character had one equipped). Players don't fill containers themselves (the GM does, on the character's page; Refit and Use move things in play). In the session Refit showed unavailable, likely because no container was worn (Refit swaps from a worn container). |
@@ -32,6 +31,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [P2-6e](#item-p2-6e) | The actor | Productization | After productization | 2026-12-03 | Phase 2 narrowed 2026-12-03 (Loren): an engine-wide rename nothing needs yet. `Fighter` / `Combatant` / `Mover` → `Actor`; capabilities from their sources (P2-D4, P2-D5); `GearAction` → `UsableAction`. |
 | [P2-D4](#item-p2-d4) | The app's `Action` loses its three owner columns | Productization | After productization | 2026-12-01 | Inside lib it still carries them; the repository maps them to `grantedBy` (found in 4d). |
 | [P2-D5](#item-p2-d5) | The round engine reads actions and ranks through services | Productization | After productization | 2026-12-01 | `lib/combat` reads them through lib storage (found in 4d); with capabilities from their sources. |
+| [43](#item-43) | Consolidate secrets and discoveries | Feature | After productization | 2026-12-04 | Map secrets and discoveries overlap a lot (Loren); plan one concept. Includes what a found secret writes to journals (41) and pairs with grants (42). |
 | [42](#item-42) | Discoveries grant things: items to take, effects and more | Feature | After productization | 2026-12-04 | A hidden item secret can be takable or not (a rusty dagger with a gem in the pommel vs. an old size 9 boot: a clue worth nothing taken). More generally any discovery can grant: items (takable is one way of saying it), effects, other grants. |
 | [25](#item-25) | Item rarity and quality | Feature | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
 | [P2-D13](#item-p2-d13) | Durations in months and years | Productization | After productization | 2026-12-02 | When the calendar has months and years (it only knows days). |
@@ -66,6 +66,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Added | Done | Summary |
 |---|---|---|---|---|---|
+| [41](#item-41) | Item secrets found on the map don't reach the journal | Productization | 2026-12-04 | 2026-12-04 | Not a bug: both secrets found had no discovery linked, and only a linked discovery writes journals. What found secrets should do goes into 43. |
 | [40](#item-40) | A search roll stuck after a double click | Productization | 2026-12-04 | 2026-12-04 | A roll asked again before it's rolled keeps its place and id, so a prompt already on screen still rolls it (was: replaced, then 'Nothing to roll') (P2-9a). |
 | [36](#item-36) | A token taking a level link to a level with no link back is lost | Productization | 2026-12-04 | 2026-12-04 | A level link whose target level has no link back refuses (the player is told; the GM's log says which level lacks it), instead of putting the token on the same spot, which may be outside that level's walls (P2-9a). |
 | [35](#item-35) | No character sheet when playing a character | Productization | 2026-12-04 | 2026-12-04 | Not a bug: since 2026-11-24 a player's sheet and journal are in a second dock on the left edge (Actions on the right). A test now checks characters' and creatures' tokens have sheets. |
@@ -259,7 +260,12 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 <a id="item-41"></a>
 ### 41. Item secrets found on the map don't reach the journal
 
-Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Left for the milestone after P2-9a (Loren).
+Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
+
+<a id="item-43"></a>
+### 43. Consolidate secrets and discoveries
+
+Loren, 2026-12-04: map secrets and discoveries have a lot of overlap; plan a consolidation of the two. Today a map secret is a spot on a level with a name and text, found by Search or revealed by a map trigger, optionally linked to a discovery; only the linked discovery reaches journals (the party's). To settle in the plan: what finding one writes and for whom (41), and grants (42). After productization by default.
 
 <a id="item-42"></a>
 ### 42. Discoveries grant things: items to take, effects and more
