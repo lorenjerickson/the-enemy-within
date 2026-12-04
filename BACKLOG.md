@@ -13,11 +13,10 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [P2-9](#item-p2-9) | Phase 2 close-out | Productization | In progress | 2026-11-29 | Play session 2026-12-04 08:35–09:09 UTC (Loren: GM in Chrome, a player in Firefox): mostly successful; found 35–39. What's behind services stays there (the ratchet); polling's p50 against the baseline (P2-D15). |
-| [35](#item-35) | No character sheet when playing a character | Productization | Next | 2026-12-04 | Acting as a character (GM) or as a player, only the Actions panel shows, no sheet: journals and damage out of combat can't be checked. Possibly a Phase 2 regression (`lib/sheet.ts` changed in P2-6a-7b, 6b-1c, 6b-4): check first. |
-| [36](#item-36) | A token taking a level link to a level with no link back is lost | Productization | Next | 2026-12-04 | It should land on the same spot. Possibly a Phase 2 regression (taking a level link moved behind `services.tokens` in P2-6b-3): check first. |
+| [41](#item-41) | Item secrets found on the map don't reach the journal | Productization | Next | 2026-12-04 | Loren placed two item secrets; neither showed up in the journal when discovered. Possibly a Phase 2 regression (story moved behind services): check first. |
 | [37](#item-37) | Play is sluggish in both browsers | Productization | Queued with P2-9 | 2026-12-04 | /play refresh p50 241 → 640 ms against the baseline; database queries per /play render 798 → 1,040, calendar reads 25 → 45 per render. Details under the item. |
 | [38](#item-38) | Fixing a map mid-session needs world editing, and switching is slow | Feature | Later | 2026-12-04 | Loren had to switch to world editing to fix map problems; better not to need it. Which interactions needed it: to go through later. |
-| [39](#item-39) | Containers in play: test with a character wearing one | Productization | Queued with P2-9 | 2026-12-04 | Not tested in the session (no character had one equipped). Players don't fill containers themselves (the GM does, on the character's page; Refit and Use move things in play). |
+| [39](#item-39) | Containers in play: test with a character wearing one | Productization | Queued with P2-9 | 2026-12-04 | Not tested in the session (no character had one equipped). Players don't fill containers themselves (the GM does, on the character's page; Refit and Use move things in play). In the session Refit showed unavailable, likely because no container was worn (Refit swaps from a worn container). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P2-9 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. |
 | [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Queued |  | `apps/api`: the services behind pure REST routes; Next calls it through a typed client, one area at a time. |
 | [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Queued |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
@@ -66,6 +65,9 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Added | Done | Summary |
 |---|---|---|---|---|---|
+| [40](#item-40) | A search roll stuck after a double click | Productization | 2026-12-04 | 2026-12-04 | A roll asked again before it's rolled keeps its place and id, so a prompt already on screen still rolls it (was: replaced, then 'Nothing to roll') (P2-9a). |
+| [36](#item-36) | A token taking a level link to a level with no link back is lost | Productization | 2026-12-04 | 2026-12-04 | A level link whose target level has no link back refuses (the player is told; the GM's log says which level lacks it), instead of putting the token on the same spot, which may be outside that level's walls (P2-9a). |
+| [35](#item-35) | No character sheet when playing a character | Productization | 2026-12-04 | 2026-12-04 | Not a bug: since 2026-11-24 a player's sheet and journal are in a second dock on the left edge (Actions on the right). A test now checks characters' and creatures' tokens have sheets. |
 | [P2-C](#item-p2-c) | Remove the in-memory repositories | Productization | 2026-12-03 | 2026-12-04 | Service tests run on SQLite (`apps/web/tests/services/`); `packages/services/tests` keeps only the pure tests; 885 lines out, 411 in. |
 | [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | 2026-11-29 | 2026-12-04 | Characters (P2-6a) and tokens (P2-6b) behind services. Phase 2 narrowed 2026-12-03 (Loren): 6c goes into P4, 6d waits for a phase that needs it, 6e after productization. |
 | [P2-6b](#item-p2-6b) | Tokens: placing, moving, levels, labels, who's down, allegiance | Productization | 2026-12-03 | 2026-12-04 | `services.tokens`: placing, moving, levels, labels, who's down, allegiance; `lib/tokens.ts` wraps it with plain ids. |
@@ -227,7 +229,7 @@ Found in the Phase 2 play session (2026-12-04). Playing a character as the GM, o
 <a id="item-36"></a>
 ### 36. A token taking a level link to a level with no link back is lost
 
-Found in the Phase 2 play session (2026-12-04). By the rules (working agreement, Level links) it should land on the same spot when the other level has no link leading back. Loren fixed it up in world editing.
+Found in the Phase 2 play session (2026-12-04). Levels are shaped differently (stepping down, say), so the same spot can be outside the other level's walls: the token was out of reach and Loren fixed it up in world editing. Loren: a link goes both ways unless noted otherwise, each drawn where the way is on its own level. Fixed in P2-9a: with no link back drawn, taking the link refuses and the GM's log says which level lacks it.
 
 <a id="item-37"></a>
 ### 37. Play is sluggish in both browsers
@@ -247,6 +249,16 @@ Found in the Phase 2 play session (2026-12-04). Loren: probably just don't requi
 ### 39. Containers in play: test with a character wearing one
 
 Not covered by the Phase 2 play session (2026-12-04).
+
+<a id="item-40"></a>
+### 40. A search roll stuck after a double click
+
+Found in the Phase 2 play session (2026-12-04): on the slow page Search could be clicked again before the first request showed; asking the same roll again replaced the request the prompt was showing, so rolling it failed with "Nothing to roll" and the prompt didn't go. Fixed in P2-9a.
+
+<a id="item-41"></a>
+### 41. Item secrets found on the map don't reach the journal
+
+Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Left for the milestone after P2-9a (Loren).
 
 <a id="item-p2-9"></a>
 ### P2-9. Phase 2 close-out
