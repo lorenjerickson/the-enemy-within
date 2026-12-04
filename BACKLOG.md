@@ -33,6 +33,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [P2-D5](#item-p2-d5) | The round engine reads actions and ranks through services | Productization | After productization | 2026-12-01 | `lib/combat` reads them through lib storage (found in 4d); with capabilities from their sources. |
 | [43](#item-43) | Consolidate secrets and discoveries | Feature | After productization | 2026-12-04 | Map secrets and discoveries overlap a lot (Loren); plan one concept. Includes what a found secret writes to journals (41) and pairs with grants (42). |
 | [42](#item-42) | Discoveries grant things: items to take, effects and more | Feature | After productization | 2026-12-04 | A hidden item secret can be takable or not (a rusty dagger with a gem in the pommel vs. an old size 9 boot: a clue worth nothing taken). More generally any discovery can grant: items (takable is one way of saying it), effects, other grants. |
+| [44](#item-44) | Simplify inventory and equipment management | Feature | After productization | 2026-12-04 | Today: the GM fills containers on the character's page (campaign editor); in play, Move… menus on the sheet out of combat and Refit (bonus action) in rounds. Clumsy (Loren); to be reworked. |
 | [25](#item-25) | Item rarity and quality | Feature | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
 | [P2-D13](#item-p2-d13) | Durations in months and years | Productization | After productization | 2026-12-02 | When the calendar has months and years (it only knows days). |
 | [P2-D14](#item-p2-d14) | "While in use" activation | Productization | After productization | 2026-12-02 | When items are used over time (a pipe: "while in use, applies Smoky…"). |
@@ -269,6 +270,11 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 ### 41. Item secrets found on the map don't reach the journal
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
+
+<a id="item-44"></a>
+### 44. Simplify inventory and equipment management
+
+Loren, 2026-12-04, testing containers after the Phase 2 play session: moving gear works but is clumsy. Today there are three places: the GM fills worn containers on the character's page in the campaign editor (Containers section); out of combat a player swaps or stows gear with the Move… menus on their sheet (at once); in a round, Refit (a bonus action, 2 s) swaps a slot from a worn container. Refit's tooltip out of a round said only "not available yet" (reworded 2026-12-04). To be reworked after productization.
 
 <a id="item-43"></a>
 ### 43. Consolidate secrets and discoveries
