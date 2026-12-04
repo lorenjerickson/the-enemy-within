@@ -8,10 +8,10 @@ import { takeDamage } from "@/lib/health";
 const status = (s: Partial<Status>): Status => ({ source: "Test", boosts: [], grants: [], ...s });
 
 test("allegiance defaults: characters with the party, creatures hostile", () => {
-  assert.equal(allegianceOf({ character_id: 3 }), "party");
-  assert.equal(allegianceOf({ character_id: null }), "hostile");
-  assert.equal(allegianceOf({ character_id: null, allegiance: "neutral" }), "neutral");
-  assert.equal(allegianceOf({ character_id: 3, allegiance: "nonsense" }), "party");
+  assert.equal(allegianceOf({ characterId: 3 }), "party");
+  assert.equal(allegianceOf({ characterId: null }), "hostile");
+  assert.equal(allegianceOf({ characterId: null, allegiance: "neutral" }), "neutral");
+  assert.equal(allegianceOf({ characterId: 3, allegiance: "nonsense" }), "party");
 });
 
 test("relations between sides", () => {

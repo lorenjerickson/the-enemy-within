@@ -160,7 +160,7 @@ export default function TokensEditor({
                   {t.image ? <img src={t.image} alt="" className="size-6 rounded-full object-cover" /> : <div className="size-6 rounded-full bg-base-300" />}
                   <span>{t.name}</span>
                   <span className="text-xs opacity-60">
-                    {t.character_id ? (creatures.find((c) => c.kind === "character" && c.id === t.character_id)?.player ? `played by ${creatures.find((c) => c.kind === "character" && c.id === t.character_id)!.player}` : "character · no player") : "creature"} · col {t.col}, row {t.row}
+                    {t.characterId ? (creatures.find((c) => c.kind === "character" && c.id === t.characterId)?.player ? `played by ${creatures.find((c) => c.kind === "character" && c.id === t.characterId)!.player}` : "character · no player") : "creature"} · col {t.col}, row {t.row}
                   </span>
                 </button>
                 {t.id === selectedId && (

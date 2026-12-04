@@ -7,8 +7,8 @@ export type Allegiance = "party" | "hostile" | "neutral";
 export const ALLEGIANCES: Allegiance[] = ["party", "hostile", "neutral"];
 
 /** A token's allegiance: as set, else party for a character, hostile for a creature. */
-export const allegianceOf = (t: { allegiance?: string | null; character_id: number | null }): Allegiance =>
-  (ALLEGIANCES as string[]).includes(t.allegiance ?? "") ? (t.allegiance as Allegiance) : t.character_id ? "party" : "hostile";
+export const allegianceOf = (t: { allegiance?: string | null; characterId: number | null }): Allegiance =>
+  (ALLEGIANCES as string[]).includes(t.allegiance ?? "") ? (t.allegiance as Allegiance) : t.characterId ? "party" : "hostile";
 
 /** How `other` stands to `me`: the same side is friendly, party and hostile are enemies, neutral is neither. */
 export function relation(me: Allegiance, other: Allegiance): "friendly" | "enemy" | "neutral" {

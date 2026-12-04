@@ -550,7 +550,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
       ctx.beginPath();
       ctx.arc(cx, cy, rad, 0, Math.PI * 2);
       ctx.closePath();
-      ctx.fillStyle = t.character_id ? "#1d4ed8" : "#7f1d1d";
+      ctx.fillStyle = t.characterId ? "#1d4ed8" : "#7f1d1d";
       ctx.fill();
       // From above: the overhead token, else the portrait cropped to a circle.
       const art = (state.mapImage.perspective === "portrait" ? null : t.tokenOverhead) ?? t.image;

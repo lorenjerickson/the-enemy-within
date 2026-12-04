@@ -30,9 +30,9 @@ export function throwFor(levelId: number, tokenId: number, name: string, checks:
   const first = checks[0].attr, f = fightersOn(levelId).get(tokenId);
   const shifted = (total: number) => (attr: Attribute) => total - (f?.saveMod?.(first) ?? 0) + (f?.saveMod?.(attr) ?? 0);
   if (rolled !== undefined) return shifted(rolled);
-  const tok = listTokens(levelId).find((t) => t.id === tokenId), player = tok?.character_id ? getCharacterPlayer(tok.character_id) : null;
-  if (player && tok?.character_id) {
-    requestRoll(player, tok.character_id, saveRollFor(tokenId, first, `${name}: ${checks.map((c) => `${cap(c.attr)} vs DC ${c.dc} ${c.decides}`).join(" · ")}`), action);
+  const tok = listTokens(levelId).find((t) => t.id === tokenId), player = tok?.characterId ? getCharacterPlayer(tok.characterId) : null;
+  if (player && tok?.characterId) {
+    requestRoll(player, tok.characterId, saveRollFor(tokenId, first, `${name}: ${checks.map((c) => `${cap(c.attr)} vs DC ${c.dc} ${c.decides}`).join(" · ")}`), action);
     return null;
   }
   return shifted(f ? f.save(first).total : 0);

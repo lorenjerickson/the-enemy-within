@@ -30,7 +30,7 @@ export default function EncounterPanel() {
   // Tokens by id; several with the same name get numbers (Human 1, Human 2) so the GM can tell them apart.
   const labels = levelId === undefined ? new Map<number, string>() : tokenLabels(levelId);
   const names = new Map(
-    (levelId === undefined ? [] : listTokens(levelId)).map((t) => [t.id, { name: labels.get(t.id)!, player: (t.character_id !== null && characterPlayers().get(t.character_id)) || null, allegiance: allegianceOf(t), character_id: t.character_id }])
+    (levelId === undefined ? [] : listTokens(levelId)).map((t) => [t.id, { name: labels.get(t.id)!, player: (t.characterId !== null && characterPlayers().get(t.characterId)) || null, allegiance: allegianceOf(t), character_id: t.characterId }])
   );
   return (
     <div className="space-y-3 text-sm" data-encounter-panel>
@@ -123,15 +123,15 @@ export function gmRounds(levelId: number): GmRound[] {
   return stories.map((r) => ({ round: r.round, seconds: gmStory(r.story, name) }));
 }
 
-export function planningData(): { creatures: CreaturePlan[]; targets: { id: number; name: string; allegiance: string; character_id: number | null }[]; history: GmRound[] } {
+export function planningData(): { creatures: CreaturePlan[]; targets: { id: number; name: string; allegiance: string; characterId: number | null }[]; history: GmRound[] } {
   const levelId = getGmLevelId();
   const enc = levelId === undefined ? undefined : getEncounter(levelId);
   if (levelId === undefined || !enc) return { creatures: [], targets: [], history: [] };
   const labels = tokenLabels(levelId), down = downTokens(levelId), tokens = listTokens(levelId);
-  const targets = tokens.map((t) => ({ id: t.id, name: labels.get(t.id)!, allegiance: allegianceOf(t), character_id: t.character_id }));
+  const targets = tokens.map((t) => ({ id: t.id, name: labels.get(t.id)!, allegiance: allegianceOf(t), characterId: t.characterId }));
   const creatures = [...enc.order.map((o) => o.token_id), ...getEncounterWaiting(levelId)].flatMap((id) => {
     const t = tokens.find((x) => x.id === id), v = !down.has(id) && t ? planView(id) : null;
-    return t && v ? [{ tokenId: id, name: labels.get(id)!, player: (t.character_id !== null && characterPlayers().get(t.character_id)) || null, plan: { steps: v.steps, used: v.used, ready: v.ready }, runPerSecond: v.runPerSecond, gear: v.gear, refits: v.refits, puts: v.puts, allegiance: allegianceOf(t), attackRange: v.attackRange, sees: v.sees, forbidden: v.forbidden, shakeable: v.shakeable, doors: v.doors, things: v.things }] : [];
+    return t && v ? [{ tokenId: id, name: labels.get(id)!, player: (t.characterId !== null && characterPlayers().get(t.characterId)) || null, plan: { steps: v.steps, used: v.used, ready: v.ready }, runPerSecond: v.runPerSecond, gear: v.gear, refits: v.refits, puts: v.puts, allegiance: allegianceOf(t), attackRange: v.attackRange, sees: v.sees, forbidden: v.forbidden, shakeable: v.shakeable, doors: v.doors, things: v.things }] : [];
   });
   return { creatures, targets, history: gmRounds(levelId) };
 }

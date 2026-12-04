@@ -162,18 +162,18 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
   };
   const templates = listCreatures();
   const characters = listCharacterStates();
-  const attributesOf = (t: { creatureId: number | null; character_id: number | null }) =>
-    (t.character_id ? characters.find((c) => c.id === t.character_id) : templates.find((c) => c.id === t.creatureId))?.attributes ?? {};
+  const attributesOf = (t: { creatureId: number | null; characterId: number | null }) =>
+    (t.characterId ? characters.find((c) => c.id === t.characterId) : templates.find((c) => c.id === t.creatureId))?.attributes ?? {};
   const actors = listTokens(levelId).map((t): Actor => {
     const a: Actor = {
       id: t.id,
       name: t.name,
-      type: t.character_id ? "character" : "creature",
+      type: t.characterId ? "character" : "creature",
       position: { col: t.col, row: t.row },
       rolls: rollsFor(attributesOf(t)),
       health: new Health(0, 0, 0),
     };
-    const player = t.character_id ? players.find((p) => p.id === t.character_id) : undefined;
+    const player = t.characterId ? players.find((p) => p.id === t.characterId) : undefined;
     if (player) {
       Object.defineProperty(a, "health", { enumerable: true, get: () => player.health, set: (v: number) => player.health.set(v) });
     } else {

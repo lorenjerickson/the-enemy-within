@@ -31,7 +31,7 @@ export function planClock(levelId: number): { tokenId: number; endsAt: number } 
   const unready = enc.order.map((o) => o.token_id).filter((id) => !down.has(id) && tokens.some((t) => t.id === id) && !ready.has(id));
   if (unready.length !== 1) return clear();
   const id = unready[0], t = tokens.find((x) => x.id === id)!;
-  const player = t.character_id ? getCharacterPlayer(t.character_id) : null, session = services.gameSessions.open(currentScope());
+  const player = t.characterId ? getCharacterPlayer(t.characterId) : null, session = services.gameSessions.open(currentScope());
   if (!player || (session && services.gameSessions.playedByGm(currentScope(), session.id).includes(player as UserId))) return clear(); // the GM's (or played by the GM): no clock
   if (openImprovisation(id)) return clear(); // settling an improvisation with the GM: the clock waits (it starts over after)
   let row = db.prepare<[number], { token_id: number; started: number }>("SELECT token_id, started FROM plan_clock WHERE level_id = ?").get(levelId);

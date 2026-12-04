@@ -39,7 +39,7 @@ export interface CreaturePlan {
 }
 
 /** The GM plans a round for whoever they picked in the initiative order: their creatures, or a player's character. */
-export default function CreaturePlans({ creatures, targets }: { creatures: CreaturePlan[]; targets: { id: number; name: string; allegiance?: string | null; character_id?: number | null }[] }) {
+export default function CreaturePlans({ creatures, targets }: { creatures: CreaturePlan[]; targets: { id: number; name: string; allegiance?: string | null; characterId?: number | null }[] }) {
   const selected = useGmPlanToken();
   // Picking a target: on the map (click a token) or from the list. Shared with the map through a small store.
   const target = useTargetMode();

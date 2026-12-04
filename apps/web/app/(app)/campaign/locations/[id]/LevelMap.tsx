@@ -71,7 +71,7 @@ export default function LevelMap({
   const all = listTokens(level.id);
   const seeInvisible = !gm && mine.some((id) => sensesOf(id, level.id).seeInvisible);
   // Hidden tokens (Hide) only for those on their side (and the GM, who sees them marked).
-  const hidden = listHidden(level.id), mySide = allegianceOf(all.find((t) => mine.includes(t.id)) ?? { character_id: 1 });
+  const hidden = listHidden(level.id), mySide = allegianceOf(all.find((t) => mine.includes(t.id)) ?? { characterId: 1 });
   const unhidden = gm ? all : all.filter((t) => !hidden.has(t.id) || mine.includes(t.id) || relation(mySide, allegianceOf(t)) === "friendly");
   const sensed = gm || seeInvisible ? unhidden : unhidden.filter((t) => mine.includes(t.id) || !sensesOf(t.id, level.id).invisible);
   // Fog: someone in it is lost to sight beyond 15 ft (from every one of theirs).

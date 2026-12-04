@@ -127,7 +127,7 @@ export function drawEditorAids(ctx: CanvasRenderingContext2D, state: MapState, k
       ctx.strokeRect(r.x, r.y, r.w, r.h);
     } else {
       // A 4px ring (on screen, whatever the zoom) around the round token.
-      ctx.strokeStyle = token.character_id ? "#93c5fd" : "#fca5a5";
+      ctx.strokeStyle = token.characterId ? "#93c5fd" : "#fca5a5";
       ctx.lineWidth = 4 / k;
       ctx.beginPath();
       ctx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w * 0.42, 0, Math.PI * 2);

@@ -18,7 +18,7 @@ const back = () => {
  * The GM planning someone's round (picked in the turn order) sees what a player sees: their sheet on the left edge,
  * their planning on the right, and a prominent way back to GM mode (where Resolve round is: never next to Ready).
  */
-export default function GmPlanningMode({ creatures, targets, history }: { creatures: CreaturePlan[]; targets: { id: number; name: string; allegiance?: string | null; character_id?: number | null }[]; history: GmRound[] }) {
+export default function GmPlanningMode({ creatures, targets, history }: { creatures: CreaturePlan[]; targets: { id: number; name: string; allegiance?: string | null; characterId?: number | null }[]; history: GmRound[] }) {
   const id = useGmPlanToken();
   const [sheet, setSheet, reload] = useGmSheet(id);
   const current = creatures.find((c) => c.tokenId === id);

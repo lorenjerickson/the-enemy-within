@@ -43,7 +43,7 @@ export default function PickLock({
   moveLeft: number;
   freeMovement: boolean;
   plan: { steps: TimedStep[]; used: number; ready: boolean } | null; // set while an encounter runs
-  targets?: { id: number; name: string; allegiance?: string | null; character_id?: number | null }[]; // who they can see, to aim at
+  targets?: { id: number; name: string; allegiance?: string | null; characterId?: number | null }[]; // who they can see, to aim at
   forbidden?: Partial<Record<string, string>>; // what effects on them stop them doing (by step kind), and which effect
   shakeable?: boolean; // an effect on them they can spend their action fighting off (Shake off)
   history?: { round: number; showAt: number; lines: string[] }[]; // every round of the encounter so far, told from their side
@@ -67,7 +67,7 @@ export default function PickLock({
   const selectedFor = (m: NonNullable<TargetMode>) => {
     const t = targets.find((x) => x.id === selected);
     if (!t || m.area || CHASE_ACTIONS.includes(m.action) || picksSeveral(m.targeting)) return null;
-    if (m.targeting?.who && self?.allegiance && !fits(m.targeting.who, relation(self.allegiance, allegianceOf({ allegiance: t.allegiance, character_id: t.character_id ?? null })))) return null;
+    if (m.targeting?.who && self?.allegiance && !fits(m.targeting.who, relation(self.allegiance, allegianceOf({ allegiance: t.allegiance, characterId: t.characterId ?? null })))) return null;
     return t.id;
   };
   // A targeted action: at their selected target straight away if it suits, otherwise pick on the map.

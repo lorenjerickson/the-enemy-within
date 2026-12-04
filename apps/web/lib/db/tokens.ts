@@ -13,7 +13,7 @@ import { getGameTime } from "@/lib/db/calendar";
 export interface MapToken {
   id: number;
   creatureId: number | null;
-  character_id: number | null;
+  characterId: number | null;
   name: string;
   image: string | null;
   col: number;
@@ -29,7 +29,7 @@ export interface MapToken {
 export function listTokens(levelId: number): MapToken[] {
   return db
     .prepare<[number], MapToken>(
-      `SELECT t.id, t.creature_id AS creatureId, t.character_id, COALESCE(ch.name, cr.name) AS name, COALESCE(ch.image, cr.image) AS image, t.col, t.row, t.hp,
+      `SELECT t.id, t.creature_id AS creatureId, t.character_id AS characterId, COALESCE(ch.name, cr.name) AS name, COALESCE(ch.image, cr.image) AS image, t.col, t.row, t.hp,
          CASE WHEN t.character_id IS NULL THEN cr.token_overhead ELSE ch.token_overhead END AS tokenOverhead,
          CASE WHEN t.character_id IS NULL THEN cr.token_side ELSE ch.token_side END AS tokenSide,
          CASE WHEN t.character_id IS NULL THEN cr.height ELSE ch.height END AS height, t.allegiance,

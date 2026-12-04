@@ -2,7 +2,7 @@
 
 import { allegianceOf, fits, relation, type Allegiance, type TargetWho } from "@/lib/sides";
 
-type Candidate = { id: number; name: string; allegiance?: string | null; character_id?: number | null };
+type Candidate = { id: number; name: string; allegiance?: string | null; characterId?: number | null };
 
 /**
  * Who an action is aimed at (attack, evade, pursue, an ability): the targets offered (those in sight, or for the GM
@@ -27,7 +27,7 @@ export default function TargetPicker({ targets, onPick, onCancel, title = "Attac
   only?: number[];
   several?: { max: number; exact: boolean; picks: number[]; onToggle: (id: number) => void; onDone: () => void };
 }) {
-  const shown = targets.filter((t) => (!only || only.includes(t.id)) && (!who || !actor || fits(who, relation(actor, allegianceOf({ allegiance: t.allegiance, character_id: t.character_id ?? null })))));
+  const shown = targets.filter((t) => (!only || only.includes(t.id)) && (!who || !actor || fits(who, relation(actor, allegianceOf({ allegiance: t.allegiance, characterId: t.characterId ?? null })))));
   const self = me && (!only || only.includes(me.id)) ? me : null;
   const picked = (id: number) => several?.picks.includes(id);
   const pick = (id: number) => (several ? several.onToggle(id) : onPick(id));

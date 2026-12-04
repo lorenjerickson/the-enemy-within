@@ -636,8 +636,8 @@ export default function MapView({
   const [placeAt, setPlaceAt] = useState<{ x: number; y: number } | null>(null);
   const actingToken = targetMode ? (targetMode.tokenId ?? fog?.move?.tokenId) : undefined;
   // Only the kind it's for (friendlies / enemies, as the one acting sees them), and in an aimed area only those there.
-  const actorSide = allegianceOf(drawnTokens.find((t) => t.id === actingToken) ?? { character_id: null });
-  const fitsTarget = (t: { id: number; allegiance: string | null; character_id: number | null }) =>
+  const actorSide = allegianceOf(drawnTokens.find((t) => t.id === actingToken) ?? { characterId: null });
+  const fitsTarget = (t: { id: number; allegiance: string | null; characterId: number | null }) =>
     (t.id !== actingToken || !!targetMode?.canSelf) && (t.id === actingToken || fits(targetMode?.targeting?.who ?? "", relation(actorSide, allegianceOf(t)))) && (!targetMode?.pickFrom || targetMode.pickFrom.includes(t.id)) && (t.id === actingToken || !targetMode?.visible || targetMode.visible.includes(t.id));
   const targetCandidates = targetMode && (!targetMode.area || targetMode.aimed) ? (fogged ? fogged.tokens : drawnTokens).filter(fitsTarget) : [];
   // Aiming an area attack: where the pointer is, and where the actor will be (where their plan leaves them).
@@ -1138,11 +1138,11 @@ export default function MapView({
       const character = c.kind === "character";
       startTransition(async () => {
         // A character has one token per level: placing it again on this level moves it here.
-        const existing = character ? optimisticTokens.find((t) => t.character_id === c.id) : undefined;
+        const existing = character ? optimisticTokens.find((t) => t.characterId === c.id) : undefined;
         if (existing) changeTokens({ remove: existing.id });
         changeTokens({
           add: {
-            id: -Date.now(), creatureId: character ? null : c.id, character_id: character ? c.id : null, name: c.name, image: c.image,
+            id: -Date.now(), creatureId: character ? null : c.id, characterId: character ? c.id : null, name: c.name, image: c.image,
             tokenOverhead: c.tokenOverhead, tokenSide: c.tokenSide, height: c.height, col, row: settle(col, row), hp: null, allegiance: null,
           },
         });
@@ -1206,7 +1206,7 @@ export default function MapView({
     {
       const { gx, gy } = gridAt(e);
       const t = [...state.tokens].reverse().find((x) => gx >= x.col && gx < x.col + 1 && gy >= x.row && gy < x.row + 1 && !state.hidden?.has(x.id));
-      const label = !t ? null : t.character_id ? `${t.name}${t.playerName ? ` · ${t.playerName}` : ""}` : readOnly ? null : t.name;
+      const label = !t ? null : t.characterId ? `${t.name}${t.playerName ? ` · ${t.playerName}` : ""}` : readOnly ? null : t.name;
       const r = e.currentTarget.getBoundingClientRect();
       setHoverTip(label && !draggingToken ? { label, x: e.clientX - r.left, y: e.clientY - r.top } : null);
     }

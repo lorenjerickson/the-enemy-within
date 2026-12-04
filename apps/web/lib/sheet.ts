@@ -50,7 +50,7 @@ export function sheetFor(tokenId: number): Sheet | null {
     name: tokenLabels(t.level_id).get(t.id) ?? who.name,
     kind: t.character_id ? "character" : "creature",
     player: t.character_id ? characterPlayers().get(t.character_id) ?? null : null,
-    allegiance: allegianceOf(t),
+    allegiance: allegianceOf({ allegiance: t.allegiance, characterId: t.character_id }),
     image: who.image ?? null,
     token: who.tokenOverhead ?? null,
     health: h && (() => { const maximum = effectiveMaxHp(t.id, h.maximum); return { current: Math.min(h.current, maximum), maximum, temporary: h.temporary }; })(),

@@ -96,8 +96,8 @@ export function startImprovisation(id: number): Map<number, string[]> {
   if (waitingOnTemplate(i)) return new Map(); // its template first: the player places it, the GM goes ahead (then this again)
   const spec = inRound ? null : improviseRollSpec(i); // in a round its roll goes with the plan dice (Ready)
   if (spec) {
-    const t = listTokens(i.level_id).find((x) => x.id === i.token_id), player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
-    if (player && t?.character_id) { requestRoll(player, t.character_id, spec, { kind: "improvise", id }); return new Map(); }
+    const t = listTokens(i.level_id).find((x) => x.id === i.token_id), player = t?.characterId ? getCharacterPlayer(t.characterId) : null;
+    if (player && t?.characterId) { requestRoll(player, t.characterId, spec, { kind: "improvise", id }); return new Map(); }
     const r = rollSpec(spec);
     setImproviseRolled(id, { total: r.total, natural: r.parts[0]?.dice[0] ?? 0 });
   }

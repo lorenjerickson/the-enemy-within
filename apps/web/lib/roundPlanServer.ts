@@ -152,7 +152,7 @@ export function addPlanStep(p: Planner, step: StepRequest): string | null {
     let thing: { id: number; name: string } | undefined; // or a lever / switch / object (an interactable map trigger)
     if (step.action === "interact" && step.thing !== undefined) {
       const from = planEnd(p.plan, { col: p.tok.col, row: p.tok.row });
-      const side = allegianceOf(listTokens(p.tok.level_id).find((t) => t.id === p.tok.token_id) ?? { character_id: null });
+      const side = allegianceOf(listTokens(p.tok.level_id).find((t) => t.id === p.tok.token_id) ?? { characterId: null });
       thing = interactablesNear(listMapTriggers(p.tok.level_id), p.tok.token_id, side, { x: from.col + 0.5, y: from.row + 0.5 }, REACH).find((x) => x.id === Number(step.thing));
       if (!thing) return "That's out of reach from there";
     } else if (step.action === "interact") {
@@ -199,7 +199,7 @@ export function addPlanStep(p: Planner, step: StepRequest): string | null {
     let picks: { id: number; name: string }[] | undefined;
     if (tg && (step.picks?.length || (!use?.area && picksSeveral(tg)))) {
       const labels = tokenLabels(p.tok.level_id), tokens = listTokens(p.tok.level_id);
-      const me = allegianceOf(tokens.find((t) => t.id === p.tok.token_id) ?? { character_id: null });
+      const me = allegianceOf(tokens.find((t) => t.id === p.tok.token_id) ?? { characterId: null });
       const ids = [...new Set((step.picks ?? []).map(Number))];
       for (const id of ids) {
         const t = tokens.find((x) => x.id === id);
@@ -211,14 +211,14 @@ export function addPlanStep(p: Planner, step: StepRequest): string | null {
     }
     else if (tg?.who && step.target !== undefined && Number(step.target) !== p.tok.token_id) {
       const tokens = listTokens(p.tok.level_id), t = tokens.find((x) => x.id === Number(step.target));
-      const me = allegianceOf(tokens.find((x) => x.id === p.tok.token_id) ?? { character_id: null });
+      const me = allegianceOf(tokens.find((x) => x.id === p.tok.token_id) ?? { characterId: null });
       if (t && !fits(tg.who, relation(me, allegianceOf(t)))) return `${name} isn't one of the ${tg.who === "enemy" ? "enemies" : "friendlies"}`;
     }
     // Assist: someone else on their side.
     if (step.action === "assist") {
       const tokens = listTokens(p.tok.level_id), t = tokens.find((x) => x.id === Number(step.target));
       if (!t || t.id === p.tok.token_id) return "Pick someone else to help";
-      if (relation(allegianceOf(tokens.find((x) => x.id === p.tok.token_id) ?? { character_id: null }), allegianceOf(t)) !== "friendly") return "Only someone on your side";
+      if (relation(allegianceOf(tokens.find((x) => x.id === p.tok.token_id) ?? { characterId: null }), allegianceOf(t)) !== "friendly") return "Only someone on your side";
     }
     const first = picks && !aim ? picks[0] : undefined;
     add = { kind: "action", action: step.action, ...(seconds ? { seconds } : {}), ...(swap ? { swap } : {}), ...(put ? { put } : {}), ...(name && !aim ? { target: { id: Number(step.target), name } } : first ? { target: first } : {}), ...(use ? { use: gear as GearAction } : {}), ...(aim ? { aim } : {}), ...(picks ? { picks } : {}), ...(door ? { door } : {}), ...(thing ? { thing } : {}), ...(step.action === "hide" && step.hurried ? { hurried: true } : {}) };
@@ -368,7 +368,7 @@ export function planView(tokenId: number) {
     // Interact: doors and levers / switches / objects within reach of where the plan leaves them.
     ...(() => {
       const from = planEnd(p.plan, { col: p.tok.col, row: p.tok.row }), c = { x: from.col + 0.5, y: from.row + 0.5 };
-      const side = allegianceOf(listTokens(p.tok.level_id).find((t) => t.id === tokenId) ?? { character_id: null });
+      const side = allegianceOf(listTokens(p.tok.level_id).find((t) => t.id === tokenId) ?? { characterId: null });
       return {
         doors: listStructures(p.tok.level_id).filter((s) => s.kind === "door" && distanceToDoor(c, s) <= REACH).map((s) => ({ id: s.id, name: s.name ?? `Door ${s.id}`, open: !!s.open, locked: !!s.locked })),
         things: interactablesNear(listMapTriggers(p.tok.level_id), tokenId, side, c, REACH),

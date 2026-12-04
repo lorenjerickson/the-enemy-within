@@ -154,8 +154,8 @@ function GmView({ session }: { session: GameSession }) {
   const contest = pending?.contest ?? null; // a contested move waiting on the GM's call
   // Whose players a roll-off is waiting on, by token.
   const contestPlayers = Object.fromEntries(
-    listTokens(levelId!).filter((t) => contest && (t.id === contest.a.id || t.id === contest.b.id) && t.character_id).flatMap((t) => {
-      const p = services.users.players().find((u) => u.id === getCharacterPlayer(t.character_id!));
+    listTokens(levelId!).filter((t) => contest && (t.id === contest.a.id || t.id === contest.b.id) && t.characterId).flatMap((t) => {
+      const p = services.users.players().find((u) => u.id === getCharacterPlayer(t.characterId!));
       return p ? [[t.id, p.name]] : [];
     })
   );
@@ -176,7 +176,7 @@ function GmView({ session }: { session: GameSession }) {
         })} />
       <AreaSounds sounds={listLastingAreas(levelId!).filter((l) => l.sound).flatMap((l) => { const url = getAssetUrl(l.sound!); return url ? [{ id: l.id, url }] : []; })} />
       {contest && <ContestModal contest={contest} rolloff={pending?.rolloff} players={contestPlayers} />}
-      {pending?.save && <SaveWaitModal save={pending.save} player={(() => { const t = listTokens(levelId!).find((x) => x.id === pending.save!.tokenId); const pid = t?.character_id ? getCharacterPlayer(t.character_id) : null; return services.users.players().find((u) => u.id === pid)?.name ?? null; })()} />}
+      {pending?.save && <SaveWaitModal save={pending.save} player={(() => { const t = listTokens(levelId!).find((x) => x.id === pending.save!.tokenId); const pid = t?.characterId ? getCharacterPlayer(t.characterId) : null; return services.users.players().find((u) => u.id === pid)?.name ?? null; })()} />}
       <LevelMap switchable="all" locationId={place.location_id} level={levels.find((l) => l.id === levelId)!} levels={levels} dock={{ side: "left", tools, initial: "map" }} contest={contest} planTargets={enc ? listPlanTargets(levelId!) : []} planRoutes={enc ? listPlanRoutes(levelId!) : []} />
     </>
   );
@@ -206,12 +206,12 @@ function PlayerView({ session, user }: { session: GameSession; user: User }) {
     ? (() => {
         if (!rp) { // out of an encounter: who they can see now (to follow, pursue or evade)
           const seen = seenFrom(me.level_id, { col: me.col, row: me.row }, me.token_id), labels = tokenLabels(me.level_id);
-          return listTokens(me.level_id).filter((t) => t.id !== me.token_id && seen.has(t.id)).map((t) => ({ id: t.id, name: labels.get(t.id)!, allegiance: t.allegiance, character_id: t.character_id }));
+          return listTokens(me.level_id).filter((t) => t.id !== me.token_id && seen.has(t.id)).map((t) => ({ id: t.id, name: labels.get(t.id)!, allegiance: t.allegiance, character_id: t.characterId }));
         }
         // Who they could see from where their plan has them by then (only they can be aimed at).
         const seen = seenFrom(me.level_id, planEnd(rp.plan, { col: me.col, row: me.row }), me.token_id);
         const labels = tokenLabels(me.level_id);
-        return listTokens(me.level_id).filter((t) => seen.has(t.id)).map((t) => ({ id: t.id, name: labels.get(t.id)!, allegiance: t.allegiance, character_id: t.character_id }));
+        return listTokens(me.level_id).filter((t) => seen.has(t.id)).map((t) => ({ id: t.id, name: labels.get(t.id)!, allegiance: t.allegiance, character_id: t.characterId }));
       })()
     : [];
   // Who they have selected as their target this round, if they can see them and they're still up.
@@ -227,7 +227,7 @@ function PlayerView({ session, user }: { session: GameSession; user: User }) {
   const replay = me ? getReplay(me.level_id) : null;
   const roundHistory = me && getEncounter(me.level_id) ? (() => {
     const labels = tokenLabels(me.level_id);
-    const mine = creature !== null ? [creature] : listTokens(me.level_id).filter((t) => t.character_id !== null && listPlayerCharacters(user.id).some((c) => c.id === t.character_id)).map((t) => t.id);
+    const mine = creature !== null ? [creature] : listTokens(me.level_id).filter((t) => t.characterId !== null && listPlayerCharacters(user.id).some((c) => c.id === t.characterId)).map((t) => t.id);
     const stories = getRoundStories(me.level_id);
     if (replay && !stories.some((r) => r.round === replay.round)) stories.push({ round: replay.round, showAt: replay.starts + (replay.frames.length + 1) * 1000, story: replay.story ?? [] }); // resolved before rounds were kept
     return stories.map((r) => ({ round: r.round, showAt: r.showAt, lines: [...playerStory(r.story, mine, (id) => labels.get(id) ?? "someone").values()].flat() }));
@@ -241,10 +241,10 @@ function PlayerView({ session, user }: { session: GameSession; user: User }) {
     : [];
   // Levers, switches and objects (interactable map triggers) within reach, by name.
   const interactables = me
-    ? interactablesNear(listMapTriggers(me.level_id), me.token_id, allegianceOf(listTokens(me.level_id).find((t) => t.id === me.token_id) ?? { character_id: me.character_id }), plan ? { x: plan.from.col + 0.5, y: plan.from.row + 0.5 } : { x: me.col + 0.5, y: me.row + 0.5 }, REACH)
+    ? interactablesNear(listMapTriggers(me.level_id), me.token_id, allegianceOf(listTokens(me.level_id).find((t) => t.id === me.token_id) ?? { characterId: me.character_id }), plan ? { x: plan.from.col + 0.5, y: plan.from.row + 0.5 } : { x: me.col + 0.5, y: me.row + 0.5 }, REACH)
     : [];
   // Whose eyes the map is seen through: a player's characters on this map, or the creature the GM plays.
-  const viewers = creature !== null ? [creature] : levelId === undefined ? [] : listTokens(levelId).filter((t) => t.character_id !== null && listPlayerCharacters(user.id).some((c) => c.id === t.character_id)).map((t) => t.id);
+  const viewers = creature !== null ? [creature] : levelId === undefined ? [] : listTokens(levelId).filter((t) => t.characterId !== null && listPlayerCharacters(user.id).some((c) => c.id === t.characterId)).map((t) => t.id);
   const allTools: DockTool[] = [
     {
       id: "me",
@@ -257,7 +257,7 @@ function PlayerView({ session, user }: { session: GameSession; user: User }) {
           {/* Their character sheet(s): art (click for the full picture), health, effects, equipment and what they carry. */}
           {creature !== null && (() => { const sheet = sheetFor(creature); return sheet ? <CharacterSheet sheet={sheet} manage={{ gm: true, locked: null }} /> : null; })()}
           {(creature !== null ? [] : listPlayerCharacters(user.id)).map((c) => {
-            const t = levelId === undefined ? undefined : listTokens(levelId).find((x) => x.character_id === c.id);
+            const t = levelId === undefined ? undefined : listTokens(levelId).find((x) => x.characterId === c.id);
             const sheet = t && sheetFor(t.id);
             return sheet ? <CharacterSheet key={c.id} sheet={sheet} manage={{ gm: gmHere, locked: gmHere ? null : levelId !== undefined && getEncounter(levelId) ? "In an encounter, swap gear with Refit (a bonus action)." : null }} /> : <p key={c.id} className="font-semibold">{c.name} <span className="font-normal opacity-60">(not on the map)</span></p>;
           })}
@@ -265,7 +265,7 @@ function PlayerView({ session, user }: { session: GameSession; user: User }) {
         </div>
       ),
     },
-    { id: "actions", label: "Actions", icon: "bolt" as const, content: <PickLock improvising={me ? openImprovisation(me.token_id)?.intent ?? null : null} agreed={me ? agreedView(me.token_id, rp?.plan ?? []) : null} planClock={me && rp ? (() => { const c = planClock(me.level_id); return c && c.tokenId === me.token_id ? c.endsAt : null; })() : null} running={running} standing={me && !getEncounter(me.level_id) ? (() => { const o = getStandingOrder(me.token_id); return o ? { mode: o.mode, name: tokenLabels(me.level_id).get(o.targetId) ?? "someone" } : null; })() : null} down={isDown} gear={me ? gearActions(me.token_id, equipped, { packs: !rp, onBelt: onBelt(rp?.plan ?? []) }) : []} refits={me && rp ? refitOptions(me.token_id, equipped) : []} puts={me && rp ? putOptions(me.token_id, equipped, rp.plan) : undefined} dice={rp ? { count: diceRolls.length, rolled: rp.rolled } : undefined} attackRange={me ? attackRange(me.token_id, equipped) : 1} lastRound={replay ? { round: replay.round, seconds: replay.frames.length, endsAt: replay.starts + (replay.frames.length + 1) * 1000 } : null} self={me ? { id: me.token_id, name: tokenLabels(me.level_id).get(me.token_id) ?? me.name, allegiance: allegianceOf(listTokens(me.level_id).find((t) => t.id === me.token_id) ?? { character_id: me.character_id }) } : null} targets={targets} selected={selectedTarget} history={roundHistory} forbidden={me ? restrictionsOn(me.token_id, me.level_id).forbid : {}} shakeable={!!me && canShakeOff(me.token_id, me.level_id)} plan={plan && { steps: plan.steps.map((s) => ({ ...s.step, start: s.start, end: s.end })), used: plan.used, ready: plan.ready }} doors={doorsNearby} things={interactables} onMap={!!me} freeMovement={!!me && !getEncounter(me.level_id)} moveLeft={me ? Math.floor(Math.max(0, walking * ROUND_SECONDS - me.moved)) : 0} /> },
+    { id: "actions", label: "Actions", icon: "bolt" as const, content: <PickLock improvising={me ? openImprovisation(me.token_id)?.intent ?? null : null} agreed={me ? agreedView(me.token_id, rp?.plan ?? []) : null} planClock={me && rp ? (() => { const c = planClock(me.level_id); return c && c.tokenId === me.token_id ? c.endsAt : null; })() : null} running={running} standing={me && !getEncounter(me.level_id) ? (() => { const o = getStandingOrder(me.token_id); return o ? { mode: o.mode, name: tokenLabels(me.level_id).get(o.targetId) ?? "someone" } : null; })() : null} down={isDown} gear={me ? gearActions(me.token_id, equipped, { packs: !rp, onBelt: onBelt(rp?.plan ?? []) }) : []} refits={me && rp ? refitOptions(me.token_id, equipped) : []} puts={me && rp ? putOptions(me.token_id, equipped, rp.plan) : undefined} dice={rp ? { count: diceRolls.length, rolled: rp.rolled } : undefined} attackRange={me ? attackRange(me.token_id, equipped) : 1} lastRound={replay ? { round: replay.round, seconds: replay.frames.length, endsAt: replay.starts + (replay.frames.length + 1) * 1000 } : null} self={me ? { id: me.token_id, name: tokenLabels(me.level_id).get(me.token_id) ?? me.name, allegiance: allegianceOf(listTokens(me.level_id).find((t) => t.id === me.token_id) ?? { characterId: me.character_id }) } : null} targets={targets} selected={selectedTarget} history={roundHistory} forbidden={me ? restrictionsOn(me.token_id, me.level_id).forbid : {}} shakeable={!!me && canShakeOff(me.token_id, me.level_id)} plan={plan && { steps: plan.steps.map((s) => ({ ...s.step, start: s.start, end: s.end })), used: plan.used, ready: plan.ready }} doors={doorsNearby} things={interactables} onMap={!!me} freeMovement={!!me && !getEncounter(me.level_id)} moveLeft={me ? Math.floor(Math.max(0, walking * ROUND_SECONDS - me.moved)) : 0} /> },
     {
       id: "journal",
       label: "Journal",

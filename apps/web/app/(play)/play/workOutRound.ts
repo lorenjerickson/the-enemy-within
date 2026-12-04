@@ -102,7 +102,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   const startDown = [...downTokens(levelId)]; // before the round (for the replay's opening frame)
   const lasting = listHazards(levelId); // lasting areas, and fire map effects (they burn)
   // Players' characters roll their own saves against effects (the round waits for them).
-  const rollers = new Set(tokens.filter((t) => t.character_id !== null && getCharacterPlayer(t.character_id) !== null).map((t) => t.id));
+  const rollers = new Set(tokens.filter((t) => t.characterId !== null && getCharacterPlayer(t.characterId) !== null).map((t) => t.id));
   let result: ReturnType<typeof resolveMovement>;
   try {
     result = withSeed(seed, () => timed("engine", "resolveRound", () => resolveMovement(movers, bystanders, moveBlockers(levelId), isGridlessLevel(levelId), fighters, blockingSegments(listStructures(levelId)), lasting, decisions, listEffectInstances(levelId), rollers, listAuraPasses(levelId), litOn(levelId), roundTraps(levelId), listMapTriggers(levelId), listStructures(levelId), new Map(listAssists(levelId).map((a) => [a.tokenId, { by: a.byToken, name: a.byName }])), listHidden(levelId), getExposures(levelId), fogOn(levelId), smokeTrapsOn(levelId))));
@@ -110,9 +110,9 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
     if (e instanceof SaveNeeded) {
       // A player's character must save against an effect landing on it: they're asked to roll; the round waits.
       setPendingRound(levelId, { seed, decisions, save: e.save });
-      const t = tokens.find((x) => x.id === e.save.tokenId), player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
-      if (t?.character_id && player && !openEffectSaveRequest(t.id)) {
-        requestRoll(player, t.character_id, helpedSpec(saveRollFor(t.id, e.save.attr, `${e.save.attr[0].toUpperCase()}${e.save.attr.slice(1)} save against ${e.save.effectName} (DC ${e.save.dc})`), e.save.helpedBy), { kind: "effectSave", levelId, tokenId: t.id, key: e.save.key });
+      const t = tokens.find((x) => x.id === e.save.tokenId), player = t?.characterId ? getCharacterPlayer(t.characterId) : null;
+      if (t?.characterId && player && !openEffectSaveRequest(t.id)) {
+        requestRoll(player, t.characterId, helpedSpec(saveRollFor(t.id, e.save.attr, `${e.save.attr[0].toUpperCase()}${e.save.attr.slice(1)} save against ${e.save.effectName} (DC ${e.save.dc})`), e.save.helpedBy), { kind: "effectSave", levelId, tokenId: t.id, key: e.save.key });
       }
       return;
     }
@@ -163,7 +163,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
     if (h && n > h.temporary) saveTokenHealth(id, { ...h, temporary: n });
   }
   // Players' characters saw from every spot they passed through, not just where they ended up (fog of war).
-  for (const fr of frames) for (const [id, p] of Object.entries(fr.pos)) if (tokens.find((t) => t.id === Number(id))?.character_id) recordSightingAt(Number(id), p.col, p.row);
+  for (const fr of frames) for (const [id, p] of Object.entries(fr.pos)) if (tokens.find((t) => t.id === Number(id))?.characterId) recordSightingAt(Number(id), p.col, p.row);
   for (const m of movers) {
     const end = final.get(m.tokenId)!;
     if (end.col !== m.start.col || end.row !== m.start.row) moveToken(m.tokenId, end.col, end.row);
@@ -179,11 +179,11 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   // Who hid this round and is still hidden: their Stealth now (players roll it; the server rolls for the GM's creatures).
   for (const h of result.hides) {
     if (!result.hiddenLeft.some((x) => x.tokenId === h.tokenId)) continue; // given away already
-    const t = tokens.find((x) => x.id === h.tokenId), player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
+    const t = tokens.find((x) => x.id === h.tokenId), player = t?.characterId ? getCharacterPlayer(t.characterId) : null;
     const who = tokenWho(h.tokenId);
     const base = skillCheckFor(h.tokenId, "stealth", (who?.attributes ?? {}) as Attributes);
     const spec = { ...base, label: `Hide: ${base.label}${h.hurried ? " (in a hurry: disadvantage)" : ""}`, ...(h.hurried ? { mode: base.mode === "advantage" ? ("normal" as const) : ("disadvantage" as const) } : {}) };
-    if (t?.character_id && player) requestRoll(player, t.character_id, spec, { kind: "hide", levelId, tokenId: h.tokenId, inRound: true });
+    if (t?.characterId && player) requestRoll(player, t.characterId, spec, { kind: "hide", levelId, tokenId: h.tokenId, inRound: true });
     else setHidden(h.tokenId, rollSpec(spec).total);
   }
   // Help (Assist) still to be used carries on; what was spent (or replaced) is gone.
@@ -191,8 +191,8 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   for (const a of result.assistsLeft) setAssist(a.tokenId, a.by, a.name);
   // Searches done this round: each player rolls Investigation now, from where they searched (with advantage if helped then).
   for (const s of result.searches) {
-    const t = tokens.find((x) => x.id === s.tokenId), player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
-    const c = t?.character_id ? getCharacter(t.character_id) : undefined;
+    const t = tokens.find((x) => x.id === s.tokenId), player = t?.characterId ? getCharacterPlayer(t.characterId) : null;
+    const c = t?.characterId ? getCharacter(t.characterId) : undefined;
     if (t && !player) { searchFor(levelId, t.id, s.at, s.helpedBy); continue; } // the GM's: the server rolls it
     if (!t || !c || !player) continue;
     const spec = skillCheckFor(t.id, "investigation", c.attributes);
@@ -205,7 +205,7 @@ export function workOutRound(levelId: number, seed: number, decisions: Record<st
   // Characters who came onto a level link: their player is asked whether to take it before planning again.
   // Asked once the replay shows them reaching it (the round is worked out ahead; the player sees it as it plays).
   const replayStarts = Date.now() + REPLAY_DELAY_MS;
-  for (const l of result.linksReached) if (tokens.find((t) => t.id === l.tokenId)?.character_id) setLinkPrompt(l.tokenId, l.linkId, l.back, replayStarts + l.sec * 1000);
+  for (const l of result.linksReached) if (tokens.find((t) => t.id === l.tokenId)?.characterId) setLinkPrompt(l.tokenId, l.linkId, l.back, replayStarts + l.sec * 1000);
   const lines = log.length ? log : ["Nothing happened."];
   services.gameSessions.log(currentScope(), `Round ${enc.round}: ${lines.join(" ")}`);
   saveEncounter(levelId, { ...enc, round: enc.round + 1 });
@@ -229,9 +229,9 @@ export function startRollOff(levelId: number) {
   const rolloff: Record<number, number | null> = {};
   for (const { id } of [pending.contest.a, pending.contest.b]) {
     const t = listTokens(levelId).find((x) => x.id === id);
-    const player = t?.character_id ? getCharacterPlayer(t.character_id) : null;
-    if (t?.character_id && player) {
-      requestRoll(player, t.character_id, ROLL_OFF, { kind: "rolloff", levelId, tokenId: id });
+    const player = t?.characterId ? getCharacterPlayer(t.characterId) : null;
+    if (t?.characterId && player) {
+      requestRoll(player, t.characterId, ROLL_OFF, { kind: "rolloff", levelId, tokenId: id });
       rolloff[id] = null;
     } else rolloff[id] = rollSpec(ROLL_OFF).total;
   }

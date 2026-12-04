@@ -53,12 +53,12 @@ async function rollInitiativeNow() {
   const order: { token_id: number; initiative: number }[] = [];
   const waiting: number[] = [];
   for (const t of listTokens(levelId)) {
-    const player = t.character_id ? getCharacterPlayer(t.character_id) : null;
-    if (t.character_id && player) {
-      requestRoll(player, t.character_id, initiativeRoll(getCharacter(t.character_id)!.attributes), { kind: "initiative", levelId, tokenId: t.id });
+    const player = t.characterId ? getCharacterPlayer(t.characterId) : null;
+    if (t.characterId && player) {
+      requestRoll(player, t.characterId, initiativeRoll(getCharacter(t.characterId)!.attributes), { kind: "initiative", levelId, tokenId: t.id });
       waiting.push(t.id);
     } else {
-      const who = t.character_id ? getCharacter(t.character_id) : t.creatureId ? services.creatures.creature(currentScope(), t.creatureId as CreatureId) : undefined;
+      const who = t.characterId ? getCharacter(t.characterId) : t.creatureId ? services.creatures.creature(currentScope(), t.creatureId as CreatureId) : undefined;
       if (who) order.push({ token_id: t.id, initiative: rollSpec(initiativeRoll(who.attributes)).total });
     }
   }
@@ -209,7 +209,7 @@ export async function gmRollInitiativeFor(tokenId: number | null) {
   const labels = tokenLabels(levelId);
   for (const id of tokenId === null ? getEncounterWaiting(levelId) : [Number(tokenId)]) {
     const t = listTokens(levelId).find((x) => x.id === id);
-    const who = t?.character_id ? getCharacter(t.character_id) : undefined;
+    const who = t?.characterId ? getCharacter(t.characterId) : undefined;
     if (!t || !who) continue;
     const req = openInitiativeRequest(id);
     const rolled = rollSpec(req?.spec ?? initiativeRoll(who.attributes));

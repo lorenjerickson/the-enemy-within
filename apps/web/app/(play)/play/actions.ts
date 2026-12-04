@@ -115,7 +115,7 @@ export async function interactThing(triggerId: number): Promise<{ error?: string
   if (error) return { error };
   if (!me) return { error: "You're not on the map yet" };
   if (getEncounter(me.level_id)) return { error: "In an encounter, plan it for the round instead" };
-  const side = allegianceOf(listTokens(me.level_id).find((t) => t.id === me.token_id) ?? { character_id: me.character_id });
+  const side = allegianceOf(listTokens(me.level_id).find((t) => t.id === me.token_id) ?? { characterId: me.character_id });
   const near = interactablesNear(listMapTriggers(me.level_id), me.token_id, side, { x: me.col + 0.5, y: me.row + 0.5 }, REACH);
   const t = listMapTriggers(me.level_id).find((x) => x.id === Number(triggerId));
   if (!t || !near.some((n) => n.id === t.id)) return { error: "That's out of reach" };
@@ -133,7 +133,7 @@ export async function assistNow(targetId: number): Promise<{ error?: string; tol
   const tokens = listTokens(me.level_id), t = tokens.find((x) => x.id === Number(targetId));
   if (!t || t.id === me.token_id) return { error: "Pick someone else" };
   const mine = tokens.find((x) => x.id === me.token_id);
-  if (relation(allegianceOf(mine ?? { character_id: me.character_id }), allegianceOf(t)) !== "friendly") return { error: "Only someone on your side" };
+  if (relation(allegianceOf(mine ?? { characterId: me.character_id }), allegianceOf(t)) !== "friendly") return { error: "Only someone on your side" };
   if (!seenFrom(me.level_id, { col: me.col, row: me.row }, me.token_id).has(t.id)) return { error: "You can't see them" };
   const gap = isGridlessLevel(me.level_id) ? Math.hypot(t.col - me.col, t.row - me.row) : Math.max(Math.abs(t.col - me.col), Math.abs(t.row - me.row));
   if (gap > 1.05) return { error: "Get within 5 ft of them" };
