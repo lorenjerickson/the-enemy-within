@@ -12,8 +12,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P2-C](#item-p2-c) | Remove the in-memory repositories | Productization | Next | 2026-12-03 | Services are tested against SQLite only; contract tests come back when P5 adds a second database (Loren, 2026-12-03). |
-| [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Queued | 2026-11-29 | "Characters are their players'" on the domain language list: membership and the Tavern, wherever their screens fit (with users or tokens). |
+| [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Next | 2026-11-29 | "Characters are their players'" on the domain language list: membership and the Tavern, wherever their screens fit (with users or tokens). |
 | [P2-9](#item-p2-9) | Phase 2 close-out | Productization | Queued | 2026-11-29 | What's behind services stays there (the ratchet); the end-of-phase checks and a play session; recheck polling's p50 against the baseline (P2-D15). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P2-9 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. |
 | [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Queued |  | `apps/api`: the services behind pure REST routes; Next calls it through a typed client, one area at a time. |
@@ -62,6 +61,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Added | Done | Summary |
 |---|---|---|---|---|---|
+| [P2-C](#item-p2-c) | Remove the in-memory repositories | Productization | 2026-12-03 | 2026-12-04 | Service tests run on SQLite (`apps/web/tests/services/`); `packages/services/tests` keeps only the pure tests; 885 lines out, 411 in. |
 | [P2-6](#item-p2-6) | Phase 2: tokens, and effects on tokens | Productization | 2026-11-29 | 2026-12-04 | Characters (P2-6a) and tokens (P2-6b) behind services. Phase 2 narrowed 2026-12-03 (Loren): 6c goes into P4, 6d waits for a phase that needs it, 6e after productization. |
 | [P2-6b](#item-p2-6b) | Tokens: placing, moving, levels, labels, who's down, allegiance | Productization | 2026-12-03 | 2026-12-04 | `services.tokens`: placing, moving, levels, labels, who's down, allegiance; `lib/tokens.ts` wraps it with plain ids. |
 | [P2-D2](#item-p2-d2) | Map tokens' `token_overhead` / `token_side` in the domain's words | Productization | 2026-12-01 | 2026-12-04 | `tokenOverhead`, `tokenSide` (P2-6b-1a). |
@@ -197,7 +197,7 @@ Found in 4d.
 <a id="item-p2-c"></a>
 ### P2-C. Remove the in-memory repositories
 
-Decided 2026-12-03 (Loren) when Phase 2 was narrowed: the in-memory repositories in `packages/services/tests/` were Claude's addition (A2 onward), not in the plan, and duplicate the SQLite tests. Each service's tests run against its SQLite repository; the contracts in `packages/services/src/contracts/` run against SQLite until P5 adds PostgreSQL. Planned as one milestone when it starts.
+Decided 2026-12-03 (Loren) when Phase 2 was narrowed: the in-memory repositories in `packages/services/tests/` were Claude's addition (A2 onward), not in the plan, and duplicate the SQLite tests. Each service's tests run against its SQLite repository; the contracts in `packages/services/src/contracts/` run against SQLite until P5 adds PostgreSQL. Done 2026-12-04 (UTC) as one milestone, branch `m/p2-c`, 7 commits: about 14 minutes of work (plus 38 minutes waiting for delete permission), of which about 7 went on the checks (two slow full runs, and the build needing a scratch copy: see the working agreement). One test had asserted the in-memory repository's default lock DC (10), not the database's (15).
 
 <a id="item-p2-t"></a>
 ### P2-T. Campaign membership and the Tavern (new screens)
