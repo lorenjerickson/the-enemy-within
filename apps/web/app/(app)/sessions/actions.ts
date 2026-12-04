@@ -92,6 +92,7 @@ export async function setMember(sessionId: number, userId: number, status: "gm" 
 export async function actAs(tokenId: number | null) {
   await requireGm();
   await setActingAs(tokenId ? { token: Number(tokenId) } : null);
+  revalidatePath("/play"); // this browser's view changes: without it the page waited for its next refresh (every 30 s since P3-1)
   redirect("/play");
 }
 
@@ -99,5 +100,6 @@ export async function actAs(tokenId: number | null) {
 export async function playAs(playerId: number | null) {
   await requireGm();
   await setActingAs(playerId ? { player: Number(playerId) } : null);
+  revalidatePath("/play"); // as above
   redirect(services.gameSessions.open(currentScope())?.beganAt ? "/play" : "/lobby");
 }
