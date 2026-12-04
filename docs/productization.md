@@ -150,8 +150,10 @@ The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BAC
 
 ### Phase 3: NestJS API alongside
 
-- `apps/api`: NestJS. The application services move in behind pure REST routes that show ownership (worlds, campaigns, sessions…), with zod validation (JSON Schema generated from it where needed).
-- Next calls the API through a typed client, one area at a time, design data first. Areas not yet moved stay in-process meanwhile.
+**Narrowed 2026-12-04 (Loren):** only what live play needs. As first written, every service would have moved behind REST routes with Next calling a typed client area by area: another all-areas pass, starting with pulling the SQLite layer out of the web app, before anything live play needs.
+- `apps/api`: NestJS, hosting the live-play WebSocket gateway and only the routes live play uses.
+- Design pages stay in Next and keep calling services in-process. Moving them behind the API waits for a reason (an SPA front end, Phase 7's separate services).
+- Each milestone changes something visible in play: first, the play page updating when something changes instead of every 3 seconds.
 
 ### Phase 4: Live play
 
