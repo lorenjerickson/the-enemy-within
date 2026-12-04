@@ -101,11 +101,11 @@ export default function LevelMap({
       controls={gm ? services.mapThings.controls(currentScope(), level.id) : []}
       audioAssets={gm ? listAssets({ type: "audio", usage: "ambient" }) : []}
       creatures={!gm ? [] : [
-        ...listCharacters().map(({ id, name, type, image, tokenOverhead: token_overhead, tokenSide: token_side, height }) => ({
-          kind: "character" as const, id, name, type, image, token_overhead, token_side, height,
+        ...listCharacters().map(({ id, name, type, image, tokenOverhead, tokenSide, height }) => ({
+          kind: "character" as const, id, name, type, image, tokenOverhead, tokenSide, height,
           player: players.get(getCharacterPlayer(id) ?? -1) ?? null, // so same-named characters can be told apart
         })),
-        ...services.creatures.creatures(currentScope()).map(({ id, name, type, image, tokenOverhead: token_overhead, tokenSide: token_side, height }) => ({ kind: "creature" as const, id, name, type, image, token_overhead, token_side, height })),
+        ...services.creatures.creatures(currentScope()).map(({ id, name, type, image, tokenOverhead, tokenSide, height }) => ({ kind: "creature" as const, id, name, type, image, tokenOverhead, tokenSide, height })),
       ]}
       toPlace={gm && placement && placement.start.level_id === level.id ? placement.unplaced : []}
       partyStart={start && start.levelId === level.id ? { x: start.x, y: start.y, w: start.w, h: start.h } : null}

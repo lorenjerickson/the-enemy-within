@@ -204,7 +204,7 @@ export default function MapView({
   const tileImages = useRef(new Map<string, HTMLImageElement>()).current;
   const [, setLoaded] = useState(0);
   useEffect(() => {
-    const tokenArt = tokens.flatMap((t) => [t.image, t.token_overhead, t.token_side].filter((u): u is string => !!u));
+    const tokenArt = tokens.flatMap((t) => [t.image, t.tokenOverhead, t.tokenSide].filter((u): u is string => !!u));
     for (const url of new Set([...tiles.map((t) => t.url), ...tokenArt])) {
       if (tileImages.has(url)) continue;
       const img = new Image();
@@ -1109,7 +1109,7 @@ export default function MapView({
       // Pressing on a token picks it up (topmost first); otherwise place the chosen creature.
       const { gx, gy } = gridAt(e);
       // A side-on figure can be taller than its cell: it can be grabbed anywhere up to the top of its head.
-      const top = (t: MapToken) => (portrait && t.token_side ? t.row + 1 - Math.max(1, figureCells(figureHeight, t)) : t.row);
+      const top = (t: MapToken) => (portrait && t.tokenSide ? t.row + 1 - Math.max(1, figureCells(figureHeight, t)) : t.row);
       const hit = [...optimisticTokens].reverse().find((t) => gx >= t.col && gx < t.col + 1 && gy >= top(t) && gy < t.row + 1);
       if (hit) {
         // Never in a player's view. The GM presses and holds to pick a token up (a quick click stays a click).
@@ -1143,7 +1143,7 @@ export default function MapView({
         changeTokens({
           add: {
             id: -Date.now(), creature_id: character ? null : c.id, character_id: character ? c.id : null, name: c.name, image: c.image,
-            token_overhead: c.token_overhead, token_side: c.token_side, height: c.height, col, row: settle(col, row), hp: null, allegiance: null,
+            tokenOverhead: c.tokenOverhead, tokenSide: c.tokenSide, height: c.height, col, row: settle(col, row), hp: null, allegiance: null,
           },
         });
         if (character) await placeCharacterTokenAt(locationId, levelId, c.id, col, row);
@@ -1206,7 +1206,7 @@ export default function MapView({
     {
       const { gx, gy } = gridAt(e);
       const t = [...state.tokens].reverse().find((x) => gx >= x.col && gx < x.col + 1 && gy >= x.row && gy < x.row + 1 && !state.hidden?.has(x.id));
-      const label = !t ? null : t.character_id ? `${t.name}${t.player_name ? ` · ${t.player_name}` : ""}` : readOnly ? null : t.name;
+      const label = !t ? null : t.character_id ? `${t.name}${t.playerName ? ` · ${t.playerName}` : ""}` : readOnly ? null : t.name;
       const r = e.currentTarget.getBoundingClientRect();
       setHoverTip(label && !draggingToken ? { label, x: e.clientX - r.left, y: e.clientY - r.top } : null);
     }

@@ -536,7 +536,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
       }
       const cx = r.x + r.w / 2, cy = r.y + r.h / 2 - (up ? r.h * 0.12 : 0), rad = r.w * (up ? 0.5 : 0.42);
       // Side-on maps show the side-on figure standing on its floor, scaled to fit the cell.
-      const side = state.mapImage.perspective === "portrait" && t.token_side ? state.tokenImages.get(t.token_side) : undefined;
+      const side = state.mapImage.perspective === "portrait" && t.tokenSide ? state.tokenImages.get(t.tokenSide) : undefined;
       if (side) {
         // Drawn to scale: a 1.8 m figure is figureHeight cells tall; others by their height. Feet on the floor, centred on the column.
         const dh = figureCells(state.figureHeight, t) * r.h;
@@ -553,7 +553,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
       ctx.fillStyle = t.character_id ? "#1d4ed8" : "#7f1d1d";
       ctx.fill();
       // From above: the overhead token, else the portrait cropped to a circle.
-      const art = (state.mapImage.perspective === "portrait" ? null : t.token_overhead) ?? t.image;
+      const art = (state.mapImage.perspective === "portrait" ? null : t.tokenOverhead) ?? t.image;
       const img = art ? state.tokenImages.get(art) : undefined;
       if (img) {
         ctx.clip();

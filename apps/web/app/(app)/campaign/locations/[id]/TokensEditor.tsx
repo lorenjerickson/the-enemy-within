@@ -10,8 +10,8 @@ export interface TokenCreature {
   name: string;
   type: string;
   image: string | null;
-  token_overhead: string | null;
-  token_side: string | null;
+  tokenOverhead: string | null;
+  tokenSide: string | null;
   height: number; // metres
   player?: string | null; // characters: who plays it (null = nobody), to tell same-named characters apart
 }

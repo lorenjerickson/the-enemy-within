@@ -117,7 +117,7 @@ export function drawEditorAids(ctx: CanvasRenderingContext2D, state: MapState, k
   const token = a.token;
   if (token) {
     const r = cellToRect(state, SCENE.w, SCENE.h, { col: token.col, row: token.row, cols: 1, rows: 1 });
-    const sideOn = state.mapImage.perspective === "portrait" && token.token_side && state.tokenImages.get(token.token_side);
+    const sideOn = state.mapImage.perspective === "portrait" && token.tokenSide && state.tokenImages.get(token.tokenSide);
     ctx.save();
     if (sideOn) {
       // Side-on figures aren't round: outline their cell.
