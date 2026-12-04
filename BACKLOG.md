@@ -13,8 +13,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Later | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
-| [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Next |  | `apps/api` (NestJS) hosting the live-play WebSocket gateway and the routes live play needs; design pages stay in Next, in-process. Narrowed 2026-12-04 (Loren). |
-| [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Queued |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
+| [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Next |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P4 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. Deferred to P4 with 37: polling goes away there. |
 | [37](#item-37) | Play is sluggish in both browsers | Productization | Queued with P4 | 2026-12-04 | /play refresh p50 241 → 640 ms against the baseline; database queries per /play render 798 → 1,040, calendar reads 25 → 45 per render. Details under the item. Deferred to P4 (Loren, 2026-12-04): the cost is rebuilding the whole play page on every poll, which WebSockets replace. Two extra reads Claude added in P2-6a (player names one character at a time; whole characters for one field) go with it. |
 | [P2-D16](#item-p2-d16) | Removing a character goes through the services | Productization | Queued with P4 | 2026-12-03 | `deleteCharacter` in `lib/db/tokens` also removes the character's map tokens, round plans, stacks and sightings (found in P2-6a-6). |
@@ -65,6 +64,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Added | Done | Summary |
 |---|---|---|---|---|---|
+| [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | 2026-11-29 | 2026-12-04 | `apps/api` (NestJS, socket.io, a room per campaign) deployed with the web app: play pages refresh when told, walks, pings and effects arrive when recorded (P3-1 to P3-3). |
 | [P2-9](#item-p2-9) | Phase 2 close-out | Productization | 2026-11-29 | 2026-12-04 | Phase 2 done 2026-12-04. Play session 2026-12-04: bugs found fixed (36, 40) or not bugs (35, 41); sluggishness (37) and the polling recheck (P2-D15) deferred to P4; containers checked (39). |
 | [39](#item-39) | Containers in play: test with a character wearing one | Productization | 2026-12-04 | 2026-12-04 | Loren filled Alfonso's backpack and tool belt on his character page and moved gear with the sheet's Move… menus in play: works. Use from the belt not tried in play (covered by tests/db/use). Refit is a round action (its tooltip reworded, branch m/p2-9c). Clumsy: 44. |
 | [41](#item-41) | Item secrets found on the map don't reach the journal | Productization | 2026-12-04 | 2026-12-04 | Not a bug: both secrets found had no discovery linked, and only a linked discovery writes journals. What found secrets should do goes into 43. |
@@ -313,7 +313,7 @@ P3-1 (2026-12-04, branch `m/p3-1`): `apps/api`, a NestJS app on port 3001 (`API_
 
 P3-2 (2026-12-04, branch `m/p3-2`): walks, pings and script effects arrive when recorded. The server tells the API (`POST /campaigns/:id/news` with the kind and level; `lib/liveNews.ts`); the API passes it to the campaign's pages; a map fetches just that kind, as before. Maps poll every second only while the API can't be reached, with one catch-up fetch on (re)connecting. One socket per page (`lib/liveSocket.ts`), shared by auto-refresh and the map. About 6 minutes of work, 4 of checks (18:42–18:49 UTC); one test file failed on the first run (`lib/mapThings` reached `next/cache` through the new notice; the notice moved to its own module).
 
-P3-3 (2026-12-04, branch `m/p3-3`): the API deployed with the web app: the Docker image builds it and gathers its production packages (`pnpm deploy`, 30 MB), and starts it beside the web server; Fly exposes it on port 3001 over TLS (`API_PUBLIC_URL`); `API_KEY` a Fly secret (docs/deploying.md). Checked by repeating the image's API steps by hand (built, gathered, started: it answered); the first real build is CI's.
+P3-3 (2026-12-04, branch `m/p3-3`): the API deployed with the web app: the Docker image builds it and gathers its production packages (`pnpm deploy`, 30 MB), and starts it beside the web server; Fly exposes it on port 3001 over TLS (`API_PUBLIC_URL`); `API_KEY` a Fly secret (docs/deploying.md). Checked by repeating the image's API steps by hand (built, gathered, started: it answered); the first real build is CI's. Deployed 2026-12-04 (Loren): worked.
 
 <a id="item-p4"></a>
 ### P4. Phase 4: live play over WebSockets, event-sourced
