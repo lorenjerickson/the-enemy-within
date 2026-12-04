@@ -12,9 +12,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P2-9](#item-p2-9) | Phase 2 close-out | Productization | In progress | 2026-11-29 | Play session 2026-12-04 08:35–09:09 UTC (Loren: GM in Chrome, a player in Firefox): mostly successful; found 35–39. What's behind services stays there (the ratchet); polling's p50 against the baseline (P2-D15). |
 | [38](#item-38) | Fixing a map mid-session needs world editing, and switching is slow | Feature | Later | 2026-12-04 | Loren had to switch to world editing to fix map problems; better not to need it. Which interactions needed it: to go through later. |
-| [39](#item-39) | Containers in play: test with a character wearing one | Productization | Queued with P2-9 | 2026-12-04 | Not tested in the session (no character had one equipped). Players don't fill containers themselves (the GM does, on the character's page; Refit and Use move things in play). In the session Refit showed unavailable, likely because no container was worn (Refit swaps from a worn container). |
 | [P3](#item-p3) | Phase 3: NestJS API alongside | Productization | Queued |  | `apps/api`: the services behind pure REST routes; Next calls it through a typed client, one area at a time. |
 | [P4](#item-p4) | Phase 4: live play over WebSockets, event-sourced | Productization | Queued |  | A WebSocket gateway; session commands as events; polling replaced (walks and script effects first). |
 | [P2-D15](#item-p2-d15) | Recheck polling's server p50 (rose 1.7 → 2.4 ms in Phase 1's play session, p95 fell) | Productization | Queued with P4 | 2026-11-29 | Not attributable to the moves then; recheck at the end of Phase 2. Deferred to P4 with 37: polling goes away there. |
@@ -67,6 +65,8 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Added | Done | Summary |
 |---|---|---|---|---|---|
+| [P2-9](#item-p2-9) | Phase 2 close-out | Productization | 2026-11-29 | 2026-12-04 | Phase 2 done 2026-12-04. Play session 2026-12-04: bugs found fixed (36, 40) or not bugs (35, 41); sluggishness (37) and the polling recheck (P2-D15) deferred to P4; containers checked (39). |
+| [39](#item-39) | Containers in play: test with a character wearing one | Productization | 2026-12-04 | 2026-12-04 | Loren filled Alfonso's backpack and tool belt on his character page and moved gear with the sheet's Move… menus in play: works. Use from the belt not tried in play (covered by tests/db/use). Refit is a round action (its tooltip reworded, branch m/p2-9c). Clumsy: 44. |
 | [41](#item-41) | Item secrets found on the map don't reach the journal | Productization | 2026-12-04 | 2026-12-04 | Not a bug: both secrets found had no discovery linked, and only a linked discovery writes journals. What found secrets should do goes into 43. |
 | [40](#item-40) | A search roll stuck after a double click | Productization | 2026-12-04 | 2026-12-04 | A roll asked again before it's rolled keeps its place and id, so a prompt already on screen still rolls it (was: replaced, then 'Nothing to roll') (P2-9a). |
 | [36](#item-36) | A token taking a level link to a level with no link back is lost | Productization | 2026-12-04 | 2026-12-04 | A level link whose target level has no link back refuses (the player is told; the GM's log says which level lacks it), instead of putting the token on the same spot, which may be outside that level's walls (P2-9a). |
