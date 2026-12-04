@@ -8,6 +8,8 @@ primary_region = "sjc" # San Jose; `fly platform regions` lists the others
 
 [env]
   DATA_DIR = "/data"
+  # Where browsers reach the live-play API (the [[services]] below); the web app reaches it inside the machine (Dockerfile).
+  API_PUBLIC_URL = "https://the-enemy-within.fly.dev:3001"
 
 [mounts]
   source = "tew_data"
@@ -20,6 +22,14 @@ primary_region = "sjc" # San Jose; `fly platform regions` lists the others
   auto_stop_machines = "off"
   auto_start_machines = true
   min_machines_running = 1
+
+# The live-play API (WebSockets), on its own port, over TLS.
+[[services]]
+  internal_port = 3001
+  protocol = "tcp"
+  [[services.ports]]
+    port = 3001
+    handlers = ["tls", "http"]
 
 [[vm]]
   size = "shared-cpu-1x"

@@ -313,6 +313,8 @@ P3-1 (2026-12-04, branch `m/p3-1`): `apps/api`, a NestJS app on port 3001 (`API_
 
 P3-2 (2026-12-04, branch `m/p3-2`): walks, pings and script effects arrive when recorded. The server tells the API (`POST /campaigns/:id/news` with the kind and level; `lib/liveNews.ts`); the API passes it to the campaign's pages; a map fetches just that kind, as before. Maps poll every second only while the API can't be reached, with one catch-up fetch on (re)connecting. One socket per page (`lib/liveSocket.ts`), shared by auto-refresh and the map. About 6 minutes of work, 4 of checks (18:42–18:49 UTC); one test file failed on the first run (`lib/mapThings` reached `next/cache` through the new notice; the notice moved to its own module).
 
+P3-3 (2026-12-04, branch `m/p3-3`): the API deployed with the web app: the Docker image builds it and gathers its production packages (`pnpm deploy`, 30 MB), and starts it beside the web server; Fly exposes it on port 3001 over TLS (`API_PUBLIC_URL`); `API_KEY` a Fly secret (docs/deploying.md). Checked by repeating the image's API steps by hand (built, gathered, started: it answered); the first real build is CI's.
+
 <a id="item-p4"></a>
 ### P4. Phase 4: live play over WebSockets, event-sourced
 

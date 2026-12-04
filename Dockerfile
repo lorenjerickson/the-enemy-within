@@ -1,4 +1,5 @@
-# The Enemy Within: a self-contained Next.js server (output: "standalone").
+# The Enemy Within: a self-contained Next.js server (output: "standalone") and the live-play API (apps/api, NestJS),
+# both started in the one container.
 # The database and uploaded media live in DATA_DIR (/data), a persistent volume on the host (see fly.toml).
 
 FROM node:22-bookworm-slim AS deps
@@ -8,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+COPY apps/api/package.json apps/api/
 # The workspace's packages (domain, engine, services…) have dependencies of their own (zod): pnpm installs those only
 # for the packages it can see, so they come in whole (a new package needs nothing here).
 COPY packages packages
@@ -21,13 +23,18 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # The build must not touch the real data: give it a scratch data folder.
 RUN DATA_DIR=/tmp/build-data pnpm --filter @tew/web build
+# The API: compiled, then its production packages gathered into one folder (it uses no workspace packages).
+RUN pnpm --filter @tew/api build && pnpm --filter @tew/api deploy --prod --legacy /app/api-out
 
 FROM node:22-bookworm-slim AS run
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 DATA_DIR=/data
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 DATA_DIR=/data API_PORT=3001 API_URL=http://127.0.0.1:3001
 # The monorepo's standalone output: the app's server under apps/web, the root's node_modules beside it.
 COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build /app/apps/web/public ./apps/web/public
-EXPOSE 8080
-CMD ["node", "apps/web/server.js"]
+COPY --from=build /app/api-out ./api
+COPY --from=build /app/apps/api/dist ./api/dist
+EXPOSE 8080 3001
+# The API in the background: if it stops, play pages fall back to refreshing every 3 seconds.
+CMD ["sh", "-c", "node api/dist/src/main.js & exec node apps/web/server.js"]
