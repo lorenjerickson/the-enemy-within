@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import CreatureForm from "../../bestiary/new/CreatureForm";
+import CreatureForm from "@/app/(app)/_catalogue/bestiary/new/CreatureForm";
 import { submitCharacter } from "../actions";
 import { equippableItems, professionOptions } from "../formOptions";
 import RankInput from "../RankInput";

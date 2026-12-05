@@ -1,5 +1,6 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { describeDuration, type Effect, type WhenEnds } from "@tew/engine/effects";
@@ -11,6 +12,7 @@ import TuneEffect from "./TuneEffect";
  * "+1 defense" on this ring can be +2 without touching the catalog's. Posts the ids and the tuned copies.
  */
 export default function StandingEffectsForm({ action, effects, uses, kind }: { action: (f: FormData) => void; effects: Effect[]; uses: { id: number; copy?: Effect; whenEnds?: WhenEnds }[]; kind: "item" | "creature" }) {
+  const { world } = useParams<{ world?: string }>(); // the world area it's shown in
   const [on, setOn] = useState<number[]>(uses.map((u) => u.id));
   const [copies, setCopies] = useState<Record<number, Effect>>(Object.fromEntries(uses.filter((u) => u.copy).map((u) => [u.id, u.copy!])));
   return (
@@ -48,7 +50,7 @@ export default function StandingEffectsForm({ action, effects, uses, kind }: { a
       )}
       <div className="flex items-center gap-3">
         {effects.length > 0 && <button className="btn btn-primary btn-xs">Save effects</button>}
-        <Link href="/campaign/effects/new" className="link link-hover text-xs">+ New effect</Link>
+        <Link href={`/world/${world ?? 1}/effects/new`} className="link link-hover text-xs">+ New effect</Link>
       </div>
     </form>
   );

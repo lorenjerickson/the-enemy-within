@@ -1,11 +1,11 @@
 "use server";
 
+import { revalidateWorld } from "@/lib/where";
 import { has } from "@tew/services/access";
 
 import { AREA_SHAPES, areaFires, type AreaShape } from "@/lib/aoe";
 import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
 
-import { revalidatePath } from "next/cache";
 import { requireGm, requireUser } from "@/lib/auth";
 import { currentScope, services } from "@/lib/services";
 import { addAsset, type AssetUsage } from "@/lib/db/media";
@@ -59,13 +59,6 @@ export async function generateArtwork(
   }
 }
 
-/** Page that shows a grantor's actions, refreshed after changes. */
-const GRANTOR_PAGES: Record<ActionGrantor["kind"], string> = {
-  rank: "/campaign/professions/ranks",
-  item: "/campaign/items",
-  creature: "/campaign/bestiary",
-};
-const grantorPath = (by: ActionGrantor) => `${GRANTOR_PAGES[by.kind]}/${by.id}`;
 
 /** Creates the action when actionId is null, otherwise updates it. */
 export async function submitAction(by: ActionGrantor, actionId: number | null, formData: FormData) {
@@ -117,13 +110,13 @@ export async function submitAction(by: ActionGrantor, actionId: number | null, f
       actionId === null ? [] : services.actions.actions(currentScope(), by).find((x) => x.id === actionId)?.effects ?? [], (was, now) => was.id === now.id && (was as { on?: string }).on === now.on)
       .map((c) => { const sent = postedCopies[`${c.on}:${c.id}`]; return sent && c.copy ? { ...c, copy: retune(c.copy, sent) } : c; }),
   });
-  revalidatePath(grantorPath(by));
+  revalidateWorld(); // the grantor's page (a rank, an item, a creature) is in the world area
 }
 
 export async function deleteAction(by: ActionGrantor, actionId: number) {
   await requireGm();
   services.actions.remove(currentScope(), actionId as ActionId);
-  revalidatePath(grantorPath(by));
+  revalidateWorld(); // the grantor's page (a rank, an item, a creature) is in the world area
 }
 
 /** An action's area (shape, size, save) from its form; no shape = a single-target action. */

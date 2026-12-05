@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateWorld } from "@/lib/where";
 import { requireGm } from "@/lib/auth";
 import { catalogCopy, getStandingUses, setStandingEffects } from "@/lib/db/effects";
 import { currentScope, services } from "@/lib/services";
@@ -21,5 +21,5 @@ export async function saveStandingEffects(owner: { item_id: number } | { creatur
     const said = formData.get(`when_${id}`), whenEnds: WhenEnds | undefined = said === "runs" || said === "ends" ? said : undefined; // an item's (E6-5): what it does once unequipped
     return { id, ...(base && sent[id] ? { copy: retune(base, sent[id]) } : {}), ...(whenEnds ? { whenEnds } : {}) };
   }));
-  revalidatePath("item_id" in owner ? `/campaign/items/${owner.item_id}` : `/campaign/bestiary/${owner.creature_id}`);
+  revalidateWorld(); // the item's or creature's page, in the world area
 }
