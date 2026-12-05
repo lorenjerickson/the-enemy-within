@@ -13,6 +13,7 @@ const WORLD_NAV = [
   { href: "/professions", label: "Professions" },
   { href: "/effects", label: "Effects" },
   { href: "/scripts", label: "Scripts" },
+  { href: "/locations", label: "Locations" },
 ];
 
 export default async function WorldLayout({ children, params }: { children: ReactNode; params: Promise<{ world: string }> }) {
@@ -30,7 +31,6 @@ export default async function WorldLayout({ children, params }: { children: Reac
           {WORLD_NAV.map((n) => (
             <li key={n.href}><Link href={`/world/${world.id}${n.href}`}>{n.label}</Link></li>
           ))}
-          <li><Link href="/campaign/locations">Locations</Link></li>
         </ul>
         <div className="flex-1">{children}</div>
       </div>

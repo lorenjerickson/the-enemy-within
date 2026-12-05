@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { ATTRIBUTES, SKILLS_BY_ATTRIBUTE } from "@/lib/attributes";
 import { describeOutcome, type TriggerOutcome } from "@/lib/triggers";
 import type { Agreed, ImproviseOutcome, ImproviseRoll } from "@/lib/improvise";
-import { AddOutcome, type TriggerThings } from "../../(app)/campaign/locations/[id]/TriggersEditor";
+import { AddOutcome, type TriggerThings } from "@/app/(app)/_catalogue/locations/[id]/TriggersEditor";
 import { gmAgreeImprovisation, gmDropImprovisation } from "./gmActions";
 import { AREA_FIRES, NO_SAVE_DC } from "@/lib/aoe";
 import { DAMAGE_TYPES } from "@/lib/actions";

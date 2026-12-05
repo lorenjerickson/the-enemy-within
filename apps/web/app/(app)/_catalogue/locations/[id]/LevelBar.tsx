@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { deleteLevel, submitLevel } from "../actions";
 
 /** One row: pick / remove the current level on the left, add a level above or below it on the right. */
@@ -14,13 +14,14 @@ export default function LevelBar({
   currentId: number;
 }) {
   const router = useRouter();
+  const base = `/world/${useParams<{ world?: string }>().world ?? 1}`; // the world area it's shown in
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span>Level:</span>
       <select
         aria-label="Level"
         value={currentId}
-        onChange={(e) => router.push(`/campaign/locations/${locationId}?level=${e.target.value}`)}
+        onChange={(e) => router.push(`${base}/locations/${locationId}?level=${e.target.value}`)}
         className="select select-sm w-40"
       >
         {levels.map((l) => (

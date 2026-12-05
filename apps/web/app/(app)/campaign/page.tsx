@@ -15,7 +15,7 @@ export default async function CampaignOverview() {
       <div className="text-sm" data-party-start>
         <span className="font-semibold">Party starts at: </span>
         {start ? (
-          <Link className="link" href={`/campaign/locations/${start.locationId}?level=${start.levelId}`}>
+          <Link className="link" href={`/world/1/locations/${start.locationId}?level=${start.levelId}`}>
             {start.location} › {start.level}
           </Link>
         ) : (

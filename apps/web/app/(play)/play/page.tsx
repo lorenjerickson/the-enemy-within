@@ -22,7 +22,7 @@ import { getRoundPlan, listPlanTargets, listPlanRoutes, getReplay } from "@/lib/
 import type { Viewer as User } from "@/lib/actor";
 import { triggerText } from "@/lib/game";
 import { scriptNames } from "@/lib/scriptNames";
-import LevelMap from "../../(app)/campaign/locations/[id]/LevelMap";
+import LevelMap from "@/app/(app)/_catalogue/locations/[id]/LevelMap";
 import AutoRefresh from "../../(app)/AutoRefresh";
 import { CalendarPanel } from "../../(app)/sessions/CalendarPanel";
 import { ScriptConsole } from "../../(app)/sessions/ScriptConsole";

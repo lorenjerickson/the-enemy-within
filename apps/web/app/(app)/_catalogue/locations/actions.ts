@@ -1,5 +1,6 @@
 "use server";
 
+import { actionBase, revalidateWorld } from "@/lib/where";
 import type { AssetId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, StructureId, TriggerId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
@@ -11,9 +12,9 @@ import { placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, move
 import { setPositionalLoop, movePositionalSound, setSoundVolume, addPositionalSound, deletePositionalSound, setPositionalRadius, addAmbientClip, addAmbientSound, deleteAmbientClip, deleteAmbientSound, setClipMode, getAssetIdByUrl, setLevelAmbient } from "@/lib/db/media";
 import { getCharacter } from "@/lib/characters";
 import { getEncounter } from "@/lib/db/encounters";
-import { walkWithFollowers } from "../../../(play)/play/walk";
+import { walkWithFollowers } from "@/app/(play)/play/walk";
 import { speedFps } from "@/lib/creatureChanges";
-import { revealAfterStep } from "../../../(play)/play/hiding";
+import { revealAfterStep } from "@/app/(play)/play/hiding";
 import { audioFromForm, imageFromForm } from "@/lib/images";
 
 import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/lib/aoe";
@@ -28,7 +29,7 @@ const structures = services.structures;
 const things = services.mapThings;
 const triggers = services.triggers;
 const isPortrait = (levelId: number) => services.maps.isPortrait(currentScope(), levelId as LevelId);
-import { catchInArea } from "../../../(play)/play/areas";
+import { catchInArea } from "@/app/(play)/play/areas";
 
 import { ATTRIBUTES } from "@/lib/attributes";
 import { DAMAGE_TYPES } from "@/lib/actions";
@@ -57,16 +58,16 @@ export async function submitLocation(id: number | null, formData: FormData) {
   const parentId = Number(formData.get("parentId")) || null;
   services.maps.saveLocation(currentScope(), id as LocationId | null, { parentId: parentId as LocationId | null, name: text("name"), description: text("description") }); // checks the parent
   // A new location goes back to the list; editing one stays put (its Save button is in the page header).
-  if (id === null) redirect("/campaign/locations");
-  revalidatePath(`/campaign/locations/${id}`);
-  revalidatePath("/campaign/locations");
+  if (id === null) redirect(`${await actionBase()}/locations`);
+  revalidateWorld();
+  revalidateWorld();
 }
 
 export async function toggleLayer(locationId: number, levelId: number, layer: MapLayer, visible: boolean) {
   await requireGm();
   if (!MAP_LAYERS.includes(layer)) throw new Error("Invalid layer");
   services.maps.setLayerHidden(currentScope(), levelId as LevelId, layer, !visible);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Adds a named level above or below the current one. */
@@ -75,14 +76,14 @@ export async function submitLevel(locationId: number, currentLevelId: number, fo
   const where = formData.get("where") === "below" ? "below" : "above";
   const name = String(formData.get("name") ?? "").trim() || "New level";
   const id = services.maps.addLevel(currentScope(), locationId as LocationId, name, { levelId: currentLevelId as LevelId, where });
-  redirect(`/campaign/locations/${locationId}?level=${id}`);
+  redirect(`${await actionBase()}/locations/${locationId}?level=${id}`);
 }
 
 export async function deleteLevel(locationId: number, levelId: number) {
   await requireGm();
   if (services.maps.levels(currentScope(), locationId as LocationId).length <= 1) throw new Error("A map needs at least one level");
   services.maps.removeLevel(currentScope(), levelId as LevelId);
-  redirect(`/campaign/locations/${locationId}`);
+  redirect(`${await actionBase()}/locations/${locationId}`);
 }
 
 export async function submitBackground(locationId: number, levelId: number, formData: FormData) {
@@ -97,7 +98,7 @@ export async function submitBackground(locationId: number, levelId: number, form
     fit: formData.get("fit") === "tile" ? "tile" : "fill",
     padding: paddingFromForm(formData),
   });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function submitMapImage(locationId: number, levelId: number, formData: FormData) {
@@ -105,7 +106,7 @@ export async function submitMapImage(locationId: number, levelId: number, formDa
   const perspective = String(formData.get("perspective")) as Perspective;
   if (!PERSPECTIVES.includes(perspective)) throw new Error("Invalid perspective");
   setLevel(levelId, "mapImage", { image: await imageFromForm(formData, "map"), perspective });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function submitGrid(locationId: number, levelId: number, formData: FormData) {
@@ -119,7 +120,7 @@ export async function submitGrid(locationId: number, levelId: number, formData: 
     offsetY: Math.round(Number(formData.get("offsetY")) || 0),
     gridless: formData.get("gridless") === "on",
   });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function submitTemplateColors(locationId: number, levelId: number, formData: FormData) {
@@ -127,7 +128,7 @@ export async function submitTemplateColors(locationId: number, levelId: number, 
   const colors = Object.fromEntries(TEMPLATE_KINDS.map((k) => [k, String(formData.get(k) ?? "")])) as TemplateColors;
   if (!Object.values(colors).every((c) => /^#[0-9a-f]{6}$/i.test(c))) throw new Error("Invalid colour");
   setLevel(levelId, "templateColors", colors);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Uploads an image into the asset library as a tile. */
@@ -135,14 +136,14 @@ export async function uploadTileAsset(locationId: number, formData: FormData) {
   await requireGm();
   const url = await imageFromForm(formData, "tile", String(formData.get("name") ?? "").trim());
   if (!url) throw new Error("Choose an image to upload");
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Adds the tile from the ImagePicker fields (upload, or an already generated image) and returns its asset id. */
 export async function addTileAsset(locationId: number, formData: FormData): Promise<number | null> {
   await requireGm();
   const url = await imageFromForm(formData, "tile", String(formData.get("name") ?? "").trim());
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
   return url ? getAssetIdByUrl(url) ?? null : null;
 }
 
@@ -165,7 +166,7 @@ export async function placeTile(
     cols: Math.max(min, at(tile.cols)),
     rows: Math.max(min, at(tile.rows)),
   });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function moveTileTo(locationId: number, tileId: number, col: number, row: number) {
@@ -173,13 +174,13 @@ export async function moveTileTo(locationId: number, tileId: number, col: number
   const levelId = structures.tile(currentScope(), tileId)?.levelId;
   const at = levelId !== undefined && isGridless(levelId) ? (n: number) => snapHeight(Number(n)) : (n: number) => Math.round(Number(n));
   structures.moveTile(currentScope(), tileId, at(col), at(row));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeTile(locationId: number, tileId: number) {
   await requireGm();
   structures.removeTile(currentScope(), tileId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function placeStructure(
@@ -203,13 +204,13 @@ export async function placeStructure(
     y2: at(piece.y2),
     targetLevelId: piece.kind === "staircase" ? (piece.targetLevelId as LevelId) : null,
   });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeStructure(locationId: number, id: number) {
   await requireGm();
   structures.removeStructure(currentScope(), id as StructureId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** A line's new ends (to 1/20 of a cell), e.g. a wall stretched along itself. */
@@ -218,20 +219,20 @@ export async function moveStructureEnds(locationId: number, id: number, e: { x1:
   const ends = { x1: snapHeight(Number(e.x1)), y1: snapHeight(Number(e.y1)), x2: snapHeight(Number(e.x2)), y2: snapHeight(Number(e.y2)) };
   if (Object.values(ends).some((v) => !Number.isFinite(v)) || (ends.x1 === ends.x2 && ends.y1 === ends.y2)) throw new Error("A line needs two different ends");
   structures.setEnds(currentScope(), id as StructureId, ends);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Breaks a line in two at a point on it (to 1/20 of a cell). */
 export async function breakStructure(locationId: number, id: number, at: { x: number; y: number }) {
   await requireGm();
   structures.splitStructure(currentScope(), id as StructureId, { x: snapHeight(Number(at.x)), y: snapHeight(Number(at.y)) });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeAllStructures(locationId: number, levelId: number) {
   await requireGm();
   structures.removeLevelStructures(currentScope(), levelId as LevelId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Portrait maps: how many grid cells tall a 1.8 m figure stands (sizes side-on tokens to the art). */
@@ -239,7 +240,7 @@ export async function changeFigureHeight(locationId: number, levelId: number, ce
   await requireGm();
   if (!Number.isFinite(cells)) throw new Error("Invalid figure height");
   setLevel(levelId, "figureHeight", cells);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** GM's placement of a character's token (moving it here if it's already on a map). */
@@ -247,7 +248,7 @@ export async function placeCharacterTokenAt(locationId: number, levelId: number,
   await requireGm();
   if (!getCharacter(characterId)) throw new Error("Unknown character");
   placeCharacterToken(levelId, characterId, across(levelId, col), settle(levelId, across(levelId, col), row));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** GM's initial placement of a creature token in a grid cell. */
@@ -255,13 +256,13 @@ export async function placeCreatureToken(locationId: number, levelId: number, cr
   await requireGm();
   if (!services.creatures.creature(currentScope(), creatureId as CreatureId)) throw new Error("Unknown creature");
   addCreatureToken(levelId, creatureId, across(levelId, col), settle(levelId, across(levelId, col), row));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeToken(locationId: number, id: number) {
   await requireGm();
   deleteToken(id);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function moveTokenTo(locationId: number, id: number, col: number, row: number) {
@@ -277,7 +278,7 @@ export async function moveTokenTo(locationId: number, id: number, col: number, r
   if (was && now) for (const w of walkWithFollowers(levelId, id, [], speedFps(id, getTokenMover(id)?.movement ?? "{}") || 5, [{ x: was.col, y: was.row }, { x: now.col, y: now.row }]).walks) if (w.tokenId !== id) addTokenWalk(levelId, w.tokenId, w.route, 0, 5, w.times);
   liveNews("walk", levelId); // followers' walks, if any
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** A token's column: a whole cell, or anywhere (to 1/20) on gridless maps. */
@@ -297,13 +298,13 @@ function settle(levelId: number, col: number, row: number): number {
 export async function submitAmbientSound(locationId: number, levelId: number, formData: FormData) {
   await requireGm();
   addAmbientSound(levelId, String(formData.get("name") ?? "").trim() || "Ambient sound");
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeAmbientSound(locationId: number, soundId: number) {
   await requireGm();
   deleteAmbientSound(soundId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Uploads an audio file into the media library (audio · ambient). */
@@ -311,7 +312,7 @@ export async function uploadAudioAsset(locationId: number, formData: FormData) {
   await requireGm();
   const url = await audioFromForm(formData, String(formData.get("name") ?? "").trim());
   if (!url) throw new Error("Choose an audio file to upload");
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Adds an audio asset from the media library to a sound's playlist. */
@@ -319,26 +320,26 @@ export async function addClipToSound(locationId: number, soundId: number, assetI
   await requireGm();
   if (!CLIP_MODES.includes(mode)) throw new Error("Invalid clip mode");
   addAmbientClip(soundId, assetId, mode);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changeClipMode(locationId: number, clipId: number, mode: ClipMode) {
   await requireGm();
   if (!CLIP_MODES.includes(mode)) throw new Error("Invalid clip mode");
   setClipMode(clipId, mode);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeAmbientClip(locationId: number, clipId: number) {
   await requireGm();
   deleteAmbientClip(clipId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function placePositionalSound(locationId: number, levelId: number, assetId: number, x: number, y: number, radius: number) {
   await requireGm();
   addPositionalSound(levelId, { asset_id: assetId, x: Number(x), y: Number(y), radius: Math.max(0.5, Number(radius) || 3) });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Adds an effect: to the whole map (no area) or over the w × h cells from (x, y). */
@@ -358,7 +359,7 @@ export async function placeVfx(
     h: placed ? Math.max(0.25, Number(e.h)) : null,
     intensity: Math.min(1, Math.max(0, Number(e.intensity))),
   });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Renames a light, effect or door (scripts refer to them by name). */
@@ -369,7 +370,7 @@ export async function renameThing(locationId: number, table: "light_sources" | "
   if (table === "light_sources") things.renameLight(currentScope(), id as LightId, to);
   else if (table === "map_vfx") things.renameVfx(currentScope(), id as MapVfxId, to);
   else structures.renameStructure(currentScope(), id as StructureId, to);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Switches a light or effect on or off. */
@@ -381,69 +382,69 @@ export async function switchThing(locationId: number, table: "light_sources" | "
   const lv = table === "map_vfx" ? things.oneVfx(currentScope(), id as MapVfxId)?.levelId : undefined;
   if (lv !== undefined) spreadFire(lv); // a fire switched on next to something flammable
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Moves a placed effect so its area's top-left is at (x, y). */
 export async function moveVfxTo(locationId: number, id: number, x: number, y: number) {
   await requireGm();
   things.moveVfx(currentScope(), id as MapVfxId, Number(x), Number(y));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changeVfxIntensity(locationId: number, id: number, intensity: number) {
   await requireGm();
   things.setVfxIntensity(currentScope(), id as MapVfxId, Number(intensity));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeVfx(locationId: number, id: number) {
   await requireGm();
   things.removeVfx(currentScope(), id as MapVfxId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changePositionalLoop(locationId: number, id: number, loop: boolean) {
   await requireGm();
   setPositionalLoop(id, !!loop);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function movePositionalSoundTo(locationId: number, id: number, x: number, y: number) {
   await requireGm();
   movePositionalSound(id, Number(x), Number(y));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changePositionalRadius(locationId: number, id: number, radius: number) {
   await requireGm();
   setPositionalRadius(id, Math.max(0.5, Number(radius) || 3));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removePositionalSound(locationId: number, id: number) {
   await requireGm();
   deletePositionalSound(id);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changeSoundVolume(locationId: number, kind: "ambient" | "positional", id: number, volume: number) {
   await requireGm();
   setSoundVolume(kind === "ambient" ? "ambient_sounds" : "positional_sounds", id, Number(volume));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** The GM hides or shows wall lines on their own view; walls keep working either way. */
 export async function setWallsHidden(locationId: number, levelId: number, hide: boolean) {
   await requireGm();
   setLevel(levelId, "hideWalls", !!hide);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changeIllumination(locationId: number, levelId: number, illumination: number) {
   await requireGm();
   setLevel(levelId, "illumination", Number(illumination));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function placeLight(
@@ -462,55 +463,55 @@ export async function placeLight(
     spread: Math.min(360, Math.max(5, Number(light.spread) || 60)),
     flicker: !!light.flicker,
   });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeLight(locationId: number, id: number) {
   await requireGm();
   things.removeLight(currentScope(), id as LightId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function lockDoor(locationId: number, id: number, locked: boolean) {
   await requireGm();
   structures.setDoorLocked(currentScope(), Number(id) as StructureId, !!locked);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changeLockDc(locationId: number, id: number, dc: number) {
   await requireGm();
   if (Number(dc) > 0) structures.setLockDc(currentScope(), Number(id) as StructureId, Number(dc));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function toggleDoor(locationId: number, id: number, open: boolean) {
   await requireGm();
   structures.setDoorOpen(currentScope(), id as StructureId, open);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function placeNote(locationId: number, levelId: number, x: number, y: number, text: string) {
   await requireGm();
   things.addNote(currentScope(), levelId as LevelId, { x: Number(x), y: Number(y), text: String(text).trim() || "Note" });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function editNote(locationId: number, id: number, text: string) {
   await requireGm();
   things.setNoteText(currentScope(), id, String(text).trim() || "Note");
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeNote(locationId: number, id: number) {
   await requireGm();
   things.removeNote(currentScope(), id);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function changeNoteSize(locationId: number, id: number, w: number, h: number) {
   await requireGm();
   things.resizeNote(currentScope(), id, Math.max(0.6, Number(w) || 1.6), Math.max(0.6, Number(h) || 1.6));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function submitControl(locationId: number, levelId: number, formData: FormData) {
@@ -520,7 +521,7 @@ export async function submitControl(locationId: number, levelId: number, formDat
   const icon = String(formData.get("icon") ?? "");
   if (!/^Gi[A-Za-z0-9]+$/.test(icon)) throw new Error("Choose an icon");
   things.addControl(currentScope(), levelId as LevelId, { edge, icon, label: String(formData.get("label") ?? "").trim() || "Button" });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Saves a button's script; returns the syntax error instead of saving if it doesn't parse. */
@@ -529,7 +530,7 @@ export async function changeControlScript(locationId: number, id: number, script
   const error = checkScript(script);
   if (error) return error;
   things.saveControlScript(currentScope(), id, script);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
   return null;
 }
 
@@ -540,7 +541,7 @@ export async function runControl(locationId: number, id: number, answers: Script
   if (!control) return { ok: false, error: "That button no longer exists" };
   if (!control.script.trim()) return { ok: false, error: "This button has no script yet" };
   const result = tryGameScript(control.script, control.levelId, cleanAnswers(answers));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
   playChanged();
   return result;
 }
@@ -548,7 +549,7 @@ export async function runControl(locationId: number, id: number, answers: Script
 export async function removeControl(locationId: number, id: number) {
   await requireGm();
   things.removeControl(currentScope(), id);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Marks the area on this level where the party's tokens start the campaign (replaces any earlier one). */
@@ -556,14 +557,14 @@ export async function setPartyStart(locationId: number, levelId: number, a: { x:
   await requireGm();
   const n = (v: number) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   services.maps.savePartyStart(currentScope(), { levelId: levelId as LevelId, x: n(a.x), y: n(a.y), w: Math.max(0.25, n(a.w)), h: Math.max(0.25, n(a.h)) });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
   revalidatePath("/campaign");
 }
 
 export async function removePartyStart(locationId: number) {
   await requireGm();
   services.maps.savePartyStart(currentScope(), null);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
   revalidatePath("/campaign");
 }
 
@@ -578,7 +579,7 @@ export async function placeInStartArea(locationId: number, characterId: number, 
   const c = Math.min(Math.max(Number(col), lo(x)), hi(x, w));
   const r = Math.min(Math.max(Number(row), lo(y)), hi(y, h));
   placeCharacterToken(level_id, characterId, across(level_id, c), settle(level_id, across(level_id, c), r));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
   revalidatePath("/sessions", "layout");
 }
 
@@ -586,13 +587,13 @@ export async function placeInStartArea(locationId: number, characterId: number, 
 export async function placeSecret(locationId: number, levelId: number, s: { x: number; y: number; name: string; text: string; discovery_id: number | null }) {
   await requireGm();
   addSecret(levelId, { x: Number(s.x), y: Number(s.y), name: String(s.name).trim() || "Something hidden", text: String(s.text ?? "").trim(), discovery_id: s.discovery_id ? Number(s.discovery_id) : null });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeSecret(locationId: number, id: number) {
   await requireGm();
   deleteSecret(Number(id));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** GM reveals (or hides again) a secret; revealing one that's a discovery also reveals the discovery to the party. */
@@ -600,7 +601,7 @@ export async function revealSecret(locationId: number, id: number, revealed: boo
   await requireGm();
   setSecretRevealed(Number(id), !!revealed);
   if (revealed && discoveryId) revealAndRun(Number(discoveryId) as DiscoveryId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** The GM draws an area on the map (Areas layer): it does nothing until its settings are saved, and lasts until removed. */
@@ -612,7 +613,7 @@ export async function placeArea(locationId: number, levelId: number, drawn: Trap
     : { shape: "line", x1: n(drawn.x1), y1: n(drawn.y1), x2: n(drawn.x2), y2: n(drawn.y2) };
   addLastingArea(Number(levelId), { effectsWhenEnds: "ends", name: "Hazard", look: "fog", area: areaFromDrawn(clean), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true });
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** The GM sets a flammable area alight (a torch thrown in, a spark): it burns for a few rounds, then it's spent. */
@@ -623,7 +624,7 @@ export async function setAreaAlight(locationId: number, id: number) {
   igniteAreas([a.id]);
   spreadFire(a.levelId);
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** The GM switches an area on (it catches whoever is in it, as if they'd just come in) or off (it does nothing, and isn't shown). */
@@ -638,7 +639,7 @@ export async function switchArea(locationId: number, id: number, on: boolean) {
     spreadFire(a.levelId);
   }
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** The GM removes an area (its look with it). */
@@ -646,7 +647,7 @@ export async function removeArea(locationId: number, id: number) {
   await requireGm();
   removeLastingArea(Number(id));
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 const clampInt = (v: unknown, lo: number, hi: number, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
@@ -711,7 +712,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
   });
   spreadFire(h.levelId); // a fire now, or flammable next to one
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** The GM re-arms a dormant hazard: it forgets whom it has sprung on and waits again (a spent "once" one doesn't). */
@@ -722,7 +723,7 @@ export async function rearmHazard(locationId: number, id: number) {
   const { id: hid, levelId: _l, ...rest } = rearm(h);
   updateLastingArea(hid, rest);
   playChanged();
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** Cleans a drawn zone (a trap's or a trigger's) from the client. */
@@ -737,13 +738,13 @@ function cleanArea(area: TrapArea): TrapArea {
 export async function placeTrigger(locationId: number, levelId: number, area: TrapArea) {
   await requireGm();
   triggers.addTrigger(currentScope(), Number(levelId) as LevelId, cleanArea(area));
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 export async function removeTrigger(locationId: number, id: number) {
   await requireGm();
   triggers.removeTrigger(currentScope(), Number(id) as TriggerId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** An outcome as sent by the trigger form, checked (or null if it isn't one). */
@@ -789,14 +790,14 @@ export async function saveTriggerSettings(locationId: number, id: number, formDa
     visibility: (["gm", "hidden", "shown"] as const).find((v) => v === text("visibility")) ?? "gm",
     findDc: clampInt(formData.get("findDc"), 1, 40, 14),
   });
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** GM re-arms a map trigger: it forgets whom it has fired for. */
 export async function rearmTrigger(locationId: number, id: number) {
   await requireGm();
   triggers.rearm(currentScope(), Number(id) as TriggerId);
-  revalidatePath(`/campaign/locations/${locationId}`);
+  revalidateWorld();
 }
 
 /** The GM played, stopped or turned an ambient sound up or down: every player's browser on the level follows. */

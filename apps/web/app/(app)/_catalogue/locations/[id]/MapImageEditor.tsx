@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PERSPECTIVE_PROMPTS, PERSPECTIVES, type MapImage, type Perspective } from "@/lib/maps";
-import ImagePicker from "../../ImagePicker";
+import ImagePicker from "@/app/(app)/campaign/ImagePicker";
 import { submitMapImage } from "../actions";
 
 /** Map layer editor: the map image (uploaded or generated) and its perspective. */

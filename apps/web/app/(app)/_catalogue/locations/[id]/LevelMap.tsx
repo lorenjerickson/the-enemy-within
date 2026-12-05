@@ -22,7 +22,7 @@ import { blindRangeOf, wearsOff } from "@tew/engine/effects";
 import { seenBy, type Hazard } from "@/lib/hazards";
 import { sensesOf } from "@/lib/creatureChanges";
 import type { Contest } from "@/lib/resolveRound";
-import type { DockTool } from "../../../../(play)/play/PlayDock";
+import type { DockTool } from "@/app/(play)/play/PlayDock";
 
 /** One map level with everything on it, editable: used by the location editor and the GM's session view. */
 export default function LevelMap(p: Parameters<typeof LevelMapNow>[0]) {

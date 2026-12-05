@@ -8,7 +8,7 @@ import { setMoveMode, useMoveMode, useRunMode } from "./moveMode";
 import { setHideSpots, useHideSpots } from "./hideMode";
 import { actionKind, ACTION_GROUPS, CHASE_ACTIONS, PLAYER_ACTIONS, TARGETED_ACTIONS, type PlayerActionId } from "@/lib/playerActions";
 import { unavailable, ACTION_SECONDS, type GearAction } from "@/lib/roundPlan";
-import GameIcon from "../../(app)/campaign/locations/[id]/GameIcon";
+import GameIcon from "@/app/(app)/_catalogue/locations/[id]/GameIcon";
 import RoundPlanView from "./RoundPlanView";
 import PlanCountdown from "./PlanCountdown";
 import { matchesAction } from "./actionSearch";

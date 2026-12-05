@@ -13,7 +13,7 @@ import { drawAreaFx, drawFx, type Fx } from "@/lib/vfx";
 import { FEET_PER_SQUARE, crosses, type Reach } from "@/lib/movement";
 import type { Contest } from "@/lib/resolveRound";
 import type { PickEntity } from "@/lib/scriptPrompt";
-import type { TargetMode } from "../../../../(play)/play/targetMode";
+import type { TargetMode } from "@/app/(play)/play/targetMode";
 
 /** Pings: expanding rings with who pinged. `k`: screen pixels per scene unit (outlines keep a constant width). */
 export function drawPings(ctx: CanvasRenderingContext2D, state: MapState, pings: { x: number; y: number; name: string; gm: boolean; at: number }[], k: number) {

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { actionKind, ACTION_GROUPS, CHASE_ACTIONS, PLAYER_ACTIONS, TARGETED_ACTIONS, type PlayerActionId } from "@/lib/playerActions";
 import { unavailable, ACTION_SECONDS, type GearAction } from "@/lib/roundPlan";
-import GameIcon from "../../(app)/campaign/locations/[id]/GameIcon";
+import GameIcon from "@/app/(app)/_catalogue/locations/[id]/GameIcon";
 import { gmHidePlanOptions, gmPlanStep, gmSetReady, gmRemoveStep } from "./gmActions";
 import { useGmPlanToken } from "./gmPlanner";
 import { setMoveMode, useMoveMode, useRunMode } from "./moveMode";

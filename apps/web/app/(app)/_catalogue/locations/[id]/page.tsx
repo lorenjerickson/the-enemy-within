@@ -1,3 +1,4 @@
+import { baseOf, type Where } from "@/lib/where";
 import type { LocationId } from "@tew/domain";
 import { currentScope, services } from "@/lib/services";
 import Link from "next/link";
@@ -13,11 +14,12 @@ export default async function EditLocation({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string } & Where>;
   searchParams: Promise<{ level?: string; tab?: string }>;
 }) {
   await connection();
   await requireGm();
+  const base = baseOf(await params);
   const location = services.maps.location(currentScope(), Number((await params).id) as LocationId);
   if (!location) notFound();
   const levels = services.maps.levels(currentScope(), location.id);
@@ -32,7 +34,7 @@ export default async function EditLocation({
         <h2 className="text-xl font-semibold pb-2">{location.name}</h2>
         <div role="tablist" className="tabs tabs-border">
           {TABS.map((t) => (
-            <Link key={t.id} role="tab" href={`/campaign/locations/${location.id}?tab=${t.id}`} className={`tab ${tab === t.id ? "tab-active" : ""}`}>
+            <Link key={t.id} role="tab" href={`${base}/locations/${location.id}?tab=${t.id}`} className={`tab ${tab === t.id ? "tab-active" : ""}`}>
               {t.label}
             </Link>
           ))}

@@ -7,9 +7,9 @@ import { ATTRIBUTES, type Attribute } from "@/lib/attributes";
 import { DAMAGE_TYPES } from "@/lib/actions";
 import { VFX_KINDS, EFFECT_LABELS, type VfxKind } from "@/lib/vfxDraw";
 import { isDiceFormula } from "@/lib/itemTypes";
-import { Choices, NumberBox } from "../../interviewParts";
+import { Choices, NumberBox } from "@/app/(app)/campaign/interviewParts";
 import { saveHazardAnswers } from "../actions";
-import TuneEffect from "../../TuneEffect";
+import TuneEffect from "@/app/(app)/campaign/TuneEffect";
 import type { Effect } from "@tew/engine/effects";
 
 /**

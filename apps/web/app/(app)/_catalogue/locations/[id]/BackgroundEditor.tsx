@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { EDGES, type MapBackground } from "@/lib/maps";
-import ImagePicker from "../../ImagePicker";
+import ImagePicker from "@/app/(app)/campaign/ImagePicker";
 import { submitBackground } from "../actions";
 
 /** Background layer editor: a colour or a filled/tiled texture, plus the padding that frames the map image. */

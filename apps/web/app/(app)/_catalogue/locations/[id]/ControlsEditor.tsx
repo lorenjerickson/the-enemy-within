@@ -5,7 +5,7 @@ import type { MapControl } from "@/lib/mapThings";
 import { CONTROL_EDGES } from "@/lib/maps";
 import { changeControlScript, removeControl, submitControl } from "../actions";
 import GameIcon, { ICON_NAMES, iconWords } from "./GameIcon";
-import ScriptEditor from "../../../ScriptEditor";
+import ScriptEditor from "@/app/(app)/ScriptEditor";
 import type { ScriptNames } from "@/lib/scriptSchema";
 
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
