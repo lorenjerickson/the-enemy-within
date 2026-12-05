@@ -371,6 +371,8 @@ docs/productization.md, Phase 5b. The model: docs/work-areas.md (worlds, campaig
 
 P5b-1 (2026-12-05, branch `m/p5b-1`): `worlds`, `campaigns`, `runs` tables (today's data: World 1 › Campaign 1 › Run 1, owned by the first GM until set); `services.worlds` lists a GM's worlds by the access rules; the dashboard is where everyone lands: a GM's worlds, campaigns and runs, a player's characters (all in Run 1 for now; the Tavern empty), the last opened marked and first (`last_visited` cookie, set by `/open/:kind/:id`, which goes to today's pages until the areas move).
 
+P5b-2a (2026-12-05, branch `m/p5b-2a`): the World area at `/world/:w` (its own menu; only World 1 until P5b-4). Items, bestiary, professions, effects and scripts are built once for every level: their pages live in `app/(app)/_catalogue` (not routed) and are mounted at `/world/[world]/…` by one-line routes; they link relative to where they are and their actions save back to the page they came from (`lib/where.ts`). Campaign and run levels will mount the same pages (P5b-3, 6). Old `/campaign/items` addresses are gone.
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 
