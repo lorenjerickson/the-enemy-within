@@ -9,19 +9,20 @@ import { addRankModifier, deleteProfession, deleteRank, grantItem, listRankItems
 import { listActions, removeAction, saveAction } from "@/lib/db/actions";
 import { getCreature, listCreatures, saveCreature } from "@/lib/db/creatures";
 import { getItem, listItems, saveItem } from "@/lib/db/items";
+import { assertEditable, campaignOf } from "@/lib/db/campaignRows";
 
 /** The catalogue in SQLite: today's one world (any other is refused until Phase 5). */
 const toItem = (r: Row): Item => ({ ...r, id: r.id as ItemId }); // the item as stored is the domain's (since I1)
 const itemRow = (i: ItemFields): Omit<Row, "id"> => i;
 
 export const sqliteItems: ItemRepository = {
-  items(scope) { knownWorld(scope); return listItems(scope.worldId).map(toItem); },
+  items(scope) { knownWorld(scope); return listItems(scope.worldId, campaignOf(scope)).map(toItem); },
   item(scope, id) { knownWorld(scope); const r = getItem(id); return r && toItem(r); },
   saveItem(scope, id, item) {
     knownWorld(scope);
-    if (id !== null) { saveItem(id, itemRow(item)); return id; }
+    if (id !== null) { assertEditable("items", id, campaignOf(scope)); saveItem(id, itemRow(item)); return id; }
     return db.transaction(() => {
-      saveItem(null, itemRow(item), scope.worldId);
+      saveItem(null, itemRow(item), scope.worldId, campaignOf(scope));
       return Number(db.prepare<[], { id: number }>("SELECT last_insert_rowid() AS id").get()!.id) as ItemId;
     })();
   },
@@ -40,12 +41,12 @@ const kindRow = (k: CreatureFields): Omit<KindRow, "id"> => ({
 const lastId = () => Number(db.prepare<[], { id: number }>("SELECT last_insert_rowid() AS id").get()!.id);
 
 export const sqliteCreatures: CreatureRepository = {
-  creatures(scope) { knownWorld(scope); return listCreatures(scope.worldId).map(toKind); },
+  creatures(scope) { knownWorld(scope); return listCreatures(scope.worldId, campaignOf(scope)).map(toKind); },
   creature(scope, id) { knownWorld(scope); const r = getCreature(id); return r && toKind(r); },
   saveCreature(scope, id, kind) {
     knownWorld(scope);
-    if (id !== null) { saveCreature(id, kindRow(kind)); return id; }
-    return db.transaction(() => { saveCreature(null, kindRow(kind), scope.worldId); return lastId() as CreatureId; })();
+    if (id !== null) { assertEditable("creatures", id, campaignOf(scope)); saveCreature(id, kindRow(kind)); return id; }
+    return db.transaction(() => { saveCreature(null, kindRow(kind), scope.worldId, campaignOf(scope)); return lastId() as CreatureId; })();
   },
 };
 
@@ -121,11 +122,12 @@ const toEffect = (e: object): Effect => {
 };
 
 export const sqliteEffects: EffectRepository = {
-  effects(scope) { knownWorld(scope); return listEffectDefs(scope.worldId).map(toEffect); },
+  effects(scope) { knownWorld(scope); return listEffectDefs(scope.worldId, campaignOf(scope)).map(toEffect); },
   effect(scope, id) { knownWorld(scope); const e = getEffectDef(id); return e && toEffect(e); },
   saveEffect(scope, id, e) {
     knownWorld(scope);
-    return saveEffectDef(id, e as unknown as Parameters<typeof saveEffectDef>[1], scope.worldId) as EffectId;
+    if (id !== null) assertEditable("effects", id, campaignOf(scope));
+    return saveEffectDef(id, e as unknown as Parameters<typeof saveEffectDef>[1], scope.worldId, campaignOf(scope)) as EffectId;
   },
-  removeEffect(scope, id) { knownWorld(scope); removeEffectDef(id); },
+  removeEffect(scope, id) { knownWorld(scope); assertEditable("effects", id, campaignOf(scope)); removeEffectDef(id); },
 };

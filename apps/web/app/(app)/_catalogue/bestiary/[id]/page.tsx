@@ -1,3 +1,4 @@
+import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -17,15 +18,18 @@ export default async function EditCreature({ params }: { params: Promise<{ id: s
   const items = services.items.items(scope)
     .filter((i) => i.slots.length > 0)
     .map(({ id, name, slots, defense, hands }) => ({ id, name, slots, defense, hands }));
+  const locked = fromWorld(scope, services.creatures.creatures({ worldId: scope.worldId }).map((c) => c.id), creature.id);
   return (
     <div className="space-y-8">
-      <CreatureForm items={items} initial={creature} />
-      <div className="max-w-2xl">
-        <ActionsSection scope={scope} by={{ kind: "creature", id: creature.id }} actions={services.actions.actions(scope, { kind: "creature", id: creature.id })} />
-      </div>
-      <div className="max-w-2xl">
-        <StandingEffects scope={scope} owner={{ creature_id: creature.id }} />
-      </div>
+      <ReadOnly when={locked} href={`/world/${scope.worldId}/bestiary/${creature.id}`}><CreatureForm items={items} initial={creature} /></ReadOnly>
+      <ReadOnly when={locked}>
+        <div className="max-w-2xl">
+          <ActionsSection scope={scope} by={{ kind: "creature", id: creature.id }} actions={services.actions.actions(scope, { kind: "creature", id: creature.id })} />
+        </div>
+        <div className="max-w-2xl">
+          <StandingEffects scope={scope} owner={{ creature_id: creature.id }} />
+        </div>
+      </ReadOnly>
     </div>
   );
 }

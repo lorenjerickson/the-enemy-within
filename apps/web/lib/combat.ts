@@ -84,7 +84,7 @@ const HANDS: EquipSlot[] = ["main hand", "off hand"];
 export function refitOptions(tokenId: number, equipment: Equipment) {
   const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
   if (!t) return [];
-  const carried = t.character_id ? characterContainers(t.character_id).flatMap((c) => c.stacks.map((s) => s.item)) : listItems(currentScope().worldId);
+  const carried = t.character_id ? characterContainers(t.character_id).flatMap((c) => c.stacks.map((s) => s.item)) : listItems(currentScope().worldId, currentScope().campaignId);
   const worn = new Set(Object.values(equipment).filter(Boolean));
   return (Object.keys(equipment) as EquipSlot[]).filter((slot) => slot !== "container").flatMap((slot) => {
     const current = equipment[slot] ? getItem(equipment[slot]!) : undefined;

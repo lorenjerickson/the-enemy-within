@@ -11,6 +11,7 @@ export interface ListEntry {
   image?: string | null; // undefined = list has no images; null = placeholder
   type?: string;         // shown as a badge and used by the type filter
   note?: string;         // small text below the description (on the right when there's none)
+  badge?: string;        // where it's from, when that matters ("World" in a campaign: read-only there)
 }
 
 const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -58,6 +59,7 @@ export default function FilterableList({ entries, empty }: { entries: ListEntry[
                 <div>
                   <div className="font-medium">
                     {e.name} {e.type && <span className="badge badge-ghost badge-sm ml-1">{e.type}</span>}
+                    {e.badge && <span className="badge badge-outline badge-sm ml-1">{e.badge}</span>}
                   </div>
                   {e.description && <div className="text-sm opacity-70">{e.description}</div>}
                   {/* Below a description, so a long description doesn't squeeze it into a narrow column. */}

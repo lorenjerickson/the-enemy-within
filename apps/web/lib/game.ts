@@ -161,7 +161,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
     levelId, added: new Map(), start: new Map(), startHp: new Map(), encounter: () => null, fx: [], hazardsOn: new Map(), hazardOps: [],
     portrait: isPortraitLevel(levelId), gridless: isGridlessLevel(levelId), structures: listStructures(levelId),
   };
-  const templates = listCreatures(currentScope().worldId);
+  const templates = listCreatures(currentScope().worldId, currentScope().campaignId);
   const characters = listCharacterStates();
   const attributesOf = (t: { creatureId: number | null; characterId: number | null }) =>
     (t.characterId ? characters.find((c) => c.id === t.characterId) : templates.find((c) => c.id === t.creatureId))?.attributes ?? {};
@@ -658,7 +658,7 @@ function withLibrary<G extends Record<string, unknown>>(globals: G, hooks: Hooks
   const g = globals as Record<string, unknown>;
   g.run = new Method((name) => {
     if (typeof name !== "string" || !name.trim()) throw new ScriptError("run() needs a library script's name, e.g. run('open the vault')");
-    const lib = findLibraryScript(name, currentScope().worldId);
+    const lib = findLibraryScript(name, currentScope().worldId, currentScope().campaignId);
     if (!lib) throw new ScriptError(`There's no script called '${name}' in the library`);
     if (depth >= MAX_RUN) throw new ScriptError(`run('${lib.name}'): library scripts calling each other ${MAX_RUN} deep (does one call itself?)`);
     depth++;

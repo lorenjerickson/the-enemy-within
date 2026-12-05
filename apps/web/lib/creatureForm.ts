@@ -32,7 +32,7 @@ export async function parseCreatureForm(formData: FormData): Promise<Omit<Creatu
     MOVEMENT_TYPES.map((m) => [m, asSpeed({ value: Math.max(0, Number(formData.get(`move:${m}`)) || 0), dist: formData.get(`move:${m}:dist`) ?? "ft", per: formData.get(`move:${m}:per`) ?? "s" })])
   ) as Movement;
 
-  const items = new Map(listItems(currentScope().worldId).map((i) => [i.id, i]));
+  const items = new Map(listItems(currentScope().worldId, currentScope().campaignId).map((i) => [i.id, i]));
   const equipment: Equipment = {};
   for (const slot of EQUIP_SLOTS) {
     if (formData.get(`slot:${slot}`) !== "on") continue;

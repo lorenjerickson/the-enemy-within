@@ -1,3 +1,4 @@
+import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -14,15 +15,18 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
   await requireGm();
   const item = services.items.item(scope, Number((await params).id) as ItemId);
   if (!item) notFound();
+  const locked = fromWorld(scope, services.items.items({ worldId: scope.worldId }).map((i) => i.id), item.id);
   return (
     <div className="space-y-8">
-      <ItemForm initial={item} />
-      <div className="max-w-2xl">
-        <ActionsSection scope={scope} by={{ kind: "item", id: item.id }} actions={services.actions.actions(scope, { kind: "item", id: item.id })} />
-      </div>
-      <div className="max-w-2xl">
-        <StandingEffects scope={scope} owner={{ item_id: item.id }} />
-      </div>
+      <ReadOnly when={locked} href={`/world/${scope.worldId}/items/${item.id}`}><ItemForm initial={item} /></ReadOnly>
+      <ReadOnly when={locked}>
+        <div className="max-w-2xl">
+          <ActionsSection scope={scope} by={{ kind: "item", id: item.id }} actions={services.actions.actions(scope, { kind: "item", id: item.id })} />
+        </div>
+        <div className="max-w-2xl">
+          <StandingEffects scope={scope} owner={{ item_id: item.id }} />
+        </div>
+      </ReadOnly>
     </div>
   );
 }

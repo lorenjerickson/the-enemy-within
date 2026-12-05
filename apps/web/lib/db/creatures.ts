@@ -4,6 +4,7 @@
  * creatures, stay in lib/db/catalog.ts for the characters area.
  */
 import { db } from "@/lib/db/connection";
+import { SEEN, seenBy } from "@/lib/db/campaignRows";
 import type { Creature } from "@tew/engine/catalog";
 import { MOVEMENT_TYPES, type Movement } from "@/lib/creatureTypes";
 import { asSpeed } from "@/lib/speed";
@@ -26,9 +27,9 @@ export const parseCreature = (row: CreatureRow): Creature => ({
 /** Stored movement as speeds (an old plain number: feet per round). */
 export const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
 
-/** A world's bestiary. */
-export function listCreatures(worldId: number): Creature[] {
-  return db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures WHERE world_id = ? ORDER BY name`).all(worldId).map(parseCreature);
+/** A world's bestiary, and in a campaign its own too. */
+export function listCreatures(worldId: number, campaignId?: number): Creature[] {
+  return db.prepare<[number, number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures WHERE world_id = ? AND ${SEEN} ORDER BY name`).all(worldId, seenBy(campaignId)).map(parseCreature);
 }
 
 export function getCreature(id: number): Creature | undefined {
@@ -44,13 +45,13 @@ export const toParams = (c: Omit<Creature, "id">) => ({
 });
 
 /** Inserts when id is null, otherwise updates. */
-export function saveCreature(id: number | null, c: Omit<Creature, "id">, worldId = 1): void {
+export function saveCreature(id: number | null, c: Omit<Creature, "id">, worldId = 1, campaignId?: number): void {
   const params = toParams(c);
   if (id === null) {
-    db.prepare<Omit<CreatureRow, "id"> & { worldId: number }>(
-      `INSERT INTO creatures (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement, world_id)
-         VALUES (@name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement, @worldId)`
-    ).run({ ...params, worldId });
+    db.prepare<Omit<CreatureRow, "id"> & { worldId: number; campaignId: number | null }>(
+      `INSERT INTO creatures (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement, world_id, campaign_id)
+         VALUES (@name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement, @worldId, @campaignId)`
+    ).run({ ...params, worldId, campaignId: campaignId ?? null });
   } else {
     db.prepare<CreatureRow>(
       `UPDATE creatures SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,

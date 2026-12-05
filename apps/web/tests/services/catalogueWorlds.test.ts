@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { WorldId } from "@tew/domain";
+import type { CampaignId, WorldId } from "@tew/domain";
 import { worldsService } from "@tew/services/worlds";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { sqliteWorlds } from "@/lib/db/worldsRepository";
 import { sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions } from "@/lib/db/catalogRepository";
-import { listLibraryScripts, saveLibraryScript } from "@/lib/scriptLibrary";
+import { deleteLibraryScript, listLibraryScripts, saveLibraryScript } from "@/lib/scriptLibrary";
 import { item, creature } from "../db/seed";
 import { mapsService } from "@tew/services/maps";
 import { sqliteMaps } from "@/lib/db/mapsRepository";
@@ -41,4 +41,31 @@ test("a world's locations keep to themselves: listing, opening and parents", () 
   assert.ok(!maps.locations(one).some((l) => l.id === city), "World 1 doesn't see it");
   assert.equal(maps.location(other, keep), undefined, "nor can another world open World 1's");
   assert.throws(() => maps.saveLocation(other, null, { parentId: keep, name: "Cellar", description: "" }), /Unknown parent/);
+});
+
+test("a campaign adds to its world's catalogue: it sees the world's, can't change them, and the world doesn't see its own", () => {
+  const world = { worldId: 1 as WorldId }, camp = { worldId: 1 as WorldId, campaignId: 1 as CampaignId };
+  item({ name: "Rope" }); creature("Bat"); saveLibraryScript(null, { name: "toll", description: "", source: "1" });
+  const rope = sqliteItems.items(world).find((i) => i.name === "Rope")!, bat = sqliteCreatures.creatures(world).find((c) => c.name === "Bat")!;
+  const fire = sqliteEffects.saveEffect(world, null, { ...sqliteEffects.effects(world)[0], name: "Singed" } as never);
+  const toll = listLibraryScripts(1).find((s) => s.name === "toll")!;
+  // The campaign sees the world's, and adds its own.
+  assert.ok(sqliteItems.items(camp).some((i) => i.id === rope.id));
+  const hook = sqliteItems.saveItem(camp, null, { ...rope, name: "Grappling hook" });
+  const imp = sqliteCreatures.saveCreature(camp, null, { ...bat, name: "Imp" });
+  const curse = sqliteEffects.saveEffect(camp, null, { ...sqliteEffects.effect(world, fire)!, name: "Cursed" } as never);
+  const bell = saveLibraryScript(null, { name: "bell", description: "", source: "2" }, 1, 1);
+  assert.ok("id" in bell);
+  assert.deepEqual([sqliteItems.items(camp).some((i) => i.id === hook), sqliteCreatures.creatures(camp).some((c) => c.id === imp), sqliteEffects.effects(camp).some((e) => e.id === curse), listLibraryScripts(1, 1).some((s) => s.name === "bell")], [true, true, true, true]);
+  // The world doesn't see the campaign's own.
+  assert.deepEqual([sqliteItems.items(world).some((i) => i.id === hook), sqliteCreatures.creatures(world).some((c) => c.id === imp), sqliteEffects.effects(world).some((e) => e.id === curse), listLibraryScripts(1).some((s) => s.name === "bell")], [false, false, false, false]);
+  // The campaign can't change the world's; it changes its own; the world can't change the campaign's.
+  assert.throws(() => sqliteItems.saveItem(camp, rope.id, { ...rope, name: "Frayed rope" }), /From the world: read-only here/);
+  assert.throws(() => sqliteCreatures.saveCreature(camp, bat.id, { ...bat, name: "Big bat" }), /read-only/);
+  assert.throws(() => sqliteEffects.removeEffect(camp, fire), /read-only/);
+  assert.throws(() => saveLibraryScript(toll.id, { ...toll, source: "3" }, 1, 1), /read-only/);
+  assert.throws(() => deleteLibraryScript(toll.id, 1), /read-only/);
+  sqliteItems.saveItem(camp, hook, { ...rope, name: "Hook" });
+  assert.equal(sqliteItems.items(camp).find((i) => i.id === hook)?.name, "Hook");
+  assert.throws(() => sqliteItems.saveItem(world, hook, { ...rope, name: "Mine now" }), /read-only/);
 });

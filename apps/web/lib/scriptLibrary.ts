@@ -1,4 +1,5 @@
-import { db } from "@/lib/db/connection";
+import { addColumn, db } from "@/lib/db/connection";
+import { SEEN, assertEditable, seenBy } from "@/lib/db/campaignRows";
 
 /**
  * The GM's library of named scripts (Campaign › Scripts): written once, run by name from any other script with
@@ -22,6 +23,7 @@ if (/name TEXT NOT NULL UNIQUE/.test(db.prepare<[], { sql: string }>("SELECT sql
     db.exec("ALTER TABLE library_scripts_new RENAME TO library_scripts");
   })();
 }
+addColumn("library_scripts", "campaign_id", "INTEGER REFERENCES campaigns(id)"); // a campaign's own (P5b-6; lib/db/campaignRows.ts)
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS library_scripts_name ON library_scripts (world_id, name COLLATE NOCASE)");
 
 
@@ -32,29 +34,33 @@ export interface LibraryScript {
   source: string;
 }
 
-/** A world's scripts library. */
-export const listLibraryScripts = (worldId: number): LibraryScript[] =>
-  db.prepare<[number], LibraryScript>("SELECT id, name, description, source FROM library_scripts WHERE world_id = ? ORDER BY name COLLATE NOCASE").all(worldId);
+/** A world's scripts library, and in a campaign its own too. */
+export const listLibraryScripts = (worldId: number, campaignId?: number): LibraryScript[] =>
+  db.prepare<[number, number], LibraryScript>(`SELECT id, name, description, source FROM library_scripts WHERE world_id = ? AND ${SEEN} ORDER BY name COLLATE NOCASE`).all(worldId, seenBy(campaignId));
 
 export const getLibraryScript = (id: number): LibraryScript | undefined =>
   db.prepare<[number], LibraryScript>("SELECT id, name, description, source FROM library_scripts WHERE id = ?").get(id);
 
 /** By name, case aside (what run('…') looks up). */
-export const findLibraryScript = (name: string, worldId: number): LibraryScript | undefined =>
-  db.prepare<[string, number], LibraryScript>("SELECT id, name, description, source FROM library_scripts WHERE name = ? COLLATE NOCASE AND world_id = ?").get(name.trim(), worldId);
+export const findLibraryScript = (name: string, worldId: number, campaignId?: number): LibraryScript | undefined =>
+  db.prepare<[string, number, number], LibraryScript>(`SELECT id, name, description, source FROM library_scripts WHERE name = ? COLLATE NOCASE AND world_id = ? AND ${SEEN}`).get(name.trim(), worldId, seenBy(campaignId));
 
 /** Adds (id null) or updates a script; returns its id, or an error to show (a name already taken). */
-export function saveLibraryScript(id: number | null, s: Omit<LibraryScript, "id">, worldId = 1): { id: number } | { error: string } {
+export function saveLibraryScript(id: number | null, s: Omit<LibraryScript, "id">, worldId = 1, campaignId?: number): { id: number } | { error: string } {
   const name = s.name.trim();
   if (!name) return { error: "Give it a name" };
-  const taken = findLibraryScript(name, worldId);
+  if (id !== null) assertEditable("library_scripts", id, campaignId);
+  const taken = db.prepare<[string, number], LibraryScript>("SELECT id, name FROM library_scripts WHERE name = ? COLLATE NOCASE AND world_id = ?").get(name, worldId); // unique in the world, campaigns included
   if (taken && taken.id !== id) return { error: `There's already a script called ${taken.name}` };
   if (id === null) {
-    const r = db.prepare<[string, string, string, number]>("INSERT INTO library_scripts (name, description, source, world_id) VALUES (?, ?, ?, ?)").run(name, s.description.trim(), s.source, worldId);
+    const r = db.prepare<[string, string, string, number, number | null]>("INSERT INTO library_scripts (name, description, source, world_id, campaign_id) VALUES (?, ?, ?, ?, ?)").run(name, s.description.trim(), s.source, worldId, campaignId ?? null);
     return { id: Number(r.lastInsertRowid) };
   }
   db.prepare<[string, string, string, number]>("UPDATE library_scripts SET name = ?, description = ?, source = ? WHERE id = ?").run(name, s.description.trim(), s.source, id);
   return { id };
 }
 
-export const deleteLibraryScript = (id: number): void => void db.prepare<[number]>("DELETE FROM library_scripts WHERE id = ?").run(id);
+export function deleteLibraryScript(id: number, campaignId?: number): void {
+  assertEditable("library_scripts", id, campaignId);
+  db.prepare<[number]>("DELETE FROM library_scripts WHERE id = ?").run(id);
+}

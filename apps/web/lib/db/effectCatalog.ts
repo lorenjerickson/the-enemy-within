@@ -5,6 +5,7 @@
  */
 import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
+import { SEEN, seenBy } from "@/lib/db/campaignRows";
 import { NEW_EFFECT_LIFECYCLE, forRounds } from "@tew/engine/effects";
 import type { Effect, Modifier, Lifecycle, Duration } from "@tew/engine/effects";
 import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@tew/engine/builtinEffects";
@@ -22,9 +23,9 @@ const parseEffect = (r: EffectRow): Effect => {
 
 /** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). Read once per render. */
 export const listEffectDefs = cache(listEffectDefsNow);
-/** A world's effects. */
-function listEffectDefsNow(worldId: number): Effect[] {
-  const raw = db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE world_id = ? ORDER BY name").all(worldId).map(parseEffect);
+/** A world's effects, and in a campaign its own too. */
+function listEffectDefsNow(worldId: number, campaignId?: number): Effect[] {
+  const raw = db.prepare<[number, number], EffectRow>(`SELECT * FROM effects WHERE world_id = ? AND ${SEEN} ORDER BY name`).all(worldId, seenBy(campaignId)).map(parseEffect);
   const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.effect);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;
   const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? (e) : undefined; };
@@ -34,10 +35,10 @@ function listEffectDefsNow(worldId: number): Effect[] {
 /** By id, from whichever world it's in (its aura's or trigger's `given` filled from that world's). */
 export function getEffectDef(id: number): Effect | undefined {
   const w = effectWorld(id);
-  return w === undefined ? undefined : listEffectDefs(w).find((e) => e.id === id);
+  return w === undefined ? undefined : listEffectDefs(w.w, w.c ?? undefined).find((e) => e.id === id);
 }
 
-const effectWorld = cache((id: number) => db.prepare<[number], { w: number }>("SELECT world_id AS w FROM effects WHERE id = ?").get(id)?.w);
+const effectWorld = cache((id: number) => db.prepare<[number], { w: number; c: number | null }>("SELECT world_id AS w, campaign_id AS c FROM effects WHERE id = ?").get(id));
 
 /** A catalog effect as it's put on a creature (what the round engine and effectInstances keep). */
 export function effectToApply(effectId: number): Effect | undefined {
@@ -49,7 +50,7 @@ export function effectToApply(effectId: number): Effect | undefined {
  * Inserts when id is null, otherwise updates; returns the id. Lifecycle fields left out keep what the effect had (a
  * new one: the defaults, lasting 1 round).
  */
-export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: Duration; builtin: string }>, worldId = 1): number {
+export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: Duration; builtin: string }>, worldId = 1, campaignId?: number): number {
   const was = id === null ? undefined : db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE id = ?").get(id);
   const life = Object.fromEntries(LIFECYCLE_COLUMNS.map(([column]) => {
     const key = lifecycleKey(column), given = (e as Record<string, unknown>)[key], kept = (was as Record<string, unknown> | undefined)?.[column];
@@ -59,7 +60,7 @@ export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "descr
   }));
   const params = { ...life, name: e.name, description: e.description, builtin: e.builtin ?? was?.builtin ?? "", modifiers: JSON.stringify(e.modifiers.map((m) => (m.kind === "aura" || m.kind === "trigger" ? { ...m, given: undefined } : m))) };
   const cols = ["name", "description", "modifiers", "builtin", ...LIFECYCLE_COLUMNS.map(([column]) => column)];
-  if (id === null) return Number(db.prepare(`INSERT INTO effects (${cols.join(", ")}, world_id) VALUES (${cols.map((c) => `@${c}`).join(", ")}, @worldId)`).run({ ...params, worldId }).lastInsertRowid);
+  if (id === null) return Number(db.prepare(`INSERT INTO effects (${cols.join(", ")}, world_id, campaign_id) VALUES (${cols.map((c) => `@${c}`).join(", ")}, @worldId, @campaignId)`).run({ ...params, worldId, campaignId: campaignId ?? null }).lastInsertRowid);
   db.prepare(`UPDATE effects SET ${cols.map((c) => `${c} = @${c}`).join(", ")} WHERE id = @id`).run({ ...params, id });
   return id;
 }

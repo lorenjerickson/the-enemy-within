@@ -1,3 +1,4 @@
+import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -13,11 +14,14 @@ export default async function EditEffect({ params }: { params: Promise<{ id: str
   await requireGm();
   const effect = services.effects.effect(scope, Number((await params).id) as EffectId);
   if (!effect) notFound();
+  const locked = fromWorld(scope, services.effects.effects({ worldId: scope.worldId }).map((e) => e.id), effect.id);
   return (
     <section className="space-y-3">
       <h2 className="text-xl font-semibold">Edit effect</h2>
-      <EffectForm key={JSON.stringify(effect)} initial={effect} effects={services.effects.effects(scope)} />
-      {!effect.builtin && (
+      <ReadOnly when={locked} href={`/world/${scope.worldId}/effects/${effect.id}`}>
+        <EffectForm key={JSON.stringify(effect)} initial={effect} effects={services.effects.effects(scope)} />
+      </ReadOnly>
+      {!effect.builtin && !locked && (
         <form action={deleteEffect.bind(null, effect.id)}>
           <button className="btn btn-ghost btn-sm text-error">Delete effect</button>
         </form>

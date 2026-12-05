@@ -49,7 +49,7 @@ const characterGearRow = cache((id: number) => db.prepare<[number], { equipment:
 export function standingEffects(tokenId: number, equipment?: Equipment): (EffectDef & { from: string })[] {
   const t = tokenGearRow(tokenId);
   if (!t) return [];
-  const all = listEffectDefs(currentScope().worldId), byId = (uses: EffectUse[], from: string) => uses.flatMap((u) => { const e = u.copy ?? all.find((x) => x.id === u.id); return e ? [{ ...e, from }] : []; }); // each use's own copy (backlog W), else the catalog's
+  const all = listEffectDefs(currentScope().worldId, currentScope().campaignId), byId = (uses: EffectUse[], from: string) => uses.flatMap((u) => { const e = u.copy ?? all.find((x) => x.id === u.id); return e ? [{ ...e, from }] : []; }); // each use's own copy (backlog W), else the catalog's
   const creature = t.creature_id ? creatureGearRow(t.creature_id) : undefined;
   const worn: Equipment = equipment ?? JSON.parse(
     (t.character_id ? characterGearRow(t.character_id)?.equipment : t.equipment ?? creature?.equipment) ?? "{}",

@@ -1,13 +1,21 @@
+import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { getLibraryScript } from "@/lib/scriptLibrary";
+import { getLibraryScript, listLibraryScripts } from "@/lib/scriptLibrary";
 import ScriptForm from "../ScriptForm";
 
-export default async function EditScript({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditScript({ params }: { params: Promise<{ id: string } & Where> }) {
+  const scope = scopeOf(await params);
   await connection();
   await requireGm();
   const script = getLibraryScript(Number((await params).id));
   if (!script) notFound();
-  return <ScriptForm key={JSON.stringify(script)} initial={script} />;
+  const locked = fromWorld(scope, listLibraryScripts(scope.worldId).map((s) => s.id), script.id);
+  return (
+    <ReadOnly when={locked} href={`/world/${scope.worldId}/scripts/${script.id}`}>
+      <ScriptForm key={JSON.stringify(script)} initial={script} />
+    </ReadOnly>
+  );
 }
