@@ -1,6 +1,6 @@
 "use server";
 
-import { actionBase, revalidateRun, revalidateWorld } from "@/lib/where";
+import { actionBase, actionScope, revalidateRun, revalidateWorld } from "@/lib/where";
 import type { AssetId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, StructureId, TriggerId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
@@ -55,7 +55,7 @@ export async function submitLocation(id: number | null, formData: FormData) {
   await requireGm();
   const text = (k: string) => String(formData.get(k) ?? "").trim();
   const parentId = Number(formData.get("parentId")) || null;
-  services.maps.saveLocation(currentScope(), id as LocationId | null, { parentId: parentId as LocationId | null, name: text("name"), description: text("description") }); // checks the parent
+  services.maps.saveLocation(await actionScope(), id as LocationId | null, { parentId: parentId as LocationId | null, name: text("name"), description: text("description") }); // checks the parent
   // A new location goes back to the list; editing one stays put (its Save button is in the page header).
   if (id === null) redirect(`${await actionBase()}/locations`);
   revalidateWorld();

@@ -1,4 +1,4 @@
-import { baseOf, type Where } from "@/lib/where";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
 import type { LocationId } from "@tew/domain";
 import { currentScope, services } from "@/lib/services";
 import Link from "next/link";
@@ -20,7 +20,7 @@ export default async function EditLocation({
   await connection();
   await requireGm();
   const base = baseOf(await params);
-  const location = services.maps.location(currentScope(), Number((await params).id) as LocationId);
+  const location = services.maps.location(scopeOf(await params), Number((await params).id) as LocationId); // only this world's
   if (!location) notFound();
   const levels = services.maps.levels(currentScope(), location.id);
   const { level: levelParam, tab: tabParam } = await searchParams;
@@ -44,7 +44,7 @@ export default async function EditLocation({
       </div>
       {/* Always rendered (hidden on other tabs) so the header's Save button works from any tab. */}
       <div className={tab === "details" ? "" : "hidden"}>
-        <LocationForm initial={location} />
+        <LocationForm scope={scopeOf(await params)} initial={location} />
       </div>
       {tab === "details" ? null : (
       <div className="space-y-3">

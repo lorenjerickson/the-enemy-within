@@ -848,4 +848,4 @@ db.exec(`
 `);
 // The catalogue belongs to its world (P5b-4a): what was here is World 1's. Ranks follow their profession, actions their
 // grantor (an item, a creature, a rank). The scripts library's table is made in lib/scriptLibrary.ts, and gets it there.
-for (const table of ["items", "creatures", "effects", "professions"]) addColumn(table, "world_id", "INTEGER NOT NULL DEFAULT 1");
+for (const table of ["items", "creatures", "effects", "professions", "locations"]) addColumn(table, "world_id", "INTEGER NOT NULL DEFAULT 1");

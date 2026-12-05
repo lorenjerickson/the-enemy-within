@@ -1,6 +1,6 @@
 /**
  * The maps service's SQLite repository (productization Phase 2, M-A): locations, levels and their settings, the party
- * start and the GM's view, over lib/db/maps.ts. One world and one campaign until Phase 5.
+ * start and the GM's view, over lib/db/maps.ts. Locations belong to a world (P5b-4b); their levels and the run's state are still World 1 / Run 1 only.
  */
 import type { LevelId, LocationId } from "@tew/domain";
 import type { MapRepository } from "@tew/services/maps";
@@ -10,11 +10,12 @@ import {
   saveGrid, saveHideWalls, saveIllumination, saveLocation, saveMapImage, savePartyStart, saveTemplateColors, setGmViewLevel, setLayerVisible,
 } from "@/lib/db/maps";
 import { db } from "@/lib/db/connection";
+import { knownWorld } from "@/lib/db/worldsRepository";
 
 export const sqliteMaps: MapRepository = {
-  locations(scope) { assertSingle(scope); return listLocations().map(({ path: _p, ...l }) => ({ ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId })); },
-  location(scope, id) { assertSingle(scope); const l = getLocation(id); return l ? { ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId } : undefined; },
-  saveLocation(scope, id, l) { assertSingle(scope); return saveLocation(id, l) as LocationId; },
+  locations(scope) { knownWorld(scope); return listLocations(scope.worldId).map(({ path: _p, ...l }) => ({ ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId })); },
+  location(scope, id) { knownWorld(scope); const l = getLocation(id, scope.worldId); return l ? { ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId } : undefined; },
+  saveLocation(scope, id, l) { knownWorld(scope); return saveLocation(id, l, scope.worldId) as LocationId; },
   levels(scope, locationId) { assertSingle(scope); return listLevels(locationId).map((l) => ({ ...l, id: l.id as LevelId, locationId: l.locationId as LocationId })); },
   level(scope, levelId) {
     assertSingle(scope);

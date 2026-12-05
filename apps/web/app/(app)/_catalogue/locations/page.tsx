@@ -1,5 +1,5 @@
-import { baseOf, type Where } from "@/lib/where";
-import { currentScope, services } from "@/lib/services";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
+import { services } from "@/lib/services";
 import Link from "next/link";
 import { connection } from "next/server";
 import FilterableList from "@/app/(app)/FilterableList";
@@ -19,7 +19,7 @@ export default async function Locations({ params }: { params: Promise<Where> }) 
       </div>
       <FilterableList
         empty="No locations yet."
-        entries={withPaths(services.maps.locations(currentScope())).map((l) => ({
+        entries={withPaths(services.maps.locations(scopeOf(await params))).map((l) => ({
           id: l.id,
           href: `${base}/locations/${l.id}`,
           name: l.name,

@@ -1,13 +1,14 @@
 import type { Location } from "@tew/domain";
 import { withPaths } from "@tew/services/maps";
-import { currentScope, services } from "@/lib/services";
+import type { WorldScope } from "@tew/services/scope";
+import { services } from "@/lib/services";
 import { submitLocation } from "./actions";
 
 export const LOCATION_FORM_ID = "location-form";
 
 /** Name, description and parent. A location can't be placed inside itself or one of its own sub-locations. */
-export default function LocationForm({ initial }: { initial?: Location }) {
-  const all = withPaths(services.maps.locations(currentScope()));
+export default function LocationForm({ scope, initial }: { scope: WorldScope; initial?: Location }) {
+  const all = withPaths(services.maps.locations(scope)); // parents from this world only
   const excluded = new Set<number>();
   if (initial) {
     excluded.add(initial.id);
