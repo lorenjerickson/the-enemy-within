@@ -383,6 +383,8 @@ P5b-2b (2026-12-05, branch `m/p5b-2b`): locations and the map editor moved the s
 
 P5b-3 (2026-12-05, branch `m/p5b-3`): the Run area at `/world/:w/campaign/:c/run/:r`: for its GM (route group `(gm)`, its own menu) the overview (was `/campaign`), characters (was `/campaign/characters`) and sessions (was `/sessions`); for everyone its lobby (was `/lobby`) and the session itself at `…/run/:r/play` (was `/play`). Only their page files moved: their components stay where they were. The world's authoring pages moved into a route group `(author)` so the run isn't under the world's GM menu. Pages link relative to their run, actions save back to it (`actionBase`, `revalidateRun`), play is refreshed by its run's address; links from outside any run use Run 1 (`lib/runOne.ts`) until runs are real (P5b-5). The old Campaign section keeps story, players, export and import.
 
+P5b-4a (2026-12-05, branch `m/p5b-4a`): a GM starts a world from the dashboard (theirs, alone: no campaign). Items, creatures, effects, professions (their ranks follow) and the scripts library get `world_id`: what was there is World 1's; library names are unique within a world (the table was rebuilt once). The World area reads and writes by the world in its address (`scopeOf`, `actionScope`; storage accepts any world that exists: `knownWorld`). A seam to remove in P5b-5: list functions default to World 1 for everything outside the World area (runs, play, rules), since Run 1 is World 1's. Locations and maps are still World 1's in every world (P5b-4b). Media stays shared until P6.
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 
