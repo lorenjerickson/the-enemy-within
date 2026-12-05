@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CampaignId, StoryId, UserId, WorldId } from "./ids.ts";
+import { CampaignId, RunId, StoryId, UserId, WorldId } from "./ids.ts";
 
 /**
  * Who owns what (docs/domain-ownership.md): World → Campaign → Story → Discovery. One engine, many worlds, many
@@ -25,6 +25,19 @@ export const Campaign = z.object({
   gameTime: z.number().nonnegative(), // game minutes since the campaign began
 });
 export type Campaign = z.infer<typeof Campaign>;
+
+/**
+ * A run: one party's play of a campaign, started at session zero from a copy of the world and campaign as they were then
+ * (docs/work-areas.md). It has its own party, game time, sessions and history. (Campaign's gameTime moves here as
+ * Phase 5b moves storage over.)
+ */
+export const Run = z.object({
+  id: RunId,
+  campaignId: CampaignId,
+  ownerId: UserId, // the GM running it
+  name: z.string().min(1),
+});
+export type Run = z.infer<typeof Run>;
 
 /** A story within a campaign: what its objectives and discoveries advance. */
 export const Story = z.object({

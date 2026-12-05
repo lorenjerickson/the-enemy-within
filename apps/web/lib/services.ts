@@ -25,6 +25,8 @@ import { sqliteTriggers } from "@/lib/db/triggersRepository";
 import { sqliteHazards } from "@/lib/db/hazardsRepository";
 import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { sqliteTokens } from "@/lib/db/tokensRepository";
+import { sqliteWorlds } from "@/lib/db/worldsRepository";
+import { worldsService } from "@tew/services/worlds";
 import { tokensService } from "@tew/services/tokens";
 import { leaveEncounter, recordSighting } from "@/lib/db/tokens";
 import { endAreaEffects } from "@/lib/db/effects";
@@ -53,6 +55,7 @@ export const services = {
   triggers: triggersService(sqliteTriggers),
   hazards: hazardsService(sqliteHazards, { now: (scope) => calendar.now(scope), endEffects: (_scope, id) => endAreaEffects(id) }),
   characters,
+  worlds: worldsService(sqliteWorlds),
   tokens: tokensService(sqliteTokens, { sighted: (_s, id) => recordSighting(id), leftLevel: (_s, id, from) => leaveEncounter(id, from) }),
   professions: professionsService(sqliteProfessions, sqliteRankGrants),
   users: usersService(sqliteUsers),

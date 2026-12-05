@@ -836,3 +836,13 @@ addColumn("map_triggers", "found", "INTEGER NOT NULL DEFAULT 0");
 
 // One-time data migrations already run (lib/db/migrations.ts), by name.
 db.exec("CREATE TABLE IF NOT EXISTS migrations_done (name TEXT PRIMARY KEY)");
+
+// Worlds, their campaigns, and the campaigns' runs (Phase 5b; docs/work-areas.md). Today's data is World 1, Campaign 1, Run 1.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS worlds (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES users(id), name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '');
+  CREATE TABLE IF NOT EXISTS campaigns (id INTEGER PRIMARY KEY, world_id INTEGER NOT NULL REFERENCES worlds(id), owner_id INTEGER REFERENCES users(id), name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '');
+  CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL REFERENCES campaigns(id), owner_id INTEGER REFERENCES users(id), name TEXT NOT NULL);
+  INSERT OR IGNORE INTO worlds (id, name) VALUES (1, 'World 1');
+  INSERT OR IGNORE INTO campaigns (id, world_id, name) VALUES (1, 1, 'Campaign 1');
+  INSERT OR IGNORE INTO runs (id, campaign_id, name) VALUES (1, 1, 'Run 1');
+`);

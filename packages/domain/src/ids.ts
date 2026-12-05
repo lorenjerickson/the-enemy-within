@@ -16,6 +16,8 @@ export const WorldId = rowId.brand<"WorldId">();
 export type WorldId = z.infer<typeof WorldId>;
 export const CampaignId = rowId.brand<"CampaignId">();
 export type CampaignId = z.infer<typeof CampaignId>;
+export const RunId = rowId.brand<"RunId">();
+export type RunId = z.infer<typeof RunId>;
 export const StoryId = rowId.brand<"StoryId">();
 export type StoryId = z.infer<typeof StoryId>;
 
