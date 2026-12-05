@@ -214,6 +214,19 @@ export const SIGHT = 500;
 /** Layers only the GM ever sees. */
 export const GM_ONLY_LAYERS: MapLayer[] = ["notes", "controls", "sounds", "triggers", "hazards"];
 
+/**
+ * Where each hazard's look may show (kept out from behind walls), worked out once for the walls as they are, not on every
+ * frame (P4-3: effects animate up to 30 times a second, and working out what's in view is the slow part).
+ */
+const clips = new WeakMap<object, Map<string, ReturnType<typeof inScene>>>();
+function clipOf(walls: object, l: { id: number; area: { origin: Point } }, make: () => ReturnType<typeof inScene>): ReturnType<typeof inScene> {
+  const key = `${l.id}:${JSON.stringify(l.area)}`;
+  let byArea = clips.get(walls);
+  if (!byArea) clips.set(walls, (byArea = new Map()));
+  if (!byArea.has(key)) byArea.set(key, make());
+  return byArea.get(key)!;
+}
+
 export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw>> = {
   base: () => (ctx, w, h) => {
     ctx.fillStyle = "#15191e";
@@ -326,7 +339,7 @@ export const LAYER_RENDERERS: Partial<Record<MapLayer, (state: MapState) => Draw
     // Lasting areas left by actions (a fire wall), kept out from behind walls.
     const toPx = (p: Point) => ({ x: x0 + p.x * size, y: y0 + p.y * size });
     for (const l of state.lasting) {
-      const clip = inScene(viewPast(state.structures, l.area.origin, areaReach(l.area) * 1.05), x0, y0, size); // a little beyond its farthest point (a rectangle's corners: drawn as a circle before)
+      const clip = clipOf(state.structures, l, () => inScene(viewPast(state.structures, l.area.origin, areaReach(l.area) * 1.05), x0, y0, size)); // a little beyond its farthest point (a rectangle's corners: drawn as a circle before)
       drawLasting(ctx, l, toPx, size, state.time, clip);
     }
   },

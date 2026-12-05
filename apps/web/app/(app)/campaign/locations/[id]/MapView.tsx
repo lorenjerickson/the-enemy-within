@@ -422,11 +422,15 @@ export default function MapView({
   const anyFx = scriptFx.some((f) => Date.now() < f.starts + FX_MS);
   const replaying = !!replay && Date.now() < replay.starts + (replay.frames.length + 1) * 1000;
   const frameMs = anyVfx || anyPing || replaying || anyFx ? 33 : contest ? 60 : anyFlicker ? 120 : 0; // a replay redraws often so tokens glide
+  // Effects, hazards' looks and flickering lights only need the canvas redrawn (P4-3): it's redrawn directly, without
+  // re-rendering the whole map. Pings, replays, script effects and contests change what's shown, so they re-render.
+  const onlyAnimating = !anyPing && !replaying && !anyFx && !contest;
+  const drawNowRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!frameMs) return;
-    const t = setInterval(() => setFlickerTick((n) => n + 1), frameMs);
+    const t = setInterval(() => (onlyAnimating ? drawNowRef.current() : setFlickerTick((n) => n + 1)), frameMs);
     return () => clearInterval(t);
-  }, [frameMs]);
+  }, [frameMs, onlyAnimating]);
 
   // Effects: choose a built-in effect, then add it to the whole map or click to place it.
   const [effectTool, setVfxTool] = useState<VfxTool>({ kind: "rain", intensity: 0.5, wholeMap: true });
@@ -1543,8 +1547,10 @@ export default function MapView({
       if (width === 0 || height === 0) return; // not laid out (e.g. while switching tabs)
       if (width !== canvasSize.w || height !== canvasSize.h) setCanvasSize({ w: width, h: height });
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      // Resizing the canvas clears and reallocates it: only when its size changed (it's redrawn up to 30 times a second).
+      if (canvas.width !== Math.round(width * dpr)) canvas.width = Math.round(width * dpr);
+      if (canvas.height !== Math.round(height * dpr)) canvas.height = Math.round(height * dpr);
+      const now = { ...state, time: performance.now() / 1000 }; // animations move on between renders
       const ctx = canvas.getContext("2d")!;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -1553,7 +1559,7 @@ export default function MapView({
       const k = view.zoom * fit.s; // screen pixels per map unit (keeps outlines a constant width on screen)
       ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (view.x + view.zoom * fit.ox), dpr * (view.y + view.zoom * fit.oy));
       for (const layer of MAP_LAYERS) {
-        if (!hiddenSet.has(layer) && !(layer === "vfx" && fxOff)) LAYER_RENDERERS[layer]?.(state)(ctx, SCENE.w, SCENE.h);
+        if (!hiddenSet.has(layer) && !(layer === "vfx" && fxOff)) LAYER_RENDERERS[layer]?.(now)(ctx, SCENE.w, SCENE.h);
       }
       drawSessionOverlays(ctx, state, k, { canvas, fogged, fogCanvas, fogWalls, replayFrame, scriptFx, readOnly, gmSel, pickEntity, pickIds, scriptPick, targetMode, aimAt, aimFrom, actingToken, targetCandidates, gridless, contest, planRoutes: routeDrag ? planRoutes.map((r) => ({ ...r, points: r.points.map((p) => (p.step === routeDrag.step ? { ...p, col: routeDrag.col, row: routeDrag.row } : p)) })) : planRoutes, planTargets, selectedTarget, drawnTokens, reach });
       if (hideSpots) drawHideSpots(ctx, state, hideSpots); // Hide: blind spots to pick
@@ -1579,6 +1585,7 @@ export default function MapView({
         scale: selected === "structure" && gridless,
       });
     };
+    drawNowRef.current = draw;
     draw();
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
