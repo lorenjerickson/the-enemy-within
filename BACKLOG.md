@@ -373,6 +373,8 @@ P5b-1 (2026-12-05, branch `m/p5b-1`): `worlds`, `campaigns`, `runs` tables (toda
 
 P5b-2a (2026-12-05, branch `m/p5b-2a`): the World area at `/world/:w` (its own menu; only World 1 until P5b-4). Items, bestiary, professions, effects and scripts are built once for every level: their pages live in `app/(app)/_catalogue` (not routed) and are mounted at `/world/[world]/…` by one-line routes; they link relative to where they are and their actions save back to the page they came from (`lib/where.ts`). Campaign and run levels will mount the same pages (P5b-3, 6). Old `/campaign/items` addresses are gone.
 
+P5b-2b (2026-12-05, branch `m/p5b-2b`): locations and the map editor moved the same way (`app/(app)/_catalogue/locations`, mounted at `/world/[world]/locations/…`); the play page imports the map from there. Saving map changes rebuilds the world area (`revalidateWorld`) and tells play pages as before.
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 
