@@ -367,7 +367,9 @@ Effects' deferred item 6.
 <a id="item-p5b"></a>
 ### P5b. Phase 5b: multiple GMs (the bake-off)
 
-docs/productization.md, Phase 5b.
+docs/productization.md, Phase 5b. The model: docs/work-areas.md (worlds, campaigns, runs, sessions). Milestones (proposed 2026-12-05): 1 dashboards; 2 the World area at `/world/:w/…`; 3 the Run area at `/world/:w/campaign/:c/run/:r/…`; 4 world ownership in storage; 5 run ownership in storage; 6 the Campaign area and its storage; 7 starting a run (copy at session zero); 8 bringing updates into a run (all or nothing, the run wins); 9 access (own worlds; roles on screen).
+
+P5b-1 (2026-12-05, branch `m/p5b-1`): `worlds`, `campaigns`, `runs` tables (today's data: World 1 › Campaign 1 › Run 1, owned by the first GM until set); `services.worlds` lists a GM's worlds by the access rules; the dashboard is where everyone lands: a GM's worlds, campaigns and runs, a player's characters (all in Run 1 for now; the Tavern empty), the last opened marked and first (`last_visited` cookie, set by `/open/:kind/:id`, which goes to today's pages until the areas move).
 
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
