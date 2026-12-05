@@ -22,8 +22,9 @@ const parseEffect = (r: EffectRow): Effect => {
 
 /** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). Read once per render. */
 export const listEffectDefs = cache(listEffectDefsNow);
-function listEffectDefsNow(): Effect[] {
-  const raw = db.prepare<[], EffectRow>("SELECT * FROM effects ORDER BY name").all().map(parseEffect);
+/** A world's effects (outside the World area, World 1's until runs are real). */
+function listEffectDefsNow(worldId = 1): Effect[] {
+  const raw = db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE world_id = ? ORDER BY name").all(worldId).map(parseEffect);
   const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.effect);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;
   const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? (e) : undefined; };
@@ -44,7 +45,7 @@ export function effectToApply(effectId: number): Effect | undefined {
  * Inserts when id is null, otherwise updates; returns the id. Lifecycle fields left out keep what the effect had (a
  * new one: the defaults, lasting 1 round).
  */
-export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: Duration; builtin: string }>): number {
+export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "description" | "modifiers"> & Partial<Lifecycle & { duration: Duration; builtin: string }>, worldId = 1): number {
   const was = id === null ? undefined : db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE id = ?").get(id);
   const life = Object.fromEntries(LIFECYCLE_COLUMNS.map(([column]) => {
     const key = lifecycleKey(column), given = (e as Record<string, unknown>)[key], kept = (was as Record<string, unknown> | undefined)?.[column];
@@ -54,7 +55,7 @@ export function saveEffectDef(id: number | null, e: Pick<Effect, "name" | "descr
   }));
   const params = { ...life, name: e.name, description: e.description, builtin: e.builtin ?? was?.builtin ?? "", modifiers: JSON.stringify(e.modifiers.map((m) => (m.kind === "aura" || m.kind === "trigger" ? { ...m, given: undefined } : m))) };
   const cols = ["name", "description", "modifiers", "builtin", ...LIFECYCLE_COLUMNS.map(([column]) => column)];
-  if (id === null) return Number(db.prepare(`INSERT INTO effects (${cols.join(", ")}) VALUES (${cols.map((c) => `@${c}`).join(", ")})`).run(params).lastInsertRowid);
+  if (id === null) return Number(db.prepare(`INSERT INTO effects (${cols.join(", ")}, world_id) VALUES (${cols.map((c) => `@${c}`).join(", ")}, @worldId)`).run({ ...params, worldId }).lastInsertRowid);
   db.prepare(`UPDATE effects SET ${cols.map((c) => `${c} = @${c}`).join(", ")} WHERE id = @id`).run({ ...params, id });
   return id;
 }

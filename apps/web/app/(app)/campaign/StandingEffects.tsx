@@ -1,3 +1,4 @@
+import type { WorldScope } from "@tew/services/scope";
 import { getStandingUses } from "@/lib/db/effects";
 import { currentScope, services } from "@/lib/services";
 import { saveStandingEffects } from "./standingActions";
@@ -8,9 +9,9 @@ import StandingEffectsForm from "./StandingEffectsForm";
  * +1 defense. Any catalog effect can be granted (E6-4): when it's active is the grant's (while equipped, innately), not
  * the effect's duration. Each is the item's or creature's own copy, tunable in place (backlog W).
  */
-export default function StandingEffects({ owner }: { owner: { item_id: number } | { creature_id: number } }) {
+export default function StandingEffects({ owner, scope = currentScope() }: { owner: { item_id: number } | { creature_id: number }; scope?: WorldScope }) {
   const uses = getStandingUses(owner);
-  const effects = services.effects.effects(currentScope());
+  const effects = services.effects.effects(scope);
   return (
     <div className="space-y-2" data-standing-effects>
       <h3 className="font-semibold">{"item_id" in owner ? "Effects while equipped" : "Always has these effects"}</h3>

@@ -1,17 +1,17 @@
-import { baseOf, type Where } from "@/lib/where";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import FilterableList from "@/app/(app)/FilterableList";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 import type { ProfessionId } from "@tew/domain";
 
 /** Professions (Law Enforcement, Military…); their ranks are on each one's page. */
 export default async function Professions({ params }: { params: Promise<Where> }) {
-  const base = baseOf(await params);
+  const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const professions = services.professions.professions(currentScope());
+  const professions = services.professions.professions(scope);
 
   return (
     <section className="space-y-4 max-w-2xl">
@@ -20,7 +20,7 @@ export default async function Professions({ params }: { params: Promise<Where> }
         <Link href={`${base}/professions/new`} className="btn btn-primary btn-sm">Add profession</Link>
       </div>
       <FilterableList empty="No professions yet." entries={professions.map((g) => {
-        const ranks = services.professions.ranks(currentScope(), g.id as ProfessionId).length, first = services.professions.startingRanks(currentScope(), g.id as ProfessionId).map((r) => r.name).join(" or ");
+        const ranks = services.professions.ranks(scope, g.id as ProfessionId).length, first = services.professions.startingRanks(scope, g.id as ProfessionId).map((r) => r.name).join(" or ");
         return { id: g.id, href: `${base}/professions/${g.id}`, name: g.name, description: g.description, note: `${first ? `starts as ${first} · ` : ""}${ranks} rank${ranks === 1 ? "" : "s"}` };
       })} />
     </section>

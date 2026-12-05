@@ -1,4 +1,4 @@
-import { baseOf, type Where } from "@/lib/where";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -6,17 +6,17 @@ import { requireGm } from "@/lib/auth";
 import { addStartingRank, removeProfession } from "../actions";
 import RemoveButton from "../RemoveButton";
 import ProfessionFields from "../ProfessionFields";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 import type { ProfessionId } from "@tew/domain";
 
 /** A profession: its name and description, and its starting rank(s), each leading on to the next ranks. */
 export default async function EditProfession({ params }: { params: Promise<{ id: string } & Where> }) {
-  const base = baseOf(await params);
+  const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const profession = services.professions.profession(currentScope(), Number((await params).id) as ProfessionId);
+  const profession = services.professions.profession(scope, Number((await params).id) as ProfessionId);
   if (!profession) notFound();
-  const first = services.professions.startingRanks(currentScope(), profession.id as ProfessionId), total = services.professions.ranks(currentScope(), profession.id as ProfessionId).length;
+  const first = services.professions.startingRanks(scope, profession.id as ProfessionId), total = services.professions.ranks(scope, profession.id as ProfessionId).length;
 
   return (
     <section className="space-y-6 max-w-2xl">

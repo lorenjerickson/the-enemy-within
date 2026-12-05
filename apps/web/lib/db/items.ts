@@ -12,8 +12,9 @@ export type ItemRow = Omit<Item, "slots"> & { slots: string };
 
 export const parseItem = (row: ItemRow): Item => ({ ...row, slots: JSON.parse(row.slots) });
 
-export function listItems(): Item[] {
-  return db.prepare<[], ItemRow>(`SELECT ${ITEM_COLUMNS} FROM items ORDER BY name`).all().map(parseItem);
+/** A world's items (until runs are real, P5b-5, everything outside the World area is World 1's). */
+export function listItems(worldId = 1): Item[] {
+  return db.prepare<[number], ItemRow>(`SELECT ${ITEM_COLUMNS} FROM items WHERE world_id = ? ORDER BY name`).all(worldId).map(parseItem);
 }
 
 /** One catalogue item (read once per render). */
@@ -24,12 +25,11 @@ function getItemNow(id: number): Item | undefined {
 }
 
 /** Inserts when id is null, otherwise updates. */
-export function saveItem(id: number | null, item: Omit<Item, "id">): void {
-  const params = { ...item, slots: JSON.stringify(item.slots) };
+export function saveItem(id: number | null, item: Omit<Item, "id">, worldId = 1): void {
+  const params = { ...item, slots: JSON.stringify(item.slots), worldId };
   if (id === null) {
-    db.prepare<Omit<ItemRow, "id">>(
-      `INSERT INTO items (name, description, image, type, weight, value, rarity, durability, defense, damage, attack, max_stack, capacity, slots, range_ft, hands)
-       VALUES (@name, @description, @image, @type, @weight, @value, @rarity, @durability, @defense, @damage, @attack, @maxStack, @capacity, @slots, @rangeFt, @hands)`
+    db.prepare<Omit<ItemRow, "id"> & { worldId: number }>(
+      `INSERT INTO items (name, description, image, type, weight, value, rarity, durability, defense, damage, attack, max_stack, capacity, slots, range_ft, hands, world_id) VALUES (@name, @description, @image, @type, @weight, @value, @rarity, @durability, @defense, @damage, @attack, @maxStack, @capacity, @slots, @rangeFt, @hands, @worldId)`
     ).run(params);
   } else {
     db.prepare<ItemRow>(

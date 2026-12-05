@@ -1,4 +1,4 @@
-import { baseOf, type Where } from "@/lib/where";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { connection } from "next/server";
 import FilterableList from "@/app/(app)/FilterableList";
@@ -6,7 +6,7 @@ import { requireGm } from "@/lib/auth";
 import { listLibraryScripts } from "@/lib/scriptLibrary";
 
 export default async function Scripts({ params }: { params: Promise<Where> }) {
-  const base = baseOf(await params);
+  const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
   return (
@@ -16,7 +16,7 @@ export default async function Scripts({ params }: { params: Promise<Where> }) {
         <Link href={`${base}/scripts/new`} className="btn btn-primary btn-sm">Add script</Link>
       </div>
       <p className="text-sm opacity-70">Named scripts written once and run from anywhere else a script goes (map buttons, triggers, objectives, discoveries, the session console) with run(&apos;name&apos;).</p>
-      <FilterableList empty="No scripts yet." entries={listLibraryScripts().map((s) => ({ id: s.id, href: `${base}/scripts/${s.id}`, name: s.name, description: s.description }))} />
+      <FilterableList empty="No scripts yet." entries={listLibraryScripts(scope.worldId).map((s) => ({ id: s.id, href: `${base}/scripts/${s.id}`, name: s.name, description: s.description }))} />
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { baseOf, type Where } from "@/lib/where";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -11,7 +11,7 @@ import { addAdvancement, addGrantedItem, addModifier, deleteModifier, moveRankTo
 import RemoveButton from "../../RemoveButton";
 import ActionsSection from "@/app/(app)/campaign/ActionsSection";
 import RankFields from "../../RankFields";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 import type { ProfessionId, RankId } from "@tew/domain";
 
 function ProfessionLinks({ base, professions, onRemove }: { base: string; professions: Profession[]; onRemove?: (p: Profession) => (() => Promise<void>) | null }) {
@@ -35,27 +35,27 @@ function ProfessionLinks({ base, professions, onRemove }: { base: string; profes
 
 /** A rank: what it gives (on top of the ranks before it), and the ranks it leads to. */
 export default async function EditRank({ params }: { params: Promise<{ id: string } & Where> }) {
-  const base = baseOf(await params);
+  const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const rank = services.professions.rank(currentScope(), Number((await params).id) as RankId);
+  const rank = services.professions.rank(scope, Number((await params).id) as RankId);
   if (!rank) notFound();
-  const advancements = services.professions.nextRanks(currentScope(), rank.id as RankId);
-  const profession = rank.professionId !== null ? services.professions.profession(currentScope(), rank.professionId as ProfessionId) : undefined;
-  const chain = services.professions.rankChain(currentScope(), rank.id as RankId), parent = chain.length > 1 ? services.professions.rank(currentScope(), chain[chain.length - 2] as RankId) : undefined;
-  const earlier = chain.slice(0, -1).map((id) => services.professions.rank(currentScope(), id as RankId)?.name ?? "?");
+  const advancements = services.professions.nextRanks(scope, rank.id as RankId);
+  const profession = rank.professionId !== null ? services.professions.profession(scope, rank.professionId as ProfessionId) : undefined;
+  const chain = services.professions.rankChain(scope, rank.id as RankId), parent = chain.length > 1 ? services.professions.rank(scope, chain[chain.length - 2] as RankId) : undefined;
+  const earlier = chain.slice(0, -1).map((id) => services.professions.rank(scope, id as RankId)?.name ?? "?");
   const linked = new Set([...chain, ...advancements.map((a) => a.id)]);
-  const candidates = (rank.professionId !== null ? services.professions.ranks(currentScope(), rank.professionId as ProfessionId) : []).filter((p) => !linked.has(p.id)); // ranks of the same rank (no loops)
-  const otherRoutes = services.professions.previousRanks(currentScope(), rank.id as RankId).filter((p) => p.id !== parent?.id);
+  const candidates = (rank.professionId !== null ? services.professions.ranks(scope, rank.professionId as ProfessionId) : []).filter((p) => !linked.has(p.id)); // ranks of the same rank (no loops)
+  const otherRoutes = services.professions.previousRanks(scope, rank.id as RankId).filter((p) => p.id !== parent?.id);
   // Where it can move: after any rank but itself and those it leads to, or to the start of any rank.
-  const later = new Set([rank.id, ...services.professions.laterRanks(currentScope(), rank.id as RankId)]);
-  const professions = services.professions.professions(currentScope()), here = parent ? `r:${parent.id}` : `start:${rank.professionId}`;
+  const later = new Set([rank.id, ...services.professions.laterRanks(scope, rank.id as RankId)]);
+  const professions = services.professions.professions(scope), here = parent ? `r:${parent.id}` : `start:${rank.professionId}`;
   const held = charactersAtRank(rank.id), nextCount = advancements.length;
   const warning = `Remove ${rank.name} for good? ${nextCount ? `Its next rank${nextCount === 1 ? "" : "s"} (${advancements.map((a) => a.name).join(", ")}) will ${parent ? `come after ${parent.name}` : "become starting ranks"}. ` : ""}${held.length ? `${held.map((c) => c.name).join(", ")} will ${parent ? `drop back to ${parent.name}` : "have no rank"}. ` : ""}Its modifiers, granted items and actions go too.`;
-  const modifiers = services.professions.modifiers(currentScope(), rank.id as RankId);
-  const grantedItems = services.professions.startingItems(currentScope(), rank.id as RankId);
+  const modifiers = services.professions.modifiers(scope, rank.id as RankId);
+  const grantedItems = services.professions.startingItems(scope, rank.id as RankId);
   const grantedIds = new Set(grantedItems.map((i) => i.id));
-  const itemCandidates = services.items.items(currentScope()).filter((i) => !grantedIds.has(i.id));
+  const itemCandidates = services.items.items(scope).filter((i) => !grantedIds.has(i.id));
 
   return (
     <section className="space-y-6 max-w-2xl">
@@ -129,7 +129,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
         </form>
       </div>
 
-      <ActionsSection by={{ kind: "rank", id: rank.id as RankId }} actions={services.actions.actions(currentScope(), { kind: "rank", id: rank.id as RankId })} />
+      <ActionsSection scope={scope} by={{ kind: "rank", id: rank.id as RankId }} actions={services.actions.actions(scope, { kind: "rank", id: rank.id as RankId })} />
 
       {otherRoutes.length > 0 && (
         <div className="space-y-2">
@@ -146,7 +146,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
             {professions.map((g) => (
               <optgroup key={g.id} label={g.name}>
                 <option value={`start:${g.id}`}>A starting rank of {g.name}</option>
-                {services.professions.ranks(currentScope(), g.id as ProfessionId).filter((r) => !later.has(r.id)).map((r) => <option key={r.id} value={`r:${r.id}`}>After {r.name}</option>)}
+                {services.professions.ranks(scope, g.id as ProfessionId).filter((r) => !later.has(r.id)).map((r) => <option key={r.id} value={`r:${r.id}`}>After {r.name}</option>)}
               </optgroup>
             ))}
           </select>
@@ -157,7 +157,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
       <div className="space-y-2" data-next-ranks>
         <h3 className="font-semibold">Next ranks</h3>
         {advancements.length > 1 && <p className="text-xs opacity-60">Choose one of:</p>}
-        <ProfessionLinks base={base} professions={advancements} onRemove={(p) => (services.professions.previousRanks(currentScope(), p.id as RankId).length > 1 ? removeAdvancement.bind(null, rank.id, p.id) : null)} />
+        <ProfessionLinks base={base} professions={advancements} onRemove={(p) => (services.professions.previousRanks(scope, p.id as RankId).length > 1 ? removeAdvancement.bind(null, rank.id, p.id) : null)} />
         <form key={advancements.length} action={addAdvancement.bind(null, rank.id)} className="flex flex-wrap items-center gap-2 pt-2">
           <select name="to_id" defaultValue="" className="select select-sm">
             <option value="">Link another {profession?.name ?? ""} rank…</option>

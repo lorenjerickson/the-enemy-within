@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { listPlayerCharacters } from "@/lib/characters";
 import Logo from "@/app/Logo";
 import { currentScope, services } from "@/lib/services";
+import { newWorld } from "./dashboardActions";
 
 /**
  * The dashboard (P5b-1; docs/work-areas.md): where everyone lands after logging in, and the only way between worlds,
@@ -28,7 +29,17 @@ export default async function Dashboard() {
       <p>Welcome, {user.name}.</p>
       {has(user, "gm") && (
         <section className="space-y-3" data-gm-dashboard>
-          <h2 className="text-xl font-semibold">Your worlds</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-semibold">Your worlds</h2>
+            <details className="ml-auto" data-new-world>
+              <summary className="btn btn-primary btn-sm">New world</summary>
+              <form action={newWorld} className="mt-2 space-y-2 rounded-box bg-base-200 p-3 w-80">
+                <input name="name" required placeholder="Name" className="input input-sm w-full" />
+                <textarea name="description" placeholder="What it is (optional)" className="textarea textarea-sm w-full" />
+                <button className="btn btn-primary btn-sm">Create</button>
+              </form>
+            </details>
+          </div>
           {worlds.length === 0 && <p className="opacity-70">No worlds yet.</p>}
           {lastFirst(worlds, (w) => `world:${w.world.id}`).map(({ world, campaigns }) => (
             <div key={world.id} className="rounded-box bg-base-200 p-4 space-y-2" data-world={world.id}>

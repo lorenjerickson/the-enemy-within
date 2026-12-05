@@ -21,8 +21,7 @@ export default async function WorldLayout({ children, params }: { children: Reac
   await requireGm();
   const { world: id } = await params;
   const world = /^\d+$/.test(id) ? services.worlds.world(Number(id)) : undefined;
-  // Until world ownership reaches storage (P5b-4) there's only World 1: everything here is its.
-  if (!world || world.id !== 1) notFound();
+  if (!world) notFound(); // locations and maps are still World 1's in every world until P5b-4b
   return (
     <div className="space-y-4">
       <div className="text-sm opacity-70"><Link href="/" className="link link-hover">Dashboard</Link> › {world.name}</div>

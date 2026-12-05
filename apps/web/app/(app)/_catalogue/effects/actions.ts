@@ -1,12 +1,12 @@
 "use server";
 
-import { actionBase, revalidateWorld } from "@/lib/where";
+import { actionBase, actionScope, revalidateWorld } from "@/lib/where";
 import { redirect } from "next/navigation";
 import { requireGm } from "@/lib/auth";
 import type { EffectId } from "@tew/domain";
 import type { EffectFields } from "@tew/services/catalog";
 import { rulesToModifiers } from "@/lib/effectRules";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 import type { Modifier } from "@tew/engine/effects";
 import { LIFECYCLE_SENTENCE, checkRule, compileLifecycle, type Filled } from "@/lib/effectGrammar";
 
@@ -25,7 +25,7 @@ const readJson = (text: string, what: string): Filled[] => {
 export async function submitEffect(id: number | null, formData: FormData) {
   await requireGm();
   const text = (k: string) => String(formData.get(k) ?? "").trim();
-  const was = id === null ? undefined : services.effects.effect(currentScope(), id as EffectId);
+  const was = id === null ? undefined : services.effects.effect(await actionScope(), id as EffectId);
   let modifiers: Modifier[] = was?.modifiers ?? [];
   if (!was?.builtin) {
     modifiers = rulesToModifiers(readJson(text("rules"), "rules"));
@@ -35,14 +35,14 @@ export async function submitEffect(id: number | null, formData: FormData) {
   life.forEach((r, i) => { const p = checkRule(r, LIFECYCLE_SENTENCE); if (p) throw new Error(`"How long it lasts" sentence ${i + 1} isn't finished: ${p}`); });
   const { lifecycle, problem } = compileLifecycle(life);
   if (!lifecycle) throw new Error(problem);
-  const saved = services.effects.save(currentScope(), id as EffectId | null, { name: text("name"), description: text("description"), modifiers: modifiers as EffectFields["modifiers"], ...lifecycle }); // a built-in keeps its rules (the service)
+  const saved = services.effects.save(await actionScope(), id as EffectId | null, { name: text("name"), description: text("description"), modifiers: modifiers as EffectFields["modifiers"], ...lifecycle }); // a built-in keeps its rules (the service)
   revalidateWorld();
   if (id === null) redirect(`${await actionBase()}/effects/${saved}`);
 }
 
 export async function deleteEffect(id: number) {
   await requireGm();
-  services.effects.remove(currentScope(), Number(id) as EffectId); // refuses a built-in
+  services.effects.remove(await actionScope(), Number(id) as EffectId); // refuses a built-in
   revalidateWorld();
   redirect(`${await actionBase()}/effects`);
 }

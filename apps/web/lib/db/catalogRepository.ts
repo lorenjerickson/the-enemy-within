@@ -1,6 +1,6 @@
 import { Effect, type Action, type ActionGrantor, type ActionId, type Creature, type CreatureId, type EffectId, type Equipment, type Item, type ItemId, type ModifierTarget, type Profession, type ProfessionId, type Rank, type RankId } from "@tew/domain";
 import type { ActionFields, ActionRepository, EffectRepository, CreatureFields, CreatureRepository, ItemFields, ItemRepository, ProfessionRepository, RankGrantRepository } from "@tew/services/catalog";
-import { assertSingle } from "@tew/services/scope";
+import { knownWorld } from "@/lib/db/worldsRepository";
 import { removeEffectDef } from "@/lib/db/effects";
 import { getEffectDef, listEffectDefs, saveEffectDef } from "@/lib/db/effectCatalog";
 import { db } from "@/lib/db/connection";
@@ -15,13 +15,13 @@ const toItem = (r: Row): Item => ({ ...r, id: r.id as ItemId }); // the item as 
 const itemRow = (i: ItemFields): Omit<Row, "id"> => i;
 
 export const sqliteItems: ItemRepository = {
-  items(scope) { assertSingle(scope); return listItems().map(toItem); },
-  item(scope, id) { assertSingle(scope); const r = getItem(id); return r && toItem(r); },
+  items(scope) { knownWorld(scope); return listItems(scope.worldId).map(toItem); },
+  item(scope, id) { knownWorld(scope); const r = getItem(id); return r && toItem(r); },
   saveItem(scope, id, item) {
-    assertSingle(scope);
+    knownWorld(scope);
     if (id !== null) { saveItem(id, itemRow(item)); return id; }
     return db.transaction(() => {
-      saveItem(null, itemRow(item));
+      saveItem(null, itemRow(item), scope.worldId);
       return Number(db.prepare<[], { id: number }>("SELECT last_insert_rowid() AS id").get()!.id) as ItemId;
     })();
   },
@@ -40,12 +40,12 @@ const kindRow = (k: CreatureFields): Omit<KindRow, "id"> => ({
 const lastId = () => Number(db.prepare<[], { id: number }>("SELECT last_insert_rowid() AS id").get()!.id);
 
 export const sqliteCreatures: CreatureRepository = {
-  creatures(scope) { assertSingle(scope); return listCreatures().map(toKind); },
-  creature(scope, id) { assertSingle(scope); const r = getCreature(id); return r && toKind(r); },
+  creatures(scope) { knownWorld(scope); return listCreatures(scope.worldId).map(toKind); },
+  creature(scope, id) { knownWorld(scope); const r = getCreature(id); return r && toKind(r); },
   saveCreature(scope, id, kind) {
-    assertSingle(scope);
+    knownWorld(scope);
     if (id !== null) { saveCreature(id, kindRow(kind)); return id; }
-    return db.transaction(() => { saveCreature(null, kindRow(kind)); return lastId() as CreatureId; })();
+    return db.transaction(() => { saveCreature(null, kindRow(kind), scope.worldId); return lastId() as CreatureId; })();
   },
 };
 
@@ -54,32 +54,32 @@ const toRank = (r: RankRow): Rank => ({ id: r.id as RankId, professionId: r.prof
 const toProfession = (p: ProfessionRow): Profession => ({ id: p.id as ProfessionId, name: p.name, description: p.description });
 
 export const sqliteProfessions: ProfessionRepository = {
-  professions(scope) { assertSingle(scope); return listProfessions().map(toProfession); },
-  profession(scope, id) { assertSingle(scope); const p = getProfession(id); return p && toProfession(p); },
-  saveProfession(scope, id, p) { assertSingle(scope); return saveProfession(id, p) as ProfessionId; },
-  deleteProfession(scope, id) { assertSingle(scope); deleteProfession(id); },
-  ranks(scope, professionId) { assertSingle(scope); return (professionId === undefined ? listAllRanks() : listRanks(professionId)).map(toRank); },
-  rank(scope, id) { assertSingle(scope); const r = getRank(id); return r && toRank(r); },
-  saveRank(scope, id, r) { assertSingle(scope); return saveRank(id, { name: r.name, description: r.description, professionId: r.professionId }) as RankId; },
-  nextRanks(scope, id) { assertSingle(scope); return listNextRanks(id).map(toRank); },
-  previousRanks(scope, id) { assertSingle(scope); return listPreviousRanks(id).map(toRank); },
-  link(scope, from, to) { assertSingle(scope); linkRanks(from, to); },
-  unlink(scope, from, to) { assertSingle(scope); unlinkRanks(from, to); },
-  moveRank(scope, id, after, professionId) { assertSingle(scope); moveRank(id, after, professionId); },
-  deleteRank(scope, id) { assertSingle(scope); deleteRank(id); },
+  professions(scope) { knownWorld(scope); return listProfessions(scope.worldId).map(toProfession); },
+  profession(scope, id) { knownWorld(scope); const p = getProfession(id); return p && toProfession(p); },
+  saveProfession(scope, id, p) { knownWorld(scope); return saveProfession(id, p, scope.worldId) as ProfessionId; },
+  deleteProfession(scope, id) { knownWorld(scope); deleteProfession(id); },
+  ranks(scope, professionId) { knownWorld(scope); return (professionId === undefined ? listAllRanks(scope.worldId) : listRanks(professionId)).map(toRank); },
+  rank(scope, id) { knownWorld(scope); const r = getRank(id); return r && toRank(r); },
+  saveRank(scope, id, r) { knownWorld(scope); return saveRank(id, { name: r.name, description: r.description, professionId: r.professionId }) as RankId; },
+  nextRanks(scope, id) { knownWorld(scope); return listNextRanks(id).map(toRank); },
+  previousRanks(scope, id) { knownWorld(scope); return listPreviousRanks(id).map(toRank); },
+  link(scope, from, to) { knownWorld(scope); linkRanks(from, to); },
+  unlink(scope, from, to) { knownWorld(scope); unlinkRanks(from, to); },
+  moveRank(scope, id, after, professionId) { knownWorld(scope); moveRank(id, after, professionId); },
+  deleteRank(scope, id) { knownWorld(scope); deleteRank(id); },
 };
 
 /** What ranks grant: the `rank_modifiers` and `rank_items` tables. */
 export const sqliteRankGrants: RankGrantRepository = {
   modifiers(scope, rankId) {
-    assertSingle(scope);
+    knownWorld(scope);
     return listRankModifiers(rankId).map((m) => ({ id: m.id, rankId: m.rank_id as RankId, target: m.target as ModifierTarget, value: m.value }));
   },
-  addModifier(scope, rankId, m) { assertSingle(scope); return addRankModifier({ rank_id: rankId, target: m.target, value: m.value }); },
-  removeModifier(scope, id) { assertSingle(scope); removeRankModifier(id); },
-  startingItems(scope, rankId) { assertSingle(scope); return listRankItems(rankId).map(toItem); },
-  grantItem(scope, rankId, itemId) { assertSingle(scope); grantItem(rankId, itemId); },
-  revokeItem(scope, rankId, itemId) { assertSingle(scope); revokeItem(rankId, itemId); },
+  addModifier(scope, rankId, m) { knownWorld(scope); return addRankModifier({ rank_id: rankId, target: m.target, value: m.value }); },
+  removeModifier(scope, id) { knownWorld(scope); removeRankModifier(id); },
+  startingItems(scope, rankId) { knownWorld(scope); return listRankItems(rankId).map(toItem); },
+  grantItem(scope, rankId, itemId) { knownWorld(scope); grantItem(rankId, itemId); },
+  revokeItem(scope, rankId, itemId) { knownWorld(scope); revokeItem(rankId, itemId); },
 };
 
 /** Actions: the `actions` table; who grants one is its rank_id, item_id or creature_id. */
@@ -105,13 +105,13 @@ const actionRow = (a: ActionFields): Omit<ActionRow, "id" | "rank_id" | "item_id
 });
 
 export const sqliteActions: ActionRepository = {
-  actions(scope, by) { assertSingle(scope); return listActions(ownerOf(by)).map(toAction); },
+  actions(scope, by) { knownWorld(scope); return listActions(ownerOf(by)).map(toAction); },
   saveAction(scope, id, by, a) {
-    assertSingle(scope);
+    knownWorld(scope);
     if (id !== null) { saveAction(id, ownerOf(by), actionRow(a)); return id; }
     return db.transaction(() => { saveAction(null, ownerOf(by), actionRow(a)); return lastId() as ActionId; })();
   },
-  removeAction(scope, id) { assertSingle(scope); removeAction(id); },
+  removeAction(scope, id) { knownWorld(scope); removeAction(id); },
 };
 
 /** The effect catalogue: the `effects` table (its lifecycle as columns, its rules as JSON). */
@@ -121,11 +121,11 @@ const toEffect = (e: object): Effect => {
 };
 
 export const sqliteEffects: EffectRepository = {
-  effects(scope) { assertSingle(scope); return listEffectDefs().map(toEffect); },
-  effect(scope, id) { assertSingle(scope); const e = getEffectDef(id); return e && toEffect(e); },
+  effects(scope) { knownWorld(scope); return listEffectDefs(scope.worldId).map(toEffect); },
+  effect(scope, id) { knownWorld(scope); const e = getEffectDef(id); return e && toEffect(e); },
   saveEffect(scope, id, e) {
-    assertSingle(scope);
-    return saveEffectDef(id, e as unknown as Parameters<typeof saveEffectDef>[1]) as EffectId;
+    knownWorld(scope);
+    return saveEffectDef(id, e as unknown as Parameters<typeof saveEffectDef>[1], scope.worldId) as EffectId;
   },
-  removeEffect(scope, id) { assertSingle(scope); removeEffectDef(id); },
+  removeEffect(scope, id) { knownWorld(scope); removeEffectDef(id); },
 };

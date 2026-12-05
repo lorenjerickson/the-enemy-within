@@ -1,16 +1,16 @@
-import { baseOf, type Where } from "@/lib/where";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
 import { effectText, LIFECYCLE_SENTENCE, lifecycleSentences, render } from "@/lib/effectGrammar";
 import Link from "next/link";
 import { connection } from "next/server";
 import FilterableList from "@/app/(app)/FilterableList";
 import { requireGm } from "@/lib/auth";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 
 export default async function Effects({ params }: { params: Promise<Where> }) {
-  const base = baseOf(await params);
+  const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const effects = services.effects.effects(currentScope());
+  const effects = services.effects.effects(scope);
   return (
     <section className="max-w-2xl space-y-4">
       <div className="flex items-center justify-between">

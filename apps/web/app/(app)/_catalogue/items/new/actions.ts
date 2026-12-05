@@ -1,12 +1,12 @@
 "use server";
 
-import { actionBase, revalidateWorld } from "@/lib/where";
+import { actionBase, actionScope, revalidateWorld } from "@/lib/where";
 import { redirect } from "next/navigation";
 import { requireGm } from "@/lib/auth";
 import { EQUIP_SLOTS, ITEM_TYPES, RARITIES, type EquipSlot, type ItemType, type Rarity } from "@/lib/itemTypes";
 import { imageFromForm } from "@/lib/images";
 import { isDiceFormula, isModifierFormula } from "@/lib/itemTypes";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 import type { ItemId } from "@tew/domain";
 
 /** Creates the item when id is null, otherwise updates it. */
@@ -36,7 +36,7 @@ export async function submitItem(id: number | null, formData: FormData) {
 
   const image = await imageFromForm(formData, "item", text("name"));
 
-  services.items.save(currentScope(), id as ItemId | null, {
+  services.items.save(await actionScope(), id as ItemId | null, {
     name: text("name"),
     description: text("description"),
     image,

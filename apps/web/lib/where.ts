@@ -5,6 +5,8 @@
  */
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import type { WorldId } from "@tew/domain";
+import { SINGLE, type CampaignScope } from "@tew/services/scope";
 
 export type Where = { world?: string; campaign?: string; run?: string };
 
@@ -26,3 +28,13 @@ export { RUN_ONE } from "@/lib/runOne";
 
 /** After a change in a run: its pages (and its session) are rebuilt when next asked for. */
 export const revalidateRun = () => revalidatePath("/world/[world]/campaign/[campaign]/run/[run]", "layout");
+
+/** The scope a page in a world (or a campaign or run in it) reads and writes in: the world from the address. Campaign
+ * data is still Campaign 1's until runs are real (P5b-5). */
+export const scopeOf = (p: Where): CampaignScope => ({ worldId: Number(p.world ?? 1) as WorldId, campaignId: SINGLE.campaignId });
+
+/** In a server action: the scope of the page it was sent from. */
+export async function actionScope(): Promise<CampaignScope> {
+  const m = /^\/world\/(\d+)/.exec(await actionBase());
+  return scopeOf({ world: m?.[1] });
+}

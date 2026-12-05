@@ -26,8 +26,9 @@ export const parseCreature = (row: CreatureRow): Creature => ({
 /** Stored movement as speeds (an old plain number: feet per round). */
 export const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
 
-export function listCreatures(): Creature[] {
-  return db.prepare<[], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures ORDER BY name`).all().map(parseCreature);
+/** A world's bestiary (outside the World area, World 1's until runs are real). */
+export function listCreatures(worldId = 1): Creature[] {
+  return db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures WHERE world_id = ? ORDER BY name`).all(worldId).map(parseCreature);
 }
 
 export function getCreature(id: number): Creature | undefined {
@@ -43,13 +44,13 @@ export const toParams = (c: Omit<Creature, "id">) => ({
 });
 
 /** Inserts when id is null, otherwise updates. */
-export function saveCreature(id: number | null, c: Omit<Creature, "id">): void {
+export function saveCreature(id: number | null, c: Omit<Creature, "id">, worldId = 1): void {
   const params = toParams(c);
   if (id === null) {
-    db.prepare<Omit<CreatureRow, "id">>(
-      `INSERT INTO creatures (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement)
-       VALUES (@name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement)`
-    ).run(params);
+    db.prepare<Omit<CreatureRow, "id"> & { worldId: number }>(
+      `INSERT INTO creatures (name, description, image, token_overhead, token_side, height, type, attributes, equipment, health, movement, world_id)
+         VALUES (@name, @description, @image, @tokenOverhead, @tokenSide, @height, @type, @attributes, @equipment, @health, @movement, @worldId)`
+    ).run({ ...params, worldId });
   } else {
     db.prepare<CreatureRow>(
       `UPDATE creatures SET name = @name, description = @description, image = @image, token_overhead = @tokenOverhead,

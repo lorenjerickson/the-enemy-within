@@ -1,6 +1,6 @@
 "use server";
 
-import { actionBase, revalidateWorld } from "@/lib/where";
+import { actionBase, actionScope, revalidateWorld } from "@/lib/where";
 import { redirect } from "next/navigation";
 import { requireGm } from "@/lib/auth";
 import { checkScript } from "@/lib/script";
@@ -14,7 +14,7 @@ export async function submitLibraryScript(id: number | null, formData: FormData)
   const source = text(formData, "source");
   const scriptError = checkScript(source);
   if (scriptError) throw new Error(`Script: ${scriptError}`);
-  const r = saveLibraryScript(id, { name: text(formData, "name"), description: text(formData, "description"), source });
+  const r = saveLibraryScript(id, { name: text(formData, "name"), description: text(formData, "description"), source }, (await actionScope()).worldId);
   if ("error" in r) throw new Error(r.error);
   revalidateWorld();
   redirect(`${await actionBase()}/scripts`);

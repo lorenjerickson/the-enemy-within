@@ -1,15 +1,15 @@
-import { baseOf, type Where } from "@/lib/where";
+import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import FilterableList from "@/app/(app)/FilterableList";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 
 export default async function Creatures({ params }: { params: Promise<Where> }) {
-  const base = baseOf(await params);
+  const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const creatures = services.creatures.creatures(currentScope());
+  const creatures = services.creatures.creatures(scope);
 
   return (
     <section className="space-y-4 max-w-2xl">

@@ -1,3 +1,4 @@
+import type { WorldScope } from "@tew/services/scope";
 import type { Action, ActionGrantor } from "@tew/domain";
 import { describeEffect, wearsOff, type Effect } from "@tew/engine/effects";
 import { deleteAction, submitAction } from "./actions";
@@ -17,8 +18,8 @@ function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOptio
 }
 
 /** Lists, adds and edits the actions a grantor (a rank, an item or a creature) grants. */
-export default function ActionsSection({ by, actions }: { by: ActionGrantor; actions: Action[] }) {
-  const effects = services.effects.effects(currentScope());
+export default function ActionsSection({ by, actions, scope = currentScope() }: { by: ActionGrantor; actions: Action[]; scope?: WorldScope }) {
+  const effects = services.effects.effects(scope);
   const toApply = new Map(effects.map((e) => [e.id as number, (e)]));
   return (
     <div className="space-y-2">

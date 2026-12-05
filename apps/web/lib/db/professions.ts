@@ -20,8 +20,9 @@ export function rankChain(rankId: number): number[] {
   return chain;
 }
 
-export function listProfessions(): Profession[] {
-  return db.prepare<[], Profession>("SELECT id, name, description FROM professions ORDER BY name").all();
+/** A world's professions (outside the World area, World 1's until runs are real). */
+export function listProfessions(worldId = 1): Profession[] {
+  return db.prepare<[number], Profession>("SELECT id, name, description FROM professions WHERE world_id = ? ORDER BY name").all(worldId);
 }
 
 export function getProfession(id: number): Profession | undefined {
@@ -29,14 +30,14 @@ export function getProfession(id: number): Profession | undefined {
 }
 
 /** Inserts when id is null, otherwise updates. Returns the id. */
-export function saveProfession(id: number | null, g: Omit<Profession, "id">): number {
-  if (id === null) return Number(db.prepare<Omit<Profession, "id">>("INSERT INTO professions (name, description) VALUES (@name, @description)").run(g).lastInsertRowid);
+export function saveProfession(id: number | null, g: Omit<Profession, "id">, worldId = 1): number {
+  if (id === null) return Number(db.prepare<Omit<Profession, "id"> & { worldId: number }>("INSERT INTO professions (name, description, world_id) VALUES (@name, @description, @worldId)").run({ ...g, worldId }).lastInsertRowid);
   db.prepare<Profession>("UPDATE professions SET name = @name, description = @description WHERE id = @id").run({ ...g, id });
   return id;
 }
 
-export function listAllRanks(): Rank[] {
-  return db.prepare<[], Rank>("SELECT id, name, description, profession_id AS professionId FROM ranks ORDER BY name").all();
+export function listAllRanks(worldId = 1): Rank[] {
+  return db.prepare<[number], Rank>("SELECT r.id, r.name, r.description, r.profession_id AS professionId FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ? ORDER BY r.name").all(worldId);
 }
 
 /** A profession's ranks. */
