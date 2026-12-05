@@ -1,3 +1,4 @@
+import { RUN_ONE } from "@/lib/where";
 import { has } from "@tew/services/access";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -15,8 +16,8 @@ import { findHuman } from "../human";
 export default async function NewPlayerCharacter() {
   await connection();
   const user = await requireUser();
-  if (!has(user, "player")) redirect("/campaign/characters/new");
-  if (listPlayerCharacters(user.id).length) redirect("/lobby");
+  if (!has(user, "player")) redirect(`${RUN_ONE}/characters/new`);
+  if (listPlayerCharacters(user.id).length) redirect(`${RUN_ONE}/lobby`);
   const human = findHuman();
   if (!human) {
     return <p className="opacity-70">Your GM hasn&apos;t set up characters yet (there&apos;s no Human creature). Check back soon.</p>;

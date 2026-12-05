@@ -1,5 +1,6 @@
 "use client";
 
+import { RUN_ONE } from "@/lib/where";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { waitingSession } from "./actions";
@@ -26,7 +27,7 @@ export default function JoinPrompt({ initial }: { initial: Waiting }) {
   }, []);
 
   // Not on the pages that join (the lobby, and creating a character first).
-  if (!waiting || waiting.id === dismissed || pathname === "/lobby" || pathname === "/character/new") return null;
+  if (!waiting || waiting.id === dismissed || pathname.endsWith("/lobby") || pathname === "/character/new") return null;
   const notNow = () => {
     setDismissed(waiting.id);
     try {
@@ -40,7 +41,7 @@ export default function JoinPrompt({ initial }: { initial: Waiting }) {
         <p className="opacity-80">{waiting.began ? "The GM has begun. Join the others?" : "The GM has opened the session. Join the others in the lobby?"}</p>
         <div className="modal-action">
           <button type="button" className="btn btn-ghost" onClick={notNow}>Not now</button>
-          <button type="button" className="btn btn-primary" onClick={() => router.push("/lobby")}>Join</button>
+          <button type="button" className="btn btn-primary" onClick={() => router.push(`${RUN_ONE}/lobby`)}>Join</button>
         </div>
       </div>
     </dialog>

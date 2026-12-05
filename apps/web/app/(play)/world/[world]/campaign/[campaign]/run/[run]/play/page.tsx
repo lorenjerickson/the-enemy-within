@@ -1,3 +1,4 @@
+import { baseOf, type Where } from "@/lib/where";
 import { wearsOff } from "@tew/engine/effects";
 import type { GameSession } from "@tew/domain";
 import { has } from "@tew/services/access";
@@ -23,74 +24,75 @@ import type { Viewer as User } from "@/lib/actor";
 import { triggerText } from "@/lib/game";
 import { scriptNames } from "@/lib/scriptNames";
 import LevelMap from "@/app/(app)/_catalogue/locations/[id]/LevelMap";
-import AutoRefresh from "../../(app)/AutoRefresh";
-import { CalendarPanel } from "../../(app)/sessions/CalendarPanel";
-import { ScriptConsole } from "../../(app)/sessions/ScriptConsole";
-import { TriggersPanel } from "../../(app)/sessions/TriggersPanel";
-import { endSession } from "../../(app)/sessions/actions";
-import { checkIn } from "../../(app)/lobby/actions";
-import PlayDock, { type DockTool } from "./PlayDock";
-import PickLock from "./PickLock";
-import RollPrompt from "./RollPrompt";
-import CharacterSheet from "./CharacterSheet";
-import AreaSounds from "./AreaSounds";
-import SharedAmbient from "./SharedAmbient";
-import NearbySounds from "./NearbySounds";
-import SoundControl from "./SoundControl";
+import AutoRefresh from "@/app/(app)/AutoRefresh";
+import { CalendarPanel } from "@/app/(app)/sessions/CalendarPanel";
+import { ScriptConsole } from "@/app/(app)/sessions/ScriptConsole";
+import { TriggersPanel } from "@/app/(app)/sessions/TriggersPanel";
+import { endSession } from "@/app/(app)/sessions/actions";
+import { checkIn } from "@/app/(app)/lobby/actions";
+import PlayDock, { type DockTool } from "@/app/(play)/play/PlayDock";
+import PickLock from "@/app/(play)/play/PickLock";
+import RollPrompt from "@/app/(play)/play/RollPrompt";
+import CharacterSheet from "@/app/(play)/play/CharacterSheet";
+import AreaSounds from "@/app/(play)/play/AreaSounds";
+import SharedAmbient from "@/app/(play)/play/SharedAmbient";
+import NearbySounds from "@/app/(play)/play/NearbySounds";
+import SoundControl from "@/app/(play)/play/SoundControl";
 
-import ImprovisingCard from "./ImprovisingCard";
-import ImproviseResult from "./ImproviseResult";
-import type { ImproviseChoices } from "./ImproviseWindow";
+import ImprovisingCard from "@/app/(play)/play/ImprovisingCard";
+import ImproviseResult from "@/app/(play)/play/ImproviseResult";
+import type { ImproviseChoices } from "@/app/(play)/play/ImproviseWindow";
 import { listLights, listVfx } from "@/lib/mapThings";
 import { listSecrets } from "@/lib/db/story";
 
 import { listLibraryScripts } from "@/lib/scriptLibrary";
 import type { PlanStep } from "@/lib/roundPlan";
 import { agreedImprovisation, improvisationResult, listAgreedImprovisations, listMissedImprovisations, listOpenImprovisations, openImprovisation, templateOf, waitingOnTemplate } from "@/lib/improvise";
-import GmSheetPanel from "./GmSheetPanel";
+import GmSheetPanel from "@/app/(play)/play/GmSheetPanel";
 import { sheetFor } from "@/lib/sheet";
 import { seenFrom } from "@/lib/sight";
 import { allegianceOf } from "@/lib/sides";
-import { planClock } from "./planClock";
+import { planClock } from "@/app/(play)/play/planClock";
 import { interactablesNear } from "@/lib/triggers";
 import { playerStory } from "@/lib/roundStory";
-import PlayerPresence from "../../(app)/sessions/PlayerPresence";
-import { playAs } from "../../(app)/sessions/actions";
-import PlanRollPrompt from "./PlanRollPrompt";
+import PlayerPresence from "@/app/(app)/sessions/PlayerPresence";
+import { playAs } from "@/app/(app)/sessions/actions";
+import PlanRollPrompt from "@/app/(play)/play/PlanRollPrompt";
 import { planDice, planRolls, rolledTotal } from "@/lib/planRolls";
-import EncounterPanel from "./EncounterPanel";
-import ContestModal from "./ContestModal";
-import SaveWaitModal from "./SaveWaitModal";
+import EncounterPanel from "@/app/(play)/play/EncounterPanel";
+import ContestModal from "@/app/(play)/play/ContestModal";
+import SaveWaitModal from "@/app/(play)/play/SaveWaitModal";
 import { getPendingRound, getRoundStories } from "@/lib/db/rounds";
 import { getTokenTarget } from "@/lib/db/tokens";
 import { getCharacterPlayer } from "@/lib/characters";
 import { canShakeOff, restrictionsOn, speedFps } from "@/lib/creatureChanges";
 import { ROUND_SECONDS } from "@/lib/roundPlan";
-import LocationsPanel from "./LocationsPanel";
-import HealthPanel from "./HealthPanel";
+import LocationsPanel from "@/app/(play)/play/LocationsPanel";
+import HealthPanel from "@/app/(play)/play/HealthPanel";
 import { afterRefits, onBelt, planEnd, timeline } from "@/lib/roundPlan";
 
 import { attackRange, gearActions, putOptions, refitOptions, tokenWho } from "@/lib/combat";
 
-import Journal from "../../(app)/character/Journal";
-import { REACH, distanceToDoor } from "./reach";
+import Journal from "@/app/(app)/character/Journal";
+import { REACH, distanceToDoor } from "@/app/(play)/play/reach";
 import { heardBy, type Hazard } from "@/lib/hazards";
 
 /** Where play pages listen for changes: the live-play API (P3-1), for this campaign. */
 const liveApi = () => ({ url: process.env.API_PUBLIC_URL ?? "http://localhost:3001", campaign: currentScope().campaignId });
 
 /** The running session, full screen: the GM's tools dock on the left, a player's panel on the right. */
-export default async function Play() {
-  return timed("page", "play", playPage);
+export default async function Play({ params }: { params: Promise<Where> }) {
+  const base = baseOf(await params);
+  return timed("page", "play", () => playPage(base));
 }
 
-async function playPage() {
+async function playPage(base: string) {
   await connection();
   const user = await requireUser();
   const session = services.gameSessions.open(currentScope());
-  if (!session?.beganAt) redirect(has(user, "gm") ? (session ? `/sessions/${session.id}` : "/sessions") : "/lobby");
-  if (has(user, "player") && services.gameSessions.isRemoved(currentScope(), session.id, user.id)) redirect("/lobby"); // the GM left them out
-  return has(user, "gm") && !user.actingToken ? <GmView session={session} /> : <PlayerView session={session} user={user} />;
+  if (!session?.beganAt) redirect(has(user, "gm") ? (session ? `${base}/sessions/${session.id}` : `${base}/sessions`) : `${base}/lobby`);
+  if (has(user, "player") && services.gameSessions.isRemoved(currentScope(), session.id, user.id)) redirect(`${base}/lobby`); // the GM left them out
+  return has(user, "gm") && !user.actingToken ? <GmView session={session} base={base} /> : <PlayerView session={session} user={user} />;
 }
 
 /** Shown in place of the map when there's none to show yet. */
@@ -99,10 +101,10 @@ function NoMap({ children }: { children: React.ReactNode }) {
 }
 
 /** Timed by part (P4-1): the GM's view, a player's view and the map each get their own line in the timing report. */
-function GmView(p: { session: GameSession }) {
+function GmView(p: { session: GameSession; base: string }) {
   return timed("page", "play:gm view", () => GmViewNow(p));
 }
-function GmViewNow({ session }: { session: GameSession }) {
+function GmViewNow({ session, base }: { session: GameSession; base: string }) {
   const tools: DockTool[] = [
     { id: "locations", label: "Locations", icon: "map", content: <LocationsPanel /> },
     { id: "encounter", label: "Encounter", icon: "swords", content: <EncounterPanel /> },
@@ -122,8 +124,8 @@ function GmViewNow({ session }: { session: GameSession }) {
       content: (
         <div className="space-y-3 text-sm">
           <div className="flex flex-wrap gap-2">
-            <Link href="/campaign" className="btn btn-sm">Campaign</Link>
-            <Link href="/sessions" className="btn btn-sm">Sessions</Link>
+            <Link href={`${base}`} className="btn btn-sm">Campaign</Link>
+            <Link href={`${base}/sessions`} className="btn btn-sm">Sessions</Link>
           </div>
           {/* Absent players the GM plays: switch to playing as one (and back from their screen). */}
           <div className="space-y-1" data-play-as>

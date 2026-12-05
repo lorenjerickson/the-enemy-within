@@ -1,11 +1,10 @@
 "use server";
 
-import { actionBase, revalidateWorld } from "@/lib/where";
+import { actionBase, revalidateRun, revalidateWorld } from "@/lib/where";
 import type { AssetId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, StructureId, TriggerId } from "@tew/domain";
 import { redirect } from "next/navigation";
 import { syncAurasOn } from "@/lib/auraSync";
 import { requireGm } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
 import { addSecret, deleteSecret, setSecretRevealed } from "@/lib/db/story";
 import { getPartyPlacement, addTokenWalk, getTokenMover } from "@/lib/db/tokens";
 import { placeCharacterToken, getTokenLevel, addCreatureToken, deleteToken, moveToken, listTokens } from "@/lib/tokens";
@@ -558,14 +557,14 @@ export async function setPartyStart(locationId: number, levelId: number, a: { x:
   const n = (v: number) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   services.maps.savePartyStart(currentScope(), { levelId: levelId as LevelId, x: n(a.x), y: n(a.y), w: Math.max(0.25, n(a.w)), h: Math.max(0.25, n(a.h)) });
   revalidateWorld();
-  revalidatePath("/campaign");
+  revalidateRun(); // the run's overview shows the party's start
 }
 
 export async function removePartyStart(locationId: number) {
   await requireGm();
   services.maps.savePartyStart(currentScope(), null);
   revalidateWorld();
-  revalidatePath("/campaign");
+  revalidateRun(); // the run's overview shows the party's start
 }
 
 /** First session: the GM places a player's character inside the party's start area. */
@@ -580,7 +579,7 @@ export async function placeInStartArea(locationId: number, characterId: number, 
   const r = Math.min(Math.max(Number(row), lo(y)), hi(y, h));
   placeCharacterToken(level_id, characterId, across(level_id, c), settle(level_id, across(level_id, c), r));
   revalidateWorld();
-  revalidatePath("/sessions", "layout");
+  revalidateRun();
 }
 
 /** GM places a hidden thing on the map (optionally a story discovery). */

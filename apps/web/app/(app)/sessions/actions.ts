@@ -1,5 +1,6 @@
 "use server";
 
+import { actionBase, revalidateRun } from "@/lib/where";
 import type { SessionId, UserId } from "@tew/domain";
 import { revalidatePath } from "next/cache";
 import { passTimeForEffects } from "../../(play)/play/workOutRound";
@@ -19,8 +20,8 @@ export async function runScript(source: string, answers: ScriptAnswers = []): Pr
   await requireGm();
   const result = tryGameScript(source, getGmLevelId(), cleanAnswers(answers)); // the console works on the map the GM has loaded (normally the party's)
   playChanged();
-  revalidatePath("/campaign/characters");
-  revalidatePath("/sessions", "layout");
+  revalidateRun();
+  revalidateRun();
   return result;
 }
 
@@ -52,28 +53,28 @@ export async function takeRest(kind: "short" | "long") {
 export async function removeTrigger(id: number) {
   await requireGm();
   services.scriptState.deleteTrigger(currentScope(), Number(id));
-  revalidatePath("/sessions", "layout");
+  revalidateRun();
 }
 
 /** Starts a new session (ending the running one) and opens it. */
 export async function startSession() {
   await requireGm();
   const id = start();
-  redirect(`/sessions/${id}`);
+  redirect(`${await actionBase()}/sessions/${id}`);
 }
 
 /** The GM begins play: the lobby closes. */
 export async function beginSession(id: number) {
   await requireGm();
   services.gameSessions.begin(currentScope(), Number(id) as SessionId);
-  redirect("/play");
+  redirect(`${await actionBase()}/play`);
 }
 
 /** Ends a session; its summary is written from what changed during it. */
 export async function endSession(id: number) {
   await requireGm();
   end(Number(id));
-  redirect("/sessions");
+  redirect(`${await actionBase()}/sessions`);
 }
 
 /** The GM adds an absent player to the session to play for them ("gm"), keeps someone out ("removed"), or undoes it. */
@@ -81,7 +82,7 @@ export async function setMember(sessionId: number, userId: number, status: "gm" 
   await requireGm();
   services.gameSessions.setMember(currentScope(), Number(sessionId) as SessionId, Number(userId) as UserId, status === "gm" || status === "removed" ? status : null);
   if (status !== "gm") await setActingAs(null); // no longer theirs to play
-  revalidatePath("/sessions");
+  revalidateRun();
   playChanged();
 }
 
@@ -92,14 +93,14 @@ export async function setMember(sessionId: number, userId: number, status: "gm" 
 export async function actAs(tokenId: number | null) {
   await requireGm();
   await setActingAs(tokenId ? { token: Number(tokenId) } : null);
-  revalidatePath("/play"); // this browser's view changes: without it the page waited for its next refresh (every 30 s since P3-1)
-  redirect("/play");
+  revalidateRun();
+  redirect(`${await actionBase()}/play`);
 }
 
 /** The GM plays as an absent player they added (everything as them, until they switch back). */
 export async function playAs(playerId: number | null) {
   await requireGm();
   await setActingAs(playerId ? { player: Number(playerId) } : null);
-  revalidatePath("/play"); // as above
-  redirect(services.gameSessions.open(currentScope())?.beganAt ? "/play" : "/lobby");
+  revalidateRun();
+  redirect(services.gameSessions.open(currentScope())?.beganAt ? `${await actionBase()}/play` : `${await actionBase()}/lobby`);
 }

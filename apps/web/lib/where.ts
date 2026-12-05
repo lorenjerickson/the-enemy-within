@@ -21,3 +21,9 @@ export async function actionBase(): Promise<string> {
 
 /** After a change: every page under the world (and its campaigns and runs) is rebuilt when next asked for. */
 export const revalidateWorld = () => revalidatePath("/world/[world]", "layout");
+
+/** Today's only run, for links from outside any run (the app's menu, a player's character page) until runs are real (P5b-5). */
+export const RUN_ONE = "/world/1/campaign/1/run/1";
+
+/** After a change in a run: its pages (and its session) are rebuilt when next asked for. */
+export const revalidateRun = () => revalidatePath("/world/[world]/campaign/[campaign]/run/[run]", "layout");

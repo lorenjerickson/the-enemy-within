@@ -8,6 +8,6 @@ import { tellLive } from "@/lib/liveNews";
 export { liveNews } from "@/lib/liveNews";
 
 export function playChanged(): void {
-  revalidatePath("/play");
+  revalidatePath("/world/[world]/campaign/[campaign]/run/[run]/play", "page");
   tellLive("changed");
 }

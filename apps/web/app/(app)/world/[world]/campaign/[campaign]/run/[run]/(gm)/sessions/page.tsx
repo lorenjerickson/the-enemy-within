@@ -1,16 +1,18 @@
+import { baseOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { formatGameTime } from "@/lib/calendar";
-import { startSession } from "./actions";
-import SessionSummary from "./SessionSummary";
+import { startSession } from "@/app/(app)/sessions/actions";
+import SessionSummary from "@/app/(app)/sessions/SessionSummary";
 import { currentScope, services } from "@/lib/services";
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** The campaign's sessions, most recent first: the running one, and earlier ones expandable to their summaries. */
-export default async function Sessions() {
+export default async function Sessions({ params }: { params: Promise<Where> }) {
+  const base = baseOf(await params);
   await connection();
   await requireGm();
   const sessions = services.gameSessions.sessions(currentScope());
@@ -43,11 +45,11 @@ export default async function Sessions() {
                     <summary className="flex cursor-pointer items-center gap-3 p-4">{heading}</summary>
                     <div className="space-y-3 px-4 pb-4">
                       <SessionSummary summary={s.summary} />
-                      <Link href={`/sessions/${s.id}`} className="link text-xs opacity-70">Open session</Link>
+                      <Link href={`${base}/sessions/${s.id}`} className="link text-xs opacity-70">Open session</Link>
                     </div>
                   </details>
                 ) : (
-                  <Link href={`/sessions/${s.id}`} className="flex items-center gap-3 p-4 hover:bg-base-300 rounded-box">
+                  <Link href={`${base}/sessions/${s.id}`} className="flex items-center gap-3 p-4 hover:bg-base-300 rounded-box">
                     {heading}
                     <span className={`badge badge-sm ${s.beganAt ? "badge-success" : "badge-info"}`}>{s.beganAt ? "in progress" : "lobby"}</span>
                   </Link>

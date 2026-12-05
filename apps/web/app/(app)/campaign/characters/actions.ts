@@ -1,5 +1,6 @@
 "use server";
 
+import { actionBase, revalidateRun } from "@/lib/where";
 import { characterHealth, parseHealthForm, saveCharacterHealth } from "@/lib/health";
 
 import { redirect } from "next/navigation";
@@ -9,7 +10,6 @@ import { getCharacter, saveCharacter, setCharacterRank } from "@/lib/characters"
 import { afterUnequipping, tokensOfCharacter } from "@/lib/unequipping";
 import { deleteCharacter } from "@/lib/db/tokens";
 import { setCharacterPlayer, setInParty } from "@/lib/characters";
-import { revalidatePath } from "next/cache";
 import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank } from "./formOptions";
 import { currentScope, services } from "@/lib/services";
@@ -27,15 +27,15 @@ export async function submitCharacter(id: number | null, creatureId: number | nu
   const player = Number(formData.get("player_id")) || null;
   setCharacterPlayer(saved, player && services.users.players().some((p) => p.id === player) ? player : null);
   services.story.syncObjectiveJournals(currentScope()); // a new party member learns the whole party's known objectives
-  redirect("/campaign/characters");
+  redirect(`${await actionBase()}/characters`);
 }
 
 /** Deletes a character (after the GM confirms on its page) and goes back to the list. */
 export async function removeCharacter(id: number) {
   await requireGm();
   deleteCharacter(Number(id));
-  revalidatePath("/campaign/characters");
-  redirect("/campaign/characters");
+  revalidateRun();
+  redirect(`${await actionBase()}/characters`);
 }
 
 /** The GM sets a character's current / maximum / temporary health, or (restore) puts current back to maximum. */
@@ -44,7 +44,7 @@ export async function setCharacterHealth(id: number, form: FormData) {
   const h = characterHealth(id);
   if (!h) return;
   saveCharacterHealth(id, parseHealthForm(form, h));
-  revalidatePath(`/campaign/characters/${id}`);
+  revalidateRun();
   playChanged();
 }
 
@@ -53,12 +53,12 @@ export async function addContainerItem(characterId: number, containerId: number,
   await requireGm();
   const qty = Math.max(1, Math.floor(Number(form.get("qty")) || 1));
   addToContainer(Number(characterId), Number(containerId), Number(form.get("item")), qty);
-  revalidatePath(`/campaign/characters/${characterId}`);
+  revalidateRun();
 }
 
 /** Takes one off a stack in a container. */
 export async function removeContainerStack(characterId: number, stackId: number) {
   await requireGm();
   takeFromStack(Number(stackId));
-  revalidatePath(`/campaign/characters/${characterId}`);
+  revalidateRun();
 }

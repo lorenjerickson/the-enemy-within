@@ -4,8 +4,6 @@ import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 
 const CAMPAIGN_NAV = [
-  { href: "/campaign", label: "Overview" },
-  { href: "/campaign/characters", label: "Characters" },
   { href: "/campaign/story", label: "Story" },
   { href: "/campaign/players", label: "Players" },
 ];

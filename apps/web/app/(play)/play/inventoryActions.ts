@@ -1,8 +1,8 @@
 "use server";
 
+import { actionBase, revalidateRun } from "@/lib/where";
 import { has } from "@tew/services/access";
 
-import { revalidatePath } from "next/cache";
 import { loggedInUser, requireUser } from "@/lib/auth";
 import { listPlayerCharacters } from "@/lib/characters";
 import { changeInventory, inEncounter, type InventoryOp } from "@/lib/inventory";
@@ -25,7 +25,7 @@ export async function changeCarried(characterId: number, op: InventoryOp): Promi
   }
   const error = changeInventory(id, op);
   playChanged();
-  revalidatePath(`/campaign/characters/${id}`);
+  revalidateRun();
   return error ? { error } : {};
 }
 

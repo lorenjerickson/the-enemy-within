@@ -1,3 +1,4 @@
+import { baseOf, type Where } from "@/lib/where";
 import type { SessionId } from "@tew/domain";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -6,16 +7,17 @@ import { requireGm } from "@/lib/auth";
 import { currentScope, services } from "@/lib/services";
 import { triggerText } from "@/lib/game";
 import { scriptNames } from "@/lib/scriptNames";
-import { CalendarPanel } from "../CalendarPanel";
-import { ScriptConsole } from "../ScriptConsole";
-import { TriggersPanel } from "../TriggersPanel";
-import { beginSession, endSession } from "../actions";
-import AutoRefresh from "../../AutoRefresh";
-import PlayerPresence from "../PlayerPresence";
-import SessionSummary from "../SessionSummary";
+import { CalendarPanel } from "@/app/(app)/sessions/CalendarPanel";
+import { ScriptConsole } from "@/app/(app)/sessions/ScriptConsole";
+import { TriggersPanel } from "@/app/(app)/sessions/TriggersPanel";
+import { beginSession, endSession } from "@/app/(app)/sessions/actions";
+import AutoRefresh from "@/app/(app)/AutoRefresh";
+import PlayerPresence from "@/app/(app)/sessions/PlayerPresence";
+import SessionSummary from "@/app/(app)/sessions/SessionSummary";
 
 /** One session. The calendar is here until it moves to the GM's control surface. */
-export default async function Session({ params }: { params: Promise<{ id: string }> }) {
+export default async function Session({ params }: { params: Promise<{ id: string } & Where> }) {
+  const base = baseOf(await params);
   await connection();
   await requireGm();
   const session = services.gameSessions.session(currentScope(), Number((await params).id) as SessionId);
@@ -23,12 +25,12 @@ export default async function Session({ params }: { params: Promise<{ id: string
   // The lobby: everyone gathers before the GM begins.
   const lobby = !session.beganAt && !session.endedAt;
   // A running session is played full screen.
-  if (session.beganAt && !session.endedAt) redirect("/play");
+  if (session.beganAt && !session.endedAt) redirect(`${base}/play`);
   return (
     <div className="flex flex-col gap-4">
       {lobby && <AutoRefresh />}
       <div className="flex items-baseline gap-3">
-        <Link href="/sessions" className="link link-hover text-sm opacity-70">
+        <Link href={`${base}/sessions`} className="link link-hover text-sm opacity-70">
           Sessions
         </Link>
         <span className="opacity-40">/</span>

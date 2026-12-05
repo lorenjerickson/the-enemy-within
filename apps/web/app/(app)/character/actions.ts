@@ -1,8 +1,8 @@
 "use server";
 
+import { RUN_ONE, revalidateRun } from "@/lib/where";
 import { has } from "@tew/services/access";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getCharacterPlayer, setCharacterPlayer, setInParty } from "@/lib/characters";
@@ -20,7 +20,7 @@ export async function saveNotes(entryId: number, notes: string) {
   if (!entry) throw new Error("Unknown journal entry");
   if (!has(user, "gm") && getCharacterPlayer(entry.characterId) !== user.id) throw new Error("Not your journal");
   services.story.saveNotes(currentScope(), entry.id, String(notes).slice(0, 20000));
-  revalidatePath(`/campaign/characters/${entry.characterId}`);
+  revalidateRun();
   playChanged();
 }
 
@@ -38,5 +38,5 @@ export async function createPlayerCharacter(formData: FormData) {
   setInParty(saved, true);
   setCharacterPlayer(saved, user.id);
   services.story.syncObjectiveJournals(currentScope()); // the party's known objectives go into the new character's journal
-  redirect("/lobby");
+  redirect(`${RUN_ONE}/lobby`);
 }

@@ -1,21 +1,23 @@
+import { baseOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { characterPlayers, getCharacterPlayer, isInParty } from "@/lib/characters";
 import { getCharacter, getCharacterRank } from "@/lib/characters";
-import DeleteCharacter from "../DeleteCharacter";
+import DeleteCharacter from "@/app/(app)/campaign/characters/DeleteCharacter";
 import CreatureForm from "@/app/(app)/_catalogue/bestiary/new/CreatureForm";
-import { setCharacterHealth, submitCharacter } from "../actions";
+import { setCharacterHealth, submitCharacter } from "@/app/(app)/campaign/characters/actions";
 import { characterHealth } from "@/lib/health";
-import HealthFields from "../../../HealthFields";
-import { equippableItems, professionOptions } from "../formOptions";
-import RankInput from "../RankInput";
-import InPartyInput from "../InPartyInput";
-import Journal from "../../../character/Journal";
-import Containers from "../Containers";
+import HealthFields from "@/app/(app)/HealthFields";
+import { equippableItems, professionOptions } from "@/app/(app)/campaign/characters/formOptions";
+import RankInput from "@/app/(app)/campaign/characters/RankInput";
+import InPartyInput from "@/app/(app)/campaign/characters/InPartyInput";
+import Journal from "@/app/(app)/character/Journal";
+import Containers from "@/app/(app)/campaign/characters/Containers";
 import { services } from "@/lib/services";
 
-export default async function EditCharacter({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditCharacter({ params }: { params: Promise<{ id: string } & Where> }) {
+  const base = baseOf(await params);
   await connection();
   await requireGm();
   const character = getCharacter(Number((await params).id));

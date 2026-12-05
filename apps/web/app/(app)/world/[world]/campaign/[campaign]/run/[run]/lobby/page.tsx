@@ -1,23 +1,25 @@
+import { baseOf, type Where } from "@/lib/where";
 import { has } from "@tew/services/access";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { listPlayerCharacters } from "@/lib/characters";
-import AutoRefresh from "../AutoRefresh";
-import PlayerPresence from "../sessions/PlayerPresence";
-import { checkIn } from "./actions";
+import AutoRefresh from "@/app/(app)/AutoRefresh";
+import PlayerPresence from "@/app/(app)/sessions/PlayerPresence";
+import { checkIn } from "@/app/(app)/lobby/actions";
 import Logo from "@/app/Logo";
 import { currentScope, services } from "@/lib/services";
 
 /** A player waiting for the session to begin: they're present while this page is open. */
-export default async function Lobby() {
+export default async function Lobby({ params }: { params: Promise<Where> }) {
+  const base = baseOf(await params);
   await connection();
   const user = await requireUser();
-  if (has(user, "gm")) redirect("/sessions");
+  if (has(user, "gm")) redirect(`${base}/sessions`);
   const session = services.gameSessions.open(currentScope());
   // Joining without a character: make one first.
   if (session && !listPlayerCharacters(user.id).length) redirect("/character/new");
-  if (session?.beganAt && !services.gameSessions.isRemoved(currentScope(), session.id, user.id)) redirect("/play"); // the session is played full screen
+  if (session?.beganAt && !services.gameSessions.isRemoved(currentScope(), session.id, user.id)) redirect(`${base}/play`); // the session is played full screen
   if (session && !user.playedBy) services.gameSessions.markPresent(currentScope(), session.id, user.id);
   return (
     <div className="max-w-xl space-y-4">

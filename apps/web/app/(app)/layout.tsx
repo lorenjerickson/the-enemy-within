@@ -1,3 +1,4 @@
+import { RUN_ONE } from "@/lib/where";
 import { has } from "@tew/services/access";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -17,7 +18,7 @@ async function doLogout() {
 
 const GM_NAV = [
   { href: "/campaign", label: "Campaign" },
-  { href: "/sessions", label: "Sessions" },
+  { href: `${RUN_ONE}/sessions`, label: "Sessions" },
 ];
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
