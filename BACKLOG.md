@@ -12,13 +12,13 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
+| [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Next | 2026-11-29 | Two GMs each build a world and campaign, on SQLite (Loren, 2026-12-05): worlds and campaigns, ownership columns, repositories accepting more than one; roles; a GM authors only their own worlds. |
 | [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Later | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
 | [P2-D16](#item-p2-d16) | Removing a character goes through the services | Productization | Queued with P4 | 2026-12-03 | `deleteCharacter` in `lib/db/tokens` also removes the character's map tokens, round plans, stacks and sightings (found in P2-6a-6). |
-| [P5](#item-p5) | Phase 5: PostgreSQL | Productization | Next |  | Prisma behind the repositories; today's data becomes one world and one campaign; behind a flag. With 29, P2-D8, P2-D12. |
-| [P2-D8](#item-p2-d8) | The domain's `place` and `owner` for hazards and triggers | Productization | Queued with P5 | 2026-12-03 | Location and level stored with a hazard's or trigger's area; world- or campaign-owned (found in maps, M-D / M-E). |
-| [P2-D12](#item-p2-d12) | Check the one-time migrations' order against an old export | Productization | Queued with P5 | 2026-12-01 | The effects steps sit before older ones in `migrations.ts`; harmless for today's database. |
-| [29](#item-29) | The schema draft's open questions | Productization | Queued with P5 |  | (docs/schema-draft.prisma, end). (1) Presence: see "one presence" above (staging a creature off-map would make a token's level optional). (2) Where… |
-| [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Queued | 2026-11-29 | Two GMs each build a world and campaign; roles; a GM authors only their own worlds. |
+| [P5](#item-p5) | Phase 5: PostgreSQL | Productization | Descoped |  | Deferred 2026-12-05 (Loren): PostgreSQL waits for a concrete reason (47); 5b is done on SQLite. |
+| [P2-D8](#item-p2-d8) | The domain's `place` and `owner` for hazards and triggers | Productization | Queued with P5b | 2026-12-03 | Location and level stored with a hazard's or trigger's area; world- or campaign-owned (found in maps, M-D / M-E). |
+| [P2-D12](#item-p2-d12) | Check the one-time migrations' order against an old export | Productization | Later | 2026-12-01 | The effects steps sit before older ones in `migrations.ts`; harmless for today's database (older exports are refused anyway). Was queued with P5 (deferred). |
+| [29](#item-29) | The schema draft's open questions | Productization | Later |  | The schema draft's open questions (docs/schema-draft.prisma, end): for PostgreSQL (47). Ownership questions that 5b meets are settled there. |
 | [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Queued with P5b | 2026-11-29 | Membership is inferred: a character is bound to its campaign until it ends or the character dies; the Tavern is whoever's campaign has ended. With one ongoing campaign nothing to build until campaigns can end (Loren, 2026-12-04). |
 | [P6](#item-p6) | Phase 6: media in object storage | Productization | Queued |  | Object storage and an asset library in the API; existing media migrated. |
 | [P7](#item-p7) | Phase 7: platform | Productization | Queued |  | Auth0; separate services (Docker) with a migration script. |
@@ -31,6 +31,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [25](#item-25) | Item rarity and quality | Feature | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
 | [P2-D13](#item-p2-d13) | Durations in months and years | Productization | After productization | 2026-12-02 | When the calendar has months and years (it only knows days). |
 | [P2-D14](#item-p2-d14) | "While in use" activation | Productization | After productization | 2026-12-02 | When items are used over time (a pipe: "while in use, applies Smoky…"). |
+| [47](#item-47) | PostgreSQL | Productization | Later | 2026-12-05 | Was Phase 5: Prisma behind the repositories. Deferred: the whole app is synchronous over better-sqlite3, so it means making 141 files async; waits for a concrete reason (more than one server, managed hosting). |
 | [46](#item-46) | Whole characters read 45 times per play render | Code health | Later | 2026-12-05 | Left out of P4-2's once-per-render reads: reading a character's health the first time rolls and saves it, so caching within a render could roll twice. About 6 ms per render. |
 | [45](#item-45) | Event-sourced live play (CQRS), every die an event | Productization | Later | 2026-12-04 | Was Phase 4's core; deferred by Loren as architectural overreach for what this app is. Kept in case replays, undo or the GM bake-off need it. |
 | [26](#item-26) | Relationships, not sides | Feature | After productization | 2026-11-28 | Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a… |
@@ -283,6 +284,11 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 ### 41. Item secrets found on the map don't reach the journal
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
+
+<a id="item-47"></a>
+### 47. PostgreSQL
+
+Was Phase 5 (docs/productization.md has it, with why it was deferred). Measured 2026-12-05: no service is async (`packages/services` has no Promise), 18 storage modules hold about 500 hand-written queries in 213 functions (12 more files outside storage query directly), 33 transactions rely on nothing else running between their steps, and 141 files import storage or services. Moving to an async database (PostgreSQL, through Prisma or not) makes every caller up the chain async, round resolution and walks included (they load data mid-calculation); a rewrite rather than a migration would save none of that, and add a schema redesign (docs/schema-draft.prisma, 1,104 lines; 29's questions). If it comes: convert area by area to async while still on SQLite, swap the database last.
 
 <a id="item-46"></a>
 ### 46. Whole characters read 45 times per play render

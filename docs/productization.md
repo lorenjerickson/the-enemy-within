@@ -163,6 +163,7 @@ The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BAC
 
 ### Phase 5: PostgreSQL
 
+**Deferred 2026-12-05 (Loren): not done before 5b.** Everything above storage is synchronous (better-sqlite3 answers at once): moving to PostgreSQL means making every service, server action and page that reads data async (141 files), porting about 500 queries in 213 storage functions, and 33 transactions that rely on nothing running between their steps; a rewrite instead of a migration would save none of that. The bake-off (5b) needs world and campaign ownership, not PostgreSQL: it's done on SQLite. PostgreSQL waits for a concrete reason (more than one server, managed hosting: Phase 7); backlog 47. If it comes, the async conversion can go area by area while still on SQLite, the database swap last. As first planned:
 - PostgreSQL in Docker Compose, with a Prisma adapter behind the repositories, using the schema from Phase 1 with world and campaign ownership.
 - Migrate the data from SQLite: today's data becomes one world and one campaign. Verify the migration, then optimise the indexes.
 - The switch sits behind a flag, with SQLite kept for rollback until a play session confirms it.
@@ -170,7 +171,7 @@ The phases' work, what's done and what's next, is tracked in [BACKLOG.md](../BAC
 
 ### Phase 5b: Multiple GMs
 
-Brought forward from Phase 7 (Loren, 2026-11-29) for a **bake-off**: two GMs each build their own world and campaign from scratch, and compare how they play. It happens once the backlog paused for productization is resolved, so this comes straight after PostgreSQL, where every table already knows its world and campaign (nothing is built twice in SQLite).
+Brought forward from Phase 7 (Loren, 2026-11-29) for a **bake-off**: two GMs each build their own world and campaign from scratch, and compare how they play. It happens once the backlog paused for productization is resolved, so this comes straight after PostgreSQL, where every table already knows its world and campaign (nothing is built twice in SQLite). **Changed 2026-12-05 (Loren): on SQLite.** With PostgreSQL deferred, 5b adds the worlds and campaigns, and the ownership columns, to the SQLite tables, and the repositories accept more than one world and campaign (today `assertSingle` refuses any but `SINGLE`).
 - Users carry a set of roles (`Role`: player, gm, admin; spectator coming), each granted, never implied by another (the domain has them from Phase 2). SQLite stores them already (`user_roles`, R3), so this phase adds the screens and the ownership, not the storage. The first GM, created at first start, gets admin; only an admin grants admin, to at most 3 users; any GM grants the GM and player roles, only an admin revokes the GM role (a revoked GM's worlds stay theirs, out of reach).
 - A GM authors only the worlds they created and runs campaigns only in them; as GM they see only their own work. Anyone plays where their character is. The rules are `@tew/services/access` (pure, tested from Phase 2); services check them on every call.
 - One login for every role; the current world and campaign are chosen per login, and `currentScope()` reads them.
