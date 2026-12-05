@@ -13,6 +13,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Next | 2026-11-29 | Two GMs each build a world and campaign, on SQLite (Loren, 2026-12-05): worlds and campaigns, ownership columns, repositories accepting more than one; roles; a GM authors only their own worlds. |
+| [48](#item-48) | BUG: free movement reveals the map at the destination before the walk | Code health | Queued | 2026-12-05 | Out of combat, a player's map shows what's around the end point as soon as they click, before their token walks there; a trap or trigger on the way may stop them short. The map should be revealed as they move. |
 | [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Later | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
 | [P2-D16](#item-p2-d16) | Removing a character goes through the services | Productization | Queued with P4 | 2026-12-03 | `deleteCharacter` in `lib/db/tokens` also removes the character's map tokens, round plans, stacks and sightings (found in P2-6a-6). |
 | [P5](#item-p5) | Phase 5: PostgreSQL | Productization | Descoped |  | Deferred 2026-12-05 (Loren): PostgreSQL waits for a concrete reason (47); 5b is done on SQLite. |
@@ -284,6 +285,11 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 ### 41. Item secrets found on the map don't reach the journal
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
+
+<a id="item-48"></a>
+### 48. BUG: free movement reveals the map at the destination before the walk
+
+Loren, 2026-12-05: in free movement (out of combat), when a player moves their token, the map is revealed at the end point of the move before the movement begins. A trap or other trigger may interrupt the walk and keep them from reaching it, so they've seen somewhere they never got to. The map should be revealed as they move (the fog growing from each spot stood on, as the working agreement's "Movement out of encounters" already says). Not investigated yet: whether the server records the end point too early, or the player's screen draws its fog from the token's final position while the walk is still playing.
 
 <a id="item-47"></a>
 ### 47. PostgreSQL
