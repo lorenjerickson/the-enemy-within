@@ -375,6 +375,8 @@ P5b-2a (2026-12-05, branch `m/p5b-2a`): the World area at `/world/:w` (its own m
 
 P5b-2b (2026-12-05, branch `m/p5b-2b`): locations and the map editor moved the same way (`app/(app)/_catalogue/locations`, mounted at `/world/[world]/locations/…`); the play page imports the map from there. Saving map changes rebuilds the world area (`revalidateWorld`) and tells play pages as before.
 
+P5b-3 (2026-12-05, branch `m/p5b-3`): the Run area at `/world/:w/campaign/:c/run/:r`: for its GM (route group `(gm)`, its own menu) the overview (was `/campaign`), characters (was `/campaign/characters`) and sessions (was `/sessions`); for everyone its lobby (was `/lobby`) and the session itself at `…/run/:r/play` (was `/play`). Only their page files moved: their components stay where they were. The world's authoring pages moved into a route group `(author)` so the run isn't under the world's GM menu. Pages link relative to their run, actions save back to it (`actionBase`, `revalidateRun`), play is refreshed by its run's address; links from outside any run use Run 1 (`lib/runOne.ts`) until runs are real (P5b-5). The old Campaign section keeps story, players, export and import.
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 

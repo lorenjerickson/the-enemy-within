@@ -1,6 +1,6 @@
 "use client";
 
-import { RUN_ONE } from "@/lib/where";
+import { RUN_ONE } from "@/lib/runOne";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { waitingSession } from "./actions";
