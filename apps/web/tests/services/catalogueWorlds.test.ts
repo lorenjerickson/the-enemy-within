@@ -4,7 +4,9 @@ import type { CampaignId, WorldId } from "@tew/domain";
 import { worldsService } from "@tew/services/worlds";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { sqliteWorlds } from "@/lib/db/worldsRepository";
-import { sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions } from "@/lib/db/catalogRepository";
+import { sqliteActions, sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions } from "@/lib/db/catalogRepository";
+import { assertGrantorEditable } from "@/lib/db/campaignRows";
+import type { ActionFields } from "@tew/services/catalog";
 import { deleteLibraryScript, listLibraryScripts, saveLibraryScript } from "@/lib/scriptLibrary";
 import { item, creature } from "../db/seed";
 import { mapsService } from "@tew/services/maps";
@@ -68,4 +70,24 @@ test("a campaign adds to its world's catalogue: it sees the world's, can't chang
   sqliteItems.saveItem(camp, hook, { ...rope, name: "Hook" });
   assert.equal(sqliteItems.items(camp).find((i) => i.id === hook)?.name, "Hook");
   assert.throws(() => sqliteItems.saveItem(world, hook, { ...rope, name: "Mine now" }), /read-only/);
+});
+
+test("what a world item grants (actions, effects while equipped) isn't changed from a campaign; a campaign's own item's is", () => {
+  const world = { worldId: 1 as WorldId }, camp = { worldId: 1 as WorldId, campaignId: 1 as CampaignId };
+  item({ name: "Torch" });
+  const torch = sqliteItems.items(world).find((i) => i.name === "Torch")!;
+  const mine = sqliteItems.saveItem(camp, null, { ...torch, name: "Lamp" });
+  const swing: ActionFields = {
+    name: "Swing", description: "", roll: "normal", attack: "", damage: "1d4", damageType: "fire", radius: 0, split: false, boosts: [], rollGrants: [],
+    durationAmount: 0, durationUnit: "", seconds: 2, rangeFt: 5, areaShape: "", areaFt: 0, saveDc: 12, saveAttr: "agility", saveHalf: false, areaLasts: false,
+    areaAt: "", areaFires: "end", targetWho: "enemy", targetCount: "one", targetN: 1, targets: "others", effects: [], kind: "action",
+  };
+  const a = sqliteActions.saveAction(world, null, { kind: "item", id: torch.id }, swing); // the world edits its own
+  assert.throws(() => sqliteActions.saveAction(camp, null, { kind: "item", id: torch.id }, swing), /From the world: read-only here/);
+  assert.throws(() => sqliteActions.saveAction(camp, a, { kind: "item", id: torch.id }, { ...swing, name: "Bash" }), /read-only/);
+  assert.throws(() => sqliteActions.removeAction(camp, a), /read-only/);
+  assert.throws(() => assertGrantorEditable({ item_id: torch.id }, 1), /read-only/, "its effects while equipped too");
+  sqliteActions.saveAction(camp, null, { kind: "item", id: mine }, swing);
+  assertGrantorEditable({ item_id: mine }, 1);
+  assert.equal(sqliteActions.actions(camp, { kind: "item", id: mine }).length, 1);
 });

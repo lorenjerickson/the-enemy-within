@@ -19,14 +19,14 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
   return (
     <div className="space-y-8">
       <ReadOnly when={locked} href={`/world/${scope.worldId}/items/${item.id}`}><ItemForm initial={item} /></ReadOnly>
-      <ReadOnly when={locked}>
+      <>
         <div className="max-w-2xl">
-          <ActionsSection scope={scope} by={{ kind: "item", id: item.id }} actions={services.actions.actions(scope, { kind: "item", id: item.id })} />
+          <ActionsSection scope={scope} readOnly={locked} by={{ kind: "item", id: item.id }} actions={services.actions.actions(scope, { kind: "item", id: item.id })} />
         </div>
         <div className="max-w-2xl">
-          <StandingEffects scope={scope} owner={{ item_id: item.id }} />
+          <StandingEffects scope={scope} readOnly={locked} owner={{ item_id: item.id }} />
         </div>
-      </ReadOnly>
+      </>
     </div>
   );
 }

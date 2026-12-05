@@ -17,3 +17,9 @@ export function assertEditable(table: "items" | "creatures" | "effects" | "libra
 
 /** The campaign a scope is in, if any: a world's scope has none (the World area), a campaign's or run's has one. */
 export const campaignOf = (scope: { worldId: number; campaignId?: number }): number | undefined => scope.campaignId;
+
+/** What an item or creature grants (its actions, its standing effects) is edited where the item or creature is (ranks: P5b-6b). */
+export function assertGrantorEditable(owner: { item_id: number } | { creature_id: number } | { rank_id: number }, campaignId?: number): void {
+  if ("item_id" in owner) assertEditable("items", owner.item_id, campaignId);
+  else if ("creature_id" in owner) assertEditable("creatures", owner.creature_id, campaignId);
+}

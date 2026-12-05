@@ -1,9 +1,10 @@
 "use server";
 
-import { revalidateWorld } from "@/lib/where";
+import { actionScope, revalidateWorld } from "@/lib/where";
+import { assertGrantorEditable } from "@/lib/db/campaignRows";
 import { requireGm } from "@/lib/auth";
 import { catalogCopy, getStandingUses, setStandingEffects } from "@/lib/db/effects";
-import { currentScope, services } from "@/lib/services";
+import { services } from "@/lib/services";
 import { retune } from "@/lib/effectCopy";
 import type { Effect, WhenEnds } from "@tew/engine/effects";
 
@@ -13,7 +14,9 @@ import type { Effect, WhenEnds } from "@tew/engine/effects";
  */
 export async function saveStandingEffects(owner: { item_id: number } | { creature_id: number }, formData: FormData) {
   await requireGm();
-  const known = new Set(services.effects.effects(currentScope()).map((e): number => e.id)), had = getStandingUses(owner);
+  const scope = await actionScope();
+  assertGrantorEditable(owner, scope.campaignId); // a world item's or creature's, not from a campaign
+  const known = new Set(services.effects.effects(scope).map((e): number => e.id)), had = getStandingUses(owner);
   const sent = (() => { try { return JSON.parse(String(formData.get("copies") ?? "{}")) as Record<string, Effect>; } catch { return {}; } })();
   const ids = [...new Set(formData.getAll("effect").map(Number))].filter((id) => known.has(id) || had.some((u) => u.id === id));
   setStandingEffects(owner, ids.map((id) => {

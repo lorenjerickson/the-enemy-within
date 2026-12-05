@@ -22,14 +22,14 @@ export default async function EditCreature({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-8">
       <ReadOnly when={locked} href={`/world/${scope.worldId}/bestiary/${creature.id}`}><CreatureForm items={items} initial={creature} /></ReadOnly>
-      <ReadOnly when={locked}>
+      <>
         <div className="max-w-2xl">
-          <ActionsSection scope={scope} by={{ kind: "creature", id: creature.id }} actions={services.actions.actions(scope, { kind: "creature", id: creature.id })} />
+          <ActionsSection scope={scope} readOnly={locked} by={{ kind: "creature", id: creature.id }} actions={services.actions.actions(scope, { kind: "creature", id: creature.id })} />
         </div>
         <div className="max-w-2xl">
-          <StandingEffects scope={scope} owner={{ creature_id: creature.id }} />
+          <StandingEffects scope={scope} readOnly={locked} owner={{ creature_id: creature.id }} />
         </div>
-      </ReadOnly>
+      </>
     </div>
   );
 }

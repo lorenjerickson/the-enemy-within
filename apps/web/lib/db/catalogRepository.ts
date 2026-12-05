@@ -9,7 +9,7 @@ import { addRankModifier, deleteProfession, deleteRank, grantItem, listRankItems
 import { listActions, removeAction, saveAction } from "@/lib/db/actions";
 import { getCreature, listCreatures, saveCreature } from "@/lib/db/creatures";
 import { getItem, listItems, saveItem } from "@/lib/db/items";
-import { assertEditable, campaignOf } from "@/lib/db/campaignRows";
+import { assertEditable, assertGrantorEditable, campaignOf } from "@/lib/db/campaignRows";
 
 /** The catalogue in SQLite: today's one world (any other is refused until Phase 5). */
 const toItem = (r: Row): Item => ({ ...r, id: r.id as ItemId }); // the item as stored is the domain's (since I1)
@@ -84,6 +84,7 @@ export const sqliteRankGrants: RankGrantRepository = {
 };
 
 /** Actions: the `actions` table; who grants one is its rank_id, item_id or creature_id. */
+type ActionOwnerRow = { rank_id: number | null; item_id: number | null; creature_id: number | null };
 const ownerOf = (by: ActionGrantor): ActionOwner =>
   by.kind === "rank" ? { rank_id: by.id } : by.kind === "item" ? { item_id: by.id } : { creature_id: by.id };
 const grantorOf = (r: ActionRow): ActionGrantor =>
@@ -109,10 +110,16 @@ export const sqliteActions: ActionRepository = {
   actions(scope, by) { knownWorld(scope); return listActions(ownerOf(by)).map(toAction); },
   saveAction(scope, id, by, a) {
     knownWorld(scope);
+    assertGrantorEditable(ownerOf(by), campaignOf(scope));
     if (id !== null) { saveAction(id, ownerOf(by), actionRow(a)); return id; }
     return db.transaction(() => { saveAction(null, ownerOf(by), actionRow(a)); return lastId() as ActionId; })();
   },
-  removeAction(scope, id) { knownWorld(scope); removeAction(id); },
+  removeAction(scope, id) {
+    knownWorld(scope);
+    const r = db.prepare<[number], ActionOwnerRow>("SELECT rank_id, item_id, creature_id FROM actions WHERE id = ?").get(id);
+    if (r) assertGrantorEditable(r.item_id !== null ? { item_id: r.item_id } : r.creature_id !== null ? { creature_id: r.creature_id } : { rank_id: r.rank_id! }, campaignOf(scope));
+    removeAction(id);
+  },
 };
 
 /** The effect catalogue: the `effects` table (its lifecycle as columns, its rules as JSON). */

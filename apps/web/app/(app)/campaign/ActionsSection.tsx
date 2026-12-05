@@ -18,14 +18,21 @@ function effectOptions(effects: Effect[], grants: { id: number }[]): EffectOptio
 }
 
 /** Lists, adds and edits the actions a grantor (a rank, an item or a creature) grants. */
-export default function ActionsSection({ by, actions, scope = currentScope() }: { by: ActionGrantor; actions: Action[]; scope?: WorldScope }) {
+export default function ActionsSection({ by, actions, scope = currentScope(), readOnly = false }: { by: ActionGrantor; actions: Action[]; scope?: WorldScope; readOnly?: boolean }) {
   const effects = services.effects.effects(scope);
   const toApply = new Map(effects.map((e) => [e.id as number, (e)]));
   return (
     <div className="space-y-2">
       <h3 className="font-semibold">Actions</h3>
       {actions.length === 0 && <p className="text-sm opacity-60">None</p>}
-      {actions.map((a) => (
+      {readOnly && actions.map((a) => ( // a world item's or creature's, in a campaign (P5b-6a): what it grants, nothing to change
+        <div key={a.id}>
+          <span className="font-medium">{a.name}</span>{" "}
+          <span className="text-sm opacity-70">{actionSentence(gearOf(a, (id) => toApply.get(id)))}</span>
+          {a.description && <div className="text-sm opacity-60">{a.description}</div>}
+        </div>
+      ))}
+      {!readOnly && actions.map((a) => (
         <div key={`${a.id}:${JSON.stringify(a)}`} className="flex items-start gap-2">
           <details className="flex-1">
             <summary className="link link-hover list-none">
@@ -40,10 +47,10 @@ export default function ActionsSection({ by, actions, scope = currentScope() }: 
           </form>
         </div>
       ))}
-      <details key={actions.length}>
+      {!readOnly && <details key={actions.length}>
         <summary className="btn btn-ghost btn-xs">+ Add action</summary>
         <ActionInterview action={submitAction.bind(null, by, null)} catalogEffects={effects} effectOptions={effectOptions(effects, [])} itemOwned={by.kind === "item"} catalog={effects} />
-      </details>
+      </details>}
     </div>
   );
 }

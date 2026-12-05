@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateWorld } from "@/lib/where";
+import { actionScope, revalidateWorld } from "@/lib/where";
 import { has } from "@tew/services/access";
 
 import { AREA_SHAPES, areaFires, type AreaShape } from "@/lib/aoe";
@@ -82,7 +82,7 @@ export async function submitAction(by: ActionGrantor, actionId: number | null, f
   const duration_amount = Math.max(1, Math.round(Number(formData.get("duration_amount")) || 1));
 
   const postedCopies = (() => { try { return JSON.parse(String(formData.get("effect_copies") ?? "{}")) as Record<string, Effect>; } catch { return {}; } })();
-  services.actions.save(currentScope(), actionId as ActionId | null, by, <ActionFields>{ // the form's ids, as the domain's
+  services.actions.save(await actionScope(), actionId as ActionId | null, by, <ActionFields>{ // the form's ids, as the domain's
     name: text("name"),
     description: text("description"),
     roll,
@@ -107,7 +107,7 @@ export async function submitAction(by: ActionGrantor, actionId: number | null, f
     // Each effect a copy (backlog W): kept ones keep theirs, new ones are copied from the catalog as it is now.
     // A copy tuned in the form: only what a copy may change is taken from it (retune), onto the copy so far.
     effects: withCopies((["self", "target"] as const).flatMap((on) => formData.getAll(`effect_${on}`).map((v) => ({ id: Number(v), on })).filter((c) => Number.isInteger(c.id) && c.id > 0)),
-      actionId === null ? [] : services.actions.actions(currentScope(), by).find((x) => x.id === actionId)?.effects ?? [], (was, now) => was.id === now.id && (was as { on?: string }).on === now.on)
+      actionId === null ? [] : services.actions.actions(await actionScope(), by).find((x) => x.id === actionId)?.effects ?? [], (was, now) => was.id === now.id && (was as { on?: string }).on === now.on)
       .map((c) => { const sent = postedCopies[`${c.on}:${c.id}`]; return sent && c.copy ? { ...c, copy: retune(c.copy, sent) } : c; }),
   });
   revalidateWorld(); // the grantor's page (a rank, an item, a creature) is in the world area
@@ -115,7 +115,7 @@ export async function submitAction(by: ActionGrantor, actionId: number | null, f
 
 export async function deleteAction(by: ActionGrantor, actionId: number) {
   await requireGm();
-  services.actions.remove(currentScope(), actionId as ActionId);
+  services.actions.remove(await actionScope(), actionId as ActionId);
   revalidateWorld(); // the grantor's page (a rank, an item, a creature) is in the world area
 }
 
