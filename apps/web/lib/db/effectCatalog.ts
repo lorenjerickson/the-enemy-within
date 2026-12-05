@@ -3,6 +3,7 @@
  * seeded effects). The app reaches it through services.effects (the ratchet bars app/ from this file); effects on
  * tokens, strain, standing effects and copies stay in lib/db/effects.ts for their own steps.
  */
+import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
 import { NEW_EFFECT_LIFECYCLE, forRounds } from "@tew/engine/effects";
 import type { Effect, Modifier, Lifecycle, Duration } from "@tew/engine/effects";
@@ -19,8 +20,9 @@ const parseEffect = (r: EffectRow): Effect => {
   return { ...(e as unknown as Effect), modifiers: JSON.parse(row.modifiers as string) as Modifier[] };
 };
 
-/** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). */
-export function listEffectDefs(): Effect[] {
+/** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). Read once per render. */
+export const listEffectDefs = cache(listEffectDefsNow);
+function listEffectDefsNow(): Effect[] {
   const raw = db.prepare<[], EffectRow>("SELECT * FROM effects ORDER BY name").all().map(parseEffect);
   const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.effect);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;

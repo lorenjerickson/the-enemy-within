@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { asSpeed, feetPerSecond, speedChangeFtPerRound } from "@/lib/speed";
 /**
  * Everything that changes a creature's numbers right now, in one place, so every roll and every speed sees the same
@@ -36,17 +37,22 @@ export function professionStatuses(characterId: number | null): Status[] {
   });
 }
 
+// Read once per render (P4-2): who a token is and what it wears, a creature's name and gear, a character's gear.
+const tokenGearRow = cache((tokenId: number) => db.prepare<[number], { creature_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_id, character_id, equipment FROM map_tokens WHERE id = ?").get(tokenId));
+const creatureGearRow = cache((id: number) => db.prepare<[number], { name: string; equipment: string }>("SELECT name, equipment FROM creatures WHERE id = ?").get(id));
+const characterGearRow = cache((id: number) => db.prepare<[number], { equipment: string }>("SELECT equipment FROM characters WHERE id = ?").get(id));
+
 /**
  * A token's standing effects: a creature's own (always on) and those of what it has equipped, each with where it
  * comes from ("Giant Rat", "Rubber gloves").
  */
 export function standingEffects(tokenId: number, equipment?: Equipment): (EffectDef & { from: string })[] {
-  const t = db.prepare<[number], { creature_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_id, character_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = tokenGearRow(tokenId);
   if (!t) return [];
   const all = listEffectDefs(), byId = (uses: EffectUse[], from: string) => uses.flatMap((u) => { const e = u.copy ?? all.find((x) => x.id === u.id); return e ? [{ ...e, from }] : []; }); // each use's own copy (backlog W), else the catalog's
-  const creature = t.creature_id ? db.prepare<[number], { name: string; equipment: string }>("SELECT name, equipment FROM creatures WHERE id = ?").get(t.creature_id) : undefined;
+  const creature = t.creature_id ? creatureGearRow(t.creature_id) : undefined;
   const worn: Equipment = equipment ?? JSON.parse(
-    (t.character_id ? db.prepare<[number], { equipment: string }>("SELECT equipment FROM characters WHERE id = ?").get(t.character_id)?.equipment : t.equipment ?? creature?.equipment) ?? "{}",
+    (t.character_id ? characterGearRow(t.character_id)?.equipment : t.equipment ?? creature?.equipment) ?? "{}",
   );
   return [
     ...(t.creature_id && creature ? byId(getStandingUses({ creature_id: t.creature_id }), creature.name) : []),

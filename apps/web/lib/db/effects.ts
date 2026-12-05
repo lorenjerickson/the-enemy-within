@@ -1,3 +1,4 @@
+import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import { db } from "@/lib/db/connection";
 import { afterLeaving, landingRounds, reapplied, roundsLeftText, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
@@ -25,9 +26,9 @@ const standingTable = (owner: { item_id: number } | { creature_id: number }) => 
 
 /** An item's (while equipped) or a creature's (always) effects, each with its copy. */
 export function getStandingUses(owner: { item_id: number } | { creature_id: number }): EffectUse[] {
-  const [table, id] = standingTable(owner);
-  return usesOf(db.prepare<[number], { effects: string }>(`SELECT effects FROM ${table} WHERE id = ?`).get(id)?.effects ?? "[]");
+  return standingUsesOf(...standingTable(owner));
 }
+const standingUsesOf = cache((table: string, id: number): EffectUse[] => usesOf(db.prepare<[number], { effects: string }>(`SELECT effects FROM ${table} WHERE id = ?`).get(id)?.effects ?? "[]")); // read once per render
 
 /** Their catalog ids (what the editors pick). */
 export const getStandingEffects = (owner: { item_id: number } | { creature_id: number }): number[] => getStandingUses(owner).map((u) => u.id);

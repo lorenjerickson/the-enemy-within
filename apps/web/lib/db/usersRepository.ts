@@ -1,3 +1,4 @@
+import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import crypto from "node:crypto";
 import { Role, type User, type UserId } from "@tew/domain";
 import type { UserRepository } from "@tew/services/users";
@@ -8,12 +9,12 @@ import { hashPassword, verifyPassword } from "@/lib/db/users";
 const USER_COLUMNS = "id, name, username, contact, must_change_password";
 type Row = { id: number; name: string; username: string; contact: string | null; must_change_password: number };
 
-const rolesOf = (id: number): Role[] =>
-  db.prepare<[number], { role: string }>("SELECT role FROM user_roles WHERE user_id = ? ORDER BY rowid").all(id).map((r) => Role.parse(r.role));
+const rolesOf = cache((id: number): Role[] =>
+  db.prepare<[number], { role: string }>("SELECT role FROM user_roles WHERE user_id = ? ORDER BY rowid").all(id).map((r) => Role.parse(r.role))); // read once per render
 const toUser = (r: Row): User => ({
   id: r.id as UserId, name: r.name, username: r.username, contact: r.contact, roles: rolesOf(r.id), mustChangePassword: r.must_change_password === 1,
 });
-const byId = (id: number) => db.prepare<[number], Row>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).get(id);
+const byId = cache((id: number) => db.prepare<[number], Row>(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).get(id)); // read once per render
 const isAdmin = (id: number) => !!db.prepare<[number], { n: number }>("SELECT 1 AS n FROM user_roles WHERE user_id = ? AND role = 'admin'").get(id);
 
 export const sqliteUsers: UserRepository = {

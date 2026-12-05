@@ -2,6 +2,7 @@
  * The item catalogue as stored (the items table, its snake_case columns read as the domain's fields). The app reaches it
  * through services.items (the ratchet bars app/ from this file); rank grants and containers stay in lib/db/catalog.ts.
  */
+import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import { db } from "@/lib/db/connection";
 import type { Item } from "@tew/engine/catalog";
 
@@ -15,7 +16,9 @@ export function listItems(): Item[] {
   return db.prepare<[], ItemRow>(`SELECT ${ITEM_COLUMNS} FROM items ORDER BY name`).all().map(parseItem);
 }
 
-export function getItem(id: number): Item | undefined {
+/** One catalogue item (read once per render). */
+export const getItem = cache(getItemNow);
+function getItemNow(id: number): Item | undefined {
   const row = db.prepare<[number], ItemRow>(`SELECT ${ITEM_COLUMNS} FROM items WHERE id = ?`).get(id);
   return row && parseItem(row);
 }
