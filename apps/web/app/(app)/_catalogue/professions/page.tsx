@@ -1,3 +1,4 @@
+import { fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import FilterableList from "@/app/(app)/FilterableList";
@@ -11,7 +12,7 @@ export default async function Professions({ params }: { params: Promise<Where> }
   const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const professions = services.professions.professions(scope);
+  const professions = services.professions.professions(scope), world = services.professions.professions({ worldId: scope.worldId }).map((g) => g.id);
 
   return (
     <section className="space-y-4 max-w-2xl">
@@ -21,7 +22,7 @@ export default async function Professions({ params }: { params: Promise<Where> }
       </div>
       <FilterableList empty="No professions yet." entries={professions.map((g) => {
         const ranks = services.professions.ranks(scope, g.id as ProfessionId).length, first = services.professions.startingRanks(scope, g.id as ProfessionId).map((r) => r.name).join(" or ");
-        return { id: g.id, href: `${base}/professions/${g.id}`, name: g.name, description: g.description, note: `${first ? `starts as ${first} · ` : ""}${ranks} rank${ranks === 1 ? "" : "s"}` };
+        return { id: g.id, href: `${base}/professions/${g.id}`, name: g.name, description: g.description, note: `${first ? `starts as ${first} · ` : ""}${ranks} rank${ranks === 1 ? "" : "s"}`, badge: fromWorld(scope, world, g.id) ? "World" : undefined };
       })} />
     </section>
   );

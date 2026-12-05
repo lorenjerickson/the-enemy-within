@@ -1,3 +1,4 @@
+import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import type { LocationId } from "@tew/domain";
 import { currentScope, services } from "@/lib/services";
@@ -23,6 +24,8 @@ export default async function EditLocation({
   const location = services.maps.location(scopeOf(await params), Number((await params).id) as LocationId); // only this world's
   if (!location) notFound();
   const levels = services.maps.levels(currentScope(), location.id);
+  const scope = scopeOf(await params), locked = fromWorld(scope, services.maps.locations({ worldId: scope.worldId }).map((l) => l.id), location.id);
+  const inWorld = `/world/${scope.worldId}/locations/${location.id}`; // the map's own address in the world, for "Edit in the world"
   const { level: levelParam, tab: tabParam } = await searchParams;
   const level = levels.find((l) => l.id === Number(levelParam)) ?? levels[0];
   // One tab per slice of a location's data; the map is where most of the work happens, so it's first.
@@ -40,18 +43,19 @@ export default async function EditLocation({
           ))}
         </div>
         {/* Saves the Details form from any tab; right-aligned with the editing surface. */}
-        <button form={LOCATION_FORM_ID} className="btn btn-primary btn-sm ml-auto mb-2">Save location</button>
+        {!locked && <button form={LOCATION_FORM_ID} className="btn btn-primary btn-sm ml-auto mb-2">Save location</button>}
       </div>
       {/* Always rendered (hidden on other tabs) so the header's Save button works from any tab. */}
       <div className={tab === "details" ? "" : "hidden"}>
-        <LocationForm scope={scopeOf(await params)} initial={location} />
+        <ReadOnly when={locked} href={`${inWorld}?tab=details`}><LocationForm scope={scope} initial={location} /></ReadOnly>
       </div>
       {tab === "details" ? null : (
       <div className="space-y-3">
         <div className="max-w-4xl">
-          <LevelBar locationId={location.id} levels={levels.map(({ id, name }) => ({ id, name }))} currentId={level.id} />
+          <LevelBar locationId={location.id} levels={levels.map(({ id, name }) => ({ id, name }))} currentId={level.id} readOnly={locked} />
+          <ReadOnly when={locked} href={inWorld}>{null}</ReadOnly>
         </div>
-        <LevelMap locationId={location.id} level={level} levels={levels} />
+        <LevelMap locationId={location.id} level={level} levels={levels} readOnly={locked} /* a world map in a campaign: the players' view, nothing to change */ />
       </div>
       )}
     </div>

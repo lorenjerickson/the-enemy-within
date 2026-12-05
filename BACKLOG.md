@@ -393,6 +393,8 @@ P5b-6a (2026-12-05, branch `m/p5b-6`): the Campaign area at `/world/:w/campaign/
 
 P5b-6a fix (2026-12-05, branch `m/p5b-6a-fix`, after Loren's click-through): a world item in a campaign still showed Upload, + Add action and the effect ticks (the read-only wrapper hid only buttons), and saving its actions or effects while equipped wasn't checked. Now its actions and effects show as plain text (`readOnly` on ActionsSection and StandingEffects), the form hides every control, and storage refuses a campaign changing a world item's or creature's actions or effects. Found on the way: those two save actions read Run 1's scope, not the page's, so in a world other than World 1 they checked effects against the wrong catalogue (since P5b-4a); they use the page's now.
 
+P5b-6b (2026-12-05, branch `m/p5b-6b`): Professions and Locations in the Campaign area. Both get `campaign_id`; a profession's ranks, and what a rank grants (modifiers, items, actions), are edited where the profession is; storage refuses the rest. A world profession and its ranks open read-only (their add, move and remove controls gone). A world location opens with its details read-only and its map in the players' view (the map editor's existing read-only mode: no walls, triggers, secrets or other GM-only layers); you can still switch levels. Every map action checks its location first (`guardLocation`): from the Campaign area a world location is refused; in a run the GM's edits still go to the world's map until runs have their own copy (P5b-7). The level picker kept the campaign out of its address; fixed. Not screen-checked by Claude (no way to reach the dev server from its shell).
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 

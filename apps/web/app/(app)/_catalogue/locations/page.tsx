@@ -1,3 +1,4 @@
+import { fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import { services } from "@/lib/services";
 import Link from "next/link";
@@ -10,6 +11,7 @@ export default async function Locations({ params }: { params: Promise<Where> }) 
   const base = baseOf(await params);
   await connection();
   await requireGm();
+  const scope = scopeOf(await params), world = services.maps.locations({ worldId: scope.worldId }).map((l) => l.id);
 
   return (
     <section className="space-y-4 max-w-2xl">
@@ -19,12 +21,13 @@ export default async function Locations({ params }: { params: Promise<Where> }) 
       </div>
       <FilterableList
         empty="No locations yet."
-        entries={withPaths(services.maps.locations(scopeOf(await params))).map((l) => ({
+        entries={withPaths(services.maps.locations(scope)).map((l) => ({
           id: l.id,
           href: `${base}/locations/${l.id}`,
           name: l.name,
           description: l.description,
           note: l.path || undefined,
+          badge: fromWorld(scope, world, l.id) ? "World" : undefined,
         }))}
       />
     </section>

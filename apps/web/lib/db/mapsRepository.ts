@@ -11,11 +11,12 @@ import {
 } from "@/lib/db/maps";
 import { db } from "@/lib/db/connection";
 import { knownWorld } from "@/lib/db/worldsRepository";
+import { assertEditable, campaignOf } from "@/lib/db/campaignRows";
 
 export const sqliteMaps: MapRepository = {
-  locations(scope) { knownWorld(scope); return listLocations(scope.worldId).map(({ path: _p, ...l }) => ({ ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId })); },
-  location(scope, id) { knownWorld(scope); const l = getLocation(id, scope.worldId); return l ? { ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId } : undefined; },
-  saveLocation(scope, id, l) { knownWorld(scope); return saveLocation(id, l, scope.worldId) as LocationId; },
+  locations(scope) { knownWorld(scope); return listLocations(scope.worldId, campaignOf(scope)).map(({ path: _p, ...l }) => ({ ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId })); },
+  location(scope, id) { knownWorld(scope); const l = getLocation(id, scope.worldId, campaignOf(scope)); return l ? { ...l, id: l.id as LocationId, parentId: l.parentId as LocationId | null, worldId: scope.worldId } : undefined; },
+  saveLocation(scope, id, l) { knownWorld(scope); if (id !== null) assertEditable("locations", id, campaignOf(scope)); return saveLocation(id, l, scope.worldId, campaignOf(scope)) as LocationId; },
   levels(scope, locationId) { assertSingle(scope); return listLevels(locationId).map((l) => ({ ...l, id: l.id as LevelId, locationId: l.locationId as LocationId })); },
   level(scope, levelId) {
     assertSingle(scope);

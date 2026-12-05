@@ -4,6 +4,7 @@
  * rank stays in lib/db/catalog.ts for the characters area.
  */
 import { db } from "@/lib/db/connection";
+import { SEEN, seenBy } from "@/lib/db/campaignRows";
 import { ITEM_COLUMNS, parseItem, type ItemRow } from "@/lib/db/items";
 import { SINGLE } from "@tew/services/scope";
 import type { CharacterId } from "@tew/domain";
@@ -20,9 +21,9 @@ export function rankChain(rankId: number): number[] {
   return chain;
 }
 
-/** A world's professions. */
-export function listProfessions(worldId: number): Profession[] {
-  return db.prepare<[number], Profession>("SELECT id, name, description FROM professions WHERE world_id = ? ORDER BY name").all(worldId);
+/** A world's professions, and in a campaign its own too. */
+export function listProfessions(worldId: number, campaignId?: number): Profession[] {
+  return db.prepare<[number, number], Profession>(`SELECT id, name, description FROM professions WHERE world_id = ? AND ${SEEN} ORDER BY name`).all(worldId, seenBy(campaignId));
 }
 
 export function getProfession(id: number): Profession | undefined {
@@ -30,14 +31,14 @@ export function getProfession(id: number): Profession | undefined {
 }
 
 /** Inserts when id is null, otherwise updates. Returns the id. */
-export function saveProfession(id: number | null, g: Omit<Profession, "id">, worldId = 1): number {
-  if (id === null) return Number(db.prepare<Omit<Profession, "id"> & { worldId: number }>("INSERT INTO professions (name, description, world_id) VALUES (@name, @description, @worldId)").run({ ...g, worldId }).lastInsertRowid);
+export function saveProfession(id: number | null, g: Omit<Profession, "id">, worldId = 1, campaignId?: number): number {
+  if (id === null) return Number(db.prepare<Omit<Profession, "id"> & { worldId: number; campaignId: number | null }>("INSERT INTO professions (name, description, world_id, campaign_id) VALUES (@name, @description, @worldId, @campaignId)").run({ ...g, worldId, campaignId: campaignId ?? null }).lastInsertRowid);
   db.prepare<Profession>("UPDATE professions SET name = @name, description = @description WHERE id = @id").run({ ...g, id });
   return id;
 }
 
-export function listAllRanks(worldId: number): Rank[] {
-  return db.prepare<[number], Rank>("SELECT r.id, r.name, r.description, r.profession_id AS professionId FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ? ORDER BY r.name").all(worldId);
+export function listAllRanks(worldId: number, campaignId?: number): Rank[] {
+  return db.prepare<[number, number], Rank>(`SELECT r.id, r.name, r.description, r.profession_id AS professionId FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ? AND (p.campaign_id IS NULL OR p.campaign_id = ?) ORDER BY r.name`).all(worldId, seenBy(campaignId));
 }
 
 /** A profession's ranks. */

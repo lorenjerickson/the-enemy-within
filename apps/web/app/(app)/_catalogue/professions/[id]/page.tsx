@@ -1,3 +1,4 @@
+import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +17,7 @@ export default async function EditProfession({ params }: { params: Promise<{ id:
   await requireGm();
   const profession = services.professions.profession(scope, Number((await params).id) as ProfessionId);
   if (!profession) notFound();
+  const locked = fromWorld(scope, services.professions.professions({ worldId: scope.worldId }).map((g) => g.id), profession.id);
   const first = services.professions.startingRanks(scope, profession.id as ProfessionId), total = services.professions.ranks(scope, profession.id as ProfessionId).length;
 
   return (
@@ -23,7 +25,7 @@ export default async function EditProfession({ params }: { params: Promise<{ id:
       <Link href={`${base}/professions`} className="link link-hover text-sm">← Back to professions</Link>
       <div className="space-y-3">
         <h2 className="text-xl font-semibold">Edit profession</h2>
-        <ProfessionFields initial={profession} />
+        <ReadOnly when={locked} href={`/world/${scope.worldId}/professions/${profession.id}`}><ProfessionFields initial={profession} /></ReadOnly>
       </div>
       <div className="space-y-2" data-starting-ranks>
         <h3 className="font-semibold">Starting rank{first.length === 1 ? "" : "s"}</h3>
@@ -38,13 +40,13 @@ export default async function EditProfession({ params }: { params: Promise<{ id:
             ))}
           </ul>
         )}
-        <form key={first.length} action={addStartingRank.bind(null, profession.id)} className="flex items-center gap-2 pt-2">
+        {!locked && <form key={first.length} action={addStartingRank.bind(null, profession.id)} className="flex items-center gap-2 pt-2">
           <input name="name" required placeholder="New starting rank" className="input input-sm" />
           <button className="btn btn-primary btn-sm">Add starting rank</button>
-        </form>
+        </form>}
       </div>
-      {total === 0 && <RemoveButton label="Remove profession" warning={`Remove ${profession.name} for good?`} onConfirm={removeProfession.bind(null, profession.id)} />}
-      {total > 0 && <p className="text-xs opacity-60">To remove this profession, remove its ranks first.</p>}
+      {!locked && total === 0 && <RemoveButton label="Remove profession" warning={`Remove ${profession.name} for good?`} onConfirm={removeProfession.bind(null, profession.id)} />}
+      {!locked && total > 0 && <p className="text-xs opacity-60">To remove this profession, remove its ranks first.</p>}
     </section>
   );
 }

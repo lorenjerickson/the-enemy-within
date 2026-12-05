@@ -9,12 +9,13 @@ export const fromWorld = (scope: { campaignId?: number }, worldIds: number[], id
   scope.campaignId !== undefined && worldIds.includes(id);
 
 /** A world entry in a campaign: its form disabled and every control gone (buttons, button-like labels such as Upload,
- * openers); storage refuses the change too (lib/db/campaignRows.ts). With `href`, the line saying so, after it. */
-export function ReadOnly({ when, href, children }: { when: boolean; href?: string; children: ReactNode }) {
+ * openers); storage refuses the change too (lib/db/campaignRows.ts). With `href`, the line saying so, after it;
+ * `hideForms`: a section's add and remove forms go too (what's left is what it has). */
+export function ReadOnly({ when, href, hideForms = false, children }: { when: boolean; href?: string; hideForms?: boolean; children: ReactNode }) {
   if (!when) return <>{children}</>;
   return (
     <>
-      <fieldset disabled className="contents [&_button]:hidden [&_.btn]:hidden [&_summary]:hidden">{children}</fieldset>
+      <fieldset disabled className={`contents [&_button]:hidden [&_.btn]:hidden [&_summary]:hidden ${hideForms ? "[&_form]:hidden" : ""}`}>{children}</fieldset>
       {href && (
         <p className="max-w-2xl text-sm">
           From the world: read-only here. <Link href={href} className="link">Edit in the world</Link>

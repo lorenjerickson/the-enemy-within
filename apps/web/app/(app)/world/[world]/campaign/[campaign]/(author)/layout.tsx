@@ -16,8 +16,10 @@ const CAMPAIGN_NAV = [
   { href: "/campaign/players", label: "Players", old: true },
   { href: "/items", label: "Items" },
   { href: "/bestiary", label: "Bestiary" },
+  { href: "/professions", label: "Professions" },
   { href: "/effects", label: "Effects" },
   { href: "/scripts", label: "Scripts" },
+  { href: "/locations", label: "Locations" },
 ];
 
 export default async function CampaignLayout({ children, params }: { children: ReactNode; params: Promise<{ world: string; campaign: string }> }) {

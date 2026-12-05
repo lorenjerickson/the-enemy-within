@@ -4,8 +4,8 @@ import type { CampaignId, WorldId } from "@tew/domain";
 import { worldsService } from "@tew/services/worlds";
 import { sqliteUsers } from "@/lib/db/usersRepository";
 import { sqliteWorlds } from "@/lib/db/worldsRepository";
-import { sqliteActions, sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions } from "@/lib/db/catalogRepository";
-import { assertGrantorEditable } from "@/lib/db/campaignRows";
+import { sqliteActions, sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
+import { assertEditable, assertGrantorEditable } from "@/lib/db/campaignRows";
 import type { ActionFields } from "@tew/services/catalog";
 import { deleteLibraryScript, listLibraryScripts, saveLibraryScript } from "@/lib/scriptLibrary";
 import { item, creature } from "../db/seed";
@@ -90,4 +90,32 @@ test("what a world item grants (actions, effects while equipped) isn't changed f
   sqliteActions.saveAction(camp, null, { kind: "item", id: mine }, swing);
   assertGrantorEditable({ item_id: mine }, 1);
   assert.equal(sqliteActions.actions(camp, { kind: "item", id: mine }).length, 1);
+});
+
+test("a campaign adds professions and locations; a world profession (its ranks, what they grant) and location stay the world's", () => {
+  const world = { worldId: 1 as WorldId }, camp = { worldId: 1 as WorldId, campaignId: 1 as CampaignId };
+  const watch = sqliteProfessions.saveProfession(world, null, { name: "Watch", description: "" });
+  const recruit = sqliteProfessions.saveRank(world, null, { name: "Recruit", description: "", professionId: watch });
+  const guild = sqliteProfessions.saveProfession(camp, null, { name: "Guild", description: "" });
+  assert.ok(sqliteProfessions.professions(camp).some((p) => p.id === watch) && sqliteProfessions.professions(camp).some((p) => p.id === guild));
+  assert.ok(!sqliteProfessions.professions(world).some((p) => p.id === guild), "the world doesn't see the campaign's");
+  assert.throws(() => sqliteProfessions.saveProfession(camp, watch, { name: "Night watch", description: "" }), /From the world: read-only here/);
+  assert.throws(() => sqliteProfessions.saveRank(camp, null, { name: "Sergeant", description: "", professionId: watch }), /read-only/);
+  assert.throws(() => sqliteProfessions.saveRank(camp, recruit, { name: "Rookie", description: "", professionId: watch }), /read-only/);
+  assert.throws(() => sqliteProfessions.deleteRank(camp, recruit), /read-only/);
+  assert.throws(() => sqliteRankGrants.addModifier(camp, recruit, { target: "might", value: "+1" } as never), /read-only/);
+  assert.throws(() => assertGrantorEditable({ rank_id: recruit }, 1), /read-only/, "nor its actions");
+  const apprentice = sqliteProfessions.saveRank(camp, null, { name: "Apprentice", description: "", professionId: guild });
+  sqliteRankGrants.addModifier(camp, apprentice, { target: "might", value: "+1" } as never);
+  assert.deepEqual(sqliteProfessions.ranks(camp).map((r) => r.name).filter((n) => n === "Recruit" || n === "Apprentice").sort(), ["Apprentice", "Recruit"]);
+  assert.ok(!sqliteProfessions.ranks(world).some((r) => r.id === apprentice));
+
+  const maps = mapsService(sqliteMaps);
+  const town = maps.saveLocation(world, null, { parentId: null, name: "Town", description: "" });
+  const inn = maps.saveLocation(camp, null, { parentId: town, name: "Inn", description: "" }); // inside a world location
+  assert.ok(maps.locations(camp).some((l) => l.id === town) && maps.location(camp, inn));
+  assert.equal(maps.location(world, inn), undefined, "the world doesn't see the campaign's");
+  assert.throws(() => maps.saveLocation(camp, town, { parentId: null, name: "City", description: "" }), /read-only/);
+  assert.throws(() => assertEditable("locations", town, 1), /read-only/, "nor its map (every map action checks this)");
+  assertEditable("locations", inn, 1);
 });

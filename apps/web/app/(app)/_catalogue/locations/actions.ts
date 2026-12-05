@@ -19,9 +19,23 @@ import { audioFromForm, imageFromForm } from "@/lib/images";
 import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/lib/aoe";
 import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/levelHazards";
 import { currentScope, services } from "@/lib/services";
+import { assertEditable } from "@/lib/db/campaignRows";
 import type { LevelSettings } from "@tew/services/maps";
 
 /** The maps service with this file's plain ids (from forms and the map) taken as the domain's. */
+
+/**
+ * From the Campaign area, a world location (and its map: levels, walls, lights, sounds…) is read-only (P5b-6b); the
+ * World area edits only the world's. In a run (play) the GM's edits still go to the world's map until a run has its own
+ * copy (P5b-7). Every map action names its location first, so this is the one check.
+ */
+async function guardLocation(locationId: number): Promise<void> {
+  const base = await actionBase();
+  if (base.includes("/run/")) return;
+  const m = /\/campaign\/(\d+)$/.exec(base);
+  assertEditable("locations", locationId, m ? Number(m[1]) : undefined);
+}
+
 const setLevel = <K extends keyof LevelSettings>(levelId: number, key: K, value: LevelSettings[K]) => services.maps.saveLevelSettings(currentScope(), levelId as LevelId, { [key]: value });
 const isGridless = (levelId: number) => services.maps.isGridless(currentScope(), levelId as LevelId);
 const structures = services.structures;
@@ -63,6 +77,7 @@ export async function submitLocation(id: number | null, formData: FormData) {
 }
 
 export async function toggleLayer(locationId: number, levelId: number, layer: MapLayer, visible: boolean) {
+  await guardLocation(locationId);
   await requireGm();
   if (!MAP_LAYERS.includes(layer)) throw new Error("Invalid layer");
   services.maps.setLayerHidden(currentScope(), levelId as LevelId, layer, !visible);
@@ -71,6 +86,7 @@ export async function toggleLayer(locationId: number, levelId: number, layer: Ma
 
 /** Adds a named level above or below the current one. */
 export async function submitLevel(locationId: number, currentLevelId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const where = formData.get("where") === "below" ? "below" : "above";
   const name = String(formData.get("name") ?? "").trim() || "New level";
@@ -79,6 +95,7 @@ export async function submitLevel(locationId: number, currentLevelId: number, fo
 }
 
 export async function deleteLevel(locationId: number, levelId: number) {
+  await guardLocation(locationId);
   await requireGm();
   if (services.maps.levels(currentScope(), locationId as LocationId).length <= 1) throw new Error("A map needs at least one level");
   services.maps.removeLevel(currentScope(), levelId as LevelId);
@@ -86,6 +103,7 @@ export async function deleteLevel(locationId: number, levelId: number) {
 }
 
 export async function submitBackground(locationId: number, levelId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const mode = formData.get("mode") === "texture" ? "texture" : "color";
   const color = String(formData.get("color") ?? "");
@@ -101,6 +119,7 @@ export async function submitBackground(locationId: number, levelId: number, form
 }
 
 export async function submitMapImage(locationId: number, levelId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const perspective = String(formData.get("perspective")) as Perspective;
   if (!PERSPECTIVES.includes(perspective)) throw new Error("Invalid perspective");
@@ -109,6 +128,7 @@ export async function submitMapImage(locationId: number, levelId: number, formDa
 }
 
 export async function submitGrid(locationId: number, levelId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const color = String(formData.get("color") ?? "");
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("Invalid colour");
@@ -123,6 +143,7 @@ export async function submitGrid(locationId: number, levelId: number, formData: 
 }
 
 export async function submitTemplateColors(locationId: number, levelId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const colors = Object.fromEntries(TEMPLATE_KINDS.map((k) => [k, String(formData.get(k) ?? "")])) as TemplateColors;
   if (!Object.values(colors).every((c) => /^#[0-9a-f]{6}$/i.test(c))) throw new Error("Invalid colour");
@@ -132,6 +153,7 @@ export async function submitTemplateColors(locationId: number, levelId: number, 
 
 /** Uploads an image into the asset library as a tile. */
 export async function uploadTileAsset(locationId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const url = await imageFromForm(formData, "tile", String(formData.get("name") ?? "").trim());
   if (!url) throw new Error("Choose an image to upload");
@@ -140,6 +162,7 @@ export async function uploadTileAsset(locationId: number, formData: FormData) {
 
 /** Adds the tile from the ImagePicker fields (upload, or an already generated image) and returns its asset id. */
 export async function addTileAsset(locationId: number, formData: FormData): Promise<number | null> {
+  await guardLocation(locationId);
   await requireGm();
   const url = await imageFromForm(formData, "tile", String(formData.get("name") ?? "").trim());
   revalidateWorld();
@@ -152,6 +175,7 @@ export async function placeTile(
   levelId: number,
   tile: { assetId: number; col: number; row: number; cols: number; rows: number }
 ) {
+  await guardLocation(locationId);
   await requireGm();
   const int = (n: number) => Math.round(Number(n));
   // Whole cells, or anywhere and any size (to 1/20 of a unit) on gridless maps.
@@ -169,6 +193,7 @@ export async function placeTile(
 }
 
 export async function moveTileTo(locationId: number, tileId: number, col: number, row: number) {
+  await guardLocation(locationId);
   await requireGm();
   const levelId = structures.tile(currentScope(), tileId)?.levelId;
   const at = levelId !== undefined && isGridless(levelId) ? (n: number) => snapHeight(Number(n)) : (n: number) => Math.round(Number(n));
@@ -177,6 +202,7 @@ export async function moveTileTo(locationId: number, tileId: number, col: number
 }
 
 export async function removeTile(locationId: number, tileId: number) {
+  await guardLocation(locationId);
   await requireGm();
   structures.removeTile(currentScope(), tileId);
   revalidateWorld();
@@ -187,6 +213,7 @@ export async function placeStructure(
   levelId: number,
   piece: { kind: StructureKind; x1: number; y1: number; x2: number; y2: number; targetLevelId: number | null }
 ) {
+  await guardLocation(locationId);
   await requireGm();
   if (!STRUCTURE_KINDS.includes(piece.kind)) throw new Error("Invalid structure kind");
   const levels = services.maps.levels(currentScope(), locationId as LocationId);
@@ -207,6 +234,7 @@ export async function placeStructure(
 }
 
 export async function removeStructure(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   structures.removeStructure(currentScope(), id as StructureId);
   revalidateWorld();
@@ -214,6 +242,7 @@ export async function removeStructure(locationId: number, id: number) {
 
 /** A line's new ends (to 1/20 of a cell), e.g. a wall stretched along itself. */
 export async function moveStructureEnds(locationId: number, id: number, e: { x1: number; y1: number; x2: number; y2: number }) {
+  await guardLocation(locationId);
   await requireGm();
   const ends = { x1: snapHeight(Number(e.x1)), y1: snapHeight(Number(e.y1)), x2: snapHeight(Number(e.x2)), y2: snapHeight(Number(e.y2)) };
   if (Object.values(ends).some((v) => !Number.isFinite(v)) || (ends.x1 === ends.x2 && ends.y1 === ends.y2)) throw new Error("A line needs two different ends");
@@ -223,12 +252,14 @@ export async function moveStructureEnds(locationId: number, id: number, e: { x1:
 
 /** Breaks a line in two at a point on it (to 1/20 of a cell). */
 export async function breakStructure(locationId: number, id: number, at: { x: number; y: number }) {
+  await guardLocation(locationId);
   await requireGm();
   structures.splitStructure(currentScope(), id as StructureId, { x: snapHeight(Number(at.x)), y: snapHeight(Number(at.y)) });
   revalidateWorld();
 }
 
 export async function removeAllStructures(locationId: number, levelId: number) {
+  await guardLocation(locationId);
   await requireGm();
   structures.removeLevelStructures(currentScope(), levelId as LevelId);
   revalidateWorld();
@@ -236,6 +267,7 @@ export async function removeAllStructures(locationId: number, levelId: number) {
 
 /** Portrait maps: how many grid cells tall a 1.8 m figure stands (sizes side-on tokens to the art). */
 export async function changeFigureHeight(locationId: number, levelId: number, cells: number) {
+  await guardLocation(locationId);
   await requireGm();
   if (!Number.isFinite(cells)) throw new Error("Invalid figure height");
   setLevel(levelId, "figureHeight", cells);
@@ -244,6 +276,7 @@ export async function changeFigureHeight(locationId: number, levelId: number, ce
 
 /** GM's placement of a character's token (moving it here if it's already on a map). */
 export async function placeCharacterTokenAt(locationId: number, levelId: number, characterId: number, col: number, row: number) {
+  await guardLocation(locationId);
   await requireGm();
   if (!getCharacter(characterId)) throw new Error("Unknown character");
   placeCharacterToken(levelId, characterId, across(levelId, col), settle(levelId, across(levelId, col), row));
@@ -252,6 +285,7 @@ export async function placeCharacterTokenAt(locationId: number, levelId: number,
 
 /** GM's initial placement of a creature token in a grid cell. */
 export async function placeCreatureToken(locationId: number, levelId: number, creatureId: number, col: number, row: number) {
+  await guardLocation(locationId);
   await requireGm();
   if (!services.creatures.creature(currentScope(), creatureId as CreatureId)) throw new Error("Unknown creature");
   addCreatureToken(levelId, creatureId, across(levelId, col), settle(levelId, across(levelId, col), row));
@@ -259,12 +293,14 @@ export async function placeCreatureToken(locationId: number, levelId: number, cr
 }
 
 export async function removeToken(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   deleteToken(id);
   revalidateWorld();
 }
 
 export async function moveTokenTo(locationId: number, id: number, col: number, row: number) {
+  await guardLocation(locationId);
   await requireGm();
   const levelId = getTokenLevel(id);
   if (levelId === undefined) return;
@@ -295,12 +331,14 @@ function settle(levelId: number, col: number, row: number): number {
 }
 
 export async function submitAmbientSound(locationId: number, levelId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   addAmbientSound(levelId, String(formData.get("name") ?? "").trim() || "Ambient sound");
   revalidateWorld();
 }
 
 export async function removeAmbientSound(locationId: number, soundId: number) {
+  await guardLocation(locationId);
   await requireGm();
   deleteAmbientSound(soundId);
   revalidateWorld();
@@ -308,6 +346,7 @@ export async function removeAmbientSound(locationId: number, soundId: number) {
 
 /** Uploads an audio file into the media library (audio · ambient). */
 export async function uploadAudioAsset(locationId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const url = await audioFromForm(formData, String(formData.get("name") ?? "").trim());
   if (!url) throw new Error("Choose an audio file to upload");
@@ -316,6 +355,7 @@ export async function uploadAudioAsset(locationId: number, formData: FormData) {
 
 /** Adds an audio asset from the media library to a sound's playlist. */
 export async function addClipToSound(locationId: number, soundId: number, assetId: number, mode: ClipMode) {
+  await guardLocation(locationId);
   await requireGm();
   if (!CLIP_MODES.includes(mode)) throw new Error("Invalid clip mode");
   addAmbientClip(soundId, assetId, mode);
@@ -323,6 +363,7 @@ export async function addClipToSound(locationId: number, soundId: number, assetI
 }
 
 export async function changeClipMode(locationId: number, clipId: number, mode: ClipMode) {
+  await guardLocation(locationId);
   await requireGm();
   if (!CLIP_MODES.includes(mode)) throw new Error("Invalid clip mode");
   setClipMode(clipId, mode);
@@ -330,12 +371,14 @@ export async function changeClipMode(locationId: number, clipId: number, mode: C
 }
 
 export async function removeAmbientClip(locationId: number, clipId: number) {
+  await guardLocation(locationId);
   await requireGm();
   deleteAmbientClip(clipId);
   revalidateWorld();
 }
 
 export async function placePositionalSound(locationId: number, levelId: number, assetId: number, x: number, y: number, radius: number) {
+  await guardLocation(locationId);
   await requireGm();
   addPositionalSound(levelId, { asset_id: assetId, x: Number(x), y: Number(y), radius: Math.max(0.5, Number(radius) || 3) });
   revalidateWorld();
@@ -347,6 +390,7 @@ export async function placeVfx(
   levelId: number,
   e: { kind: VfxKind; x: number | null; y: number | null; w: number | null; h: number | null; intensity: number }
 ) {
+  await guardLocation(locationId);
   await requireGm();
   if (!VFX_KINDS.includes(e.kind)) throw new Error("Unknown effect");
   const placed = e.x !== null && e.y !== null && e.w !== null && e.h !== null;
@@ -363,6 +407,7 @@ export async function placeVfx(
 
 /** Renames a light, effect or door (scripts refer to them by name). */
 export async function renameThing(locationId: number, table: "light_sources" | "map_vfx" | "map_structures", id: number, name: string) {
+  await guardLocation(locationId);
   await requireGm();
   if (!["light_sources", "map_vfx", "map_structures"].includes(table)) throw new Error("Can't rename that");
   const to = String(name).slice(0, 60);
@@ -374,6 +419,7 @@ export async function renameThing(locationId: number, table: "light_sources" | "
 
 /** Switches a light or effect on or off. */
 export async function switchThing(locationId: number, table: "light_sources" | "map_vfx", id: number, on: boolean) {
+  await guardLocation(locationId);
   await requireGm();
   if (!["light_sources", "map_vfx"].includes(table)) throw new Error("Can't switch that");
   if (table === "light_sources") things.setLightOn(currentScope(), id as LightId, !!on);
@@ -386,48 +432,56 @@ export async function switchThing(locationId: number, table: "light_sources" | "
 
 /** Moves a placed effect so its area's top-left is at (x, y). */
 export async function moveVfxTo(locationId: number, id: number, x: number, y: number) {
+  await guardLocation(locationId);
   await requireGm();
   things.moveVfx(currentScope(), id as MapVfxId, Number(x), Number(y));
   revalidateWorld();
 }
 
 export async function changeVfxIntensity(locationId: number, id: number, intensity: number) {
+  await guardLocation(locationId);
   await requireGm();
   things.setVfxIntensity(currentScope(), id as MapVfxId, Number(intensity));
   revalidateWorld();
 }
 
 export async function removeVfx(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   things.removeVfx(currentScope(), id as MapVfxId);
   revalidateWorld();
 }
 
 export async function changePositionalLoop(locationId: number, id: number, loop: boolean) {
+  await guardLocation(locationId);
   await requireGm();
   setPositionalLoop(id, !!loop);
   revalidateWorld();
 }
 
 export async function movePositionalSoundTo(locationId: number, id: number, x: number, y: number) {
+  await guardLocation(locationId);
   await requireGm();
   movePositionalSound(id, Number(x), Number(y));
   revalidateWorld();
 }
 
 export async function changePositionalRadius(locationId: number, id: number, radius: number) {
+  await guardLocation(locationId);
   await requireGm();
   setPositionalRadius(id, Math.max(0.5, Number(radius) || 3));
   revalidateWorld();
 }
 
 export async function removePositionalSound(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   deletePositionalSound(id);
   revalidateWorld();
 }
 
 export async function changeSoundVolume(locationId: number, kind: "ambient" | "positional", id: number, volume: number) {
+  await guardLocation(locationId);
   await requireGm();
   setSoundVolume(kind === "ambient" ? "ambient_sounds" : "positional_sounds", id, Number(volume));
   revalidateWorld();
@@ -435,12 +489,14 @@ export async function changeSoundVolume(locationId: number, kind: "ambient" | "p
 
 /** The GM hides or shows wall lines on their own view; walls keep working either way. */
 export async function setWallsHidden(locationId: number, levelId: number, hide: boolean) {
+  await guardLocation(locationId);
   await requireGm();
   setLevel(levelId, "hideWalls", !!hide);
   revalidateWorld();
 }
 
 export async function changeIllumination(locationId: number, levelId: number, illumination: number) {
+  await guardLocation(locationId);
   await requireGm();
   setLevel(levelId, "illumination", Number(illumination));
   revalidateWorld();
@@ -451,6 +507,7 @@ export async function placeLight(
   levelId: number,
   light: { kind: LightKind; x: number; y: number; radius: number; angle: number; spread: number; flicker: boolean }
 ) {
+  await guardLocation(locationId);
   await requireGm();
   if (!LIGHT_KINDS.includes(light.kind)) throw new Error("Invalid light kind");
   things.addLight(currentScope(), levelId as LevelId, {
@@ -466,54 +523,63 @@ export async function placeLight(
 }
 
 export async function removeLight(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   things.removeLight(currentScope(), id as LightId);
   revalidateWorld();
 }
 
 export async function lockDoor(locationId: number, id: number, locked: boolean) {
+  await guardLocation(locationId);
   await requireGm();
   structures.setDoorLocked(currentScope(), Number(id) as StructureId, !!locked);
   revalidateWorld();
 }
 
 export async function changeLockDc(locationId: number, id: number, dc: number) {
+  await guardLocation(locationId);
   await requireGm();
   if (Number(dc) > 0) structures.setLockDc(currentScope(), Number(id) as StructureId, Number(dc));
   revalidateWorld();
 }
 
 export async function toggleDoor(locationId: number, id: number, open: boolean) {
+  await guardLocation(locationId);
   await requireGm();
   structures.setDoorOpen(currentScope(), id as StructureId, open);
   revalidateWorld();
 }
 
 export async function placeNote(locationId: number, levelId: number, x: number, y: number, text: string) {
+  await guardLocation(locationId);
   await requireGm();
   things.addNote(currentScope(), levelId as LevelId, { x: Number(x), y: Number(y), text: String(text).trim() || "Note" });
   revalidateWorld();
 }
 
 export async function editNote(locationId: number, id: number, text: string) {
+  await guardLocation(locationId);
   await requireGm();
   things.setNoteText(currentScope(), id, String(text).trim() || "Note");
   revalidateWorld();
 }
 
 export async function removeNote(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   things.removeNote(currentScope(), id);
   revalidateWorld();
 }
 
 export async function changeNoteSize(locationId: number, id: number, w: number, h: number) {
+  await guardLocation(locationId);
   await requireGm();
   things.resizeNote(currentScope(), id, Math.max(0.6, Number(w) || 1.6), Math.max(0.6, Number(h) || 1.6));
   revalidateWorld();
 }
 
 export async function submitControl(locationId: number, levelId: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const edge = String(formData.get("edge")) as ControlEdge;
   if (!CONTROL_EDGES.includes(edge)) throw new Error("Invalid edge");
@@ -525,6 +591,7 @@ export async function submitControl(locationId: number, levelId: number, formDat
 
 /** Saves a button's script; returns the syntax error instead of saving if it doesn't parse. */
 export async function changeControlScript(locationId: number, id: number, script: string): Promise<string | null> {
+  await guardLocation(locationId);
   await requireGm();
   const error = checkScript(script);
   if (error) return error;
@@ -535,6 +602,7 @@ export async function changeControlScript(locationId: number, id: number, script
 
 /** Runs a button's script (a GM clicked it on the map). */
 export async function runControl(locationId: number, id: number, answers: ScriptAnswers = []): Promise<ScriptResult> {
+  await guardLocation(locationId);
   await requireGm();
   const control = things.control(currentScope(), id);
   if (!control) return { ok: false, error: "That button no longer exists" };
@@ -546,6 +614,7 @@ export async function runControl(locationId: number, id: number, answers: Script
 }
 
 export async function removeControl(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   things.removeControl(currentScope(), id);
   revalidateWorld();
@@ -553,6 +622,7 @@ export async function removeControl(locationId: number, id: number) {
 
 /** Marks the area on this level where the party's tokens start the campaign (replaces any earlier one). */
 export async function setPartyStart(locationId: number, levelId: number, a: { x: number; y: number; w: number; h: number }) {
+  await guardLocation(locationId);
   await requireGm();
   const n = (v: number) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   services.maps.savePartyStart(currentScope(), { levelId: levelId as LevelId, x: n(a.x), y: n(a.y), w: Math.max(0.25, n(a.w)), h: Math.max(0.25, n(a.h)) });
@@ -561,6 +631,7 @@ export async function setPartyStart(locationId: number, levelId: number, a: { x:
 }
 
 export async function removePartyStart(locationId: number) {
+  await guardLocation(locationId);
   await requireGm();
   services.maps.savePartyStart(currentScope(), null);
   revalidateWorld();
@@ -569,6 +640,7 @@ export async function removePartyStart(locationId: number) {
 
 /** First session: the GM places a player's character inside the party's start area. */
 export async function placeInStartArea(locationId: number, characterId: number, col: number, row: number) {
+  await guardLocation(locationId);
   await requireGm();
   const p = getPartyPlacement();
   if (!p || !p.unplaced.some((c) => c.id === characterId)) return;
@@ -584,12 +656,14 @@ export async function placeInStartArea(locationId: number, characterId: number, 
 
 /** GM places a hidden thing on the map (optionally a story discovery). */
 export async function placeSecret(locationId: number, levelId: number, s: { x: number; y: number; name: string; text: string; discovery_id: number | null }) {
+  await guardLocation(locationId);
   await requireGm();
   addSecret(levelId, { x: Number(s.x), y: Number(s.y), name: String(s.name).trim() || "Something hidden", text: String(s.text ?? "").trim(), discovery_id: s.discovery_id ? Number(s.discovery_id) : null });
   revalidateWorld();
 }
 
 export async function removeSecret(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   deleteSecret(Number(id));
   revalidateWorld();
@@ -597,6 +671,7 @@ export async function removeSecret(locationId: number, id: number) {
 
 /** GM reveals (or hides again) a secret; revealing one that's a discovery also reveals the discovery to the party. */
 export async function revealSecret(locationId: number, id: number, revealed: boolean, discoveryId: number | null) {
+  await guardLocation(locationId);
   await requireGm();
   setSecretRevealed(Number(id), !!revealed);
   if (revealed && discoveryId) revealAndRun(Number(discoveryId) as DiscoveryId);
@@ -605,6 +680,7 @@ export async function revealSecret(locationId: number, id: number, revealed: boo
 
 /** The GM draws an area on the map (Areas layer): it does nothing until its settings are saved, and lasts until removed. */
 export async function placeArea(locationId: number, levelId: number, drawn: TrapArea) {
+  await guardLocation(locationId);
   await requireGm();
   const n = (v: unknown) => { const x = Number(v); if (!Number.isFinite(x)) throw new Error("Invalid area"); return x; };
   const clean: TrapArea = drawn.shape === "circle" ? { shape: "circle", x: n(drawn.x), y: n(drawn.y), r: Math.max(0.25, n(drawn.r)) }
@@ -617,6 +693,7 @@ export async function placeArea(locationId: number, levelId: number, drawn: Trap
 
 /** The GM sets a flammable area alight (a torch thrown in, a spark): it burns for a few rounds, then it's spent. */
 export async function setAreaAlight(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   const a = getLastingArea(Number(id));
   if (!a) return;
@@ -628,6 +705,7 @@ export async function setAreaAlight(locationId: number, id: number) {
 
 /** The GM switches an area on (it catches whoever is in it, as if they'd just come in) or off (it does nothing, and isn't shown). */
 export async function switchArea(locationId: number, id: number, on: boolean) {
+  await guardLocation(locationId);
   await requireGm();
   const a = getLastingArea(Number(id));
   if (!a) return;
@@ -643,6 +721,7 @@ export async function switchArea(locationId: number, id: number, on: boolean) {
 
 /** The GM removes an area (its look with it). */
 export async function removeArea(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   removeLastingArea(Number(id));
   playChanged();
@@ -656,6 +735,7 @@ const clampInt = (v: unknown, lo: number, hi: number, d: number) => { const n = 
  * rest of it is kept. Every field is checked: only these, of these kinds.
  */
 export async function saveHazardAnswers(locationId: number, id: number, patchJson: string) {
+  await guardLocation(locationId);
   await requireGm();
   const h = getLastingArea(Number(id));
   if (!h) throw new Error("No such hazard");
@@ -716,6 +796,7 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
 
 /** The GM re-arms a dormant hazard: it forgets whom it has sprung on and waits again (a spent "once" one doesn't). */
 export async function rearmHazard(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   const h = getLastingArea(Number(id));
   if (!h) return;
@@ -735,12 +816,14 @@ function cleanArea(area: TrapArea): TrapArea {
 
 /** GM places a map trigger (what it does is set on it afterwards). */
 export async function placeTrigger(locationId: number, levelId: number, area: TrapArea) {
+  await guardLocation(locationId);
   await requireGm();
   triggers.addTrigger(currentScope(), Number(levelId) as LevelId, cleanArea(area));
   revalidateWorld();
 }
 
 export async function removeTrigger(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   triggers.removeTrigger(currentScope(), Number(id) as TriggerId);
   revalidateWorld();
@@ -770,6 +853,7 @@ function cleanOutcome(v: unknown): TriggerOutcome | null {
 
 /** GM saves what a map trigger does: when it fires, for whom, how often, and its outcomes. */
 export async function saveTriggerSettings(locationId: number, id: number, formData: FormData) {
+  await guardLocation(locationId);
   await requireGm();
   const t = triggers.trigger(currentScope(), Number(id) as TriggerId);
   if (!t) throw new Error("No such trigger");
@@ -794,6 +878,7 @@ export async function saveTriggerSettings(locationId: number, id: number, formDa
 
 /** GM re-arms a map trigger: it forgets whom it has fired for. */
 export async function rearmTrigger(locationId: number, id: number) {
+  await guardLocation(locationId);
   await requireGm();
   triggers.rearm(currentScope(), Number(id) as TriggerId);
   revalidateWorld();

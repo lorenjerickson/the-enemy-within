@@ -1,4 +1,5 @@
 import { db, nameUnnamed } from "@/lib/db/connection";
+import { SEEN, seenBy } from "@/lib/db/campaignRows";
 import { DEFAULT_TEMPLATE_COLORS, DEFAULT_GRID, DEFAULT_BACKGROUND, DEFAULT_MAP_IMAGE } from "@/lib/maps";
 import type { MapBackground, MapImage, MapGrid, TemplateColors, MapLayer, StructureKind } from "@/lib/maps";
 
@@ -11,8 +12,8 @@ export interface Location {
 
 /** All locations, each with its ancestry path, e.g. "North America › United States › The West". */
 /** A world's locations. */
-export function listLocations(worldId: number): (Location & { path: string })[] {
-  const all = db.prepare<[number], Location>("SELECT id, parent_id AS parentId, name, description FROM locations WHERE world_id = ?").all(worldId);
+export function listLocations(worldId: number, campaignId?: number): (Location & { path: string })[] {
+  const all = db.prepare<[number, number], Location>(`SELECT id, parent_id AS parentId, name, description FROM locations WHERE world_id = ? AND ${SEEN}`).all(worldId, seenBy(campaignId));
   const byId = new Map(all.map((l) => [l.id, l]));
   const path = (l: Location, seen = new Set<number>()): string[] => {
     const parent = l.parentId !== null ? byId.get(l.parentId) : undefined;
@@ -25,14 +26,14 @@ export function listLocations(worldId: number): (Location & { path: string })[] 
     .sort((a, b) => `${a.path} › ${a.name}`.localeCompare(`${b.path} › ${b.name}`));
 }
 
-export function getLocation(id: number, worldId: number): Location | undefined {
-  return db.prepare<[number, number], Location>("SELECT id, parent_id AS parentId, name, description FROM locations WHERE id = ? AND world_id = ?").get(id, worldId);
+export function getLocation(id: number, worldId: number, campaignId?: number): Location | undefined {
+  return db.prepare<[number, number, number], Location>(`SELECT id, parent_id AS parentId, name, description FROM locations WHERE id = ? AND world_id = ? AND ${SEEN}`).get(id, worldId, seenBy(campaignId));
 }
 
 /** Inserts when id is null, otherwise updates. */
-export function saveLocation(id: number | null, l: Omit<Location, "id">, worldId = 1): number {
+export function saveLocation(id: number | null, l: Omit<Location, "id">, worldId = 1, campaignId?: number): number {
   if (id === null) {
-    return Number(db.prepare<Omit<Location, "id"> & { worldId: number }>("INSERT INTO locations (world_id, parent_id, name, description) VALUES (@worldId, @parentId, @name, @description)").run({ ...l, worldId }).lastInsertRowid);
+    return Number(db.prepare<Omit<Location, "id"> & { worldId: number; campaignId: number | null }>("INSERT INTO locations (world_id, campaign_id, parent_id, name, description) VALUES (@worldId, @campaignId, @parentId, @name, @description)").run({ ...l, worldId, campaignId: campaignId ?? null }).lastInsertRowid);
   } else {
     db.prepare<Location & { worldId: number }>("UPDATE locations SET parent_id = @parentId, name = @name, description = @description WHERE id = @id AND world_id = @worldId").run({ ...l, id, worldId });
     return id;

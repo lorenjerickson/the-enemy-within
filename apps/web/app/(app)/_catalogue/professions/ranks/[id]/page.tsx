@@ -1,3 +1,4 @@
+import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -52,6 +53,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
   const professions = services.professions.professions(scope), here = parent ? `r:${parent.id}` : `start:${rank.professionId}`;
   const held = charactersAtRank(rank.id), nextCount = advancements.length;
   const warning = `Remove ${rank.name} for good? ${nextCount ? `Its next rank${nextCount === 1 ? "" : "s"} (${advancements.map((a) => a.name).join(", ")}) will ${parent ? `come after ${parent.name}` : "become starting ranks"}. ` : ""}${held.length ? `${held.map((c) => c.name).join(", ")} will ${parent ? `drop back to ${parent.name}` : "have no rank"}. ` : ""}Its modifiers, granted items and actions go too.`;
+  const locked = profession !== undefined ? fromWorld(scope, services.professions.professions({ worldId: scope.worldId }).map((g) => g.id), profession.id) : scope.campaignId !== undefined;
   const modifiers = services.professions.modifiers(scope, rank.id as RankId);
   const grantedItems = services.professions.startingItems(scope, rank.id as RankId);
   const grantedIds = new Set(grantedItems.map((i) => i.id));
@@ -64,8 +66,10 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
       <div className="space-y-3">
         <h2 className="text-xl font-semibold">{profession ? `${profession.name}: ` : ""}{rank.name}</h2>
         <p className="text-xs opacity-60" data-cumulative>{earlier.length ? `Holds everything from the ranks before it too: ${earlier.join(" › ")}.` : "The starting rank."}</p>
-        <RankFields initial={rank} />
+        <ReadOnly when={locked} href={`/world/${scope.worldId}/professions/ranks/${rank.id}`}><RankFields initial={rank} /></ReadOnly>
       </div>
+
+      <ReadOnly when={locked} hideForms>
 
       <div className="space-y-2">
         <h3 className="font-semibold">Modifiers</h3>
@@ -129,8 +133,10 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
         </form>
       </div>
 
-      <ActionsSection scope={scope} by={{ kind: "rank", id: rank.id as RankId }} actions={services.actions.actions(scope, { kind: "rank", id: rank.id as RankId })} />
+      </ReadOnly>
+      <ActionsSection scope={scope} readOnly={locked} by={{ kind: "rank", id: rank.id as RankId }} actions={services.actions.actions(scope, { kind: "rank", id: rank.id as RankId })} />
 
+      <ReadOnly when={locked} hideForms>
       {otherRoutes.length > 0 && (
         <div className="space-y-2">
           <h3 className="font-semibold">Also reached from</h3>
@@ -138,7 +144,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      <div className="space-y-2" data-move-rank>
+      {!locked && <div className="space-y-2" data-move-rank>
         <h3 className="font-semibold">Move</h3>
         <p className="text-xs opacity-60">Put this rank after another one, or make it a starting rank. The ranks it leads to move with it.</p>
         <form action={moveRankTo.bind(null, rank.id)} className="flex flex-wrap items-center gap-2">
@@ -152,7 +158,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
           </select>
           <button className="btn btn-primary btn-sm">Move</button>
         </form>
-      </div>
+      </div>}
 
       <div className="space-y-2" data-next-ranks>
         <h3 className="font-semibold">Next ranks</h3>
@@ -170,7 +176,8 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
           <button className="btn btn-primary btn-sm">Add next rank</button>
         </form>
       </div>
-      <RemoveButton label="Remove rank" warning={warning} onConfirm={removeRank.bind(null, rank.id)} />
+      </ReadOnly>
+      {!locked && <RemoveButton label="Remove rank" warning={warning} onConfirm={removeRank.bind(null, rank.id)} />}
     </section>
   );
 }
