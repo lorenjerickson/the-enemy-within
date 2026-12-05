@@ -22,8 +22,8 @@ const parseEffect = (r: EffectRow): Effect => {
 
 /** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). Read once per render. */
 export const listEffectDefs = cache(listEffectDefsNow);
-/** A world's effects (outside the World area, World 1's until runs are real). */
-function listEffectDefsNow(worldId = 1): Effect[] {
+/** A world's effects. */
+function listEffectDefsNow(worldId: number): Effect[] {
   const raw = db.prepare<[number], EffectRow>("SELECT * FROM effects WHERE world_id = ? ORDER BY name").all(worldId).map(parseEffect);
   const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.effect);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;
@@ -31,9 +31,13 @@ function listEffectDefsNow(worldId = 1): Effect[] {
   return raw.map((e) => ({ ...e, modifiers: e.modifiers.map((m) => (gives(m) ? { ...m, given: given((m as { effect: number }).effect) } : m)) }));
 }
 
+/** By id, from whichever world it's in (its aura's or trigger's `given` filled from that world's). */
 export function getEffectDef(id: number): Effect | undefined {
-  return listEffectDefs().find((e) => e.id === id);
+  const w = effectWorld(id);
+  return w === undefined ? undefined : listEffectDefs(w).find((e) => e.id === id);
 }
+
+const effectWorld = cache((id: number) => db.prepare<[number], { w: number }>("SELECT world_id AS w FROM effects WHERE id = ?").get(id)?.w);
 
 /** A catalog effect as it's put on a creature (what the round engine and effectInstances keep). */
 export function effectToApply(effectId: number): Effect | undefined {

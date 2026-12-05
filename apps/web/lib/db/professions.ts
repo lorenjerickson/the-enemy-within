@@ -20,8 +20,8 @@ export function rankChain(rankId: number): number[] {
   return chain;
 }
 
-/** A world's professions (outside the World area, World 1's until runs are real). */
-export function listProfessions(worldId = 1): Profession[] {
+/** A world's professions. */
+export function listProfessions(worldId: number): Profession[] {
   return db.prepare<[number], Profession>("SELECT id, name, description FROM professions WHERE world_id = ? ORDER BY name").all(worldId);
 }
 
@@ -36,7 +36,7 @@ export function saveProfession(id: number | null, g: Omit<Profession, "id">, wor
   return id;
 }
 
-export function listAllRanks(worldId = 1): Rank[] {
+export function listAllRanks(worldId: number): Rank[] {
   return db.prepare<[number], Rank>("SELECT r.id, r.name, r.description, r.profession_id AS professionId FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ? ORDER BY r.name").all(worldId);
 }
 

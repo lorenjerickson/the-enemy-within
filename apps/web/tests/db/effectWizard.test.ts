@@ -9,7 +9,7 @@ const timing = (e: Record<string, unknown>) => Object.fromEntries([...Object.key
 
 test("every effect in the catalog opens with its timing as answers and saves back unchanged (lasting rounds)", () => {
   saveEffectDef(null, { name: "Webbed", description: "", modifiers: [], ...forRounds(3), applySaveAttr: "might", applySaveDc: 15, saveAttr: "might", saveDc: 15, saveWhen: "start", saveAction: true, endsOnDamage: true, reapply: "stack", stackLimit: 3 });
-  const all = listEffectDefs().filter((e) => e.duration !== "permanent");
+  const all = listEffectDefs(1).filter((e) => e.duration !== "permanent");
   assert.ok(all.length > 5, "the built-ins are there");
   for (const e of all) {
     const a = answersFromEffect(e);

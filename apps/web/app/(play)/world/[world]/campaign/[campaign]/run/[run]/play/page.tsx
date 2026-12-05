@@ -358,7 +358,7 @@ function improviseChoices(levelId: number): ImproviseChoices {
       discovery: services.story.discoveries(currentScope()).map((x) => ({ id: x.id, name: x.title })),
       hazard: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),
     },
-    scripts: listLibraryScripts().map((x) => x.name),
+    scripts: listLibraryScripts(currentScope().worldId).map((x) => x.name),
     effects: services.effects.effects(currentScope()).filter(wearsOff), // whole: an agreed effect is tuned in place (backlog W)
     tokens: listTokens(levelId).map((t) => ({ id: t.id, name: labels.get(t.id) ?? t.name })),
   };

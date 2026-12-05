@@ -32,15 +32,15 @@ export interface LibraryScript {
   source: string;
 }
 
-/** A world's scripts library (outside the World area, World 1's until runs are real). */
-export const listLibraryScripts = (worldId = 1): LibraryScript[] =>
+/** A world's scripts library. */
+export const listLibraryScripts = (worldId: number): LibraryScript[] =>
   db.prepare<[number], LibraryScript>("SELECT id, name, description, source FROM library_scripts WHERE world_id = ? ORDER BY name COLLATE NOCASE").all(worldId);
 
 export const getLibraryScript = (id: number): LibraryScript | undefined =>
   db.prepare<[number], LibraryScript>("SELECT id, name, description, source FROM library_scripts WHERE id = ?").get(id);
 
 /** By name, case aside (what run('…') looks up). */
-export const findLibraryScript = (name: string, worldId = 1): LibraryScript | undefined =>
+export const findLibraryScript = (name: string, worldId: number): LibraryScript | undefined =>
   db.prepare<[string, number], LibraryScript>("SELECT id, name, description, source FROM library_scripts WHERE name = ? COLLATE NOCASE AND world_id = ?").get(name.trim(), worldId);
 
 /** Adds (id null) or updates a script; returns its id, or an error to show (a name already taken). */

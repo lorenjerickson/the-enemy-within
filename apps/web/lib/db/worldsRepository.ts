@@ -5,6 +5,7 @@ import { cache } from "react";
  */
 import type { CampaignId, Run, RunId, UserId, World, WorldId } from "@tew/domain";
 import type { CampaignSummary, WorldsRepository } from "@tew/services/worlds";
+import type { CampaignScope } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
 
 const OWNER = "COALESCE(owner_id, (SELECT MIN(user_id) FROM user_roles WHERE role = 'gm'))";
@@ -24,3 +25,10 @@ export function knownWorld(scope: { worldId: number }): void {
   if (!worldExists(scope.worldId)) throw new Error(`No world ${scope.worldId}`);
 }
 const worldExists = cache((id: number) => !!db.prepare<[number], { id: number }>("SELECT id FROM worlds WHERE id = ?").get(id)); // once per render
+
+/** Where a run is, from storage: its campaign and that campaign's world (P5b-5). */
+export const runScope = cache((runId: number): CampaignScope => {
+  const r = db.prepare<[number], { worldId: number; campaignId: number }>("SELECT c.world_id AS worldId, r.campaign_id AS campaignId FROM runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = ?").get(runId);
+  if (!r) throw new Error(`No run ${runId}`);
+  return { worldId: r.worldId as WorldId, campaignId: r.campaignId as CampaignId };
+});

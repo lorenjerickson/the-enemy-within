@@ -12,8 +12,8 @@ export type ItemRow = Omit<Item, "slots"> & { slots: string };
 
 export const parseItem = (row: ItemRow): Item => ({ ...row, slots: JSON.parse(row.slots) });
 
-/** A world's items (until runs are real, P5b-5, everything outside the World area is World 1's). */
-export function listItems(worldId = 1): Item[] {
+/** A world's items. */
+export function listItems(worldId: number): Item[] {
   return db.prepare<[number], ItemRow>(`SELECT ${ITEM_COLUMNS} FROM items WHERE world_id = ? ORDER BY name`).all(worldId).map(parseItem);
 }
 

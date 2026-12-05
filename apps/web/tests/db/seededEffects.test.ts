@@ -5,7 +5,7 @@ import { removeEffectDef } from "@/lib/db/effects";
 import { listEffectDefs, seedCatalogEffects } from "@/lib/db/effectCatalog";
 import { SEEDED_EFFECTS } from "@/lib/seedEffects";
 
-const byName = (name: string) => listEffectDefs().find((e) => e.name === name);
+const byName = (name: string) => listEffectDefs(1).find((e) => e.name === name);
 
 test("every seeded effect is in the catalog at start-up, with its rules and lifecycle", () => {
   for (const s of SEEDED_EFFECTS) {
@@ -29,7 +29,7 @@ test("rules that name other effects point at them", () => {
   const vigil = byName("Vigilant")!.modifiers.find((m) => m.kind === "trigger");
   assert.equal(vigil && "effect" in vigil && vigil.effect, byName("Hampered")!.id);
   const frenzy = byName("Frenzied")!.modifiers.find((m) => m.kind === "trigger");
-  const made = listEffectDefs().find((e) => frenzy && "effect" in frenzy && e.id === frenzy.effect);
+  const made = listEffectDefs(1).find((e) => frenzy && "effect" in frenzy && e.id === frenzy.effect);
   assert.equal(made?.name, "+1 damage");
   assert.deepEqual([made!.reapply, made!.stackLimit], ["stack", 3]);
 });

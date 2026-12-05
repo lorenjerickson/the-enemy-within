@@ -19,7 +19,7 @@ const lantern = item({ name: "Lantern", slots: ["off hand"] });
 
 test("every built-in is seeded once, as a single effect lasting rounds", () => {
   for (const b of BUILTIN_EFFECTS) {
-    const found = listEffectDefs().filter((e) => e.builtin === b.key);
+    const found = listEffectDefs(1).filter((e) => e.builtin === b.key);
     assert.equal(found.length, 1, b.key);
     assert.notEqual(found[0].duration, "permanent");
   }

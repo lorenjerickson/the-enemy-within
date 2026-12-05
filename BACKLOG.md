@@ -387,6 +387,8 @@ P5b-4a (2026-12-05, branch `m/p5b-4a`): a GM starts a world from the dashboard (
 
 P5b-4b (2026-12-05, branch `m/p5b-4b`): locations get `world_id` (what was there is World 1's): a world's Locations lists, opens and parents only its own, so a new world's starts empty. Levels, structures and the rest follow their location by id and still check for World 1 / Run 1 only, since the map editor shows the run's state too (tokens, triggers, the party start); runs get their own world in P5b-5. Same day, separately on main (`d42cbbe`): the repo root's `.env.local` was being ignored again, so image generation said OPENAI_API_KEY was missing; `next.config.ts` now forces the reload past @next/env's cache.
 
+P5b-5 (2026-12-05, branch `m/p5b-5`): a run's world and campaign are read from storage (`runScope`: the run's campaign and that campaign's world); `currentScope()` is Run 1's from there, no longer a constant. The list and lookup functions (items, creatures, effects, professions and ranks, scripts, locations) need a world: the rules and play pass the run's, so the World 1 default is gone from reads. An effect by id comes from whichever world it's in. Still to come: save functions keep a World 1 default (only tests rely on it), and the run's own state (tokens, story, sessions…) is Run 1 only until runs can be started (P5b-7).
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 

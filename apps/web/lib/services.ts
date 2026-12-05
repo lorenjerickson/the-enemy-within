@@ -25,7 +25,7 @@ import { sqliteTriggers } from "@/lib/db/triggersRepository";
 import { sqliteHazards } from "@/lib/db/hazardsRepository";
 import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { sqliteTokens } from "@/lib/db/tokensRepository";
-import { sqliteWorlds } from "@/lib/db/worldsRepository";
+import { runScope, sqliteWorlds } from "@/lib/db/worldsRepository";
 import { worldsService } from "@tew/services/worlds";
 import { tokensService } from "@tew/services/tokens";
 import { leaveEncounter, recordSighting } from "@/lib/db/tokens";
@@ -65,5 +65,5 @@ export const services = {
   story: storyService(sqliteStory, sqliteJournal, calendar, () => characters.party(SINGLE).map((c) => c.id)),
 };
 
-/** The world and campaign a request is in: today's only one, until worlds and campaigns can be chosen (Phase 5b). */
-export const currentScope = (): CampaignScope => SINGLE;
+/** The world and campaign a request is in: Run 1's, read from storage (P5b-5), until a run can be started and chosen (P5b-7). */
+export const currentScope = (): CampaignScope => runScope(1);

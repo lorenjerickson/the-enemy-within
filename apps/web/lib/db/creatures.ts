@@ -26,8 +26,8 @@ export const parseCreature = (row: CreatureRow): Creature => ({
 /** Stored movement as speeds (an old plain number: feet per round). */
 export const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
 
-/** A world's bestiary (outside the World area, World 1's until runs are real). */
-export function listCreatures(worldId = 1): Creature[] {
+/** A world's bestiary. */
+export function listCreatures(worldId: number): Creature[] {
   return db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures WHERE world_id = ? ORDER BY name`).all(worldId).map(parseCreature);
 }
 

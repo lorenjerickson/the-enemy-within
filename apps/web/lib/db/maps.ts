@@ -10,8 +10,8 @@ export interface Location {
 }
 
 /** All locations, each with its ancestry path, e.g. "North America › United States › The West". */
-/** A world's locations (World 1 outside the World area, until runs have their own world: P5b-5). */
-export function listLocations(worldId = 1): (Location & { path: string })[] {
+/** A world's locations. */
+export function listLocations(worldId: number): (Location & { path: string })[] {
   const all = db.prepare<[number], Location>("SELECT id, parent_id AS parentId, name, description FROM locations WHERE world_id = ?").all(worldId);
   const byId = new Map(all.map((l) => [l.id, l]));
   const path = (l: Location, seen = new Set<number>()): string[] => {
@@ -25,7 +25,7 @@ export function listLocations(worldId = 1): (Location & { path: string })[] {
     .sort((a, b) => `${a.path} › ${a.name}`.localeCompare(`${b.path} › ${b.name}`));
 }
 
-export function getLocation(id: number, worldId = 1): Location | undefined {
+export function getLocation(id: number, worldId: number): Location | undefined {
   return db.prepare<[number, number], Location>("SELECT id, parent_id AS parentId, name, description FROM locations WHERE id = ? AND world_id = ?").get(id, worldId);
 }
 

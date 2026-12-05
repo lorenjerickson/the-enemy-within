@@ -161,7 +161,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
     levelId, added: new Map(), start: new Map(), startHp: new Map(), encounter: () => null, fx: [], hazardsOn: new Map(), hazardOps: [],
     portrait: isPortraitLevel(levelId), gridless: isGridlessLevel(levelId), structures: listStructures(levelId),
   };
-  const templates = listCreatures();
+  const templates = listCreatures(currentScope().worldId);
   const characters = listCharacterStates();
   const attributesOf = (t: { creatureId: number | null; characterId: number | null }) =>
     (t.characterId ? characters.find((c) => c.id === t.characterId) : templates.find((c) => c.id === t.creatureId))?.attributes ?? {};
@@ -300,7 +300,7 @@ function loadGame(levelId?: number): [Game, ActorChanges | null] {
   const [current, changes] = levelId === undefined ? [null, null] : loadLocation(levelId, players);
   const locations = new Collection<GameLocation>(
     "location",
-    listLocations().map((l) => (l.id === current?.id ? current : { id: l.id, name: l.name }))
+    listLocations(currentScope().worldId).map((l) => (l.id === current?.id ? current : { id: l.id, name: l.name }))
   );
   if (current) locations.current = current;
   const party = new Collection("character", players);
@@ -658,7 +658,7 @@ function withLibrary<G extends Record<string, unknown>>(globals: G, hooks: Hooks
   const g = globals as Record<string, unknown>;
   g.run = new Method((name) => {
     if (typeof name !== "string" || !name.trim()) throw new ScriptError("run() needs a library script's name, e.g. run('open the vault')");
-    const lib = findLibraryScript(name);
+    const lib = findLibraryScript(name, currentScope().worldId);
     if (!lib) throw new ScriptError(`There's no script called '${name}' in the library`);
     if (depth >= MAX_RUN) throw new ScriptError(`run('${lib.name}'): library scripts calling each other ${MAX_RUN} deep (does one call itself?)`);
     depth++;

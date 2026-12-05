@@ -31,7 +31,7 @@ test("export then import gives back the same campaign, media included", async ()
   assert.ok(r.tables > 10 && r.rows > 0);
   assert.equal(r.files, 1);
   assert.equal(getCharacter(id)?.attributes.might, 15);
-  assert.deepEqual(listItems().map((i) => i.name), ["Lantern"]);
+  assert.deepEqual(listItems(1).map((i) => i.name), ["Lantern"]);
   assert.equal(fs.readFileSync(path.join(IMAGE_DIR, "portrait.png"), "utf8"), "not really a png");
 });
 
@@ -65,23 +65,23 @@ test("an older export's lasting_areas come back as hazards (the table was rename
 });
 
 test("an archive from before E6 (format 1) is refused with a clear message, and nothing changes: no tables, no media", async () => {
-  const before = listItems().length;
+  const before = listItems(1).length;
   const zip = zipAt("old.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/1", exported: "2026-11-30", tables: { items: [] } })), "images/old-only.png": strToU8("x") }));
   await assert.rejects(importCampaignFile(zip), /cannot be imported because it is incompatible with the current application version/);
-  assert.equal(listItems().length, before, "tables untouched");
+  assert.equal(listItems(1).length, before, "tables untouched");
   assert.ok(!fs.existsSync(path.join(IMAGE_DIR, "old-only.png")), "no media written");
 });
 
 test("an archive from before D1b (format 2) is refused with a clear message, and nothing changes", async () => {
-  const before = listItems().length;
+  const before = listItems(1).length;
   const zip = zipAt("old2.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/2", exported: "2026-12-02", tables: { items: [] } })) }));
   await assert.rejects(importCampaignFile(zip), /cannot be imported because it is incompatible with the current application version/);
-  assert.equal(listItems().length, before, "tables untouched");
+  assert.equal(listItems(1).length, before, "tables untouched");
 });
 
 test("an archive from before E2b (format 3) is refused, and nothing changes", async () => {
-  const before = listItems().length;
+  const before = listItems(1).length;
   const zip = zipAt("old3.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ format: "the-enemy-within/campaign/3", exported: "2026-12-03", tables: { items: [] } })) }));
   await assert.rejects(importCampaignFile(zip), /incompatible with the current application version/);
-  assert.equal(listItems().length, before, "tables untouched");
+  assert.equal(listItems(1).length, before, "tables untouched");
 });

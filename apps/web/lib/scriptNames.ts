@@ -15,13 +15,13 @@ import { listLibraryScripts } from "./scriptLibrary";
 export function scriptNames(levelId?: number): ScriptNames {
   const names: ScriptNames = {
     character: listCharacters().map((c) => c.name),
-    location: listLocations().map((l) => l.name),
+    location: listLocations(currentScope().worldId).map((l) => l.name),
     timer: services.calendar.timers(currentScope()).map((t) => t.name),
     objective: services.story.objectives(currentScope()).map((o) => o.title),
     var: Object.keys(services.scriptState.vars(currentScope())),
-    script: listLibraryScripts().map((s) => s.name), // run('…')
+    script: listLibraryScripts(currentScope().worldId).map((s) => s.name), // run('…')
   };
-  names.about = Object.fromEntries(listLibraryScripts().filter((s) => s.description).map((s) => [s.name, s.description]));
+  names.about = Object.fromEntries(listLibraryScripts(currentScope().worldId).filter((s) => s.description).map((s) => [s.name, s.description]));
   if (levelId !== undefined) {
     const tokens = listTokens(levelId);
     names.actor = tokens.map((t) => t.name);
