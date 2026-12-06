@@ -1,28 +1,34 @@
 /**
  * The structures service's SQLite repository (productization Phase 2, M-B): walls, doors, windows, stairs and level
- * links, each door's state, and tiles. One world and one campaign until Phase 5, so door state lives on the structure.
+ * links, each door's state, and tiles. A door's open and locked on the structure is how a run starts; play's is the
+ * run's (lib/db/runState.ts).
  */
 import type { AssetId, LevelId, StructureId } from "@tew/domain";
 import type { PlacedStructure, PlacedTile, StructureRepository } from "@tew/services/structures";
 import { assertSingle } from "@tew/services/scope";
 import { db, nameUnnamed } from "@/lib/db/connection";
+import { PLAY_RUN, inPlayScope } from "@/lib/db/runState";
 
 /** A structure as stored (flags as 1 / 0), under the domain's names. */
 type Row = Omit<PlacedStructure, "open" | "locked"> & { open: number; locked: number };
 const asPlaced = (r: Row): PlacedStructure => ({ ...r, open: r.open === 1, locked: r.locked === 1 });
-const SELECT_STRUCTURES = `SELECT s.id, s.level_id AS levelId, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id AS targetLevelId, s.name,
+const SELECT_STRUCTURES_DEF = `SELECT s.id, s.level_id AS levelId, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id AS targetLevelId, s.name,
   s.lock_dc AS lockDc, s.open, s.locked, l.name AS targetName FROM map_structures s LEFT JOIN map_levels l ON l.id = s.target_level_id`;
+const SELECT_STRUCTURES_PLAY = `SELECT s.id, s.level_id AS levelId, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id AS targetLevelId, s.name,
+  s.lock_dc AS lockDc, COALESCE(r.open, s.open) AS open, COALESCE(r.locked, s.locked) AS locked, l.name AS targetName
+  FROM map_structures s LEFT JOIN map_levels l ON l.id = s.target_level_id LEFT JOIN run_structures r ON r.structure_id = s.id AND r.run_id = ${PLAY_RUN}`;
+const selectStructures = (scope: { worldId: number }) => (inPlayScope(scope) ? SELECT_STRUCTURES_PLAY : SELECT_STRUCTURES_DEF);
 const SELECT_TILES = `SELECT t.id, t.level_id AS levelId, t.asset_id AS assetId, t.col, t.row, t.cols, t.rows, a.name, a.url
   FROM map_tiles t JOIN assets a ON a.id = t.asset_id`;
 
 export const sqliteStructures: StructureRepository = {
   structures(scope, levelId) {
     assertSingle(scope);
-    return db.prepare<[number], Row>(`${SELECT_STRUCTURES} WHERE s.level_id = ? ORDER BY s.id`).all(levelId).map(asPlaced);
+    return db.prepare<[number], Row>(`${selectStructures(scope)} WHERE s.level_id = ? ORDER BY s.id`).all(levelId).map(asPlaced);
   },
   structure(scope, id) {
     assertSingle(scope);
-    const r = db.prepare<[number], Row>(`${SELECT_STRUCTURES} WHERE s.id = ?`).get(id);
+    const r = db.prepare<[number], Row>(`${selectStructures(scope)} WHERE s.id = ?`).get(id);
     return r ? asPlaced(r) : undefined;
   },
   addStructure(scope, levelId, s) {
@@ -36,6 +42,7 @@ export const sqliteStructures: StructureRepository = {
   removeStructure(scope, id) {
     assertSingle(scope);
     db.prepare<[number]>("DELETE FROM map_structures WHERE id = ?").run(id);
+    db.prepare<[number]>("DELETE FROM run_structures WHERE structure_id = ?").run(id);
   },
   removeLevelStructures(scope, levelId) {
     assertSingle(scope);
@@ -60,13 +67,16 @@ export const sqliteStructures: StructureRepository = {
         )
         .run(at.x, at.y, id).lastInsertRowid;
       db.prepare("UPDATE map_structures SET x2 = ?, y2 = ? WHERE id = ?").run(at.x, at.y, id);
+      db.prepare("INSERT INTO run_structures (run_id, structure_id, open, locked) SELECT run_id, ?, open, locked FROM run_structures WHERE structure_id = ?").run(made, id); // both halves keep a run's state
       nameUnnamed();
       return Number(made) as StructureId;
     })();
   },
   saveDoorState(scope, id, state) {
     assertSingle(scope);
-    db.prepare("UPDATE map_structures SET open = ?, locked = ? WHERE id = ?").run(state.open ? 1 : 0, state.locked ? 1 : 0, id);
+    if (inPlayScope(scope)) db.prepare("INSERT INTO run_structures (run_id, structure_id, open, locked) VALUES (?, ?, ?, ?) ON CONFLICT (run_id, structure_id) DO UPDATE SET open = excluded.open, locked = excluded.locked")
+      .run(PLAY_RUN, id, state.open ? 1 : 0, state.locked ? 1 : 0);
+    else db.prepare("UPDATE map_structures SET open = ?, locked = ? WHERE id = ?").run(state.open ? 1 : 0, state.locked ? 1 : 0, id);
   },
   setLockDc(scope, id, dc) {
     assertSingle(scope);

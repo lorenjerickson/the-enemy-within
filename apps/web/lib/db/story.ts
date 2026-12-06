@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/connection";
+import { PLAY_RUN } from "@/lib/db/runState";
 
 export type VarValue = number | string | boolean | null;
 
@@ -72,8 +73,11 @@ export interface MapSecret {
   revealed: 0 | 1;
 }
 
-export function listSecrets(levelId: number): MapSecret[] {
-  return db.prepare<[number], MapSecret>("SELECT id, x, y, name, text, discovery_id, revealed FROM map_secrets WHERE level_id = ? ORDER BY id").all(levelId);
+/** A level's secrets: in play, revealed as the run has them (lib/db/runState.ts); `play = false`, as the map has them (how a run starts). */
+export function listSecrets(levelId: number, play = true): MapSecret[] {
+  return play
+    ? db.prepare<[number, number], MapSecret>("SELECT s.id, s.x, s.y, s.name, s.text, s.discovery_id, COALESCE(r.revealed, s.revealed) AS revealed FROM map_secrets s LEFT JOIN run_secrets r ON r.secret_id = s.id AND r.run_id = ? WHERE s.level_id = ? ORDER BY s.id").all(PLAY_RUN, levelId)
+    : db.prepare<[number], MapSecret>("SELECT id, x, y, name, text, discovery_id, revealed FROM map_secrets WHERE level_id = ? ORDER BY id").all(levelId);
 }
 
 export function addSecret(levelId: number, s: Omit<MapSecret, "id" | "revealed">): void {
@@ -84,6 +88,7 @@ export function deleteSecret(id: number): void {
   db.prepare("DELETE FROM map_secrets WHERE id = ?").run(id);
 }
 
-export function setSecretRevealed(id: number, revealed: boolean): void {
-  db.prepare("UPDATE map_secrets SET revealed = ? WHERE id = ?").run(revealed ? 1 : 0, id);
+export function setSecretRevealed(id: number, revealed: boolean, play = true): void {
+  if (play) db.prepare("INSERT INTO run_secrets (run_id, secret_id, revealed) VALUES (?, ?, ?) ON CONFLICT (run_id, secret_id) DO UPDATE SET revealed = excluded.revealed").run(PLAY_RUN, id, revealed ? 1 : 0);
+  else db.prepare("UPDATE map_secrets SET revealed = ? WHERE id = ?").run(revealed ? 1 : 0, id);
 }

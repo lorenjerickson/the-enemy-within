@@ -407,6 +407,8 @@ P5b-7a (2026-12-05, branch `m/p5b-7a`): world versions for the catalogue (docs/w
 
 P5b-7a-2 (2026-12-05, branch `m/p5b-7a-2`): professions and ranks are versioned too: the professions, their ranks, how ranks advance, their modifiers, granted items and actions. Play's rank lookups (a character's rank chain and what it gives, a rank's name in combat) read the run's pin; editing reads the working state. Versions published before (World 1's from P5b-7a's migration, and any Loren published since) got today's professions and ranks once (checked first on a copy of the database). Found in P5b-7a's click-through: item 49 (access).
 
+P5b-7b-2 (2026-12-05, branch `m/p5b-7b-2`; done before 7b-1, Loren): a run's map state over the map's definitions (lib/db/runState.ts). A door's open and locked, a light's or effect's on / off and an effect's intensity, a secret revealed, a trigger's fired-for and found: the map's value is how a run starts, the run's row (`run_structures`, `run_switches`, `run_secrets`, `run_triggers`) is play's. Hazards: a run's copy of an authored one when play changes it (read under the authored id; `removed` when play takes it away), and areas play makes are the run's own (`hazards.run_id`). Play (a scope with a campaign, the play page's map) reads and writes Run 1's; the World area's map editor reads and writes the map's. Firing and fire spreading are always play. A one-time migration copied Run 1's current state (90 doors and windows, 17 switches, 4 secrets; checked first on a copy); all 22 hazards are the map's. Loren's database backed up first: data/game.before-run-state.db.
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 

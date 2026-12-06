@@ -20,6 +20,7 @@ import { AREA_FIRES, NO_SAVE_DC, UNTIL_REMOVED, areaFromDrawn, inArea } from "@/
 import { addLastingArea, getLastingArea, igniteAreas, removeLastingArea, setLastingAreaOff, spreadFire, updateLastingArea } from "@/lib/levelHazards";
 import { currentScope, services } from "@/lib/services";
 import { assertEditable } from "@/lib/db/campaignRows";
+import { authoring, inPlayScope } from "@/lib/db/runState";
 import type { LevelSettings } from "@tew/services/maps";
 
 /** The maps service with this file's plain ids (from forms and the map) taken as the domain's. */
@@ -34,6 +35,15 @@ async function guardLocation(locationId: number): Promise<void> {
   if (base.includes("/run/")) return;
   const m = /\/campaign\/(\d+)$/.exec(base);
   assertEditable("locations", locationId, m ? Number(m[1]) : undefined);
+}
+
+
+/**
+ * Where a map's state goes (P5b-7b-2): from a run's pages, play's (Run 1's state); from the World area's map editor,
+ * the map's own, how runs start (lib/db/runState.ts). Firing and fire spreading are always play.
+ */
+async function stateScope() {
+  return (await actionBase()).includes("/run/") ? currentScope() : authoring((await actionScope()).worldId);
 }
 
 const setLevel = <K extends keyof LevelSettings>(levelId: number, key: K, value: LevelSettings[K]) => services.maps.saveLevelSettings(currentScope(), levelId as LevelId, { [key]: value });
@@ -422,8 +432,9 @@ export async function switchThing(locationId: number, table: "light_sources" | "
   await guardLocation(locationId);
   await requireGm();
   if (!["light_sources", "map_vfx"].includes(table)) throw new Error("Can't switch that");
-  if (table === "light_sources") things.setLightOn(currentScope(), id as LightId, !!on);
-  else things.setVfxOn(currentScope(), id as MapVfxId, !!on);
+  const scope = await stateScope();
+  if (table === "light_sources") things.setLightOn(scope, id as LightId, !!on);
+  else things.setVfxOn(scope, id as MapVfxId, !!on);
   const lv = table === "map_vfx" ? things.oneVfx(currentScope(), id as MapVfxId)?.levelId : undefined;
   if (lv !== undefined) spreadFire(lv); // a fire switched on next to something flammable
   playChanged();
@@ -441,7 +452,7 @@ export async function moveVfxTo(locationId: number, id: number, x: number, y: nu
 export async function changeVfxIntensity(locationId: number, id: number, intensity: number) {
   await guardLocation(locationId);
   await requireGm();
-  things.setVfxIntensity(currentScope(), id as MapVfxId, Number(intensity));
+  things.setVfxIntensity(await stateScope(), id as MapVfxId, Number(intensity));
   revalidateWorld();
 }
 
@@ -532,7 +543,7 @@ export async function removeLight(locationId: number, id: number) {
 export async function lockDoor(locationId: number, id: number, locked: boolean) {
   await guardLocation(locationId);
   await requireGm();
-  structures.setDoorLocked(currentScope(), Number(id) as StructureId, !!locked);
+  structures.setDoorLocked(await stateScope(), Number(id) as StructureId, !!locked);
   revalidateWorld();
 }
 
@@ -546,7 +557,7 @@ export async function changeLockDc(locationId: number, id: number, dc: number) {
 export async function toggleDoor(locationId: number, id: number, open: boolean) {
   await guardLocation(locationId);
   await requireGm();
-  structures.setDoorOpen(currentScope(), id as StructureId, open);
+  structures.setDoorOpen(await stateScope(), id as StructureId, open);
   revalidateWorld();
 }
 
@@ -673,7 +684,7 @@ export async function removeSecret(locationId: number, id: number) {
 export async function revealSecret(locationId: number, id: number, revealed: boolean, discoveryId: number | null) {
   await guardLocation(locationId);
   await requireGm();
-  setSecretRevealed(Number(id), !!revealed);
+  setSecretRevealed(Number(id), !!revealed, (await actionBase()).includes("/run/"));
   if (revealed && discoveryId) revealAndRun(Number(discoveryId) as DiscoveryId);
   revalidateWorld();
 }
@@ -686,7 +697,7 @@ export async function placeArea(locationId: number, levelId: number, drawn: Trap
   const clean: TrapArea = drawn.shape === "circle" ? { shape: "circle", x: n(drawn.x), y: n(drawn.y), r: Math.max(0.25, n(drawn.r)) }
     : drawn.shape === "rect" ? { shape: "rect", x: n(drawn.x), y: n(drawn.y), w: Math.max(0.25, n(drawn.w)), h: Math.max(0.25, n(drawn.h)) }
     : { shape: "line", x1: n(drawn.x1), y1: n(drawn.y1), x2: n(drawn.x2), y2: n(drawn.y2) };
-  addLastingArea(Number(levelId), { effectsWhenEnds: "ends", name: "Hazard", look: "fog", area: areaFromDrawn(clean), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true });
+  addLastingArea(Number(levelId), { effectsWhenEnds: "ends", name: "Hazard", look: "fog", area: areaFromDrawn(clean), damage: null, dc: 12, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["enter"], drawn: true }, await stateScope());
   playChanged();
   revalidateWorld();
 }
@@ -707,10 +718,11 @@ export async function setAreaAlight(locationId: number, id: number) {
 export async function switchArea(locationId: number, id: number, on: boolean) {
   await guardLocation(locationId);
   await requireGm();
-  const a = getLastingArea(Number(id));
+  const scope = await stateScope(), playing = inPlayScope(scope);
+  const a = getLastingArea(Number(id), scope);
   if (!a) return;
-  setLastingAreaOff(a.id, !on);
-  if (on) {
+  setLastingAreaOff(a.id, !on, scope);
+  if (on && playing) { // switched on in play: whoever's in it is caught; in the World area it's how a run starts
     const l = getLastingArea(a.id)!;
     for (const t of listTokens(a.levelId)) if (inArea(l.area, { x: t.col + 0.5, y: t.row + 0.5 })) catchInArea(a.levelId, l, t.id);
     spreadFire(a.levelId);
@@ -723,7 +735,7 @@ export async function switchArea(locationId: number, id: number, on: boolean) {
 export async function removeArea(locationId: number, id: number) {
   await guardLocation(locationId);
   await requireGm();
-  removeLastingArea(Number(id));
+  removeLastingArea(Number(id), await stateScope());
   playChanged();
   revalidateWorld();
 }
@@ -737,7 +749,8 @@ const clampInt = (v: unknown, lo: number, hi: number, d: number) => { const n = 
 export async function saveHazardAnswers(locationId: number, id: number, patchJson: string) {
   await guardLocation(locationId);
   await requireGm();
-  const h = getLastingArea(Number(id));
+  const scope = await stateScope();
+  const h = getLastingArea(Number(id), scope);
   if (!h) throw new Error("No such hazard");
   const p = JSON.parse(String(patchJson)) as Record<string, unknown>;
   const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
@@ -788,8 +801,8 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
       return [(sent ? retune(base, sent) : base)];
     }) } : {}),
     ...("lasts" in p ? { ends: Number(p.lasts) > 0 ? services.calendar.later(currentScope(), Math.min(100000, Number(p.lasts))) : UNTIL_REMOVED } : {}),
-  });
-  spreadFire(h.levelId); // a fire now, or flammable next to one
+  }, scope);
+  if (inPlayScope(scope)) spreadFire(h.levelId); // a fire now, or flammable next to one
   playChanged();
   revalidateWorld();
 }
@@ -798,10 +811,11 @@ export async function saveHazardAnswers(locationId: number, id: number, patchJso
 export async function rearmHazard(locationId: number, id: number) {
   await guardLocation(locationId);
   await requireGm();
-  const h = getLastingArea(Number(id));
+  const scope = await stateScope();
+  const h = getLastingArea(Number(id), scope);
   if (!h) return;
   const { id: hid, levelId: _l, ...rest } = rearm(h);
-  updateLastingArea(hid, rest);
+  updateLastingArea(hid, rest, scope);
   playChanged();
   revalidateWorld();
 }
@@ -880,7 +894,7 @@ export async function saveTriggerSettings(locationId: number, id: number, formDa
 export async function rearmTrigger(locationId: number, id: number) {
   await guardLocation(locationId);
   await requireGm();
-  triggers.rearm(currentScope(), Number(id) as TriggerId);
+  triggers.rearm(await stateScope(), Number(id) as TriggerId);
   revalidateWorld();
 }
 

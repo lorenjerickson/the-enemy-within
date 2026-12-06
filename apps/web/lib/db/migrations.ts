@@ -9,6 +9,7 @@ import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
 import "@/lib/scriptLibrary"; // its table, which versions copy
 import { backfillVersions, latestWorldVersion, publishWorld } from "@/lib/db/versions";
+import { PLAY_RUN } from "@/lib/db/runState";
 
 /** Runs a migration the first time only. */
 function once(name: string, run: () => void): void {
@@ -316,6 +317,15 @@ export function runMigrations(): void {
   // Once (P5b-7a-2): professions and ranks are versioned now; versions published before get them as they are.
   once("professions and ranks in published versions (P5b-7a-2)", () =>
     backfillVersions(["professions", "ranks", "rank_advancements", "rank_modifiers", "rank_items", "actions"]));
+  // Once (P5b-7b-2): a map's doors, lights, effects, secrets and triggers keep how a run starts; play's state is the
+  // run's. Run 1 keeps what play has made of them so far (a copy of today's values); every hazard so far is the map's.
+  once("Run 1's map state (P5b-7b-2)", () => {
+    db.exec(`INSERT OR IGNORE INTO run_structures (run_id, structure_id, open, locked) SELECT ${PLAY_RUN}, id, open, locked FROM map_structures WHERE kind IN ('door', 'window');
+      INSERT OR IGNORE INTO run_switches (run_id, kind, thing_id, enabled, intensity) SELECT ${PLAY_RUN}, 'light', id, enabled, NULL FROM light_sources;
+      INSERT OR IGNORE INTO run_switches (run_id, kind, thing_id, enabled, intensity) SELECT ${PLAY_RUN}, 'vfx', id, enabled, intensity FROM map_vfx;
+      INSERT OR IGNORE INTO run_secrets (run_id, secret_id, revealed) SELECT ${PLAY_RUN}, id, revealed FROM map_secrets;
+      INSERT OR IGNORE INTO run_triggers (run_id, trigger_id, sprung, found) SELECT ${PLAY_RUN}, id, sprung, found FROM map_triggers;`);
+  });
 }
 
 /** Every action's, item's and creature's effects without a copy get one (the catalog effect as it is now). */
