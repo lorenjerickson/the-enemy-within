@@ -6,22 +6,47 @@ a definition, and play happens in its instances, called **runs** (on screens and
 
 ## The four levels
 
-| Level | What it is | Holds | Sees the level above as |
+| Level | What it is | Holds | Built on |
 |---|---|---|---|
 | **World** | A setting, built over a long time, before any campaign | Items, the bestiary, effects, actions, professions and ranks, locations and maps (layout, walls, lights), the scripts library, media | — |
-| **Campaign** | A story authored on top of one world | Its story (discoveries, objectives), and its own additions to the world (items, creatures, maps…) | Immutable |
-| **Run** (campaign instance) | One party's run of a campaign, started at session zero | Its party (the player characters, joined at session zero), game time, sessions and their history, journals, the state of the world and story in play (tokens, found secrets, doors, hazards), and its edits layer | Immutable |
-| **Session** | One sitting of a run | Live play: encounters, rounds, rolls, effects on tokens, walks | Part of its instance |
+| **Campaign** | A story authored on top of one world | Its story (discoveries, objectives), and its own additions to the world (items, creatures, maps…) | A pinned version of its world |
+| **Run** (campaign instance) | One party's run of a campaign, started at session zero | Its party (the player characters, joined at session zero), game time, sessions and their history, journals, and its game state: the world and story as play has left them (tokens, found secrets, doors, hazards, a spider that wandered in) | A pinned version of its campaign (and so of that version's world) |
+| **Session** | One sitting of a run | Live play: encounters, rounds, rolls, effects on tokens, walks | Part of its run |
 
 A campaign can be run by several parties, each its own run, with its own sessions and history.
 
+## Versions and pins (revised 2026-12-05, Loren)
+
+Each level evolves on its own; nothing flows downstream until its GM says so. An analogy, not a design: the world is a
+repository with its own main branch; a campaign is another repository with the world as a dependency pinned to a
+version; a run is a third with its campaign pinned the same way.
+
+- **Published versions.** The world's GM publishes a version of the world when its current state is ready (like tagging
+  a release); the campaign's GM does the same for the campaign. Work in between is unpublished and seen only in its own
+  area. Versions are numbered; a published version never changes.
+- **Pins.** A campaign is built against one published version of its world; a run plays one published version of its
+  campaign, which carries that version's world pin. A new campaign pins the world's latest published version; a new run
+  (session zero) pins the campaign's.
+- **Updating is the GM's choice, all or nothing.** The campaign's GM moves its world pin to a newer published version;
+  the run's GM moves its campaign pin, and that is how a world update reaches a run (through a campaign version that
+  pins the newer world). The whole version comes in, not thing by thing (world and campaign changes can depend on each
+  other). Updating a run mid-campaign is allowed; it's a deliberate, consequential choice.
+- **Promoting upward (later).** Something found or made in a run or a campaign that should benefit other campaigns and
+  runs can be proposed to the level above: it becomes an edit there, published with that level's next version.
+
 ## Rules
 
-- **Immutable from below.** From a campaign, its world is read-only; from a run, its campaign (and world) are read-only.
-- **A campaign only adds to its world.** It never changes a world definition; only the GM editing the world itself does.
-- **A run starts from a copy.** At session zero the world and campaign, as they are then, are copied into the run; the run plays from its copy.
-- **Edits during play change the run's copy,** never the world or the campaign: a wall fixed mid-session, a script corrected, an item made up on the spot belong to that run only.
-- **No automatic inheritance.** When the GM later changes the world or the campaign, runs don't change. The GM can bring the current world and campaign into a run on purpose, all or nothing (not thing by thing: world and campaign changes can conflict); where the run's own state differs, the run's state wins. Copying at session zero is what makes that update a deliberate, consequential choice.
+- **Immutable from below.** From a campaign, its world (at the pinned version) is read-only; from a run, its campaign
+  and world are read-only as definitions.
+- **A campaign only adds to its world.** It never changes a world definition; only the GM editing the world itself does,
+  and the campaign sees it once it moves its pin to a version that has it. Campaign additions are thought out in
+  advance: authoring.
+- **A run's changes are game state, not authoring.** They emerge from play, as its side effects: a door broken, a secret
+  found, a spider that wandered onto a level, a wall fixed mid-session, an item made up on the spot. They belong to that
+  run only, layered over its pinned campaign and world. A run adding a spider to a campaign's level is not the GM adding
+  a spider to that level in the campaign: the first is game state, the second is authoring (and would reach the run only
+  through a campaign version).
+- **The run wins.** When a run's pin moves, its game state takes precedence over the incoming version where they differ.
 - **Players' characters** belong to their player, in one world (domain-ownership.md); they join a run at session zero. A character in no running run is in the Tavern.
 
 ## The GM's places and transitions
@@ -41,7 +66,16 @@ Where you are is in the address, every level spelled out: `/world/1/…`, `/worl
 ## Settled answers (2026-12-05)
 
 1. Name: **run**.
-2. A run starts from a copy of the world and campaign at session zero.
-3. Bringing changes in: all or nothing; the run's own state wins a conflict.
+2. ~~A run starts from a copy of the world and campaign at session zero.~~ Revised the same day (Loren): a run plays a
+   pinned, published version of its campaign; a campaign is built on a pinned, published version of its world. No
+   copying.
+3. Bringing changes in: all or nothing, by moving a pin; the run's own state wins a conflict.
 4. A campaign adds; it never changes a world definition (only the GM editing the world does).
 5. Today's data becomes World 1, Campaign 1, Run 1 (today's party, game time and sessions).
+6. Versions are published explicitly (a release), not every save.
+7. A run's changes are game state from play, unlike a campaign's additions, which are authoring.
+
+## Open
+
+- What updating does when the new version removed something a campaign or run still uses (a world effect a campaign
+  item gives; a creature a run has tokens of).
