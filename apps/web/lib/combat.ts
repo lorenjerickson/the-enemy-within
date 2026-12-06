@@ -24,7 +24,7 @@ import type { AuraModifier } from "@/lib/auras";
 import { gearOf, lookOf } from "@/lib/actionCard";
 import { fighterOf as fighterWith, type Fighter } from "@/lib/fighter";
 import { currentScope } from "@/lib/services";
-import { pinOf } from "@/lib/db/versions";
+import { inPlay, pinOf } from "@/lib/db/versions";
 export type { AttackRoll, Fighter } from "@/lib/fighter";
 /** A fighter whose gear is read from the catalog. */
 const fighterOf = (who: Pick<Creature, "attributes" | "equipment">, hp: number, statuses: Status[] = []) => fighterWith(who, hp, statuses, getItem);
@@ -238,4 +238,4 @@ export function gearActions(tokenId: number, equipment?: Equipment, opts: { pack
   return owned.map(({ a, source, itemRange, item }) => ({ ...(item ? { item } : {}), ...gearOf(a, (id) => effectToApply(id), itemRange), source }));
 }
 
-const professionName = (id: number) => db.prepare<[number], { name: string }>("SELECT name FROM ranks WHERE id = ?").get(id)?.name ?? "Profession";
+const professionName = (id: number) => db.prepare<[number], { name: string }>(`SELECT name FROM ${inPlay("ranks")} AS r WHERE id = ?`).get(id)?.name ?? "Profession";

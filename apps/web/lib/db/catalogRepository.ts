@@ -56,15 +56,15 @@ const toRank = (r: RankRow): Rank => ({ id: r.id as RankId, professionId: r.prof
 const toProfession = (p: ProfessionRow): Profession => ({ id: p.id as ProfessionId, name: p.name, description: p.description });
 
 export const sqliteProfessions: ProfessionRepository = {
-  professions(scope) { knownWorld(scope); return listProfessions(scope.worldId, campaignOf(scope)).map(toProfession); },
-  profession(scope, id) { knownWorld(scope); const p = getProfession(id); return p && toProfession(p); },
+  professions(scope) { knownWorld(scope); return listProfessions(pinOf(scope)).map(toProfession); },
+  profession(scope, id) { knownWorld(scope); const p = getProfession(id, pinOf(scope)); return p && toProfession(p); },
   saveProfession(scope, id, p) { knownWorld(scope); if (id !== null) assertEditable("professions", id, campaignOf(scope)); return saveProfession(id, p, scope.worldId, campaignOf(scope)) as ProfessionId; },
   deleteProfession(scope, id) { knownWorld(scope); assertEditable("professions", id, campaignOf(scope)); deleteProfession(id); },
-  ranks(scope, professionId) { knownWorld(scope); return (professionId === undefined ? listAllRanks(scope.worldId, campaignOf(scope)) : listRanks(professionId)).map(toRank); },
-  rank(scope, id) { knownWorld(scope); const r = getRank(id); return r && toRank(r); },
+  ranks(scope, professionId) { knownWorld(scope); return (professionId === undefined ? listAllRanks(pinOf(scope)) : listRanks(professionId, pinOf(scope))).map(toRank); },
+  rank(scope, id) { knownWorld(scope); const r = getRank(id, pinOf(scope)); return r && toRank(r); },
   saveRank(scope, id, r) { knownWorld(scope); if (id !== null) assertRankEditable(id, campaignOf(scope)); if (r.professionId !== null) assertEditable("professions", r.professionId, campaignOf(scope)); return saveRank(id, { name: r.name, description: r.description, professionId: r.professionId }) as RankId; },
-  nextRanks(scope, id) { knownWorld(scope); return listNextRanks(id).map(toRank); },
-  previousRanks(scope, id) { knownWorld(scope); return listPreviousRanks(id).map(toRank); },
+  nextRanks(scope, id) { knownWorld(scope); return listNextRanks(id, pinOf(scope)).map(toRank); },
+  previousRanks(scope, id) { knownWorld(scope); return listPreviousRanks(id, pinOf(scope)).map(toRank); },
   link(scope, from, to) { knownWorld(scope); assertRankEditable(from, campaignOf(scope)); assertRankEditable(to, campaignOf(scope)); linkRanks(from, to); },
   unlink(scope, from, to) { knownWorld(scope); assertRankEditable(from, campaignOf(scope)); unlinkRanks(from, to); },
   moveRank(scope, id, after, professionId) { knownWorld(scope); assertRankEditable(id, campaignOf(scope)); if (professionId !== null) assertEditable("professions", professionId, campaignOf(scope)); moveRank(id, after, professionId); },
@@ -75,7 +75,7 @@ export const sqliteProfessions: ProfessionRepository = {
 export const sqliteRankGrants: RankGrantRepository = {
   modifiers(scope, rankId) {
     knownWorld(scope);
-    return listRankModifiers(rankId).map((m) => ({ id: m.id, rankId: m.rank_id as RankId, target: m.target as ModifierTarget, value: m.value }));
+    return listRankModifiers(rankId, pinOf(scope)).map((m) => ({ id: m.id, rankId: m.rank_id as RankId, target: m.target as ModifierTarget, value: m.value }));
   },
   addModifier(scope, rankId, m) { knownWorld(scope); assertRankEditable(rankId, campaignOf(scope)); return addRankModifier({ rank_id: rankId, target: m.target, value: m.value }); },
   removeModifier(scope, id) {
@@ -84,7 +84,7 @@ export const sqliteRankGrants: RankGrantRepository = {
     if (r !== undefined) assertRankEditable(r, campaignOf(scope));
     removeRankModifier(id);
   },
-  startingItems(scope, rankId) { knownWorld(scope); return listRankItems(rankId).map(toItem); },
+  startingItems(scope, rankId) { knownWorld(scope); return listRankItems(rankId, pinOf(scope)).map(toItem); },
   grantItem(scope, rankId, itemId) { knownWorld(scope); assertRankEditable(rankId, campaignOf(scope)); grantItem(rankId, itemId); },
   revokeItem(scope, rankId, itemId) { knownWorld(scope); assertRankEditable(rankId, campaignOf(scope)); revokeItem(rankId, itemId); },
 };

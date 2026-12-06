@@ -13,6 +13,7 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Next | 2026-11-29 | Two GMs each build a world and campaign, on SQLite (Loren, 2026-12-05): worlds and campaigns, ownership columns, repositories accepting more than one; roles; a GM authors only their own worlds. |
+| [49](#item-49) | BUG: a GM playing as a character can still edit the world; Back to GM gives a 404 | Productization | Queued with P5b-9 | 2026-12-05 | Found in P5b-7a's click-through (Loren): playing as a character, the GM could rename an item in the World area, the Back to GM banner stayed, and clicking it gave a 404. Every page load needs an access check. |
 | [48](#item-48) | BUG: free movement reveals the map at the destination before the walk | Code health | Queued | 2026-12-05 | Out of combat, a player's map shows what's around the end point as soon as they click, before their token walks there; a trap or trigger on the way may stop them short. The map should be revealed as they move. |
 | [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Later | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
 | [P2-D16](#item-p2-d16) | Removing a character goes through the services | Productization | Queued with P4 | 2026-12-03 | `deleteCharacter` in `lib/db/tokens` also removes the character's map tokens, round plans, stacks and sightings (found in P2-6a-6). |
@@ -286,6 +287,11 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
 
+<a id="item-49"></a>
+### 49. BUG: a GM playing as a character can still edit the world; Back to GM gives a 404
+
+Loren, 2026-12-05 (P5b-7a's click-through): signed in as a GM and playing as a character, he could still open the World area and rename an item; the "Back to GM" banner stayed on screen, and clicking it gave a 404. There should be an access check on every page load: playing as a character, the pages are the player's; the World and Campaign areas are a GM's. Not investigated yet: why Back to GM's address 404s (likely an address from before the work areas moved). With P5b-9 (access rules and roles).
+
 <a id="item-48"></a>
 ### 48. BUG: free movement reveals the map at the destination before the walk
 
@@ -398,6 +404,8 @@ P5b-6b (2026-12-05, branch `m/p5b-6b`): Professions and Locations in the Campaig
 P5b-6b follow-up (2026-12-05, Loren): "From the world: read-only here. Edit in the world" is now a notice at the top of every such page (items, creatures, effects, scripts, professions, ranks, locations), not a line below the form.
 
 P5b-7a (2026-12-05, branch `m/p5b-7a`): world versions for the catalogue (docs/work-areas.md, "Versions and pins"). "Publish version" on the World overview copies the world's items, creatures, effects, scripts and its items' and creatures' actions (effects while equipped are a column of theirs) into `<table>_v` under the next number, ids unchanged (lib/db/versions.ts). A campaign is built on one version (`campaigns.world_version`; its overview: "Built on ‹world› version N", "Update to version M"); the Campaign area and play (Run 1, through Campaign 1) read the world at that version and the campaign's own rows as they are now; the World area reads its working state. Lookups by id (a token's creature, an item in a pack) read the pinned row, or the current one where the version hasn't got it. A one-time migration made World 1's data its version 1 and built Campaign 1 on it (checked first on a copy of Loren's database). Split from P5b-7a (2026-12-05): professions, ranks and their grants and actions are P5b-7a-2; until then they're read as they are now everywhere.
+
+P5b-7a-2 (2026-12-05, branch `m/p5b-7a-2`): professions and ranks are versioned too: the professions, their ranks, how ranks advance, their modifiers, granted items and actions. Play's rank lookups (a character's rank chain and what it gives, a rank's name in combat) read the run's pin; editing reads the working state. Versions published before (World 1's from P5b-7a's migration, and any Loren published since) got today's professions and ranks once (checked first on a copy of the database). Found in P5b-7a's click-through: item 49 (access).
 
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage

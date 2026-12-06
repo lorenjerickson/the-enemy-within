@@ -3,7 +3,7 @@ import { db } from "@/lib/db/connection";
 import { afterLeaving, landingRounds, reapplied, roundsLeftText, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
-import { byId, pinFromKey, pinKey, runPin, type Pin } from "@/lib/db/versions";
+import { byId, from, inPlay, pinFromKey, pinKey, runPin, type Pin } from "@/lib/db/versions";
 import type { Attribute } from "@/lib/attributes";
 import { listCharacterRankIds } from "@/lib/db/professions";
 
@@ -185,7 +185,7 @@ export function endAreaEffects(area: number): void {
 /** A character's rank modifiers to one target, e.g. "skill:sleight of hand", each with the rank that gives it. */
 export function characterModifiers(characterId: number, target: string): { rank: string; value: string }[] {
   const q = db.prepare<[number, string], { rank: string; value: string }>(
-    "SELECT r.name AS rank, m.value FROM ranks r JOIN rank_modifiers m ON m.rank_id = r.id WHERE r.id = ? AND m.target = ?",
+    `SELECT r.name AS rank, m.value FROM ${inPlay("ranks")} r JOIN ${from("rank_modifiers", runPin())} m ON m.rank_id = r.id WHERE r.id = ? AND m.target = ?`,
   );
   return listCharacterRankIds(characterId).flatMap((pid) => q.all(pid, target)); // every rank held (cumulative)
 }

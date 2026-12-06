@@ -8,7 +8,7 @@ import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
 import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
 import "@/lib/scriptLibrary"; // its table, which versions copy
-import { latestWorldVersion, publishWorld } from "@/lib/db/versions";
+import { backfillVersions, latestWorldVersion, publishWorld } from "@/lib/db/versions";
 
 /** Runs a migration the first time only. */
 function once(name: string, run: () => void): void {
@@ -313,6 +313,9 @@ export function runMigrations(): void {
     const v = publishWorld(1);
     db.prepare("UPDATE campaigns SET world_version = ? WHERE world_id = 1 AND world_version IS NULL").run(v);
   });
+  // Once (P5b-7a-2): professions and ranks are versioned now; versions published before get them as they are.
+  once("professions and ranks in published versions (P5b-7a-2)", () =>
+    backfillVersions(["professions", "ranks", "rank_advancements", "rank_modifiers", "rank_items", "actions"]));
 }
 
 /** Every action's, item's and creature's effects without a copy get one (the catalog effect as it is now). */

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CampaignId, WorldId } from "@tew/domain";
-import { sqliteActions, sqliteCreatures, sqliteEffects, sqliteItems } from "@/lib/db/catalogRepository";
+import { sqliteActions, sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
+import { getRank } from "@/lib/db/professions";
 import { campaignPin, latestWorldVersion, pinCampaign, pinOf, publishWorld } from "@/lib/db/versions";
 import { getItem } from "@/lib/db/items";
 import { getStandingUses, setStandingEffects } from "@/lib/db/effects";
@@ -63,4 +64,44 @@ test("a campaign is built on a published version of its world: later world edits
   assert.deepEqual(listLibraryScripts(pinOf(camp)).map((s) => s.name).sort(), ["buzz", "hum"]);
   assert.equal(sqliteCreatures.creature(camp, moth.id)?.name, "Big moth");
   assert.throws(() => pinCampaign(1, 99), /No version 99/);
+});
+
+test("professions and ranks are versioned too: how they advance, what they grant, their actions", () => {
+  const watch = sqliteProfessions.saveProfession(world, null, { name: "Watch", description: "" });
+  const recruit = sqliteProfessions.saveRank(world, null, { name: "Recruit", description: "", professionId: watch });
+  const guard = sqliteProfessions.saveRank(world, null, { name: "Guard", description: "", professionId: watch });
+  sqliteProfessions.link(world, recruit, guard);
+  sqliteRankGrants.addModifier(world, recruit, { target: "might", value: "+1" } as never);
+  item({ name: "Badge" });
+  const badge = sqliteItems.items(world).find((i) => i.name === "Badge")!;
+  sqliteRankGrants.grantItem(world, recruit, badge.id);
+  sqliteActions.saveAction(world, null, { kind: "rank", id: recruit }, { ...poke, name: "Arrest" });
+  pinCampaign(1, publishWorld(1));
+
+  // The world's GM reworks it after publishing.
+  sqliteProfessions.saveProfession(world, watch, { name: "City watch", description: "" });
+  sqliteProfessions.saveRank(world, recruit, { name: "Cadet", description: "", professionId: watch });
+  const captain = sqliteProfessions.saveRank(world, null, { name: "Captain", description: "", professionId: watch });
+  sqliteProfessions.link(world, guard, captain);
+  sqliteRankGrants.addModifier(world, recruit, { target: "agility", value: "+1" } as never);
+  sqliteRankGrants.revokeItem(world, recruit, badge.id);
+  sqliteActions.saveAction(world, null, { kind: "rank", id: recruit }, { ...poke, name: "Chase" });
+
+  // The campaign (and play) still has the published version.
+  assert.equal(sqliteProfessions.profession(camp, watch)?.name, "Watch");
+  assert.equal(sqliteProfessions.rank(camp, recruit)?.name, "Recruit");
+  assert.equal(getRank(recruit)?.name, "Recruit", "play reads the run's pin");
+  assert.deepEqual(sqliteProfessions.ranks(camp, watch).map((r) => r.name).sort(), ["Guard", "Recruit"]);
+  assert.deepEqual(sqliteProfessions.nextRanks(camp, guard), []);
+  assert.deepEqual(sqliteRankGrants.modifiers(camp, recruit).map((m) => m.target), ["might"]);
+  assert.deepEqual(sqliteRankGrants.startingItems(camp, recruit).map((i) => i.name), ["Badge"]);
+  assert.deepEqual(sqliteActions.actions(camp, { kind: "rank", id: recruit }).map((a) => a.name), ["Arrest"]);
+  // The World area has the rework; updating brings it in.
+  assert.equal(sqliteProfessions.rank(world, recruit)?.name, "Cadet");
+  pinCampaign(1, publishWorld(1));
+  assert.equal(sqliteProfessions.profession(camp, watch)?.name, "City watch");
+  assert.deepEqual(sqliteProfessions.nextRanks(camp, guard).map((r) => r.name), ["Captain"]);
+  assert.deepEqual(sqliteRankGrants.modifiers(camp, recruit).map((m) => m.target).sort(), ["agility", "might"]);
+  assert.deepEqual(sqliteRankGrants.startingItems(camp, recruit), []);
+  assert.deepEqual(sqliteActions.actions(camp, { kind: "rank", id: recruit }).map((a) => a.name).sort(), ["Arrest", "Chase"]);
 });

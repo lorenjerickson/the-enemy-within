@@ -5,8 +5,9 @@
  * Campaign area, and the campaign's runs, read the world's rows at that version and the campaign's own as they are now
  * (campaign versions: P5b-7c). The World area reads its working state. Writes always go to the working state.
  *
- * Versioned so far: items, creatures, effects, the scripts library, and the actions of items and creatures (their
- * effects while equipped are a column of theirs). Professions and ranks: P5b-7a-2; maps: P5b-7b.
+ * Versioned so far: items, creatures, effects, the scripts library, professions and their ranks (how they advance, their
+ * modifiers and granted items), and the actions of items, creatures and ranks (effects while equipped are a column of
+ * items and creatures). Maps: P5b-7b.
  */
 import { cache } from "react";
 import { db } from "@/lib/db/connection";
@@ -15,18 +16,25 @@ import { runScope } from "@/lib/db/worldsRepository";
 /** Where a read looks: a world's working state (no version), or a version of it plus a campaign's own rows. */
 export type Pin = { worldId: number; campaignId?: number; version?: number };
 
-type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions";
+type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items";
 const own = (table: string) => ({ world: (w: number) => `world_id = ${w} AND campaign_id IS NULL`, campaign: (c: number) => `campaign_id = ${c}`, table });
 const OF_WORLD = (t: string, w: number) => `SELECT id FROM ${t} WHERE world_id = ${w} AND campaign_id IS NULL`;
+const RANKS_OF_WORLD = (w: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ${w} AND p.campaign_id IS NULL`;
+const RANKS_OF_CAMPAIGN = (c: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.campaign_id = ${c}`;
+const byRank = (column: string) => ({ world: (w: number) => `${column} IN (${RANKS_OF_WORLD(w)})`, campaign: (c: number) => `${column} IN (${RANKS_OF_CAMPAIGN(c)})` });
 const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: number) => string }> = {
   items: own("items"),
   creatures: own("creatures"),
   effects: own("effects"),
   library_scripts: own("library_scripts"),
+  professions: own("professions"),
+  ranks: { world: (w) => `profession_id IN (${OF_WORLD("professions", w)})`, campaign: (c) => `profession_id IN (SELECT id FROM professions WHERE campaign_id = ${c})` },
+  rank_advancements: byRank("from_id"),
+  rank_modifiers: byRank("rank_id"),
+  rank_items: byRank("rank_id"),
   actions: {
-    world: (w) => `item_id IN (${OF_WORLD("items", w)}) OR creature_id IN (${OF_WORLD("creatures", w)})`,
-    // a campaign's own items' and creatures', and every rank's (ranks aren't versioned until P5b-7a-2)
-    campaign: (c) => `item_id IN (SELECT id FROM items WHERE campaign_id = ${c}) OR creature_id IN (SELECT id FROM creatures WHERE campaign_id = ${c}) OR rank_id IS NOT NULL`,
+    world: (w) => `item_id IN (${OF_WORLD("items", w)}) OR creature_id IN (${OF_WORLD("creatures", w)}) OR rank_id IN (${RANKS_OF_WORLD(w)})`,
+    campaign: (c) => `item_id IN (SELECT id FROM items WHERE campaign_id = ${c}) OR creature_id IN (SELECT id FROM creatures WHERE campaign_id = ${c}) OR rank_id IN (${RANKS_OF_CAMPAIGN(c)})`,
   },
 };
 const TABLES = Object.keys(SPECS) as Versioned[];
@@ -41,7 +49,7 @@ function ensureVersionTable(t: Versioned): string[] {
   const cols = columnsOf(t);
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(`${t}_v`)) {
     db.exec(`CREATE TABLE ${t}_v AS SELECT *, 0 AS v_world, 0 AS v_version FROM ${t} WHERE 0`);
-    db.exec(`CREATE INDEX ${t}_v_at ON ${t}_v (v_world, v_version, id)`);
+    db.exec(`CREATE INDEX ${t}_v_at ON ${t}_v (v_world, v_version${cols.includes("id") ? ", id" : ""})`);
   }
   const have = new Set(columnsOf(`${t}_v`));
   for (const c of cols) if (!have.has(c)) db.exec(`ALTER TABLE ${t}_v ADD COLUMN ${c}`);
@@ -61,6 +69,23 @@ export function publishWorld(worldId: number): number {
     }
     db.prepare("INSERT INTO world_versions (world_id, version) VALUES (?, ?)").run(worldId, n);
     return n;
+  })();
+}
+
+/**
+ * For a table versioned after a world's versions were published (professions and ranks, P5b-7a-2): its rows as they are
+ * now go into each existing version, so what a campaign is built on doesn't lose them. Ranks' actions only, for actions.
+ */
+export function backfillVersions(tables: Versioned[]): void {
+  db.transaction(() => {
+    for (const { world_id: w, version: v } of db.prepare<[], { world_id: number; version: number }>("SELECT world_id, version FROM world_versions").all())
+      for (const t of tables) {
+        columns.delete(t);
+        const c = cols(t), where = t === "actions" ? `rank_id IN (${RANKS_OF_WORLD(w)})` : SPECS[t].world(w);
+        if (t !== "actions" && db.prepare(`SELECT 1 FROM ${t}_v WHERE v_world = ? AND v_version = ? LIMIT 1`).get(w, v)) continue;
+        if (t === "actions" && db.prepare(`SELECT 1 FROM actions_v WHERE v_world = ? AND v_version = ? AND rank_id IS NOT NULL LIMIT 1`).get(w, v)) continue;
+        db.exec(`INSERT INTO ${t}_v (${c}, v_world, v_version) SELECT ${c}, ${w}, ${v} FROM ${t} WHERE ${where}`);
+      }
   })();
 }
 
@@ -103,13 +128,16 @@ export function from(t: Versioned, pin: Pin): string {
  * For lookups by id (a token's creature, an item in a pack): the row at the pinned version where the version has it,
  * otherwise as it is now (one not published yet, a campaign's own, another world's).
  */
-export function byId(t: Versioned, pin: Pin): string {
+export function byId(t: "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_modifiers", pin: Pin): string {
   if (pin.version === undefined) return t;
   const c = cols(t), at = `v_world = ${pin.worldId} AND v_version = ${pin.version}`;
   return `(SELECT ${c} FROM ${t}_v WHERE ${at} UNION ALL SELECT ${c} FROM ${t} WHERE id NOT IN (SELECT id FROM ${t}_v WHERE ${at}))`;
 }
 /** Play's by-id source: Run 1's. */
-export const inPlay = (t: Versioned): string => byId(t, runPin());
+export const inPlay = (t: Parameters<typeof byId>[0]): string => byId(t, runPin());
+
+/** The working state, whatever the world: what edits read (no version). */
+export const HEAD: Pin = { worldId: 0 };
 
 /** A cache key for a pin (React's cache compares arguments by identity). */
 export const pinKey = (p: Pin): string => `${p.worldId}:${p.campaignId ?? ""}:${p.version ?? ""}`;
