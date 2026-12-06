@@ -6,7 +6,7 @@ import { MADE_EFFECT, readRule } from "@/lib/effectGrammar";
 import type { Trigger } from "@tew/engine/effects";
 
 const rule = (text: string) => {
-  const r = readRule(text, listEffectDefs(1).map((e) => e.name));
+  const r = readRule(text, listEffectDefs({ worldId: 1 }).map((e) => e.name));
   if (!r.complete) throw new Error(`didn't read: ${r.error}`);
   return r.filled;
 };

@@ -3,6 +3,7 @@
  * grantor). The app reaches them through services.actions (the ratchet bars app/ from this file).
  */
 import { db } from "@/lib/db/connection";
+import { from, runPin, type Pin } from "@/lib/db/versions";
 import { ownerOf, type Action, type ActionOwner, type ActionOwnerColumn } from "@/lib/catalog";
 
 type ActionFields = Omit<Action, "id" | ActionOwnerColumn>;
@@ -12,10 +13,11 @@ type ActionRow = Omit<Action, "boosts" | "rollGrants" | "effects" | "split" | "s
 const ACTION_COLUMNS =
   "id, rank_id, item_id, creature_id, name, description, roll, attack, damage, damage_type AS damageType, radius, split, boosts, roll_grants AS rollGrants, duration_amount AS durationAmount, duration_unit AS durationUnit, seconds, range_ft AS rangeFt, area_shape AS areaShape, area_ft AS areaFt, save_dc AS saveDc, save_attr AS saveAttr, save_half AS saveHalf, area_lasts AS areaLasts, area_at AS areaAt, area_fires AS areaFires, targets, target_who AS targetWho, target_count AS targetCount, target_n AS targetN, effects, kind";
 
-export function listActions(owner: ActionOwner): Action[] {
+/** A grantor's actions: as play sees them unless told where (a rank's: as they are now, until ranks are versioned). */
+export function listActions(owner: ActionOwner, at: Pin = runPin()): Action[] {
   const [column, id] = ownerOf(owner);
   return db
-    .prepare<[number], ActionRow>(`SELECT ${ACTION_COLUMNS} FROM actions WHERE ${column} = ? ORDER BY name`)
+    .prepare<[number], ActionRow>(`SELECT ${ACTION_COLUMNS} FROM ${column === "rank_id" ? "actions" : from("actions", at)} AS actions WHERE ${column} = ? ORDER BY name`)
     .all(id)
     .map((r) => ({ ...r, boosts: JSON.parse(r.boosts), rollGrants: JSON.parse(r.rollGrants), effects: JSON.parse(r.effects), split: !!r.split, saveHalf: !!r.saveHalf, areaLasts: !!r.areaLasts })); // the table keeps 1 / 0
 }

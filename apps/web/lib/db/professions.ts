@@ -10,6 +10,7 @@ import { SINGLE } from "@tew/services/scope";
 import type { CharacterId } from "@tew/domain";
 import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { type Item, type Profession, type Rank, type RankModifier } from "@/lib/catalog";
+import { inPlay } from "@/lib/db/versions";
 
 /** A rank and the ranks before it (following the first rank that advances to each), first rank first. */
 export function rankChain(rankId: number): number[] {
@@ -167,7 +168,7 @@ export function removeRankModifier(id: number): void {
 export function listRankItems(rankId: number): Item[] {
   return db
     .prepare<[number], ItemRow>(
-      `SELECT ${ITEM_COLUMNS} FROM items WHERE id IN (SELECT item_id FROM rank_items WHERE rank_id = ?) ORDER BY name`
+      `SELECT ${ITEM_COLUMNS} FROM ${inPlay("items")} AS items WHERE id IN (SELECT item_id FROM rank_items WHERE rank_id = ?) ORDER BY name`
     )
     .all(rankId)
     .map(parseItem);

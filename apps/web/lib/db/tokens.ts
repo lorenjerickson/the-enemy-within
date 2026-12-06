@@ -7,6 +7,7 @@ import type { PartyStart } from "@/lib/db/maps";
 import { getOpenGameSession } from "@/lib/db/sessions";
 import type { Status } from "@/lib/status";
 import { getGameTime } from "@/lib/db/calendar";
+import { inPlay } from "@/lib/db/versions";
 
 /** The location a map level belongs to, with the level's name. */
 export function getLevelPlace(levelId: number): { location_id: number; location: string; level: string } | undefined {
@@ -162,7 +163,7 @@ export function getTokenActor(tokenId: number): ActorToken | undefined {
     .prepare<[number], ActorToken>(
       `SELECT t.id AS token_id, t.character_id, COALESCE(c.name, cr.name, 'someone') AS name, COALESCE(c.attributes, cr.attributes, '{}') AS attributes,
               COALESCE(c.movement, cr.movement, '{}') AS movement, t.moved, t.level_id, t.col, t.row
-       FROM map_tokens t LEFT JOIN characters c ON c.id = t.character_id LEFT JOIN creatures cr ON cr.id = t.creature_id WHERE t.id = ?`
+       FROM map_tokens t LEFT JOIN characters c ON c.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }
@@ -298,7 +299,7 @@ export function getTokenMover(tokenId: number): { token_id: number; level_id: nu
   return db
     .prepare<[number], { token_id: number; level_id: number; col: number; row: number; movement: string }>(
       `SELECT t.id AS token_id, t.level_id, t.col, t.row, COALESCE(ch.movement, cr.movement, '{}') AS movement
-       FROM map_tokens t LEFT JOIN characters ch ON ch.id = t.character_id LEFT JOIN creatures cr ON cr.id = t.creature_id WHERE t.id = ?`
+       FROM map_tokens t LEFT JOIN characters ch ON ch.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }

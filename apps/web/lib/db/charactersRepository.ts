@@ -8,15 +8,16 @@ import type { CampaignCharacter, CharacterRepository, Stack } from "@tew/service
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
 import { parseCreature, toParams, type CreatureRow } from "@/lib/db/creatures";
+import { inPlay } from "@/lib/db/versions";
 
 type Row = CreatureRow & {
   startedFrom: number | null; startedFromName: string | null; playerId: number | null; rankId: number | null; tags: string;
   hp: number | null; hpMax: number | null; hpTemp: number | null; inParty: number;
 };
-const SELECT = `SELECT c.id, c.started_from AS startedFrom, k.name AS startedFromName, c.name, c.description, c.image,
+const SELECT = () => `SELECT c.id, c.started_from AS startedFrom, k.name AS startedFromName, c.name, c.description, c.image,
   c.token_overhead AS tokenOverhead, c.token_side AS tokenSide, c.height, c.type, c.attributes, c.equipment, c.health, c.movement,
   c.player_id AS playerId, c.rank_id AS rankId, c.tags, c.hp, c.hp_max AS hpMax, c.hp_temp AS hpTemp, c.in_party AS inParty
-  FROM characters c LEFT JOIN creatures k ON k.id = c.started_from`;
+  FROM characters c LEFT JOIN ${inPlay("creatures")} k ON k.id = c.started_from`;
 /** Health as stored: none until rolled (an older row with only `hp` keeps it, as current and maximum). */
 const healthOf = (r: Row) => (r.hp === null && r.hpMax === null ? null : { current: r.hp ?? r.hpMax!, maximum: r.hpMax ?? r.hp!, temporary: r.hpTemp ?? 0 });
 const asCharacter = (r: Row, worldId: number): CampaignCharacter => {
@@ -28,8 +29,8 @@ const asCharacter = (r: Row, worldId: number): CampaignCharacter => {
 };
 
 export const sqliteCharacters: CharacterRepository = {
-  characters(scope) { assertSingle(scope); return db.prepare<[], Row>(`${SELECT} ORDER BY c.name`).all().map((r) => asCharacter(r, scope.worldId)); },
-  character(scope, id) { assertSingle(scope); const r = db.prepare<[number], Row>(`${SELECT} WHERE c.id = ?`).get(id); return r ? asCharacter(r, scope.worldId) : undefined; },
+  characters(scope) { assertSingle(scope); return db.prepare<[], Row>(`${SELECT()} ORDER BY c.name`).all().map((r) => asCharacter(r, scope.worldId)); },
+  character(scope, id) { assertSingle(scope); const r = db.prepare<[number], Row>(`${SELECT()} WHERE c.id = ?`).get(id); return r ? asCharacter(r, scope.worldId) : undefined; },
   saveCharacter(scope, id, startedFrom, c) {
     assertSingle(scope);
     const { startedFrom: _s, ...sheet } = c;

@@ -7,6 +7,7 @@ import { listTokens } from "@/lib/tokens";
 import { listLastingAreas } from "@/lib/levelHazards";
 import type { ScriptNames } from "./scriptSchema";
 import { listLibraryScripts } from "./scriptLibrary";
+import { pinOf } from "@/lib/db/versions";
 
 /**
  * Real names for the script editor's autocomplete. With a map level (map button scripts), lights, effects,
@@ -19,9 +20,9 @@ export function scriptNames(levelId?: number): ScriptNames {
     timer: services.calendar.timers(currentScope()).map((t) => t.name),
     objective: services.story.objectives(currentScope()).map((o) => o.title),
     var: Object.keys(services.scriptState.vars(currentScope())),
-    script: listLibraryScripts(currentScope().worldId, currentScope().campaignId).map((s) => s.name), // run('…')
+    script: listLibraryScripts(pinOf(currentScope())).map((s) => s.name), // run('…')
   };
-  names.about = Object.fromEntries(listLibraryScripts(currentScope().worldId, currentScope().campaignId).filter((s) => s.description).map((s) => [s.name, s.description]));
+  names.about = Object.fromEntries(listLibraryScripts(pinOf(currentScope())).filter((s) => s.description).map((s) => [s.name, s.description]));
   if (levelId !== undefined) {
     const tokens = listTokens(levelId);
     names.actor = tokens.map((t) => t.name);

@@ -1,4 +1,5 @@
-import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
+import { pinOf } from "@/lib/db/versions";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -12,7 +13,7 @@ export default async function EditScript({ params }: { params: Promise<{ id: str
   await requireGm();
   const script = getLibraryScript(Number((await params).id));
   if (!script) notFound();
-  const locked = fromWorld(scope, listLibraryScripts(scope.worldId).map((s) => s.id), script.id);
+  const locked = fromWorld(scope, listLibraryScripts(pinOf(worldPart(scope))).map((s) => s.id), script.id);
   return (
     <div className="space-y-4">
       {locked && <FromWorldNotice href={`/world/${scope.worldId}/scripts/${script.id}`} />}

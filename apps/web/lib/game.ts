@@ -25,6 +25,7 @@ import { Collection, FREEFORM, Health, PromptNeeded, plain, promptHelpers, Metho
 import { makeEncounter, rollsFor, type Actor, type EncounterState, type Rolls } from "./encounter";
 import { fallDice, floorsUnder, hasFloors, landingRow, snapHeight } from "./gravity";
 import { findLibraryScript } from "./scriptLibrary";
+import { pinOf } from "@/lib/db/versions";
 
 /** A script's outcome; `prompt` when it stopped to ask the GM something (run it again with the answers). */
 export type ScriptResult = { ok: true; value: string } | { ok: false; error: string; prompt?: ScriptPrompt };
@@ -161,7 +162,7 @@ function loadLocation(levelId: number, players: Player[]): [CurrentLocation, Act
     levelId, added: new Map(), start: new Map(), startHp: new Map(), encounter: () => null, fx: [], hazardsOn: new Map(), hazardOps: [],
     portrait: isPortraitLevel(levelId), gridless: isGridlessLevel(levelId), structures: listStructures(levelId),
   };
-  const templates = listCreatures(currentScope().worldId, currentScope().campaignId);
+  const templates = listCreatures(pinOf(currentScope()));
   const characters = listCharacterStates();
   const attributesOf = (t: { creatureId: number | null; characterId: number | null }) =>
     (t.characterId ? characters.find((c) => c.id === t.characterId) : templates.find((c) => c.id === t.creatureId))?.attributes ?? {};
@@ -658,7 +659,7 @@ function withLibrary<G extends Record<string, unknown>>(globals: G, hooks: Hooks
   const g = globals as Record<string, unknown>;
   g.run = new Method((name) => {
     if (typeof name !== "string" || !name.trim()) throw new ScriptError("run() needs a library script's name, e.g. run('open the vault')");
-    const lib = findLibraryScript(name, currentScope().worldId, currentScope().campaignId);
+    const lib = findLibraryScript(name, pinOf(currentScope()));
     if (!lib) throw new ScriptError(`There's no script called '${name}' in the library`);
     if (depth >= MAX_RUN) throw new ScriptError(`run('${lib.name}'): library scripts calling each other ${MAX_RUN} deep (does one call itself?)`);
     depth++;

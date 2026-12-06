@@ -1,4 +1,4 @@
-import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -18,7 +18,7 @@ export default async function EditCreature({ params }: { params: Promise<{ id: s
   const items = services.items.items(scope)
     .filter((i) => i.slots.length > 0)
     .map(({ id, name, slots, defense, hands }) => ({ id, name, slots, defense, hands }));
-  const locked = fromWorld(scope, services.creatures.creatures({ worldId: scope.worldId }).map((c) => c.id), creature.id);
+  const locked = fromWorld(scope, services.creatures.creatures(worldPart(scope)).map((c) => c.id), creature.id);
   return (
     <div className="space-y-8">
       {locked && <FromWorldNotice href={`/world/${scope.worldId}/bestiary/${creature.id}`} />}

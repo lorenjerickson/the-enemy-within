@@ -1,4 +1,4 @@
-import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +17,7 @@ export default async function EditProfession({ params }: { params: Promise<{ id:
   await requireGm();
   const profession = services.professions.profession(scope, Number((await params).id) as ProfessionId);
   if (!profession) notFound();
-  const locked = fromWorld(scope, services.professions.professions({ worldId: scope.worldId }).map((g) => g.id), profession.id);
+  const locked = fromWorld(scope, services.professions.professions(worldPart(scope)).map((g) => g.id), profession.id);
   const first = services.professions.startingRanks(scope, profession.id as ProfessionId), total = services.professions.ranks(scope, profession.id as ProfessionId).length;
 
   return (

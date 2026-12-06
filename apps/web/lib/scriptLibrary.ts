@@ -1,5 +1,6 @@
 import { addColumn, db } from "@/lib/db/connection";
 import { SEEN, assertEditable, seenBy } from "@/lib/db/campaignRows";
+import { from, type Pin } from "@/lib/db/versions";
 
 /**
  * The GM's library of named scripts (Campaign › Scripts): written once, run by name from any other script with
@@ -34,16 +35,16 @@ export interface LibraryScript {
   source: string;
 }
 
-/** A world's scripts library, and in a campaign its own too. */
-export const listLibraryScripts = (worldId: number, campaignId?: number): LibraryScript[] =>
-  db.prepare<[number, number], LibraryScript>(`SELECT id, name, description, source FROM library_scripts WHERE world_id = ? AND ${SEEN} ORDER BY name COLLATE NOCASE`).all(worldId, seenBy(campaignId));
+/** A world's scripts library (at a pinned version, in a campaign or run), and in a campaign its own too. */
+export const listLibraryScripts = (at: Pin): LibraryScript[] =>
+  db.prepare<[number, number], LibraryScript>(`SELECT id, name, description, source FROM ${from("library_scripts", at)} AS library_scripts WHERE world_id = ? AND ${SEEN} ORDER BY name COLLATE NOCASE`).all(at.worldId, seenBy(at.campaignId));
 
 export const getLibraryScript = (id: number): LibraryScript | undefined =>
   db.prepare<[number], LibraryScript>("SELECT id, name, description, source FROM library_scripts WHERE id = ?").get(id);
 
 /** By name, case aside (what run('…') looks up). */
-export const findLibraryScript = (name: string, worldId: number, campaignId?: number): LibraryScript | undefined =>
-  db.prepare<[string, number, number], LibraryScript>(`SELECT id, name, description, source FROM library_scripts WHERE name = ? COLLATE NOCASE AND world_id = ? AND ${SEEN}`).get(name.trim(), worldId, seenBy(campaignId));
+export const findLibraryScript = (name: string, at: Pin): LibraryScript | undefined =>
+  db.prepare<[string, number, number], LibraryScript>(`SELECT id, name, description, source FROM ${from("library_scripts", at)} AS library_scripts WHERE name = ? COLLATE NOCASE AND world_id = ? AND ${SEEN}`).get(name.trim(), at.worldId, seenBy(at.campaignId));
 
 /** Adds (id null) or updates a script; returns its id, or an error to show (a name already taken). */
 export function saveLibraryScript(id: number | null, s: Omit<LibraryScript, "id">, worldId = 1, campaignId?: number): { id: number } | { error: string } {

@@ -27,6 +27,7 @@ import { ATTRIBUTES, SKILLS_BY_ATTRIBUTE, formatModifier, modifier, type Attribu
 import type { RollPart, RollSpec } from "@/lib/rolls";
 import type { ModifierTarget } from "@/lib/modifiers";
 import type { MovementType } from "@/lib/creatureTypes";
+import { inPlay, pinOf } from "@/lib/db/versions";
 
 /** A character's profession modifiers, as statuses (one per profession) that never run out. */
 export function professionStatuses(characterId: number | null): Status[] {
@@ -39,7 +40,7 @@ export function professionStatuses(characterId: number | null): Status[] {
 
 // Read once per render (P4-2): who a token is and what it wears, a creature's name and gear, a character's gear.
 const tokenGearRow = cache((tokenId: number) => db.prepare<[number], { creature_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_id, character_id, equipment FROM map_tokens WHERE id = ?").get(tokenId));
-const creatureGearRow = cache((id: number) => db.prepare<[number], { name: string; equipment: string }>("SELECT name, equipment FROM creatures WHERE id = ?").get(id));
+const creatureGearRow = cache((id: number) => db.prepare<[number], { name: string; equipment: string }>(`SELECT name, equipment FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(id));
 const characterGearRow = cache((id: number) => db.prepare<[number], { equipment: string }>("SELECT equipment FROM characters WHERE id = ?").get(id));
 
 /**
@@ -49,7 +50,7 @@ const characterGearRow = cache((id: number) => db.prepare<[number], { equipment:
 export function standingEffects(tokenId: number, equipment?: Equipment): (EffectDef & { from: string })[] {
   const t = tokenGearRow(tokenId);
   if (!t) return [];
-  const all = listEffectDefs(currentScope().worldId, currentScope().campaignId), byId = (uses: EffectUse[], from: string) => uses.flatMap((u) => { const e = u.copy ?? all.find((x) => x.id === u.id); return e ? [{ ...e, from }] : []; }); // each use's own copy (backlog W), else the catalog's
+  const all = listEffectDefs(pinOf(currentScope())), byId = (uses: EffectUse[], from: string) => uses.flatMap((u) => { const e = u.copy ?? all.find((x) => x.id === u.id); return e ? [{ ...e, from }] : []; }); // each use's own copy (backlog W), else the catalog's
   const creature = t.creature_id ? creatureGearRow(t.creature_id) : undefined;
   const worn: Equipment = equipment ?? JSON.parse(
     (t.character_id ? characterGearRow(t.character_id)?.equipment : t.equipment ?? creature?.equipment) ?? "{}",
@@ -123,7 +124,7 @@ function baseAttributes(tokenId: number): Partial<Attributes> {
   const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
     ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM characters WHERE id = ?").get(t.character_id)
-    : t?.creature_id ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM creatures WHERE id = ?").get(t.creature_id) : undefined;
+    : t?.creature_id ? db.prepare<[number], { attributes: string }>(`SELECT attributes FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(t.creature_id) : undefined;
   return JSON.parse(row?.attributes ?? "{}");
 }
 
@@ -226,7 +227,7 @@ export function saveRollFor(tokenId: number, attr: Attribute, label: string): Ro
   const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
     ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM characters WHERE id = ?").get(t.character_id)
-    : t?.creature_id ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM creatures WHERE id = ?").get(t.creature_id) : undefined;
+    : t?.creature_id ? db.prepare<[number], { attributes: string }>(`SELECT attributes FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(t.creature_id) : undefined;
   const score = (JSON.parse(row?.attributes ?? "{}") as Partial<Attributes>)[attr] ?? 10;
   const boosted = settled(score + steadyBoost(changes, `attribute:${attr}`), changes, `attribute:${attr}`).value, m = modifier(boosted);
   const parts: RollPart[] = [{ formula: "1d20", source: `${cap(attr)} save` }];

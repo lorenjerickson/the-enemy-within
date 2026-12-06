@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/connection";
 import { rollDice } from "./dice";
+import { inPlay } from "@/lib/db/versions";
 
 /** Health: current, maximum (rolled once from the health formula) and temporary (lost first). */
 export interface HealthValues {
@@ -42,7 +43,7 @@ export function characterHealth(id: number): HealthValues | null {
 export function tokenHealth(tokenId: number): HealthValues | null {
   const r = db
     .prepare<[number], Row & { character_id: number | null }>(
-      "SELECT t.character_id, t.hp, t.hp_max, t.hp_temp, cr.health AS formula FROM map_tokens t LEFT JOIN creatures cr ON cr.id = t.creature_id WHERE t.id = ?"
+      `SELECT t.character_id, t.hp, t.hp_max, t.hp_temp, cr.health AS formula FROM map_tokens t LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
   if (!r) return null;

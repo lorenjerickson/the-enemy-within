@@ -1,4 +1,4 @@
-import { fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import FilterableList from "@/app/(app)/FilterableList";
@@ -10,7 +10,7 @@ export default async function Items({ params }: { params: Promise<Where> }) {
   const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const items = services.items.items(scope), world = services.items.items({ worldId: scope.worldId }).map((i) => i.id);
+  const items = services.items.items(scope), world = services.items.items(worldPart(scope)).map((i) => i.id);
 
   return (
     <section className="space-y-4 max-w-2xl">

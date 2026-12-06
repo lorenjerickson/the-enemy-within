@@ -1,4 +1,4 @@
-import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,7 +53,7 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
   const professions = services.professions.professions(scope), here = parent ? `r:${parent.id}` : `start:${rank.professionId}`;
   const held = charactersAtRank(rank.id), nextCount = advancements.length;
   const warning = `Remove ${rank.name} for good? ${nextCount ? `Its next rank${nextCount === 1 ? "" : "s"} (${advancements.map((a) => a.name).join(", ")}) will ${parent ? `come after ${parent.name}` : "become starting ranks"}. ` : ""}${held.length ? `${held.map((c) => c.name).join(", ")} will ${parent ? `drop back to ${parent.name}` : "have no rank"}. ` : ""}Its modifiers, granted items and actions go too.`;
-  const locked = profession !== undefined ? fromWorld(scope, services.professions.professions({ worldId: scope.worldId }).map((g) => g.id), profession.id) : scope.campaignId !== undefined;
+  const locked = profession !== undefined ? fromWorld(scope, services.professions.professions(worldPart(scope)).map((g) => g.id), profession.id) : scope.campaignId !== undefined;
   const modifiers = services.professions.modifiers(scope, rank.id as RankId);
   const grantedItems = services.professions.startingItems(scope, rank.id as RankId);
   const grantedIds = new Set(grantedItems.map((i) => i.id));

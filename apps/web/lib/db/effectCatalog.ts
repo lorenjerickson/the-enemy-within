@@ -6,6 +6,7 @@
 import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import { LIFECYCLE_COLUMNS, LIFECYCLE_FLAGS, db, lifecycleKey } from "@/lib/db/connection";
 import { SEEN, seenBy } from "@/lib/db/campaignRows";
+import { from, pinFromKey, pinKey, runPin, type Pin } from "@/lib/db/versions";
 import { NEW_EFFECT_LIFECYCLE, forRounds } from "@tew/engine/effects";
 import type { Effect, Modifier, Lifecycle, Duration } from "@tew/engine/effects";
 import { BUILTIN_PIECES, BUILTIN_EFFECTS } from "@tew/engine/builtinEffects";
@@ -22,20 +23,26 @@ const parseEffect = (r: EffectRow): Effect => {
 };
 
 /** Every catalog effect; an aura's (or trigger's) effect filled in as `given` (one level, so they can't loop). Read once per render. */
-export const listEffectDefs = cache(listEffectDefsNow);
-/** A world's effects, and in a campaign its own too. */
-function listEffectDefsNow(worldId: number, campaignId?: number): Effect[] {
-  const raw = db.prepare<[number, number], EffectRow>(`SELECT * FROM effects WHERE world_id = ? AND ${SEEN} ORDER BY name`).all(worldId, seenBy(campaignId)).map(parseEffect);
+export const listEffectDefs = (at: Pin): Effect[] => listEffectDefsAt(pinKey(at));
+const listEffectDefsAt = cache((key: string) => listEffectDefsNow(pinFromKey(key)));
+/** A world's effects (at a pinned version, in a campaign or run), and in a campaign its own too. */
+function listEffectDefsNow(at: Pin): Effect[] {
+  const raw = db.prepare<[number, number], EffectRow>(`SELECT * FROM ${from("effects", at)} AS effects WHERE world_id = ? AND ${SEEN} ORDER BY name`).all(at.worldId, seenBy(at.campaignId)).map(parseEffect);
   const gives = (m: Modifier) => m.kind === "aura" || (m.kind === "trigger" && !!m.effect);
   if (!raw.some((e) => e.modifiers.some(gives))) return raw;
   const given = (id: number) => { const e = raw.find((x) => x.id === id); return e ? (e) : undefined; };
   return raw.map((e) => ({ ...e, modifiers: e.modifiers.map((m) => (gives(m) ? { ...m, given: given((m as { effect: number }).effect) } : m)) }));
 }
 
-/** By id, from whichever world it's in (its aura's or trigger's `given` filled from that world's). */
-export function getEffectDef(id: number): Effect | undefined {
+/**
+ * By id (its aura's or trigger's `given` filled from the same effects): as play sees it unless told where; one play
+ * doesn't have (another world's, or not published yet), as it is now in its own world.
+ */
+export function getEffectDef(id: number, at: Pin = runPin()): Effect | undefined {
+  const found = listEffectDefs(at).find((e) => e.id === id);
+  if (found) return found;
   const w = effectWorld(id);
-  return w === undefined ? undefined : listEffectDefs(w.w, w.c ?? undefined).find((e) => e.id === id);
+  return w === undefined ? undefined : listEffectDefs({ worldId: w.w, ...(w.c !== null ? { campaignId: w.c } : {}) }).find((e) => e.id === id);
 }
 
 const effectWorld = cache((id: number) => db.prepare<[number], { w: number; c: number | null }>("SELECT world_id AS w, campaign_id AS c FROM effects WHERE id = ?").get(id));

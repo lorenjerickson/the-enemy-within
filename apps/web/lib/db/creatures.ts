@@ -5,6 +5,7 @@
  */
 import { db } from "@/lib/db/connection";
 import { SEEN, seenBy } from "@/lib/db/campaignRows";
+import { byId, from, runPin, type Pin } from "@/lib/db/versions";
 import type { Creature } from "@tew/engine/catalog";
 import { MOVEMENT_TYPES, type Movement } from "@/lib/creatureTypes";
 import { asSpeed } from "@/lib/speed";
@@ -27,13 +28,14 @@ export const parseCreature = (row: CreatureRow): Creature => ({
 /** Stored movement as speeds (an old plain number: feet per round). */
 export const movementOf = (raw: Record<string, unknown>): Movement => Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, asSpeed(raw?.[m] ?? 0)])) as Movement;
 
-/** A world's bestiary, and in a campaign its own too. */
-export function listCreatures(worldId: number, campaignId?: number): Creature[] {
-  return db.prepare<[number, number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures WHERE world_id = ? AND ${SEEN} ORDER BY name`).all(worldId, seenBy(campaignId)).map(parseCreature);
+/** A world's bestiary (at a pinned version, in a campaign or run), and in a campaign its own too. */
+export function listCreatures(at: Pin): Creature[] {
+  return db.prepare<[number, number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM ${from("creatures", at)} AS creatures WHERE world_id = ? AND ${SEEN} ORDER BY name`).all(at.worldId, seenBy(at.campaignId)).map(parseCreature);
 }
 
-export function getCreature(id: number): Creature | undefined {
-  const row = db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM creatures WHERE id = ?`).get(id);
+/** One creature: as play sees it unless told where; one it doesn't have, as it is now. */
+export function getCreature(id: number, at: Pin = runPin()): Creature | undefined {
+  const row = db.prepare<[number], CreatureRow>(`SELECT ${CREATURE_KIND_COLUMNS} FROM ${byId("creatures", at)} AS creatures WHERE id = ?`).get(id);
   return row && parseCreature(row);
 }
 

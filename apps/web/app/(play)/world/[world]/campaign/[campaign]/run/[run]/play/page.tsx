@@ -76,6 +76,7 @@ import { attackRange, gearActions, putOptions, refitOptions, tokenWho } from "@/
 import Journal from "@/app/(app)/character/Journal";
 import { REACH, distanceToDoor } from "@/app/(play)/play/reach";
 import { heardBy, type Hazard } from "@/lib/hazards";
+import { pinOf } from "@/lib/db/versions";
 
 /** Where play pages listen for changes: the live-play API (P3-1), for this campaign. */
 const liveApi = () => ({ url: process.env.API_PUBLIC_URL ?? "http://localhost:3001", campaign: currentScope().campaignId });
@@ -358,7 +359,7 @@ function improviseChoices(levelId: number): ImproviseChoices {
       discovery: services.story.discoveries(currentScope()).map((x) => ({ id: x.id, name: x.title })),
       hazard: listLastingAreas(levelId).map((x) => ({ id: x.id, name: x.name })),
     },
-    scripts: listLibraryScripts(currentScope().worldId, currentScope().campaignId).map((x) => x.name),
+    scripts: listLibraryScripts(pinOf(currentScope())).map((x) => x.name),
     effects: services.effects.effects(currentScope()).filter(wearsOff), // whole: an agreed effect is tuned in place (backlog W)
     tokens: listTokens(levelId).map((t) => ({ id: t.id, name: labels.get(t.id) ?? t.name })),
   };

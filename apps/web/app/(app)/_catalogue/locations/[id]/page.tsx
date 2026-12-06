@@ -1,4 +1,4 @@
-import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import type { LocationId } from "@tew/domain";
 import { currentScope, services } from "@/lib/services";
@@ -24,7 +24,7 @@ export default async function EditLocation({
   const location = services.maps.location(scopeOf(await params), Number((await params).id) as LocationId); // only this world's
   if (!location) notFound();
   const levels = services.maps.levels(currentScope(), location.id);
-  const scope = scopeOf(await params), locked = fromWorld(scope, services.maps.locations({ worldId: scope.worldId }).map((l) => l.id), location.id);
+  const scope = scopeOf(await params), locked = fromWorld(scope, services.maps.locations(worldPart(scope)).map((l) => l.id), location.id);
   const inWorld = `/world/${scope.worldId}/locations/${location.id}`; // the map's own address in the world, for "Edit in the world"
   const { level: levelParam, tab: tabParam } = await searchParams;
   const level = levels.find((l) => l.id === Number(levelParam)) ?? levels[0];

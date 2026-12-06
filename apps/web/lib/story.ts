@@ -2,6 +2,7 @@ import { addColumn, db, renameColumn } from "@/lib/db/connection";
 import { getGameTime } from "@/lib/db/calendar"; // storage reads the clock from storage (lib/services builds on this module)
 import { SINGLE } from "@tew/services/scope";
 import { sqliteCharacters } from "@/lib/db/charactersRepository";
+import { inPlay } from "@/lib/db/versions";
 
 /**
  * The story: discoveries (what the party can learn) and objectives (what it's asked to do).
@@ -104,17 +105,17 @@ export interface Discovery {
   owner_name: string | null; // the location's, character's or item's name
 }
 
-const DISCOVERY_SELECT = `SELECT d.id, d.title, d.text, d.kind, d.found_with_location_id, d.found_with_character_id, d.found_with_item_id, d.objective_id, d.found,
+const DISCOVERY_SELECT = () => `SELECT d.id, d.title, d.text, d.kind, d.found_with_location_id, d.found_with_character_id, d.found_with_item_id, d.objective_id, d.found,
   d.reveal, d.reveal_skill, d.reveal_dc, d.on_found, COALESCE(l.name, c.name, i.name) AS owner_name
   FROM discoveries d LEFT JOIN locations l ON l.id = d.found_with_location_id LEFT JOIN characters c ON c.id = d.found_with_character_id
-  LEFT JOIN items i ON i.id = d.found_with_item_id`;
+  LEFT JOIN ${inPlay("items")} i ON i.id = d.found_with_item_id`;
 
 export function listDiscoveries(): Discovery[] {
-  return db.prepare<[], Discovery>(`${DISCOVERY_SELECT} ORDER BY d.title`).all();
+  return db.prepare<[], Discovery>(`${DISCOVERY_SELECT()} ORDER BY d.title`).all();
 }
 
 export function getDiscovery(id: number): Discovery | undefined {
-  return db.prepare<[number], Discovery>(`${DISCOVERY_SELECT} WHERE d.id = ?`).get(id);
+  return db.prepare<[number], Discovery>(`${DISCOVERY_SELECT()} WHERE d.id = ?`).get(id);
 }
 
 /** Inserts when id is null, otherwise updates. Returns the id. */

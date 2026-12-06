@@ -1,4 +1,4 @@
-import { fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import { effectText, LIFECYCLE_SENTENCE, lifecycleSentences, render } from "@/lib/effectGrammar";
 import Link from "next/link";
@@ -11,7 +11,7 @@ export default async function Effects({ params }: { params: Promise<Where> }) {
   const where = await params, base = baseOf(where), scope = scopeOf(where);
   await connection();
   await requireGm();
-  const effects = services.effects.effects(scope), world = services.effects.effects({ worldId: scope.worldId }).map((e) => e.id);
+  const effects = services.effects.effects(scope), world = services.effects.effects(worldPart(scope)).map((e) => e.id);
   return (
     <section className="max-w-2xl space-y-4">
       <div className="flex items-center justify-between">

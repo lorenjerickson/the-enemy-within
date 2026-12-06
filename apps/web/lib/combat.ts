@@ -24,6 +24,7 @@ import type { AuraModifier } from "@/lib/auras";
 import { gearOf, lookOf } from "@/lib/actionCard";
 import { fighterOf as fighterWith, type Fighter } from "@/lib/fighter";
 import { currentScope } from "@/lib/services";
+import { pinOf } from "@/lib/db/versions";
 export type { AttackRoll, Fighter } from "@/lib/fighter";
 /** A fighter whose gear is read from the catalog. */
 const fighterOf = (who: Pick<Creature, "attributes" | "equipment">, hp: number, statuses: Status[] = []) => fighterWith(who, hp, statuses, getItem);
@@ -84,7 +85,7 @@ const HANDS: EquipSlot[] = ["main hand", "off hand"];
 export function refitOptions(tokenId: number, equipment: Equipment) {
   const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
   if (!t) return [];
-  const carried = t.character_id ? characterContainers(t.character_id).flatMap((c) => c.stacks.map((s) => s.item)) : listItems(currentScope().worldId, currentScope().campaignId);
+  const carried = t.character_id ? characterContainers(t.character_id).flatMap((c) => c.stacks.map((s) => s.item)) : listItems(pinOf(currentScope()));
   const worn = new Set(Object.values(equipment).filter(Boolean));
   return (Object.keys(equipment) as EquipSlot[]).filter((slot) => slot !== "container").flatMap((slot) => {
     const current = equipment[slot] ? getItem(equipment[slot]!) : undefined;

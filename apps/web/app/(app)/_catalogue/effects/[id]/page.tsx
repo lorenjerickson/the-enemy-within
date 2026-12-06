@@ -1,4 +1,4 @@
-import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -14,7 +14,7 @@ export default async function EditEffect({ params }: { params: Promise<{ id: str
   await requireGm();
   const effect = services.effects.effect(scope, Number((await params).id) as EffectId);
   if (!effect) notFound();
-  const locked = fromWorld(scope, services.effects.effects({ worldId: scope.worldId }).map((e) => e.id), effect.id);
+  const locked = fromWorld(scope, services.effects.effects(worldPart(scope)).map((e) => e.id), effect.id);
   return (
     <section className="space-y-3">
       {locked && <FromWorldNotice href={`/world/${scope.worldId}/effects/${effect.id}`} />}

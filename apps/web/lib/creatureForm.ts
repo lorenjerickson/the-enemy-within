@@ -8,6 +8,7 @@ import { isDiceFormula } from "@/lib/itemTypes";
 import { MOVEMENT_TYPES, type Movement } from "@/lib/creatureTypes";
 import { ATTRIBUTES, MAX_SCORE, MIN_SCORE, POINT_BUY_BUDGET, pointBuySpent, type Attributes } from "@/lib/attributes";
 import { currentScope } from "@/lib/services";
+import { pinOf } from "@/lib/db/versions";
 
 /** Reads and validates CreatureForm fields (shared by creatures and characters). */
 export async function parseCreatureForm(formData: FormData): Promise<Omit<Creature, "id">> {
@@ -32,7 +33,7 @@ export async function parseCreatureForm(formData: FormData): Promise<Omit<Creatu
     MOVEMENT_TYPES.map((m) => [m, asSpeed({ value: Math.max(0, Number(formData.get(`move:${m}`)) || 0), dist: formData.get(`move:${m}:dist`) ?? "ft", per: formData.get(`move:${m}:per`) ?? "s" })])
   ) as Movement;
 
-  const items = new Map(listItems(currentScope().worldId, currentScope().campaignId).map((i) => [i.id, i]));
+  const items = new Map(listItems(pinOf(currentScope())).map((i) => [i.id, i]));
   const equipment: Equipment = {};
   for (const slot of EQUIP_SLOTS) {
     if (formData.get(`slot:${slot}`) !== "on") continue;

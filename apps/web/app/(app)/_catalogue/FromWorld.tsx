@@ -5,6 +5,9 @@ import type { ReactNode } from "react";
  * In the Campaign area the world's entries are shown but not edited there (P5b-6a; docs/work-areas.md): a campaign only
  * adds to its world. `fromWorld` tells which those are: in a campaign, the ones the world alone has too.
  */
+/** The world's entries as a campaign has them (at its pin), without its own: what `fromWorld` checks against. */
+export const worldPart = <S extends { worldId: number; campaignId?: number }>(scope: S): S => ({ ...scope, worldOnly: true });
+
 export const fromWorld = (scope: { campaignId?: number }, worldIds: number[], id: number): boolean =>
   scope.campaignId !== undefined && worldIds.includes(id);
 

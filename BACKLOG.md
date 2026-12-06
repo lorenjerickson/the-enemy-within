@@ -397,6 +397,8 @@ P5b-6b (2026-12-05, branch `m/p5b-6b`): Professions and Locations in the Campaig
 
 P5b-6b follow-up (2026-12-05, Loren): "From the world: read-only here. Edit in the world" is now a notice at the top of every such page (items, creatures, effects, scripts, professions, ranks, locations), not a line below the form.
 
+P5b-7a (2026-12-05, branch `m/p5b-7a`): world versions for the catalogue (docs/work-areas.md, "Versions and pins"). "Publish version" on the World overview copies the world's items, creatures, effects, scripts and its items' and creatures' actions (effects while equipped are a column of theirs) into `<table>_v` under the next number, ids unchanged (lib/db/versions.ts). A campaign is built on one version (`campaigns.world_version`; its overview: "Built on ‹world› version N", "Update to version M"); the Campaign area and play (Run 1, through Campaign 1) read the world at that version and the campaign's own rows as they are now; the World area reads its working state. Lookups by id (a token's creature, an item in a pack) read the pinned row, or the current one where the version hasn't got it. A one-time migration made World 1's data its version 1 and built Campaign 1 on it (checked first on a copy of Loren's database). Split from P5b-7a (2026-12-05): professions, ranks and their grants and actions are P5b-7a-2; until then they're read as they are now everywhere.
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 

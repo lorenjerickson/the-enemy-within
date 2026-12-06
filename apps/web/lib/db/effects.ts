@@ -3,6 +3,7 @@ import { db } from "@/lib/db/connection";
 import { afterLeaving, landingRounds, reapplied, roundsLeftText, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
+import { byId, pinFromKey, pinKey, runPin, type Pin } from "@/lib/db/versions";
 import type { Attribute } from "@/lib/attributes";
 import { listCharacterRankIds } from "@/lib/db/professions";
 
@@ -25,10 +26,11 @@ export const withCopies = <T extends EffectUse>(next: T[], was: EffectUse[] = []
 const standingTable = (owner: { item_id: number } | { creature_id: number }) => ("item_id" in owner ? ["items", owner.item_id] : ["creatures", owner.creature_id]) as [string, number];
 
 /** An item's (while equipped) or a creature's (always) effects, each with its copy. */
-export function getStandingUses(owner: { item_id: number } | { creature_id: number }): EffectUse[] {
-  return standingUsesOf(...standingTable(owner));
+export function getStandingUses(owner: { item_id: number } | { creature_id: number }, at: Pin = runPin()): EffectUse[] {
+  return standingUsesOf(...standingTable(owner), pinKey(at));
 }
-const standingUsesOf = cache((table: string, id: number): EffectUse[] => usesOf(db.prepare<[number], { effects: string }>(`SELECT effects FROM ${table} WHERE id = ?`).get(id)?.effects ?? "[]")); // read once per render
+const standingUsesOf = cache((table: string, id: number, key: string): EffectUse[] => usesOf( // read once per render; as play sees it unless told where
+  db.prepare<[number], { effects: string }>(`SELECT effects FROM ${byId(table as "items" | "creatures", pinFromKey(key))} AS t WHERE id = ?`).get(id)?.effects ?? "[]"));
 
 /** Their catalog ids (what the editors pick). */
 export const getStandingEffects = (owner: { item_id: number } | { creature_id: number }): number[] => getStandingUses(owner).map((u) => u.id);
@@ -36,7 +38,7 @@ export const getStandingEffects = (owner: { item_id: number } | { creature_id: n
 /** Sets them by catalog id: kept ones keep their copies, new ones are copied from the catalog now. */
 export function setStandingEffects(owner: { item_id: number } | { creature_id: number }, effects: number[] | EffectUse[]): void {
   const [table, id] = standingTable(owner);
-  const was = getStandingUses(owner);
+  const was = getStandingUses(owner, { worldId: 0 }); // the working state's (what's being edited): no version
   const next = (effects as (number | EffectUse)[]).map((u) => (typeof u === "number" ? { id: u } : u))
     // an item's grant keeps what it says about unequipping; a new one says "ends" (today's behaviour) until the form asks (E6-6)
     .map((u) => ("item_id" in owner ? { ...u, whenEnds: u.whenEnds ?? was.find((w) => w.id === u.id)?.whenEnds ?? ("ends" as const) } : u));

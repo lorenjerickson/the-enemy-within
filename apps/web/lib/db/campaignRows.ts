@@ -16,7 +16,7 @@ export function assertEditable(table: "items" | "creatures" | "effects" | "libra
 }
 
 /** The campaign a scope is in, if any: a world's scope has none (the World area), a campaign's or run's has one. */
-export const campaignOf = (scope: { worldId: number; campaignId?: number }): number | undefined => scope.campaignId;
+export const campaignOf = (scope: { worldId: number; campaignId?: number; worldOnly?: boolean }): number | undefined => (scope.worldOnly ? undefined : scope.campaignId); // worldOnly: the world's part, as the campaign has it
 
 /** A rank, and what it grants, is edited where its profession is (a rank with no profession: the world's). */
 export function assertRankEditable(rankId: number, campaignId?: number): void {

@@ -7,6 +7,8 @@ import { usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
 import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
 import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
+import "@/lib/scriptLibrary"; // its table, which versions copy
+import { latestWorldVersion, publishWorld } from "@/lib/db/versions";
 
 /** Runs a migration the first time only. */
 function once(name: string, run: () => void): void {
@@ -301,6 +303,15 @@ export function runMigrations(): void {
           try { next = JSON.stringify(walk(JSON.parse(r.v))); } catch { continue; }
           if (next !== r.v) db.prepare(`UPDATE "${table}" SET "${column}" = ? WHERE rowid = ?`).run(next, r.id);
         }
+  });
+  // Once (P5b-7a, 2026-12-05): a world is published in versions and a campaign is built on one. Today's World 1, if it
+  // has anything, becomes its version 1, and Campaign 1 is built on it (an empty database, like a test's, stays unpinned
+  // and reads the working state).
+  once("World 1's first version (P5b-7a)", () => {
+    const has = db.prepare("SELECT 1 FROM items WHERE world_id = 1 UNION ALL SELECT 1 FROM creatures WHERE world_id = 1 LIMIT 1").get();
+    if (!has || latestWorldVersion(1) !== undefined) return;
+    const v = publishWorld(1);
+    db.prepare("UPDATE campaigns SET world_version = ? WHERE world_id = 1 AND world_version IS NULL").run(v);
   });
 }
 
