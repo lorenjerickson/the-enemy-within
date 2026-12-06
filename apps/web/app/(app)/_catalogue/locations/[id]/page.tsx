@@ -1,4 +1,4 @@
-import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import type { LocationId } from "@tew/domain";
 import { currentScope, services } from "@/lib/services";
@@ -33,6 +33,7 @@ export default async function EditLocation({
 
   return (
     <div className="space-y-4">
+      {locked && <FromWorldNotice href={tab === "details" ? `${inWorld}?tab=details` : inWorld} />}
       <div className="flex items-end gap-6 border-b border-base-300">
         <h2 className="text-xl font-semibold pb-2">{location.name}</h2>
         <div role="tablist" className="tabs tabs-border">
@@ -47,13 +48,12 @@ export default async function EditLocation({
       </div>
       {/* Always rendered (hidden on other tabs) so the header's Save button works from any tab. */}
       <div className={tab === "details" ? "" : "hidden"}>
-        <ReadOnly when={locked} href={`${inWorld}?tab=details`}><LocationForm scope={scope} initial={location} /></ReadOnly>
+        <ReadOnly when={locked}><LocationForm scope={scope} initial={location} /></ReadOnly>
       </div>
       {tab === "details" ? null : (
       <div className="space-y-3">
         <div className="max-w-4xl">
           <LevelBar locationId={location.id} levels={levels.map(({ id, name }) => ({ id, name }))} currentId={level.id} readOnly={locked} />
-          <ReadOnly when={locked} href={inWorld}>{null}</ReadOnly>
         </div>
         <LevelMap locationId={location.id} level={level} levels={levels} readOnly={locked} /* a world map in a campaign: the players' view, nothing to change */ />
       </div>

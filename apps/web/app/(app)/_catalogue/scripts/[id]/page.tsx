@@ -1,4 +1,4 @@
-import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -14,8 +14,11 @@ export default async function EditScript({ params }: { params: Promise<{ id: str
   if (!script) notFound();
   const locked = fromWorld(scope, listLibraryScripts(scope.worldId).map((s) => s.id), script.id);
   return (
-    <ReadOnly when={locked} href={`/world/${scope.worldId}/scripts/${script.id}`}>
-      <ScriptForm key={JSON.stringify(script)} initial={script} />
-    </ReadOnly>
+    <div className="space-y-4">
+      {locked && <FromWorldNotice href={`/world/${scope.worldId}/scripts/${script.id}`} />}
+      <ReadOnly when={locked}>
+        <ScriptForm key={JSON.stringify(script)} initial={script} />
+      </ReadOnly>
+    </div>
   );
 }

@@ -395,6 +395,8 @@ P5b-6a fix (2026-12-05, branch `m/p5b-6a-fix`, after Loren's click-through): a w
 
 P5b-6b (2026-12-05, branch `m/p5b-6b`): Professions and Locations in the Campaign area. Both get `campaign_id`; a profession's ranks, and what a rank grants (modifiers, items, actions), are edited where the profession is; storage refuses the rest. A world profession and its ranks open read-only (their add, move and remove controls gone). A world location opens with its details read-only and its map in the players' view (the map editor's existing read-only mode: no walls, triggers, secrets or other GM-only layers); you can still switch levels. Every map action checks its location first (`guardLocation`): from the Campaign area a world location is refused; in a run the GM's edits still go to the world's map until runs have their own copy (P5b-7). The level picker kept the campaign out of its address; fixed. Not screen-checked by Claude (no way to reach the dev server from its shell).
 
+P5b-6b follow-up (2026-12-05, Loren): "From the world: read-only here. Edit in the world" is now a notice at the top of every such page (items, creatures, effects, scripts, professions, ranks, locations), not a line below the form.
+
 <a id="item-p6"></a>
 ### P6. Phase 6: media in object storage
 

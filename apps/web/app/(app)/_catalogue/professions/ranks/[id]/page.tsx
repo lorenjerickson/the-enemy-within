@@ -1,4 +1,4 @@
-import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -61,12 +61,13 @@ export default async function EditRank({ params }: { params: Promise<{ id: strin
 
   return (
     <section className="space-y-6 max-w-2xl">
+      {locked && <FromWorldNotice href={`/world/${scope.worldId}/professions/ranks/${rank.id}`} />}
       {parent ? <Link href={`${base}/professions/ranks/${parent.id}`} className="link link-hover text-sm" data-back>← Back to {parent.name}</Link>
         : profession && <Link href={`${base}/professions/${profession.id}`} className="link link-hover text-sm" data-back>← Back to {profession.name}</Link>}
       <div className="space-y-3">
         <h2 className="text-xl font-semibold">{profession ? `${profession.name}: ` : ""}{rank.name}</h2>
         <p className="text-xs opacity-60" data-cumulative>{earlier.length ? `Holds everything from the ranks before it too: ${earlier.join(" › ")}.` : "The starting rank."}</p>
-        <ReadOnly when={locked} href={`/world/${scope.worldId}/professions/ranks/${rank.id}`}><RankFields initial={rank} /></ReadOnly>
+        <ReadOnly when={locked}><RankFields initial={rank} /></ReadOnly>
       </div>
 
       <ReadOnly when={locked} hideForms>

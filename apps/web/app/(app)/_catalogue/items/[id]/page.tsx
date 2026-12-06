@@ -1,4 +1,4 @@
-import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -18,7 +18,8 @@ export default async function EditItem({ params }: { params: Promise<{ id: strin
   const locked = fromWorld(scope, services.items.items({ worldId: scope.worldId }).map((i) => i.id), item.id);
   return (
     <div className="space-y-8">
-      <ReadOnly when={locked} href={`/world/${scope.worldId}/items/${item.id}`}><ItemForm initial={item} /></ReadOnly>
+      {locked && <FromWorldNotice href={`/world/${scope.worldId}/items/${item.id}`} />}
+      <ReadOnly when={locked}><ItemForm initial={item} /></ReadOnly>
       <>
         <div className="max-w-2xl">
           <ActionsSection scope={scope} readOnly={locked} by={{ kind: "item", id: item.id }} actions={services.actions.actions(scope, { kind: "item", id: item.id })} />

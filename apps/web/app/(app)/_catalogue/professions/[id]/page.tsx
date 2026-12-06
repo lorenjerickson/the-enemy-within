@@ -1,4 +1,4 @@
-import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,10 +22,11 @@ export default async function EditProfession({ params }: { params: Promise<{ id:
 
   return (
     <section className="space-y-6 max-w-2xl">
+      {locked && <FromWorldNotice href={`/world/${scope.worldId}/professions/${profession.id}`} />}
       <Link href={`${base}/professions`} className="link link-hover text-sm">← Back to professions</Link>
       <div className="space-y-3">
         <h2 className="text-xl font-semibold">Edit profession</h2>
-        <ReadOnly when={locked} href={`/world/${scope.worldId}/professions/${profession.id}`}><ProfessionFields initial={profession} /></ReadOnly>
+        <ReadOnly when={locked}><ProfessionFields initial={profession} /></ReadOnly>
       </div>
       <div className="space-y-2" data-starting-ranks>
         <h3 className="font-semibold">Starting rank{first.length === 1 ? "" : "s"}</h3>

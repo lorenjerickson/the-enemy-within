@@ -1,4 +1,4 @@
-import { ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
+import { FromWorldNotice, ReadOnly, fromWorld } from "@/app/(app)/_catalogue/FromWorld";
 import { scopeOf, type Where } from "@/lib/where";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -17,8 +17,9 @@ export default async function EditEffect({ params }: { params: Promise<{ id: str
   const locked = fromWorld(scope, services.effects.effects({ worldId: scope.worldId }).map((e) => e.id), effect.id);
   return (
     <section className="space-y-3">
+      {locked && <FromWorldNotice href={`/world/${scope.worldId}/effects/${effect.id}`} />}
       <h2 className="text-xl font-semibold">Edit effect</h2>
-      <ReadOnly when={locked} href={`/world/${scope.worldId}/effects/${effect.id}`}>
+      <ReadOnly when={locked}>
         <EffectForm key={JSON.stringify(effect)} initial={effect} effects={services.effects.effects(scope)} />
       </ReadOnly>
       {!effect.builtin && !locked && (
