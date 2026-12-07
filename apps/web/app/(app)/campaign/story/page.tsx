@@ -4,7 +4,7 @@ import FilterableList from "@/app/(app)/FilterableList";
 import { requireGm } from "@/lib/auth";
 import type { FoundWith } from "@tew/domain";
 import { listCharacters } from "@/lib/characters";
-import { currentScope, services } from "@/lib/services";
+import { campaignScope, services } from "@/lib/services";
 
 const TABS = [
   { id: "discoveries", label: "Discoveries" },
@@ -17,7 +17,7 @@ export default async function Story({ searchParams }: { searchParams: Promise<{ 
   await requireGm();
   const { tab: tabParam } = await searchParams;
   const tab = TABS.find((t) => t.id === tabParam)?.id ?? "discoveries";
-  const names = { location: new Map(services.maps.locations(currentScope()).map((l): [number, string] => [l.id, l.name])), character: new Map(listCharacters().map((c): [number, string] => [c.id, c.name])), item: new Map(services.items.items(currentScope()).map((i): [number, string] => [i.id, i.name])) };
+  const names = { location: new Map(services.maps.locations(campaignScope()).map((l): [number, string] => [l.id, l.name])), character: new Map(listCharacters().map((c): [number, string] => [c.id, c.name])), item: new Map(services.items.items(campaignScope()).map((i): [number, string] => [i.id, i.name])) };
   const ownerName = (w: FoundWith | null) => (w ? names[w.kind].get(w.id) ?? null : null); // where it's found: a location's, character's or item's name
 
   return (
@@ -38,7 +38,7 @@ export default async function Story({ searchParams }: { searchParams: Promise<{ 
       {tab === "discoveries" ? (
         <FilterableList
           empty="No discoveries yet."
-          entries={services.story.discoveries(currentScope()).map((d) => ({
+          entries={services.story.discoveries(campaignScope()).map((d) => ({
             id: d.id,
             href: `/campaign/story/discoveries/${d.id}`,
             name: d.title,
@@ -50,7 +50,7 @@ export default async function Story({ searchParams }: { searchParams: Promise<{ 
       ) : (
         <FilterableList
           empty="No objectives yet."
-          entries={services.story.objectives(currentScope()).map((o) => ({
+          entries={services.story.objectives(campaignScope()).map((o) => ({
             id: o.id,
             href: `/campaign/story/objectives/${o.id}`,
             name: o.title,

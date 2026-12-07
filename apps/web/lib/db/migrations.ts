@@ -8,7 +8,8 @@ import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
 import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
 import "@/lib/scriptLibrary"; // its table, which versions copy
-import { backfillVersions, campaignPin, latestCampaignVersion, latestWorldVersion, publishCampaign, publishWorld } from "@/lib/db/versions";
+import "@/lib/story"; // its tables too
+import { backfillCampaignVersions, backfillVersions, campaignPin, latestCampaignVersion, latestWorldVersion, publishCampaign, publishWorld } from "@/lib/db/versions";
 import { PLAY_RUN } from "@/lib/db/runState";
 
 /** Runs a migration the first time only. */
@@ -328,6 +329,13 @@ export function runMigrations(): void {
     if (campaignPin(1) === undefined || latestCampaignVersion(1) !== undefined) return;
     const v = publishCampaign(1);
     db.prepare("UPDATE runs SET campaign_version = ? WHERE campaign_id = 1 AND campaign_version IS NULL").run(v);
+  });
+  // Once (P5b-7c-2): a campaign's story is versioned, and found, status and revealed are a run's. Run 1 keeps what play
+  // made of them (a copy of today's values); versions Campaign 1 published before get today's story.
+  once("Run 1's story state, and story in campaign versions (P5b-7c-2)", () => {
+    db.exec(`INSERT OR IGNORE INTO run_discoveries (run_id, discovery_id, found) SELECT ${PLAY_RUN}, id, found FROM discoveries;
+      INSERT OR IGNORE INTO run_objectives (run_id, objective_id, status, revealed, details_revealed) SELECT ${PLAY_RUN}, id, status, revealed, details_revealed FROM objectives;`);
+    backfillCampaignVersions(["discoveries", "objectives", "discovery_links"]);
   });
   // Once (P5b-7b-2): a map's doors, lights, effects, secrets and triggers keep how a run starts; play's state is the
   // run's. Run 1 keeps what play has made of them so far (a copy of today's values); every hazard so far is the map's.

@@ -67,3 +67,5 @@ export const services = {
 
 /** The world and campaign a request is in: Run 1's, read from storage (P5b-5), until a run can be started and chosen (P5b-7). */
 export const currentScope = (): CampaignScope => runScope(1);
+/** The campaign as it is now, not a run's version of it (the story page, P5b-7c-2): Run 1's campaign, without the run. */
+export const campaignScope = (): CampaignScope => { const { worldId, campaignId } = currentScope(); return { worldId, campaignId }; };

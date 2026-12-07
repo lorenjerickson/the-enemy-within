@@ -2,13 +2,17 @@ import type { CharacterId, Discovery, DiscoveryId, FoundWith, ItemId, LocationId
 import type { DiscoveryFields, ObjectiveFields, StoryRepository } from "@tew/services/story";
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
+import { pinOf } from "@/lib/db/versions";
 import {
   deleteDiscovery, deleteObjective, getDiscovery, getObjective, listDiscoveries, listLinks, listObjectiveCharacters, listObjectives,
-  saveDiscovery, saveObjective, setLinks, setObjectiveCharacters, setObjectiveRevealed, setObjectiveStatus,
+  saveDiscovery, saveObjective, setLinks, setObjectiveCharacters, setObjectiveRevealed, setObjectiveStatus, setRunFound, setRunObjectiveRevealed,
   type Discovery as DiscoveryRow, type Objective as ObjectiveRow,
 } from "@/lib/story";
 
-/** The story in SQLite: today's one campaign and its one story (story 1); any other scope is refused until Phase 5. */
+/**
+ * The story in SQLite: a campaign's (story 1 for now). The Campaign's story page reads it as it is now, play at the run's
+ * pinned campaign version (lib/db/versions.ts), both with Run 1's found, status and revealed over it (lib/db/runState.ts).
+ */
 const STORY = 1 as StoryId;
 
 const foundWith = (r: DiscoveryRow): FoundWith | null =>
@@ -43,20 +47,26 @@ const objectiveRow = (o: ObjectiveFields): Omit<ObjectiveRow, "id" | "status"> =
 });
 
 export const sqliteStory: StoryRepository = {
-  discoveries(scope) { assertSingle(scope); return listDiscoveries().map(toDiscovery); },
-  discovery(scope, id) { assertSingle(scope); const r = getDiscovery(id); return r && toDiscovery(r); },
-  saveDiscovery(scope, id, d) { assertSingle(scope); return saveDiscovery(id, discoveryRow(d)) as DiscoveryId; },
-  setFound(scope, id, found) { assertSingle(scope); db.prepare<[number, number]>("UPDATE discoveries SET found = ? WHERE id = ?").run(found ? 1 : 0, id); },
+  discoveries(scope) { assertSingle(scope); return listDiscoveries(pinOf(scope)).map(toDiscovery); },
+  discovery(scope, id) { assertSingle(scope); const r = getDiscovery(id, pinOf(scope)); return r && toDiscovery(r); },
+  saveDiscovery(scope, id, d) {
+    assertSingle(scope);
+    const saved = saveDiscovery(id, discoveryRow(d), scope.campaignId) as DiscoveryId;
+    setRunFound(saved, d.found); // the story page's found: the GM running Run 1
+    return saved;
+  },
+  setFound(scope, id, found) { assertSingle(scope); setRunFound(id, found); },
   deleteDiscovery(scope, id) { assertSingle(scope); deleteDiscovery(id); },
-  links(scope, id) { assertSingle(scope); return listLinks(id).map((l) => ({ otherId: l.other_id as DiscoveryId, relation: l.relation })); },
+  links(scope, id) { assertSingle(scope); return listLinks(id, pinOf(scope)).map((l) => ({ otherId: l.other_id as DiscoveryId, relation: l.relation })); },
   setLinks(scope, id, links) { assertSingle(scope); setLinks(id, links.map((l) => ({ other_id: l.otherId, relation: l.relation }))); },
-  objectives(scope) { assertSingle(scope); return listObjectives().map(toObjective); },
-  objective(scope, id) { assertSingle(scope); const r = getObjective(id); return r && toObjective(r); },
+  objectives(scope) { assertSingle(scope); return listObjectives(pinOf(scope)).map(toObjective); },
+  objective(scope, id) { assertSingle(scope); const r = getObjective(id, pinOf(scope)); return r && toObjective(r); },
   saveObjective(scope, id, o) {
     assertSingle(scope);
     return db.transaction(() => {
-      const saved = saveObjective(id, objectiveRow(o));
+      const saved = saveObjective(id, objectiveRow(o), scope.campaignId);
       setObjectiveCharacters(saved, o.characterIds);
+      setRunObjectiveRevealed(saved, o.revealed, o.detailsRevealed); // the story page's revealed: the GM running Run 1
       return saved as ObjectiveId;
     })();
   },

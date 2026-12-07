@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { checkScript } from "@/lib/script";
 import { checkGameState, fireTriggers, runAttached, runSteps } from "@/lib/game";
-import { currentScope, services } from "@/lib/services";
+import { campaignScope, services } from "@/lib/services";
 import { DiscoveryKind, ObjectiveStatus, type CharacterId, type DiscoveryId, type FoundWith, type ItemId, type LocationId, type ObjectiveId } from "@tew/domain";
 import type { Link } from "@tew/services/story";
 
@@ -17,7 +17,7 @@ const days = (f: FormData, k: string) => (text(f, k) === "" ? null : Math.max(0,
 
 export async function submitDiscovery(discoveryIdIn: number | null, formData: FormData) {
   await requireGm();
-  const scope = currentScope(), discoveryId = discoveryIdIn as DiscoveryId | null;
+  const scope = campaignScope(), discoveryId = discoveryIdIn as DiscoveryId | null;
   const kind = DiscoveryKind.safeParse(text(formData, "kind"));
   if (!kind.success) throw new Error("Invalid discovery kind");
   // Owner is "location:3", "character:2", "item:5" or empty.
@@ -63,7 +63,7 @@ export async function submitDiscovery(discoveryIdIn: number | null, formData: Fo
 
 export async function removeDiscovery(discoveryId: number) {
   await requireGm();
-  services.story.deleteDiscovery(currentScope(), discoveryId as DiscoveryId);
+  services.story.deleteDiscovery(campaignScope(), discoveryId as DiscoveryId);
   redirect("/campaign/story?tab=discoveries");
 }
 
@@ -76,7 +76,7 @@ export async function submitObjective(objectiveId: number | null, formData: Form
     const error = checkScript(text(formData, k));
     if (error) throw new Error(`${label}: ${error}`);
   }
-  const scope = currentScope();
+  const scope = campaignScope();
   services.story.saveObjective(scope, objectiveId as ObjectiveId | null, {
     characterIds: formData.getAll("characters").map(Number).filter(Boolean) as CharacterId[],
     title: text(formData, "title") || "Untitled objective",
@@ -102,14 +102,14 @@ export async function submitObjective(objectiveId: number | null, formData: Form
 
 export async function removeObjective(objectiveId: number) {
   await requireGm();
-  services.story.deleteObjective(currentScope(), objectiveId as ObjectiveId);
+  services.story.deleteObjective(campaignScope(), objectiveId as ObjectiveId);
   redirect("/campaign/story?tab=objectives");
 }
 
 /** Evaluates an objective's success and failure checks against the game state (nothing is changed). */
 export async function checkObjective(objectiveId: number): Promise<string> {
   await requireGm();
-  const o = services.story.objective(currentScope(), objectiveId as ObjectiveId);
+  const o = services.story.objective(campaignScope(), objectiveId as ObjectiveId);
   if (!o) throw new Error("Unknown objective");
   const describe = (label: string, source: string) => {
     if (!source.trim()) return `${label}: no condition.`;
@@ -126,7 +126,7 @@ export async function checkObjective(objectiveId: number): Promise<string> {
 export async function settleObjective(objectiveId: number, status: ObjectiveStatus): Promise<string> {
   await requireGm();
   if (!ObjectiveStatus.safeParse(status).success) throw new Error("Invalid status");
-  const scope = currentScope(), o = services.story.objective(scope, objectiveId as ObjectiveId);
+  const scope = campaignScope(), o = services.story.objective(scope, objectiveId as ObjectiveId);
   if (!o) throw new Error("Unknown objective");
   if (o.status === status) return `Already ${status}.`;
   const notes: string[] = [`Marked ${status}.`, ...runSteps(services.story.settle(scope, o.id, status))];

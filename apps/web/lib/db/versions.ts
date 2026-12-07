@@ -23,7 +23,7 @@ export type Pin = { worldId: number; campaignId?: number; version?: number; camp
 
 type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items"
   | "locations" | "map_levels" | "map_structures" | "map_tiles" | "light_sources" | "ambient_sounds" | "ambient_clips" | "positional_sounds" | "map_notes"
-  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards";
+  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards" | "discoveries" | "discovery_links" | "objectives";
 const own = (table: string) => ({ world: (w: number) => `world_id = ${w} AND campaign_id IS NULL`, campaign: (c: number) => `campaign_id = ${c}`, table });
 const OF_WORLD = (t: string, w: number) => `SELECT id FROM ${t} WHERE world_id = ${w} AND campaign_id IS NULL`;
 const RANKS_OF_WORLD = (w: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ${w} AND p.campaign_id IS NULL`;
@@ -59,6 +59,10 @@ const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: num
   map_triggers: onLevel(),
   map_vfx: onLevel(),
   hazards: onLevel(" AND run_id IS NULL"), // placed on the map; play-made ones are a run's
+  // A campaign's story (P5b-7c-2): a world has none.
+  discoveries: { world: () => "0", campaign: (c) => `campaign_id = ${c}` },
+  objectives: { world: () => "0", campaign: (c) => `campaign_id = ${c}` },
+  discovery_links: { world: () => "0", campaign: (c) => `from_id IN (SELECT id FROM discoveries WHERE campaign_id = ${c})` },
   actions: {
     world: (w) => `item_id IN (${OF_WORLD("items", w)}) OR creature_id IN (${OF_WORLD("creatures", w)}) OR rank_id IN (${RANKS_OF_WORLD(w)})`,
     campaign: (c) => `item_id IN (SELECT id FROM items WHERE campaign_id = ${c}) OR creature_id IN (SELECT id FROM creatures WHERE campaign_id = ${c}) OR rank_id IN (${RANKS_OF_CAMPAIGN(c)})`,
@@ -143,6 +147,20 @@ export function publishCampaign(campaignId: number): number {
   })();
 }
 
+/** For a table versioned after a campaign's versions were published (its story, P5b-7c-2): its rows as they are now go into each. */
+export function backfillCampaignVersions(tables: Versioned[]): void {
+  db.transaction(() => {
+    for (const { campaign_id: c, version: v, w } of db.prepare<[], { campaign_id: number; version: number; w: number }>(
+      "SELECT cv.campaign_id, cv.version, c.world_id AS w FROM campaign_versions cv JOIN campaigns c ON c.id = cv.campaign_id").all())
+      for (const t of tables) {
+        columns.delete(t);
+        const k = cols(t);
+        if (db.prepare(`SELECT 1 FROM ${t}_v WHERE v_campaign = ? AND v_version = ? LIMIT 1`).get(c, v)) continue;
+        db.exec(`INSERT INTO ${t}_v (${k}, v_world, v_version, v_campaign) SELECT ${k}, ${w}, ${v}, ${c} FROM ${t} WHERE ${SPECS[t].campaign(c)}`);
+      }
+  })();
+}
+
 /** The campaign's latest published version (undefined: not published yet). */
 export const latestCampaignVersion = (campaignId: number): number | undefined =>
   db.prepare<[number], { n: number | null }>("SELECT MAX(version) AS n FROM campaign_versions WHERE campaign_id = ?").get(campaignId)?.n ?? undefined;
@@ -217,7 +235,7 @@ export function from(t: Versioned, pin: Pin): string {
  * For lookups by id (a token's creature, an item in a pack): the row at the pinned version where the version has it,
  * otherwise as it is now (one not published yet, a campaign's own, another world's).
  */
-export function byId(t: Exclude<Versioned, "rank_advancements" | "rank_items">, pin: Pin): string {
+export function byId(t: Exclude<Versioned, "rank_advancements" | "rank_items" | "discovery_links">, pin: Pin): string {
   if (pin.version === undefined) return t;
   const c = cols(t), world = `v_campaign = 0 AND v_world = ${pin.worldId} AND v_version = ${pin.version}`;
   const at = pin.campaignVersion !== undefined && pin.campaignId !== undefined ? `((${world}) OR (v_campaign = ${pin.campaignId} AND v_version = ${pin.campaignVersion}))` : `(${world})`;

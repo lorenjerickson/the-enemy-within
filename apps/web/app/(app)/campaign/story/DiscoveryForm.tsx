@@ -4,7 +4,7 @@ import { withPaths } from "@tew/services/maps";
 import { listPartyMembers } from "@/lib/characters";
 import { DiscoveryKind, type Discovery } from "@tew/domain";
 import type { Link } from "@tew/services/story";
-import { currentScope, services } from "@/lib/services";
+import { campaignScope, services } from "@/lib/services";
 import { removeDiscovery, submitDiscovery } from "./actions";
 import ScriptEditor from "../../ScriptEditor";
 import { scriptNames } from "@/lib/scriptNames";
@@ -15,7 +15,7 @@ const SKILLS = [...new Set(Object.values(SKILLS_BY_ATTRIBUTE).flat())].sort();
 
 /** A discovery: what the party learns, what it really is (GM only), who or what holds it, how it's found, and its links. */
 export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
-  const scope = currentScope();
+  const scope = campaignScope();
   const others = services.story.discoveries(scope).filter((d) => d.id !== initial?.id);
   const names = scriptNames();
   const party = listPartyMembers();
@@ -43,13 +43,13 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
             <select name="owner" defaultValue={owner} className="select w-full">
               <option value="">No one in particular</option>
               <optgroup label="Locations">
-                {withPaths(services.maps.locations(currentScope())).map((l) => <option key={l.id} value={`location:${l.id}`}>{l.name}</option>)}
+                {withPaths(services.maps.locations(campaignScope())).map((l) => <option key={l.id} value={`location:${l.id}`}>{l.name}</option>)}
               </optgroup>
               <optgroup label="Characters">
                 {listCharacters().map((c) => <option key={c.id} value={`character:${c.id}`}>{c.name}</option>)}
               </optgroup>
               <optgroup label="Items">
-                {services.items.items(currentScope()).map((i) => <option key={i.id} value={`item:${i.id}`}>{i.name}</option>)}
+                {services.items.items(campaignScope()).map((i) => <option key={i.id} value={`item:${i.id}`}>{i.name}</option>)}
               </optgroup>
             </select>
           </label>

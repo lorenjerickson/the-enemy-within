@@ -2,7 +2,8 @@ import { addColumn, db, renameColumn } from "@/lib/db/connection";
 import { getGameTime } from "@/lib/db/calendar"; // storage reads the clock from storage (lib/services builds on this module)
 import { SINGLE } from "@tew/services/scope";
 import { sqliteCharacters } from "@/lib/db/charactersRepository";
-import { inPlay } from "@/lib/db/versions";
+import { from, inPlay, runPin, type Pin } from "@/lib/db/versions";
+import { PLAY_RUN } from "@/lib/db/runState";
 
 /**
  * The story: discoveries (what the party can learn) and objectives (what it's asked to do).
@@ -87,6 +88,10 @@ db.exec(`
 `);
 
 addColumn("discoveries", "on_found", "TEXT NOT NULL DEFAULT ''"); // game script run once when the party finds it
+// The story is a campaign's (P5b-7c-2): today's is Campaign 1's. A run's found, status and revealed are its own
+// (run_discoveries, run_objectives in lib/db/runState.ts); the campaign's values are how a run starts.
+addColumn("discoveries", "campaign_id", "INTEGER NOT NULL DEFAULT 1");
+addColumn("objectives", "campaign_id", "INTEGER NOT NULL DEFAULT 1");
 
 export interface Discovery {
   id: number;
@@ -105,27 +110,35 @@ export interface Discovery {
   owner_name: string | null; // the location's, character's or item's name
 }
 
-const DISCOVERY_SELECT = () => `SELECT d.id, d.title, d.text, d.kind, d.found_with_location_id, d.found_with_character_id, d.found_with_item_id, d.objective_id, d.found,
-  d.reveal, d.reveal_skill, d.reveal_dc, d.on_found, COALESCE(l.name, c.name, i.name) AS owner_name
-  FROM discoveries d LEFT JOIN ${inPlay("locations")} l ON l.id = d.found_with_location_id LEFT JOIN characters c ON c.id = d.found_with_character_id
-  LEFT JOIN ${inPlay("items")} i ON i.id = d.found_with_item_id`;
+/** A campaign's discoveries where `at` reads (play: the run's pin), with found as Run 1 has it. */
+const DISCOVERY_SELECT = (at: Pin) => `SELECT d.id, d.title, d.text, d.kind, d.found_with_location_id, d.found_with_character_id, d.found_with_item_id, d.objective_id,
+  COALESCE(r.found, d.found) AS found, d.reveal, d.reveal_skill, d.reveal_dc, d.on_found, COALESCE(l.name, c.name, i.name) AS owner_name
+  FROM ${from("discoveries", at)} d LEFT JOIN run_discoveries r ON r.discovery_id = d.id AND r.run_id = ${PLAY_RUN}
+  LEFT JOIN ${inPlay("locations")} l ON l.id = d.found_with_location_id LEFT JOIN characters c ON c.id = d.found_with_character_id
+  LEFT JOIN ${inPlay("items")} i ON i.id = d.found_with_item_id WHERE d.campaign_id = ${at.campaignId ?? 1}`;
 
-export function listDiscoveries(): Discovery[] {
-  return db.prepare<[], Discovery>(`${DISCOVERY_SELECT()} ORDER BY d.title`).all();
+export function listDiscoveries(at: Pin = runPin()): Discovery[] {
+  return db.prepare<[], Discovery>(`${DISCOVERY_SELECT(at)} ORDER BY d.title`).all();
 }
 
-export function getDiscovery(id: number): Discovery | undefined {
-  return db.prepare<[number], Discovery>(`${DISCOVERY_SELECT()} WHERE d.id = ?`).get(id);
+export function getDiscovery(id: number, at: Pin = runPin()): Discovery | undefined {
+  return db.prepare<[number], Discovery>(`${DISCOVERY_SELECT(at)} AND d.id = ?`).get(id);
+}
+
+/** Run 1's state for a discovery (the GM, play, or a script finding it). */
+export function setRunFound(id: number, found: boolean): void {
+  db.prepare("INSERT INTO run_discoveries (run_id, discovery_id, found) VALUES (?, ?, ?) ON CONFLICT (run_id, discovery_id) DO UPDATE SET found = excluded.found")
+    .run(PLAY_RUN, id, found ? 1 : 0);
 }
 
 /** Inserts when id is null, otherwise updates. Returns the id. */
-export function saveDiscovery(id: number | null, d: Omit<Discovery, "id" | "owner_name">): number {
+export function saveDiscovery(id: number | null, d: Omit<Discovery, "id" | "owner_name">, campaignId = 1): number {
   if (id === null) {
     return Number(
-      db.prepare<Omit<Discovery, "id" | "owner_name">>(
-        `INSERT INTO discoveries (title, text, kind, found_with_location_id, found_with_character_id, found_with_item_id, objective_id, found, reveal, reveal_skill, reveal_dc, on_found)
-         VALUES (@title, @text, @kind, @found_with_location_id, @found_with_character_id, @found_with_item_id, @objective_id, @found, @reveal, @reveal_skill, @reveal_dc, @on_found)`
-      ).run(d).lastInsertRowid
+      db.prepare<Omit<Discovery, "id" | "owner_name"> & { campaign_id: number }>(
+        `INSERT INTO discoveries (title, text, kind, found_with_location_id, found_with_character_id, found_with_item_id, objective_id, found, reveal, reveal_skill, reveal_dc, on_found, campaign_id)
+         VALUES (@title, @text, @kind, @found_with_location_id, @found_with_character_id, @found_with_item_id, @objective_id, @found, @reveal, @reveal_skill, @reveal_dc, @on_found, @campaign_id)`
+      ).run({ ...d, campaign_id: campaignId }).lastInsertRowid
     );
   }
   db.prepare<Omit<Discovery, "owner_name">>(
@@ -141,8 +154,9 @@ export function saveDiscovery(id: number | null, d: Omit<Discovery, "id" | "owne
  * (Use services.story.reveal, which also makes the objective it grants known and hands back its "when found" script.)
  */
 export function findDiscovery(id: number): void {
-  db.prepare<[number]>("UPDATE discoveries SET found = 1 WHERE id = ?").run(id);
-  db.prepare<[number]>("UPDATE objectives SET revealed = 1 WHERE id = (SELECT objective_id FROM discoveries WHERE id = ?)").run(id);
+  setRunFound(id, true);
+  const o = getDiscovery(id)?.objective_id;
+  if (o) setObjectiveRevealed(o, true);
 }
 
 export function deleteDiscovery(id: number): void {
@@ -155,10 +169,10 @@ export function deleteDiscovery(id: number): void {
 }
 
 /** A discovery's links to others: the other discovery and how they relate. */
-export function listLinks(id: number): { other_id: number; relation: Relation }[] {
+export function listLinks(id: number, at: Pin = runPin()): { other_id: number; relation: Relation }[] {
   return db
     .prepare<[number, number, number], { other_id: number; relation: Relation }>(
-      "SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS other_id, relation FROM discovery_links WHERE from_id = ? OR to_id = ?"
+      `SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS other_id, relation FROM ${from("discovery_links", at)} AS k WHERE from_id = ? OR to_id = ?`
     )
     .all(id, id, id);
 }
@@ -192,27 +206,38 @@ export interface Objective {
   details_revealed: 0 | 1;
 }
 
-const OBJECTIVE_COLUMNS = `id, title, description, success, success_within_days, success_check, failure, failure_check, reward, reward_discovery_id, reward_script,
-  penalty, penalty_after_days, penalty_script, status, revealed, details_revealed`;
+/** A campaign's objectives where `at` reads (play: the run's pin), with status and revealed as Run 1 has them. */
+const OBJECTIVE_SELECT = (at: Pin) => `SELECT o.id, o.title, o.description, o.success, o.success_within_days, o.success_check, o.failure, o.failure_check, o.reward,
+  o.reward_discovery_id, o.reward_script, o.penalty, o.penalty_after_days, o.penalty_script, COALESCE(r.status, o.status) AS status,
+  COALESCE(r.revealed, o.revealed) AS revealed, COALESCE(r.details_revealed, o.details_revealed) AS details_revealed
+  FROM ${from("objectives", at)} o LEFT JOIN run_objectives r ON r.objective_id = o.id AND r.run_id = ${PLAY_RUN} WHERE o.campaign_id = ${at.campaignId ?? 1}`;
 
-export function listObjectives(): Objective[] {
-  return db.prepare<[], Objective>(`SELECT ${OBJECTIVE_COLUMNS} FROM objectives ORDER BY title`).all();
+export function listObjectives(at: Pin = runPin()): Objective[] {
+  return db.prepare<[], Objective>(`${OBJECTIVE_SELECT(at)} ORDER BY o.title`).all();
 }
 
-export function getObjective(id: number): Objective | undefined {
-  return db.prepare<[number], Objective>(`SELECT ${OBJECTIVE_COLUMNS} FROM objectives WHERE id = ?`).get(id);
+export function getObjective(id: number, at: Pin = runPin()): Objective | undefined {
+  return db.prepare<[number], Objective>(`${OBJECTIVE_SELECT(at)} AND o.id = ?`).get(id);
+}
+
+/** Run 1's state for an objective, starting from the campaign's where the run has none yet. */
+function setRunObjective(id: number, set: { status?: string; revealed?: number; details_revealed?: number }): void {
+  db.prepare(`INSERT INTO run_objectives (run_id, objective_id, status, revealed, details_revealed)
+      SELECT ?, id, COALESCE(?, status), COALESCE(?, revealed), COALESCE(?, details_revealed) FROM objectives WHERE id = ?
+    ON CONFLICT (run_id, objective_id) DO UPDATE SET status = COALESCE(?, status), revealed = COALESCE(?, revealed), details_revealed = COALESCE(?, details_revealed)`)
+    .run(PLAY_RUN, set.status ?? null, set.revealed ?? null, set.details_revealed ?? null, id, set.status ?? null, set.revealed ?? null, set.details_revealed ?? null);
 }
 
 /** Inserts when id is null, otherwise updates (status is changed with setObjectiveStatus). Returns the id. */
-export function saveObjective(id: number | null, o: Omit<Objective, "id" | "status">): number {
+export function saveObjective(id: number | null, o: Omit<Objective, "id" | "status">, campaignId = 1): number {
   if (id === null) {
     return Number(
-      db.prepare<Omit<Objective, "id" | "status">>(
+      db.prepare<Omit<Objective, "id" | "status"> & { campaign_id: number }>(
         `INSERT INTO objectives (title, description, success, success_within_days, success_check, failure, failure_check, reward,
-           reward_discovery_id, reward_script, penalty, penalty_after_days, penalty_script, revealed, details_revealed)
+           reward_discovery_id, reward_script, penalty, penalty_after_days, penalty_script, revealed, details_revealed, campaign_id)
          VALUES (@title, @description, @success, @success_within_days, @success_check, @failure, @failure_check, @reward, @reward_discovery_id, @reward_script,
-           @penalty, @penalty_after_days, @penalty_script, @revealed, @details_revealed)`
-      ).run(o).lastInsertRowid
+           @penalty, @penalty_after_days, @penalty_script, @revealed, @details_revealed, @campaign_id)`
+      ).run({ ...o, campaign_id: campaignId }).lastInsertRowid
     );
   }
   db.prepare<Omit<Objective, "status">>(
@@ -224,12 +249,18 @@ export function saveObjective(id: number | null, o: Omit<Objective, "id" | "stat
   return id;
 }
 
+/** Run 1's (P5b-7c-2): settling or revealing an objective is play's, whoever does it (the GM, a script). */
 export function setObjectiveStatus(id: number, status: ObjectiveStatus): void {
-  db.prepare<[string, number]>("UPDATE objectives SET status = ? WHERE id = ?").run(status, id);
+  setRunObjective(id, { status });
 }
 
 export function setObjectiveRevealed(id: number, revealed: boolean): void {
-  db.prepare<[number, number]>("UPDATE objectives SET revealed = ? WHERE id = ?").run(revealed ? 1 : 0, id);
+  setRunObjective(id, { revealed: revealed ? 1 : 0 });
+}
+
+/** The story page's revealed and details revealed: the GM running Run 1 (the campaign's own values are saved too). */
+export function setRunObjectiveRevealed(id: number, revealed: boolean, detailsRevealed: boolean): void {
+  setRunObjective(id, { revealed: revealed ? 1 : 0, details_revealed: detailsRevealed ? 1 : 0 });
 }
 
 export function deleteObjective(id: number): void {

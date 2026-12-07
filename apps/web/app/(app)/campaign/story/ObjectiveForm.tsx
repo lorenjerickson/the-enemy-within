@@ -1,6 +1,6 @@
 import { listCharacters } from "@/lib/characters";
 import type { Objective } from "@tew/domain";
-import { currentScope, services } from "@/lib/services";
+import { campaignScope, services } from "@/lib/services";
 import { removeObjective, submitObjective } from "./actions";
 import SettleButtons from "./SettleButtons";
 import ScriptEditor from "../../ScriptEditor";
@@ -12,7 +12,7 @@ import { scriptNames } from "@/lib/scriptNames";
  */
 export default function ObjectiveForm({ initial }: { initial?: Objective }) {
   const forCharacters = new Set<number>(initial?.characterIds ?? []);
-  const discoveries = services.story.discoveries(currentScope());
+  const discoveries = services.story.discoveries(campaignScope());
   const assignedBy = initial ? discoveries.filter((d) => d.objectiveId === initial.id) : [];
   const names = scriptNames();
 
