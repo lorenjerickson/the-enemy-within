@@ -4,16 +4,30 @@ import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
 import { currentScope, services } from "@/lib/services";
 import CampaignImport from "@/app/(app)/campaign/CampaignImport";
+import { latestCampaignVersion, runCampaignPin } from "@/lib/db/versions";
+import { updateRunPin } from "@/app/(app)/world/versionActions";
 
 export default async function CampaignOverview({ params }: { params: Promise<Where> }) {
-  const base = baseOf(await params);
+  const where = await params, base = baseOf(where);
   await connection();
   await requireGm();
   const s = services.maps.partyStart(currentScope()), lv = s && services.maps.level(currentScope(), s.levelId);
   const start = s && lv ? { locationId: lv.locationId, levelId: s.levelId, location: services.maps.location(currentScope(), lv.locationId)?.name ?? "?", level: lv.name } : undefined;
+  const run = services.worlds.run(Number(where.run)), campaign = run && services.worlds.campaign(run.campaignId);
+  const pin = run && runCampaignPin(run.id), latest = campaign && latestCampaignVersion(campaign.id);
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">Overview</h2>
+      {run && campaign && (pin !== undefined || latest !== undefined) && ( // the campaign version it plays (P5b-7c)
+        <div className="flex items-center gap-3" data-campaign-pin>
+          {pin !== undefined && <span className="text-sm">Built on {campaign.name} version {pin}</span>}
+          {latest !== undefined && latest !== pin && (
+            <form action={updateRunPin.bind(null, run.id, latest)}>
+              <button className="btn btn-primary btn-sm">Update to version {latest}</button>
+            </form>
+          )}
+        </div>
+      )}
       <div className="text-sm" data-party-start>
         <span className="font-semibold">Party starts at: </span>
         {start ? (

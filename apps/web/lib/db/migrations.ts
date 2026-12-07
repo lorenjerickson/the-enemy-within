@@ -8,7 +8,7 @@ import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
 import { hazardFromTrap } from "@/lib/hazards";
 import type { Trap } from "@/lib/traps";
 import "@/lib/scriptLibrary"; // its table, which versions copy
-import { backfillVersions, latestWorldVersion, publishWorld } from "@/lib/db/versions";
+import { backfillVersions, campaignPin, latestCampaignVersion, latestWorldVersion, publishCampaign, publishWorld } from "@/lib/db/versions";
 import { PLAY_RUN } from "@/lib/db/runState";
 
 /** Runs a migration the first time only. */
@@ -322,6 +322,13 @@ export function runMigrations(): void {
   once("maps in published versions (P5b-7b-1)", () =>
     backfillVersions(["locations", "map_levels", "map_structures", "map_tiles", "light_sources", "ambient_sounds", "ambient_clips", "positional_sounds",
       "map_notes", "map_controls", "map_secrets", "map_triggers", "map_vfx", "hazards"]));
+  // Once (P5b-7c): a run plays a published version of its campaign. Campaign 1, built on a world version, becomes its
+  // version 1 (its own entries and maps as they are), and Run 1 plays it; an unpinned campaign (a test's) stays as it was.
+  once("Campaign 1's first version (P5b-7c)", () => {
+    if (campaignPin(1) === undefined || latestCampaignVersion(1) !== undefined) return;
+    const v = publishCampaign(1);
+    db.prepare("UPDATE runs SET campaign_version = ? WHERE campaign_id = 1 AND campaign_version IS NULL").run(v);
+  });
   // Once (P5b-7b-2): a map's doors, lights, effects, secrets and triggers keep how a run starts; play's state is the
   // run's. Run 1 keeps what play has made of them so far (a copy of today's values); every hazard so far is the map's.
   once("Run 1's map state (P5b-7b-2)", () => {

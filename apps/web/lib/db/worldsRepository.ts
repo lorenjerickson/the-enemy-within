@@ -27,8 +27,9 @@ export function knownWorld(scope: { worldId: number }): void {
 const worldExists = cache((id: number) => !!db.prepare<[number], { id: number }>("SELECT id FROM worlds WHERE id = ?").get(id)); // once per render
 
 /** Where a run is, from storage: its campaign and that campaign's world (P5b-5). */
-export const runScope = cache((runId: number): CampaignScope => {
+/** …and which run it is (`runId`): play reads the run's pinned campaign version (P5b-7c). */
+export const runScope = cache((runId: number): CampaignScope & { runId: number } => {
   const r = db.prepare<[number], { worldId: number; campaignId: number }>("SELECT c.world_id AS worldId, r.campaign_id AS campaignId FROM runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = ?").get(runId);
   if (!r) throw new Error(`No run ${runId}`);
-  return { worldId: r.worldId as WorldId, campaignId: r.campaignId as CampaignId };
+  return { worldId: r.worldId as WorldId, campaignId: r.campaignId as CampaignId, runId };
 });

@@ -14,8 +14,12 @@ import { cache } from "react";
 import { db } from "@/lib/db/connection";
 import { runScope } from "@/lib/db/worldsRepository";
 
-/** Where a read looks: a world's working state (no version), or a version of it plus a campaign's own rows. */
-export type Pin = { worldId: number; campaignId?: number; version?: number };
+/**
+ * Where a read looks: a world's working state (no version); a version of it plus a campaign's own rows as they are now
+ * (the Campaign area); or, for a run, a version of its campaign (`campaignVersion`) with the world version that one was
+ * built on (`version`) (P5b-7c).
+ */
+export type Pin = { worldId: number; campaignId?: number; version?: number; campaignVersion?: number };
 
 type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items"
   | "locations" | "map_levels" | "map_structures" | "map_tiles" | "light_sources" | "ambient_sounds" | "ambient_clips" | "positional_sounds" | "map_notes"
@@ -63,8 +67,11 @@ const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: num
 const TABLES = Object.keys(SPECS) as Versioned[];
 
 db.exec("CREATE TABLE IF NOT EXISTS world_versions (world_id INTEGER NOT NULL REFERENCES worlds(id), version INTEGER NOT NULL, published_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (world_id, version))");
-const ensurePinColumn = () => { if (!db.prepare<[], { name: string }>("PRAGMA table_info(campaigns)").all().some((c) => c.name === "world_version")) db.exec("ALTER TABLE campaigns ADD COLUMN world_version INTEGER"); };
-ensurePinColumn();
+const ensureColumn = (t: string, c: string, def: string) => { if (!db.prepare<[], { name: string }>(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`); };
+ensureColumn("campaigns", "world_version", "INTEGER");
+// A campaign's versions (P5b-7c): its own entries and maps, built on the world version it had when published.
+db.exec("CREATE TABLE IF NOT EXISTS campaign_versions (campaign_id INTEGER NOT NULL REFERENCES campaigns(id), version INTEGER NOT NULL, world_version INTEGER NOT NULL, published_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (campaign_id, version))");
+ensureColumn("runs", "campaign_version", "INTEGER");
 
 const columnsOf = (t: string) => db.prepare<[], { name: string }>(`PRAGMA table_info(${t})`).all().map((c) => c.name);
 /** The table's version table, with every column it has now (a column added later is added here too). */
@@ -73,6 +80,10 @@ function ensureVersionTable(t: Versioned): string[] {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(`${t}_v`)) {
     db.exec(`CREATE TABLE ${t}_v AS SELECT *, 0 AS v_world, 0 AS v_version FROM ${t} WHERE 0`);
     db.exec(`CREATE INDEX ${t}_v_at ON ${t}_v (v_world, v_version${cols.includes("id") ? ", id" : ""})`);
+  }
+  if (!columnsOf(`${t}_v`).includes("v_campaign")) { // 0: a world's version; a campaign's id: that campaign's (P5b-7c)
+    db.exec(`ALTER TABLE ${t}_v ADD COLUMN v_campaign INTEGER NOT NULL DEFAULT 0`);
+    db.exec(`CREATE INDEX IF NOT EXISTS ${t}_v_campaign ON ${t}_v (v_campaign, v_version)`);
   }
   const have = new Set(columnsOf(`${t}_v`));
   for (const c of cols) if (!have.has(c)) db.exec(`ALTER TABLE ${t}_v ADD COLUMN ${c}`);
@@ -105,12 +116,49 @@ export function backfillVersions(tables: Versioned[]): void {
       for (const t of tables) {
         columns.delete(t);
         const c = cols(t), where = t === "actions" ? `rank_id IN (${RANKS_OF_WORLD(w)})` : SPECS[t].world(w);
-        if (t !== "actions" && db.prepare(`SELECT 1 FROM ${t}_v WHERE v_world = ? AND v_version = ? LIMIT 1`).get(w, v)) continue;
-        if (t === "actions" && db.prepare(`SELECT 1 FROM actions_v WHERE v_world = ? AND v_version = ? AND rank_id IS NOT NULL LIMIT 1`).get(w, v)) continue;
+        if (t !== "actions" && db.prepare(`SELECT 1 FROM ${t}_v WHERE v_campaign = 0 AND v_world = ? AND v_version = ? LIMIT 1`).get(w, v)) continue;
+        if (t === "actions" && db.prepare(`SELECT 1 FROM actions_v WHERE v_campaign = 0 AND v_world = ? AND v_version = ? AND rank_id IS NOT NULL LIMIT 1`).get(w, v)) continue;
         db.exec(`INSERT INTO ${t}_v (${c}, v_world, v_version) SELECT ${c}, ${w}, ${v} FROM ${t} WHERE ${where}`);
       }
   })();
 }
+
+/**
+ * Publishes a campaign's own entries and maps as they are now as its next version, built on the world version it has
+ * (P5b-7c); returns its number. A campaign not built on a published world version can't publish.
+ */
+export function publishCampaign(campaignId: number): number {
+  return db.transaction(() => {
+    const c = db.prepare<[number], { w: number; v: number | null }>("SELECT world_id AS w, world_version AS v FROM campaigns WHERE id = ?").get(campaignId);
+    if (!c) throw new Error(`No campaign ${campaignId}`);
+    if (c.v === null) throw new Error("Publish a version of its world first");
+    const n = (db.prepare<[number], { n: number | null }>("SELECT MAX(version) AS n FROM campaign_versions WHERE campaign_id = ?").get(campaignId)?.n ?? 0) + 1;
+    for (const t of TABLES) {
+      columns.delete(t);
+      const k = cols(t);
+      db.exec(`INSERT INTO ${t}_v (${k}, v_world, v_version, v_campaign) SELECT ${k}, ${c.w}, ${n}, ${campaignId} FROM ${t} WHERE ${SPECS[t].campaign(campaignId)}`);
+    }
+    db.prepare("INSERT INTO campaign_versions (campaign_id, version, world_version) VALUES (?, ?, ?)").run(campaignId, n, c.v);
+    return n;
+  })();
+}
+
+/** The campaign's latest published version (undefined: not published yet). */
+export const latestCampaignVersion = (campaignId: number): number | undefined =>
+  db.prepare<[number], { n: number | null }>("SELECT MAX(version) AS n FROM campaign_versions WHERE campaign_id = ?").get(campaignId)?.n ?? undefined;
+
+/** The version of its campaign a run plays (undefined: none yet, so it reads the campaign as the Campaign area does). */
+export const runCampaignPin = cache((runId: number): number | undefined =>
+  db.prepare<[number], { v: number | null }>("SELECT campaign_version AS v FROM runs WHERE id = ?").get(runId)?.v ?? undefined);
+
+/** Moves a run's pin to a published version of its campaign (and so to the world version that one was built on). */
+export function pinRun(runId: number, version: number): void {
+  const r = db.prepare<[number], { c: number }>("SELECT campaign_id AS c FROM runs WHERE id = ?").get(runId);
+  if (!r || !db.prepare("SELECT 1 FROM campaign_versions WHERE campaign_id = ? AND version = ?").get(r.c, version)) throw new Error(`No version ${version} of that campaign`);
+  db.prepare("UPDATE runs SET campaign_version = ? WHERE id = ?").run(version, runId);
+}
+const campaignVersionWorld = cache((campaignId: number, version: number): number | undefined =>
+  db.prepare<[number, number], { w: number }>("SELECT world_version AS w FROM campaign_versions WHERE campaign_id = ? AND version = ?").get(campaignId, version)?.w);
 
 /** The world's latest published version (undefined: not published yet). */
 export const latestWorldVersion = (worldId: number): number | undefined =>
@@ -137,13 +185,19 @@ export function mapPin(scope: { worldId: number; campaignId?: number; pinCampaig
   return { worldId: scope.worldId };
 }
 
-/** Where a scope reads: the World area its working state; a campaign (and its runs) its world's pinned version. */
-export function pinOf(scope: { worldId: number; campaignId?: number; worldOnly?: boolean }): Pin {
+/**
+ * Where a scope reads: the World area its working state; the Campaign area its world's pinned version and its own
+ * entries as they are now; a run (a scope with `runId`: play's) its campaign's pinned version (P5b-7c), or, while it has
+ * none, the campaign as the Campaign area reads it.
+ */
+export function pinOf(scope: { worldId: number; campaignId?: number; worldOnly?: boolean; runId?: number }): Pin {
   if (scope.campaignId === undefined) return { worldId: scope.worldId };
+  const cv = scope.runId === undefined ? undefined : runCampaignPin(scope.runId);
+  if (cv !== undefined && !scope.worldOnly) return { worldId: scope.worldId, campaignId: scope.campaignId, version: campaignVersionWorld(scope.campaignId, cv), campaignVersion: cv };
   if (scope.worldOnly) return { worldId: scope.worldId, version: campaignPin(scope.campaignId) }; // the world as the campaign has it, without its own
   return { worldId: scope.worldId, campaignId: scope.campaignId, version: campaignPin(scope.campaignId) };
 }
-/** Play's reads: Run 1's (its campaign's pin) until runs have their own (P5b-7c). */
+/** Play's reads: Run 1's pin (the run's id comes from its address in P5b-7d). */
 export const runPin = (): Pin => pinOf(runScope(1));
 
 /**
@@ -153,8 +207,10 @@ export const runPin = (): Pin => pinOf(runScope(1));
 export function from(t: Versioned, pin: Pin): string {
   if (pin.version === undefined) return t;
   const c = cols(t);
-  const mine = pin.campaignId === undefined ? "" : ` UNION ALL SELECT ${c} FROM ${t} WHERE ${SPECS[t].campaign(pin.campaignId)}`;
-  return `(SELECT ${c} FROM ${t}_v WHERE v_world = ${pin.worldId} AND v_version = ${pin.version}${mine})`;
+  const mine = pin.campaignId === undefined ? ""
+    : pin.campaignVersion !== undefined ? ` UNION ALL SELECT ${c} FROM ${t}_v WHERE v_campaign = ${pin.campaignId} AND v_version = ${pin.campaignVersion}` // a run's: the campaign's version
+    : ` UNION ALL SELECT ${c} FROM ${t} WHERE ${SPECS[t].campaign(pin.campaignId)}`;
+  return `(SELECT ${c} FROM ${t}_v WHERE v_campaign = 0 AND v_world = ${pin.worldId} AND v_version = ${pin.version}${mine})`;
 }
 
 /**
@@ -163,7 +219,8 @@ export function from(t: Versioned, pin: Pin): string {
  */
 export function byId(t: Exclude<Versioned, "rank_advancements" | "rank_items">, pin: Pin): string {
   if (pin.version === undefined) return t;
-  const c = cols(t), at = `v_world = ${pin.worldId} AND v_version = ${pin.version}`;
+  const c = cols(t), world = `v_campaign = 0 AND v_world = ${pin.worldId} AND v_version = ${pin.version}`;
+  const at = pin.campaignVersion !== undefined && pin.campaignId !== undefined ? `((${world}) OR (v_campaign = ${pin.campaignId} AND v_version = ${pin.campaignVersion}))` : `(${world})`;
   return `(SELECT ${c} FROM ${t}_v WHERE ${at} UNION ALL SELECT ${c} FROM ${t} WHERE id NOT IN (SELECT id FROM ${t}_v WHERE ${at}))`;
 }
 /** Play's by-id source: Run 1's. */
@@ -173,5 +230,8 @@ export const inPlay = (t: Parameters<typeof byId>[0]): string => byId(t, runPin(
 export const HEAD: Pin = { worldId: 0 };
 
 /** A cache key for a pin (React's cache compares arguments by identity). */
-export const pinKey = (p: Pin): string => `${p.worldId}:${p.campaignId ?? ""}:${p.version ?? ""}`;
-export const pinFromKey = (k: string): Pin => { const [w, c, v] = k.split(":"); return { worldId: Number(w), ...(c ? { campaignId: Number(c) } : {}), ...(v ? { version: Number(v) } : {}) }; };
+export const pinKey = (p: Pin): string => `${p.worldId}:${p.campaignId ?? ""}:${p.version ?? ""}:${p.campaignVersion ?? ""}`;
+export const pinFromKey = (k: string): Pin => {
+  const [w, c, v, cv] = k.split(":");
+  return { worldId: Number(w), ...(c ? { campaignId: Number(c) } : {}), ...(v ? { version: Number(v) } : {}), ...(cv ? { campaignVersion: Number(cv) } : {}) };
+};

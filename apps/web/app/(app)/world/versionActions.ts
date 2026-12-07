@@ -2,7 +2,7 @@
 
 import { requireGm } from "@/lib/auth";
 import { revalidateWorld } from "@/lib/where";
-import { pinCampaign, publishWorld } from "@/lib/db/versions";
+import { pinCampaign, pinRun, publishCampaign, publishWorld } from "@/lib/db/versions";
 
 /** Publishes the world as it is now as its next version (P5b-7a; docs/work-areas.md, "Versions and pins"). */
 export async function publishWorldVersion(worldId: number) {
@@ -15,5 +15,19 @@ export async function publishWorldVersion(worldId: number) {
 export async function updateCampaignPin(campaignId: number, version: number) {
   await requireGm();
   pinCampaign(Number(campaignId), Number(version));
+  revalidateWorld();
+}
+
+/** Publishes the campaign's own entries and maps as they are now as its next version (P5b-7c). */
+export async function publishCampaignVersion(campaignId: number) {
+  await requireGm();
+  publishCampaign(Number(campaignId));
+  revalidateWorld();
+}
+
+/** Plays the run from a published version of its campaign: all of it (P5b-7c; what the run's state keeps: P5b-8). */
+export async function updateRunPin(runId: number, version: number) {
+  await requireGm();
+  pinRun(Number(runId), Number(version));
   revalidateWorld();
 }

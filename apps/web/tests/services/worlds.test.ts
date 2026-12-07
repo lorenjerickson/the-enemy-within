@@ -16,6 +16,6 @@ test("today's data is World 1 › Campaign 1 › Run 1, the first GM's: only the
 });
 
 test("a run's world and campaign come from storage", () => {
-  assert.deepEqual(runScope(1), { worldId: 1, campaignId: 1 }, "today's Run 1: Campaign 1, World 1");
+  assert.deepEqual(runScope(1), { worldId: 1, campaignId: 1, runId: 1 }, "today's Run 1: Campaign 1, World 1");
   assert.throws(() => runScope(999), /No run 999/);
 });
