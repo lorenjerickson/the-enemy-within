@@ -1,5 +1,6 @@
 import { db, nameUnnamed } from "@/lib/db/connection";
 import { SEEN, seenBy } from "@/lib/db/campaignRows";
+import { byId, from, inPlay, runPin, type Pin } from "@/lib/db/versions";
 import { DEFAULT_TEMPLATE_COLORS, DEFAULT_GRID, DEFAULT_BACKGROUND, DEFAULT_MAP_IMAGE } from "@/lib/maps";
 import type { MapBackground, MapImage, MapGrid, TemplateColors, MapLayer, StructureKind } from "@/lib/maps";
 
@@ -10,10 +11,9 @@ export interface Location {
   description: string;
 }
 
-/** All locations, each with its ancestry path, e.g. "North America › United States › The West". */
-/** A world's locations. */
-export function listLocations(worldId: number, campaignId?: number): (Location & { path: string })[] {
-  const all = db.prepare<[number, number], Location>(`SELECT id, parent_id AS parentId, name, description FROM locations WHERE world_id = ? AND ${SEEN}`).all(worldId, seenBy(campaignId));
+/** A world's locations (at a pinned version, in a campaign or run; and a campaign's own), each with its ancestry path, e.g. "North America › United States › The West". */
+export function listLocations(at: Pin): (Location & { path: string })[] {
+  const all = db.prepare<[number, number], Location>(`SELECT id, parent_id AS parentId, name, description FROM ${from("locations", at)} AS locations WHERE world_id = ? AND ${SEEN}`).all(at.worldId, seenBy(at.campaignId));
   const byId = new Map(all.map((l) => [l.id, l]));
   const path = (l: Location, seen = new Set<number>()): string[] => {
     const parent = l.parentId !== null ? byId.get(l.parentId) : undefined;
@@ -26,8 +26,8 @@ export function listLocations(worldId: number, campaignId?: number): (Location &
     .sort((a, b) => `${a.path} › ${a.name}`.localeCompare(`${b.path} › ${b.name}`));
 }
 
-export function getLocation(id: number, worldId: number, campaignId?: number): Location | undefined {
-  return db.prepare<[number, number, number], Location>(`SELECT id, parent_id AS parentId, name, description FROM locations WHERE id = ? AND world_id = ? AND ${SEEN}`).get(id, worldId, seenBy(campaignId));
+export function getLocation(id: number, at: Pin): Location | undefined {
+  return db.prepare<[number, number, number], Location>(`SELECT id, parent_id AS parentId, name, description FROM ${from("locations", at)} AS locations WHERE id = ? AND world_id = ? AND ${SEEN}`).get(id, at.worldId, seenBy(at.campaignId));
 }
 
 /** Inserts when id is null, otherwise updates. */
@@ -55,16 +55,16 @@ export interface MapLevel {
   hidden: MapLayer[];
 }
 
-/** A location's levels, top level first; a location always has at least one. */
-export function listLevels(locationId: number): MapLevel[] {
+/** A location's levels (as play has them unless told where), top level first; a location always has at least one. */
+export function listLevels(locationId: number, at: Pin = runPin()): MapLevel[] {
   const select = () =>
     db.prepare<
       [number],
       { id: number; locationId: number; name: string; position: number; background: string | null; map_image: string | null; grid: string | null; template_colors: string | null; illumination: number; figureHeight: number; hideWalls: 0 | 1 }
-    >("SELECT id, location_id AS locationId, name, position, background, map_image, grid, template_colors, illumination, figure_height AS figureHeight, hide_walls AS hideWalls FROM map_levels WHERE location_id = ? ORDER BY position DESC"
+    >(`SELECT id, location_id AS locationId, name, position, background, map_image, grid, template_colors, illumination, figure_height AS figureHeight, hide_walls AS hideWalls FROM ${from("map_levels", at)} AS map_levels WHERE location_id = ? ORDER BY position DESC`
     ).all(locationId);
   let rows = select();
-  if (rows.length === 0) {
+  if (rows.length === 0 && at.version === undefined) { // the working state only: a published version is as it was
     addLevel(locationId, "Ground");
     rows = select();
   }
@@ -146,14 +146,14 @@ export function saveTemplateColors(levelId: number, colors: TemplateColors): voi
 }
 
 /** Whether a map level is drawn side-on (portrait), where gravity applies. */
-export function isPortraitLevel(levelId: number): boolean {
-  const row = db.prepare<[number], { map_image: string | null }>("SELECT map_image FROM map_levels WHERE id = ?").get(levelId);
+export function isPortraitLevel(levelId: number, at: Pin = runPin()): boolean {
+  const row = db.prepare<[number], { map_image: string | null }>(`SELECT map_image FROM ${byId("map_levels", at)} AS m WHERE id = ?`).get(levelId);
   return !!row?.map_image && JSON.parse(row.map_image).perspective === "portrait";
 }
 
 /** A gridless level: positions anywhere, distances in straight lines (MapGrid.gridless). */
-export function isGridlessLevel(levelId: number): boolean {
-  const row = db.prepare<[number], { grid: string | null }>("SELECT grid FROM map_levels WHERE id = ?").get(levelId);
+export function isGridlessLevel(levelId: number, at: Pin = runPin()): boolean {
+  const row = db.prepare<[number], { grid: string | null }>(`SELECT grid FROM ${byId("map_levels", at)} AS m WHERE id = ?`).get(levelId);
   return !!row?.grid && !!JSON.parse(row.grid).gridless;
 }
 
@@ -173,7 +173,7 @@ export function getPartyStart(): PartyStart | undefined {
   return db
     .prepare<[], PartyStart>(
       `SELECT p.level_id, l.id AS location_id, l.name AS location, m.name AS level, p.x, p.y, p.w, p.h
-       FROM party_start p JOIN map_levels m ON m.id = p.level_id JOIN locations l ON l.id = m.location_id`
+       FROM party_start p JOIN ${inPlay("map_levels")} m ON m.id = p.level_id JOIN ${inPlay("locations")} l ON l.id = m.location_id`
     )
     .get();
 }
@@ -198,8 +198,8 @@ export function saveIllumination(levelId: number, illumination: number): void {
   db.prepare<[number, number]>("UPDATE map_levels SET illumination = ? WHERE id = ?").run(Math.min(1, Math.max(0, illumination)), levelId);
 }
 
-export function getIllumination(levelId: number): number {
-  return db.prepare<[number], { illumination: number }>("SELECT illumination FROM map_levels WHERE id = ?").get(levelId)?.illumination ?? 1;
+export function getIllumination(levelId: number, at: Pin = runPin()): number {
+  return db.prepare<[number], { illumination: number }>(`SELECT illumination FROM ${byId("map_levels", at)} AS m WHERE id = ?`).get(levelId)?.illumination ?? 1;
 }
 
 /** Where the party is now: the level holding the most player characters' tokens, else the party start level. */
@@ -219,6 +219,6 @@ export function setGmViewLevel(levelId: number | null): void {
 
 /** The map the GM is working on: the level they loaded, else the party's. Encounters and the console use it. */
 export function getGmLevelId(): number | undefined {
-  const loaded = db.prepare<[], { level_id: number | null }>("SELECT m.id AS level_id FROM gm_view g JOIN map_levels m ON m.id = g.level_id").get()?.level_id;
+  const loaded = db.prepare<[], { level_id: number | null }>(`SELECT m.id AS level_id FROM gm_view g JOIN ${inPlay("map_levels")} m ON m.id = g.level_id`).get()?.level_id;
   return loaded ?? getCurrentLevelId();
 }

@@ -107,7 +107,7 @@ export interface Discovery {
 
 const DISCOVERY_SELECT = () => `SELECT d.id, d.title, d.text, d.kind, d.found_with_location_id, d.found_with_character_id, d.found_with_item_id, d.objective_id, d.found,
   d.reveal, d.reveal_skill, d.reveal_dc, d.on_found, COALESCE(l.name, c.name, i.name) AS owner_name
-  FROM discoveries d LEFT JOIN locations l ON l.id = d.found_with_location_id LEFT JOIN characters c ON c.id = d.found_with_character_id
+  FROM discoveries d LEFT JOIN ${inPlay("locations")} l ON l.id = d.found_with_location_id LEFT JOIN characters c ON c.id = d.found_with_character_id
   LEFT JOIN ${inPlay("items")} i ON i.id = d.found_with_item_id`;
 
 export function listDiscoveries(): Discovery[] {

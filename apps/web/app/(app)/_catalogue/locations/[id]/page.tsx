@@ -1,3 +1,4 @@
+import { authoring } from "@/lib/db/runState";
 import { FromWorldNotice, ReadOnly, fromWorld, worldPart } from "@/app/(app)/_catalogue/FromWorld";
 import { baseOf, scopeOf, type Where } from "@/lib/where";
 import type { LocationId } from "@tew/domain";
@@ -23,8 +24,9 @@ export default async function EditLocation({
   const base = baseOf(await params);
   const location = services.maps.location(scopeOf(await params), Number((await params).id) as LocationId); // only this world's
   if (!location) notFound();
-  const levels = services.maps.levels(currentScope(), location.id);
-  const scope = scopeOf(await params), locked = fromWorld(scope, services.maps.locations(worldPart(scope)).map((l) => l.id), location.id);
+  const scope = scopeOf(await params);
+  const levels = services.maps.levels(authoring(scope.worldId, scope.campaignId), location.id); // the World area's as they are now; a campaign's at its pin
+  const locked = fromWorld(scope, services.maps.locations(worldPart(scope)).map((l) => l.id), location.id);
   const inWorld = `/world/${scope.worldId}/locations/${location.id}`; // the map's own address in the world, for "Edit in the world"
   const { level: levelParam, tab: tabParam } = await searchParams;
   const level = levels.find((l) => l.id === Number(levelParam)) ?? levels[0];
@@ -55,7 +57,7 @@ export default async function EditLocation({
         <div className="max-w-4xl">
           <LevelBar locationId={location.id} levels={levels.map(({ id, name }) => ({ id, name }))} currentId={level.id} readOnly={locked} />
         </div>
-        <LevelMap locationId={location.id} level={level} levels={levels} readOnly={locked} /* a world map in a campaign: the players' view, nothing to change */ />
+        <LevelMap locationId={location.id} level={level} levels={levels} readOnly={locked} campaignId={scope.campaignId} /* a world map in a campaign: the players' view, nothing to change */ />
       </div>
       )}
     </div>

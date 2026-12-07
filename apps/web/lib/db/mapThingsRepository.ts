@@ -9,23 +9,25 @@ import type { MapControl, MapNote } from "@tew/domain";
 import { assertSingle } from "@tew/services/scope";
 import { db, nameUnnamed } from "@/lib/db/connection";
 import { PLAY_RUN, inPlayScope } from "@/lib/db/runState";
+import { from, mapPin } from "@/lib/db/versions";
 
 type LightRow = Omit<PlacedLight, "flicker" | "on"> & { flicker: number; on: number };
 const asLight = (r: LightRow): PlacedLight => ({ ...r, flicker: r.flicker === 1, on: r.on === 1 });
-const SELECT_LIGHTS_DEF = `SELECT id, level_id AS levelId, kind, x, y, radius, angle, spread, flicker, name, enabled AS "on" FROM light_sources`;
-const SELECT_LIGHTS_PLAY = `SELECT t.id, t.level_id AS levelId, t.kind, t.x, t.y, t.radius, t.angle, t.spread, t.flicker, t.name, COALESCE(r.enabled, t.enabled) AS "on"
-  FROM light_sources t LEFT JOIN run_switches r ON r.kind = 'light' AND r.thing_id = t.id AND r.run_id = ${PLAY_RUN}`;
-const selectLights = (scope: { worldId: number }) => (inPlayScope(scope) ? SELECT_LIGHTS_PLAY : SELECT_LIGHTS_DEF);
+/** Lights and effects as the scope reads the map (lib/db/versions.ts, mapPin), with play's on / off over them. */
+const selectLights = (scope: { worldId: number }) => inPlayScope(scope)
+  ? `SELECT t.id, t.level_id AS levelId, t.kind, t.x, t.y, t.radius, t.angle, t.spread, t.flicker, t.name, COALESCE(r.enabled, t.enabled) AS "on"
+     FROM ${from("light_sources", mapPin(scope))} t LEFT JOIN run_switches r ON r.kind = 'light' AND r.thing_id = t.id AND r.run_id = ${PLAY_RUN}`
+  : `SELECT id, level_id AS levelId, kind, x, y, radius, angle, spread, flicker, name, enabled AS "on" FROM ${from("light_sources", mapPin(scope))} AS t`;
 type VfxRow = Omit<PlacedVfx, "on"> & { on: number };
 const asVfx = (r: VfxRow): PlacedVfx => ({ ...r, on: r.on === 1 });
-const SELECT_VFX_DEF = `SELECT id, level_id AS levelId, kind, x, y, w, h, intensity, name, enabled AS "on" FROM map_vfx`;
-const SELECT_VFX_PLAY = `SELECT t.id, t.level_id AS levelId, t.kind, t.x, t.y, t.w, t.h, COALESCE(r.intensity, t.intensity) AS intensity, t.name, COALESCE(r.enabled, t.enabled) AS "on"
-  FROM map_vfx t LEFT JOIN run_switches r ON r.kind = 'vfx' AND r.thing_id = t.id AND r.run_id = ${PLAY_RUN}`;
-const selectVfx = (scope: { worldId: number }) => (inPlayScope(scope) ? SELECT_VFX_PLAY : SELECT_VFX_DEF);
+const selectVfx = (scope: { worldId: number }) => inPlayScope(scope)
+  ? `SELECT t.id, t.level_id AS levelId, t.kind, t.x, t.y, t.w, t.h, COALESCE(r.intensity, t.intensity) AS intensity, t.name, COALESCE(r.enabled, t.enabled) AS "on"
+     FROM ${from("map_vfx", mapPin(scope))} t LEFT JOIN run_switches r ON r.kind = 'vfx' AND r.thing_id = t.id AND r.run_id = ${PLAY_RUN}`
+  : `SELECT id, level_id AS levelId, kind, x, y, w, h, intensity, name, enabled AS "on" FROM ${from("map_vfx", mapPin(scope))} AS t`;
 const switchIn = (kind: "light" | "vfx", id: number, on: boolean, intensity: number | null) => db.prepare(
   "INSERT INTO run_switches (run_id, kind, thing_id, enabled, intensity) VALUES (?, ?, ?, ?, ?) ON CONFLICT (run_id, kind, thing_id) DO UPDATE SET enabled = excluded.enabled, intensity = excluded.intensity",
 ).run(PLAY_RUN, kind, id, on ? 1 : 0, intensity);
-const SELECT_CONTROLS = "SELECT id, level_id AS levelId, edge, icon, label, script FROM map_controls";
+const selectControls = (scope: { worldId: number }) => `SELECT id, level_id AS levelId, edge, icon, label, script FROM ${from("map_controls", mapPin(scope))} AS c`;
 const run = (scope: { worldId: number }, sql: string, ...args: unknown[]) => {
   assertSingle(scope as never);
   return db.prepare(sql).run(...args);
@@ -57,14 +59,14 @@ export const sqliteMapThings: MapThingsRepository = {
   setVfxState(scope, id, s) { if (inPlayScope(scope)) { assertSingle(scope); switchIn("vfx", id, s.on, s.intensity); } else run(scope, "UPDATE map_vfx SET enabled = ?, intensity = ? WHERE id = ?", s.on ? 1 : 0, s.intensity, id); },
   removeVfx(scope, id) { run(scope, "DELETE FROM map_vfx WHERE id = ?", id); },
 
-  notes(scope, levelId) { assertSingle(scope); return db.prepare<[number], MapNote>("SELECT id, level_id AS levelId, x, y, w, h, text FROM map_notes WHERE level_id = ? ORDER BY id").all(levelId); },
+  notes(scope, levelId) { assertSingle(scope); return db.prepare<[number], MapNote>(`SELECT id, level_id AS levelId, x, y, w, h, text FROM ${from("map_notes", mapPin(scope))} AS n WHERE level_id = ? ORDER BY id`).all(levelId); },
   addNote(scope, levelId, n) { return Number(run(scope, "INSERT INTO map_notes (level_id, x, y, text) VALUES (?, ?, ?, ?)", levelId, n.x, n.y, n.text).lastInsertRowid); },
   setNoteText(scope, id, text) { run(scope, "UPDATE map_notes SET text = ? WHERE id = ?", text, id); },
   resizeNote(scope, id, w, h) { run(scope, "UPDATE map_notes SET w = ?, h = ? WHERE id = ?", w, h, id); },
   removeNote(scope, id) { run(scope, "DELETE FROM map_notes WHERE id = ?", id); },
 
-  controls(scope, levelId) { assertSingle(scope); return db.prepare<[number], MapControl>(`${SELECT_CONTROLS} WHERE level_id = ? ORDER BY id`).all(levelId); },
-  control(scope, id) { assertSingle(scope); return db.prepare<[number], MapControl>(`${SELECT_CONTROLS} WHERE id = ?`).get(id); },
+  controls(scope, levelId) { assertSingle(scope); return db.prepare<[number], MapControl>(`${selectControls(scope)} WHERE level_id = ? ORDER BY id`).all(levelId); },
+  control(scope, id) { assertSingle(scope); return db.prepare<[number], MapControl>(`${selectControls(scope)} WHERE id = ?`).get(id); },
   addControl(scope, levelId, c) { return Number(run(scope, "INSERT INTO map_controls (level_id, edge, icon, label) VALUES (?, ?, ?, ?)", levelId, c.edge, c.icon, c.label).lastInsertRowid); },
   saveControlScript(scope, id, script) { run(scope, "UPDATE map_controls SET script = ? WHERE id = ?", script, id); },
   removeControl(scope, id) { run(scope, "DELETE FROM map_controls WHERE id = ?", id); },

@@ -16,7 +16,7 @@ import { pinOf } from "@/lib/db/versions";
 export function scriptNames(levelId?: number): ScriptNames {
   const names: ScriptNames = {
     character: listCharacters().map((c) => c.name),
-    location: listLocations(currentScope().worldId).map((l) => l.name),
+    location: listLocations(pinOf(currentScope())).map((l) => l.name),
     timer: services.calendar.timers(currentScope()).map((t) => t.name),
     objective: services.story.objectives(currentScope()).map((o) => o.title),
     var: Object.keys(services.scriptState.vars(currentScope())),

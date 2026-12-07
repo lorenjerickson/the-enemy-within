@@ -47,11 +47,11 @@ async function stateScope() {
 }
 
 const setLevel = <K extends keyof LevelSettings>(levelId: number, key: K, value: LevelSettings[K]) => services.maps.saveLevelSettings(currentScope(), levelId as LevelId, { [key]: value });
-const isGridless = (levelId: number) => services.maps.isGridless(currentScope(), levelId as LevelId);
+const isGridless = (levelId: number) => services.maps.isGridless(authoring(currentScope().worldId), levelId as LevelId); // the level as it is now
 const structures = services.structures;
 const things = services.mapThings;
 const triggers = services.triggers;
-const isPortrait = (levelId: number) => services.maps.isPortrait(currentScope(), levelId as LevelId);
+const isPortrait = (levelId: number) => services.maps.isPortrait(authoring(currentScope().worldId), levelId as LevelId);
 import { catchInArea } from "@/app/(play)/play/areas";
 
 import { ATTRIBUTES } from "@/lib/attributes";

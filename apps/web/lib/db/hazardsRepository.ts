@@ -10,14 +10,15 @@ import type { Exposure } from "@tew/engine/exposure";
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
 import { PLAY_RUN, inPlayScope } from "@/lib/db/runState";
+import { from, mapPin } from "@/lib/db/versions";
 
 type Row = { id: number; levelId: number; name: string; ends: number; spec: string };
 const asHazard = (r: Row): PlacedHazard => ({ ...JSON.parse(r.spec), id: r.id, levelId: r.levelId as LevelId, name: r.name, ends: r.ends });
-const DEFS = "SELECT id, level_id AS levelId, name, ends, spec FROM hazards WHERE run_id IS NULL";
-const PLAYED = `SELECT COALESCE(overrides_id, id) AS id, level_id AS levelId, name, ends, spec FROM hazards
-  WHERE (run_id IS NULL AND id NOT IN (SELECT overrides_id FROM hazards WHERE run_id = ${PLAY_RUN} AND overrides_id IS NOT NULL))
-     OR (run_id = ${PLAY_RUN} AND removed = 0)`;
-const SELECT = (scope: { worldId: number }) => `SELECT * FROM (${inPlayScope(scope) ? PLAYED : DEFS}) h`;
+/** The map's hazards as the scope reads the map (lib/db/versions.ts, mapPin); in play, with the run's own over them. */
+const defs = (scope: { worldId: number }) => `SELECT id, level_id AS levelId, name, ends, spec FROM ${from("hazards", mapPin(scope))} AS d WHERE run_id IS NULL`;
+const played = (scope: { worldId: number }) => `${defs(scope)} AND id NOT IN (SELECT overrides_id FROM hazards WHERE run_id = ${PLAY_RUN} AND overrides_id IS NOT NULL)
+  UNION ALL SELECT COALESCE(overrides_id, id), level_id, name, ends, spec FROM hazards WHERE run_id = ${PLAY_RUN} AND removed = 0`;
+const SELECT = (scope: { worldId: number }) => `SELECT * FROM (${inPlayScope(scope) ? played(scope) : defs(scope)}) h`;
 /** The run's row for a hazard play reads under `id`: its copy of an authored one, or one it made; undefined: still the map's. */
 const runRow = (id: number) => db.prepare<[number, number, number], { id: number }>(
   "SELECT id FROM hazards WHERE run_id = ? AND (overrides_id = ? OR (id = ? AND overrides_id IS NULL))").get(PLAY_RUN, id, id)?.id;
@@ -39,16 +40,16 @@ export const sqliteHazards: HazardRepository = {
     if (!inPlayScope(scope)) { db.prepare("UPDATE hazards SET name = ?, ends = ?, spec = ? WHERE id = ? AND run_id IS NULL").run(name, ends, JSON.stringify(spec), id); return; }
     const mine = runRow(id);
     if (mine !== undefined) db.prepare("UPDATE hazards SET name = ?, ends = ?, spec = ?, removed = 0 WHERE id = ?").run(name, ends, JSON.stringify(spec), mine);
-    else db.prepare("INSERT INTO hazards (level_id, name, ends, spec, run_id, overrides_id) SELECT level_id, ?, ?, ?, ?, id FROM hazards WHERE id = ? AND run_id IS NULL")
+    else db.prepare(`INSERT INTO hazards (level_id, name, ends, spec, run_id, overrides_id) SELECT level_id, ?, ?, ?, ?, id FROM ${from("hazards", mapPin(scope))} AS d WHERE id = ? AND run_id IS NULL`)
       .run(name, ends, JSON.stringify(spec), PLAY_RUN, id); // the run's copy, read under the authored id
   },
   removeHazard(scope, id) {
     assertSingle(scope);
     if (!inPlayScope(scope)) { db.prepare<[number]>("DELETE FROM hazards WHERE id = ? AND run_id IS NULL").run(id); db.prepare<[number]>("DELETE FROM hazards WHERE overrides_id = ?").run(id); return; }
-    const mine = runRow(id), authored = db.prepare<[number], { id: number }>("SELECT id FROM hazards WHERE id = ? AND run_id IS NULL").get(id);
+    const mine = runRow(id), authored = db.prepare<[number], { id: number }>(`SELECT id FROM ${from("hazards", mapPin(scope))} AS d WHERE id = ? AND run_id IS NULL`).get(id);
     if (authored) {
       if (mine !== undefined) db.prepare("UPDATE hazards SET removed = 1 WHERE id = ?").run(mine);
-      else db.prepare("INSERT INTO hazards (level_id, name, ends, spec, run_id, overrides_id, removed) SELECT level_id, name, ends, spec, ?, id, 1 FROM hazards WHERE id = ?").run(PLAY_RUN, id);
+      else db.prepare(`INSERT INTO hazards (level_id, name, ends, spec, run_id, overrides_id, removed) SELECT level_id, name, ends, spec, ?, id, 1 FROM ${from("hazards", mapPin(scope))} AS d WHERE id = ?`).run(PLAY_RUN, id);
     } else if (mine !== undefined) db.prepare<[number]>("DELETE FROM hazards WHERE id = ?").run(mine); // one play made
   },
   runOut(scope, now) { assertSingle(scope); return db.prepare<[number], { id: number }>(`${SELECT(scope)} WHERE ends <= ?`).all(now).map((r) => r.id as HazardId); },

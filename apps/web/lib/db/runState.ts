@@ -27,5 +27,9 @@ addColumn("hazards", "run_id", "INTEGER"); // null: the map's (authored); set: t
 addColumn("hazards", "overrides_id", "INTEGER"); // a run's copy of this authored hazard
 addColumn("hazards", "removed", "INTEGER NOT NULL DEFAULT 0"); // a run's copy that play took away
 
-/** The World area's map editor writing the definition (how runs start), through services typed for play. */
-export const authoring = (worldId: number): CampaignScope => ({ worldId }) as unknown as CampaignScope;
+/**
+ * The map as defined (how runs start), through services typed for play: the World area's map editor (its working
+ * state), or, with a campaign, the Campaign area's map (the world at that campaign's pin, read-only there).
+ */
+export const authoring = (worldId: number, pinCampaign?: number): CampaignScope =>
+  (pinCampaign === undefined ? { worldId } : { worldId, pinCampaign }) as unknown as CampaignScope;

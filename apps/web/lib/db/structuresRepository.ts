@@ -8,18 +8,21 @@ import type { PlacedStructure, PlacedTile, StructureRepository } from "@tew/serv
 import { assertSingle } from "@tew/services/scope";
 import { db, nameUnnamed } from "@/lib/db/connection";
 import { PLAY_RUN, inPlayScope } from "@/lib/db/runState";
+import { from, mapPin } from "@/lib/db/versions";
 
 /** A structure as stored (flags as 1 / 0), under the domain's names. */
 type Row = Omit<PlacedStructure, "open" | "locked"> & { open: number; locked: number };
 const asPlaced = (r: Row): PlacedStructure => ({ ...r, open: r.open === 1, locked: r.locked === 1 });
-const SELECT_STRUCTURES_DEF = `SELECT s.id, s.level_id AS levelId, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id AS targetLevelId, s.name,
-  s.lock_dc AS lockDc, s.open, s.locked, l.name AS targetName FROM map_structures s LEFT JOIN map_levels l ON l.id = s.target_level_id`;
-const SELECT_STRUCTURES_PLAY = `SELECT s.id, s.level_id AS levelId, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id AS targetLevelId, s.name,
-  s.lock_dc AS lockDc, COALESCE(r.open, s.open) AS open, COALESCE(r.locked, s.locked) AS locked, l.name AS targetName
-  FROM map_structures s LEFT JOIN map_levels l ON l.id = s.target_level_id LEFT JOIN run_structures r ON r.structure_id = s.id AND r.run_id = ${PLAY_RUN}`;
-const selectStructures = (scope: { worldId: number }) => (inPlayScope(scope) ? SELECT_STRUCTURES_PLAY : SELECT_STRUCTURES_DEF);
-const SELECT_TILES = `SELECT t.id, t.level_id AS levelId, t.asset_id AS assetId, t.col, t.row, t.cols, t.rows, a.name, a.url
-  FROM map_tiles t JOIN assets a ON a.id = t.asset_id`;
+/** Walls and doors as the scope reads the map (lib/db/versions.ts, mapPin), with play's door state over them. */
+const selectStructures = (scope: { worldId: number }) => {
+  const at = mapPin(scope), play = inPlayScope(scope);
+  return `SELECT s.id, s.level_id AS levelId, s.kind, s.x1, s.y1, s.x2, s.y2, s.target_level_id AS targetLevelId, s.name, s.lock_dc AS lockDc,
+    ${play ? "COALESCE(r.open, s.open) AS open, COALESCE(r.locked, s.locked) AS locked" : "s.open, s.locked"}, l.name AS targetName
+    FROM ${from("map_structures", at)} s LEFT JOIN ${from("map_levels", at)} l ON l.id = s.target_level_id
+    ${play ? `LEFT JOIN run_structures r ON r.structure_id = s.id AND r.run_id = ${PLAY_RUN}` : ""}`;
+};
+const selectTiles = (scope: { worldId: number }) => `SELECT t.id, t.level_id AS levelId, t.asset_id AS assetId, t.col, t.row, t.cols, t.rows, a.name, a.url
+  FROM ${from("map_tiles", mapPin(scope))} t JOIN assets a ON a.id = t.asset_id`;
 
 export const sqliteStructures: StructureRepository = {
   structures(scope, levelId) {
@@ -84,11 +87,11 @@ export const sqliteStructures: StructureRepository = {
   },
   tiles(scope, levelId) {
     assertSingle(scope);
-    return db.prepare<[number], PlacedTile>(`${SELECT_TILES} WHERE t.level_id = ? ORDER BY t.id`).all(levelId);
+    return db.prepare<[number], PlacedTile>(`${selectTiles(scope)} WHERE t.level_id = ? ORDER BY t.id`).all(levelId);
   },
   tile(scope, id) {
     assertSingle(scope);
-    return db.prepare<[number], PlacedTile>(`${SELECT_TILES} WHERE t.id = ?`).get(id);
+    return db.prepare<[number], PlacedTile>(`${selectTiles(scope)} WHERE t.id = ?`).get(id);
   },
   addTile(scope, levelId, t) {
     assertSingle(scope);

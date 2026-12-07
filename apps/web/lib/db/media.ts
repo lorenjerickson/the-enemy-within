@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/connection";
 import type { ClipMode } from "@/lib/maps";
+import { from, runPin, type Pin } from "@/lib/db/versions";
 
 export const ASSET_USAGES = ["item", "creature", "token", "background", "map", "tile", "ambient"] as const;
 
@@ -47,12 +48,13 @@ export interface AmbientSound {
   clips: AmbientClip[]; // playlist order
 }
 
-export function listAmbientSounds(levelId: number): AmbientSound[] {
+/** A level's ambient sounds, as play has them unless told where (lib/db/versions.ts). */
+export function listAmbientSounds(levelId: number, at: Pin = runPin()): AmbientSound[] {
   const sounds = db
-    .prepare<[number], { id: number; name: string; volume: number }>("SELECT id, name, volume FROM ambient_sounds WHERE level_id = ? ORDER BY id")
+    .prepare<[number], { id: number; name: string; volume: number }>(`SELECT id, name, volume FROM ${from("ambient_sounds", at)} AS s WHERE level_id = ? ORDER BY id`)
     .all(levelId);
   const clips = db.prepare<[number], AmbientClip>(
-    `SELECT c.id, c.asset_id, a.name, a.url, c.mode FROM ambient_clips c JOIN assets a ON a.id = c.asset_id
+    `SELECT c.id, c.asset_id, a.name, a.url, c.mode FROM ${from("ambient_clips", at)} c JOIN assets a ON a.id = c.asset_id
      WHERE c.sound_id = ? ORDER BY c.id`
   );
   return sounds.map((s) => ({ ...s, clips: clips.all(s.id) }));
@@ -115,10 +117,11 @@ export interface PositionalSound {
   loop: 0 | 1;
 }
 
-export function listPositionalSounds(levelId: number): PositionalSound[] {
+/** A level's placed sounds, as play has them unless told where. */
+export function listPositionalSounds(levelId: number, at: Pin = runPin()): PositionalSound[] {
   return db
     .prepare<[number], PositionalSound>(
-      `SELECT p.id, p.asset_id, a.name, a.url, p.x, p.y, p.radius, p.volume, p.loop FROM positional_sounds p
+      `SELECT p.id, p.asset_id, a.name, a.url, p.x, p.y, p.radius, p.volume, p.loop FROM ${from("positional_sounds", at)} p
        JOIN assets a ON a.id = p.asset_id WHERE p.level_id = ? ORDER BY p.id`
     )
     .all(levelId);

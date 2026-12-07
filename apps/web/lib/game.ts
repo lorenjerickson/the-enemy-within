@@ -301,7 +301,7 @@ function loadGame(levelId?: number): [Game, ActorChanges | null] {
   const [current, changes] = levelId === undefined ? [null, null] : loadLocation(levelId, players);
   const locations = new Collection<GameLocation>(
     "location",
-    listLocations(currentScope().worldId).map((l) => (l.id === current?.id ? current : { id: l.id, name: l.name }))
+    listLocations(pinOf(currentScope())).map((l) => (l.id === current?.id ? current : { id: l.id, name: l.name }))
   );
   if (current) locations.current = current;
   const party = new Collection("character", players);

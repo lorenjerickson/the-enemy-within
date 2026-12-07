@@ -8,6 +8,7 @@ import { tokenLabels, downTokens, listTokens } from "@/lib/tokens";
 import { getCharacterPlayer } from "@/lib/characters";
 import { listSecrets } from "@/lib/db/story";
 import { authoring } from "@/lib/db/runState";
+import { mapPin } from "@/lib/db/versions";
 import { forPlayers, triggerSeen } from "@/lib/triggers";
 import { auraLooks } from "@/lib/auraSync";
 import type { Level as MapLevel } from "@tew/domain";
@@ -47,7 +48,9 @@ function LevelMapNow({
   linkPrompt = null,
   switchable = null,
   play = false,
+  campaignId,
 }: {
+  campaignId?: number; // the Campaign area's map: the world at that campaign's pin (P5b-7b-1)
   play?: boolean; // on a run's play page: the map as play has left it (doors, lights, secrets, triggers, hazards); otherwise the map's own, how runs start (P5b-7b-2)
   switchable?: "all" | "side" | null; // the GM in a session: clicking a token switches to acting as it (from the GM view: any; from someone's view: their side)
   locationId: number;
@@ -67,7 +70,7 @@ function LevelMapNow({
 }) {
   // A player's view gets nothing GM-only (notes, controls, scripts, sounds, the creature list).
   const gm = !readOnly;
-  const defs = play ? currentScope() : authoring(currentScope().worldId); // where its doors, lights, secrets, triggers and hazards are read
+  const defs = play ? currentScope() : authoring(currentScope().worldId, campaignId), at = mapPin(defs); // where its doors, lights, secrets, triggers and hazards are read
   const lap = stopwatch(); // timed by part (P4-2)
   // A round's playback: the GM sees the full log; a player sees only their own story of it (no numbers, nothing
   // about anyone they didn't deal with). The raw events never reach a browser.
@@ -101,20 +104,20 @@ function LevelMapNow({
   const switchTo = switchable === "all" ? all.map((t) => t.id) : switchable === "side" ? all.filter((t) => !mine.includes(t.id) && tokens.some((x) => x.id === t.id) && relation(mySide, allegianceOf(t)) === "friendly").map((t) => t.id) : [];
   lap("players, placement, switching");
   return (
-    <MapView templates={part("templates", () => (templatesOn(level.id, gm ? null : mine)))} gameNow={part("gameNow", () => (services.calendar.now(currentScope())))} switchTo={part("switchTo", () => (switchTo))} hiddenTokens={part("hiddenTokens", () => (gm ? [...hidden.keys()] : []))} linkPrompt={part("linkPrompt", () => (linkPrompt))} downTokens={part("downTokens", () => ([...downTokens(level.id)]))} lasting={part("lasting", () => (gm ? (listLastingAreas(level.id, defs) as Hazard[]).filter((h) => !h.spent) : (listLastingAreas(level.id, defs) as Hazard[]).filter((h) => seenBy(h, -1) || mine.some((id) => seenBy(h, id)))))} /* shown, found, or seen going off by one of theirs (not off or spent) */ auraLooks={part("auraLooks", () => (auraLooks(level.id, gm ? undefined : tokens.map((t) => t.id))))} /* auras with a look, round those they can see */ planTargets={part("planTargets", () => (planTargets))} planRoutes={part("planRoutes", () => (planRoutes))} contest={part("contest", () => (contest))} selectedTarget={part("selectedTarget", () => (selectedTarget))} planExplored={part("planExplored", () => (planExplored))} replay={part("replay", () => (replay))} replayName={part("replayName", () => (gm ? replayName : null))} gmPlans={part("gmPlans", () => (gmPlans))} fog={part("fog", () => (fog && { ...fog, sight, darkvision }))} triggers={part("triggers", () => (gm ? services.triggers.triggers(defs, level.id) : services.triggers.triggers(defs, level.id).filter(triggerSeen).map(forPlayers)))} /* players: found or shown ones, without what they do */ trapEffects={part("trapEffects", () => (gm ? services.effects.effects(currentScope()).filter(wearsOff) : []))} secrets={part("secrets", () => (gm ? listSecrets(level.id, play) : listSecrets(level.id, play).filter((s) => s.revealed).map((s) => ({ ...s, discovery_id: null }))))} discoveries={part("discoveries", () => (gm ? services.story.discoveries(currentScope()).map(({ id, title, text, found }) => ({ id, title, text, found })) : []))} hideWalls={part("hideWalls", () => (level.hideWalls))} readOnly={part("readOnly", () => (readOnly))} dockSide={part("dockSide", () => (dock?.side))} dockTools={part("dockTools", () => (dock?.tools))} dockInitial={part("dockInitial", () => (dock?.initial))} dockOpposite={part("dockOpposite", () => (dock?.opposite))} key={level.id} locationId={part("locationId", () => (locationId))} levelId={part("levelId", () => (level.id))} hidden={part("hidden", () => (level.hidden))} background={part("background", () => (level.background))} mapImage={part("mapImage", () => (level.mapImage))} grid={part("grid", () => (level.grid))} templateColors={part("templateColors", () => (level.templateColors))}
+    <MapView templates={part("templates", () => (templatesOn(level.id, gm ? null : mine)))} gameNow={part("gameNow", () => (services.calendar.now(currentScope())))} switchTo={part("switchTo", () => (switchTo))} hiddenTokens={part("hiddenTokens", () => (gm ? [...hidden.keys()] : []))} linkPrompt={part("linkPrompt", () => (linkPrompt))} downTokens={part("downTokens", () => ([...downTokens(level.id)]))} lasting={part("lasting", () => (gm ? (listLastingAreas(level.id, defs) as Hazard[]).filter((h) => !h.spent) : (listLastingAreas(level.id, defs) as Hazard[]).filter((h) => seenBy(h, -1) || mine.some((id) => seenBy(h, id)))))} /* shown, found, or seen going off by one of theirs (not off or spent) */ auraLooks={part("auraLooks", () => (auraLooks(level.id, gm ? undefined : tokens.map((t) => t.id))))} /* auras with a look, round those they can see */ planTargets={part("planTargets", () => (planTargets))} planRoutes={part("planRoutes", () => (planRoutes))} contest={part("contest", () => (contest))} selectedTarget={part("selectedTarget", () => (selectedTarget))} planExplored={part("planExplored", () => (planExplored))} replay={part("replay", () => (replay))} replayName={part("replayName", () => (gm ? replayName : null))} gmPlans={part("gmPlans", () => (gmPlans))} fog={part("fog", () => (fog && { ...fog, sight, darkvision }))} triggers={part("triggers", () => (gm ? services.triggers.triggers(defs, level.id) : services.triggers.triggers(defs, level.id).filter(triggerSeen).map(forPlayers)))} /* players: found or shown ones, without what they do */ trapEffects={part("trapEffects", () => (gm ? services.effects.effects(currentScope()).filter(wearsOff) : []))} secrets={part("secrets", () => (gm ? listSecrets(level.id, play, at) : listSecrets(level.id, play, at).filter((s) => s.revealed).map((s) => ({ ...s, discovery_id: null }))))} discoveries={part("discoveries", () => (gm ? services.story.discoveries(currentScope()).map(({ id, title, text, found }) => ({ id, title, text, found })) : []))} hideWalls={part("hideWalls", () => (level.hideWalls))} readOnly={part("readOnly", () => (readOnly))} dockSide={part("dockSide", () => (dock?.side))} dockTools={part("dockTools", () => (dock?.tools))} dockInitial={part("dockInitial", () => (dock?.initial))} dockOpposite={part("dockOpposite", () => (dock?.opposite))} key={level.id} locationId={part("locationId", () => (locationId))} levelId={part("levelId", () => (level.id))} hidden={part("hidden", () => (level.hidden))} background={part("background", () => (level.background))} mapImage={part("mapImage", () => (level.mapImage))} grid={part("grid", () => (level.grid))} templateColors={part("templateColors", () => (level.templateColors))}
       tileAssets={part("tileAssets", () => (gm ? listAssets({ type: "image", usage: "tile" }) : []))}
-      tiles={part("tiles", () => (services.structures.tiles(currentScope(), level.id)))}
+      tiles={part("tiles", () => (services.structures.tiles(defs, level.id)))}
       structures={part("structures", () => (services.structures.structures(defs, level.id)))}
       tokens={part("tokens", () => (tokens))}
-      sounds={part("sounds", () => (gm ? listAmbientSounds(level.id) : []))}
-      positional={part("positional", () => (gm ? listPositionalSounds(level.id) : []))}
+      sounds={part("sounds", () => (gm ? listAmbientSounds(level.id, at) : []))}
+      positional={part("positional", () => (gm ? listPositionalSounds(level.id, at) : []))}
       illumination={part("illumination", () => (level.illumination))}
       figureHeight={part("figureHeight", () => (level.figureHeight))}
       lights={part("lights", () => (services.mapThings.lights(defs, level.id)))}
-      notes={part("notes", () => (gm ? services.mapThings.notes(currentScope(), level.id) : []))}
+      notes={part("notes", () => (gm ? services.mapThings.notes(defs, level.id) : []))}
       vfx={part("vfx", () => (services.mapThings.vfx(defs, level.id)))}
       scriptNames={part("scriptNames", () => (gm ? scriptNames(level.id) : {}))}
-      controls={part("controls", () => (gm ? services.mapThings.controls(currentScope(), level.id) : []))}
+      controls={part("controls", () => (gm ? services.mapThings.controls(defs, level.id) : []))}
       audioAssets={part("audioAssets", () => (gm ? listAssets({ type: "audio", usage: "ambient" }) : []))}
       creatures={part("creatures", () => (!gm ? [] : [
         ...listCharacters().map(({ id, name, type, image, tokenOverhead, tokenSide, height }) => ({

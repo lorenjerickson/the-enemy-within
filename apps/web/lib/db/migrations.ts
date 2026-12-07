@@ -317,6 +317,11 @@ export function runMigrations(): void {
   // Once (P5b-7a-2): professions and ranks are versioned now; versions published before get them as they are.
   once("professions and ranks in published versions (P5b-7a-2)", () =>
     backfillVersions(["professions", "ranks", "rank_advancements", "rank_modifiers", "rank_items", "actions"]));
+  // Once (P5b-7b-1): maps are versioned now; versions published before get them as they are (hazards placed on the map
+  // only, not play's), so what Campaign 1 and play are built on keeps its maps.
+  once("maps in published versions (P5b-7b-1)", () =>
+    backfillVersions(["locations", "map_levels", "map_structures", "map_tiles", "light_sources", "ambient_sounds", "ambient_clips", "positional_sounds",
+      "map_notes", "map_controls", "map_secrets", "map_triggers", "map_vfx", "hazards"]));
   // Once (P5b-7b-2): a map's doors, lights, effects, secrets and triggers keep how a run starts; play's state is the
   // run's. Run 1 keeps what play has made of them so far (a copy of today's values); every hazard so far is the map's.
   once("Run 1's map state (P5b-7b-2)", () => {

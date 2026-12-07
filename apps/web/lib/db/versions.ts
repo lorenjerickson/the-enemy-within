@@ -7,7 +7,8 @@
  *
  * Versioned so far: items, creatures, effects, the scripts library, professions and their ranks (how they advance, their
  * modifiers and granted items), and the actions of items, creatures and ranks (effects while equipped are a column of
- * items and creatures). Maps: P5b-7b.
+ * items and creatures), and maps (P5b-7b-1): locations, levels, walls and doors, tiles, lights, sounds, notes, controls,
+ * secrets, triggers, effects, and the hazards placed on them (not those play made: they're a run's, lib/db/runState.ts).
  */
 import { cache } from "react";
 import { db } from "@/lib/db/connection";
@@ -16,11 +17,16 @@ import { runScope } from "@/lib/db/worldsRepository";
 /** Where a read looks: a world's working state (no version), or a version of it plus a campaign's own rows. */
 export type Pin = { worldId: number; campaignId?: number; version?: number };
 
-type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items";
+type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items"
+  | "locations" | "map_levels" | "map_structures" | "map_tiles" | "light_sources" | "ambient_sounds" | "ambient_clips" | "positional_sounds" | "map_notes"
+  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards";
 const own = (table: string) => ({ world: (w: number) => `world_id = ${w} AND campaign_id IS NULL`, campaign: (c: number) => `campaign_id = ${c}`, table });
 const OF_WORLD = (t: string, w: number) => `SELECT id FROM ${t} WHERE world_id = ${w} AND campaign_id IS NULL`;
 const RANKS_OF_WORLD = (w: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ${w} AND p.campaign_id IS NULL`;
 const RANKS_OF_CAMPAIGN = (c: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.campaign_id = ${c}`;
+const LEVELS_OF_WORLD = (w: number) => `SELECT id FROM map_levels WHERE location_id IN (${OF_WORLD("locations", w)})`;
+const LEVELS_OF_CAMPAIGN = (c: number) => `SELECT id FROM map_levels WHERE location_id IN (SELECT id FROM locations WHERE campaign_id = ${c})`;
+const onLevel = (extra = "") => ({ world: (w: number) => `level_id IN (${LEVELS_OF_WORLD(w)})${extra}`, campaign: (c: number) => `level_id IN (${LEVELS_OF_CAMPAIGN(c)})${extra}` });
 const byRank = (column: string) => ({ world: (w: number) => `${column} IN (${RANKS_OF_WORLD(w)})`, campaign: (c: number) => `${column} IN (${RANKS_OF_CAMPAIGN(c)})` });
 const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: number) => string }> = {
   items: own("items"),
@@ -32,6 +38,23 @@ const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: num
   rank_advancements: byRank("from_id"),
   rank_modifiers: byRank("rank_id"),
   rank_items: byRank("rank_id"),
+  locations: own("locations"),
+  map_levels: { world: (w) => `location_id IN (${OF_WORLD("locations", w)})`, campaign: (c) => `location_id IN (SELECT id FROM locations WHERE campaign_id = ${c})` },
+  map_structures: onLevel(),
+  map_tiles: onLevel(),
+  light_sources: onLevel(),
+  ambient_sounds: onLevel(),
+  ambient_clips: {
+    world: (w) => `sound_id IN (SELECT id FROM ambient_sounds WHERE level_id IN (${LEVELS_OF_WORLD(w)}))`,
+    campaign: (c) => `sound_id IN (SELECT id FROM ambient_sounds WHERE level_id IN (${LEVELS_OF_CAMPAIGN(c)}))`,
+  },
+  positional_sounds: onLevel(),
+  map_notes: onLevel(),
+  map_controls: onLevel(),
+  map_secrets: onLevel(),
+  map_triggers: onLevel(),
+  map_vfx: onLevel(),
+  hazards: onLevel(" AND run_id IS NULL"), // placed on the map; play-made ones are a run's
   actions: {
     world: (w) => `item_id IN (${OF_WORLD("items", w)}) OR creature_id IN (${OF_WORLD("creatures", w)}) OR rank_id IN (${RANKS_OF_WORLD(w)})`,
     campaign: (c) => `item_id IN (SELECT id FROM items WHERE campaign_id = ${c}) OR creature_id IN (SELECT id FROM creatures WHERE campaign_id = ${c}) OR rank_id IN (${RANKS_OF_CAMPAIGN(c)})`,
@@ -104,6 +127,16 @@ export function pinCampaign(campaignId: number, version: number): void {
   db.prepare("UPDATE campaigns SET world_version = ? WHERE id = ?").run(version, campaignId);
 }
 
+/**
+ * Where a map is read (P5b-7b-1): play's scope (a campaign's run), its campaign's pin; the Campaign area's map
+ * (`pinCampaign`, no run state), that campaign's pin; the World area's map editor, the working state.
+ */
+export function mapPin(scope: { worldId: number; campaignId?: number; pinCampaign?: number }): Pin {
+  if (scope.campaignId !== undefined) return pinOf(scope);
+  if (scope.pinCampaign !== undefined) return pinOf({ worldId: scope.worldId, campaignId: scope.pinCampaign });
+  return { worldId: scope.worldId };
+}
+
 /** Where a scope reads: the World area its working state; a campaign (and its runs) its world's pinned version. */
 export function pinOf(scope: { worldId: number; campaignId?: number; worldOnly?: boolean }): Pin {
   if (scope.campaignId === undefined) return { worldId: scope.worldId };
@@ -128,7 +161,7 @@ export function from(t: Versioned, pin: Pin): string {
  * For lookups by id (a token's creature, an item in a pack): the row at the pinned version where the version has it,
  * otherwise as it is now (one not published yet, a campaign's own, another world's).
  */
-export function byId(t: "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_modifiers", pin: Pin): string {
+export function byId(t: Exclude<Versioned, "rank_advancements" | "rank_items">, pin: Pin): string {
   if (pin.version === undefined) return t;
   const c = cols(t), at = `v_world = ${pin.worldId} AND v_version = ${pin.version}`;
   return `(SELECT ${c} FROM ${t}_v WHERE ${at} UNION ALL SELECT ${c} FROM ${t} WHERE id NOT IN (SELECT id FROM ${t}_v WHERE ${at}))`;

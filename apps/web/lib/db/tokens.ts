@@ -13,7 +13,7 @@ import { inPlay } from "@/lib/db/versions";
 export function getLevelPlace(levelId: number): { location_id: number; location: string; level: string } | undefined {
   return db
     .prepare<[number], { location_id: number; location: string; level: string }>(
-      "SELECT l.id AS location_id, l.name AS location, m.name AS level FROM map_levels m JOIN locations l ON l.id = m.location_id WHERE m.id = ?"
+      `SELECT l.id AS location_id, l.name AS location, m.name AS level FROM ${inPlay("map_levels")} m JOIN ${inPlay("locations")} l ON l.id = m.location_id WHERE m.id = ?`
     )
     .get(levelId);
 }
@@ -94,7 +94,7 @@ export function setLinkPrompt(tokenId: number, linkId: number, back: { col: numb
 export function getLinkPrompt(tokenId: number): { id: number; to: string; back: { x: number; y: number }; showAt: number } | undefined {
   const r = db
     .prepare<[number], { link_id: number; back_col: number; back_row: number; show_at: number; to: string | null }>(
-      "SELECT p.link_id, p.back_col, p.back_row, p.show_at, l.name AS \"to\" FROM link_prompts p JOIN map_structures s ON s.id = p.link_id LEFT JOIN map_levels l ON l.id = s.target_level_id WHERE p.token_id = ?"
+      `SELECT p.link_id, p.back_col, p.back_row, p.show_at, l.name AS "to" FROM link_prompts p JOIN ${inPlay("map_structures")} s ON s.id = p.link_id LEFT JOIN ${inPlay("map_levels")} l ON l.id = s.target_level_id WHERE p.token_id = ?`
     )
     .get(tokenId);
   return r && { id: r.link_id, to: r.to ?? "another level", back: { x: r.back_col, y: r.back_row }, showAt: r.show_at };
@@ -310,7 +310,7 @@ export function listPlayerPlaces(): { character: string; player: string; player_
     .prepare<[], { character: string; player: string; player_id: number; level_id: number | null; location: string | null; level: string | null }>(
       `SELECT c.name AS character, u.name AS player, u.id AS player_id, t.level_id, l.name AS location, m.name AS level
        FROM characters c JOIN users u ON u.id = c.player_id
-       LEFT JOIN map_tokens t ON t.character_id = c.id LEFT JOIN map_levels m ON m.id = t.level_id LEFT JOIN locations l ON l.id = m.location_id
+       LEFT JOIN map_tokens t ON t.character_id = c.id LEFT JOIN ${inPlay("map_levels")} m ON m.id = t.level_id LEFT JOIN ${inPlay("locations")} l ON l.id = m.location_id
        ORDER BY u.name, c.name`
     )
     .all();

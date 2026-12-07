@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/connection";
 import { PLAY_RUN } from "@/lib/db/runState";
+import { HEAD, from, runPin, type Pin } from "@/lib/db/versions";
 
 export type VarValue = number | string | boolean | null;
 
@@ -73,11 +74,14 @@ export interface MapSecret {
   revealed: 0 | 1;
 }
 
-/** A level's secrets: in play, revealed as the run has them (lib/db/runState.ts); `play = false`, as the map has them (how a run starts). */
-export function listSecrets(levelId: number, play = true): MapSecret[] {
+/**
+ * A level's secrets: in play, at the run's pin with revealed as the run has them (lib/db/runState.ts); `play = false`, as
+ * the map has them (how a run starts), at `at` (the World area's working state unless told: the Campaign area's pin).
+ */
+export function listSecrets(levelId: number, play = true, at: Pin = play ? runPin() : HEAD): MapSecret[] {
   return play
-    ? db.prepare<[number, number], MapSecret>("SELECT s.id, s.x, s.y, s.name, s.text, s.discovery_id, COALESCE(r.revealed, s.revealed) AS revealed FROM map_secrets s LEFT JOIN run_secrets r ON r.secret_id = s.id AND r.run_id = ? WHERE s.level_id = ? ORDER BY s.id").all(PLAY_RUN, levelId)
-    : db.prepare<[number], MapSecret>("SELECT id, x, y, name, text, discovery_id, revealed FROM map_secrets WHERE level_id = ? ORDER BY id").all(levelId);
+    ? db.prepare<[number, number], MapSecret>(`SELECT s.id, s.x, s.y, s.name, s.text, s.discovery_id, COALESCE(r.revealed, s.revealed) AS revealed FROM ${from("map_secrets", at)} s LEFT JOIN run_secrets r ON r.secret_id = s.id AND r.run_id = ? WHERE s.level_id = ? ORDER BY s.id`).all(PLAY_RUN, levelId)
+    : db.prepare<[number], MapSecret>(`SELECT id, x, y, name, text, discovery_id, revealed FROM ${from("map_secrets", at)} AS s WHERE level_id = ? ORDER BY id`).all(levelId);
 }
 
 export function addSecret(levelId: number, s: Omit<MapSecret, "id" | "revealed">): void {
