@@ -33,7 +33,7 @@ export async function submitDiscovery(discoveryIdIn: number | null, formData: Fo
   if (scriptError) throw new Error(`When found script: ${scriptError}`);
   const wasFound = discoveryId !== null && !!services.story.discovery(scope, discoveryId)?.found;
   // Party members ticked under "Revealed to" who don't have it yet.
-  const had = new Set<number>(discoveryId === null ? [] : services.story.revealedTo(scope, discoveryId));
+  const had = new Set<number>(discoveryId === null ? [] : services.story.revealedTo(currentScope() /* TRANSITIONAL: the story page runs Run 1 (P5b-7d-6) */, discoveryId));
   const revealTo = formData.getAll("reveal_to").map(Number).filter((c) => c && !had.has(c)) as CharacterId[];
   const saved = services.story.saveDiscovery(scope, discoveryId, {
     title: text(formData, "title") || "Untitled discovery",

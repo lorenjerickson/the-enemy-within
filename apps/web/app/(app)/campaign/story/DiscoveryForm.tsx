@@ -4,7 +4,7 @@ import { withPaths } from "@tew/services/maps";
 import { listPartyMembers } from "@/lib/characters";
 import { DiscoveryKind, type Discovery } from "@tew/domain";
 import type { Link } from "@tew/services/story";
-import { campaignScope, services } from "@/lib/services";
+import { campaignScope, currentScope, services } from "@/lib/services";
 import { removeDiscovery, submitDiscovery } from "./actions";
 import ScriptEditor from "../../ScriptEditor";
 import { scriptNames } from "@/lib/scriptNames";
@@ -19,7 +19,7 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
   const others = services.story.discoveries(scope).filter((d) => d.id !== initial?.id);
   const names = scriptNames();
   const party = listPartyMembers();
-  const told = new Set<number>(initial ? services.story.revealedTo(scope, initial.id) : []);
+  const told = new Set<number>(initial ? services.story.revealedTo(currentScope() /* TRANSITIONAL: the story page runs Run 1 (P5b-7d-6) */, initial.id) : []);
   const links = new Map<number, string>(initial ? services.story.links(scope, initial.id).map((l) => [l.otherId, l.relation]) : []);
   const owner = initial?.foundWith ? `${initial.foundWith.kind}:${initial.foundWith.id}` : ""; // "location:3", "character:2", "item:5"
 

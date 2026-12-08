@@ -68,13 +68,13 @@ export interface StoryService {
   deleteObjective(scope: CampaignScope, id: ObjectiveId): void;
   setObjectiveRevealed(scope: CampaignScope, id: ObjectiveId, revealed: boolean): void;
 
-  journal(scope: CampaignScope, characterId: CharacterId): JournalEntry[];
-  journalEntry(scope: CampaignScope, id: number): JournalEntry | undefined;
-  saveNotes(scope: CampaignScope, id: number, notes: string): void;
+  journal(scope: RunScope, characterId: CharacterId): JournalEntry[];
+  journalEntry(scope: RunScope, id: number): JournalEntry | undefined;
+  saveNotes(scope: RunScope, id: number, notes: string): void;
   /** The characters a discovery has been revealed to. */
-  revealedTo(scope: CampaignScope, discoveryId: DiscoveryId): CharacterId[];
+  revealedTo(scope: RunScope, discoveryId: DiscoveryId): CharacterId[];
   /** Who an objective is for: its characters, or the whole party when it names none. */
-  recipients(scope: CampaignScope, objectiveId: ObjectiveId): CharacterId[];
+  recipients(scope: RunScope, objectiveId: ObjectiveId): CharacterId[];
   /** Writes each known objective into the journals of everyone it's for who doesn't have it yet. */
   syncObjectiveJournals(scope: RunScope): void;
 
@@ -92,9 +92,9 @@ export interface StoryService {
 }
 
 export function storyService(
-  story: StoryRepository, journal: JournalRepository, calendar: CalendarService, party: (scope: CampaignScope) => CharacterId[],
+  story: StoryRepository, journal: JournalRepository, calendar: CalendarService, party: (scope: RunScope) => CharacterId[],
 ): StoryService {
-  const recipients = (scope: CampaignScope, id: ObjectiveId) => {
+  const recipients = (scope: RunScope, id: ObjectiveId) => {
     const o = story.objective(scope, id);
     return o?.characterIds.length ? o.characterIds : party(scope);
   };

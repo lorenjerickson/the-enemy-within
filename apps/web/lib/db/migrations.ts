@@ -330,6 +330,11 @@ export function runMigrations(): void {
     const v = publishCampaign(1);
     db.prepare("UPDATE runs SET campaign_version = ? WHERE campaign_id = 1 AND campaign_version IS NULL").run(v);
   });
+  // Once (P5b-7d-2a): a character is in one run at a time (its sheet and containers travel with it); journal entries
+  // name the run they were written in, objective assignments their run. Today's are Run 1's.
+  once("characters and their journals are a run's (P5b-7d-2a)", () => {
+    for (const t of ["characters", "journal_entries", "objective_characters"]) db.exec(`UPDATE ${t} SET run_id = 1 WHERE run_id IS NULL`);
+  });
   // Once (P5b-7d-1): the clock and sessions are a run's. Today's (the calendar, sessions with their events, members and
   // presence, script triggers) become Run 1's; timers and game variables are keyed by name within their run (rebuilt).
   once("the clock and sessions are a run's (P5b-7d-1)", () => {

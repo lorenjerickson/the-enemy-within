@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CharacterId, DiscoveryId, ObjectiveId } from "@tew/domain";
 import type { JournalRepository } from "../journal.ts";
-import type { CampaignScope } from "../scope.ts";
+import type { RunScope } from "../scope.ts";
 
 /** Characters, a discovery and an objective that exist (journal entries refer to them), fresh for each test. */
 export type JournalFixtures = { characters: [CharacterId, CharacterId]; discovery: DiscoveryId; objective: ObjectiveId };
 
 /** What every JournalRepository must do. `fixtures` gives each test characters, a discovery and an objective of its own. */
-export function journalContract(name: string, repo: () => JournalRepository, scope: CampaignScope, fixtures: () => JournalFixtures): void {
+export function journalContract(name: string, repo: () => JournalRepository, scope: RunScope, fixtures: () => JournalFixtures): void {
   test(`${name}: an entry is written once per discovery or objective, newest first, with the campaign`, () => {
     const r = repo(), { characters: [ada], discovery, objective } = fixtures();
     assert.equal(r.add(scope, ada, { discoveryId: discovery }, { title: "The ledger", text: "Torn pages.", created: 10 }), true);

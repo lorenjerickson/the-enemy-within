@@ -35,6 +35,9 @@ addColumn("hazards", "run_id", "INTEGER"); // null: the map's (authored); set: t
 // The clock and sessions are a run's (P5b-7d-1): every row names its run (no default: today's became Run 1's once,
 // lib/db/migrations.ts). The calendar is one clock per run, timers and game variables keyed by name within their run
 // (tables rebuilt there).
+// Characters and their run (P5b-7d-2a): a character's run_id is the run it's in (none: the Tavern); its sheet and
+// containers travel with it. (Journal entries and objective assignments get theirs in lib/story.ts, which makes them.)
+addColumn("characters", "run_id", "INTEGER REFERENCES runs(id)");
 for (const t of ["game_sessions", "session_events", "session_members", "session_presence", "script_triggers"]) addColumn(t, "run_id", "INTEGER REFERENCES runs(id)");
 addColumn("hazards", "overrides_id", "INTEGER"); // a run's copy of this authored hazard
 addColumn("hazards", "removed", "INTEGER NOT NULL DEFAULT 0"); // a run's copy that play took away

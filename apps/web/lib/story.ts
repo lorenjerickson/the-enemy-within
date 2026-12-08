@@ -1,9 +1,7 @@
 import { addColumn, db, renameColumn } from "@/lib/db/connection";
-import { getGameTime } from "@/lib/db/calendar"; // storage reads the clock from storage (lib/services builds on this module)
-import { SINGLE } from "@tew/services/scope";
-import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { from, inPlay, runPin, type Pin } from "@/lib/db/versions";
-import { PLAY_RUN, runOneUntilConverted } from "@/lib/db/runState";
+import { PLAY_RUN } from "@/lib/db/runState";
+import type { RunScope } from "@tew/services/scope";
 
 /**
  * The story: discoveries (what the party can learn) and objectives (what it's asked to do).
@@ -92,6 +90,9 @@ addColumn("discoveries", "on_found", "TEXT NOT NULL DEFAULT ''"); // game script
 // (run_discoveries, run_objectives in lib/db/runState.ts); the campaign's values are how a run starts.
 addColumn("discoveries", "campaign_id", "INTEGER NOT NULL DEFAULT 1");
 addColumn("objectives", "campaign_id", "INTEGER NOT NULL DEFAULT 1");
+// A journal entry names the run it was written in; an objective's assignment is its run's (P5b-7d-2a).
+addColumn("journal_entries", "run_id", "INTEGER REFERENCES runs(id)");
+addColumn("objective_characters", "run_id", "INTEGER REFERENCES runs(id)");
 
 export interface Discovery {
   id: number;
@@ -273,15 +274,16 @@ export function deleteObjective(id: number): void {
 }
 
 /** The characters an objective is for; empty = the whole party. */
-export function listObjectiveCharacters(id: number): number[] {
-  return db.prepare<[number], { character_id: number }>("SELECT character_id FROM objective_characters WHERE objective_id = ?").all(id).map((r) => r.character_id);
+export function listObjectiveCharacters(run: RunScope, id: number): number[] {
+  return db.prepare<[number, number], { character_id: number }>("SELECT character_id FROM objective_characters WHERE objective_id = ? AND run_id = ?").all(id, run.runId).map((r) => r.character_id);
 }
 
-export function setObjectiveCharacters(id: number, characterIds: number[]): void {
+/** Whom an objective is for, in a run (an objective is the campaign's; who it's given to is the run's). */
+export function setObjectiveCharacters(run: RunScope, id: number, characterIds: number[]): void {
   db.transaction(() => {
-    db.prepare<[number]>("DELETE FROM objective_characters WHERE objective_id = ?").run(id);
-    const insert = db.prepare<[number, number]>("INSERT INTO objective_characters (objective_id, character_id) VALUES (?, ?)");
-    for (const c of characterIds) insert.run(id, c);
+    db.prepare<[number, number]>("DELETE FROM objective_characters WHERE objective_id = ? AND run_id = ?").run(id, run.runId);
+    const insert = db.prepare<[number, number, number]>("INSERT INTO objective_characters (run_id, objective_id, character_id) VALUES (?, ?, ?)");
+    for (const c of characterIds) insert.run(run.runId, id, c);
   })();
 }
 
@@ -298,15 +300,6 @@ export interface JournalEntry {
   created: number; // game time
 }
 
-/** Writes a discovery or objective into a character's journal, once. */
-export function addJournalEntry(characterId: number, source: { discovery_id: number } | { objective_id: number }, title: string, text: string): void {
-  const [column, id] = "discovery_id" in source ? ["discovery_id", source.discovery_id] : ["objective_id", source.objective_id];
-  const has = db.prepare<[number, number], { id: number }>(`SELECT id FROM journal_entries WHERE character_id = ? AND ${column} = ?`).get(characterId, id);
-  if (has) return;
-  db.prepare<[number, number, string, string, number]>(`INSERT INTO journal_entries (character_id, ${column}, title, text, created) VALUES (?, ?, ?, ?, ?)`)
-    .run(characterId, id, title, text, getGameTime(runOneUntilConverted())); // TRANSITIONAL until journals get their run (P5b-7d-2)
-}
-
 /** A character's journal, newest first. */
 export function listJournal(characterId: number): JournalEntry[] {
   return db.prepare<[number], JournalEntry>("SELECT * FROM journal_entries WHERE character_id = ? ORDER BY created DESC, id DESC").all(characterId);
@@ -320,20 +313,8 @@ export function saveJournalNotes(id: number, notes: string): void {
   db.prepare<[string, number]>("UPDATE journal_entries SET notes = ? WHERE id = ?").run(notes, id);
 }
 
-/** The characters a discovery has been revealed to. */
-export function discoveryRecipients(discoveryId: number): number[] {
-  return db.prepare<[number], { character_id: number }>("SELECT character_id FROM journal_entries WHERE discovery_id = ?").all(discoveryId).map((r) => r.character_id);
+/** The run's characters a discovery has been revealed to. */
+export function discoveryRecipients(run: RunScope, discoveryId: number): number[] {
+  return db.prepare<[number, number], { character_id: number }>("SELECT character_id FROM journal_entries WHERE discovery_id = ? AND run_id = ?").all(discoveryId, run.runId).map((r) => r.character_id);
 }
 
-/** Who an objective is for: its assigned characters, or the whole party when none are. */
-export function objectiveRecipients(objectiveId: number): number[] {
-  const assigned = listObjectiveCharacters(objectiveId);
-  return assigned.length ? assigned : sqliteCharacters.characters(SINGLE).filter((c) => c.inParty).map((c) => c.id);
-}
-
-/** Writes each revealed objective into the journals of everyone it's for who doesn't have it yet. */
-export function syncObjectiveJournals(): void {
-  for (const o of db.prepare<[], { id: number; title: string; description: string }>("SELECT id, title, description FROM objectives WHERE revealed = 1").all()) {
-    for (const c of objectiveRecipients(o.id)) addJournalEntry(c, { objective_id: o.id }, o.title, o.description);
-  }
-}

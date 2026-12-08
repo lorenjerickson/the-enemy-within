@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CreatureId, ItemId, RankId, UserId } from "@tew/domain";
 import type { CharacterFields, CharacterRepository } from "../characters.ts";
-import type { CampaignScope } from "../scope.ts";
+import type { RunScope } from "../scope.ts";
 
 const SHEET: CharacterFields = {
   startedFrom: null, name: "Annis", description: "a locksmith", image: null, tokenOverhead: null, tokenSide: null, height: 1.6, type: "humanoid",
@@ -11,7 +11,7 @@ const SHEET: CharacterFields = {
 };
 
 /** What every CharacterRepository must do, whatever stores it. `creature` gives a creature a character can start from. */
-export function charactersContract(name: string, repo: () => CharacterRepository, scope: CampaignScope, creature: () => { id: CreatureId; name: string }, player: () => UserId, rank: () => RankId): void {
+export function charactersContract(name: string, repo: () => CharacterRepository, scope: RunScope, creature: () => { id: CreatureId; name: string }, player: () => UserId, rank: () => RankId): void {
   test(`${name}: a character comes back as written, by name, in the world, started from a creature`, () => {
     const r = repo(), from = creature();
     const id = r.saveCharacter(scope, null, from.id, { ...SHEET, name: "Zed Quill" });

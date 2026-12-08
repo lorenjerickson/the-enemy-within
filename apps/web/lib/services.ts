@@ -64,7 +64,7 @@ export const services = {
   gameSessions: gameSessionsService(sqliteGameSessions, calendar),
   scriptState: scriptStateService(sqliteScriptState, calendar),
   // The whole party: from the tokens area until it moves to its own service.
-  story: storyService(sqliteStory, sqliteJournal, calendar, () => characters.party(SINGLE).map((c) => c.id)),
+  story: storyService(sqliteStory, sqliteJournal, calendar, (scope) => characters.party(scope).map((c) => c.id)),
 };
 
 /**

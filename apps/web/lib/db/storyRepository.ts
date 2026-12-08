@@ -3,6 +3,8 @@ import type { DiscoveryFields, ObjectiveFields, StoryRepository } from "@tew/ser
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
 import { pinOf } from "@/lib/db/versions";
+import { runOneUntilConverted } from "@/lib/db/runState";
+import type { RunScope } from "@tew/services/scope";
 import {
   deleteDiscovery, deleteObjective, getDiscovery, getObjective, listDiscoveries, listLinks, listObjectiveCharacters, listObjectives,
   saveDiscovery, saveObjective, setLinks, setObjectiveCharacters, setObjectiveRevealed, setObjectiveStatus, setRunFound, setRunObjectiveRevealed,
@@ -32,8 +34,10 @@ const discoveryRow = (d: DiscoveryFields): Omit<DiscoveryRow, "id" | "owner_name
   found_with_item_id: d.foundWith?.kind === "item" ? d.foundWith.id : null,
   objective_id: d.objectiveId, found: d.found ? 1 : 0, reveal: d.reveal, reveal_skill: d.revealSkill, reveal_dc: d.revealDc, on_found: d.onFound,
 });
-const toObjective = (r: ObjectiveRow): Objective => ({
-  id: r.id as ObjectiveId, storyId: STORY, characterIds: listObjectiveCharacters(r.id) as CharacterId[], title: r.title,
+/** Whom it's for is a run's (P5b-7d-2a): play's run, or, from the story page (no run yet), Run 1's (TRANSITIONAL, P5b-7d-6). */
+const runOf = (scope: { worldId: number; campaignId: number; runId?: number }): RunScope => (scope.runId !== undefined ? (scope as RunScope) : runOneUntilConverted());
+const toObjective = (scope: { worldId: number; campaignId: number; runId?: number }, r: ObjectiveRow): Objective => ({
+  id: r.id as ObjectiveId, storyId: STORY, characterIds: listObjectiveCharacters(runOf(scope), r.id) as CharacterId[], title: r.title,
   description: r.description, success: r.success, successWithinDays: r.success_within_days, successCheck: r.success_check,
   failure: r.failure, failureCheck: r.failure_check, reward: r.reward, rewardDiscoveryId: r.reward_discovery_id as DiscoveryId | null,
   rewardScript: r.reward_script, penalty: r.penalty, penaltyAfterDays: r.penalty_after_days, penaltyScript: r.penalty_script,
@@ -59,13 +63,13 @@ export const sqliteStory: StoryRepository = {
   deleteDiscovery(scope, id) { assertSingle(scope); deleteDiscovery(id); },
   links(scope, id) { assertSingle(scope); return listLinks(id, pinOf(scope)).map((l) => ({ otherId: l.other_id as DiscoveryId, relation: l.relation })); },
   setLinks(scope, id, links) { assertSingle(scope); setLinks(id, links.map((l) => ({ other_id: l.otherId, relation: l.relation }))); },
-  objectives(scope) { assertSingle(scope); return listObjectives(pinOf(scope)).map(toObjective); },
-  objective(scope, id) { assertSingle(scope); const r = getObjective(id, pinOf(scope)); return r && toObjective(r); },
+  objectives(scope) { assertSingle(scope); return listObjectives(pinOf(scope)).map((r) => toObjective(scope, r)); },
+  objective(scope, id) { assertSingle(scope); const r = getObjective(id, pinOf(scope)); return r && toObjective(scope, r); },
   saveObjective(scope, id, o) {
     assertSingle(scope);
     return db.transaction(() => {
       const saved = saveObjective(id, objectiveRow(o), scope.campaignId);
-      setObjectiveCharacters(saved, o.characterIds);
+      setObjectiveCharacters(runOf(scope), saved, o.characterIds);
       setRunObjectiveRevealed(saved, o.revealed, o.detailsRevealed); // the story page's revealed: the GM running Run 1
       return saved as ObjectiveId;
     })();
