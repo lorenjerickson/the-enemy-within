@@ -48,6 +48,7 @@ export default async function NewCharacter({ params, searchParams }: { params: P
       initial={{ ...data, name: "" }}
       action={submitCharacter.bind(null, null, id)}
       title={`New character (based on ${template.name})`}
+      template={{ name: template.name, href: `${base.replace(/\/run\/\d+$/, "")}/bestiary/${id}` }}
       submitLabel="Save character"
       extra={
         <>

@@ -1,5 +1,9 @@
 "use server";
 
+import type { RunScope } from "@tew/services/scope";
+import { checkRunScope } from "@/lib/runScope";
+import { dropOwn, type OwnField } from "@/lib/db/runCharacters";
+
 import { actionBase, revalidateRun } from "@/lib/where";
 import { characterHealth, parseHealthForm, saveCharacterHealth } from "@/lib/health";
 
@@ -60,5 +64,13 @@ export async function addContainerItem(characterId: number, containerId: number,
 export async function removeContainerStack(characterId: number, stackId: number) {
   await requireGm();
   takeFromStack(Number(stackId));
+  revalidateRun();
+}
+
+/** A run's copy of one of the campaign's characters: one field back to the campaign's value (P5b-7d-2b-3). */
+export async function restoreCampaignValue(bound: RunScope, id: number, field: string) {
+  await requireGm();
+  const scope = await checkRunScope(bound);
+  dropOwn(scope.runId, Number(id), field as OwnField);
   revalidateRun();
 }

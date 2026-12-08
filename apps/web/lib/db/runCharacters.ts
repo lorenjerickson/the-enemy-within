@@ -104,3 +104,22 @@ export function baseOf(scope: Parameters<typeof pinOf>[0], def: number | null, c
   const p = player === null ? undefined : db.prepare<[number], { own: string }>("SELECT own FROM player_characters WHERE id = ?").get(player);
   return { tags: "[]", rank_id: null, ...k, ...(d ? JSON.parse(d.own) : {}), ...(p ? JSON.parse(p.own) : {}) };
 }
+
+/** What a run's character is a row of, and which of its fields the run has its own value for (P5b-7d-2b-3). */
+export type CharacterLayer = { kind: "campaign"; campaignCharacterId: number; changed: OwnField[] } | { kind: "player"; player: string } | { kind: "run" };
+
+/** Each character's layer in a run, by character id (`scope` checked by the caller: its run's rows only). */
+export function characterLayers(runId: number): Map<number, CharacterLayer> {
+  const rows = db.prepare<[number], { id: number; def: number | null; owner: string | null; own: string }>(
+    `SELECT r.id, r.campaign_character_id AS def, u.name AS owner, r.own FROM run_characters r
+     LEFT JOIN player_characters p ON p.id = r.player_character_id LEFT JOIN users u ON u.id = p.user_id WHERE r.run_id = ? AND r.departed = 0`).all(runId);
+  return new Map(rows.map((r): [number, CharacterLayer] => [r.id,
+    r.def !== null ? { kind: "campaign", campaignCharacterId: r.def, changed: (Object.keys(JSON.parse(r.own)) as OwnField[]).filter((f) => f in OWN_FIELDS) }
+    : r.owner !== null ? { kind: "player", player: r.owner } : { kind: "run" }]));
+}
+
+/** Puts one field of a run's character back to what it would be without the run's value (`where` picks the row). */
+export function dropOwn(runId: number, id: number, field: OwnField): void {
+  if (!(field in OWN_FIELDS)) throw new Error("Not a field a character holds");
+  db.prepare("UPDATE run_characters SET own = json_remove(own, ?) WHERE id = ? AND run_id = ? AND departed = 0").run(`$.${field}`, id, runId);
+}

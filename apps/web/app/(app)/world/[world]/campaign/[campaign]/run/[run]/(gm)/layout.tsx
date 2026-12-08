@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ScopeBar from "@/app/(app)/ScopeBar";
 import type { ReactNode } from "react";
 import { requireGm } from "@/lib/auth";
 import { services } from "@/lib/services";
@@ -18,6 +19,7 @@ export default async function RunGmLayout({ children, params }: { children: Reac
   return (
     <div className="space-y-4">
       <div className="text-sm opacity-70"><Link href="/" className="link link-hover">Dashboard</Link> › {world.name} › {campaign.name} › {run.name}</div>
+      <ScopeBar level="run" />
       <div className="flex gap-8 in-data-focus:gap-0">
         <ul className="menu bg-base-200 rounded-box w-48 shrink-0 in-data-focus:hidden">
           {RUN_NAV.map((n) => <li key={n.href}><Link href={`${base}${n.href}`}>{n.label}</Link></li>)}

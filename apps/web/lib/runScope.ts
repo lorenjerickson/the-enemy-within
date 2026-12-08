@@ -3,9 +3,9 @@
  * or checked again when a server action receives it bound by its page. Never defaulted.
  */
 import type { CampaignId, RunId, WorldId } from "@tew/domain";
-import type { RunScope } from "@tew/services/scope";
+import type { CampaignScope, RunScope } from "@tew/services/scope";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireGm, requireUser } from "@/lib/auth";
 import { services } from "@/lib/services";
 import type { Where } from "@/lib/where";
 
@@ -34,5 +34,25 @@ export async function checkRunScope(scope: RunScope): Promise<RunScope> {
   const ok = scope && typeof scope === "object" ? runScopeFrom(scope.worldId, scope.campaignId, scope.runId) : undefined;
   if (!ok) throw new Error("No such run");
   await requireUser();
+  return ok;
+}
+
+/** The campaign a world and campaign id name, if it's in that world. */
+function campaignScopeFrom(world: unknown, campaign: unknown): CampaignScope | undefined {
+  const [w, c] = [world, campaign].map((x) => (typeof x === "number" ? x : /^\d+$/.test(String(x)) ? Number(x) : NaN));
+  const found = services.worlds.campaign(c);
+  return found && found.worldId === w ? { worldId: w as WorldId, campaignId: c as CampaignId } : undefined;
+}
+
+/** A campaign page's scope, from its address (else 404). */
+export function campaignScopeOf(p: Where): CampaignScope {
+  return campaignScopeFrom(p.world, p.campaign) ?? notFound();
+}
+
+/** In a server action: a campaign's scope its page bound into it, checked again, by a GM. */
+export async function checkCampaignScope(scope: CampaignScope): Promise<CampaignScope> {
+  const ok = scope && typeof scope === "object" ? campaignScopeFrom(scope.worldId, scope.campaignId) : undefined;
+  if (!ok) throw new Error("No such campaign");
+  await requireGm();
   return ok;
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ScopeBar from "@/app/(app)/ScopeBar";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -25,6 +26,7 @@ export default async function WorldLayout({ children, params }: { children: Reac
   return (
     <div className="space-y-4">
       <div className="text-sm opacity-70"><Link href="/" className="link link-hover">Dashboard</Link> › {world.name}</div>
+      <ScopeBar level="world" />
       <div className="flex gap-8 in-data-focus:gap-0">
         <ul className="menu bg-base-200 rounded-box w-48 shrink-0 in-data-focus:hidden">
           {WORLD_NAV.map((n) => (

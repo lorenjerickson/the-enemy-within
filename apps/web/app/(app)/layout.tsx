@@ -1,4 +1,3 @@
-import { RUN_ONE } from "@/lib/where";
 import { has } from "@tew/services/access";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -16,11 +15,6 @@ async function doLogout() {
   redirect("/login");
 }
 
-const GM_NAV = [
-  { href: "/campaign", label: "Campaign" },
-  { href: `${RUN_ONE}/sessions`, label: "Sessions" },
-];
-
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await connection();
   if (!services.users.isSetUp()) redirect("/setup");
@@ -33,15 +27,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <>
       <header className="navbar bg-base-200 px-4">
         <Link href="/" className="mr-6"><Logo variant="wide" width={98} className="h-10 w-auto" priority /></Link>
-        {has(user, "gm") && (
-          <nav className="flex-1">
-            <ul className="menu menu-horizontal gap-1">
-              {GM_NAV.map((n) => (
-                <li key={n.href}><Link href={n.href}>{n.label}</Link></li>
-              ))}
-            </ul>
-          </nav>
-        )}
         {user.playedBy && (
           <form action={playAs.bind(null, null)} className="ml-auto flex items-center gap-2 text-sm" data-acting-as>
             <span className="badge badge-info">Playing as {user.name}</span>

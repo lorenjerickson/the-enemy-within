@@ -32,6 +32,7 @@ export default async function NewPlayerCharacter() {
         initial={{ ...data, name: "", description: "", image: null, tokenOverhead: null, tokenSide: null }}
         action={createPlayerCharacter}
         title="Your character"
+        template={{ name: human.name }}
         submitLabel="Create character"
         extra={<RankInput professions={professionOptions()} startingOnly />}
       />

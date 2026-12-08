@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ScopeBar from "@/app/(app)/ScopeBar";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -13,6 +14,7 @@ import { services } from "@/lib/services";
 const CAMPAIGN_NAV = [
   { href: "", label: "Overview" },
   { href: "/campaign/story", label: "Story", old: true },
+  { href: "/characters", label: "Characters" },
   { href: "/campaign/players", label: "Players", old: true },
   { href: "/items", label: "Items" },
   { href: "/bestiary", label: "Bestiary" },
@@ -35,6 +37,7 @@ export default async function CampaignLayout({ children, params }: { children: R
       <div className="text-sm opacity-70">
         <Link href="/" className="link link-hover">Dashboard</Link> › <Link href={`/world/${world.id}`} className="link link-hover">{world.name}</Link> › {campaign.name}
       </div>
+      <ScopeBar level="campaign" />
       <div className="flex gap-8 in-data-focus:gap-0">
         <ul className="menu bg-base-200 rounded-box w-48 shrink-0 in-data-focus:hidden">
           {CAMPAIGN_NAV.map((n) => (

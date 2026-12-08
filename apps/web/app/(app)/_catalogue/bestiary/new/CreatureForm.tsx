@@ -20,6 +20,7 @@ export default function CreatureForm({
   title,
   submitLabel = "Save creature",
   extra,
+  template,
 }: {
   items: EquippableItem[];
   initial?: Partial<Creature>;
@@ -27,7 +28,12 @@ export default function CreatureForm({
   title?: string;
   submitLabel?: string;
   extra?: ReactNode; // additional fields rendered above the submit button
+  template?: { name: string; href?: string }; // a character's: what only its template gives (type, health dice, speeds) is shown, not edited
 }) {
+  const locked = !!template;
+  const fromTemplate = template && (
+    <p className="text-xs opacity-70" data-from-template>{template.href ? <>From <a href={template.href} className="link">{template.name}</a>: change it there.</> : <>From {template.name}.</>}</p>
+  );
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
 
@@ -47,18 +53,20 @@ export default function CreatureForm({
         <ImagePicker kind="side token" field="tokenSide" label="Side-on token" small name={name} description={description} initial={initial?.tokenSide} />
       </div>
       <div className="grid grid-cols-[2fr_2fr_1fr] gap-2">
-        <select name="type" required defaultValue={initial?.type ?? ""} className="select w-full">
+        {locked && <><input type="hidden" name="type" value={initial?.type ?? ""} /><input type="hidden" name="health" value={initial?.health ?? ""} /></>}
+        <select name={locked ? undefined : "type"} required={!locked} disabled={locked} defaultValue={initial?.type ?? ""} className="select w-full">
           <option value="" disabled>Creature type</option>
           {CREATURE_TYPES.map((t) => (
             <option key={t} value={t}>{capitalize(t)}</option>
           ))}
         </select>
         <label className="floating-label"><span>Health dice (e.g. 2d8+4)</span>
-          <input name="health" required pattern={DICE_PATTERN} placeholder="Health dice (e.g. 2d8+4)" defaultValue={initial?.health} className="input w-full" /></label>
+          <input name={locked ? undefined : "health"} required={!locked} disabled={locked} pattern={DICE_PATTERN} placeholder="Health dice (e.g. 2d8+4)" defaultValue={initial?.health} className="input w-full" /></label>
         <label className="floating-label"><span>Height (m)</span>
           <input name="height" type="number" min="0.05" max="50" step="0.05" required placeholder="Height (m)" defaultValue={initial?.height ?? 1.8} className="input w-full" /></label>
       </div>
-      <fieldset className="fieldset">
+      {fromTemplate}
+      <fieldset className="fieldset" disabled={locked}>
         <legend className="fieldset-legend">Speed: distance over time, in any units (0 = can&apos;t move that way)</legend>
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
           {MOVEMENT_TYPES.map((m) => {
