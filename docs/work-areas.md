@@ -34,6 +34,24 @@ version; a run is a third with its campaign pinned the same way.
 - **Promoting upward (later).** Something found or made in a run or a campaign that should benefit other campaigns and
   runs can be proposed to the level above: it becomes an edit there, published with that level's next version.
 
+## Storage and scope rules (Loren, 2026-12-07)
+
+1. **Game state lives only in run-owned tables, apart from definitions.** What happens at the table (tokens, encounters,
+   the clock, sessions, a door opened, a secret found, harm lingering on someone) is never stored in a world's or
+   campaign's definition tables, and definition tables hold no live state: where a definition says how something
+   starts (a door starts locked), the column says so (a starting value), and play's value is the run's own row.
+2. **Every row of game state carries its run id,** directly: not found by following a token or a character to it.
+3. **Scope is explicit and typed:** a world's (`WorldScope`), a campaign's (`CampaignScope`) or a run's (`RunScope`),
+   passed from where it's built down through services and repositories. It's built only at the boundary: a page from
+   its address (`runScopeOf(params)`), a server action from the scope bound into it by its page, checked again on the
+   server (`checkRunScope`: a bound argument travels through the browser and could be changed).
+4. **No defaults or fallbacks** to "the" world, campaign or run, anywhere: a function that touches scoped data requires
+   its scope, and a missing one is a compile error, not a guess. Tests build their scopes too.
+
+Being brought in by P5b-7d (one area at a time); the code that still breaks them (`currentScope()`, `PLAY_RUN`, pins
+defaulting to Run 1's, World 1 defaults on saves, actions reading their scope from the page that sent them) goes by
+P5b-7d-6.
+
 ## Rules
 
 - **Immutable from below.** From a campaign, its world (at the pinned version) is read-only; from a run, its campaign

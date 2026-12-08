@@ -39,3 +39,4 @@ export async function actionScope(): Promise<ReturnType<typeof scopeOf>> {
   const m = /^\/world\/(\d+)(?:\/campaign\/(\d+))?/.exec(await actionBase());
   return scopeOf({ world: m?.[1], campaign: m?.[2] });
 }
+

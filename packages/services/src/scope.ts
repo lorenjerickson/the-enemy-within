@@ -1,4 +1,4 @@
-import type { CampaignId, WorldId } from "@tew/domain";
+import type { CampaignId, RunId, WorldId } from "@tew/domain";
 
 /**
  * Where a service call applies (Loren, 2026-11-29: both ids on every service where they're relevant). A world's
@@ -9,6 +9,9 @@ import type { CampaignId, WorldId } from "@tew/domain";
  */
 export type WorldScope = { worldId: WorldId };
 export type CampaignScope = { worldId: WorldId; campaignId: CampaignId };
+/** A run's: what its play reads and writes (its game state, its pinned campaign version). Built only at the boundary
+ * (docs/work-areas.md, "Storage and scope rules"), never defaulted. */
+export type RunScope = { worldId: WorldId; campaignId: CampaignId; runId: RunId };
 
 /** Today's only world and campaign (SQLite, until Phase 5). */
 export const SINGLE: CampaignScope = { worldId: 1 as WorldId, campaignId: 1 as CampaignId };

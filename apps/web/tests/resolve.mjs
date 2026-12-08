@@ -15,5 +15,7 @@ export async function resolve(specifier, context, next) {
       if (fs.existsSync(p + t) && fs.statSync(p + t).isFile()) return next(pathToFileURL(p + t).href, context);
     }
   }
+  // Next's own modules ("next/navigation") are CommonJS files without an exports map: Node's ESM loader needs the extension.
+  if (/^next\/[\w/-]+$/.test(specifier)) return next(`${specifier}.js`, context);
   return next(specifier, context);
 }

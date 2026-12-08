@@ -1,4 +1,5 @@
 import { baseOf, type Where } from "@/lib/where";
+import { runScopeOf } from "@/lib/runScope";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireGm } from "@/lib/auth";
@@ -13,7 +14,7 @@ export default async function CampaignOverview({ params }: { params: Promise<Whe
   await requireGm();
   const s = services.maps.partyStart(currentScope()), lv = s && services.maps.level(currentScope(), s.levelId);
   const start = s && lv ? { locationId: lv.locationId, levelId: s.levelId, location: services.maps.location(currentScope(), lv.locationId)?.name ?? "?", level: lv.name } : undefined;
-  const run = services.worlds.run(Number(where.run)), campaign = run && services.worlds.campaign(run.campaignId);
+  const scope = runScopeOf(where), run = services.worlds.run(scope.runId), campaign = run && services.worlds.campaign(run.campaignId);
   const pin = run && runCampaignPin(run.id), latest = campaign && latestCampaignVersion(campaign.id);
   return (
     <div className="space-y-4">
@@ -22,7 +23,7 @@ export default async function CampaignOverview({ params }: { params: Promise<Whe
         <div className="flex items-center gap-3" data-campaign-pin>
           {pin !== undefined && <span className="text-sm">Built on {campaign.name} version {pin}</span>}
           {latest !== undefined && latest !== pin && (
-            <form action={updateRunPin.bind(null, run.id, latest)}>
+            <form action={updateRunPin.bind(null, scope, latest)}>
               <button className="btn btn-primary btn-sm">Update to version {latest}</button>
             </form>
           )}
