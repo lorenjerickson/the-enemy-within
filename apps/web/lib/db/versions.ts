@@ -182,12 +182,15 @@ export function pinRun(runId: number, version: number): void {
     // The campaign's characters (P5b-7d-2b-1): a copy of one the new version no longer has stays in the run (what
     // happened to them is the run's), keeping the campaign's values it had as its own; one new in this version is copied in.
     const was = runCampaignPin(runId);
-    if (was !== undefined)
-      db.prepare(`UPDATE run_characters SET (own, creature_id) = (SELECT json_patch(d.own, run_characters.own), d.creature_id FROM campaign_characters_v d
-          WHERE d.id = run_characters.campaign_character_id AND d.v_campaign = @c AND d.v_version = @was), campaign_character_id = NULL
-        WHERE run_id = @run AND campaign_character_id IS NOT NULL
-          AND campaign_character_id NOT IN (SELECT id FROM campaign_characters_v WHERE v_campaign = @c AND v_version = @version)`)
-        .run({ run: runId, c: r.c, was, version });
+    if (was !== undefined) {
+      const dropped = db.prepare<{ run: number; c: number; was: number; version: number }, { id: number; own: string; def: string; creature: number }>(
+        `SELECT rc.id, rc.own, d.own AS def, d.creature_id AS creature FROM run_characters rc JOIN campaign_characters_v d
+           ON d.id = rc.campaign_character_id AND d.v_campaign = @c AND d.v_version = @was
+         WHERE rc.run_id = @run AND rc.campaign_character_id NOT IN (SELECT id FROM campaign_characters_v WHERE v_campaign = @c AND v_version = @version)`)
+        .all({ run: runId, c: r.c, was, version });
+      for (const d of dropped) // the run's values win over the campaign's it keeps (a value taken away stays away)
+        db.prepare("UPDATE run_characters SET own = ?, creature_id = ?, campaign_character_id = NULL WHERE id = ?").run(JSON.stringify({ ...JSON.parse(d.def), ...JSON.parse(d.own) }), d.creature, d.id);
+    }
     db.prepare(`INSERT OR IGNORE INTO run_characters (run_id, creature_id, campaign_character_id) SELECT @run, creature_id, id
       FROM campaign_characters_v WHERE v_campaign = @c AND v_version = @version`).run({ run: runId, c: r.c, version });
     db.prepare("UPDATE runs SET campaign_version = ? WHERE id = ?").run(version, runId);

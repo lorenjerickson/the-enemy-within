@@ -353,6 +353,26 @@ export function runMigrations(): void {
     backfillCampaignVersions(["campaign_characters"]);
     ensureCharacterSheets();
   });
+  // Once (P5b-7d-2b-2): a player's character is theirs (player_characters), and in a run it has a row there. Each player's
+  // character in a run (one with a player that isn't one of the campaign's) becomes theirs, with its own values; its run
+  // row keeps its state. Container stacks name their run. One in the Tavern (no run) is folded into theirs entirely.
+  once("players' characters are theirs (P5b-7d-2b-2)", () => {
+    db.exec("UPDATE run_container_items SET run_id = (SELECT run_id FROM run_characters WHERE id = character_id) WHERE run_id IS NULL");
+    const rows = db.prepare<[], { id: number; run: number | null; player: number; creature: number; own: string; hp: number | null; max: number | null; temp: number | null }>(
+      `SELECT id, run_id AS run, player_id AS player, creature_id AS creature, own, hp, hp_max AS max, hp_temp AS temp FROM run_characters
+       WHERE player_id IS NOT NULL AND campaign_character_id IS NULL AND player_character_id IS NULL`).all();
+    db.transaction(() => {
+      for (const r of rows) {
+        const pc = Number(db.prepare("INSERT INTO player_characters (user_id, creature_id, own, hp, hp_max, hp_temp) VALUES (?, ?, ?, ?, ?, ?)")
+          .run(r.player, r.creature, r.own, r.hp, r.max, r.temp).lastInsertRowid);
+        if (r.run !== null) { db.prepare("UPDATE run_characters SET player_character_id = ?, own = '{}' WHERE id = ?").run(pc, r.id); continue; }
+        if (db.prepare("SELECT 1 FROM run_journal_entries WHERE character_id = ?").get(r.id)) throw new Error("A character in the Tavern has a journal: not expected yet");
+        db.prepare("INSERT INTO player_container_items (player_character_id, container_id, item_id, qty) SELECT ?, container_id, item_id, qty FROM run_container_items WHERE character_id = ?").run(pc, r.id);
+        db.prepare("DELETE FROM run_container_items WHERE character_id = ?").run(r.id);
+        db.prepare("DELETE FROM run_characters WHERE id = ?").run(r.id);
+      }
+    })();
+  });
   // Once (P5b-7d-1): the clock and sessions are a run's. Today's (the calendar, sessions with their events, members and
   // presence, script triggers) become Run 1's; timers and game variables are keyed by name within their run (rebuilt).
   once("the clock and sessions are a run's (P5b-7d-1)", () => {
@@ -446,7 +466,8 @@ function instancesFromCopies(): void {
   rebuildTable("run_characters", `CREATE TABLE run_characters_new (
     id INTEGER PRIMARY KEY, run_id INTEGER REFERENCES runs(id), creature_id INTEGER NOT NULL REFERENCES creatures(id), campaign_character_id INTEGER,
     player_id INTEGER REFERENCES users(id), in_party INTEGER NOT NULL DEFAULT 0, hp INTEGER, hp_max INTEGER, hp_temp INTEGER,
-    own TEXT NOT NULL DEFAULT '{}', UNIQUE (run_id, campaign_character_id))`, () => {
+    own TEXT NOT NULL DEFAULT '{}', player_character_id INTEGER REFERENCES player_characters(id), departed INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (run_id, campaign_character_id))`, () => {
     const template = db.prepare<[number], Record<string, unknown>>("SELECT name, description, image, token_overhead, token_side, height, attributes, equipment FROM creatures WHERE id = ?");
     const insert = db.prepare("INSERT INTO run_characters_new (id, run_id, creature_id, campaign_character_id, player_id, in_party, hp, hp_max, hp_temp, own) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     const define = db.prepare("INSERT INTO campaign_characters (id, campaign_id, creature_id, own) VALUES (?, 1, ?, ?)");

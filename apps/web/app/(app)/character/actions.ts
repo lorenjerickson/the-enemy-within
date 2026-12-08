@@ -5,8 +5,9 @@ import { has } from "@tew/services/access";
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getCharacterPlayer, setCharacterPlayer, setInParty } from "@/lib/characters";
-import { saveCharacter, setCharacterRank } from "@/lib/characters";
+import type { CreatureId, UserId } from "@tew/domain";
+import { getCharacterPlayer } from "@/lib/characters";
+import { joinRun, playerCharacterFromSheet } from "@/lib/db/playerCharacters";
 import { parseCreatureForm } from "@/lib/creatureForm";
 import { chosenRank, professionOptions } from "../campaign/characters/formOptions";
 import { findHuman } from "./human";
@@ -30,13 +31,12 @@ export async function createPlayerCharacter(formData: FormData) {
   if (!has(user, "player")) throw new Error("Only players create their own characters");
   const human = findHuman();
   if (!human) throw new Error("There's no Human in the bestiary to base a character on yet");
-  const saved = saveCharacter(null, human.id, await parseCreatureForm(formData));
+  const sheet = await parseCreatureForm(formData);
   // A player starts at a profession's starting rank.
   const rank = chosenRank(formData);
   if (rank !== null && !professionOptions().some((g) => g.ranks[0]?.id === rank)) throw new Error("Pick a profession's starting rank");
-  setCharacterRank(saved, rank);
-  setInParty(saved, true);
-  setCharacterPlayer(saved, user.id);
+  // Theirs (P5b-7d-2b-2), and into Run 1, in the party, played by them: the run it joins comes with starting a run (P5b-7e).
+  joinRun(currentScope(), playerCharacterFromSheet(currentScope(), user.id as UserId, human.id as CreatureId, sheet, rank));
   services.story.syncObjectiveJournals(currentScope()); // the party's known objectives go into the new character's journal
   redirect(`${RUN_ONE}/lobby`);
 }

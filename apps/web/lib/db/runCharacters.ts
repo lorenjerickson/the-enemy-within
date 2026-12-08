@@ -4,13 +4,14 @@
  * A character holds only what makes it unique, its `own` values, by field, over its template; which fields those may
  * be is OWN_FIELDS, here and nowhere else (moving a field on or off the list is a change to this list, not to the schema).
  *
- * The layers, nearest first: the run's own values (`run_characters.own`), the campaign character's (a run's copy of one
- * of the GM's named characters, at the run's pinned campaign version), the template (at the run's pin). State that no
+ * The layers, nearest first: the run's own values (`run_characters.own`), the character it's the run's row of (one of
+ * the GM's named characters, at the run's pinned campaign version, or a player's character: P5b-7d-2b-2), the template
+ * (at the run's pin). A row whose character has left the run (`departed`) is the run's record, not read as in it. State that no
  * definition has (health rolled, who plays it, in the party) is the run row's. `run_character_sheets` resolves them for
  * every read; writes go to `run_characters` (state columns, or `own` through setOwn).
  */
 import { db } from "@/lib/db/connection";
-import { ensureVersioned } from "@/lib/db/versions";
+import { byId, ensureVersioned, from, pinOf } from "@/lib/db/versions";
 
 /** The fields a character may hold its own value for: its column in the sheet, its key in the domain's sheet. */
 export const OWN_FIELDS = {
@@ -27,13 +28,13 @@ export const JSON_FIELDS = new Set<OwnField>(["attributes", "equipment", "tags"]
 
 /** The view's SQL, from the lists above. */
 function sheetsSql(): string {
-  const def = "COALESCE(dv.own, dh.own)";
+  const def = "COALESCE(dv.own, dh.own, p.own)";
   const k = (f: string) => `CASE WHEN kc.id IS NOT NULL THEN kc.${f} WHEN kw.id IS NOT NULL THEN kw.${f} ELSE kh.${f} END`;
   const own = (Object.keys(OWN_FIELDS) as OwnField[]).map((f) =>
     `CASE WHEN json_type(r.own, '$.${f}') IS NOT NULL THEN json_extract(r.own, '$.${f}') WHEN json_type(${def}, '$.${f}') IS NOT NULL THEN json_extract(${def}, '$.${f}') ELSE ${NO_TEMPLATE[f] ?? k(f)} END AS ${f}`);
   const template = TEMPLATE_FIELDS.map((f) => `${k(f)} AS ${f}`);
-  const creature = "COALESCE(dv.creature_id, dh.creature_id, r.creature_id)";
-  return `CREATE VIEW run_character_sheets AS SELECT r.id, r.run_id, r.campaign_character_id, r.player_id, r.in_party, r.hp, r.hp_max, r.hp_temp,
+  const creature = "COALESCE(dv.creature_id, dh.creature_id, p.creature_id, r.creature_id)";
+  return `CREATE VIEW run_character_sheets AS SELECT r.id, r.run_id, r.campaign_character_id, r.player_character_id, r.player_id, r.in_party, r.hp, r.hp_max, r.hp_temp,
   ${creature} AS started_from, ${[...own, ...template].join(",\n  ")}
 FROM run_characters r
 LEFT JOIN runs ru ON ru.id = r.run_id
@@ -41,14 +42,16 @@ LEFT JOIN campaigns ca ON ca.id = ru.campaign_id
 LEFT JOIN campaign_versions cv ON cv.campaign_id = ru.campaign_id AND cv.version = ru.campaign_version
 LEFT JOIN campaign_characters_v dv ON dv.id = r.campaign_character_id AND dv.v_campaign = ru.campaign_id AND dv.v_version = ru.campaign_version
 LEFT JOIN campaign_characters dh ON dh.id = r.campaign_character_id AND ru.campaign_version IS NULL
+LEFT JOIN player_characters p ON p.id = r.player_character_id
 LEFT JOIN creatures_v kc ON kc.id = ${creature} AND kc.v_campaign = ru.campaign_id AND kc.v_version = ru.campaign_version
 LEFT JOIN creatures_v kw ON kw.id = ${creature} AND kw.v_campaign = 0 AND kw.v_world = ca.world_id AND kw.v_version = COALESCE(cv.world_version, ca.world_version)
-LEFT JOIN creatures kh ON kh.id = ${creature}`;
+LEFT JOIN creatures kh ON kh.id = ${creature}
+WHERE r.departed = 0`;
 }
 
 /** (Re)makes the view when its SQL has changed; only once run_characters has its instance shape (see migrations). */
 export function ensureCharacterSheets(): void {
-  if (!db.prepare<[], { name: string }>("PRAGMA table_info(run_characters)").all().some((c) => c.name === "own")) return;
+  if (!db.prepare<[], { name: string }>("PRAGMA table_info(run_characters)").all().some((c) => c.name === "departed")) return;
   ensureVersioned("creatures");
   ensureVersioned("campaign_characters");
   const want = sheetsSql();
@@ -75,6 +78,11 @@ export function setOwn(table: "run_characters" | "campaign_characters", where: s
     .run(...entries.map(([f, v]) => JSON.stringify(asOwn(f as OwnField, v) ?? null)), ...params);
 }
 
+/** A domain sheet's values for the fields a character may hold its own value for, by field. */
+export function sheetValues(sheet: Record<string, unknown>): Partial<Record<OwnField, unknown>> {
+  return Object.fromEntries((Object.entries(OWN_FIELDS) as [OwnField, string][]).filter(([, k]) => k in sheet).map(([f, k]) => [f, sheet[k]]));
+}
+
 /** JSON with object keys sorted, so equal values compare equal whatever order they were written in. */
 const canonical = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) =>
   x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x);
@@ -83,4 +91,16 @@ const canonical = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) =>
 export function ownValues(sheet: Partial<Record<OwnField, unknown>>, base: Partial<Record<OwnField, unknown>>): Record<string, unknown> {
   const same = (f: OwnField, a: unknown, b: unknown) => canonical(asOwn(f, a) ?? null) === canonical(asOwn(f, b) ?? null);
   return Object.fromEntries((Object.keys(OWN_FIELDS) as OwnField[]).filter((f) => f in sheet && !same(f, sheet[f], base[f])).map((f) => [f, asOwn(f, sheet[f])]));
+}
+
+/**
+ * What a character would have without its run's own values: its campaign character's (if it's a copy of one) or its
+ * player's character's (`player`) over its template, at the scope's pin. A save keeps as its own only what differs.
+ */
+export function baseOf(scope: Parameters<typeof pinOf>[0], def: number | null, creature: number, player: number | null = null): Partial<Record<OwnField, unknown>> {
+  const pin = pinOf(scope);
+  const d = def === null ? undefined : db.prepare<[number], { own: string; creature: number }>(`SELECT own, creature_id AS creature FROM ${from("campaign_characters", pin)} WHERE id = ?`).get(def);
+  const k = db.prepare<[number], Record<string, unknown>>(`SELECT name, description, image, token_overhead, token_side, height, attributes, equipment FROM ${byId("creatures", pin)} WHERE id = ?`).get(d?.creature ?? creature) ?? {};
+  const p = player === null ? undefined : db.prepare<[number], { own: string }>("SELECT own FROM player_characters WHERE id = ?").get(player);
+  return { tags: "[]", rank_id: null, ...k, ...(d ? JSON.parse(d.own) : {}), ...(p ? JSON.parse(p.own) : {}) };
 }

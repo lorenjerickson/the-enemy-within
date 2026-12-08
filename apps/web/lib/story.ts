@@ -305,8 +305,10 @@ export interface JournalEntry {
 }
 
 /** A character's journal, newest first. */
+/** A character's journal, whole: a player's character's from every run it has been in (P5b-7d-2b-2). */
 export function listJournal(characterId: number): JournalEntry[] {
-  return db.prepare<[number], JournalEntry>("SELECT * FROM run_journal_entries WHERE character_id = ? ORDER BY created DESC, id DESC").all(characterId);
+  return db.prepare<[number, number], JournalEntry>(`SELECT * FROM run_journal_entries WHERE character_id = ? OR character_id IN (SELECT r.id FROM run_characters r
+    JOIN run_characters me ON me.player_character_id = r.player_character_id WHERE me.id = ?) ORDER BY created DESC, id DESC`).all(characterId, characterId);
 }
 
 export function getJournalEntry(id: number): JournalEntry | undefined {

@@ -58,7 +58,7 @@ Which level owns a table's rows is in its name, and `tests/db/tableNames.test.ts
 
 - `run_*`: a run's game state; every row has its `run_id`. No other table has a `run_id`.
 - `campaign_*`: definitions only a campaign has (each row's `campaign_id`); `world_*`: only a world has.
-- `player_*`: a player's own (P5b-7d-2b-2).
+- `player_*`: a player's own (each row's `user_id`, or its player's character's).
 - **Shared catalogue** (items, creatures, effects, actions, professions, scripts, locations and their maps): a world's
   entries and a campaign's additions in one table, because a reference to "an item" can be to either and a foreign key
   points at one table. Who owns a row is to become an explicit, checked `tier` column (backlog), not the absence of a
@@ -81,7 +81,10 @@ disables the fields not on it.
   of each when it's built or updated (`run_characters`): the copy holds only what the run changed, and the run's state.
   On an update a copy keeps its changes (the run wins); one the campaign dropped stays in the run, keeping what it had.
 - **A character the GM makes in a run** is the run's alone: an instance of a creature, with no campaign definition.
-- **A player's character** is the player's (`player_characters`, P5b-7d-2b-2); its run row travels with it.
+- **A player's character** is the player's (`player_characters`, P5b-7d-2b-2). Joining a run gives it a row there,
+  starting from what it has now (its health and containers copied in). Leaving folds what it gained back into the
+  player's character (own values, health, containers: `player_container_items`), and the run's row stays as that
+  run's record (`departed`). One run at a time; its journal is read across all its runs' rows (Loren, 2026-12-08).
 - **State no definition has** (health rolled, in the party, who plays it: a player may take over a GM's character for a
   while) is the run row's.
 - Reads go through `run_character_sheets`, which resolves run, campaign character and template at the run's pin.

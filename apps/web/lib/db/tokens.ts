@@ -320,19 +320,18 @@ export function listPlayerPlaces(): { character: string; player: string; player_
 
 /**
  * Deletes a character and everything that's only about it: its tokens (and their round plans), professions,
- * journal, fog memory, pending rolls and objective assignments. Discoveries it owned lose their owner.
+ * journal, fog memory, pending rolls and objective assignments. (Discoveries are found with the campaign's characters, never a run's.)
  */
 export function deleteCharacter(id: number): void {
   db.transaction(() => {
     const tokens = db.prepare<[number], { id: number }>("SELECT id FROM map_tokens WHERE character_id = ?").all(id).map((t) => t.id);
     for (const t of tokens) db.prepare("DELETE FROM round_plans WHERE token_id = ?").run(t);
     db.prepare("DELETE FROM map_tokens WHERE character_id = ?").run(id);
-    db.prepare("DELETE FROM container_items WHERE character_id = ?").run(id);
+    db.prepare("DELETE FROM run_container_items WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM sightings WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM roll_requests WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_journal_entries WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_objective_characters WHERE character_id = ?").run(id);
-    db.prepare("UPDATE discoveries SET character_id = NULL WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_characters WHERE id = ?").run(id);
   })();
 }

@@ -19,7 +19,7 @@ const SHARED = ["items", "creatures", "effects", "actions", "professions", "rank
 /** Not yet named for their level: table → the milestone that converts it. */
 const NOT_YET: Record<string, string> = {
   calendar: "7d-6", timers: "7d-6", game_vars: "7d-6", game_sessions: "7d-6", session_events: "7d-6", session_members: "7d-6",
-  session_presence: "7d-6", script_triggers: "7d-6", container_items: "7d-2b-2",
+  session_presence: "7d-6", script_triggers: "7d-6",
   map_tokens: "7d-3", sightings: "7d-3", strain: "7d-3", token_follows: "7d-3", token_hidden: "7d-3", token_statuses: "7d-3", token_walks: "7d-3",
   pings: "7d-3", gm_view: "7d-3", link_prompts: "7d-3", party_start: "7d-3", level_exposure: "7d-3", map_fx: "7d-3", map_traps: "7d-3",
   encounters: "7d-4", round_plans: "7d-4", roll_requests: "7d-4", effect_instances: "7d-4", assists: "7d-4", aura_passes: "7d-4",
@@ -43,7 +43,8 @@ test("run_* tables, and only they (or ones not yet converted), carry a run id", 
   assert.deepEqual(tables.filter((t) => !t.startsWith("run_") && !(t in NOT_YET) && columns(t).includes("run_id")), []);
 });
 
-test("campaign_* definitions name their campaign; world_* their world", () => {
+test("campaign_* definitions name their campaign; world_* their world; player_* their player", () => {
+  assert.deepEqual(tables.filter((t) => t.startsWith("player_") && !columns(t).includes("user_id") && !columns(t).includes("player_character_id")), []);
   assert.deepEqual(tables.filter((t) => t.startsWith("campaign_") && !SYSTEM.includes(t) && !columns(t).includes("campaign_id")), []);
   assert.deepEqual(tables.filter((t) => t.startsWith("world_") && !SYSTEM.includes(t) && !columns(t).includes("world_id")), []);
 });

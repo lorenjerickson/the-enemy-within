@@ -143,7 +143,9 @@ db.exec(`
     in_party INTEGER NOT NULL DEFAULT 0,          -- 1 = in the party (game.characters.party)
     hp INTEGER, hp_max INTEGER, hp_temp INTEGER,  -- health: current, maximum (rolled once from the hit dice), temporary
     own TEXT NOT NULL DEFAULT '{}',               -- its own values, by field (JSON)
-    UNIQUE (run_id, campaign_character_id)
+    player_character_id INTEGER REFERENCES player_characters(id), -- the player's character this is in the run (P5b-7d-2b-2)
+    departed INTEGER NOT NULL DEFAULT 0,          -- 1: it left the run; the row stays as the run's record
+    UNIQUE (run_id, campaign_character_id)       -- (and one row per player's character per run: run_characters_player)
   );
   -- The GM's named characters are the campaign's: each a unique instance of a creature, as every run starts it.
   CREATE TABLE IF NOT EXISTS campaign_characters (
@@ -151,6 +153,23 @@ db.exec(`
     campaign_id INTEGER NOT NULL REFERENCES campaigns(id),
     creature_id INTEGER NOT NULL REFERENCES creatures(id), -- its template
     own TEXT NOT NULL DEFAULT '{}'                -- its own values, by field (JSON)
+  );
+  -- A player's character (P5b-7d-2b-2): theirs, an instance of a creature. In a run it has a row in run_characters; when
+  -- it leaves, what it gained there (its own values, health, containers) is folded back here, where it waits in the Tavern.
+  CREATE TABLE IF NOT EXISTS player_characters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id), -- the player whose it is
+    creature_id INTEGER NOT NULL REFERENCES creatures(id), -- its template
+    own TEXT NOT NULL DEFAULT '{}',               -- its own values, by field (JSON)
+    hp INTEGER, hp_max INTEGER, hp_temp INTEGER   -- its health between runs
+  );
+  -- What's in a player's character's containers between runs (in a run: run_container_items).
+  CREATE TABLE IF NOT EXISTS player_container_items (
+    id INTEGER PRIMARY KEY,
+    player_character_id INTEGER NOT NULL REFERENCES player_characters(id),
+    container_id INTEGER NOT NULL,
+    item_id INTEGER NOT NULL,
+    qty INTEGER NOT NULL DEFAULT 1
   );
   CREATE TABLE IF NOT EXISTS locations (
     id INTEGER PRIMARY KEY,
@@ -821,13 +840,22 @@ db.exec("CREATE TABLE IF NOT EXISTS gm_view (id INTEGER PRIMARY KEY CHECK (id = 
 // What's in a character's containers (a belt, a pack…): each container they own has its own inventory, kept with
 // the container (unequip it and equip it again, and its contents are still there). A stack fills one of the
 // container's slots (its capacity), up to the item's max stack.
-db.exec(`CREATE TABLE IF NOT EXISTS container_items (
+renameTable("container_items", "run_container_items"); // run state is named run_* (P5b-7d-2b-2)
+db.exec(`CREATE TABLE IF NOT EXISTS run_container_items (
   id INTEGER PRIMARY KEY,
+  run_id INTEGER REFERENCES runs(id), -- the run it's in (P5b-7d-2b-2; an older row gets its character's, lib/db/migrations.ts)
   character_id INTEGER NOT NULL,
   container_id INTEGER NOT NULL, -- the container item
   item_id INTEGER NOT NULL,
   qty INTEGER NOT NULL DEFAULT 1
 )`);
+addColumn("run_container_items", "run_id", "INTEGER REFERENCES runs(id)");
+// A player's character in a run (P5b-7d-2b-2): the columns, for a run_characters made before it, and one row per run.
+if (hasColumn("run_characters", "own")) {
+  addColumn("run_characters", "player_character_id", "INTEGER REFERENCES player_characters(id)");
+  addColumn("run_characters", "departed", "INTEGER NOT NULL DEFAULT 0");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS run_characters_player ON run_characters (run_id, player_character_id)");
+}
 
 // ---------- Traps (lib/traps.ts) ----------
 
