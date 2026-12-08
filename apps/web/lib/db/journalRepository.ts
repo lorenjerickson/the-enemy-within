@@ -19,8 +19,8 @@ export const sqliteJournal: JournalRepository = {
   add(scope, characterId, about, e) {
     knownRun(scope);
     const [column, id] = "discoveryId" in about ? ["discovery_id", about.discoveryId] : ["objective_id", about.objectiveId];
-    if (db.prepare<[number, number], { id: number }>(`SELECT id FROM journal_entries WHERE character_id = ? AND ${column} = ?`).get(characterId, id)) return false;
-    db.prepare<[number, number, number, string, string, number]>(`INSERT INTO journal_entries (run_id, character_id, ${column}, title, text, created) VALUES (?, ?, ?, ?, ?, ?)`)
+    if (db.prepare<[number, number], { id: number }>(`SELECT id FROM run_journal_entries WHERE character_id = ? AND ${column} = ?`).get(characterId, id)) return false;
+    db.prepare<[number, number, number, string, string, number]>(`INSERT INTO run_journal_entries (run_id, character_id, ${column}, title, text, created) VALUES (?, ?, ?, ?, ?, ?)`)
       .run(scope.runId, characterId, id, e.title, e.text, e.created);
     return true;
   },

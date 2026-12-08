@@ -50,7 +50,7 @@ export const sqliteUsers: UserRepository = {
       if (!byId(id) || isAdmin(id)) return;
       db.prepare<[number]>("DELETE FROM logins WHERE user_id = ?").run(id);
       db.prepare<[number]>("DELETE FROM session_presence WHERE user_id = ?").run(id);
-      db.prepare<[number]>("UPDATE characters SET player_id = NULL WHERE player_id = ?").run(id);
+      db.prepare<[number]>("UPDATE run_characters SET player_id = NULL WHERE player_id = ?").run(id);
       db.prepare<[number]>("DELETE FROM user_roles WHERE user_id = ?").run(id);
       db.prepare<[number]>("DELETE FROM users WHERE id = ?").run(id);
     })();

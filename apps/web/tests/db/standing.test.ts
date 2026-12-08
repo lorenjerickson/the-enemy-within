@@ -7,7 +7,7 @@ import { listTokens, moveToken, placeCharacterToken } from "@/lib/tokens";
 import { saveEncounter } from "@/lib/db/encounters";
 import { walkWithFollowers } from "../../app/(play)/play/walk";
 
-const fast = (id: number, fps: number) => db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: { value: fps, dist: "ft", per: "s" } }), id);
+const fast = (id: number, fps: number) => db.prepare("UPDATE creatures SET movement = ? WHERE id = (SELECT creature_id FROM run_characters WHERE id = ?)").run(JSON.stringify({ walking: { value: fps, dist: "ft", per: "s" } }), id);
 const who = (name: string, fps = 5) => { const id = character(name); fast(id, fps); return id; };
 // The leader got from a to b already (as if dragged); followers move alongside it, second by second.
 const followers = (lv: number, lead: number, a: { x: number; y: number }, b: { x: number; y: number }) => walkWithFollowers(lv, lead, [], 5, [a, b]).walks;

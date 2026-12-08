@@ -10,13 +10,17 @@ const SHEET: CharacterFields = {
   movement: Object.fromEntries(["walking", "running", "swimming", "climbing", "crawling", "jumping", "flying"].map((m) => [m, { value: 0, dist: "ft", per: "round" }])) as never,
 };
 
-/** What every CharacterRepository must do, whatever stores it. `creature` gives a creature a character can start from. */
-export function charactersContract(name: string, repo: () => CharacterRepository, scope: RunScope, creature: () => { id: CreatureId; name: string }, player: () => UserId, rank: () => RankId): void {
+/**
+ * What every CharacterRepository must do, whatever stores it. `creature` gives a creature a character can be an instance
+ * of, with its hit dice: a character's guardrails (type, hit dice, movement) are its template's (P5b-7d-2b-1).
+ */
+export function charactersContract(name: string, repo: () => CharacterRepository, scope: RunScope, creature: () => { id: CreatureId; name: string; health: string }, player: () => UserId, rank: () => RankId): void {
   test(`${name}: a character comes back as written, by name, in the world, started from a creature`, () => {
     const r = repo(), from = creature();
     const id = r.saveCharacter(scope, null, from.id, { ...SHEET, name: "Zed Quill" });
     const c = r.character(scope, id)!;
-    assert.deepEqual([c.name, c.description, c.height, c.attributes.intellect, c.health, c.worldId, c.startedFrom, c.startedFromName], ["Zed Quill", "a locksmith", 1.6, 14, "2d6+8", scope.worldId, from.id, from.name]);
+    assert.deepEqual([c.name, c.description, c.height, c.attributes.intellect, c.worldId, c.startedFrom, c.startedFromName], ["Zed Quill", "a locksmith", 1.6, 14, scope.worldId, from.id, from.name]);
+    assert.equal(c.health, from.health, "its hit dice are its template's, whatever the sheet said");
     assert.deepEqual([c.playerId, c.rankId, c.tags, c.currentHealth, c.inParty], [null, null, [], null, false], "a new character: no player, rank, tags or health yet, not in the party");
     r.saveCharacter(scope, id, null, { ...SHEET, name: "Zed Quill", description: "a burglar" });
     assert.equal(r.character(scope, id)?.description, "a burglar");
@@ -25,7 +29,7 @@ export function charactersContract(name: string, repo: () => CharacterRepository
 
   test(`${name}: a character's player, rank and party are kept; a character goes`, () => {
     const r = repo(), who = player(), held = rank();
-    const id = r.saveCharacter(scope, null, null, SHEET);
+    const id = r.saveCharacter(scope, null, creature().id, SHEET);
     r.setPlayer(scope, id, who);
     r.setRank(scope, id, held);
     r.setInParty(scope, id, true);
@@ -36,7 +40,7 @@ export function charactersContract(name: string, repo: () => CharacterRepository
 
   test(`${name}: a character's health, attributes and tags are kept`, () => {
     const r = repo();
-    const id = r.saveCharacter(scope, null, null, SHEET);
+    const id = r.saveCharacter(scope, null, creature().id, SHEET);
     r.saveHealth(scope, id, { current: 7, maximum: 15, temporary: 3 });
     r.saveScriptState(scope, id, { attributes: { ...SHEET.attributes, might: 16 }, tags: ["strong"] });
     const c = r.character(scope, id)!;
@@ -45,7 +49,7 @@ export function charactersContract(name: string, repo: () => CharacterRepository
 
   test(`${name}: stacks in a character's containers come back in order; topped up, taken from, gone when empty`, () => {
     const r = repo(), pack = 11 as ItemId, belt = 12 as ItemId, ammo = 13 as ItemId;
-    const id = r.saveCharacter(scope, null, null, SHEET);
+    const id = r.saveCharacter(scope, null, creature().id, SHEET);
     const a = r.addStack(scope, id, pack, ammo, 10);
     const b = r.addStack(scope, id, belt, ammo, 2);
     r.addToStack(scope, a, 5);

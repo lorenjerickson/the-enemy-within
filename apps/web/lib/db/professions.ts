@@ -125,7 +125,7 @@ export function deleteRank(rankId: number): void {
     const next = db.prepare<[number], { to_id: number }>("SELECT to_id FROM rank_advancements WHERE from_id = ?").all(rankId).map((r) => r.to_id);
     db.prepare("DELETE FROM rank_advancements WHERE from_id = ? OR to_id = ?").run(rankId, rankId);
     if (parent !== null) for (const n of next) linkRanks(parent, n);
-    db.prepare("UPDATE characters SET rank_id = ? WHERE rank_id = ?").run(parent, rankId);
+    for (const t of ["run_characters", "campaign_characters"]) db.prepare(`UPDATE ${t} SET own = json_set(own, '$.rank_id', ?) WHERE json_extract(own, '$.rank_id') = ?`).run(parent, rankId);
     db.prepare("DELETE FROM rank_modifiers WHERE rank_id = ?").run(rankId);
     db.prepare("DELETE FROM rank_items WHERE rank_id = ?").run(rankId);
     db.prepare("DELETE FROM actions WHERE rank_id = ?").run(rankId);

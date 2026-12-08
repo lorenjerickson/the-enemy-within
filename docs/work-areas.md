@@ -52,6 +52,40 @@ Being brought in by P5b-7d (one area at a time); the code that still breaks them
 defaulting to Run 1's, World 1 defaults on saves, actions reading their scope from the page that sent them) goes by
 P5b-7d-6.
 
+### Naming tables (Loren, 2026-12-07)
+
+Which level owns a table's rows is in its name, and `tests/db/tableNames.test.ts` holds every table to it:
+
+- `run_*`: a run's game state; every row has its `run_id`. No other table has a `run_id`.
+- `campaign_*`: definitions only a campaign has (each row's `campaign_id`); `world_*`: only a world has.
+- `player_*`: a player's own (P5b-7d-2b-2).
+- **Shared catalogue** (items, creatures, effects, actions, professions, scripts, locations and their maps): a world's
+  entries and a campaign's additions in one table, because a reference to "an item" can be to either and a foreign key
+  points at one table. Who owns a row is to become an explicit, checked `tier` column (backlog), not the absence of a
+  campaign id.
+- **System:** users and logins, worlds, campaigns, runs and their versions, migrations.
+- `*_v`: published versions of a definition table.
+
+Tables not yet renamed are listed in the test as exceptions, each with the milestone that converts it; the list is
+empty by P5b-7d-6.
+
+### Characters (Loren, 2026-12-07)
+
+A creature (the world's or a campaign's) is a type, a template; a character is a unique instance of one. The template
+gives what every instance shares, the guardrails: type, hit dice, movement, actions (more may be added later). A
+character holds only what makes it unique, its own values over its template; which fields those may be is one list in
+the code (`OWN_FIELDS`, lib/db/runCharacters.ts), so a field moves on or off it without a schema change, and an editor
+disables the fields not on it.
+
+- **The GM's named characters** are the campaign's (`campaign_characters`), versioned with it. A run gets its own copy
+  of each when it's built or updated (`run_characters`): the copy holds only what the run changed, and the run's state.
+  On an update a copy keeps its changes (the run wins); one the campaign dropped stays in the run, keeping what it had.
+- **A character the GM makes in a run** is the run's alone: an instance of a creature, with no campaign definition.
+- **A player's character** is the player's (`player_characters`, P5b-7d-2b-2); its run row travels with it.
+- **State no definition has** (health rolled, in the party, who plays it: a player may take over a GM's character for a
+  while) is the run row's.
+- Reads go through `run_character_sheets`, which resolves run, campaign character and template at the run's pin.
+
 ## Rules
 
 - **Immutable from below.** From a campaign, its world (at the pinned version) is read-only; from a run, its campaign

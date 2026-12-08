@@ -37,7 +37,7 @@ export function resolveActor(gm: Viewer, act: ActAs | null): Viewer {
   if ("token" in act) {
     const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(act.token);
     if (!t) return gm;
-    playerId = t.character_id === null ? null : db.prepare<[number], { player_id: number | null }>("SELECT player_id FROM characters WHERE id = ?").get(t.character_id)?.player_id ?? null;
+    playerId = t.character_id === null ? null : db.prepare<[number], { player_id: number | null }>("SELECT player_id FROM run_characters WHERE id = ?").get(t.character_id)?.player_id ?? null;
     if (playerId === null) return { ...gm, actingToken: act.token }; // a creature (or a character nobody plays): the GM plays it
   } else playerId = act.player;
   const found = services.users.find(playerId as User["id"]), player = found && has(found, "player") ? found : undefined;

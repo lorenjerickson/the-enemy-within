@@ -13,7 +13,7 @@ import "@/lib/scriptLibrary"; // its table, so it goes into (and comes out of) t
 import { effectCopies, trapsToHazards } from "@/lib/db/migrations";
 
 /** The archive format: 2 since effects say exactly how long they last and what their grants do (E6, 2026-12-02). */
-export const ARCHIVE_FORMAT = "the-enemy-within/campaign/5";
+export const ARCHIVE_FORMAT = "the-enemy-within/campaign/6"; // 6: characters are instances of creatures (P5b-7d-2b-1)
 
 /** Tables left out: what happens at the table (and logins), not the campaign. */
 const SESSION_TABLES = new Set([
@@ -59,6 +59,7 @@ export async function importCampaignFile(zipPath: string): Promise<{ tables: num
       : json.format === "the-enemy-within/campaign/2" ? "made before map triggers' hazard outcomes became activate / deactivate (M-D1b)"
       : json.format === "the-enemy-within/campaign/3" ? "made before hazards' settings took the domain's names (M-E2b)"
       : json.format === "the-enemy-within/campaign/4" ? "made before the two hazard saves became one (P2-HS)"
+      : json.format === "the-enemy-within/campaign/5" ? "made before characters became instances of creatures (P5b-7d-2b-1)"
       : "an unknown format";
     console.warn(`Campaign import refused: format "${json.format}" (${why}); this server takes "${ARCHIVE_FORMAT}". Nothing was changed.`);
     throw new Error("This export cannot be imported because it is incompatible with the current application version.");

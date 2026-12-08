@@ -1,3 +1,4 @@
+import "@/lib/db/runCharacters"; // run_character_sheets
 import { cache } from "react";
 import { asSpeed, feetPerSecond, speedChangeFtPerRound } from "@/lib/speed";
 /**
@@ -41,7 +42,7 @@ export function professionStatuses(characterId: number | null): Status[] {
 // Read once per render (P4-2): who a token is and what it wears, a creature's name and gear, a character's gear.
 const tokenGearRow = cache((tokenId: number) => db.prepare<[number], { creature_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_id, character_id, equipment FROM map_tokens WHERE id = ?").get(tokenId));
 const creatureGearRow = cache((id: number) => db.prepare<[number], { name: string; equipment: string }>(`SELECT name, equipment FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(id));
-const characterGearRow = cache((id: number) => db.prepare<[number], { equipment: string }>("SELECT equipment FROM characters WHERE id = ?").get(id));
+const characterGearRow = cache((id: number) => db.prepare<[number], { equipment: string }>("SELECT equipment FROM run_character_sheets WHERE id = ?").get(id));
 
 /**
  * A token's standing effects: a creature's own (always on) and those of what it has equipped, each with where it
@@ -123,7 +124,7 @@ export function extrasOn(tokenId: number, levelId: number): { dealing: Extra[]; 
 function baseAttributes(tokenId: number): Partial<Attributes> {
   const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
-    ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM characters WHERE id = ?").get(t.character_id)
+    ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM run_character_sheets WHERE id = ?").get(t.character_id)
     : t?.creature_id ? db.prepare<[number], { attributes: string }>(`SELECT attributes FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(t.creature_id) : undefined;
   return JSON.parse(row?.attributes ?? "{}");
 }
@@ -226,7 +227,7 @@ export function saveRollFor(tokenId: number, attr: Attribute, label: string): Ro
   const changes = changesOn(tokenId);
   const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
-    ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM characters WHERE id = ?").get(t.character_id)
+    ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM run_character_sheets WHERE id = ?").get(t.character_id)
     : t?.creature_id ? db.prepare<[number], { attributes: string }>(`SELECT attributes FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(t.creature_id) : undefined;
   const score = (JSON.parse(row?.attributes ?? "{}") as Partial<Attributes>)[attr] ?? 10;
   const boosted = settled(score + steadyBoost(changes, `attribute:${attr}`), changes, `attribute:${attr}`).value, m = modifier(boosted);

@@ -1,3 +1,4 @@
+import "@/lib/db/runCharacters"; // run_character_sheets
 import { db, nameUnnamed } from "@/lib/db/connection";
 import { SEEN, seenBy } from "@/lib/db/campaignRows";
 import { byId, from, inPlay, runPin, type Pin } from "@/lib/db/versions";
@@ -206,7 +207,7 @@ export function getIllumination(levelId: number, at: Pin = runPin()): number {
 export function getCurrentLevelId(): number | undefined {
   const row = db
     .prepare<[], { level_id: number }>(
-      `SELECT t.level_id FROM map_tokens t JOIN characters c ON c.id = t.character_id
+      `SELECT t.level_id FROM map_tokens t JOIN run_character_sheets c ON c.id = t.character_id
        WHERE c.player_id IS NOT NULL GROUP BY t.level_id ORDER BY COUNT(*) DESC, MAX(t.id) DESC LIMIT 1`
     )
     .get();

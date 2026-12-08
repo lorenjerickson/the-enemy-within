@@ -7,15 +7,15 @@ import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
 import { sqliteStory } from "@/lib/db/storyRepository";
 import { listObjectiveCharacters, setObjectiveCharacters } from "@/lib/story";
-import { item, RUN } from "../db/seed";
+import { creature, item, RUN } from "../db/seed";
 
 const sheet = (name: string) => ({ name, description: "", image: null, tokenOverhead: null, tokenSide: null, height: 1.8, type: "humanoid",
   attributes: {}, equipment: {}, health: "10", movement: {} }) as never;
 
 test("two runs keep their own characters and party; journals travel with their character and say where they were written", () => {
   const two = { ...RUN, runId: Number(db.prepare("INSERT INTO runs (campaign_id, name) VALUES (1, 'Run 2')").run().lastInsertRowid) as RunId } as RunScope;
-  const milo = sqliteCharacters.saveCharacter(RUN, null, null, sheet("Milo"));
-  const ivy = sqliteCharacters.saveCharacter(two, null, null, sheet("Ivy"));
+  const milo = sqliteCharacters.saveCharacter(RUN, null, creature("Human") as never, sheet("Milo"));
+  const ivy = sqliteCharacters.saveCharacter(two, null, creature("Elf") as never, sheet("Ivy"));
   sqliteCharacters.setInParty(RUN, milo, true);
   sqliteCharacters.setInParty(two, ivy, true);
   assert.deepEqual([sqliteCharacters.characters(RUN).map((c) => c.name), sqliteCharacters.characters(two).map((c) => c.name)], [["Milo"], ["Ivy"]]);
@@ -42,7 +42,7 @@ test("two runs keep their own characters and party; journals travel with their c
   // A journal entry names the run it was written in; the character's journal is read whole.
   const clue = sqliteStory.saveDiscovery(RUN, null, { title: "A letter", text: "", kind: "truth", foundWith: null, objectiveId: null, found: false, reveal: "", revealSkill: null, revealDc: null, onFound: "" } as never) as DiscoveryId;
   sqliteJournal.add(RUN, milo, { discoveryId: clue }, { title: "A letter", text: "", created: 5 });
-  assert.equal(db.prepare<[number], { run_id: number }>("SELECT run_id FROM journal_entries WHERE character_id = ?").get(milo)?.run_id, 1);
+  assert.equal(db.prepare<[number], { run_id: number }>("SELECT run_id FROM run_journal_entries WHERE character_id = ?").get(milo)?.run_id, 1);
   assert.deepEqual(sqliteJournal.journal(two, milo).map((e) => e.title), ["A letter"], "the journal travels with the character");
   assert.deepEqual([sqliteJournal.revealedTo(RUN, clue), sqliteJournal.revealedTo(two, clue)], [[milo], []], "who learned it is the run's");
 

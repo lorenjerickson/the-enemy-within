@@ -8,7 +8,7 @@
  * Who's asking decides: a scope with a campaign (play, a run's) reads and writes its run's state; a world's scope (the
  * World area's map editor) reads and writes the definition, the state new runs start from.
  */
-import { addColumn, db } from "@/lib/db/connection";
+import { addColumn, db, legacyCharacterColumn } from "@/lib/db/connection";
 import type { CampaignScope, RunScope } from "@tew/services/scope";
 
 /** TRANSITIONAL (breaks the storage and scope rules; goes by P5b-7d-5/6): Run 1, for overlays not yet given their run. */
@@ -37,7 +37,7 @@ addColumn("hazards", "run_id", "INTEGER"); // null: the map's (authored); set: t
 // (tables rebuilt there).
 // Characters and their run (P5b-7d-2a): a character's run_id is the run it's in (none: the Tavern); its sheet and
 // containers travel with it. (Journal entries and objective assignments get theirs in lib/story.ts, which makes them.)
-addColumn("characters", "run_id", "INTEGER REFERENCES runs(id)");
+legacyCharacterColumn("run_id", "INTEGER REFERENCES runs(id)"); // (run_characters has it: P5b-7d-2b-1)
 for (const t of ["game_sessions", "session_events", "session_members", "session_presence", "script_triggers"]) addColumn(t, "run_id", "INTEGER REFERENCES runs(id)");
 addColumn("hazards", "overrides_id", "INTEGER"); // a run's copy of this authored hazard
 addColumn("hazards", "removed", "INTEGER NOT NULL DEFAULT 0"); // a run's copy that play took away

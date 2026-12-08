@@ -1,5 +1,5 @@
 import { SKILLS_BY_ATTRIBUTE } from "@/lib/attributes";
-import { listCharacters } from "@/lib/characters";
+import { campaignCharacters } from "@/lib/db/campaignCharacters";
 import { withPaths } from "@tew/services/maps";
 import { listPartyMembers } from "@/lib/characters";
 import { DiscoveryKind, type Discovery } from "@tew/domain";
@@ -46,7 +46,7 @@ export default function DiscoveryForm({ initial }: { initial?: Discovery }) {
                 {withPaths(services.maps.locations(campaignScope())).map((l) => <option key={l.id} value={`location:${l.id}`}>{l.name}</option>)}
               </optgroup>
               <optgroup label="Characters">
-                {listCharacters().map((c) => <option key={c.id} value={`character:${c.id}`}>{c.name}</option>)}
+                {campaignCharacters(campaignScope()).map((c) => <option key={c.id} value={`character:${c.id}`}>{c.name}</option>)}
               </optgroup>
               <optgroup label="Items">
                 {services.items.items(campaignScope()).map((i) => <option key={i.id} value={`item:${i.id}`}>{i.name}</option>)}

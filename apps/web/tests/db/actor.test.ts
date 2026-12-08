@@ -11,7 +11,7 @@ import { formatActAs, parseActAs, resolveActor } from "@/lib/actor";
 const user = (username: string, role: "player" | "gm"): User =>
   sqliteUsers.create({ name: username, username, contact: "", roles: role === "gm" ? ["admin", "gm"] : ["player"] }, "pw");
 const gm = user("actor-gm", "gm"), absent = user("actor-absent", "player"), here = user("actor-here", "player"), out = user("actor-out", "player");
-const owned = (name: string, p: User) => { const id = character(name); db.prepare("UPDATE characters SET player_id = ? WHERE id = ?").run(p.id, id); return id; };
+const owned = (name: string, p: User) => { const id = character(name); db.prepare("UPDATE run_characters SET player_id = ? WHERE id = ?").run(p.id, id); return id; };
 
 test("act-as cookie values round-trip", () => {
   assert.deepEqual(parseActAs(formatActAs({ token: 12 })), { token: 12 });

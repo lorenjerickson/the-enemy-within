@@ -87,7 +87,7 @@ test("out of combat, lingering harm lands every 6 s walked: after walking out of
   const lv = level();
   addLastingArea(lv, { effectsWhenEnds: "ends", name: "Burning hall", look: "fire", area: areaFromDrawn({ shape: "rect", x: 2, y: 0, w: 1, h: 3 }), damage: "4", damageType: "fire", dc: 40, save: "agility", half: true, ends: UNTIL_REMOVED, fires: ["inside"], lingers: true, drawn: true });
   const hal = character("Hal", { health: "20" });
-  db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: { value: 5, dist: "ft", per: "s" } }), hal);
+  db.prepare("UPDATE creatures SET movement = ? WHERE id = (SELECT creature_id FROM run_characters WHERE id = ?)").run(JSON.stringify({ walking: { value: 5, dist: "ft", per: "s" } }), hal);
   const tok = placeCharacterToken(lv, hal, 0, 1);
   const w = walkRoute(lv, tok, row(1, 0, 12)); // 60 ft at 5 ft/s: two 6 s marks, both out of the fire
   assert.equal(tokenHealth(tok)!.current, 14, "4 walking through it, then 2 as it fades");
@@ -100,7 +100,7 @@ test("a player's character rolls its own save against an area: asked as they wal
   const lv = level();
   const id = addLastingArea(lv, wall({ dc: 15 }));
   const ivy = character("Ivy", { health: "20" });
-  db.prepare("UPDATE characters SET player_id = ? WHERE id = ?").run(pid, ivy);
+  db.prepare("UPDATE run_characters SET player_id = ? WHERE id = ?").run(pid, ivy);
   const tok = placeCharacterToken(lv, ivy, 1, 1);
   const w = walkRoute(lv, tok, row(1, 1, 5));
   assert.ok(w.told.some((t) => /You walk into Fire wall! Roll your agility save\./.test(t)), w.told.join(" | "));

@@ -1,3 +1,4 @@
+import "@/lib/db/runCharacters"; // run_character_sheets
 import { db } from "@/lib/db/connection";
 import { rollDice } from "./dice";
 import { inPlay } from "@/lib/db/versions";
@@ -27,12 +28,12 @@ function fromRow(r: Row): [HealthValues, boolean] {
 const whole = (h: HealthValues) => [Math.round(h.current), Math.max(0, Math.round(h.maximum)), Math.max(0, Math.round(h.temporary))] as const;
 
 export function saveCharacterHealth(id: number, h: HealthValues): void {
-  db.prepare("UPDATE characters SET hp = ?, hp_max = ?, hp_temp = ? WHERE id = ?").run(...whole(h), id);
+  db.prepare("UPDATE run_characters SET hp = ?, hp_max = ?, hp_temp = ? WHERE id = ?").run(...whole(h), id);
 }
 
 /** A character's health, rolling its maximum the first time. */
 export function characterHealth(id: number): HealthValues | null {
-  const r = db.prepare<[number], Row>("SELECT hp, hp_max, hp_temp, health AS formula FROM characters WHERE id = ?").get(id);
+  const r = db.prepare<[number], Row>("SELECT hp, hp_max, hp_temp, health AS formula FROM run_character_sheets WHERE id = ?").get(id);
   if (!r) return null;
   const [h, rolled] = fromRow(r);
   if (rolled) saveCharacterHealth(id, h);

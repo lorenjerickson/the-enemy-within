@@ -6,7 +6,8 @@ import { storyContract } from "@tew/services/contracts/story";
 import { SINGLE } from "@tew/services/scope";
 import { sqliteJournal } from "@/lib/db/journalRepository";
 import { sqliteStory } from "@/lib/db/storyRepository";
-import { character, RUN } from "./seed";
+import { db } from "@/lib/db/connection";
+import { character, creature, RUN } from "./seed";
 
 let n = 0;
 const two = (): [CharacterId, CharacterId] => [character(`Story ${++n}`) as CharacterId, character(`Story ${++n}`) as CharacterId];
@@ -30,7 +31,7 @@ test("SQLite story and journal: only today's campaign until Phase 5; a journal n
 });
 
 test("SQLite story: where a discovery is found is kept (a location, a character or an item)", () => {
-  const [ada] = two();
+  const ada = Number(db.prepare("INSERT INTO campaign_characters (campaign_id, creature_id, own) VALUES (1, ?, json_object('name', 'Ada'))").run(creature("Human")).lastInsertRowid) as CharacterId; // one of the campaign's
   const id = sqliteStory.saveDiscovery(SINGLE, null, { title: "Ada's secret", ...blankDiscovery, foundWith: { kind: "character", id: ada } });
   assert.deepEqual(sqliteStory.discovery(SINGLE, id)?.foundWith, { kind: "character", id: ada });
 });

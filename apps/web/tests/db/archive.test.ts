@@ -24,7 +24,7 @@ test("export then import gives back the same campaign, media included", async ()
   const zip = zipAt("campaign.zip", exportCampaign());
 
   // Change everything afterwards, then bring the export back.
-  db.prepare("DELETE FROM characters").run();
+  db.prepare("DELETE FROM run_characters").run();
   item({ name: "Crowbar" });
   fs.rmSync(path.join(IMAGE_DIR, "portrait.png"));
   const r = await importCampaignFile(zip);
@@ -38,15 +38,15 @@ test("export then import gives back the same campaign, media included", async ()
 test("session data stays out of the export", () => {
   const json = JSON.parse(new TextDecoder().decode(unzipSync(exportCampaign())["campaign.json"]));
   for (const t of ["logins", "roll_requests", "round_plans", "effect_instances", "pings"]) assert.ok(!(t in json.tables), t);
-  assert.ok("characters" in json.tables);
+  assert.ok("run_characters" in json.tables);
 });
 
 test("an import with extra or missing columns still loads; other formats are refused", async () => {
   const json = JSON.parse(new TextDecoder().decode(unzipSync(exportCampaign())["campaign.json"]));
-  json.tables.characters = json.tables.characters.map((c: Record<string, unknown>) => ({ ...c, from_the_future: 1, description: undefined }));
+  json.tables.run_characters = json.tables.run_characters.map((c: Record<string, unknown>) => ({ ...c, from_the_future: 1, in_party: undefined }));
   const ok = zipAt("odd.zip", zipSync({ "campaign.json": strToU8(JSON.stringify(json)) }));
   await importCampaignFile(ok);
-  assert.equal(listCharacters().length, json.tables.characters.length);
+  assert.equal(listCharacters().length, json.tables.run_characters.length);
 
   const wrong = zipAt("wrong.zip", zipSync({ "campaign.json": strToU8(JSON.stringify({ ...json, format: "someone-else/1" })) }));
   await assert.rejects(importCampaignFile(wrong), /incompatible with the current application version/);

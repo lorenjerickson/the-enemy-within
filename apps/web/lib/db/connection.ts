@@ -36,6 +36,30 @@ const hasColumn = (table: string, column: string) =>
 export function renameColumn(table: string, from: string, to: string): void {
   if (hasColumn(table, from) && !hasColumn(table, to)) db.exec(`ALTER TABLE ${table} RENAME COLUMN ${from} TO ${to}`);
 }
+/**
+ * Rebuilds a table to a new shape (SQLite can't change a foreign key in place): `create` makes it as `<name>_new`, and
+ * `fill` fills it from the old one (by default, the columns both shapes have). Foreign keys are off meanwhile; those
+ * from and to it are checked after.
+ */
+export function rebuildTable(name: string, create: string, fill?: () => void): void {
+  db.pragma("foreign_keys = OFF");
+  db.pragma("legacy_alter_table = ON"); // references to `name` elsewhere stay as written
+  try {
+    db.transaction(() => {
+      db.exec(create);
+      const cols = (t: string) => db.prepare<[], { name: string }>(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+      const keep = cols(`${name}_new`).filter((c) => cols(name).includes(c)).join(", ");
+      if (fill) fill();
+      else db.exec(`INSERT INTO ${name}_new (${keep}) SELECT ${keep} FROM ${name}`);
+      db.exec(`DROP TABLE ${name}; ALTER TABLE ${name}_new RENAME TO ${name}`);
+      const broken = (db.pragma("foreign_key_check") as { table: string; parent: string }[]).filter((b) => b.table === name || b.parent === name);
+      if (broken.length) throw new Error(`Rebuilding ${name} broke ${broken.length} references`);
+    })();
+  } finally {
+    db.pragma("legacy_alter_table = OFF");
+    db.pragma("foreign_keys = ON");
+  }
+}
 renameTable("sessions", "logins"); // login tokens ("session" means a game night)
 renameTable("creature_kinds", "creatures"); // the bestiary's creatures ("Rat"), named back from creature_kinds (Loren, 2026-12-02, B2)
 renameTable("token_afflictions", "effect_instances"); // effects on creatures now (E4a-2)
@@ -43,7 +67,13 @@ renameTable("map_effects", "map_vfx"); // the map's placed visual effects: VFX, 
 renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
 renameColumn("map_tokens", "creature_kind_id", "creature_id"); // B2 (was renamed the other way in R4)
 renameColumn("actions", "creature_kind_id", "creature_id"); // B2
-renameColumn("characters", "creature_id", "started_from"); // the creature a character was made from
+// Run state is named run_* (docs/work-areas.md, "Naming tables"): a run's characters (P5b-7d-2b-1). An older database's
+// `characters` keeps its shape (a full copy of the sheet) until its one-time migration (lib/db/migrations.ts).
+renameTable("characters", "run_characters");
+const legacyCharacters = () => hasColumn("run_characters", "name");
+/** A column of the older characters table (before P5b-7d-2b-1): added only to one still in that shape. */
+export function legacyCharacterColumn(column: string, definition: string): void { if (legacyCharacters()) addColumn("run_characters", column, definition); }
+if (legacyCharacters()) renameColumn("run_characters", "creature_id", "started_from"); // the creature a character was made from
 // Professions and ranks: a profession's ranks were the `professions` table and professions were `profession_groups`;
 // `professions` moves to `ranks` first, so `profession_groups` can take its name.
 if (tableExists("profession_groups")) {
@@ -99,18 +129,28 @@ db.exec(`
     item_id INTEGER NOT NULL REFERENCES items(id),
     PRIMARY KEY (rank_id, item_id)
   );
-  -- A character is a single-instance creature: a copy of a creature template that can then be changed freely.
-  CREATE TABLE IF NOT EXISTS characters (
+  -- A character in a run: a unique instance of a creature (its template), P5b-7d-2b-1; docs/work-areas.md, "Characters".
+  -- The template gives what every instance shares (type, hit dice, movement, actions); \`own\` holds the values that make
+  -- this one unique (lib/db/runCharacters.ts, OWN_FIELDS). A run's copy of one of the campaign's characters names it
+  -- (\`campaign_character_id\`) and holds only what the run changed. Health rolled, who plays it and in the party are state.
+  -- Read through the \`run_character_sheets\` view, which resolves the layers.
+  CREATE TABLE IF NOT EXISTS run_characters (
     id INTEGER PRIMARY KEY,
-    started_from INTEGER REFERENCES creatures(id), -- the creature kind it was made from
-    name TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    image TEXT,
-    type TEXT NOT NULL,
-    attributes TEXT NOT NULL DEFAULT '{}',
-    equipment TEXT NOT NULL DEFAULT '{}',
-    health TEXT NOT NULL,
-    movement TEXT NOT NULL DEFAULT '{}'
+    run_id INTEGER REFERENCES runs(id),           -- the run it's in (none: a player's, in the Tavern)
+    creature_id INTEGER NOT NULL REFERENCES creatures(id), -- its template
+    campaign_character_id INTEGER,                -- the campaign character this is the run's copy of (none: its own)
+    player_id INTEGER REFERENCES users(id),       -- the player who plays it (their own, or one they've taken over)
+    in_party INTEGER NOT NULL DEFAULT 0,          -- 1 = in the party (game.characters.party)
+    hp INTEGER, hp_max INTEGER, hp_temp INTEGER,  -- health: current, maximum (rolled once from the hit dice), temporary
+    own TEXT NOT NULL DEFAULT '{}',               -- its own values, by field (JSON)
+    UNIQUE (run_id, campaign_character_id)
+  );
+  -- The GM's named characters are the campaign's: each a unique instance of a creature, as every run starts it.
+  CREATE TABLE IF NOT EXISTS campaign_characters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,         -- never reused: a run's copy of a deleted one must not become another
+    campaign_id INTEGER NOT NULL REFERENCES campaigns(id),
+    creature_id INTEGER NOT NULL REFERENCES creatures(id), -- its template
+    own TEXT NOT NULL DEFAULT '{}'                -- its own values, by field (JSON)
   );
   CREATE TABLE IF NOT EXISTS locations (
     id INTEGER PRIMARY KEY,
@@ -158,7 +198,7 @@ db.exec(`
     id INTEGER PRIMARY KEY,
     level_id INTEGER NOT NULL REFERENCES map_levels(id),
     creature_id INTEGER REFERENCES creatures(id),
-    character_id INTEGER REFERENCES characters(id),
+    character_id INTEGER REFERENCES run_characters(id),
     col INTEGER NOT NULL,
     row INTEGER NOT NULL
   );
@@ -314,11 +354,11 @@ addColumn("map_controls", "icon", "TEXT NOT NULL DEFAULT 'GiClick'"); // react-i
 addColumn("map_controls", "script", "TEXT NOT NULL DEFAULT ''"); // game script run when the button is clicked
 addColumn("creatures", "token_overhead", "TEXT"); // token art seen from above (overhead maps)
 addColumn("creatures", "token_side", "TEXT"); // token art seen side-on (portrait maps)
-addColumn("characters", "token_overhead", "TEXT");
-addColumn("characters", "token_side", "TEXT");
+legacyCharacterColumn("token_overhead", "TEXT");
+legacyCharacterColumn("token_side", "TEXT");
 addColumn("map_tokens", "hp", "INTEGER");
-addColumn("characters", "in_party", "INTEGER NOT NULL DEFAULT 0"); // 1 = a player character (game.characters.party)
-addColumn("characters", "player_id", "INTEGER REFERENCES users(id)"); // the player who plays it (sees its journal)
+legacyCharacterColumn("in_party", "INTEGER NOT NULL DEFAULT 0"); // 1 = a player character (game.characters.party)
+legacyCharacterColumn("player_id", "INTEGER REFERENCES users(id)"); // the player who plays it (sees its journal)
 // Game time, in minutes since the campaign began, moved forward by the GM; and named timers measured against it.
 db.exec(`CREATE TABLE IF NOT EXISTS calendar (id INTEGER PRIMARY KEY CHECK (id = 1), now REAL NOT NULL DEFAULT 0)`);
 // The single clock of before runs (P5b-7d-1 rebuilds it as one clock per run, lib/db/migrations.ts).
@@ -360,7 +400,7 @@ addColumn("map_vfx", "h", "REAL");
 db.exec("UPDATE map_vfx SET x = x - radius, y = y - radius, w = 2 * radius, h = 2 * radius WHERE radius IS NOT NULL AND w IS NULL");
 addColumn("positional_sounds", "loop", "INTEGER NOT NULL DEFAULT 0"); // 1 = plays on a loop
 addColumn("creatures", "height", "REAL NOT NULL DEFAULT 1.8"); // metres, for side-on tokens
-addColumn("characters", "height", "REAL NOT NULL DEFAULT 1.8");
+legacyCharacterColumn("height", "REAL NOT NULL DEFAULT 1.8");
 addColumn("map_levels", "figure_height", "REAL NOT NULL DEFAULT 1"); // portrait maps: grid cells a 1.8 m figure stands // a creature token's current health; null until first rolled
 addColumn("map_levels", "illumination", "REAL NOT NULL DEFAULT 1"); // global light, 0 = dark .. 1 = full
 addColumn("ambient_sounds", "volume", "REAL NOT NULL DEFAULT 1"); // 0..1
@@ -392,15 +432,15 @@ addColumn("items", "range_ft", "REAL NOT NULL DEFAULT 5"); // weapons: how far t
 addColumn("items", "hands", "INTEGER NOT NULL DEFAULT 0"); // held in 0 (not held), 1 or 2 hands
 addColumn("items", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: on whoever has it equipped (fire resistance, +1 defense)
 addColumn("creatures", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect ids: always on the creature (immune to poison)
-addColumn("characters", "hp", "INTEGER"); // current health; null until first rolled from the health formula
-addColumn("characters", "hp_max", "INTEGER"); // maximum health, rolled once from the formula
-addColumn("characters", "hp_temp", "INTEGER"); // temporary health, lost before current
+legacyCharacterColumn("hp", "INTEGER"); // current health; null until first rolled from the health formula
+legacyCharacterColumn("hp_max", "INTEGER"); // maximum health, rolled once from the formula
+legacyCharacterColumn("hp_temp", "INTEGER"); // temporary health, lost before current
 addColumn("map_tokens", "hp_max", "INTEGER");
 addColumn("map_tokens", "target", "INTEGER"); // the token it has selected as its target (kept from round to round)
 addColumn("map_tokens", "hp_temp", "INTEGER");
 addColumn("map_tokens", "equipment", "TEXT"); // a creature token's own equipment once refitted (JSON); null = its template's
-renameColumn("characters", "conditions", "tags"); // E4f
-addColumn("characters", "tags", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of words scripts put on a character (tags.add('strong'))
+if (legacyCharacters()) renameColumn("run_characters", "conditions", "tags"); // E4f
+legacyCharacterColumn("tags", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of words scripts put on a character (tags.add('strong'))
 db.exec("CREATE TABLE IF NOT EXISTS game_vars (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); // script variables, JSON values
 // The running encounter on a map level; turn_order is JSON [{ token_id, initiative }], highest first.
 db.exec(`CREATE TABLE IF NOT EXISTS encounters (
@@ -449,7 +489,6 @@ db.exec(`
   INSERT INTO assets (name, type, usage, url)
     SELECT name, 'image', 'item', image FROM items WHERE image IS NOT NULL
     UNION ALL SELECT name, 'image', 'creature', image FROM creatures WHERE image IS NOT NULL
-    UNION ALL SELECT name, 'image', 'creature', image FROM characters WHERE image IS NOT NULL
     UNION ALL SELECT name || ' background', 'image', 'background', json_extract(background, '$.image') FROM map_levels
       WHERE json_extract(background, '$.image') IS NOT NULL
     UNION ALL SELECT name || ' map', 'image', 'map', json_extract(map_image, '$.image') FROM map_levels
@@ -482,12 +521,12 @@ export const lifecycleKey = (column: string) => column.replace(/_([a-z])/g, (_, 
 export const LIFECYCLE_FLAGS = new Set(["save_action", "ends_on_damage", "ends_on_attack", "ends_on_trigger", "concentration"]);
 
 // Professions are progressions of ranks: each rank belongs to a profession (`ranks.profession_id`), and a character has
-// one rank (`characters.rank_id`), holding every rank before it too.
+// one rank (its `rank_id`), holding every rank before it too.
 db.exec("CREATE TABLE IF NOT EXISTS professions (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '')");
 
 addColumn("ranks", "profession_id", "INTEGER");
 
-addColumn("characters", "rank_id", "INTEGER");
+legacyCharacterColumn("rank_id", "INTEGER");
 
 db.exec(`CREATE TABLE IF NOT EXISTS token_follows (
   token_id INTEGER PRIMARY KEY,

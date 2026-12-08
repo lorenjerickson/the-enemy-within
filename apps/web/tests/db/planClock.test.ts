@@ -12,7 +12,7 @@ const player = (username: string) => {
   sqliteUsers.create({ name: username, username, contact: "", roles: ["player"] }, "pw");
   return db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get(username)!.id;
 };
-const owned = (name: string, by: number) => { const id = character(name); db.prepare("UPDATE characters SET player_id = ? WHERE id = ?").run(by, id); return id; };
+const owned = (name: string, by: number) => { const id = character(name); db.prepare("UPDATE run_characters SET player_id = ? WHERE id = ?").run(by, id); return id; };
 
 test("the countdown: only when just one player's character is left to be ready; out of time, no plan and ready", () => {
   const lv = level("Arena");

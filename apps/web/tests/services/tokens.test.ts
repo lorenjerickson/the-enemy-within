@@ -33,7 +33,7 @@ test("same-named tokens are numbered; who's at 0 health or below is down; an all
   const a = tokens.placeCreature(SINGLE, L, rat, 0, 0), b = tokens.placeCreature(SINGLE, L, rat, 1, 0), c = tokens.placeCharacter(SINGLE, L, annis, 2, 0);
   assert.deepEqual([...tokens.labels(SINGLE, L).values()], [`Rat ${n} 1`, `Rat ${n} 2`, `Annis ${n}`]);
   db.prepare("UPDATE map_tokens SET hp = 0 WHERE id = ?").run(a);
-  db.prepare("UPDATE characters SET hp = 4 WHERE id = ?").run(annis);
+  db.prepare("UPDATE run_characters SET hp = 4 WHERE id = ?").run(annis);
   assert.deepEqual([...tokens.down(SINGLE, L)], [a as TokenId]);
   tokens.setAllegiance(SINGLE, b, "party");
   tokens.setAllegiance(SINGLE, c, "friendly");

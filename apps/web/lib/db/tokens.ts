@@ -9,6 +9,7 @@ import type { Status } from "@/lib/status";
 import { getGameTime } from "@/lib/db/calendar";
 import { inPlay } from "@/lib/db/versions";
 import { runOneUntilConverted } from "@/lib/db/runState"; // TRANSITIONAL until tokens get their run (P5b-7d-3)
+import { setOwn } from "@/lib/db/runCharacters";
 
 /** The location a map level belongs to, with the level's name. */
 export function getLevelPlace(levelId: number): { location_id: number; location: string; level: string } | undefined {
@@ -142,7 +143,7 @@ export function listCharacterSightings(characterId: number, levelId: number): { 
 export function listSightings(playerId: number, levelId: number): { x: number; y: number }[] {
   return db
     .prepare<[number, number], { x: number; y: number }>(
-      "SELECT DISTINCT s.x, s.y FROM sightings s JOIN characters c ON c.id = s.character_id WHERE c.player_id = ? AND s.level_id = ?"
+      "SELECT DISTINCT s.x, s.y FROM sightings s JOIN run_character_sheets c ON c.id = s.character_id WHERE c.player_id = ? AND s.level_id = ?"
     )
     .all(playerId, levelId);
 }
@@ -151,7 +152,7 @@ export function listSightings(playerId: number, levelId: number): { x: number; y
 export function getPlayerToken(playerId: number): { token_id: number; character_id: number; name: string; attributes: string; movement: string; moved: number; level_id: number; col: number; row: number } | undefined {
   return db
     .prepare<[number, number], { token_id: number; character_id: number; name: string; attributes: string; movement: string; moved: number; level_id: number; col: number; row: number }>(
-      "SELECT t.id AS token_id, c.id AS character_id, c.name, c.attributes, c.movement, t.moved, t.level_id, t.col, t.row FROM map_tokens t JOIN characters c ON c.id = t.character_id WHERE c.player_id = ? AND t.level_id = ? ORDER BY t.id DESC LIMIT 1"
+      "SELECT t.id AS token_id, c.id AS character_id, c.name, c.attributes, c.movement, t.moved, t.level_id, t.col, t.row FROM map_tokens t JOIN run_character_sheets c ON c.id = t.character_id WHERE c.player_id = ? AND t.level_id = ? ORDER BY t.id DESC LIMIT 1"
     )
     .get(playerId, getPlayerTokenLevelId(playerId) ?? -1); // the token on the map they're seeing
 }
@@ -164,7 +165,7 @@ export function getTokenActor(tokenId: number): ActorToken | undefined {
     .prepare<[number], ActorToken>(
       `SELECT t.id AS token_id, t.character_id, COALESCE(c.name, cr.name, 'someone') AS name, COALESCE(c.attributes, cr.attributes, '{}') AS attributes,
               COALESCE(c.movement, cr.movement, '{}') AS movement, t.moved, t.level_id, t.col, t.row
-       FROM map_tokens t LEFT JOIN characters c ON c.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
+       FROM map_tokens t LEFT JOIN run_character_sheets c ON c.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }
@@ -185,7 +186,7 @@ export interface CharacterState {
 export function listCharacterStates(): CharacterState[] {
   return db
     .prepare<[], Omit<CharacterState, "attributes" | "tags"> & { attributes: string; tags: string }>(
-      "SELECT id, name, type, attributes, health, hp, tags, in_party FROM characters ORDER BY name"
+      "SELECT id, name, type, attributes, health, hp, tags, in_party FROM run_character_sheets ORDER BY name"
     )
     .all()
     .map((r) => ({ ...r, attributes: JSON.parse(r.attributes), tags: JSON.parse(r.tags) }));
@@ -193,7 +194,7 @@ export function listCharacterStates(): CharacterState[] {
 
 /** Saves what a script may change on a character (health is saved separately, with saveCharacterHealth). */
 export function saveCharacterState(s: Pick<CharacterState, "id" | "attributes" | "tags">): void {
-  db.prepare<[string, string, number]>("UPDATE characters SET attributes = ?, tags = ? WHERE id = ?").run(JSON.stringify(s.attributes), JSON.stringify(s.tags), s.id);
+  setOwn("run_characters", "id = ?", [s.id], { attributes: s.attributes, tags: s.tags });
 }
 
 // ---------- Party placement ----------
@@ -216,7 +217,7 @@ export function getPartyPlacement(): { start: PartyStart; unplaced: UnplacedChar
   if (!start) return undefined;
   const unplaced = db
     .prepare<[], UnplacedCharacter>(
-      `SELECT c.id, c.name, c.image, u.name AS player FROM characters c JOIN users u ON u.id = c.player_id
+      `SELECT c.id, c.name, c.image, u.name AS player FROM run_character_sheets c JOIN users u ON u.id = c.player_id
        WHERE NOT EXISTS (SELECT 1 FROM map_tokens t WHERE t.character_id = c.id) ORDER BY u.name, c.name`
     )
     .all();
@@ -231,7 +232,7 @@ export function getPartyPlacement(): { start: PartyStart; unplaced: UnplacedChar
 export function getPlayerTokenLevelId(playerId: number): number | undefined {
   const levels = db
     .prepare<[number], { level_id: number }>(
-      "SELECT t.level_id FROM map_tokens t JOIN characters c ON c.id = t.character_id WHERE c.player_id = ? GROUP BY t.level_id ORDER BY MAX(t.id) DESC"
+      "SELECT t.level_id FROM map_tokens t JOIN run_character_sheets c ON c.id = t.character_id WHERE c.player_id = ? GROUP BY t.level_id ORDER BY MAX(t.id) DESC"
     )
     .all(playerId)
     .map((r) => r.level_id);
@@ -300,7 +301,7 @@ export function getTokenMover(tokenId: number): { token_id: number; level_id: nu
   return db
     .prepare<[number], { token_id: number; level_id: number; col: number; row: number; movement: string }>(
       `SELECT t.id AS token_id, t.level_id, t.col, t.row, COALESCE(ch.movement, cr.movement, '{}') AS movement
-       FROM map_tokens t LEFT JOIN characters ch ON ch.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
+       FROM map_tokens t LEFT JOIN run_character_sheets ch ON ch.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }
@@ -310,7 +311,7 @@ export function listPlayerPlaces(): { character: string; player: string; player_
   return db
     .prepare<[], { character: string; player: string; player_id: number; level_id: number | null; location: string | null; level: string | null }>(
       `SELECT c.name AS character, u.name AS player, u.id AS player_id, t.level_id, l.name AS location, m.name AS level
-       FROM characters c JOIN users u ON u.id = c.player_id
+       FROM run_character_sheets c JOIN users u ON u.id = c.player_id
        LEFT JOIN map_tokens t ON t.character_id = c.id LEFT JOIN ${inPlay("map_levels")} m ON m.id = t.level_id LEFT JOIN ${inPlay("locations")} l ON l.id = m.location_id
        ORDER BY u.name, c.name`
     )
@@ -329,10 +330,10 @@ export function deleteCharacter(id: number): void {
     db.prepare("DELETE FROM container_items WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM sightings WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM roll_requests WHERE character_id = ?").run(id);
-    db.prepare("DELETE FROM journal_entries WHERE character_id = ?").run(id);
-    db.prepare("DELETE FROM objective_characters WHERE character_id = ?").run(id);
+    db.prepare("DELETE FROM run_journal_entries WHERE character_id = ?").run(id);
+    db.prepare("DELETE FROM run_objective_characters WHERE character_id = ?").run(id);
     db.prepare("UPDATE discoveries SET character_id = NULL WHERE character_id = ?").run(id);
-    db.prepare("DELETE FROM characters WHERE id = ?").run(id);
+    db.prepare("DELETE FROM run_characters WHERE id = ?").run(id);
   })();
 }
 

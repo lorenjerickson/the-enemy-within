@@ -1,7 +1,9 @@
 // One-time data migrations: older campaigns' data brought up to date. Run at start-up (runMigrations), after the
 // tables exist (lib/db/connection.ts). Each either checks for itself whether there's anything to do, or runs once only
 // (`once`, recorded in migrations_done).
-import { db } from "@/lib/db/connection";
+import { db, rebuildTable } from "@/lib/db/connection";
+import { rollDice } from "@/lib/dice";
+import { ensureCharacterSheets, OWN_FIELDS, ownValues, type OwnField } from "@/lib/db/runCharacters";
 
 import { usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
 import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
@@ -333,7 +335,23 @@ export function runMigrations(): void {
   // Once (P5b-7d-2a): a character is in one run at a time (its sheet and containers travel with it); journal entries
   // name the run they were written in, objective assignments their run. Today's are Run 1's.
   once("characters and their journals are a run's (P5b-7d-2a)", () => {
-    for (const t of ["characters", "journal_entries", "objective_characters"]) db.exec(`UPDATE ${t} SET run_id = 1 WHERE run_id IS NULL`);
+    for (const t of ["run_characters", "run_journal_entries", "run_objective_characters"]) db.exec(`UPDATE ${t} SET run_id = 1 WHERE run_id IS NULL`);
+  });
+  // Once (P5b-7d-2b-1): a character is a unique instance of a creature (docs/work-areas.md, "Characters"). Each keeps as
+  // its own values only what differs from its template; what only a template gives (type, hit dice, movement) is the
+  // template's now (Loren: Human sets the baselines). Run 1's GM characters (no player) become Campaign 1's, with the
+  // same ids, and their Run 1 rows that run's copies. Health rolled from other hit dice is rolled again on 1d10, keeping
+  // the damage taken, except Mother's (Loren is remaking her from another template).
+  once("characters are instances of creatures; the GM's are the campaign's (P5b-7d-2b-1)", () => {
+    if (db.prepare<[], { name: string }>("PRAGMA table_info(run_characters)").all().some((c) => c.name === "name")) instancesFromCopies();
+    const fk = (db.pragma("foreign_key_list(discoveries)") as { from: string; table: string }[]).find((f) => f.from === "found_with_character_id");
+    if (fk && fk.table !== "campaign_characters") {
+      const sql = db.prepare<[], { sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'discoveries'").get()!.sql;
+      rebuildTable("discoveries", sql.replace(/CREATE TABLE "?discoveries"?/, "CREATE TABLE discoveries_new")
+        .replace(/found_with_character_id INTEGER REFERENCES "?\w+"?\(id\)/, "found_with_character_id INTEGER REFERENCES campaign_characters(id)"));
+    }
+    backfillCampaignVersions(["campaign_characters"]);
+    ensureCharacterSheets();
   });
   // Once (P5b-7d-1): the clock and sessions are a run's. Today's (the calendar, sessions with their events, members and
   // presence, script triggers) become Run 1's; timers and game variables are keyed by name within their run (rebuilt).
@@ -419,4 +437,34 @@ function renameModifierFields(names: Record<string, string>) {
       if (next !== r.v) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
     }
   }
+}
+
+type CopyRow = Record<OwnField, unknown> & { id: number; run_id: number | null; started_from: number | null; player_id: number | null; in_party: number;
+  hp: number | null; hp_max: number | null; hp_temp: number | null; health: string };
+/** P5b-7d-2b-1: run_characters from full copies of the sheet to instances of their template (see the migration above). */
+function instancesFromCopies(): void {
+  rebuildTable("run_characters", `CREATE TABLE run_characters_new (
+    id INTEGER PRIMARY KEY, run_id INTEGER REFERENCES runs(id), creature_id INTEGER NOT NULL REFERENCES creatures(id), campaign_character_id INTEGER,
+    player_id INTEGER REFERENCES users(id), in_party INTEGER NOT NULL DEFAULT 0, hp INTEGER, hp_max INTEGER, hp_temp INTEGER,
+    own TEXT NOT NULL DEFAULT '{}', UNIQUE (run_id, campaign_character_id))`, () => {
+    const template = db.prepare<[number], Record<string, unknown>>("SELECT name, description, image, token_overhead, token_side, height, attributes, equipment FROM creatures WHERE id = ?");
+    const insert = db.prepare("INSERT INTO run_characters_new (id, run_id, creature_id, campaign_character_id, player_id, in_party, hp, hp_max, hp_temp, own) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    const define = db.prepare("INSERT INTO campaign_characters (id, campaign_id, creature_id, own) VALUES (?, 1, ?, ?)");
+    for (const r of db.prepare<[], CopyRow>("SELECT * FROM run_characters").all()) {
+      if (r.started_from === null) throw new Error(`${String(r.name)} isn't based on a creature`);
+      const sheet = Object.fromEntries((Object.keys(OWN_FIELDS) as OwnField[]).map((f) => [f, r[f]]));
+      const own = ownValues(sheet, { tags: "[]", rank_id: null, ...template.get(r.started_from) });
+      const { hp, max } = r.health === "1d10" || (r.id === 7 && r.name === '"Mother"') ? { hp: r.hp, max: r.hp_max } : rerolled(r.hp, r.hp_max);
+      const gm = r.run_id === 1 && r.player_id === null;
+      if (gm) define.run(r.id, r.started_from, JSON.stringify(own));
+      insert.run(r.id, r.run_id, r.started_from, gm ? r.id : null, r.player_id, r.in_party, hp, max, r.hp_temp, gm ? "{}" : JSON.stringify(own));
+    }
+  });
+}
+
+/** Health rolled again on 1d10, keeping the damage taken (one still standing stays standing). Not rolled yet: as it is. */
+export function rerolled(hp: number | null, max: number | null): { hp: number | null; max: number | null } {
+  if (max === null) return { hp, max };
+  const rolled = rollDice("1d10"), taken = max - (hp ?? max);
+  return { hp: hp !== null && hp > 0 ? Math.max(1, rolled - taken) : hp, max: rolled };
 }

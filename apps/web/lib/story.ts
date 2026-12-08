@@ -1,5 +1,5 @@
-import { addColumn, db, renameColumn } from "@/lib/db/connection";
-import { from, inPlay, runPin, type Pin } from "@/lib/db/versions";
+import { addColumn, db, renameColumn, renameTable } from "@/lib/db/connection";
+import { byId, from, inPlay, runPin, type Pin } from "@/lib/db/versions";
 import { PLAY_RUN } from "@/lib/db/runState";
 import type { RunScope } from "@tew/services/scope";
 
@@ -17,6 +17,9 @@ export const OBJECTIVE_STATUSES = ["open", "succeeded", "failed"] as const;
 export type ObjectiveStatus = (typeof OBJECTIVE_STATUSES)[number];
 
 // Where a discovery is found (2026-11-30: was location_id, character_id, item_id).
+// Run state is named run_* (docs/work-areas.md, "Naming tables"; P5b-7d-2b-1).
+renameTable("journal_entries", "run_journal_entries");
+renameTable("objective_characters", "run_objective_characters");
 renameColumn("discoveries", "location_id", "found_with_location_id");
 renameColumn("discoveries", "character_id", "found_with_character_id");
 renameColumn("discoveries", "item_id", "found_with_item_id");
@@ -28,7 +31,7 @@ db.exec(`
     text TEXT NOT NULL DEFAULT '',
     kind TEXT NOT NULL DEFAULT 'truth',        -- DiscoveryKind, GM only
     found_with_location_id INTEGER REFERENCES locations(id),   -- where it's found: at a location, from a character, on an item (or none)
-    found_with_character_id INTEGER REFERENCES characters(id),
+    found_with_character_id INTEGER REFERENCES campaign_characters(id), -- one of the campaign's characters (P5b-7d-2b-1)
     found_with_item_id INTEGER REFERENCES items(id),
     objective_id INTEGER REFERENCES objectives(id), -- the objective this discovery assigns
     found INTEGER NOT NULL DEFAULT 0,             -- 1 = the party has learned it
@@ -63,9 +66,9 @@ db.exec(`
     details_revealed INTEGER NOT NULL DEFAULT 0 -- the party sees its conditions, reward and penalty
   );
   -- Who an objective is for; none = the whole party.
-  CREATE TABLE IF NOT EXISTS objective_characters (
+  CREATE TABLE IF NOT EXISTS run_objective_characters (
     objective_id INTEGER NOT NULL REFERENCES objectives(id),
-    character_id INTEGER NOT NULL REFERENCES characters(id),
+    character_id INTEGER NOT NULL REFERENCES run_characters(id),
     PRIMARY KEY (objective_id, character_id)
   );
 `);
@@ -73,9 +76,9 @@ db.exec(`
 // Each character's journal: discoveries revealed to them and objectives made known to them (title and text as
 // written when they learned it), with the player's own notes.
 db.exec(`
-  CREATE TABLE IF NOT EXISTS journal_entries (
+  CREATE TABLE IF NOT EXISTS run_journal_entries (
     id INTEGER PRIMARY KEY,
-    character_id INTEGER NOT NULL REFERENCES characters(id),
+    character_id INTEGER NOT NULL REFERENCES run_characters(id),
     discovery_id INTEGER REFERENCES discoveries(id),
     objective_id INTEGER REFERENCES objectives(id),
     title TEXT NOT NULL,
@@ -91,8 +94,8 @@ addColumn("discoveries", "on_found", "TEXT NOT NULL DEFAULT ''"); // game script
 addColumn("discoveries", "campaign_id", "INTEGER NOT NULL DEFAULT 1");
 addColumn("objectives", "campaign_id", "INTEGER NOT NULL DEFAULT 1");
 // A journal entry names the run it was written in; an objective's assignment is its run's (P5b-7d-2a).
-addColumn("journal_entries", "run_id", "INTEGER REFERENCES runs(id)");
-addColumn("objective_characters", "run_id", "INTEGER REFERENCES runs(id)");
+addColumn("run_journal_entries", "run_id", "INTEGER REFERENCES runs(id)");
+addColumn("run_objective_characters", "run_id", "INTEGER REFERENCES runs(id)");
 
 export interface Discovery {
   id: number;
@@ -113,9 +116,10 @@ export interface Discovery {
 
 /** A campaign's discoveries where `at` reads (play: the run's pin), with found as Run 1 has it. */
 const DISCOVERY_SELECT = (at: Pin) => `SELECT d.id, d.title, d.text, d.kind, d.found_with_location_id, d.found_with_character_id, d.found_with_item_id, d.objective_id,
-  COALESCE(r.found, d.found) AS found, d.reveal, d.reveal_skill, d.reveal_dc, d.on_found, COALESCE(l.name, c.name, i.name) AS owner_name
+  COALESCE(r.found, d.found) AS found, d.reveal, d.reveal_skill, d.reveal_dc, d.on_found, COALESCE(l.name, json_extract(c.own, '$.name'), ck.name, i.name) AS owner_name
   FROM ${from("discoveries", at)} d LEFT JOIN run_discoveries r ON r.discovery_id = d.id AND r.run_id = ${PLAY_RUN}
-  LEFT JOIN ${inPlay("locations")} l ON l.id = d.found_with_location_id LEFT JOIN characters c ON c.id = d.found_with_character_id
+  LEFT JOIN ${inPlay("locations")} l ON l.id = d.found_with_location_id LEFT JOIN ${from("campaign_characters", at)} c ON c.id = d.found_with_character_id
+  LEFT JOIN ${byId("creatures", at)} ck ON ck.id = c.creature_id
   LEFT JOIN ${inPlay("items")} i ON i.id = d.found_with_item_id WHERE d.campaign_id = ${at.campaignId ?? 1}`;
 
 export function listDiscoveries(at: Pin = runPin()): Discovery[] {
@@ -164,7 +168,7 @@ export function deleteDiscovery(id: number): void {
   db.transaction(() => {
     db.prepare<[number, number]>("DELETE FROM discovery_links WHERE from_id = ? OR to_id = ?").run(id, id);
     db.prepare<[number]>("UPDATE objectives SET reward_discovery_id = NULL WHERE reward_discovery_id = ?").run(id);
-    db.prepare<[number]>("UPDATE journal_entries SET discovery_id = NULL WHERE discovery_id = ?").run(id); // journals keep what was written
+    db.prepare<[number]>("UPDATE run_journal_entries SET discovery_id = NULL WHERE discovery_id = ?").run(id); // journals keep what was written
     db.prepare<[number]>("DELETE FROM discoveries WHERE id = ?").run(id);
   })();
 }
@@ -266,23 +270,23 @@ export function setRunObjectiveRevealed(id: number, revealed: boolean, detailsRe
 
 export function deleteObjective(id: number): void {
   db.transaction(() => {
-    db.prepare<[number]>("DELETE FROM objective_characters WHERE objective_id = ?").run(id);
+    db.prepare<[number]>("DELETE FROM run_objective_characters WHERE objective_id = ?").run(id);
     db.prepare<[number]>("UPDATE discoveries SET objective_id = NULL WHERE objective_id = ?").run(id);
-    db.prepare<[number]>("UPDATE journal_entries SET objective_id = NULL WHERE objective_id = ?").run(id);
+    db.prepare<[number]>("UPDATE run_journal_entries SET objective_id = NULL WHERE objective_id = ?").run(id);
     db.prepare<[number]>("DELETE FROM objectives WHERE id = ?").run(id);
   })();
 }
 
 /** The characters an objective is for; empty = the whole party. */
 export function listObjectiveCharacters(run: RunScope, id: number): number[] {
-  return db.prepare<[number, number], { character_id: number }>("SELECT character_id FROM objective_characters WHERE objective_id = ? AND run_id = ?").all(id, run.runId).map((r) => r.character_id);
+  return db.prepare<[number, number], { character_id: number }>("SELECT character_id FROM run_objective_characters WHERE objective_id = ? AND run_id = ?").all(id, run.runId).map((r) => r.character_id);
 }
 
 /** Whom an objective is for, in a run (an objective is the campaign's; who it's given to is the run's). */
 export function setObjectiveCharacters(run: RunScope, id: number, characterIds: number[]): void {
   db.transaction(() => {
-    db.prepare<[number, number]>("DELETE FROM objective_characters WHERE objective_id = ? AND run_id = ?").run(id, run.runId);
-    const insert = db.prepare<[number, number, number]>("INSERT INTO objective_characters (run_id, objective_id, character_id) VALUES (?, ?, ?)");
+    db.prepare<[number, number]>("DELETE FROM run_objective_characters WHERE objective_id = ? AND run_id = ?").run(id, run.runId);
+    const insert = db.prepare<[number, number, number]>("INSERT INTO run_objective_characters (run_id, objective_id, character_id) VALUES (?, ?, ?)");
     for (const c of characterIds) insert.run(run.runId, id, c);
   })();
 }
@@ -302,19 +306,19 @@ export interface JournalEntry {
 
 /** A character's journal, newest first. */
 export function listJournal(characterId: number): JournalEntry[] {
-  return db.prepare<[number], JournalEntry>("SELECT * FROM journal_entries WHERE character_id = ? ORDER BY created DESC, id DESC").all(characterId);
+  return db.prepare<[number], JournalEntry>("SELECT * FROM run_journal_entries WHERE character_id = ? ORDER BY created DESC, id DESC").all(characterId);
 }
 
 export function getJournalEntry(id: number): JournalEntry | undefined {
-  return db.prepare<[number], JournalEntry>("SELECT * FROM journal_entries WHERE id = ?").get(id);
+  return db.prepare<[number], JournalEntry>("SELECT * FROM run_journal_entries WHERE id = ?").get(id);
 }
 
 export function saveJournalNotes(id: number, notes: string): void {
-  db.prepare<[string, number]>("UPDATE journal_entries SET notes = ? WHERE id = ?").run(notes, id);
+  db.prepare<[string, number]>("UPDATE run_journal_entries SET notes = ? WHERE id = ?").run(notes, id);
 }
 
 /** The run's characters a discovery has been revealed to. */
 export function discoveryRecipients(run: RunScope, discoveryId: number): number[] {
-  return db.prepare<[number, number], { character_id: number }>("SELECT character_id FROM journal_entries WHERE discovery_id = ? AND run_id = ?").all(discoveryId, run.runId).map((r) => r.character_id);
+  return db.prepare<[number, number], { character_id: number }>("SELECT character_id FROM run_journal_entries WHERE discovery_id = ? AND run_id = ?").all(discoveryId, run.runId).map((r) => r.character_id);
 }
 

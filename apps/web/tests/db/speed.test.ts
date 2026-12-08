@@ -9,7 +9,7 @@ import { speedFps, speedOf } from "@/lib/creatureChanges";
 
 test("old speeds (feet per round) become feet per second, once; speeds are read the same either way", () => {
   const id = character("Runner");
-  db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: 30, running: 60, flying: 0 }), id);
+  db.prepare("UPDATE creatures SET movement = ? WHERE id = (SELECT creature_id FROM run_characters WHERE id = ?)").run(JSON.stringify({ walking: 30, running: 60, flying: 0 }), id);
   const tok = placeCharacterToken(level(), id, 0, 0);
   assert.equal(speedFps(tok, getCharacter(id)!.movement), 5, "read as 30 ft per round");
   settleSpeeds();
@@ -18,6 +18,6 @@ test("old speeds (feet per round) become feet per second, once; speeds are read 
   settleSpeeds();
   assert.deepEqual(getCharacter(id)!.movement.walking, { value: 5, dist: "ft", per: "s" }, "idempotent");
   assert.equal(speedOf(tok, getCharacter(id)!.movement, "running"), 60, "still 60 ft a round");
-  db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: { value: 70, dist: "mi", per: "h" } }), id);
+  db.prepare("UPDATE creatures SET movement = ? WHERE id = (SELECT creature_id FROM run_characters WHERE id = ?)").run(JSON.stringify({ walking: { value: 70, dist: "mi", per: "h" } }), id);
   assert.ok(Math.abs(speedFps(tok, getCharacter(id)!.movement) - 102.67) < 0.01, "70 mph");
 });

@@ -22,7 +22,8 @@ const body = (name: string, o: { attributes?: Partial<ReturnType<typeof defaultA
   movement: Object.fromEntries(MOVEMENT_TYPES.map((m) => [m, m === "walking" ? 9 : 0])) as never,
 });
 
-export const character = (name: string, o: Parameters<typeof body>[1] = {}) => saveCharacter(null, null, body(name, o));
+/** A character: an instance of a creature made for it with the same sheet (its hit dice and movement are its template's). */
+export const character = (name: string, o: Parameters<typeof body>[1] = {}) => saveCharacter(null, creature(`${name}'s kind`, o), body(name, o));
 export function creature(name: string, o: Parameters<typeof body>[1] = {}): number {
   saveCreature(null, body(name, o));
   return lastId("creatures");

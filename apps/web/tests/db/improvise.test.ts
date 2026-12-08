@@ -58,7 +58,7 @@ test("settled: a player is asked for its roll; out of combat it plays out when t
   sqliteUsers.create({ name: "impP", username: "impP", contact: "", roles: ["player"] }, "pw");
   const pid = db.prepare<[string], { id: number }>("SELECT id FROM users WHERE username = ?").get("impP")!.id;
   const lv = level(), pc = character("Pip");
-  db.prepare("UPDATE characters SET player_id = ? WHERE id = ?").run(pid, pc);
+  db.prepare("UPDATE run_characters SET player_id = ? WHERE id = ?").run(pid, pc);
   const tok = placeCharacterToken(lv, pc, 0, 0);
   const id = askImprovise(lv, tok, "climb the chandelier");
   agreeImprovisation(id, { name: "Chandelier", cost: "action", seconds: 2, roll: { type: "check", skill: "athletics", dc: 12 }, success: { kind: "narrative", text: "You swing across." } });
@@ -78,7 +78,7 @@ test("in a round: an agreed (and rolled) improvisation goes into the plan as one
   const { addPlanStep, tokenPlanner } = await import("@/lib/roundPlanServer");
   const { resolveMovement } = await import("@/lib/resolveRound");
   const lv = level(), pc = character("Quin");
-  db.prepare("UPDATE characters SET movement = ? WHERE id = ?").run(JSON.stringify({ walking: { value: 5, dist: "ft", per: "s" } }), pc);
+  db.prepare("UPDATE creatures SET movement = ? WHERE id = (SELECT creature_id FROM run_characters WHERE id = ?)").run(JSON.stringify({ walking: { value: 5, dist: "ft", per: "s" } }), pc);
   const me = placeCharacterToken(lv, pc, 0, 0), rat = addCreatureToken(lv, creature("Rat"), 6, 0);
   saveEncounter(lv, { round: 1, turn: 0, order: [{ token_id: me, initiative: 15 }, { token_id: rat, initiative: 8 }] });
   assert.equal(addPlanStep(tokenPlanner(me)!, { kind: "action", action: "improvise" }), "Nothing agreed with the GM yet");

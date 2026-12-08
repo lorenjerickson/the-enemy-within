@@ -23,7 +23,7 @@ export type Pin = { worldId: number; campaignId?: number; version?: number; camp
 
 type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items"
   | "locations" | "map_levels" | "map_structures" | "map_tiles" | "light_sources" | "ambient_sounds" | "ambient_clips" | "positional_sounds" | "map_notes"
-  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards" | "discoveries" | "discovery_links" | "objectives";
+  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards" | "discoveries" | "discovery_links" | "objectives" | "campaign_characters";
 const own = (table: string) => ({ world: (w: number) => `world_id = ${w} AND campaign_id IS NULL`, campaign: (c: number) => `campaign_id = ${c}`, table });
 const OF_WORLD = (t: string, w: number) => `SELECT id FROM ${t} WHERE world_id = ${w} AND campaign_id IS NULL`;
 const RANKS_OF_WORLD = (w: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ${w} AND p.campaign_id IS NULL`;
@@ -63,6 +63,7 @@ const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: num
   discoveries: { world: () => "0", campaign: (c) => `campaign_id = ${c}` },
   objectives: { world: () => "0", campaign: (c) => `campaign_id = ${c}` },
   discovery_links: { world: () => "0", campaign: (c) => `from_id IN (SELECT id FROM discoveries WHERE campaign_id = ${c})` },
+  campaign_characters: { world: () => "0", campaign: (c) => `campaign_id = ${c}` }, // the GM's named characters (P5b-7d-2b-1)
   actions: {
     world: (w) => `item_id IN (${OF_WORLD("items", w)}) OR creature_id IN (${OF_WORLD("creatures", w)}) OR rank_id IN (${RANKS_OF_WORLD(w)})`,
     campaign: (c) => `item_id IN (SELECT id FROM items WHERE campaign_id = ${c}) OR creature_id IN (SELECT id FROM creatures WHERE campaign_id = ${c}) OR rank_id IN (${RANKS_OF_CAMPAIGN(c)})`,
@@ -95,6 +96,9 @@ function ensureVersionTable(t: Versioned): string[] {
 }
 const columns = new Map<Versioned, string>();
 const cols = (t: Versioned) => { let c = columns.get(t); if (!c) { c = ensureVersionTable(t).join(", "); columns.set(t, c); } return c; };
+
+/** Makes sure a table's version table exists with all its columns (for SQL that reads it directly: lib/db/runCharacters.ts). */
+export const ensureVersioned = (t: Versioned): void => { cols(t); };
 
 /** Publishes the world's working state as its next version; returns its number. */
 export function publishWorld(worldId: number): number {
@@ -173,7 +177,21 @@ export const runCampaignPin = cache((runId: number): number | undefined =>
 export function pinRun(runId: number, version: number): void {
   const r = db.prepare<[number], { c: number }>("SELECT campaign_id AS c FROM runs WHERE id = ?").get(runId);
   if (!r || !db.prepare("SELECT 1 FROM campaign_versions WHERE campaign_id = ? AND version = ?").get(r.c, version)) throw new Error(`No version ${version} of that campaign`);
-  db.prepare("UPDATE runs SET campaign_version = ? WHERE id = ?").run(version, runId);
+  cols("campaign_characters");
+  db.transaction(() => {
+    // The campaign's characters (P5b-7d-2b-1): a copy of one the new version no longer has stays in the run (what
+    // happened to them is the run's), keeping the campaign's values it had as its own; one new in this version is copied in.
+    const was = runCampaignPin(runId);
+    if (was !== undefined)
+      db.prepare(`UPDATE run_characters SET (own, creature_id) = (SELECT json_patch(d.own, run_characters.own), d.creature_id FROM campaign_characters_v d
+          WHERE d.id = run_characters.campaign_character_id AND d.v_campaign = @c AND d.v_version = @was), campaign_character_id = NULL
+        WHERE run_id = @run AND campaign_character_id IS NOT NULL
+          AND campaign_character_id NOT IN (SELECT id FROM campaign_characters_v WHERE v_campaign = @c AND v_version = @version)`)
+        .run({ run: runId, c: r.c, was, version });
+    db.prepare(`INSERT OR IGNORE INTO run_characters (run_id, creature_id, campaign_character_id) SELECT @run, creature_id, id
+      FROM campaign_characters_v WHERE v_campaign = @c AND v_version = @version`).run({ run: runId, c: r.c, version });
+    db.prepare("UPDATE runs SET campaign_version = ? WHERE id = ?").run(version, runId);
+  })();
 }
 const campaignVersionWorld = cache((campaignId: number, version: number): number | undefined =>
   db.prepare<[number, number], { w: number }>("SELECT world_version AS w FROM campaign_versions WHERE campaign_id = ? AND version = ?").get(campaignId, version)?.w);
