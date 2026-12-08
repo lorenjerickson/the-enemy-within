@@ -1,18 +1,20 @@
 import { db } from "@/lib/db/connection";
 import { PLAY_RUN } from "@/lib/db/runState";
+import type { RunScope } from "@tew/services/scope";
 import { HEAD, from, runPin, type Pin } from "@/lib/db/versions";
 
 export type VarValue = number | string | boolean | null;
 
-export function getVars(): Record<string, VarValue> {
-  const rows = db.prepare<[], { key: string; value: string }>("SELECT key, value FROM game_vars").all();
+/** A run's game variables (P5b-7d-1). */
+export function getVars(run: RunScope): Record<string, VarValue> {
+  const rows = db.prepare<[number], { key: string; value: string }>("SELECT key, value FROM game_vars WHERE run_id = ?").all(run.runId);
   return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)]));
 }
 
-export function saveVars(vars: Record<string, VarValue>): void {
-  db.exec("DELETE FROM game_vars");
-  const insert = db.prepare<[string, string]>("INSERT INTO game_vars (key, value) VALUES (?, ?)");
-  for (const [k, v] of Object.entries(vars)) if (v !== null) insert.run(k, JSON.stringify(v));
+export function saveVars(run: RunScope, vars: Record<string, VarValue>): void {
+  db.prepare<[number]>("DELETE FROM game_vars WHERE run_id = ?").run(run.runId);
+  const insert = db.prepare<[number, string, string]>("INSERT INTO game_vars (run_id, key, value) VALUES (?, ?, ?)");
+  for (const [k, v] of Object.entries(vars)) if (v !== null) insert.run(run.runId, k, JSON.stringify(v));
 }
 
 // ---------- Script triggers (ON … DO, left waiting by scripts) ----------
@@ -35,33 +37,35 @@ type ScriptTriggerRow = Omit<ScriptTrigger, "prelude" | "watches" | "held_at_las
 
 const toScriptTrigger = (r: ScriptTriggerRow): ScriptTrigger => ({ ...r, prelude: JSON.parse(r.prelude), watches: JSON.parse(r.watches), held_at_last_check: !!r.held_at_last_check });
 
-export function addScriptTrigger(t: Pick<ScriptTrigger, "prelude" | "condition" | "action" | "level_id" | "created"> & { watches: Record<string, unknown> }): void {
-  db.prepare<[string, string, string, string, number | null, number]>(
-    "INSERT INTO script_triggers (prelude, condition, action, watches, level_id, created) VALUES (?, ?, ?, ?, ?, ?)"
-  ).run(JSON.stringify(t.prelude), t.condition, t.action, JSON.stringify(t.watches), t.level_id, t.created);
+/** A run's trigger (P5b-7d-1); returns its id. */
+export function addScriptTrigger(run: RunScope, t: Pick<ScriptTrigger, "prelude" | "condition" | "action" | "level_id" | "created"> & { watches: Record<string, unknown> }): number {
+  return Number(db.prepare<[number, string, string, string, string, number | null, number]>(
+    "INSERT INTO script_triggers (run_id, prelude, condition, action, watches, level_id, created) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).run(run.runId, JSON.stringify(t.prelude), t.condition, t.action, JSON.stringify(t.watches), t.level_id, t.created).lastInsertRowid);
 }
 
-/** Triggers still watching (not failed), oldest first. */
-export function listActiveScriptTriggers(): ScriptTrigger[] {
-  return db.prepare<[], ScriptTriggerRow>("SELECT * FROM script_triggers WHERE error IS NULL ORDER BY id").all().map(toScriptTrigger);
+/** A run's triggers still watching (not failed), oldest first. */
+export function listActiveScriptTriggers(run: RunScope): ScriptTrigger[] {
+  return db.prepare<[number], ScriptTriggerRow>("SELECT * FROM script_triggers WHERE run_id = ? AND error IS NULL ORDER BY id").all(run.runId).map(toScriptTrigger);
 }
 
-export function listScriptTriggers(): ScriptTrigger[] {
-  return db.prepare<[], ScriptTriggerRow>("SELECT * FROM script_triggers ORDER BY id").all().map(toScriptTrigger);
+export function listScriptTriggers(run: RunScope): ScriptTrigger[] {
+  return db.prepare<[number], ScriptTriggerRow>("SELECT * FROM script_triggers WHERE run_id = ? ORDER BY id").all(run.runId).map(toScriptTrigger);
 }
 
 /** Records a check: whether the condition held, the watched values seen, and the time if it went off. */
-export function recordScriptTriggerCheck(id: number, held: boolean, watches: Record<string, VarValue>, firedAt: number | null): void {
-  db.prepare<[number, string, number | null, number]>("UPDATE script_triggers SET held_at_last_check = ?, watches = ?, fired = COALESCE(?, fired) WHERE id = ?")
-    .run(held ? 1 : 0, JSON.stringify(watches), firedAt, id);
+export function recordScriptTriggerCheck(run: RunScope, id: number, held: boolean, watches: Record<string, VarValue>, firedAt: number | null): void {
+  db.prepare<[number, string, number | null, number, number]>("UPDATE script_triggers SET held_at_last_check = ?, watches = ?, fired = COALESCE(?, fired) WHERE id = ? AND run_id = ?")
+    .run(held ? 1 : 0, JSON.stringify(watches), firedAt, id, run.runId);
 }
 
-export function failScriptTrigger(id: number, error: string): void {
-  db.prepare<[string, number]>("UPDATE script_triggers SET error = ? WHERE id = ?").run(error, id);
+export function failScriptTrigger(run: RunScope, id: number, error: string): void {
+  db.prepare<[string, number, number]>("UPDATE script_triggers SET error = ? WHERE id = ? AND run_id = ?").run(error, id, run.runId);
 }
 
-export function deleteScriptTrigger(id: number): void {
-  db.prepare<[number]>("DELETE FROM script_triggers WHERE id = ?").run(id);
+/** Only the run's own (another run's id does nothing). */
+export function deleteScriptTrigger(run: RunScope, id: number): void {
+  db.prepare<[number, number]>("DELETE FROM script_triggers WHERE id = ? AND run_id = ?").run(id, run.runId);
 }
 
 export interface MapSecret {

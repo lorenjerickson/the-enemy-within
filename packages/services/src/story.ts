@@ -1,7 +1,7 @@
 import type { CharacterId, Discovery, DiscoveryId, JournalEntry, Objective, ObjectiveId, ObjectiveStatus } from "@tew/domain";
 import type { CalendarService } from "./calendar.ts";
 import type { About, JournalRepository } from "./journal.ts";
-import type { CampaignScope } from "./scope.ts";
+import type { CampaignScope, RunScope } from "./scope.ts";
 
 /** A discovery as written by the GM (the repository gives it its id and story). */
 export type DiscoveryFields = Omit<Discovery, "id" | "storyId">;
@@ -76,19 +76,19 @@ export interface StoryService {
   /** Who an objective is for: its characters, or the whole party when it names none. */
   recipients(scope: CampaignScope, objectiveId: ObjectiveId): CharacterId[];
   /** Writes each known objective into the journals of everyone it's for who doesn't have it yet. */
-  syncObjectiveJournals(scope: CampaignScope): void;
+  syncObjectiveJournals(scope: RunScope): void;
 
   /**
    * A discovery is revealed to some of the party (by default all of it): its title and text go into their journals.
    * The first time it's found, it's marked found and an objective it grants becomes known; its "when found" script, if
    * it has one, comes back for the caller to run.
    */
-  reveal(scope: CampaignScope, id: DiscoveryId, characterIds?: CharacterId[]): ScriptToRun | null;
+  reveal(scope: RunScope, id: DiscoveryId, characterIds?: CharacterId[]): ScriptToRun | null;
   /**
    * An objective is settled (by the GM, or by a script): its status is recorded; on success its reward discovery is
    * revealed to those it's for; then its reward or penalty script. The steps come back in order for the caller.
    */
-  settle(scope: CampaignScope, id: ObjectiveId, status: ObjectiveStatus): Step[];
+  settle(scope: RunScope, id: ObjectiveId, status: ObjectiveStatus): Step[];
 }
 
 export function storyService(
@@ -98,12 +98,12 @@ export function storyService(
     const o = story.objective(scope, id);
     return o?.characterIds.length ? o.characterIds : party(scope);
   };
-  const write = (scope: CampaignScope, c: CharacterId, about: About, title: string, text: string) =>
+  const write = (scope: RunScope, c: CharacterId, about: About, title: string, text: string) =>
     journal.add(scope, c, about, { title, text, created: calendar.now(scope) });
-  const syncObjectiveJournals = (scope: CampaignScope) => {
+  const syncObjectiveJournals = (scope: RunScope) => {
     for (const o of story.objectives(scope)) if (o.revealed) for (const c of recipients(scope, o.id)) write(scope, c, { objectiveId: o.id }, o.title, o.description);
   };
-  const reveal = (scope: CampaignScope, id: DiscoveryId, characterIds?: CharacterId[]): ScriptToRun | null => {
+  const reveal = (scope: RunScope, id: DiscoveryId, characterIds?: CharacterId[]): ScriptToRun | null => {
     const d = story.discovery(scope, id);
     if (!d) return null;
     for (const c of characterIds ?? party(scope)) write(scope, c, { discoveryId: id }, d.title, d.text);

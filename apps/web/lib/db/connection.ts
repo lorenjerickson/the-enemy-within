@@ -321,7 +321,8 @@ addColumn("characters", "in_party", "INTEGER NOT NULL DEFAULT 0"); // 1 = a play
 addColumn("characters", "player_id", "INTEGER REFERENCES users(id)"); // the player who plays it (sees its journal)
 // Game time, in minutes since the campaign began, moved forward by the GM; and named timers measured against it.
 db.exec(`CREATE TABLE IF NOT EXISTS calendar (id INTEGER PRIMARY KEY CHECK (id = 1), now REAL NOT NULL DEFAULT 0)`);
-db.exec("INSERT OR IGNORE INTO calendar (id, now) VALUES (1, 0)");
+// The single clock of before runs (P5b-7d-1 rebuilds it as one clock per run, lib/db/migrations.ts).
+if (db.prepare<[], { name: string }>("PRAGMA table_info(calendar)").all().some((c) => c.name === "id")) db.exec("INSERT OR IGNORE INTO calendar (id, now) VALUES (1, 0)");
 db.exec(`CREATE TABLE IF NOT EXISTS timers (name TEXT PRIMARY KEY, started REAL NOT NULL)`);
 addColumn("timers", "duration", "REAL"); // minutes until it expires; null = never
 // ON … THEN triggers made by scripts: checked whenever game state changes, run once when the condition holds.

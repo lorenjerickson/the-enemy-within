@@ -1,3 +1,4 @@
+import type { RunScope } from "@tew/services/scope";
 // Builders for database tests: each test file has its own empty database (see tests/register.mjs).
 import { db } from "@/lib/db/connection";
 import { saveCharacter } from "@/lib/characters";
@@ -30,3 +31,6 @@ export function level(name = "Ground"): number {
   saveLocation(null, { parentId: null, name: `Place ${name}`, description: "" });
   return addLevel(lastId("locations"), name);
 }
+
+/** Run 1, as tests name it (the storage and scope rules: no default run, tests build their scopes). */
+export const RUN = { worldId: 1, campaignId: 1, runId: 1 } as RunScope;

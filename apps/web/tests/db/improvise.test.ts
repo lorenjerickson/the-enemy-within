@@ -1,7 +1,7 @@
 import { forRounds } from "@tew/engine/effects";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, level } from "./seed";
+import { character, level, RUN } from "./seed";
 import { listEffectInstances } from "@/lib/db/effects";
 import { effectToApply, saveEffectDef } from "@/lib/db/effectCatalog";
 import { getVars } from "@/lib/db/story";
@@ -33,12 +33,12 @@ test("the GM settles it (cost, roll, outcomes); it plays out by the roll: succes
   setImproviseRolled(id, { total: 8, natural: 6 });
   const told = playImprovisation(getImprovisation(id)!);
   assert.deepEqual(told.get(tok), ["Kick the barrel: it doesn't work.", "It won't budge."]);
-  assert.notEqual(getVars().barrel, "gone");
+  assert.notEqual(getVars(RUN).barrel, "gone");
   assert.equal(getImprovisation(id)!.status, "done");
   const id2 = askImprovise(lv, tok, "again");
   agreeImprovisation(id2, { name: "Kick it again", cost: "action", seconds: 2, roll: null, success: { kind: "script", script: "game.vars.barrel = 'gone'" } });
   playImprovisation(getImprovisation(id2)!);
-  assert.equal(getVars().barrel, "gone");
+  assert.equal(getVars(RUN).barrel, "gone");
 });
 
 test("an effect outcome on the improviser (or someone else)", () => {
@@ -69,7 +69,7 @@ test("settled: a player is asked for its roll; out of combat it plays out when t
   const id2 = askImprovise(lv, tok, "shout");
   agreeImprovisation(id2, { name: "Shout", cost: "free", seconds: 0, roll: null, success: { kind: "script", script: "game.vars.shouted = true" } });
   startImprovisation(id2);
-  assert.equal(getVars().shouted, true);
+  assert.equal(getVars(RUN).shouted, true);
 });
 
 test("in a round: an agreed (and rolled) improvisation goes into the plan as one step at its cost and time; done, it plays out after the round", async () => {

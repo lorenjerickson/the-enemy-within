@@ -3,7 +3,7 @@ import { addLastingArea, getLastingArea } from "@/lib/levelHazards";
 import { UNTIL_REMOVED, areaFromDrawn } from "@/lib/aoe";
 import type { Hazard } from "@/lib/hazards";
 import assert from "node:assert/strict";
-import { character, level } from "./seed";
+import { character, level, RUN } from "./seed";
 import { addLight, listLights } from "./mapSetup";
 import { addMapTrigger, getMapTrigger, saveMapTrigger } from "./mapSetup";
 import { addSecret, getVars, listSecrets } from "@/lib/db/story";
@@ -36,7 +36,7 @@ test("a trigger opens a locked door, switches a light, reveals a secret and runs
   assert.equal(getDoor(door)!.locked, false);
   assert.equal(listLights(lv).find((l) => l.id === light)!.on, false);
   assert.equal(listSecrets(lv)[0].revealed, 1);
-  assert.equal(getVars().alarm, true);
+  assert.equal(getVars(RUN).alarm, true);
   assert.equal(f.stops, false);
 });
 
@@ -85,7 +85,7 @@ test("a trigger that fires when a move ends in it", () => {
   saveMapTrigger(id, { name: "Plate", firesWhen: ["end"], who: "", often: "always", outcomes: [{ kind: "script", script: "game.vars.plate += 1" }] });
   assert.equal(triggersWhereStopped(l4, tok, { x: 4, y: 4 }).length, 1);
   assert.equal(triggersWhereStopped(l4, tok, { x: 6, y: 4 }).length, 0);
-  assert.equal(getVars().plate, 1);
+  assert.equal(getVars(RUN).plate, 1);
 });
 
 test("a pressure plate: hidden until found; setting it off finds it (they're told), and players see it from then on", async () => {

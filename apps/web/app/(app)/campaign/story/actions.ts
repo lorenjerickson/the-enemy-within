@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireGm } from "@/lib/auth";
 import { checkScript } from "@/lib/script";
 import { checkGameState, fireTriggers, runAttached, runSteps } from "@/lib/game";
-import { campaignScope, services } from "@/lib/services";
+import { campaignScope, currentScope, services } from "@/lib/services";
 import { DiscoveryKind, ObjectiveStatus, type CharacterId, type DiscoveryId, type FoundWith, type ItemId, type LocationId, type ObjectiveId } from "@tew/domain";
 import type { Link } from "@tew/services/story";
 
@@ -53,7 +53,7 @@ export async function submitDiscovery(discoveryIdIn: number | null, formData: Fo
   );
   services.story.setLinks(scope, saved, links);
   if (revealTo.length) {
-    const whenFound = services.story.reveal(scope, saved, revealTo); // the first time, also makes an objective it assigns known
+    const whenFound = services.story.reveal(currentScope(), saved, revealTo); // TRANSITIONAL: the story page runs Run 1 (P5b-7d-6) // the first time, also makes an objective it assigns known
     const r = whenFound && runAttached(whenFound);
     if (r && !r.ok) throw new Error(`Saved and revealed, but its "when found" script failed: ${r.error}`);
   }
@@ -95,7 +95,7 @@ export async function submitObjective(objectiveId: number | null, formData: Form
     revealed: formData.get("revealed") === "on",
     detailsRevealed: formData.get("details_revealed") === "on",
   });
-  services.story.syncObjectiveJournals(scope); // revealed: written into the journals of those it's for
+  services.story.syncObjectiveJournals(currentScope()); // revealed: written into the journals of those it's for (TRANSITIONAL: Run 1's, P5b-7d-6)
   revalidatePath("/campaign/story");
   redirect("/campaign/story?tab=objectives");
 }
@@ -129,7 +129,7 @@ export async function settleObjective(objectiveId: number, status: ObjectiveStat
   const scope = campaignScope(), o = services.story.objective(scope, objectiveId as ObjectiveId);
   if (!o) throw new Error("Unknown objective");
   if (o.status === status) return `Already ${status}.`;
-  const notes: string[] = [`Marked ${status}.`, ...runSteps(services.story.settle(scope, o.id, status))];
+  const notes: string[] = [`Marked ${status}.`, ...runSteps(services.story.settle(currentScope(), o.id, status)) /* TRANSITIONAL: Run 1's, P5b-7d-6 */];
   fireTriggers(); // e.g. ON game.objectives['x'].status = 'failed' DO …
   revalidatePath(`/campaign/story/objectives/${objectiveId}`);
   revalidatePath("/campaign/story");

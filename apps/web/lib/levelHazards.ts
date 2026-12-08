@@ -12,6 +12,7 @@ import { listVfx } from "@/lib/mapThings";
 import { listStructures } from "@/lib/structures";
 import { movementBlockers, type Segment } from "@/lib/visibility";
 import { currentScope, services } from "@/lib/services";
+import type { CampaignScope } from "@tew/services/scope";
 
 export { FOG_SIGHT_FT } from "@/lib/aoe"; // how far anyone sees into fog
 
@@ -20,16 +21,16 @@ const now = () => services.calendar.now(currentScope());
 const fieldsOf = ({ id: _id, levelId: _l, ...h }: PlacedHazard) => h;
 
 /** A level's hazards still in effect (not run out), in the order they were made. */
-export const listLastingAreas = (levelId: number, scope = currentScope()): PlacedHazard[] => hazards().hazards(scope, levelId as LevelId);
+export const listLastingAreas = (levelId: number, scope: CampaignScope = currentScope()): PlacedHazard[] => hazards().hazards(scope, levelId as LevelId);
 /** One hazard (or none: gone). */
-export const getLastingArea = (id: number, scope = currentScope()): PlacedHazard | undefined => hazards().hazard(scope, id as HazardId);
+export const getLastingArea = (id: number, scope: CampaignScope = currentScope()): PlacedHazard | undefined => hazards().hazard(scope, id as HazardId);
 /** Makes a hazard (those run out go first); returns its id. */
-export const addLastingArea = (levelId: number, a: Omit<Hazard, "id">, scope = currentScope()): number => hazards().addHazard(scope, levelId as LevelId, a);
+export const addLastingArea = (levelId: number, a: Omit<Hazard, "id">, scope: CampaignScope = currentScope()): number => hazards().addHazard(scope, levelId as LevelId, a);
 /** The GM (or play) changes a hazard: everything but where it is. */
-export const updateLastingArea = (id: number, a: Omit<Hazard, "id">, scope = currentScope()): void => hazards().saveHazard(scope, id as HazardId, a);
-export const removeLastingArea = (id: number, scope = currentScope()): void => hazards().removeHazard(scope, id as HazardId);
+export const updateLastingArea = (id: number, a: Omit<Hazard, "id">, scope: CampaignScope = currentScope()): void => hazards().saveHazard(scope, id as HazardId, a);
+export const removeLastingArea = (id: number, scope: CampaignScope = currentScope()): void => hazards().removeHazard(scope, id as HazardId);
 /** Deactivated (its effects end as if left) or resumed: a trigger, a script, the GM. */
-export const setLastingAreaOff = (id: number, off: boolean, scope = currentScope()): void => hazards().setDeactivated(scope, id as HazardId, off);
+export const setLastingAreaOff = (id: number, off: boolean, scope: CampaignScope = currentScope()): void => hazards().setDeactivated(scope, id as HazardId, off);
 /** A hidden hazard is found (players see it from now on). */
 export const setLastingAreaFound = (id: number): void => hazards().setFound(currentScope(), id as HazardId);
 /** Hazards (on any level) that a script condition activates or deactivates. */

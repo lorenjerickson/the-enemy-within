@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { UserId } from "@tew/domain";
 import type { GameSessionRepository } from "../gameSessions.ts";
-import type { CampaignScope } from "../scope.ts";
+import type { RunScope } from "../scope.ts";
 
 /**
  * What every GameSessionRepository must do. Give it a repository whose campaign has no sessions yet, and two users who
  * exist (members and presence refer to them); each test ends the sessions it opens, so they don't depend on each other's.
  */
-export function gameSessionsContract(name: string, repo: () => GameSessionRepository, scope: CampaignScope, players: () => [UserId, UserId]): void {
+export function gameSessionsContract(name: string, repo: () => GameSessionRepository, scope: RunScope, players: () => [UserId, UserId]): void {
 
   test(`${name}: sessions are numbered as opened, listed most recent first; the open one is the one not ended`, () => {
     const r = repo(), before = r.sessions(scope).length;

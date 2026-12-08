@@ -1,7 +1,7 @@
 import { forRounds } from "@tew/engine/effects";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, level } from "./seed";
+import { character, level, RUN } from "./seed";
 import { addVfx } from "./mapSetup";
 import { addLastingArea, listHazards, spreadFire, getLastingArea, listLastingAreas } from "@/lib/levelHazards";
 import { sqliteUsers } from "@/lib/db/usersRepository";
@@ -18,7 +18,7 @@ import { fireTrigger } from "@/app/(play)/play/mapTriggers";
 import { UNTIL_REMOVED, areaFromDrawn, inArea, playersSee, type LastingArea } from "@/lib/aoe";
 
 const wall = (o: Partial<Omit<LastingArea, "id">> = {}): Omit<LastingArea, "id"> => ({ effectsWhenEnds: "ends",
-  name: "Fire wall", look: "fire", area: { shape: "line", origin: { x: 3.5, y: -2 }, dir: Math.PI / 2, size: 10 }, damage: "6", dc: 40, save: "agility", half: true, ends: getGameTime() + 10, ...o,
+  name: "Fire wall", look: "fire", area: { shape: "line", origin: { x: 3.5, y: -2 }, dir: Math.PI / 2, size: 10 }, damage: "6", dc: 40, save: "agility", half: true, ends: getGameTime(RUN) + 10, ...o,
 });
 const row = (y: number, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ x: from + i, y }));
 
@@ -43,7 +43,7 @@ test("a save for half; starting inside it or walking along inside it isn't comin
   walkRoute(lv, b, [{ x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 }]);
   assert.equal(tokenHealth(b)!.current, 20, "already in it");
   const lv2 = level();
-  addLastingArea(lv2, wall({ ends: getGameTime() - 1 }));
+  addLastingArea(lv2, wall({ ends: getGameTime(RUN) - 1 }));
   const c = placeCharacterToken(lv2, character("Dee", { health: "20" }), 1, 1);
   walkRoute(lv2, c, row(1, 1, 5));
   assert.equal(tokenHealth(c)!.current, 20, "burnt out");
@@ -150,7 +150,7 @@ test("out of a round: a fire map effect (or a fire area) touching a flammable ar
   const lit = getLastingArea(oil)!;
   assert.equal(lit.name, "Oil slick (burning)");
   assert.equal(lit.damageType, "fire");
-  assert.ok(lit.ends < UNTIL_REMOVED && lit.ends > getGameTime());
+  assert.ok(lit.ends < UNTIL_REMOVED && lit.ends > getGameTime(RUN));
 });
 
 test("a trigger outcome sets an area off (it catches whoever is in it now) or switches it off and on (the lever and the trap door)", () => {

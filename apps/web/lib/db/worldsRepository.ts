@@ -33,3 +33,10 @@ export const runScope = cache((runId: number): CampaignScope & { runId: number }
   if (!r) throw new Error(`No run ${runId}`);
   return { worldId: r.worldId as WorldId, campaignId: r.campaignId as CampaignId, runId };
 });
+
+/** Storage for a run's game state accepts a run that's there, in that campaign and world (P5b-7d; never a default). */
+export function knownRun(scope: { worldId: number; campaignId: number; runId: number }): void {
+  if (!runIn(scope.runId, scope.campaignId, scope.worldId)) throw new Error(`No run ${scope.runId} in campaign ${scope.campaignId}, world ${scope.worldId}`);
+}
+const runIn = cache((runId: number, campaignId: number, worldId: number) =>
+  !!db.prepare<[number, number, number], { id: number }>("SELECT r.id FROM runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = ? AND r.campaign_id = ? AND c.world_id = ?").get(runId, campaignId, worldId));

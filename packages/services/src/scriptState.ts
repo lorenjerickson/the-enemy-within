@@ -1,6 +1,6 @@
 import type { ScriptTrigger, VarValue } from "@tew/domain";
 import type { CalendarService } from "./calendar.ts";
-import type { CampaignScope } from "./scope.ts";
+import type { RunScope } from "./scope.ts";
 
 /** A trigger as a script leaves it waiting (the repository gives it an id; it starts not held, never fired). */
 export type NewTrigger = Pick<ScriptTrigger, "prelude" | "condition" | "action" | "watches" | "levelId" | "created">;
@@ -11,35 +11,35 @@ export type NewTrigger = Pick<ScriptTrigger, "prelude" | "condition" | "action" 
  * Contract: contracts/scriptState.ts.
  */
 export interface ScriptStateRepository {
-  vars(scope: CampaignScope): Record<string, VarValue>;
+  vars(scope: RunScope): Record<string, VarValue>;
   /** Replaces all the variables; a null removes one. */
-  saveVars(scope: CampaignScope, vars: Record<string, VarValue>): void;
+  saveVars(scope: RunScope, vars: Record<string, VarValue>): void;
 
   /** Leaves a trigger waiting; returns its id. */
-  addTrigger(scope: CampaignScope, t: NewTrigger): number;
+  addTrigger(scope: RunScope, t: NewTrigger): number;
   /** Every trigger, oldest first. */
-  triggers(scope: CampaignScope): ScriptTrigger[];
+  triggers(scope: RunScope): ScriptTrigger[];
   /** Triggers still watching (not failed), oldest first. */
-  activeTriggers(scope: CampaignScope): ScriptTrigger[];
+  activeTriggers(scope: RunScope): ScriptTrigger[];
   /** Records a check: whether the condition held, the watched values seen, and (if it went off) when. */
-  recordCheck(scope: CampaignScope, id: number, held: boolean, watches: Record<string, VarValue>, firedAt: number | null): void;
+  recordCheck(scope: RunScope, id: number, held: boolean, watches: Record<string, VarValue>, firedAt: number | null): void;
   /** Stops a trigger that failed, keeping why. */
-  failTrigger(scope: CampaignScope, id: number, error: string): void;
-  deleteTrigger(scope: CampaignScope, id: number): void;
+  failTrigger(scope: RunScope, id: number, error: string): void;
+  deleteTrigger(scope: RunScope, id: number): void;
 }
 
 /** Scripts' saved state, with the campaign's game time stamped where it's due. */
 export interface ScriptStateService {
-  vars(scope: CampaignScope): Record<string, VarValue>;
-  saveVars(scope: CampaignScope, vars: Record<string, VarValue>): void;
+  vars(scope: RunScope): Record<string, VarValue>;
+  saveVars(scope: RunScope, vars: Record<string, VarValue>): void;
   /** Leaves a trigger waiting, made now (the campaign's game time). */
-  addTrigger(scope: CampaignScope, t: Omit<NewTrigger, "created">): number;
-  triggers(scope: CampaignScope): ScriptTrigger[];
-  activeTriggers(scope: CampaignScope): ScriptTrigger[];
+  addTrigger(scope: RunScope, t: Omit<NewTrigger, "created">): number;
+  triggers(scope: RunScope): ScriptTrigger[];
+  activeTriggers(scope: RunScope): ScriptTrigger[];
   /** Records a check; if it fires, now is when it went off. */
-  recordCheck(scope: CampaignScope, id: number, held: boolean, watches: Record<string, VarValue>, fires: boolean): void;
-  failTrigger(scope: CampaignScope, id: number, error: string): void;
-  deleteTrigger(scope: CampaignScope, id: number): void;
+  recordCheck(scope: RunScope, id: number, held: boolean, watches: Record<string, VarValue>, fires: boolean): void;
+  failTrigger(scope: RunScope, id: number, error: string): void;
+  deleteTrigger(scope: RunScope, id: number): void;
 }
 
 export function scriptStateService(repo: ScriptStateRepository, calendar: CalendarService): ScriptStateService {

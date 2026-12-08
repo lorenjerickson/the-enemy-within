@@ -1,5 +1,5 @@
 import type { Timer } from "@tew/domain";
-import type { CampaignScope } from "./scope.ts";
+import type { RunScope } from "./scope.ts";
 
 /** A timer as it's saved: the campaign comes from the scope. */
 export type TimerSpec = Omit<Timer, "campaignId">;
@@ -10,13 +10,13 @@ export type TimerSpec = Omit<Timer, "campaignId">;
  */
 export interface CalendarRepository {
   /** Game minutes since the campaign began (0 if it never moved). */
-  gameTime(scope: CampaignScope): number;
+  gameTime(scope: RunScope): number;
   /** Sets the clock; it never goes below 0. */
-  setGameTime(scope: CampaignScope, minutes: number): void;
+  setGameTime(scope: RunScope, minutes: number): void;
   /** The campaign's timers, by name. */
-  timers(scope: CampaignScope): Timer[];
+  timers(scope: RunScope): Timer[];
   /** Replaces all the campaign's timers (scripts load them all, change them and save them back). */
-  saveTimers(scope: CampaignScope, timers: TimerSpec[]): void;
+  saveTimers(scope: RunScope, timers: TimerSpec[]): void;
 }
 
 /** Game minutes kept to a millionth, so a round's 0.1-minute steps add up exactly. */
@@ -25,16 +25,16 @@ const exact = (minutes: number) => Math.round(minutes * 1e6) / 1e6;
 /** A campaign's clock and timers: what play and scripts do with game time. */
 export interface CalendarService {
   /** Game minutes since the campaign began. */
-  now(scope: CampaignScope): number;
+  now(scope: RunScope): number;
   /** Moves the clock on (a round, the GM passing time) and returns the new time. */
-  advance(scope: CampaignScope, minutes: number): number;
+  advance(scope: RunScope, minutes: number): number;
   /** When something lasting this many minutes from now ends (an improvisation, a hazard's duration). */
-  later(scope: CampaignScope, minutes: number): number;
+  later(scope: RunScope, minutes: number): number;
   /** Sets the clock outright (scripts); never below 0. */
-  setTime(scope: CampaignScope, minutes: number): void;
-  timers(scope: CampaignScope): Timer[];
+  setTime(scope: RunScope, minutes: number): void;
+  timers(scope: RunScope): Timer[];
   /** Replaces all the campaign's timers (scripts). */
-  saveTimers(scope: CampaignScope, timers: TimerSpec[]): void;
+  saveTimers(scope: RunScope, timers: TimerSpec[]): void;
 }
 
 export function calendarService(repo: CalendarRepository): CalendarService {

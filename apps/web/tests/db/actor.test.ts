@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character, creature, level } from "./seed";
+import { character, creature, level, RUN } from "./seed";
 import { addCreatureToken, placeCharacterToken } from "@/lib/tokens";
 import { beginGameSession, setSessionMember, startGameSession } from "@/lib/db/sessions";
 import type { User } from "@tew/domain";
@@ -25,10 +25,10 @@ test("the GM acting as a token: an absent player's plays them, a present player'
   const rat = addCreatureToken(lv, creature("Rat"), 0, 0);
   const a = placeCharacterToken(lv, owned("Rex", absent), 1, 0), h = placeCharacterToken(lv, owned("Betty", here), 2, 0), o = placeCharacterToken(lv, owned("Tully", out), 3, 0);
   assert.equal(resolveActor(gm, { token: rat }), gm, "no session under way: the GM");
-  const s = startGameSession("{}");
-  beginGameSession(s);
-  setSessionMember(s, absent.id, "gm");
-  setSessionMember(s, out.id, "removed");
+  const s = startGameSession(RUN, { startedAt: new Date().toISOString(), gameTime: 0, startState: "{}" });
+  beginGameSession(RUN, s);
+  setSessionMember(RUN, s, absent.id, "gm");
+  setSessionMember(RUN, s, out.id, "removed");
   assert.deepEqual(resolveActor(gm, { token: rat }), { ...gm, actingToken: rat });
   const played = resolveActor(gm, { token: a });
   assert.equal(played.id, absent.id);

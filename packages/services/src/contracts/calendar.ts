@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CalendarRepository } from "../calendar.ts";
-import type { CampaignScope } from "../scope.ts";
+import type { RunScope } from "../scope.ts";
 
 /**
  * What every CalendarRepository must do, whatever stores it (SQLite now, PostgreSQL from Phase 5). Call it from an
  * implementation's test file with a fresh repository; it leaves the clock at 0 and no timers behind.
  */
-export function calendarContract(name: string, repo: () => CalendarRepository, scope: CampaignScope): void {
+export function calendarContract(name: string, repo: () => CalendarRepository, scope: RunScope): void {
   const fresh = () => { const r = repo(); r.setGameTime(scope, 0); r.saveTimers(scope, []); return r; };
 
   test(`${name}: the clock keeps what it's set to, and never goes below 0`, () => {

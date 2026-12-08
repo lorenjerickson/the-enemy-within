@@ -9,10 +9,16 @@
  * World area's map editor) reads and writes the definition, the state new runs start from.
  */
 import { addColumn, db } from "@/lib/db/connection";
-import type { CampaignScope } from "@tew/services/scope";
+import type { CampaignScope, RunScope } from "@tew/services/scope";
 
-/** Today's only run (the run's id comes from its address in P5b-7d). */
+/** TRANSITIONAL (breaks the storage and scope rules; goes by P5b-7d-5/6): Run 1, for overlays not yet given their run. */
 export const PLAY_RUN = 1;
+
+/**
+ * TRANSITIONAL (breaks the storage and scope rules; goes by P5b-7d-6): Run 1's scope, for storage code in areas not yet
+ * converted (tokens: 7d-3; journals: 7d-2) that needs a run's clock or session. Marked so each use can be found.
+ */
+export const runOneUntilConverted = (): RunScope => ({ worldId: 1, campaignId: 1, runId: 1 }) as RunScope;
 
 /** Whether a scope is play's (a campaign's run) rather than the World area's authoring. */
 export const inPlayScope = (scope: { worldId: number; campaignId?: number }): boolean => (scope as { campaignId?: number }).campaignId !== undefined;
@@ -26,6 +32,10 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS run_objectives (run_id INTEGER NOT NULL, objective_id INTEGER NOT NULL, status TEXT NOT NULL, revealed INTEGER NOT NULL, details_revealed INTEGER NOT NULL, PRIMARY KEY (run_id, objective_id));
 `);
 addColumn("hazards", "run_id", "INTEGER"); // null: the map's (authored); set: that run's
+// The clock and sessions are a run's (P5b-7d-1): every row names its run (no default: today's became Run 1's once,
+// lib/db/migrations.ts). The calendar is one clock per run, timers and game variables keyed by name within their run
+// (tables rebuilt there).
+for (const t of ["game_sessions", "session_events", "session_members", "session_presence", "script_triggers"]) addColumn(t, "run_id", "INTEGER REFERENCES runs(id)");
 addColumn("hazards", "overrides_id", "INTEGER"); // a run's copy of this authored hazard
 addColumn("hazards", "removed", "INTEGER NOT NULL DEFAULT 0"); // a run's copy that play took away
 

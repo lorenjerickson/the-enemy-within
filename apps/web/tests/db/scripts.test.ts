@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { character } from "./seed";
+import { character, RUN } from "./seed";
 import { getCharacter } from "@/lib/characters";
 import { getVars, listActiveScriptTriggers } from "@/lib/db/story";
 import { setGameTime } from "@/lib/db/calendar";
@@ -33,7 +33,7 @@ test("the script returns its last value as JSON", () => {
 test("game.vars persist between scripts", () => {
   tryGameScript("game.vars.alarm = true\ngame.vars.visits += 2");
   tryGameScript("game.vars.visits += 1");
-  assert.deepEqual({ alarm: getVars().alarm, visits: getVars().visits }, { alarm: true, visits: 3 });
+  assert.deepEqual({ alarm: getVars(RUN).alarm, visits: getVars(RUN).visits }, { alarm: true, visits: 3 });
 });
 
 test("checkGameState asks without saving", () => {
@@ -55,23 +55,23 @@ test("select() in a script asks the GM, then carries on with the answer", () => 
 
 test("ON triggers go off once when their condition becomes true", () => {
   assert.equal(tryGameScript("ON game.vars.door == 'open' DO\n   game.vars.ambush += 1").ok, true);
-  assert.equal(listActiveScriptTriggers().length, 1);
+  assert.equal(listActiveScriptTriggers(RUN).length, 1);
   tryGameScript("game.vars.door = 'open'");
-  assert.equal(getVars().ambush, 1);
+  assert.equal(getVars(RUN).ambush, 1);
   tryGameScript("game.vars.other = 1");
-  assert.equal(getVars().ambush, 1, "not again while it stays true");
+  assert.equal(getVars(RUN).ambush, 1, "not again while it stays true");
   tryGameScript("game.vars.door = 'shut'");
   tryGameScript("game.vars.door = 'open'");
-  assert.equal(getVars().ambush, 2, "again once it becomes true again");
+  assert.equal(getVars(RUN).ambush, 2, "again once it becomes true again");
 });
 
 test("a timer trigger fires as game time passes", () => {
   tryGameScript("game.calendar.timers.start('holmes').expires(1, 'hours')");
   tryGameScript("WITH game.calendar.timers['holmes'] AS T\n   ON T.expired DO\n      game.vars.too_late = true");
-  setGameTime(30);
+  setGameTime(RUN, 30);
   fireTriggers();
-  assert.equal(getVars().too_late, undefined);
-  setGameTime(90);
+  assert.equal(getVars(RUN).too_late, undefined);
+  setGameTime(RUN, 90);
   fireTriggers();
-  assert.equal(getVars().too_late, true);
+  assert.equal(getVars(RUN).too_late, true);
 });

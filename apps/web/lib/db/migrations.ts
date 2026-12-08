@@ -330,6 +330,20 @@ export function runMigrations(): void {
     const v = publishCampaign(1);
     db.prepare("UPDATE runs SET campaign_version = ? WHERE campaign_id = 1 AND campaign_version IS NULL").run(v);
   });
+  // Once (P5b-7d-1): the clock and sessions are a run's. Today's (the calendar, sessions with their events, members and
+  // presence, script triggers) become Run 1's; timers and game variables are keyed by name within their run (rebuilt).
+  once("the clock and sessions are a run's (P5b-7d-1)", () => {
+    for (const t of ["game_sessions", "session_events", "session_members", "session_presence", "script_triggers"]) db.exec(`UPDATE ${t} SET run_id = 1 WHERE run_id IS NULL`);
+    db.exec(`CREATE TABLE calendar_by_run (run_id INTEGER PRIMARY KEY REFERENCES runs(id), now REAL NOT NULL DEFAULT 0);
+      INSERT INTO calendar_by_run (run_id, now) SELECT 1, now FROM calendar WHERE id = 1;
+      DROP TABLE calendar; ALTER TABLE calendar_by_run RENAME TO calendar;
+      CREATE TABLE timers_by_run (run_id INTEGER NOT NULL REFERENCES runs(id), name TEXT NOT NULL, started REAL NOT NULL, duration REAL, PRIMARY KEY (run_id, name));
+      INSERT INTO timers_by_run (run_id, name, started, duration) SELECT 1, name, started, duration FROM timers;
+      DROP TABLE timers; ALTER TABLE timers_by_run RENAME TO timers;
+      CREATE TABLE game_vars_by_run (run_id INTEGER NOT NULL REFERENCES runs(id), key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (run_id, key));
+      INSERT INTO game_vars_by_run (run_id, key, value) SELECT 1, key, value FROM game_vars;
+      DROP TABLE game_vars; ALTER TABLE game_vars_by_run RENAME TO game_vars;`);
+  });
   // Once (P5b-7c-2): a campaign's story is versioned, and found, status and revealed are a run's. Run 1 keeps what play
   // made of them (a copy of today's values); versions Campaign 1 published before get today's story.
   once("Run 1's story state, and story in campaign versions (P5b-7c-2)", () => {

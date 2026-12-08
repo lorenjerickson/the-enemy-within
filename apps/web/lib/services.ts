@@ -14,7 +14,7 @@ import { gameSessionsService } from "@tew/services/gameSessions";
 import { scriptStateService } from "@tew/services/scriptState";
 import { storyService } from "@tew/services/story";
 import { usersService } from "@tew/services/users";
-import { SINGLE, type CampaignScope } from "@tew/services/scope";
+import { SINGLE, type CampaignScope, type RunScope } from "@tew/services/scope";
 import { sqliteCalendar } from "@/lib/db/calendarRepository";
 import { sqliteActions, sqliteCreatures, sqliteEffects, sqliteItems, sqliteProfessions, sqliteRankGrants } from "@/lib/db/catalogRepository";
 import { sqliteUsers } from "@/lib/db/usersRepository";
@@ -34,6 +34,7 @@ import { sqliteGameSessions } from "@/lib/db/gameSessionsRepository";
 import { sqliteJournal } from "@/lib/db/journalRepository";
 import { sqliteScriptState } from "@/lib/db/scriptStateRepository";
 import { sqliteStory } from "@/lib/db/storyRepository";
+import { runOneUntilConverted } from "@/lib/db/runState";
 
 /**
  * The application services, built on the SQLite repositories (productization Phase 2). Server actions and pages call
@@ -53,7 +54,8 @@ export const services = {
   structures: structuresService(sqliteStructures),
   mapThings: mapThingsService(sqliteMapThings),
   triggers: triggersService(sqliteTriggers),
-  hazards: hazardsService(sqliteHazards, { now: (scope) => calendar.now(scope), endEffects: (_scope, id) => endAreaEffects(id) }),
+  // TRANSITIONAL (P5b-7d-5): the World area's map editor has no run, so a hazard it times uses Run 1's clock.
+  hazards: hazardsService(sqliteHazards, { now: (scope) => calendar.now("runId" in scope ? (scope as RunScope) : runOneUntilConverted()), endEffects: (_scope, id) => endAreaEffects(id) }),
   characters,
   worlds: worldsService(sqliteWorlds),
   tokens: tokensService(sqliteTokens, { sighted: (_s, id) => recordSighting(id), leftLevel: (_s, id, from) => leaveEncounter(id, from) }),
@@ -65,7 +67,10 @@ export const services = {
   story: storyService(sqliteStory, sqliteJournal, calendar, () => characters.party(SINGLE).map((c) => c.id)),
 };
 
-/** The world and campaign a request is in: Run 1's, read from storage (P5b-5), until a run can be started and chosen (P5b-7). */
-export const currentScope = (): CampaignScope => runScope(1);
+/**
+ * TRANSITIONAL (breaks the storage and scope rules; goes by P5b-7d-6, docs/work-areas.md): Run 1's scope, for code not
+ * yet given its run from the boundary.
+ */
+export const currentScope = (): RunScope => runScope(1) as RunScope;
 /** The campaign as it is now, not a run's version of it (the story page, P5b-7c-2): Run 1's campaign, without the run. */
 export const campaignScope = (): CampaignScope => { const { worldId, campaignId } = currentScope(); return { worldId, campaignId }; };

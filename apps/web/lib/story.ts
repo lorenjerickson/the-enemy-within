@@ -3,7 +3,7 @@ import { getGameTime } from "@/lib/db/calendar"; // storage reads the clock from
 import { SINGLE } from "@tew/services/scope";
 import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { from, inPlay, runPin, type Pin } from "@/lib/db/versions";
-import { PLAY_RUN } from "@/lib/db/runState";
+import { PLAY_RUN, runOneUntilConverted } from "@/lib/db/runState";
 
 /**
  * The story: discoveries (what the party can learn) and objectives (what it's asked to do).
@@ -304,7 +304,7 @@ export function addJournalEntry(characterId: number, source: { discovery_id: num
   const has = db.prepare<[number, number], { id: number }>(`SELECT id FROM journal_entries WHERE character_id = ? AND ${column} = ?`).get(characterId, id);
   if (has) return;
   db.prepare<[number, number, string, string, number]>(`INSERT INTO journal_entries (character_id, ${column}, title, text, created) VALUES (?, ?, ?, ?, ?)`)
-    .run(characterId, id, title, text, getGameTime());
+    .run(characterId, id, title, text, getGameTime(runOneUntilConverted())); // TRANSITIONAL until journals get their run (P5b-7d-2)
 }
 
 /** A character's journal, newest first. */

@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ScriptStateRepository } from "../scriptState.ts";
-import type { CampaignScope } from "../scope.ts";
+import type { RunScope } from "../scope.ts";
 
 /** What every ScriptStateRepository must do. Each test uses triggers of its own (found by id) and sets the variables it reads. */
-export function scriptStateContract(name: string, repo: () => ScriptStateRepository, scope: CampaignScope): void {
+export function scriptStateContract(name: string, repo: () => ScriptStateRepository, scope: RunScope): void {
   test(`${name}: variables are replaced as a whole; numbers, text and flags come back as saved; null removes one`, () => {
     const r = repo();
     r.saveVars(scope, { gold: 10, door: "open", met: true, gone: null });

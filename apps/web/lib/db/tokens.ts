@@ -8,6 +8,7 @@ import { getOpenGameSession } from "@/lib/db/sessions";
 import type { Status } from "@/lib/status";
 import { getGameTime } from "@/lib/db/calendar";
 import { inPlay } from "@/lib/db/versions";
+import { runOneUntilConverted } from "@/lib/db/runState"; // TRANSITIONAL until tokens get their run (P5b-7d-3)
 
 /** The location a map level belongs to, with the level's name. */
 export function getLevelPlace(levelId: number): { location_id: number; location: string; level: string } | undefined {
@@ -209,7 +210,7 @@ export interface UnplacedCharacter {
  * Undefined when there's nothing to place (no first session running, no start area, or everyone is placed).
  */
 export function getPartyPlacement(): { start: PartyStart; unplaced: UnplacedCharacter[] } | undefined {
-  const session = getOpenGameSession();
+  const session = getOpenGameSession(runOneUntilConverted());
   if (!session || session.number !== 1 || !session.began_at) return undefined;
   const start = getPartyStart();
   if (!start) return undefined;
@@ -239,7 +240,7 @@ export function getPlayerTokenLevelId(playerId: number): number | undefined {
 }
 
 export function addTokenStatus(levelId: number, tokenId: number, status: Status, ends: number): void {
-  db.prepare("DELETE FROM token_statuses WHERE ends <= ?").run(getGameTime());
+  db.prepare("DELETE FROM token_statuses WHERE ends <= ?").run(getGameTime(runOneUntilConverted()));
   db.prepare("INSERT INTO token_statuses (level_id, token_id, ends, status) VALUES (?, ?, ?, ?)").run(levelId, tokenId, ends, JSON.stringify(status));
 }
 
@@ -247,7 +248,7 @@ export function addTokenStatus(levelId: number, tokenId: number, status: Status,
 export function listTokenStatuses(levelId: number): Map<number, (Status & { id: number; ends: number })[]> {
   const rows = db
     .prepare<[number, number], { id: number; token_id: number; ends: number; status: string }>("SELECT id, token_id, ends, status FROM token_statuses WHERE level_id = ? AND ends > ? ORDER BY id")
-    .all(levelId, getGameTime());
+    .all(levelId, getGameTime(runOneUntilConverted()));
   const out = new Map<number, (Status & { id: number; ends: number })[]>();
   for (const r of rows) out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, ends: r.ends, ...JSON.parse(r.status) }]);
   return out;
