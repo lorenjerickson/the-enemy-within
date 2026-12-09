@@ -128,6 +128,7 @@ with a meaning of its own.
 | Event | One thing that happened in a run, recorded in its event store (M50). |
 | Event store | A run's only record: its events in order (M50). |
 | Projection | State worked out from events, rebuilt by replaying them (M50, M52). |
+| Snapshot | A run's state saved at a point in its event store, at least at the end of every session, so a rebuild replays only later events; never the record (M50a). |
 | Run state | Everything about a run that's a projection (M52). |
 | Playback | Replaying a run, or a round, from its events (M53). |
 | Graph | The links between named artifacts, held in LevelGraph (M62). |
@@ -512,8 +513,19 @@ The full treatment is G0c's; the model's commitments are:
 
 - **M50. The event store is a run's only record** (45). Everything that happens in a run is an event: moves and walks
   with routes and timing, doors, lights, rolls and their dice, actions, effects, harm and health, reveals and journal
-  entries, objectives, the clock, sessions and who was present, the GM's interventions, artifacts made in play, pin
-  moves (G0 plan). The run's state is a projection, rebuilt by replaying the store.
+  entries, objectives, the clock, sessions and who was present, the GM's interventions, artifacts made in play,
+  rebases (G0 plan). The run's state is a projection, rebuilt by replaying the store.
+- **M50a. Snapshots** (Loren, r:515). So rebuilding a run's state doesn't get slower as its history grows, the run
+  keeps snapshots of its state. At minimum, **every session ends with a snapshot**; more may be taken (at a rebase, or
+  every so many events) as G0c decides. A snapshot records the position in the event store it was taken at, the
+  versions it was built against, and which version of the projection rules built it. Rebuilding starts from the
+  latest usable snapshot and replays only the events after it. Rules:
+  - a snapshot never replaces the events that built it: the event store stays the only record (M50);
+  - it must always be possible to rebuild a snapshot from the previous snapshot plus the events between them (and so,
+    by induction, from the start);
+  - a snapshot made by older projection rules can be rebuilt, from an earlier snapshot or the start, when the rules
+    change, rather than trusted;
+  - a player character's state across runs (M28, question 1) is snapshotted the same way.
 - **M51. Determinism:** dice and anything random are recorded, never rolled again; the definitions a run reads are the
   immutable versions its pins name, so a replay sees what play saw (G0 plan). A round worked out again with a save
   that arrived late gives the same answer every time (F10).
