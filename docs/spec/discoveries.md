@@ -233,6 +233,8 @@ Each has a proposed answer; "agree" accepts it.
 - **Q16. Inherited discoveries** (DR2): a campaign or run can't change a discovery it inherited, only add its own;
   changes go upstream by change request (deferred). *Proposed:* yes.
   *Answered (Loren):* agreed.
+  *Clarified (Loren, G0b review):* inherited discoveries are immutable: a child scope can't change or extend one. To
+  qualify one, the GM adds a new discovery in their own scope that links to it.
 - **Q17. Who creates discoveries in a run** (DR2): only the GM. *Proposed:* yes; players' own notes are a separate
   journal feature, if wanted.
   *Answered (Loren):* correct, but players can add notes to a discovery in their journal. **Follow-up Q17a:** are a

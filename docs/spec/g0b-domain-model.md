@@ -218,7 +218,8 @@ with a meaning of its own.
 - **M13. The layer stack** (Loren, r:217). A view of an artifact is a **projection of layers**: the world layer at
   the bottom, the campaign layer on it, the run layer uppermost. Each layer holds only what its scope adds or changes,
   keyed by artifact identity and field (a sparse overlay); reading an artifact folds the stack from the top down, the
-  first layer that has a value for a field giving it. A layer can add whole artifacts (a campaign's discovery, a
+  first layer that has a value for a field giving it. Some kinds can't be overlaid at all, only added to with new
+  artifacts: discoveries (M42). A layer can add whole artifacts (a campaign's discovery, a
   run's wandering spider) as well as change fields of ones below. The world and campaign layers are their pinned,
   immutable versions; the run layer is itself a projection of the run's events (M50). From a campaign, the world layer
   is read-only; from a run, both lower layers are (wa). A campaign never changes the world's artifacts, only adds and
@@ -462,8 +463,10 @@ The full model, with Loren's statements and answers, is [discoveries.md](discove
 
 - **M42. Discovery:** a named artifact (DR1) made at world, campaign or run scope (DR2), with a GM-facing and a
   player-facing description (DR3); optionally placed on a location map at a position (DR9, Q18). Undiscovered by
-  default (DR4). Inherited discoveries can't be changed below, only added to (Q16); only the GM makes them in a run
-  (Q17).
+  default (DR4). **Inherited discoveries are immutable** (Loren, r:465): a child scope can't change or extend one, not
+  even by overlaying a field in its layer (an exception to M13's overlays). To qualify an inherited discovery, the GM
+  adds a new discovery in their own scope that links to it (a "qualifies" link, M62). Only the GM makes discoveries in
+  a run (Q17). Whether a character has discovered one is knowledge (M46), not a change to the discovery.
 - **M43. Grants:** what a discovery gives when it's discovered: zero or more grants, each an item, a modifier (an
   attribute or skill; permanent, or for an amount of game time, often long: Q8), knowledge of a map location (marks it
   known, showing what's there without a walk: Q9) or an **assertion** (DR5, DR6). Grant is its own concept so other
@@ -579,6 +582,7 @@ reveal this discovery?" are graph walks.
 | grants | discovery → item, location (map knowledge) | DR6 |
 | holds / source | assertion → who holds it or told it | Q5 |
 | contradicts, reinforces | discovery → discovery | G1 (question 5) |
+| qualifies | a discovery → an inherited discovery it adds to | M42, r:465 |
 | rewards, assigns | objective → discovery; discovery → objective | G1, G3 |
 | knows | character → discovery (and, through it, the artifacts it's about) | Q1, Q2 |
 | journal entry shared from | character → character | Q1 |
