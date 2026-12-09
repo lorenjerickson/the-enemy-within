@@ -73,7 +73,7 @@ below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge
 |---|---|---|
 | subject | a reference to the world, campaign or run, or any artifact in it (a creature, an item, a location, a map, another discovery...) | DR5 |
 | statement | free text with links to named artifacts the player can follow to inspect them (Q6) | DR5, Q6 |
-| veracity | fact, belief, rumor or falsehood; GM-only (Q4) | DR5, Q4 |
+| veracity | truth, belief, rumor or falsehood ("truth" where DR5 says "fact", for consistency: Loren, G0b review); GM-only (Q4) | DR5, Q4 |
 | holder | optional: who holds a belief, or the source of a rumor or falsehood; visible to players (only the veracity is hidden) | Q5 |
 
 Links in a statement (Q6) are references to artifacts, like the subject, held as edges in the graph of artifacts (LevelGraph, Q6a),
@@ -177,7 +177,7 @@ Each has a proposed answer; "agree" accepts it.
 - **Q3. Journal entries are frozen copies** (DR8): a later edit to the discovery doesn't rewrite entries already
   written. *Proposed:* yes.
   *Answered (Loren):* agreed.
-- **Q4. Veracity is GM-only** (DR5): players see the statement, never whether it's a fact, belief, rumor or
+- **Q4. Veracity is GM-only** (DR5): players see the statement, never whether it's a truth, belief, rumor or
   falsehood. *Proposed:* yes.
   *Answered (Loren):* agreed.
 

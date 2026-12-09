@@ -114,7 +114,7 @@ with a meaning of its own.
 | Secret | An undiscovered discovery; not a separate thing (M42). |
 | Grant | What a discovery gives when found: an item, a modifier, map knowledge or an assertion (M43). |
 | Assertion | A claim about an artifact, with a veracity players never see (M44). |
-| Veracity | Fact, belief, rumor or falsehood (M44). |
+| Veracity | Truth, belief, rumor or falsehood (M44). |
 | Reveal path | One way a discovery can be found (M45). |
 | Journal | A character's own record of what it has learned (M47). |
 | Journal entry | A frozen copy of a discovery or objective as learned (M47). |
@@ -474,7 +474,7 @@ The full model, with Loren's statements and answers, is [discoveries.md](discove
   "may be tweaked later").
 - **M44. Assertion:** a claim about the world, campaign or run or anything in it: a subject (any artifact), a
   statement in free text with links to named artifacts that a player can follow to inspect them (Q6), a **veracity**
-  (fact, belief, rumor, falsehood) that is GM-only (Q4), and optionally who holds it or its source, which players see
+  (truth, belief, rumor, falsehood; "truth" for consistency, r:477) that is GM-only (Q4), and optionally who holds it or its source, which players see
   (Q5). The subject and the links are graph edges (section 13).
 - **M45. Reveal paths:** the ways a discovery can be revealed, any number, the first to succeed revealing it (Q11):
   a map trigger's outcome; table play and NPC conversations, both the GM revealing it by hand with the scene or NPC
