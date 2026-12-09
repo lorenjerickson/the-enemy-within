@@ -238,7 +238,7 @@ today's code does it.
 | 27 One presence | An individual exists in one place; other tokens are placeholders until a level is staged; staging moves presences. |
 | 28 Backgrounds | A further source of capabilities beside kind, profession and equipment, with its own editor. |
 | 32 No-code conditions | Objective conditions as structured data, alongside scripts. |
-| 38 Editing mid-session | Authoring while a run plays, without leaving the session. **Question below.** |
+| 38 Editing mid-session | Authoring while a run plays, without leaving the session. Changes made in a run reach the campaign or world through a GM's change request, like a merge request (J1). **Deferred until after the new backend.** |
 | 42 Grants | A discovery (or anything) grants items to take, effects and other things. |
 | 43 Secrets as discoveries | D12. |
 | 44 Simpler inventory | Not designed; the model shouldn't fix today's three places for moving gear. |
@@ -253,9 +253,12 @@ today's code does it.
 
 ## J. Questions for Loren (raised by this inventory)
 
-1. **Editing mid-session (38) and pins.** A run plays a published version, so a fix made in the world mid-session
-   reaches the run only through publish and update. Should the GM be able to publish and update in one step from the
-   session (the pin stays the rule), or should some edits (a wall in the wrong place) reach the run directly?
+1. **Editing mid-session (38) and pins.** *Answered (Loren, 2026-12-09):* world, campaign and run relate like forks
+   of a git repository, and re-forks: a campaign forks a world's version, a run forks the campaign. A change the GM
+   makes in a run stays in the run; to carry it back, the GM proposes it to the campaign or the world as a change
+   request, like a merge request, which is reviewed and accepted there. The pin stays the rule. **Deferred** until
+   after the new backend and the other greenfield work; G0b only has to leave room for it (a run's changes must be
+   identifiable against the version it forked). [r:J1]
 2. **Export and import (A9) in the new app.** Today it moves a whole server's content, replacing the target's. With event-sourced
    runs: export a world, a campaign, a run with its events, or all of them? Is it still needed once there are
    environments (G7)?
