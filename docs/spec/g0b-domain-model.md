@@ -70,7 +70,7 @@ with a meaning of its own.
 | Effect copy | An effect's own copy in each place it's used, tunable there (M22). |
 | Effect instance | An effect copy landed on an individual in play (M22). |
 | Action | Something an individual can do, granted by an item, creature, rank or background (M23). |
-| Improvise, improvisation | The action every character always has: a player's intent ruled on by the GM; each use is an improvisation, made in the run (M23a). |
+| Improvise, improvisation | The action every character always has, and the GM can use for any creature or character they control: an intent ruled on by the GM; each use is an improvisation, made in the run (M23a). |
 | Profession, rank | A chain of ranks; a rank grants modifiers, items and actions (M24). |
 | Faction | A group individuals belong to, giving default relationships (M32). |
 
@@ -301,7 +301,8 @@ versioned with their owner (wa).
 - **M23. Action:** granted by an item, a creature, a rank (or a background, M30); kind (action, bonus, free,
   reaction), time cost, range, who it can target and a targeting expression, attack and damage, an area (circle,
   cone, line; on a spot or the user; may stay as a hazard), a save, effects on the user and the target (B5).
-- **M23a. Improvise** (Loren, r:300: different from other actions). A character can always Improvise; it isn't granted by a source and has no definition in the catalogue. What it does is decided in play,
+- **M23a. Improvise** (Loren, r:300: different from other actions). A character can always Improvise, and the GM can improvise for any creature or character they control, to
+  scale and balance play (r:304). It isn't granted by a source and has no definition in the catalogue. What it does is decided in play,
   so each use is its own artifact, an **improvisation**, made in the run (M40) and recorded as events (E12, wa
   Improvise):
   - the **ask**: the player's line of intent, which holds their planning clock in a round;
@@ -313,6 +314,8 @@ versioned with their owner (wa).
     a plain miss lands where the GM places it, a natural 1 shifts it by a d8 compass point by its size;
   - the **outcome**: out of a round it plays out when rolled; in a round it plays out after the round; an effect it
     puts on someone is resisted by that player's own roll (one d20 per interaction, E9).
+  When the GM improvises for a creature or character they control, they're both asker and ruler: there's no ask to
+  wait on, and the improvisation goes straight to its ruling (with a check, if the GM wants one).
   The actor's capabilities (M31) always include Improvise. An improvisation can be kept for later: the GM may save
   a ruling as a real action in the catalogue (a change made in a run, so by change request, J1, deferred).
 - **M24. Profession and rank:** a profession is a chain of ranks (starting ranks, advancements, order kept when
