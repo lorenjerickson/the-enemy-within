@@ -268,9 +268,9 @@ today's code does it.
    identifiable against the version it forked). [r:J1]
 2. **Export and import (A9) in the new app.** *Answered (Loren, 2026-12-09):* the GM must be able to move data from
    one server to another, mostly from a personal computer where they author to a public server for play. Scope: only
-   the latest version of a campaign, with its pinned world version. Claude's reading, to confirm: the import adds to
+   the latest version of a campaign, with its pinned world version. Confirmed (Loren): the import adds to
    the target rather than replacing it, a campaign or world already there gets the new versions, and runs and
-   accounts stay behind (a player signs in on the target by link). [r:J2]
+   accounts stay behind (players are invited on the target, A3). [r:J2]
 3. **Artwork generation (A10):** *Answered (Loren, 2026-12-09):* kept as is, with OpenAI called from the server. [r:J3]
 4. **A dead character, and a campaign that ends (s:77):** *Answered (Loren, 2026-12-09):* a character who dies is
    gone: it can't be played again or return to play from the Tavern, but it may be memorialized (shown as fallen) in the
