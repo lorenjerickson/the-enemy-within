@@ -65,33 +65,32 @@ with a meaning of its own.
 | Media library | The catalogue's images, audio and video (M26). |
 | Item | A catalogue definition of a thing that can be carried, worn or used (M19). |
 | Item instance | One held item: its item, quantity, durability and wear (M34). |
-| Creature | A bestiary entry: a template for individuals (M20). |
-| Effect | A catalogue definition of something applied to an individual, helpful or harmful (M21). |
+| Creature | A bestiary entry: a template for making characters (M20). |
+| Effect | A catalogue definition of something applied to a character, helpful or harmful (M21). |
 | Effect copy | An effect's own copy in each place it's used, tunable there (M22). |
-| Effect instance | An effect copy landed on an individual in play (M22). |
-| Action | Something an individual can do, granted by an item, creature, rank or background (M23). |
+| Effect instance | An effect copy landed on a character in play (M22). |
+| Action | Something a character can do, granted by an item, creature, rank or background (M23). |
 | Improvise, improvisation | The action every character always has, and the GM can use for any creature or character they control: an intent ruled on by the GM; each use is an improvisation, made in the run (M23a). |
 | Profession, rank | A chain of ranks; a rank grants modifiers, items and actions (M24). |
-| Faction | A group individuals belong to, giving default relationships (M32). |
+| Faction | A group characters belong to, giving default relationships (M32). |
 
 **Characters and play**
 
 | Term | Meaning |
 |---|---|
-| Character | A unique instance of a creature: a player's, a campaign's, or a run's (M27, M28). |
-| Individual | Anything that can be present in play: a character or a creature instance (M32). |
-| Creature instance | One unnamed creature in a run: a bestiary entry with its own health and effects (M32). |
-| Presence | Where an individual is in play: one place at most (M32). |
-| Placeholder | A faded stand-in where an individual will appear when a level is staged; not an actor (M32). |
-| Token | An individual's presence drawn on a level in a run (M41). |
+| Character | An instance of a creature, carrying its state: a player's, a campaign's, or a run's (including the GM's placed creatures, each with a generated name) (M27, M28). |
+| Presence | Where a character is in play, its actor's one token (M32). |
+| Placeholder | A faded stand-in where a character will appear when a level is staged; not an actor (M32). |
+| Token | An actor's location and level in a run (M41). |
 | Placement | A definition of where a creature or campaign character starts on a level (M38). |
-| Actor | An individual seen through its capabilities, put together by the engine when needed, never stored (M31). |
-| Capabilities | Everything an individual can do, combined from its capability sources (M31). |
+| Actor | The aggregate representing a character in play: how it acts in the world; commands in play address it, and what persists lands on its character and token (M31). |
+| Capabilities | Everything a character can do, combined from its capability sources (M31). |
+| Naming theme | A world's or creature's prompt for generating character names (M27a). |
 | Capability source | One thing that grants capabilities: creature, profession and ranks, equipment, background (M30). |
-| Relationship | How one individual regards another: ally, enemy or neutral, directed (M32). |
+| Relationship | How one character regards another: ally, enemy or neutral, directed (M32). |
 | Party | A run's player characters (M35). |
 | Tavern | Where a player's character is when it's in no run; inferred, never set (M28). |
-| Encounter | A set of individuals on a level playing in rounds (M58). |
+| Encounter | A set of actors on a level playing in rounds (M58). |
 | Round | Six seconds of simultaneous plans, then their resolution (M59). |
 | Roll request | A save or check a player is asked to roll (M57). |
 
@@ -104,7 +103,7 @@ with a meaning of its own.
 | Map | A level's picture and how it's measured: overhead, portrait or scenic; never a grid (M36). |
 | Map part | Anything placed on a level: structures, tiles, lights, map effects, sounds, notes, controls, placements, triggers, hazards, the party start, discovery placements (M38). |
 | Map trigger | A zone or interactable thing that fires outcomes (M38). |
-| Hazard | A trap or area that catches individuals (M38). |
+| Hazard | A trap or area that catches actors (M38). |
 | Starting value, run value | A map part's state as defined, and as play has left it in a run (M39). |
 
 **The story**
@@ -297,7 +296,7 @@ versioned with their owner (wa).
 - **M22. Effect copy:** wherever an effect is used (an item, a creature, an action, a hazard, a grant), the use holds
   its own copy, tunable in place within limits (name, rounds, save DCs, numbers; never which save, damage types or
   kind of rule); catalogue edits never reach existing copies (B4). An **effect instance** is a copy landed on an
-  individual in play: the copy as it was, rounds left, who put it there (dl).
+  character in play: the copy as it was, rounds left, who put it there (dl).
 - **M23. Action:** granted by an item, a creature, a rank (or a background, M30); kind (action, bonus, free,
   reaction), time cost, range, who it can target and a targeting expression, attack and damage, an area (circle,
   cone, line; on a spot or the user; may stay as a hazard), a save, effects on the user and the target (B5).
@@ -326,14 +325,26 @@ versioned with their owner (wa).
   artifacts; artwork can be generated for items, creatures and characters from their name and description, by the
   server calling OpenAI (A10, J3). Where the bytes live is G6's (object storage).
 
-## 6. Characters, individuals and the actor
+## 6. Creatures, characters, actors and tokens
 
-- **M27. Character:** a unique instance of a creature: a layer of its own values over its template (M13). **Any
+**The four terms** (Loren, 2026-12-09, r:369; one path for players and the GM): a **creature** is a template for
+making characters; a **character** is an instance of a creature and carries its state, whoever it belongs to; an
+**actor** is the aggregate that represents a character in play, how it acts in the world; a **token** is an actor's
+location and level in a run. There's no separate kind of thing for the GM's nameless creatures: six goblins on a level
+are six characters, each with a generated name (M27a).
+
+- **M27. Character:** an instance of a creature: a layer of its own values over its template (M13). **Any
   property of the template can be overridden** by the character; a field it doesn't override reads through from the
   template (Loren, r:331). This replaces the 2026-12-07 rule of a fixed list of fields a character may hold
   (`OWN_FIELDS`, with type, hit dice, movement and actions as the template's guardrails) and G0a C1's "shown, not
   edited". Who may override what is a matter of rights, not of the model: the GM any field of their characters; a
   player only what the rules let them change on their own character (the sheet, still to be specified, J6).
+- **M27a. Generated names** (Loren, r:369). Wherever a character is made from a creature, a name is generated for it
+  and offered: a GM's placed creatures get theirs when they're made, and a player creating a character is offered a
+  name they can replace. Names come from the same OpenAI path as artwork (A10), prompted with a **naming theme**
+  (for example "Old Norse villagers"), which a world sets and a creature can override ("goblin warband"). Any name
+  can be changed by whoever has rights over the character. A generated name is recorded as it was given (an event in a
+  run), so a replay doesn't generate again (M51).
 - **M28. Whose a character is** (C2, wa):
   - **A player's character** has two relationships: its **player** (who owns and plays it; optional, because a
     removed player's characters stay with no player, A3) and its **world** (its home, required: it lives in one
@@ -346,51 +357,53 @@ versioned with their owner (wa).
   - **A campaign's character** (the GM's named characters) is the campaign's, versioned with it. A run's view of one
     is the campaign's definition plus the run's own state for it; on a rebase the run keeps its changes, and one
     the campaign dropped stays in the run as it was (wa).
-  - **A run's character** is one the GM made in play: the run's alone, an instance of a creature, made by an event
-    (wa, M12).
+  - **A run's character** is one made in the run: the GM's placed creatures when the run is built or rebased (one
+    character per placement of a creature), and any the GM adds in play. The run's alone, made by an event (wa, M12).
+    It persists in the run until it dies or the GM removes it, so a goblin that flees can return sessions later,
+    still wounded; where a survivor is between appearances is section 15, question 10.
 - **M29. Life and death.** A character who dies is **gone**: it can't be played again or return to play from the
   Tavern, but it may be memorialized (shown as fallen) in the Tavern and on its player's dashboard; the run's events
   keep its story (J4). A character in an ended run returns to the Tavern as it is (J4, M11).
-- **M30. Capability sources:** what an individual can do is combined from independent sources: its creature (kind),
+- **M30. Capability sources:** what a character can do is combined from independent sources: its creature (kind),
   its profession and ranks, its equipment (items' actions and standing effects), later its **background** (upbringing,
   trade, standing: its own source and editor, b:28), with the effects on it modifying the rest. Adding a source is
   adding one source, nothing else (dl).
-- **M31. Actor and capabilities:** not stored. The engine puts an actor together when it needs one (a round, an
-  action, a walk) from an individual, its presence and its capabilities, combined by one pure function: actions,
+- **M31. Actor and capabilities:** the actor is the **aggregate** that represents a character in play: commands in
+  play ("hit this actor", "move this actor") are addressed to it (r:369). Its capabilities are combined by one pure
+  function from the character's sources, whenever needed (a round, an action, a walk): actions,
   speeds, senses, attack and defense, resistances, saves (dl, b:P2-6e). The engine reads actions and ranks through the
   model, not through columns on each owner (b:P2-D4, P2-D5).
   **Changes go to the sources, never to the actor** (Loren, r:358). The actor is a read-only assembly: damage, an
-  effect landing, an item equipped, a rank gained are events against the source that holds them (the individual's
-  health and effect instances, its inventory, its ranks, the template or the character's own layer), and the next
-  actor is assembled from the changed sources. In aggregate terms, the **individual** is the aggregate that commands
-  change (with the sources it owns), and the actor is a projection of it. Because the actor is always the same
-  assembly from the same sources, an individual that spans sessions or runs (a player's character, M28) is the same
-  actor wherever it's assembled: there's no actor state to carry over or lose.
-- **M32. Individual:** what can be present in play: a character (any of M28's) or a creature instance (a token of a
-  bestiary entry with its own health and effects, dl). Every individual has
-  - **one presence** at most: where play happens with it (a location, level and position in feet). Elsewhere it may
-    have **placeholders**, stand-ins shown faded where it will appear when that level is staged: not an actor, no
-    turns, no sight, not a target, not in encounters. Staging a level moves each presence to its placeholder (b:27).
-    A character in the Tavern, or off the map, has no presence;
-  - **relationships**: how it regards each other individual (ally, enemy, neutral), directed and not necessarily
+  effect landing, an item equipped, a rank gained are events against the source that holds them (the character's
+  health and effect instances, its inventory, its ranks, its own layer; its token for where it is), and the actor's
+  next view is assembled from the changed sources. What persists lands on the character and its token, never on the
+  actor itself. Because the actor is always the same assembly from the same sources, a character that spans sessions
+  or runs (a player's character, M28) is the same actor wherever it's assembled: there's no actor state to carry over
+  or lose.
+- **M32. Presence and relationships** (of a character in play):
+  - **one presence** at most: its actor has one token, where play happens with it. Elsewhere it may have
+    **placeholders**, stand-ins shown faded where it will appear when that level is staged: not an actor, no turns,
+    no sight, not a target, not in encounters. Staging a level moves each presence to its placeholder (b:27). A
+    character in the Tavern, or off the map, has no token;
+  - **relationships**: how it regards each other character (ally, enemy, neutral), directed and not necessarily
     returned; defaults come from **factions** (the party, a cult, the watch, wildlife: artifacts) and the GM's stances
     between factions, then per-pair overrides set by the GM, scripts and effects (a charm: "regards its allies as
     enemies"). Replaces today's three fixed sides (b:26).
 - **M33. Health, strain and lasting effects:** health's maximum rolled once from the hit dice, then kept; current and
   temporary, whole numbers, never a negative maximum, damage taking temporary first; the GM sets or restores it (C4).
-  Strain on attributes, drained by short and long rests (C6). Lasting effects (a curse) are on the **individual**, not
+  Strain on attributes, drained by short and long rests (C6). Lasting effects (a curse) are on the **character**, not
   on a token, so a player's character carries them from run to run (J6; settles the schema draft's question 3, b:29).
   Reading health never rolls it: rolling the maximum is an event (G0 plan, item 6 of the audit, b:46).
 - **M34. Inventory:** containers each with their own contents, kept with the container; stacks to the item's max;
   stowing and equipping (two-handed empties both hands); moving between containers; refusing what doesn't fit; the GM
   adds from the catalogue or takes out (C5). The model holds what's where, not today's three places for moving gear,
-  which item 44 will redesign (b:44). An item an individual holds is an **item instance** (its item, quantity,
+  which item 44 will redesign (b:44). An item a character holds is an **item instance** (its item, quantity,
   durability and wear) so item damage has somewhere to live (b:M).
 - **M35. The party** of a run: its player characters; tags scripts put on characters; who holds a rank (C6).
 
 ## 7. The graph's view of the same things
 
-Several relationships above are links between artifacts rather than attributes: an individual's relationships
+Several relationships above are links between artifacts rather than attributes: a character's relationships
 (M32), faction membership, a character's creature (M27), a location's parent (M37). Section 13 lists every link the
 model has and which belong in the graph.
 
@@ -431,9 +444,11 @@ model has and which belong in the graph.
   wa rules 1–2).
 - **M40. Run-made map parts:** a wall fixed mid-session, a spider that wandered onto a level, an area an action left:
   made in the run by events, the run's alone (M12, wa).
-- **M41. Token:** an individual's presence on a level in a run, made from a placement when the run is built or
-  updated, or placed in play. Play moves, hurts and refits it; tokens a run already has stay where play left them
-  (wa). Hiding, statuses, standing orders and walks are the run's state about a token (sections 10, 11).
+- **M41. Token:** an actor's location and level in a run, and nothing more (r:369): how it's drawn comes from its
+  character's artwork, else its creature's. Made when its character is placed: from a placement when the run is built
+  or rebased, or in play. Play moves it; what hurts or refits it lands on the character (M31). Tokens a run already
+  has stay where play left them (wa). Hiding, statuses, standing orders and walks are the run's state about a token
+  (sections 10, 11).
 
 ## 9. Discoveries, objectives, knowledge and the journal
 
@@ -502,7 +517,7 @@ The full treatment is G0c's; the model's commitments are:
   them or keeps someone out, begins play, ends it with a summary of what changed; the session's log at game time (E1).
 - **M55. Acting as:** the GM acts as any token: plays a creature, plays an absent player's character, watches a
   present player's without acting; a player sees only their own character's view (E2). Who acted is recorded on every
-  event (the user and the individual).
+  event (the user and the actor).
 - **M56. Out-of-encounter play** is events on the run: free walks to anywhere seen, step by step, cut short by
   hazards, triggers and level links, revealing the map only as it's walked (E3, b:48); standing orders (follow,
   pursue, evade; chains; cleared when an encounter starts: E4); level links asking "Go to …?" (E5); sight (light,
@@ -514,7 +529,7 @@ The full treatment is G0c's; the model's commitments are:
   asked first; the same asked again keeps its place), validated and settled by what it's for; one d20 per
   interaction; the GM may roll for an absent or slow player (E9). Each roll records its **visibility**: everyone, GM
   only, GM and player, or player only (b:Y).
-- **M58. Encounter:** on a level, with **membership per individual** (not per level), so several encounters can run on
+- **M58. Encounter:** on a level, with **membership per actor** (not per level), so several encounters can run on
   one level at once (b:50); initiative (players roll, the GM's creatures at once, the GM may roll for anyone), a turn
   order used only for ties; ended by the GM (F1). Leaving a level by a link leaves its encounter (E5).
 - **M59. Round:** 6 seconds of simultaneous plans, one timeline per token: one action, one bonus action, one reaction;
@@ -525,7 +540,7 @@ The full treatment is G0c's; the model's commitments are:
   initiative order, interrupts, invalid steps doing nothing, incapacitation ending a plan, the same seed resolving the
   same way (F5). Combat (F6), movement round walls with blockers, bodies and contests (F7), effects (F8), hazards and
   triggers springing the second they're crossed, triggers applied after the round (F9), waiting for a save or
-  roll-off (F10). Reactions can watch another individual within a range (b:S). Playback a second at a time from a
+  roll-off (F10). Reactions can watch another actor within a range (b:S). Playback a second at a time from a
   shared start; the GM scrubs the last round (F11). Each player's own story in second person and the GM's log (F12).
   Rounds are events (plans, dice, the resolution), so a round's playback is a replay (M53).
 
@@ -561,9 +576,9 @@ reveal this discovery?" are graph walks.
 | rewards, assigns | objective → discovery; discovery → objective | G1, G3 |
 | knows | character → discovery (and, through it, the artifacts it's about) | Q1, Q2 |
 | journal entry shared from | character → character | Q1 |
-| instance of | character, creature instance → creature | C1 |
-| member of | individual → faction | b:26 |
-| regards (ally, enemy, neutral) | individual → individual; faction → faction | b:26 |
+| instance of | character → creature | C1 |
+| member of | character → faction | b:26 |
+| regards (ally, enemy, neutral) | character → character; faction → faction | b:26 |
 | inside | location → parent location; level → location; map part → level | D1 |
 | leads to | level link → level link | D3 |
 | placed as | placement → creature or campaign character | D8 |
@@ -692,3 +707,18 @@ Each has a proposal; "agree" accepts it.
    conflicts and the GM's choices from the start (G0c, G0d), and rebasing first ships with the default (downstream
    wins) plus a list of what conflicted; the view for choosing per conflict is built with change requests (38), which
    need the same comparison.
+10. **Surviving GM characters** (M28, r:369: keep the idea, sweep the corners). A character the GM placed persists in
+   the run until it dies or is removed. The corners, each with a proposal:
+   - *Where it is when it's not on a map:* the run keeps a **roster** of its characters who are alive but have no
+     token (fled out of sight, carried off, waiting). The GM sees the roster and can place any of them again, anywhere,
+     as they are (staging, M32).
+   - *Fleeing:* a character that leaves the mapped area, or that the GM takes off, loses its token and goes on the
+     roster; nothing else changes.
+   - *A rebase:* a character made from a placement stays the run's own once made: a rebase that changes or removes
+     the placement doesn't touch it (the run wins, M10), and shows as a conflict if the placement changed (M10a).
+   - *Clutter:* after a big fight the GM can dismiss the roster's characters in one go (removed, not dead); the
+     events keep their story.
+   - *Beyond the run:* a run's character never leaves its run; one worth keeping (a recurring villain) goes to the
+     campaign by change request (J1, deferred).
+   - *Players' knowledge:* players know a survivor only by what they've seen and learned of it (M17); a returning
+     goblin is recognized only if they knew it.
