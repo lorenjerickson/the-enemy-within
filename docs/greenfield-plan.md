@@ -66,12 +66,11 @@ domain model, so it's checked from every side we know before G1 starts:
    the model, not later in code.
 2. **Every item waiting in Tiers 2–4.** Each (25, 26, 27, 28, 32, 38, 42, 43, 44, 50, M, S, Y, P2-D13, P2-D14…)
    checked to fit the model without reshaping it, or the model changes now.
-3. **Worked scenarios, on paper, end to end.** At least: a world version published mid-campaign and taken up by one
-   run but not another; Sherlock in two runs of one campaign; a player's character leaving a run for the Tavern and
-   joining another; a burning character taking the stairs mid-encounter; a GM playing an absent player's character;
-   a discovery placed on a map, found, and granting an item; two encounters on one level; a round undone from its
-   events; a whole run's state rebuilt from an empty database by replaying its store, and played back as a film
-   from its first event. Each written as the commands, events and rows it produces.
+3. **Worked scenarios, on paper, end to end:** every scenario in the catalogue,
+   [greenfield-scenarios.md](greenfield-scenarios.md) (77 so far, gathered from the project's history: versions and
+   pins, characters and the actor, maps and tokens, hazards, rounds, rolls and items, the story, sessions, replay).
+   Each written as the commands, events and rows it produces. The catalogue grows during G0 as the inventory (1) and
+   the waiting items (2) turn up cases it doesn't cover.
    Every way play changes a run today (from the inventory in 1) is checked to be an event, with nothing changed
    behind the store's back.
 4. **Today's data, mapped completely.** Every table and column of the current SQLite database mapped to the model
