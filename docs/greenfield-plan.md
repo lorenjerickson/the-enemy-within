@@ -16,8 +16,8 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
 
 | Carries over | How |
 |---|---|
-| `@tew/engine` (rules, rounds, effects, exposure, sight, movement) | As is: pure and tested. Grows the actor (G5). |
-| `@tew/domain` | As is, then extended by the spec (G0). |
+| `@tew/engine` (rules, rounds, effects, exposure, sight, movement) | Pure and tested; its inputs are checked against the model in G0 (what it needs from an actor, a token, an effect) before G5 changes it. |
+| `@tew/domain` | Reviewed against the signed-off model (G0) and changed to match it: nothing is kept because it exists. |
 | `@tew/services` interfaces and contract tests | The new PostgreSQL repositories must pass the same contracts (made async). |
 | `@tew/vfx`, the map and editor components | Moved into a shared UI package and re-plumbed to the API. |
 | The decisions in [work-areas.md](work-areas.md) | The specification's starting point: four levels, versions and pins, storage and scope rules, table naming, characters as instances, placements and tokens. |
@@ -45,6 +45,28 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
   worlds, a GM playing as a character: 49 designed out).
 - The UI's plumbing: a typed client; which components move to a shared package.
 - What each later milestone builds, and the order.
+
+**G0 is not done until the model is proved, and no code is written until it is.** Everything new is built on the
+domain model, so it's checked from every side we know before G1 starts:
+1. **Every feature that exists.** An inventory of what the app does today (from its tests, the engine, the screens
+   and the playtest notes), each traced to where it lives in the model. Anything that has no place is a gap to fix in
+   the model, not later in code.
+2. **Every item waiting in Tiers 2–4.** Each (25, 26, 27, 28, 32, 38, 42, 43, 44, 50, M, S, Y, P2-D13, P2-D14…)
+   checked to fit the model without reshaping it, or the model changes now.
+3. **Worked scenarios, on paper, end to end.** At least: a world version published mid-campaign and taken up by one
+   run but not another; Sherlock in two runs of one campaign; a player's character leaving a run for the Tavern and
+   joining another; a burning character taking the stairs mid-encounter; a GM playing an absent player's character;
+   a discovery placed on a map, found, and granting an item; two encounters on one level; a round replayed and undone
+   from its events. Each written as the commands, events and rows it produces.
+4. **Today's data, mapped completely.** Every table and column of the current SQLite database mapped to the model
+   (the importer's specification, F8): nothing unmapped, nothing invented to fit.
+5. **The schema derived from the model, and checked back against it.** Every entity, relationship and rule is a
+   table, key or constraint; every table traces to the model. The draft's open questions (29) answered.
+6. **The engine's needs.** What the rules read and write (actors, tokens, effects, rolls) matches the model's shapes
+   and the event model's commands and events.
+7. **Your review and sign-off.** The model, the scenarios, the mappings and the schema reviewed together; what you
+   change goes back through 1–6. G1 starts only after you sign it off, and a change to the model after that is a
+   deliberate decision recorded in the spec, not a fix made in code.
 
 **G1. Foundation.** Monorepo layout for the new app; PostgreSQL in Docker; schema migrations; async repositories
 behind the services' contracts, passing the contract tests; checks (types, tests, dependency rules) from day one.
