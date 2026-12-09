@@ -34,8 +34,8 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
 
 **G0. The specification (no code).** One document, reviewed before anything is built:
 - The domain model: worlds, campaigns, runs, players; definitions and instances (creatures and characters, placements
-  and tokens, discoveries placed on maps, a secret being a
-  discovery not yet discovered: 43 decided); the actor and its capabilities (P2-6e, P2-D4, P2-D5), its one
+  and tokens, discoveries belonging to anything the players
+  can interact with, a secret being a discovery not yet discovered: 43 decided); the actor and its capabilities (P2-6e, P2-D4, P2-D5), its one
   presence (27), relationships (26) and the sources it's built from (kind, profession, equipment, background: 28).
   Items' rarity and quality (25) as two fields from the start.
 - The PostgreSQL schema: tiers as tables and constraints (world_, campaign_, run_, player_), versions and pins,
@@ -68,7 +68,7 @@ domain model, so it's checked from every side we know before G1 starts:
 2. **Every item waiting in Tiers 2–4.** Each (25, 26, 27, 28, 32, 38, 42, 43, 44, 50, M, S, Y, P2-D13, P2-D14…)
    checked to fit the model without reshaping it, or the model changes now.
 3. **Worked scenarios, on paper, end to end:** every scenario in the catalogue,
-   [greenfield-scenarios.md](greenfield-scenarios.md) (77 so far, gathered from the project's history: versions and
+   [greenfield-scenarios.md](greenfield-scenarios.md) (78 so far, gathered from the project's history: versions and
    pins, characters and the actor, maps and tokens, hazards, rounds, rolls and items, the story, sessions, replay).
    Each written as the commands, events and rows it produces. The catalogue grows during G0 as the inventory (1) and
    the waiting items (2) turn up cases it doesn't cover.
@@ -122,9 +122,11 @@ Parity first, area by area on the new base (each a vertical slice: schema, repos
   scripts.
 - **F3.** Characters as instances (campaign, player, run), with inventory and equipment redesigned simpler (44).
 - **F4.** Maps: locations, levels, walls and doors, lights, sounds, triggers, hazards, placements (no separate secrets:
-  discoveries are placed on maps in F5).
+  discoveries belong to whatever they're found with, F5).
 - **F5.** The story: discoveries and objectives, with secrets folded in (43; Loren: a secret is just a discovery that
-  hasn't been discovered yet), discoveries placed on maps, and what they grant (42).
+  hasn't been discovered yet), and what they grant (42). A discovery can belong to anything the players can interact
+  with (Loren): an item on a dungeon floor, a lever on a wall, an ornate door, a villager, a craftsman or shopkeeper,
+  a well, a location, a map trigger, or a spot on a map.
 - **F6.** Live play on events: sessions and the lobby, encounters, rounds, rolls (with roll visibility, Y), effects
   and hazards in play.
 - **F7.** The Tavern and membership (P2-T); joining and leaving runs.

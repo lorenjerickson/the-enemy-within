@@ -138,24 +138,27 @@ PS = the Phase 2 play session (2026-12-04); R = the playtest notes (2026-11-25).
 
 65. A rusty dagger with a gemstone in its pommel, placed on the map as a discovery: found by a Search within range,
     it can be taken and is worth something; an old size-9 boot is a clue with no value. [B42, B43]
-66. A discovery found: it's written into the journal of each character who learned it, in that run. [B41, PS]
-67. A discovery is a truth, a rumour or a belief (the GM knows which; the party never does); one contradicts another.
+66. Discoveries belong to whatever the players interact with: a lever on a wall (pulling it reveals what's behind
+    the panel), an ornate door (examining its carvings), a shopkeeper (who tells what she saw if asked), a well, a
+    location, a map trigger. Undiscovered, each is a secret; found, it's in the journal. [Loren 2026-12-08, B43]
+67. A discovery found: it's written into the journal of each character who learned it, in that run. [B41, PS]
+68. A discovery is a truth, a rumour or a belief (the GM knows which; the party never does); one contradicts another.
     [story]
-68. An objective is revealed to the party, its details later; it must succeed within 3 days, or a penalty comes two
+69. An objective is revealed to the party, its details later; it must succeed within 3 days, or a penalty comes two
     weeks later; a script or the GM settles it. [B32, story]
-69. An objective assigned to two characters in Run A, to the whole party in Run B. [P5b-7d-2a]
-70. Scripts read and change game state (`game.vars`, a hazard's `activate()`), and a hazard activates when a script
+70. An objective assigned to two characters in Run A, to the whole party in Run B. [P5b-7d-2a]
+71. Scripts read and change game state (`game.vars`, a hazard's `activate()`), and a hazard activates when a script
     condition comes true. [P, scripting]
 
 ## Sessions, time and the table
 
-71. A session: the GM opens the lobby, players join from their home page, presence is tracked, the session begins
+72. A session: the GM opens the lobby, players join from their home page, presence is tracked, the session begins
     and ends; who was present is part of the run's record. [sessions]
-72. Game time passes by rounds, by walks (6 s intervals) and by the GM; timers started by a script fire later. [calendar]
-73. A ping on the map shows for a few seconds to everyone in that run. [pings]
-74. The GM edits the map mid-session without leaving the session. [B38]
-75. A whole run's state is rebuilt from an empty database by replaying its event store, and played back as a film
+73. Game time passes by rounds, by walks (6 s intervals) and by the GM; timers started by a script fire later. [calendar]
+74. A ping on the map shows for a few seconds to everyone in that run. [pings]
+75. The GM edits the map mid-session without leaving the session. [B38]
+76. A whole run's state is rebuilt from an empty database by replaying its event store, and played back as a film
     from its first event, at any pace, to any moment. [Loren 2026-12-08]
-76. A campaign ends and its characters go back to the Tavern; a character dies: where each stands afterwards. [P2-T]
-77. Media (portraits, maps, sounds) stored once and referenced everywhere; a run's replay still shows the portrait a
+77. A campaign ends and its characters go back to the Tavern; a character dies: where each stands afterwards. [P2-T]
+78. Media (portraits, maps, sounds) stored once and referenced everywhere; a run's replay still shows the portrait a
     character had then. [P6]
