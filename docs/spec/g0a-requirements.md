@@ -24,8 +24,9 @@ today's code does it.
   app holds no passwords. [r:A3, t:users]
 - **A3. Inviting a player:** the GM creates the invitation on the server first, naming the person (by the email
   address they'll sign in with) and the roles they'll have; then shares the server's link by any channel (a text,
-  Discord). The person's first sign-in with that address makes the account with the invitation's roles. Signing in
-  without an invitation gives no account and no access. Removing a player keeps the characters they played, with no
+  Discord). The invitation makes the account, with that address and those roles; the person's first sign-in
+  with that address uses it. The user list is invite-only: a sign-in with an address that has no account is
+  rejected. Removing a player keeps the characters they played, with no
   player. [r:A3, r:J7, a:removePlayer]
 - **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own). Admins grant and
   revoke admin, with no upper limit and never fewer than one; two or more are recommended for redundancy, so while
@@ -286,6 +287,6 @@ today's code does it.
    the character, not to a run; a run changes it through events, and the character's current state must be readable
    wherever the character is (in a run, in the Tavern). The sheet's full contents are still Loren's to specify. [r:J6]
 7. **A new account's roles (A1, A3):** *Answered (Loren, 2026-12-09):* the GM sets the roles when extending the
-   invitation, on the server, before it's sent or accepted; a first sign-in gets exactly those roles. Claude's
-   reading, to confirm: the invitation is tied to the invitee's email address (the one-time code proves it), and a
-   sign-in with no invitation gets nothing. [r:J7]
+   invitation, on the server, before it's sent or accepted; a first sign-in gets exactly those roles. Confirmed
+   (Loren): the invitation is tied to the invitee's email address (the one-time code proves it). The user list is
+   invite-only: a sign-in with an email address that has no account is rejected. [r:J7]
