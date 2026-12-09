@@ -537,6 +537,10 @@ The full treatment is G0c's; the model's commitments are:
 - **M53. Playback:** a whole run can be played back from the start like a film, at any pace, to any moment (G0
   plan); what's recorded only for playback (timings, looks shown) is G0c's. Every event that shows something carries
   what its look needs (damage types, areas, strokes: b:O, 30, 31).
+  **"Previously on…"** (Loren, r:537; fast-follow after the first release, backlog 56): as a session begins, players
+  can watch the last session played back at an accelerated pace. It needs nothing new from the model: it's playback
+  of the events between the last two session snapshots (M50a), each player seeing only what their character saw and
+  knew then (fog of war and knowledge at the time, M17, M52).
 
 ## 11. Play: sessions, acting, rolls, encounters and rounds
 

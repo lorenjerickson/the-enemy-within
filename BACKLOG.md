@@ -16,6 +16,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [G0](#item-g0) | The specification: domain model, schema, events, API (no code) | Green-field | Tier 1: Next | 2026-12-08 | [docs/greenfield-plan.md](docs/greenfield-plan.md), G0. One document reviewed before anything is built; the model is proved (every existing feature, every waiting item, worked scenarios, today's data mapped, the schema traced back, the services' contracts freed of SQLite's compromises, the engine's needs) and signed off by Loren before any code (G1). Answers the schema draft's questions (29); decides the frontend's home, the database toolkit and what is event-sourced. |
 | [54](#item-54) | Design review: discoveries and what the GM knows versus what players know or can learn | Green-field | Tier 1 | 2026-12-09 | Loren (G0a review, J5): the current discovery definition is too narrow and needs a thorough design review; most things should support GM knowledge versus player knowledge, including what a skill roll can reveal. Feeds G0b. |
 | [55](#item-55) | Isometric maps | Green-field | Tier 2: fast-follow after the first release | 2026-12-09 | Loren (G0b review): a fourth map perspective beside overhead, portrait and scenic. The model keeps positions in feet in the level's own coordinates, so isometric is a way of drawing them (G0b M36). |
+| [56](#item-56) | "Previously on…": last session replayed as a session begins | Green-field | Tier 2: fast-follow after the first release | 2026-12-09 | Loren (G0b review): show players what happened last session, at an accelerated pace, as a new session begins. Playback of the last session's events (G0b M53), each player seeing only what their character saw. |
 | [G1](#item-g1) | Foundation: PostgreSQL, async repositories behind the contracts | Green-field | Tier 1 | 2026-12-08 | PostgreSQL in Docker, schema migrations, repositories passing the revised contracts (G0), checks from day one (fulfils 47, P5). |
 | [G2](#item-g2) | Auth and access | Green-field | Tier 1 | 2026-12-08 | Auth0 (from P7), roles, scope and access checked on every API call (absorbs P5b-9; 49 designed out). |
 | [G3](#item-g3) | The API | Green-field | Tier 1 | 2026-12-08 | NestJS resources and commands by scope as each area is ported; a typed client in the UI's own terms, implemented with the API's commands and queries and holding every mapping between them; changes pushed over the live gateway. |
@@ -391,6 +392,11 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 ### 41. Item secrets found on the map don't reach the journal
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
+
+<a id="item-56"></a>
+### 56. "Previously on…"
+
+Loren, 2026-12-09 (G0b review, M53): as a new session begins, show players what happened last session, played back at an accelerated pace; a fast-follow after the first release. The model already supports it: the last session's events lie between two session snapshots (M50a), and each player's playback shows only what their character saw and knew at the time.
 
 <a id="item-55"></a>
 ### 55. Isometric maps
