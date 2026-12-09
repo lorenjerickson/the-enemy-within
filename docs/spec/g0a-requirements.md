@@ -262,7 +262,8 @@ today's code does it.
 ## J. Questions for Loren (raised by this inventory)
 
 1. **Editing mid-session (38) and pins.** *Answered (Loren, 2026-12-09):* world, campaign and run relate like forks
-   of a git repository, and re-forks: a campaign forks a world's version, a run forks the campaign. A change the GM
+   of a git repository: a campaign forks a world's version, a run forks a campaign's version (a fork is a child scope
+   pinned to a version of its parent; a rebase syncs upstream changes down). A change the GM
    makes in a run stays in the run; to carry it back, the GM proposes it to the campaign or the world as a change
    request, like a merge request, which is reviewed and accepted there. The pin stays the rule. **Deferred** until
    after the new backend and the other greenfield work; G0b only has to leave room for it (a run's changes must be

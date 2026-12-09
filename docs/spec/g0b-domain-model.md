@@ -45,8 +45,8 @@ with a meaning of its own.
 | Version | An immutable, numbered snapshot of a world or campaign, published by its GM (M6, M8). |
 | Draft | A world's or campaign's work since its last version, seen only by its GM (M6). |
 | Pin | The version a campaign is built on (a world version) or a run plays (a campaign version) (M7, M9). |
-| Fork | Making a campaign on a world version, or a run on a campaign version; forking a run from a campaign is a **re-fork** (M10). |
-| Rebase | Moving a pin to a newer version, the scope's own changes replayed over it, its own state winning (M10). |
+| Fork | Creating a child scope pinned to a version of its parent scope: a campaign forks a world, a run forks a campaign (M7, M9, M10). |
+| Rebase | Syncing upstream changes into a downstream scope: moving its pin to a newer version of its parent, its own changes kept over it (M10). |
 | Change request | A proposal to carry a change made in a run (or campaign) up to the scope above, like a merge request; deferred (M12). |
 
 **Things**
@@ -134,8 +134,8 @@ with a meaning of its own.
 
 - **Three scopes, forked like repositories.** A **world** is authored and publishes **versions**. A **campaign** forks
   one world version (its pin) and adds to it, publishing its own versions. A **run** forks one campaign version (its
-  pin) and is played; forking a run from a campaign is a re-fork. Moving a pin to a newer version is a **rebase**
-  (J1, wa, r:21).
+  pin) and is played. A **fork** is creating a child scope pinned to a version of its parent; a **rebase** syncs
+  upstream changes into a downstream scope (J1, wa, r:21, r:195).
 - **Everything named is an artifact.** Items, creatures, effects, maps and their parts, discoveries, objectives,
   scripts, characters, media: each is an artifact with an identity that's global and never reused, the scope it was
   made in, and who made it (M3–M6).
@@ -192,10 +192,11 @@ with a meaning of its own.
 - **M9. Run:** one party's play of a campaign version, started at session zero (wa). It pins one campaign version
   (and so that version's world pin). Holds its **event store** (section 10), from which its state is projected. A
   campaign has any number of runs.
-- **M10. Rebasing** (moving a pin to a newer version; Loren's git terms: a re-fork is forking a run from a campaign,
-  a rebase or pull is repinning) is the GM's choice, all or nothing (a whole version, never thing by thing), and is
-  itself an event in a run (A7, wa, r:21). "Rebase" fits best: the campaign's or run's own changes are replayed over
-  the new upstream version. When a run rebases, the run's own state wins where it differs from the incoming
+- **M10. Forking and rebasing** (Loren's git terms, r:195): a **fork** creates a child scope pinned to a version of
+  its parent (a campaign forks a world, a run forks a campaign). A **rebase** syncs upstream changes into a downstream
+  scope by moving its pin to a newer version of its parent. Rebasing is the GM's choice, all or nothing (a whole version, never thing by thing), and is
+  itself an event in a run (A7, wa, r:21). The downstream scope's own changes are kept over the new upstream
+  version. When a run rebases, the run's own state wins where it differs from the incoming
   version (wa). What happens when the new version removed something the run still uses is open in work-areas.md and
   is G0c's to settle (with the replay rules).
 - **M11. Run lifecycle:** set up (session zero, the party joins), playing, then **ended**, either completed or
