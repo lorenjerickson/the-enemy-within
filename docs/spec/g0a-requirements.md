@@ -41,8 +41,11 @@ today's code does it.
   adds, never changes the world's. [t:worldVersions, campaignVersions, mapVersions, storyVersions, s:1–7]
 - **A8. The scope a page works in is always explicit** (the world, campaign or run in its address), checked on every
   call; the GM always sees which level they're editing. [t:runScope, s:18, WA scope bar]
-- **A9. Moving a campaign between servers:** export to a file (definitions, accounts, media; play's transient state
-  left out) and import, refusing an incompatible format before anything changes. [t:archive, wa:Hosting]
+- **A9. Moving a server's content to another server:** despite the name "campaign export", today's file holds every
+  table but the session ones, so every world (with its versions), campaign, run, account and uploaded image; play's
+  transient state and logins are left out. Importing replaces everything on the target server, refusing an
+  incompatible format before anything changes. Moving one campaign with the world version it's pinned to, into a
+  server that already has other content, isn't possible today (question 2). [t:archive, a:campaignArchive, wa:Hosting]
 - **A10. Artwork generation** for items, creatures and characters from their name and description. [a:generateArtwork]
 
 ## B. The catalogue (definitions; a world's, with a campaign's additions)
@@ -250,7 +253,7 @@ today's code does it.
 1. **Editing mid-session (38) and pins.** A run plays a published version, so a fix made in the world mid-session
    reaches the run only through publish and update. Should the GM be able to publish and update in one step from the
    session (the pin stays the rule), or should some edits (a wall in the wrong place) reach the run directly?
-2. **Export and import (A9) in the new app.** Today it moves a whole campaign between servers. With event-sourced
+2. **Export and import (A9) in the new app.** Today it moves a whole server's content, replacing the target's. With event-sourced
    runs: export a world, a campaign, a run with its events, or all of them? Is it still needed once there are
    environments (G7)?
 3. **Artwork generation (A10):** kept as is (OpenAI from the server)?
