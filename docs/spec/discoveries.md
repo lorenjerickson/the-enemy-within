@@ -29,7 +29,7 @@ An entity with its own identity.
 | owner | the world, campaign or run it belongs to | DR2 |
 | gmDescription | text, seen only by the GM (the GM's knowledge, G0a J5) | DR3 |
 | playerDescription | text, what players see once they know it | DR3 |
-| placement | optional: a location map (and its level) and a position on it, in feet (maps are gridless, G0a D2) | DR9 |
+| placement | optional, at most one: a location map (and its level) and a position on it, in feet (maps are gridless, G0a D2); shown as a marker once discovered, hidden before (Q18) | DR9, Q18 |
 
 Scopes follow the fork chain (world, campaign forks a world version, run forks the campaign; G0a J1), so a
 discovery made in a world is inherited by its campaigns and runs; one made in a run lives only in that run
@@ -234,3 +234,4 @@ Each has a proposed answer; "agree" accepts it.
   read them.
 - **Q18. Placement** (DR9): one placement at most; shown on the map as a marker once discovered, hidden before.
   *Proposed:* yes.
+  *Answered (Loren):* agreed.
