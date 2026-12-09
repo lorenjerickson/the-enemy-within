@@ -25,8 +25,8 @@ today's code does it.
 - **A3. Inviting a player:** sharing the server's link by any channel (a text, Discord); signing in for the first time
   makes the account. Removing a player keeps the characters they played, with no player. [r:A3, a:removePlayer]
 - **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own). Admins grant and
-  revoke admin, with no upper limit but never fewer than two once there are two; until there's a second, the app asks
-  the first admin to name one (redundancy without handing out unfettered access). Admin rights cover what lies outside
+  revoke admin, with no upper limit and never fewer than one; two or more are recommended for redundancy, so while
+  there's only one, the app suggests naming a second. Admin rights cover what lies outside
   worlds, campaigns and runs (system configuration, users and roles); inside another GM's campaign an admin is a
   player and nothing more. [t:access, r:A4]
 - **A5. Access:** a GM authors only their own worlds and runs campaigns only in them, and sees only their own work as
