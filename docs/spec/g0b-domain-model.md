@@ -18,7 +18,8 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
 
 - **Three scopes, forked like repositories.** A **world** is authored and publishes **versions**. A **campaign** forks
   one world version (its pin) and adds to it, publishing its own versions. A **run** forks one campaign version (its
-  pin) and is played. Re-forking is moving a pin to a newer version (J1, wa).
+  pin) and is played; forking a run from a campaign is a re-fork. Moving a pin to a newer version is a **rebase**
+  (J1, wa, r:21).
 - **Everything named is an artifact.** Items, creatures, effects, maps and their parts, discoveries, objectives,
   scripts, characters, media: each is an artifact with an identity that's global and never reused, the scope it was
   made in, and who made it (M3–M6).
@@ -70,8 +71,10 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
 - **M9. Run:** one party's play of a campaign version, started at session zero (wa). It pins one campaign version
   (and so that version's world pin). Holds its **event store** (section 10), from which its state is projected. A
   campaign has any number of runs.
-- **M10. Moving a pin** is the GM's choice, all or nothing (a whole version, never thing by thing), and is itself an
-  event in a run (A7, wa). When a run's pin moves, the run's own state wins where it differs from the incoming
+- **M10. Rebasing** (moving a pin to a newer version; Loren's git terms: a re-fork is forking a run from a campaign,
+  a rebase or pull is repinning) is the GM's choice, all or nothing (a whole version, never thing by thing), and is
+  itself an event in a run (A7, wa, r:21). "Rebase" fits best: the campaign's or run's own changes are replayed over
+  the new upstream version. When a run rebases, the run's own state wins where it differs from the incoming
   version (wa). What happens when the new version removed something the run still uses is open in work-areas.md and
   is G0c's to settle (with the replay rules).
 - **M11. Run lifecycle:** set up (session zero, the party joins), playing, then **ended**, either completed or
@@ -157,7 +160,7 @@ A world's entries and a campaign's additions, all artifacts (M15), versioned wit
     its sheet shows the same in a session, in a run, or in the Tavern (J6). How that state is projected across runs
     is section 15, question 1.
   - **A campaign's character** (the GM's named characters) is the campaign's, versioned with it. A run's view of one
-    is the campaign's definition plus the run's own state for it; on a pin update the run keeps its changes, and one
+    is the campaign's definition plus the run's own state for it; on a rebase the run keeps its changes, and one
     the campaign dropped stays in the run as it was (wa).
   - **A run's character** is one the GM made in play: the run's alone, an instance of a creature, made by an event
     (wa, M12).
@@ -375,7 +378,7 @@ reveal this discovery?" are graph walks.
 | leads to | level link → level link | D3 |
 | placed as | placement → creature or campaign character | D8 |
 | plays | user → character; GM of → world, campaign, run (authorship) | M3, M4 |
-| forks | campaign → world version; run → campaign version | M7, M9 |
+| forks (pins) | campaign → world version; run → campaign version; moved by a rebase | M7, M9, M10 |
 | derived from (later) | a run-made artifact → the change request carrying it upstream | J1, deferred |
 
 **M63. What isn't in the graph:** an artifact's own attributes (an item's weight, a hazard's shape), a run's events,
