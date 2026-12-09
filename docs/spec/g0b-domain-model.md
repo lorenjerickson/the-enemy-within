@@ -322,7 +322,7 @@ versioned with their owner (wa).
   moved or deleted); a rank grants modifiers, starting items and actions; a character holds every rank before theirs
   (B6).
 - **M25. Script:** named (unique, case aside), in the scripts library, callable from any script (B7, section 12).
-- **M26. Media asset:** an image (portrait, token, background, map image, tile) audio clip, or video (B8, r:325; video as in the plan's G6), referenced by
+- **M26. Media asset:** an image (portrait, token, background, map image, tile), an audio clip, or a video (B8, r:325; video as in the plan's G6), referenced by
   artifacts; artwork can be generated for items, creatures and characters from their name and description, by the
   server calling OpenAI (A10, J3). Where the bytes live is G6's (object storage).
 
