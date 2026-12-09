@@ -99,7 +99,10 @@ terms, holding every mapping to the API's commands and queries; the live gateway
 
 **G4. An event-sourced run (45, required).** Command handlers and an event store that is a run's only record;
 everything that happens in it an event; its state a projection, rebuilt by replaying the store; playback of a whole
-run, like a film; changes pushed over the gateway as they're recorded, so nothing polls (12).
+run, like a film; changes pushed over the gateway as they're recorded, so nothing polls (12). Built on NestJS, not a
+separate platform (Loren, 2026-12-08): its CQRS module (`@nestjs/cqrs`: commands, queries, events, aggregates rebuilt
+from their history) is the pattern. It doesn't store events itself, so the store is ours, in PostgreSQL beside
+everything else, or a maintained library on top of `@nestjs/cqrs` that stores them there; G0 picks which.
 
 **G5. The actor (P2-6e, with P2-D4 and P2-D5).** `Actor` with capabilities gathered from its sources, in the engine
 and on the new base; presence (27) and the background source (28) have their place in it.
@@ -145,5 +148,5 @@ The working agreement changes with the plan: milestones are vertical slices that
 sized to the slice (not a fixed time box), each with its task list approved first, a self-assessment before tests,
 and one line in the backlog. Nothing migrates live data until the importer (F8); the current app stays frozen and
 playable until then. To settle at G0's review: where the new frontend lives (a new Next.js app on the API, with the
-shared components in a package, is the proposal), the database toolkit (Prisma, from the draft, or another), and
-exactly which state is event-sourced.
+shared components in a package, is the proposal), and the database toolkit (Prisma, from the draft, or another). NestJS
+is the platform for the API and the event engine.
