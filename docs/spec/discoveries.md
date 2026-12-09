@@ -74,7 +74,7 @@ below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge
 | subject | a reference to the world, campaign or run, or any artifact in it (a creature, an item, a location, a map, another discovery...) | DR5 |
 | statement | free text with links to named artifacts the player can follow to inspect them (Q6) | DR5, Q6 |
 | veracity | fact, belief, rumor or falsehood; GM-only (Q4) | DR5, Q4 |
-| holder | optional: who holds a belief, or the source of a rumor or falsehood; GM-only | Q5 |
+| holder | optional: who holds a belief, or the source of a rumor or falsehood; visible to players (only the veracity is hidden) | Q5 |
 
 Links in a statement (Q6) are references to artifacts, like the subject, held as edges in the graph of artifacts (LevelGraph, Q6a),
 so the app can resolve them, show the artifact, and find every statement that mentions it. Following a link shows the
@@ -184,7 +184,9 @@ Each has a proposed answer; "agree" accepts it.
   truth are unknown, a falsehood is a deliberate lie (and may name the liar). *Proposed:* as stated; holder or source
   optional.
   *Answered (Loren):* agreed, with the caveat that the character never knows the assertion's type (Q4). The holder
-  or source is GM-only too, since it would give the type away (Claude's reading).
+  or source is visible to players: a shopkeeper can send the party after an artifact that doesn't exist, and the
+  players know the shopkeeper told them, just not that it's a lie (Loren, correcting Claude's first reading). An
+  unattributed rumor simply has no source.
 - **Q6. Is the statement free text** (DR5), or structured so the app can act on it ("this door is trapped")?
   *Proposed:* free text for now, with the subject as the only structured part.
   *Answered (Loren):* free text, but it includes links to named artifacts that the player can follow to inspect the
