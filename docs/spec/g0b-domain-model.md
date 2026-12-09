@@ -70,6 +70,7 @@ with a meaning of its own.
 | Effect copy | An effect's own copy in each place it's used, tunable there (M22). |
 | Effect instance | An effect copy landed on an individual in play (M22). |
 | Action | Something an individual can do, granted by an item, creature, rank or background (M23). |
+| Improvise, improvisation | The action every played individual always has: a player's intent ruled on by the GM; each use is an improvisation, made in the run (M23a). |
 | Profession, rank | A chain of ranks; a rank grants modifiers, items and actions (M24). |
 | Faction | A group individuals belong to, giving default relationships (M32). |
 
@@ -300,6 +301,21 @@ versioned with their owner (wa).
 - **M23. Action:** granted by an item, a creature, a rank (or a background, M30); kind (action, bonus, free,
   reaction), time cost, range, who it can target and a targeting expression, attack and damage, an area (circle,
   cone, line; on a spot or the user; may stay as a hazard), a save, effects on the user and the target (B5).
+- **M23a. Improvise** (Loren, r:300: different from other actions). Every individual a player plays can always
+  Improvise; it isn't granted by a source and has no definition in the catalogue. What it does is decided in play,
+  so each use is its own artifact, an **improvisation**, made in the run (M40) and recorded as events (E12, wa
+  Improvise):
+  - the **ask**: the player's line of intent, which holds their planning clock in a round;
+  - the **ruling**, by the GM: how it plays out (narrative only; a script; a map change; an effect on someone, as an
+    effect copy tuned in place, M22; an area placed, which becomes a hazard in the run, M38), its cost, its time
+    (in a round, its place on the timeline as a plan step), an optional check, save or ability roll with a DC, and a
+    failure outcome;
+  - for an area, the **placement**: the GM sizes the template, the player places it, the GM moves it or goes ahead;
+    a plain miss lands where the GM places it, a natural 1 shifts it by a d8 compass point by its size;
+  - the **outcome**: out of a round it plays out when rolled; in a round it plays out after the round; an effect it
+    puts on someone is resisted by that player's own roll (one d20 per interaction, E9).
+  The actor's capabilities (M31) always include Improvise. An improvisation can be kept for later: the GM may save
+  a ruling as a real action in the catalogue (a change made in a run, so by change request, J1, deferred).
 - **M24. Profession and rank:** a profession is a chain of ranks (starting ranks, advancements, order kept when
   moved or deleted); a rank grants modifiers, starting items and actions; a character holds every rank before theirs
   (B6).
@@ -481,8 +497,7 @@ The full treatment is G0c's; the model's commitments are:
   illumination, darkvision, blindness, invisibility, fog and smoke; the GM sees everything: E6); Hide and Search (E7);
   Interact, Use, Assist, picking a lock (E8); game time advanced by the GM, rounds, walks and rests, with timers and
   ON triggers firing and harm and effects ticking (E10, M60); pings and script-played map effects at a shared start
-  (E11); improvisations (a player's intent, the GM's ruling: narrative, script, map change, effect or template; cost,
-  time, check, failure; a miss placed by the GM, a natural 1 astray: E12); the GM's tools (E13).
+  (E11); improvisations (M23a, E12); the GM's tools (E13).
 - **M57. Roll request:** every save or check for a player's character is a request the player rolls, queued (first
   asked first; the same asked again keeps its place), validated and settled by what it's for; one d20 per
   interaction; the GM may roll for an absent or slow player (E9). Each roll records its **visibility**: everyone, GM
@@ -572,7 +587,7 @@ you first.
 | B2 creatures | M20 |
 | B3 effects | M21 |
 | B4 effect copies | M22 |
-| B5 actions | M23 |
+| B5 actions | M23, M23a |
 | B6 professions and ranks | M24 |
 | B7 scripts library | M25, M60 |
 | B8 media library | M26 |
