@@ -7,11 +7,9 @@
 import { db } from "@/lib/db/connection";
 import { SEEN, seenBy } from "@/lib/db/campaignRows";
 import { ITEM_COLUMNS, parseItem, type ItemRow } from "@/lib/db/items";
-import type { CharacterId } from "@tew/domain";
-import { sqliteCharacters } from "@/lib/db/charactersRepository";
 import { type Item, type Profession, type Rank, type RankModifier } from "@/lib/catalog";
 import { HEAD, byId, from, runPin, type Pin } from "@/lib/db/versions";
-import { runOneUntilConverted } from "@/lib/db/runState";
+import "@/lib/db/runCharacters"; // run_character_sheets
 
 /** A rank and the ranks before it (following the first rank that advances to each), first rank first. */
 export function rankChain(rankId: number, pin: Pin = runPin()): number[] {
@@ -188,7 +186,7 @@ export function revokeItem(rankId: number, itemId: number): void {
  * a Private Eye keeps what Beat Cop and Detective gave them), first rank first.
  */
 export function listCharacterRankIds(characterId: number): number[] {
-  // TRANSITIONAL (P5b-7d-4): the rules asking (combat, effects) don't have their run yet.
-  const rank = sqliteCharacters.character(runOneUntilConverted(), characterId as CharacterId)?.rankId ?? null;
+  // The character's row is in one run, so its id is enough (P5b-7d-4): its rank as that run has it.
+  const rank = db.prepare<[number], { rank_id: number | null }>("SELECT rank_id FROM run_character_sheets WHERE id = ?").get(characterId)?.rank_id ?? null;
   return rank === null ? [] : rankChain(rank);
 }

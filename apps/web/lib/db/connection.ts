@@ -64,7 +64,14 @@ renameTable("sessions", "logins"); // login tokens ("session" means a game night
 renameTable("creature_kinds", "creatures"); // the bestiary's creatures ("Rat"), named back from creature_kinds (Loren, 2026-12-02, B2)
 renameTable("token_afflictions", "effect_instances"); // effects on creatures now (E4a-2)
 renameTable("map_effects", "map_vfx"); // the map's placed visual effects: VFX, never "effects" (Loren, 2026-12-01)
-renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
+// Encounters and rounds are a run's (P5b-7d-4): each row names its run.
+renameTable("round_plans", "run_round_plans");
+renameTable("roll_requests", "run_roll_requests");
+renameTable("effect_instances", "run_effect_instances");
+renameTable("assists", "run_assists");
+renameTable("aura_passes", "run_aura_passes");
+renameTable("improvisations", "run_improvisations");
+renameColumn("run_aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
 // A run's tokens are run state, named run_* (P5b-7d-3a): what the GM places in the editor is `map_placements`.
 renameTable("map_tokens", "run_tokens");
 // The table's other run state (P5b-7d-3b): each row names its run.
@@ -474,20 +481,24 @@ if (legacyCharacters()) renameColumn("run_characters", "conditions", "tags"); //
 legacyCharacterColumn("tags", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of words scripts put on a character (tags.add('strong'))
 db.exec("CREATE TABLE IF NOT EXISTS game_vars (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); // script variables, JSON values
 // The running encounter on a map level; turn_order is JSON [{ token_id, initiative }], highest first.
-db.exec(`CREATE TABLE IF NOT EXISTS encounters (
-  level_id INTEGER PRIMARY KEY REFERENCES map_levels(id),
+// An encounter (P5b-7d-4): its own id, its run and its level; the rules still hold one per level in a run (item 50).
+db.exec(`CREATE TABLE IF NOT EXISTS run_encounters (
+  id INTEGER PRIMARY KEY,
+  run_id INTEGER NOT NULL REFERENCES runs(id),
+  level_id INTEGER NOT NULL REFERENCES map_levels(id),
   round INTEGER NOT NULL,
   turn INTEGER NOT NULL,
-  turn_order TEXT NOT NULL
+  turn_order TEXT NOT NULL,
+  replay TEXT,                                -- JSON Replay of the last resolved round (lib/resolveRound.ts)
+  last_log TEXT NOT NULL DEFAULT '[]',        -- JSON lines: what happened in the last resolved round
+  waiting TEXT NOT NULL DEFAULT '[]',         -- JSON token ids still to roll initiative (players)
+  pending TEXT,                               -- JSON PendingRound
+  stories TEXT NOT NULL DEFAULT '[]',         -- JSON RoundStory[]: every resolved round's events
+  UNIQUE (run_id, level_id)
 )`);
 
 addColumn("map_structures", "locked", "INTEGER NOT NULL DEFAULT 0"); // doors: 1 = locked (only the GM or a successful pick lock opens it)
 addColumn("map_structures", "lock_dc", "INTEGER NOT NULL DEFAULT 15"); // doors: what a pick lock roll must reach
-addColumn("encounters", "replay", "TEXT"); // JSON Replay of the last resolved round (lib/resolveRound.ts)
-addColumn("encounters", "last_log", "TEXT NOT NULL DEFAULT '[]'"); // JSON lines: what happened in the last resolved round
-addColumn("encounters", "waiting", "TEXT NOT NULL DEFAULT '[]'"); // JSON token ids still to roll initiative (players)
-addColumn("encounters", "pending", "TEXT");
-addColumn("encounters", "stories", "TEXT NOT NULL DEFAULT '[]'"); // JSON RoundStory[]: every resolved round's events (players' accounts of earlier rounds) // JSON PendingRound: a round being resolved, waiting on the GM's call on a contested move
 addColumn("run_tokens", "moved", "REAL NOT NULL DEFAULT 0"); // feet moved this turn (counts against the creature's speed)
 // A run's tokens (P5b-7d-3a): each names its run, and the placement it came from (none: put down in play).
 addColumn("run_tokens", "run_id", "INTEGER REFERENCES runs(id)");
@@ -695,7 +706,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS hazards (
 )`);
 
 // Exposure to lingering areas' harm, per level: who is still burning, poisoned… (lib/exposure.ts), as JSON.
-db.exec("CREATE TABLE IF NOT EXISTS run_level_exposure (run_id INTEGER NOT NULL REFERENCES runs(id), level_id INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (run_id, level_id))"); // a run's (P5b-7d-3b; was level_exposure)
+// Lingering harm (burning, poison…) is on the token it hurts, and goes where it goes (P5b-7d-4; was kept per level).
+db.exec("CREATE TABLE IF NOT EXISTS run_token_exposures (run_id INTEGER NOT NULL REFERENCES runs(id), token_id INTEGER PRIMARY KEY, data TEXT NOT NULL)"); // JSON Exposure[]
 
 // ---------- Statuses ----------
 
@@ -743,7 +755,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS run_strain (
 
 // Effects on creatures right now (effect instances): a copy of the effect as it was put on, the rounds it has left,
 // and who put it there.
-db.exec(`CREATE TABLE IF NOT EXISTS effect_instances (
+db.exec(`CREATE TABLE IF NOT EXISTS run_effect_instances (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
@@ -753,28 +765,28 @@ db.exec(`CREATE TABLE IF NOT EXISTS effect_instances (
   by_token INTEGER
 )`);
 
-if (hasColumn("effect_instances", "saved")) db.exec("ALTER TABLE effect_instances DROP COLUMN saved"); // an old save count nothing read (E4e)
-addColumn("effect_instances", "aura", "INTEGER");
+if (hasColumn("run_effect_instances", "saved")) db.exec("ALTER TABLE run_effect_instances DROP COLUMN saved"); // an old save count nothing read (E4e)
+addColumn("run_effect_instances", "aura", "INTEGER");
 
  // given by this token's aura (while within it)
-addColumn("effect_instances", "area", "INTEGER");
+addColumn("run_effect_instances", "area", "INTEGER");
 // A permanent effect on someone has no rounds left (E6-3): the column was NOT NULL, which SQLite can't relax in
 // place, so the table is rebuilt once with the same columns.
-if (db.prepare<[], { notnull: number }>("SELECT \"notnull\" FROM pragma_table_info('effect_instances') WHERE name = 'rounds_left'").get()?.notnull) {
-  const cols = db.prepare<[], { name: string }>("SELECT name FROM pragma_table_info('effect_instances')").all().map((c) => c.name).join(", ");
+if (db.prepare<[], { notnull: number }>("SELECT \"notnull\" FROM pragma_table_info('run_effect_instances') WHERE name = 'rounds_left'").get()?.notnull) {
+  const cols = db.prepare<[], { name: string }>("SELECT name FROM pragma_table_info('run_effect_instances')").all().map((c) => c.name).join(", ");
   db.transaction(() => {
     db.exec(`CREATE TABLE effect_instances_e63 (id INTEGER PRIMARY KEY, level_id INTEGER NOT NULL, token_id INTEGER NOT NULL, effect_id INTEGER NOT NULL, effect TEXT NOT NULL, rounds_left INTEGER, by_token INTEGER, aura INTEGER, area INTEGER)`);
-    db.exec(`INSERT INTO effect_instances_e63 (${cols}) SELECT ${cols} FROM effect_instances`);
-    db.exec("DROP TABLE effect_instances");
-    db.exec("ALTER TABLE effect_instances_e63 RENAME TO effect_instances");
+    db.exec(`INSERT INTO effect_instances_e63 (${cols}) SELECT ${cols} FROM run_effect_instances`);
+    db.exec("DROP TABLE run_effect_instances");
+    db.exec("ALTER TABLE effect_instances_e63 RENAME TO run_effect_instances");
   })();
 }
-addColumn("effect_instances", "when_ends", "TEXT"); // an aura's or area's: what its grant does with it as they leave (E6-5)
+addColumn("run_effect_instances", "when_ends", "TEXT"); // an aura's or area's: what its grant does with it as they leave (E6-5)
 
  // given by this lasting area (while in it)
 
 // Creatures that passed the save against an aura's effect as they came within it: safe until they leave.
-db.exec(`CREATE TABLE IF NOT EXISTS aura_passes (
+db.exec(`CREATE TABLE IF NOT EXISTS run_aura_passes (
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
   effect_id INTEGER NOT NULL,
@@ -809,7 +821,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS run_pings (
 
 // A roll a player has to make (e.g. picking a lock): shown to them as a prompt until they roll it and close it.
 // `action` says what the result is for, so the server settles it once rolled.
-db.exec(`CREATE TABLE IF NOT EXISTS roll_requests (
+db.exec(`CREATE TABLE IF NOT EXISTS run_roll_requests (
   id INTEGER PRIMARY KEY,
   player_id INTEGER NOT NULL REFERENCES users(id),
   character_id INTEGER NOT NULL,
@@ -827,7 +839,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS run_token_hidden (
 )`);
 
 // Assist: whoever was helped has advantage on their next roll (one help at a time; a new one replaces it). Kept until used.
-db.exec(`CREATE TABLE IF NOT EXISTS assists (
+db.exec(`CREATE TABLE IF NOT EXISTS run_assists (
   token_id INTEGER PRIMARY KEY,
   by_token INTEGER NOT NULL,
   by_name TEXT NOT NULL
@@ -851,7 +863,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS map_secrets (
 // ---------- Round plans ----------
 
 // What each creature in an encounter plans to do this round (steps in order) and whether its planner is ready.
-db.exec(`CREATE TABLE IF NOT EXISTS round_plans (
+db.exec(`CREATE TABLE IF NOT EXISTS run_round_plans (
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
   plan TEXT NOT NULL DEFAULT '[]',
@@ -859,7 +871,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS round_plans (
   PRIMARY KEY (level_id, token_id)
 )`);
 
-addColumn("round_plans", "rolled", "INTEGER NOT NULL DEFAULT 0");
+addColumn("run_round_plans", "rolled", "INTEGER NOT NULL DEFAULT 0");
 
 // ---------- The GM's map ----------
 
@@ -890,6 +902,11 @@ addColumn("run_token_walks", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d
 addColumn("run_pings", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
 addColumn("run_link_prompts", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
 addColumn("run_map_fx", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_round_plans", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-4
+addColumn("run_roll_requests", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-4
+addColumn("run_effect_instances", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-4
+addColumn("run_assists", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-4
+addColumn("run_aura_passes", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-4
 // A player's character in a run (P5b-7d-2b-2): the columns, for a run_characters made before it, and one row per run.
 if (hasColumn("run_characters", "own")) {
   addColumn("run_characters", "player_character_id", "INTEGER REFERENCES player_characters(id)");

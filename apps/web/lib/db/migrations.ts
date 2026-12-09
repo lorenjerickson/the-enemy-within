@@ -40,7 +40,7 @@ export function runMigrations(): void {
         isEffect && LIFE.has(k) ? [camel(k), FLAGS.has(k) && typeof x === "number" ? x === 1 : x] : [k, walk(x)]));
     };
     const COLUMNS: [string, string][] = [["actions", "effects"], ["items", "effects"], ["creatures", "effects"], ["hazards", "spec"],
-      ["effect_instances", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+      ["run_effect_instances", "effect"], ["run_token_statuses", "status"], ["run_encounters", "pending"], ["run_encounters", "replay"], ["run_encounters", "stories"]];
     for (const [table, column] of COLUMNS) {
       if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
       for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
@@ -74,7 +74,7 @@ export function runMigrations(): void {
       return nested ? { ...out, modifiers: (list as { modifiers: unknown[] }[]).flatMap((e) => walk(e.modifiers) as unknown[]) } : out;
     };
     const COLUMNS: [string, string][] = [["actions", "effects"], ["actions", "statuses"], ["items", "effects"], ["creatures", "effects"], ["hazards", "spec"],
-      ["effect_instances", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+      ["run_effect_instances", "effect"], ["run_token_statuses", "status"], ["run_encounters", "pending"], ["run_encounters", "replay"], ["run_encounters", "stories"]];
     for (const [table, column] of COLUMNS) {
       if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
       for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
@@ -94,7 +94,7 @@ export function runMigrations(): void {
       return "rounds" in o && Array.isArray(o.modifiers) && !("duration" in o) ? { ...o, duration: "rounds" } : o;
     };
     const COLUMNS: [string, string][] = [["actions", "effects"], ["items", "effects"], ["creatures", "effects"], ["hazards", "spec"],
-      ["effect_instances", "effect"], ["token_statuses", "status"], ["encounters", "pending"], ["encounters", "replay"], ["encounters", "stories"]];
+      ["run_effect_instances", "effect"], ["run_token_statuses", "status"], ["run_encounters", "pending"], ["run_encounters", "replay"], ["run_encounters", "stories"]];
     for (const [table, column] of COLUMNS) {
       if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
       for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
@@ -119,8 +119,8 @@ export function runMigrations(): void {
         return [effects ? "effects" : k, anyDepth(x)];
       }));
     };
-    const COLUMNS: [string, string, (v: unknown) => unknown][] = [["hazards", "spec", top], ["token_statuses", "status", top],
-      ["encounters", "pending", anyDepth], ["encounters", "replay", anyDepth], ["encounters", "stories", anyDepth]];
+    const COLUMNS: [string, string, (v: unknown) => unknown][] = [["hazards", "spec", top], ["run_token_statuses", "status", top],
+      ["run_encounters", "pending", anyDepth], ["run_encounters", "replay", anyDepth], ["run_encounters", "stories", anyDepth]];
     for (const [table, column, rewrite] of COLUMNS) {
       if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
       for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {
@@ -131,7 +131,7 @@ export function runMigrations(): void {
   });
   // Once (E4d-3, 2026-12-01): a save requested against an effect as it lands is an `effectSave` request.
   once("effect save requests (E4d-3)", () => {
-    db.prepare("UPDATE roll_requests SET action = replace(action, '\"kind\":\"conditionSave\"', '\"kind\":\"effectSave\"') WHERE instr(action, '\"kind\":\"conditionSave\"') > 0").run();
+    db.prepare("UPDATE run_roll_requests SET action = replace(action, '\"kind\":\"conditionSave\"', '\"kind\":\"effectSave\"') WHERE instr(action, '\"kind\":\"conditionSave\"') > 0").run();
   });
   // Once (E4e, 2026-12-01): a save waiting on a player's roll names the effect it's against `effectName` (was `condition`).
   once("waiting saves name their effect (E4e)", () => {
@@ -142,10 +142,10 @@ export function runMigrations(): void {
       return Object.fromEntries(Object.entries(o).map(([k, x]) => [save && k === "condition" ? "effectName" : k, walk(x)]));
     };
     for (const column of ["pending", "replay"]) {
-      if (!db.prepare<[string], { n: number }>("SELECT 1 AS n FROM pragma_table_info('encounters') WHERE name = ?").get(column)) continue;
-      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM encounters WHERE ${column} IS NOT NULL`).all()) {
+      if (!db.prepare<[string], { n: number }>("SELECT 1 AS n FROM pragma_table_info('run_encounters') WHERE name = ?").get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM run_encounters WHERE ${column} IS NOT NULL`).all()) {
         const next = JSON.stringify(walk(JSON.parse(r.v!)));
-        if (next !== r.v) db.prepare(`UPDATE encounters SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+        if (next !== r.v) db.prepare(`UPDATE run_encounters SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
       }
     }
   });
@@ -158,10 +158,10 @@ export function runMigrations(): void {
       return o.k === "afflicted" ? { ...o, k: "effectLands" } : o;
     };
     for (const column of ["stories", "replay", "pending"]) {
-      if (!db.prepare<[string], { n: number }>("SELECT 1 AS n FROM pragma_table_info('encounters') WHERE name = ?").get(column)) continue;
-      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM encounters WHERE ${column} IS NOT NULL`).all()) {
+      if (!db.prepare<[string], { n: number }>("SELECT 1 AS n FROM pragma_table_info('run_encounters') WHERE name = ?").get(column)) continue;
+      for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM run_encounters WHERE ${column} IS NOT NULL`).all()) {
         const next = JSON.stringify(walk(JSON.parse(r.v!)));
-        if (next !== r.v) db.prepare(`UPDATE encounters SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
+        if (next !== r.v) db.prepare(`UPDATE run_encounters SET ${column} = ? WHERE rowid = ?`).run(next, r.id);
       }
     }
   });
@@ -272,12 +272,12 @@ export function runMigrations(): void {
   // One save against a hazard (P2-HS): { kind: "hazardSave", hazardId, when } (activated / enter / inside / leave); it
   // was areaSave (areaId, leaving, staying) for a hazard catching someone, and hazardSave for a dormant one activating.
   once("hazard saves (P2-HS)", () => {
-    for (const r of db.prepare<[], { id: number; action: string }>("SELECT id, action FROM roll_requests").all()) {
+    for (const r of db.prepare<[], { id: number; action: string }>("SELECT id, action FROM run_roll_requests").all()) {
       const a = JSON.parse(r.action) as Record<string, unknown>;
       let next: Record<string, unknown> | null = null;
       if (a.kind === "areaSave") { const { areaId, leaving, staying, ...rest } = a; next = { ...rest, kind: "hazardSave", hazardId: areaId, when: leaving ? "leave" : staying ? "inside" : "enter" }; }
       else if (a.kind === "hazardSave" && a.when === undefined) next = { ...a, when: "activated" };
-      if (next) db.prepare("UPDATE roll_requests SET action = ? WHERE id = ?").run(JSON.stringify(next), r.id);
+      if (next) db.prepare("UPDATE run_roll_requests SET action = ? WHERE id = ?").run(JSON.stringify(next), r.id);
     }
   });
   once("hazard names (E2b)", () => {
@@ -412,6 +412,26 @@ export function runMigrations(): void {
     })();
     backfillVersions(["world_party_start"]);
   });
+  // Once (P5b-7d-4): encounters have their own id and their run; round plans, the plan clock, aura passes, effects on
+  // tokens, assists and improvisations name their token's run, roll requests their character's (else Run 1: the only
+  // run there was). Lingering harm moves from its level onto each token it's hurting.
+  once("encounters and rounds are a run's; harm is on its token (P5b-7d-4)", () => {
+    const has = (t: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+    db.transaction(() => {
+      if (has("encounters")) db.exec(`INSERT OR IGNORE INTO run_encounters (run_id, level_id, round, turn, turn_order, replay, last_log, waiting, pending, stories)
+        SELECT 1, level_id, round, turn, turn_order, replay, last_log, waiting, pending, stories FROM encounters; DROP TABLE encounters`);
+      if (has("plan_clock")) db.exec("INSERT OR IGNORE INTO run_plan_clock (run_id, level_id, token_id, started) SELECT 1, level_id, token_id, started FROM plan_clock; DROP TABLE plan_clock");
+      for (const t of ["run_round_plans", "run_aura_passes", "run_effect_instances", "run_assists", "run_improvisations"].filter(has)) // (improvisations: made by lib/improvise.ts, when loaded)
+        db.exec(`UPDATE ${t} SET run_id = COALESCE((SELECT run_id FROM run_tokens WHERE id = ${t}.token_id), 1) WHERE run_id IS NULL`);
+      db.exec("UPDATE run_roll_requests SET run_id = COALESCE((SELECT run_id FROM run_characters WHERE id = character_id), 1) WHERE run_id IS NULL");
+      if (has("run_level_exposure")) {
+        const put = db.prepare("INSERT OR REPLACE INTO run_token_exposures (run_id, token_id, data) VALUES (?, ?, ?)");
+        for (const r of db.prepare<[], { run: number; data: string }>("SELECT run_id AS run, data FROM run_level_exposure").all())
+          for (const [token, list] of JSON.parse(r.data) as [number, unknown[]][]) if (list.length) put.run(r.run, token, JSON.stringify(list));
+        db.exec("DROP TABLE run_level_exposure");
+      }
+    })();
+  });
   // Once (P5b-7d-1): the clock and sessions are a run's. Today's (the calendar, sessions with their events, members and
   // presence, script triggers) become Run 1's; timers and game variables are keyed by name within their run (rebuilt).
   once("the clock and sessions are a run's (P5b-7d-1)", () => {
@@ -465,7 +485,7 @@ function renameModifierFields(names: Record<string, string>) {
     return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [inModifiers && names[k] ? names[k] : k, walk(x, k === "modifiers")]));
   };
   const COLUMNS: [string, string, boolean][] = [["effects", "modifiers", true], ["actions", "effects", false], ["items", "effects", false], ["creatures", "effects", false],
-    ["hazards", "spec", false], ["effect_instances", "effect", false], ["token_statuses", "status", false], ["encounters", "pending", false], ["encounters", "replay", false], ["encounters", "stories", false]];
+    ["hazards", "spec", false], ["run_effect_instances", "effect", false], ["run_token_statuses", "status", false], ["run_encounters", "pending", false], ["run_encounters", "replay", false], ["run_encounters", "stories", false]];
   for (const [table, column, isList] of COLUMNS) {
     if (!db.prepare<[string], { n: number }>(`SELECT 1 AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(column)) continue;
     for (const r of db.prepare<[], { id: unknown; v: string | null }>(`SELECT rowid AS id, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL`).all()) {

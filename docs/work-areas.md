@@ -96,7 +96,8 @@ its maps, a campaign's on any map it plays (campaigns add), versioned with their
 (`run_tokens`): it gets one for each placement when it's built or updated (a campaign character's: the run's copy of
 that character), and play moves, hurts and refits them; tokens it has stay where play left them. The map editor
 edits placements, play the run's tokens. Everything else at the table (fog of war, strain, hiding, statuses, walks,
-pings, exposure, the GM's view) is the run's, each row naming its run; where the party starts is part of the world's
+pings, the GM's view, encounters and their rounds, effects on tokens, roll requests) is the run's, each row naming its
+run, and lingering harm is on the token it hurts; where the party starts is part of the world's
 maps (`world_party_start`), marked in the world's map editor.
 
 ## Rules

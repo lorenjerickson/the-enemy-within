@@ -26,7 +26,7 @@ test("the table's state names its run: one run's hiding, strain, exposure and pi
   assert.equal(db.prepare<[number], { run_id: number }>("SELECT run_id FROM run_strain WHERE owner = ?").get(`t:${theirs}` as never)?.run_id, other.runId);
   assert.deepEqual(getStrain(mine), {});
 
-  sqliteHazards.saveExposures(other, l, new Map([[theirs, []]]) as never);
+  sqliteHazards.saveExposures(other, l, new Map([[theirs, [{ kind: "fire", extra: 0, last: 1, buildUp: 1, decay: 1, source: "Fire" }]]]) as never);
   assert.deepEqual([[...sqliteHazards.exposures(RUN, l).keys()], [...sqliteHazards.exposures(other, l).keys()]], [[], [theirs]]);
 
   sqliteMapThings.addPing(other, l, { x: 1, y: 1, userId: 1, name: "GM", gm: true }, 1000);

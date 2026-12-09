@@ -11,7 +11,7 @@ import "@/app/(play)/play/planClock"; // its table
  * its run_id), campaign_*, world_*, player_*; or a shared catalogue, system or version (*_v) table. Exceptions are tables
  * not yet converted, each with the milestone that converts it: the list is empty by P5b-7d-6.
  */
-const SYSTEM = ["users", "logins", "user_roles", "worlds", "campaigns", "runs", "world_versions", "campaign_versions", "migrations_done"];
+const SYSTEM = ["users", "logins", "user_roles", "worlds", "campaigns", "runs", "world_versions", "campaign_versions", "migrations_done", "seeded_effects"]; // seeded_effects: which built-in effects were added
 /** A world's entries and a campaign's additions in one table (an explicit `tier` column: backlog). */
 const SHARED = ["items", "creatures", "effects", "actions", "professions", "ranks", "rank_advancements", "rank_modifiers", "rank_items",
   "library_scripts", "locations", "map_levels", "map_structures", "map_tiles", "light_sources", "ambient_sounds", "ambient_clips",
@@ -20,8 +20,6 @@ const SHARED = ["items", "creatures", "effects", "actions", "professions", "rank
 const NOT_YET: Record<string, string> = {
   calendar: "7d-6", timers: "7d-6", game_vars: "7d-6", game_sessions: "7d-6", session_events: "7d-6", session_members: "7d-6",
   session_presence: "7d-6", script_triggers: "7d-6",
-  encounters: "7d-4", round_plans: "7d-4", roll_requests: "7d-4", effect_instances: "7d-4", assists: "7d-4", aura_passes: "7d-4",
-  improvisations: "7d-4", plan_clock: "7d-4", seeded_effects: "7d-4",
   hazards: "7d-5", discoveries: "backlog: secrets and discoveries", discovery_links: "backlog: secrets and discoveries", objectives: "backlog: secrets and discoveries",
 };
 const PREFIXES = ["run_", "campaign_", "world_", "player_"];

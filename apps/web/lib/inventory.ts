@@ -91,4 +91,4 @@ export function changeInventory(characterId: number, o: InventoryOp): string | n
 
 /** Whether a character is in a running encounter (players then swap gear with Refit, not here). */
 export const inEncounter = (characterId: number) =>
-  !!db.prepare<[number], { n: number }>("SELECT 1 AS n FROM run_tokens t JOIN encounters e ON e.level_id = t.level_id WHERE t.character_id = ?").get(characterId);
+  !!db.prepare<[number], { n: number }>("SELECT 1 AS n FROM run_tokens t JOIN run_encounters e ON e.level_id = t.level_id WHERE t.character_id = ?").get(characterId);

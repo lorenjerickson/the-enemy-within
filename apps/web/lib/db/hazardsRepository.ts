@@ -60,12 +60,18 @@ export const sqliteHazards: HazardRepository = {
   runOut(scope, now) { assertSingle(scope); return db.prepare<[number], { id: number }>(`${SELECT(scope)} WHERE ends <= ?`).all(now).map((r) => r.id as HazardId); },
   exposures(scope, levelId) {
     assertSingle(scope);
-    const r = db.prepare<[number, number], { data: string }>("SELECT data FROM run_level_exposure WHERE level_id = ? AND run_id = ?").get(levelId, exposureRun(scope));
-    return new Map(r ? (JSON.parse(r.data) as [number, Exposure[]][]) : []);
+    const rows = db.prepare<[number, number], { token_id: number; data: string }>(
+      "SELECT e.token_id, e.data FROM run_token_exposures e JOIN run_tokens t ON t.id = e.token_id WHERE t.level_id = ? AND e.run_id = ?").all(levelId, exposureRun(scope));
+    return new Map(rows.map((r) => [r.token_id, JSON.parse(r.data) as Exposure[]]));
   },
   saveExposures(scope, levelId, all) {
     assertSingle(scope);
-    db.prepare("INSERT INTO run_level_exposure (run_id, level_id, data) VALUES (?, ?, ?) ON CONFLICT (run_id, level_id) DO UPDATE SET data = excluded.data").run(exposureRun(scope), levelId, JSON.stringify([...all]));
+    const run = exposureRun(scope);
+    db.transaction(() => { // the level's tokens' harm as it is now: each on its token
+      db.prepare("DELETE FROM run_token_exposures WHERE run_id = ? AND token_id IN (SELECT id FROM run_tokens WHERE level_id = ?)").run(run, levelId);
+      const put = db.prepare("INSERT OR REPLACE INTO run_token_exposures (run_id, token_id, data) VALUES (?, ?, ?)");
+      for (const [token, list] of all) if (list.length) put.run(run, token, JSON.stringify(list));
+    })();
   },
-  exposedLevels(scope) { assertSingle(scope); return db.prepare<[number], { level_id: number }>("SELECT level_id FROM run_level_exposure WHERE data != '[]' AND run_id = ?").all(exposureRun(scope)).map((r) => r.level_id as LevelId); },
+  exposedLevels(scope) { assertSingle(scope); return db.prepare<[number], { level_id: number }>("SELECT DISTINCT t.level_id FROM run_token_exposures e JOIN run_tokens t ON t.id = e.token_id WHERE e.run_id = ?").all(exposureRun(scope)).map((r) => r.level_id as LevelId); },
 };

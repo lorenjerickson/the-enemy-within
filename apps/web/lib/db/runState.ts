@@ -20,6 +20,12 @@ export const PLAY_RUN = 1;
  */
 export const runOneUntilConverted = (): RunScope => ({ worldId: 1, campaignId: 1, runId: 1 }) as RunScope;
 
+/**
+ * TRANSITIONAL (breaks the storage and scope rules; goes by P5b-7d-6): Run 1's id, for the level-keyed reads of a run's
+ * state (encounters, rounds, statuses…) whose callers don't pass their run yet. Marked so each use can be found.
+ */
+export const untilConvertedRun = (): number => Number(runOneUntilConverted().runId);
+
 /** Whether a scope is play's (a campaign's run) rather than the World area's authoring. */
 export const inPlayScope = (scope: { worldId: number; campaignId?: number }): boolean => (scope as { campaignId?: number }).campaignId !== undefined;
 

@@ -11,7 +11,8 @@ const PIT: HazardFields = {
 };
 
 /** What every HazardRepository must do, whatever stores it. `level` gives a fresh level of its own for each test. */
-export function hazardsContract(name: string, repo: () => HazardRepository, scope: CampaignScope, level: () => LevelId): void {
+/** `tokenOn` puts someone on a level: lingering harm is kept on the token it hurts (P5b-7d-4). */
+export function hazardsContract(name: string, repo: () => HazardRepository, scope: CampaignScope, level: () => LevelId, tokenOn: (level: LevelId) => number): void {
   test(`${name}: hazards come back as written, on their level, in order, until they run out`, () => {
     const r = repo(), at = level();
     const pit = r.addHazard(scope, at, PIT);
@@ -34,10 +35,10 @@ export function hazardsContract(name: string, repo: () => HazardRepository, scop
   });
 
   test(`${name}: who's exposed on a level is kept, per level; levels with someone exposed are listed`, () => {
-    const r = repo(), at = level(), other = level();
+    const r = repo(), at = level(), other = level(), t = tokenOn(at);
     const burning: Exposure = { kind: "fire", extra: 1, last: 3, buildUp: 1, decay: 2, source: "Burning oil" };
-    r.saveExposures(scope, at, new Map([[4, [burning]]]));
-    assert.deepEqual([...r.exposures(scope, at)], [[4, [burning]]]);
+    r.saveExposures(scope, at, new Map([[t, [burning]]]));
+    assert.deepEqual([...r.exposures(scope, at)], [[t, [burning]]]);
     assert.deepEqual([...r.exposures(scope, other)], []);
     assert.ok(r.exposedLevels(scope).includes(at) && !r.exposedLevels(scope).includes(other));
     r.saveExposures(scope, at, new Map());

@@ -28,7 +28,7 @@ test("the countdown: only when just one player's character is left to be ready; 
   assert.equal(c.tokenId, milo);
   assert.ok(c.endsAt - Date.now() > 29_000 && c.endsAt - Date.now() <= 30_000);
   assert.equal(planClock(lv)!.endsAt, c.endsAt, "the same clock on every look");
-  db.prepare("UPDATE plan_clock SET started = started - 31000 WHERE level_id = ?").run(lv);
+  db.prepare("UPDATE run_plan_clock SET started = started - 31000 WHERE level_id = ?").run(lv);
   assert.equal(planClock(lv), null);
   assert.ok(readyTokens(lv).has(milo));
   assert.deepEqual(getRoundPlan(lv, milo).plan, [], "out of time: no plan");

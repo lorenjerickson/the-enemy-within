@@ -8,13 +8,11 @@ import { getOpenGameSession } from "@/lib/db/sessions";
 import type { Status } from "@/lib/status";
 import { getGameTime } from "@/lib/db/calendar";
 import { inPlay } from "@/lib/db/versions";
-import { runOneUntilConverted } from "@/lib/db/runState"; // TRANSITIONAL: level-keyed reads below without their run (goes by P5b-7d-6)
+import { runOneUntilConverted, untilConvertedRun } from "@/lib/db/runState"; // TRANSITIONAL: level-keyed reads below without their run (goes by P5b-7d-6)
 import { setOwn } from "@/lib/db/runCharacters";
 
 /** A row's run, from the token it's about (P5b-7d-3b: every row of a run's state names its run). Bind the token as @t. */
 const TOKEN_RUN = "(SELECT run_id FROM run_tokens WHERE id = @t)";
-/** TRANSITIONAL (goes by P5b-7d-6): the run for level-keyed reads whose callers don't pass one yet. */
-const UNTIL_CONVERTED = () => Number(runOneUntilConverted().runId);
 
 /** The location a map level belongs to, with the level's name. */
 export function getLevelPlace(levelId: number): { location_id: number; location: string; level: string } | undefined {
@@ -87,7 +85,7 @@ export function addTokenWalk(levelId: number, tokenId: number, route: { x: numbe
 
 export function listTokenWalks(levelId: number, afterId: number): { id: number; token_id: number; route: { x: number; y: number }[]; user_id: number; fps: number; times: number[] | null }[] {
   return db
-    .prepare<[number, number, number], { id: number; token_id: number; route: string; user_id: number; fps: number; times: string | null }>(`SELECT id, token_id, route, user_id, fps, times FROM run_token_walks WHERE level_id = ? AND id > ? AND at > ? AND run_id = ${UNTIL_CONVERTED()} ORDER BY id`)
+    .prepare<[number, number, number], { id: number; token_id: number; route: string; user_id: number; fps: number; times: string | null }>(`SELECT id, token_id, route, user_id, fps, times FROM run_token_walks WHERE level_id = ? AND id > ? AND at > ? AND run_id = ${untilConvertedRun()} ORDER BY id`)
     .all(levelId, afterId, Date.now() - 5_000)
     .map((r) => ({ ...r, route: JSON.parse(r.route), times: r.times ? JSON.parse(r.times) : null }));
 }
@@ -116,7 +114,7 @@ export function clearLinkPrompt(tokenId: number): void {
 /** A token that left a level leaves the encounter there: its round plan, its place in the turn order, the waiting list. */
 export function leaveEncounter(id: number, from: number): void {
   db.transaction(() => {
-    db.prepare("DELETE FROM round_plans WHERE level_id = ? AND token_id = ?").run(from, id);
+    db.prepare(`DELETE FROM run_round_plans WHERE level_id = ? AND run_id = ${untilConvertedRun()} AND token_id = ?`).run(from, id);
     const enc = getEncounter(from);
     if (!enc) return;
     const at = enc.order.findIndex((o) => o.token_id === id);
@@ -248,14 +246,14 @@ export function getPlayerTokenLevelId(playerId: number): number | undefined {
 }
 
 export function addTokenStatus(levelId: number, tokenId: number, status: Status, ends: number): void {
-  db.prepare("DELETE FROM run_token_statuses WHERE ends <= ? AND run_id = ?").run(getGameTime(runOneUntilConverted()), UNTIL_CONVERTED());
+  db.prepare("DELETE FROM run_token_statuses WHERE ends <= ? AND run_id = ?").run(getGameTime(runOneUntilConverted()), untilConvertedRun());
   db.prepare(`INSERT INTO run_token_statuses (run_id, level_id, token_id, ends, status) VALUES (${TOKEN_RUN}, @level, @t, @ends, @status)`).run({ level: levelId, t: tokenId, ends, status: JSON.stringify(status) });
 }
 
 /** Statuses in effect on a level's tokens, by token id. */
 export function listTokenStatuses(levelId: number): Map<number, (Status & { id: number; ends: number })[]> {
   const rows = db
-    .prepare<[number, number], { id: number; token_id: number; ends: number; status: string }>(`SELECT id, token_id, ends, status FROM run_token_statuses WHERE level_id = ? AND ends > ? AND run_id = ${UNTIL_CONVERTED()} ORDER BY id`)
+    .prepare<[number, number], { id: number; token_id: number; ends: number; status: string }>(`SELECT id, token_id, ends, status FROM run_token_statuses WHERE level_id = ? AND ends > ? AND run_id = ${untilConvertedRun()} ORDER BY id`)
     .all(levelId, getGameTime(runOneUntilConverted()));
   const out = new Map<number, (Status & { id: number; ends: number })[]>();
   for (const r of rows) out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, ends: r.ends, ...JSON.parse(r.status) }]);
@@ -277,23 +275,23 @@ export function clearHidden(tokenId: number): void {
 /** Hidden tokens on a level, with their Stealth totals. */
 export function listHidden(levelId: number): Map<number, number> {
   return new Map(
-    db.prepare<[number], { token_id: number; stealth: number }>(`SELECT h.token_id, h.stealth FROM run_token_hidden h JOIN run_tokens t ON t.id = h.token_id WHERE t.level_id = ? AND h.run_id = ${UNTIL_CONVERTED()}`).all(levelId).map((r) => [r.token_id, r.stealth])
+    db.prepare<[number], { token_id: number; stealth: number }>(`SELECT h.token_id, h.stealth FROM run_token_hidden h JOIN run_tokens t ON t.id = h.token_id WHERE t.level_id = ? AND h.run_id = ${untilConvertedRun()}`).all(levelId).map((r) => [r.token_id, r.stealth])
   );
 }
 
 export function setAssist(tokenId: number, byToken: number, byName: string): void {
-  db.prepare("INSERT OR REPLACE INTO assists (token_id, by_token, by_name) VALUES (?, ?, ?)").run(tokenId, byToken, byName);
+  db.prepare("INSERT OR REPLACE INTO run_assists (run_id, token_id, by_token, by_name) VALUES ((SELECT run_id FROM run_tokens WHERE id = @t), @t, @by, @name)").run({ t: tokenId, by: byToken, name: byName });
 }
 
 export function listAssists(levelId: number): { tokenId: number; byToken: number; byName: string }[] {
   return db
-    .prepare<[number], { token_id: number; by_token: number; by_name: string }>("SELECT a.token_id, a.by_token, a.by_name FROM assists a JOIN run_tokens t ON t.id = a.token_id WHERE t.level_id = ?")
+    .prepare<[number], { token_id: number; by_token: number; by_name: string }>("SELECT a.token_id, a.by_token, a.by_name FROM run_assists a JOIN run_tokens t ON t.id = a.token_id WHERE t.level_id = ?")
     .all(levelId)
     .map((r) => ({ tokenId: r.token_id, byToken: r.by_token, byName: r.by_name }));
 }
 
 export function clearAssist(tokenId: number): void {
-  db.prepare("DELETE FROM assists WHERE token_id = ?").run(tokenId);
+  db.prepare("DELETE FROM run_assists WHERE token_id = ?").run(tokenId);
 }
 
 /** A token spends movement: it moves to (col, row) and `feet` is added to what it has moved this turn. */
@@ -332,11 +330,11 @@ export function listPlayerPlaces(): { character: string; player: string; player_
 export function deleteCharacter(id: number): void {
   db.transaction(() => {
     const tokens = db.prepare<[number], { id: number }>("SELECT id FROM run_tokens WHERE character_id = ?").all(id).map((t) => t.id);
-    for (const t of tokens) db.prepare("DELETE FROM round_plans WHERE token_id = ?").run(t);
+    for (const t of tokens) db.prepare("DELETE FROM run_round_plans WHERE token_id = ?").run(t);
     db.prepare("DELETE FROM run_tokens WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_container_items WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_sightings WHERE character_id = ?").run(id);
-    db.prepare("DELETE FROM roll_requests WHERE character_id = ?").run(id);
+    db.prepare("DELETE FROM run_roll_requests WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_journal_entries WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_objective_characters WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_characters WHERE id = ?").run(id);

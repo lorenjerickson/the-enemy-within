@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { HazardId, LevelId } from "@tew/domain";
+import type { CreatureId, HazardId, LevelId } from "@tew/domain";
 import type { Exposures } from "@tew/engine/exposure";
 import { hazardsService, type HazardRepository, type PlacedHazard } from "@tew/services/hazards";
 import { sqliteHazards } from "@/lib/db/hazardsRepository";
-import { RUN } from "../db/seed";
+import { sqliteTokens } from "@/lib/db/tokensRepository";
+import { creature, level, RUN } from "../db/seed";
 
 
 const fire = (o: Partial<PlacedHazard> = {}) => ({ name: "Fire", look: "fire", area: {} as never, damage: "1d6", dc: 99, save: "agility", half: false, ends: 100, effectsWhenEnds: "ends", ...o }) as never;
@@ -35,6 +36,8 @@ test("a hazard's effects end when it's deactivated, removed or has run out (as t
 
 test("someone no longer exposed to anything isn't kept", () => {
   const repo = sqliteHazards, hazards = hazardsService(repo, { now: () => 0, endEffects: () => {} });
-  hazards.saveExposures(RUN, 1 as LevelId, new Map([[4, []], [5, [{ kind: "fire", extra: 0, last: 2, buildUp: 1, decay: 2, source: "Fire" }]]]));
-  assert.deepEqual([...repo.exposures(RUN, 1 as LevelId).keys()], [5]);
+  const at = level("Smoke") as LevelId, rat = creature("Rat") as CreatureId; // harm is kept on tokens on the level (P5b-7d-4)
+  const [a, b] = [0, 1].map((col) => sqliteTokens.addToken(RUN, at, { creatureId: rat }, col, 0));
+  hazards.saveExposures(RUN, at, new Map([[a, []], [b, [{ kind: "fire", extra: 0, last: 2, buildUp: 1, decay: 2, source: "Fire" }]]]));
+  assert.deepEqual([...repo.exposures(RUN, at).keys()], [b]);
 });

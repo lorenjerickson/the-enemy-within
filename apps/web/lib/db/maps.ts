@@ -117,7 +117,7 @@ export function removeLevel(levelId: number): void {
     db.prepare<[number]>("DELETE FROM world_party_start WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_secrets WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_controls WHERE level_id = ?").run(levelId);
-    db.prepare<[number]>("DELETE FROM encounters WHERE level_id = ?").run(levelId);
+    db.prepare<[number]>("DELETE FROM run_encounters WHERE level_id = ?").run(levelId); // every run's: the level is gone
     db.prepare<[number]>("UPDATE map_structures SET target_level_id = NULL WHERE target_level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM level_hidden_layers WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_levels WHERE id = ?").run(levelId);

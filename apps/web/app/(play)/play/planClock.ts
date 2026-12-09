@@ -6,15 +6,18 @@ import { getCharacterPlayer } from "@/lib/characters";
 import { getEncounter } from "@/lib/db/encounters";
 import { getPendingRound, readyTokens, saveRoundPlan } from "@/lib/db/rounds";
 import { currentScope, services } from "@/lib/services";
+import { untilConvertedRun } from "@/lib/db/runState";
 
 /** How long the last player has to finish planning once everyone else is ready. */
 export const PLAN_SECONDS = 30;
 
 // When the countdown started on a level, and for whom (so every screen counts down from the same moment).
-db.exec(`CREATE TABLE IF NOT EXISTS plan_clock (
-  level_id INTEGER PRIMARY KEY,
+db.exec(`CREATE TABLE IF NOT EXISTS run_plan_clock ( -- a run's (P5b-7d-4; was plan_clock)
+  run_id INTEGER NOT NULL REFERENCES runs(id),
+  level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
-  started INTEGER NOT NULL
+  started INTEGER NOT NULL,
+  PRIMARY KEY (run_id, level_id)
 )`);
 
 /**
@@ -24,7 +27,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS plan_clock (
  * whenever anyone looks (every page refresh, and when a screen's countdown reaches 0).
  */
 export function planClock(levelId: number): { tokenId: number; endsAt: number } | null {
-  const clear = () => { db.prepare("DELETE FROM plan_clock WHERE level_id = ?").run(levelId); return null; };
+  const clear = () => { db.prepare(`DELETE FROM run_plan_clock WHERE level_id = ? AND run_id = ${untilConvertedRun()}`).run(levelId); return null; };
   const enc = getEncounter(levelId);
   if (!enc || getPendingRound(levelId)) return clear();
   const down = downTokens(levelId), ready = readyTokens(levelId), tokens = listTokens(levelId);
@@ -34,10 +37,10 @@ export function planClock(levelId: number): { tokenId: number; endsAt: number } 
   const player = t.characterId ? getCharacterPlayer(t.characterId) : null, session = services.gameSessions.open(currentScope());
   if (!player || (session && services.gameSessions.playedByGm(currentScope(), session.id).includes(player as UserId))) return clear(); // the GM's (or played by the GM): no clock
   if (openImprovisation(id)) return clear(); // settling an improvisation with the GM: the clock waits (it starts over after)
-  let row = db.prepare<[number], { token_id: number; started: number }>("SELECT token_id, started FROM plan_clock WHERE level_id = ?").get(levelId);
+  let row = db.prepare<[number], { token_id: number; started: number }>(`SELECT token_id, started FROM run_plan_clock WHERE level_id = ? AND run_id = ${untilConvertedRun()}`).get(levelId);
   if (!row || row.token_id !== id) {
     row = { token_id: id, started: Date.now() };
-    db.prepare("INSERT OR REPLACE INTO plan_clock (level_id, token_id, started) VALUES (?, ?, ?)").run(levelId, id, row.started);
+    db.prepare("INSERT OR REPLACE INTO run_plan_clock (run_id, level_id, token_id, started) VALUES (?, ?, ?, ?)").run(untilConvertedRun(), levelId, id, row.started);
   }
   const endsAt = row.started + PLAN_SECONDS * 1000;
   if (Date.now() < endsAt) return { tokenId: id, endsAt };

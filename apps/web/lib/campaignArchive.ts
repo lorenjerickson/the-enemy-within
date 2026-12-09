@@ -18,7 +18,7 @@ export const ARCHIVE_FORMAT = "the-enemy-within/campaign/6"; // 6: characters ar
 /** Tables left out: what happens at the table (and logins), not the campaign. */
 const SESSION_TABLES = new Set([
   "game_sessions", "session_presence", "session_events", "logins", // game nights, their log, logins
-  "run_pings", "roll_requests", "round_plans", "encounters", "run_map_fx", "run_token_statuses", "effect_instances", "run_gm_view", "level_ambient", // in play
+  "run_pings", "run_roll_requests", "run_round_plans", "run_encounters", "run_map_fx", "run_token_statuses", "run_effect_instances", "run_gm_view", "level_ambient", // in play
 ]);
 
 const campaignTables = () =>

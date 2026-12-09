@@ -1,6 +1,6 @@
 import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import { db } from "@/lib/db/connection";
-import { runOneUntilConverted } from "@/lib/db/runState";
+import { runOneUntilConverted, untilConvertedRun } from "@/lib/db/runState";
 import { afterLeaving, landingRounds, reapplied, roundsLeftText, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
@@ -92,21 +92,21 @@ export function restStrain(kind: "short" | "long"): void {
 
 /** A level's aura passes, as "token:effect". */
 export function listAuraPasses(levelId: number): Set<string> {
-  return new Set(db.prepare<[number], { token_id: number; effect_id: number }>("SELECT token_id, effect_id FROM aura_passes WHERE level_id = ?").all(levelId).map((r) => `${r.token_id}:${r.effect_id}`));
+  return new Set(db.prepare<[number], { token_id: number; effect_id: number }>(`SELECT token_id, effect_id FROM run_aura_passes WHERE level_id = ? AND run_id = ${untilConvertedRun()}`).all(levelId).map((r) => `${r.token_id}:${r.effect_id}`));
 }
 
 export function saveAuraPasses(levelId: number, passes: Set<string>): void {
   db.transaction(() => {
-    db.prepare<[number]>("DELETE FROM aura_passes WHERE level_id = ?").run(levelId);
-    const insert = db.prepare("INSERT OR IGNORE INTO aura_passes (level_id, token_id, effect_id) VALUES (?, ?, ?)");
-    for (const k of passes) { const [t, c] = k.split(":").map(Number); insert.run(levelId, t, c); }
+    db.prepare<[number]>(`DELETE FROM run_aura_passes WHERE level_id = ? AND run_id = ${untilConvertedRun()}`).run(levelId);
+    const insert = db.prepare("INSERT OR IGNORE INTO run_aura_passes (run_id, level_id, token_id, effect_id) VALUES ((SELECT run_id FROM run_tokens WHERE id = @t), @level, @t, @effect)");
+    for (const k of passes) { const [t, c] = k.split(":").map(Number); insert.run({ level: levelId, t, effect: c }); }
   })();
 }
 
 /** The effects on a level's tokens, by token id. */
 export function listEffectInstances(levelId: number): Map<number, EffectInstance[]> {
   const out = new Map<number, EffectInstance[]>();
-  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number | null; by_token: number | null; aura: number | null; area: number | null; when_ends: WhenEnds | null }>("SELECT id, token_id, effect, rounds_left, by_token, aura, area, when_ends FROM effect_instances WHERE level_id = ? ORDER BY id").all(levelId)) {
+  for (const r of db.prepare<[number], { id: number; token_id: number; effect: string; rounds_left: number | null; by_token: number | null; aura: number | null; area: number | null; when_ends: WhenEnds | null }>(`SELECT id, token_id, effect, rounds_left, by_token, aura, area, when_ends FROM run_effect_instances WHERE level_id = ? AND run_id = ${untilConvertedRun()} ORDER BY id`).all(levelId)) {
     out.set(r.token_id, [...(out.get(r.token_id) ?? []), { id: r.id, effect: JSON.parse(r.effect) as Effect, roundsLeft: r.rounds_left, by: r.by_token, ...(r.aura != null ? { aura: r.aura } : {}), ...(r.area != null ? { area: r.area } : {}), ...(r.when_ends != null ? { whenEnds: r.when_ends } : {}) }]);
   }
   return out;
@@ -115,9 +115,10 @@ export function listEffectInstances(levelId: number): Map<number, EffectInstance
 /** Replaces a level's effects with these (after a round, or time passing). */
 export function saveEffectInstances(levelId: number, all: Map<number, EffectInstance[]>): void {
   db.transaction(() => {
-    db.prepare<[number]>("DELETE FROM effect_instances WHERE level_id = ?").run(levelId);
-    const insert = db.prepare("INSERT INTO effect_instances (level_id, token_id, effect_id, effect, rounds_left, by_token, aura, area, when_ends) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft === null || a.roundsLeft > 0) insert.run(levelId, tokenId, a.effect.id, JSON.stringify(a.effect), a.roundsLeft, a.by, a.aura ?? null, a.area ?? null, a.whenEnds ?? null);
+    db.prepare<[number]>(`DELETE FROM run_effect_instances WHERE level_id = ? AND run_id = ${untilConvertedRun()}`).run(levelId);
+    const insert = db.prepare("INSERT INTO run_effect_instances (run_id, level_id, token_id, effect_id, effect, rounds_left, by_token, aura, area, when_ends) VALUES ((SELECT run_id FROM run_tokens WHERE id = @t), @level, @t, @effect_id, @effect, @rounds, @by, @aura, @area, @ends)");
+    for (const [tokenId, list] of all) for (const a of list) if (a.roundsLeft === null || a.roundsLeft > 0)
+      insert.run({ level: levelId, t: tokenId, effect_id: a.effect.id, effect: JSON.stringify(a.effect), rounds: a.roundsLeft, by: a.by, aura: a.aura ?? null, area: a.area ?? null, ends: a.whenEnds ?? null });
   })();
 }
 
@@ -157,14 +158,14 @@ export function addEffectInstance(levelId: number, tokenId: number, effect: Effe
 
 /** Takes an effect off; returns its level. */
 export function removeEffectInstance(id: number): number | undefined {
-  const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM effect_instances WHERE id = ?").get(id)?.level_id;
-  db.prepare<[number]>("DELETE FROM effect_instances WHERE id = ?").run(id);
+  const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM run_effect_instances WHERE id = ?").get(id)?.level_id;
+  db.prepare<[number]>("DELETE FROM run_effect_instances WHERE id = ?").run(id);
   return levelId;
 }
 
 /** Levels with effects on anyone (for time passing out of an encounter). */
 export function levelsWithEffectInstances(): number[] {
-  return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM effect_instances").all().map((r) => r.level_id);
+  return db.prepare<[], { level_id: number }>("SELECT DISTINCT level_id FROM run_effect_instances").all().map((r) => r.level_id);
 }
 
 /**
