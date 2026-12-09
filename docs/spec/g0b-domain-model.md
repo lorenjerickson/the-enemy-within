@@ -503,7 +503,8 @@ The full model, with Loren's statements and answers, is [discoveries.md](discove
   so the story advances discovery to objective to discovery. Objectives weren't part of the
   discovery review: section 15, question 4.
 - **M49. Discovery to discovery:** today's "contradicts" and "reinforces" links (G1) are graph edges between
-  discoveries (section 13); whether they stay is section 15, question 5.
+  discoveries (section 13), and they stay (Loren, r:500). GM-only, as the GM's aid to keep the story consistent
+  (question 5's proposal; tell me if players should ever see them).
 
 ## 10. A run as its events
 
@@ -586,7 +587,7 @@ reveal this discovery?" are graph walks.
 | revealed by | discovery → trigger, objective, creature (type or one), placed position, NPC | DR7, DR10 |
 | grants | discovery → item, location (map knowledge) | DR6 |
 | holds / source | assertion → who holds it or told it | Q5 |
-| contradicts, reinforces | discovery → discovery | G1 (question 5) |
+| contradicts, reinforces | discovery → discovery (GM-only) | G1, r:500 |
 | qualifies | a discovery → an inherited discovery it adds to | M42, r:465 |
 | rewards | objective → discovery it reveals on completion | G3 |
 | grants (objective) | discovery → the story's objective it assigns | M43, r:495 |
@@ -706,6 +707,8 @@ Each has a proposal; "agree" accepts it.
    no-code conditions, 32), and give them the same statement-by-statement review as discoveries before F5.
 5. **"Contradicts" and "reinforces" between discoveries** (G1, M49): today's links. With veracity on assertions, are
    they still wanted? *Proposed:* keep them as graph links, GM-only, as a GM's aid to keep the story consistent.
+   *Answered (Loren):* they definitely stay.
+
 6. **Attaching a discovery to an artifact** (D12, plan F5: an item, a lever, a door, a shopkeeper, a well). Your
    statements covered placement (DR9) and creatures (DR10); an artifact that moves (an item carried off) wasn't
    asked. *Proposed:* a discovery can be attached to any artifact and moves with it; examining or interacting with
