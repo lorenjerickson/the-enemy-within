@@ -41,11 +41,15 @@ today's code does it.
   adds, never changes the world's. [t:worldVersions, campaignVersions, mapVersions, storyVersions, s:1–7]
 - **A8. The scope a page works in is always explicit** (the world, campaign or run in its address), checked on every
   call; the GM always sees which level they're editing. [t:runScope, s:18, WA scope bar]
-- **A9. Moving a server's content to another server:** despite the name "campaign export", today's file holds every
-  table but the session ones, so every world (with its versions), campaign, run, account and uploaded image; play's
-  transient state and logins are left out. Importing replaces everything on the target server, refusing an
-  incompatible format before anything changes. Moving one campaign with the world version it's pinned to, into a
-  server that already has other content, isn't possible today (question 2). [t:archive, a:campaignArchive, wa:Hosting]
+- **A9. Moving a campaign to another server:** a GM exports the latest version of one of their campaigns, together
+  with the world version it's pinned to and the media both use, to a file, and imports it on another server. The
+  common case: the GM authors on a personal computer and moves the result to a public server for play. Importing
+  adds to what the target already holds instead of replacing it; when the same campaign or world is already there,
+  the import adds the new versions to it rather than making a copy. It refuses an incompatible format before anything
+  changes. Runs, their events and accounts are not exported. [r:J2]
+  *Today* the "campaign export" holds every table but the session ones (every world with its versions, campaign, run,
+  account and uploaded image) and importing replaces everything on the target server. The new app does not keep
+  that behaviour. [t:archive, a:campaignArchive, wa:Hosting]
 - **A10. Artwork generation** for items, creatures and characters from their name and description. [a:generateArtwork]
 
 ## B. The catalogue (definitions; a world's, with a campaign's additions)
@@ -259,9 +263,11 @@ today's code does it.
    request, like a merge request, which is reviewed and accepted there. The pin stays the rule. **Deferred** until
    after the new backend and the other greenfield work; G0b only has to leave room for it (a run's changes must be
    identifiable against the version it forked). [r:J1]
-2. **Export and import (A9) in the new app.** Today it moves a whole server's content, replacing the target's. With event-sourced
-   runs: export a world, a campaign, a run with its events, or all of them? Is it still needed once there are
-   environments (G7)?
+2. **Export and import (A9) in the new app.** *Answered (Loren, 2026-12-09):* the GM must be able to move data from
+   one server to another, mostly from a personal computer where they author to a public server for play. Scope: only
+   the latest version of a campaign, with its pinned world version. Claude's reading, to confirm: the import adds to
+   the target rather than replacing it, a campaign or world already there gets the new versions, and runs and
+   accounts stay behind (a player signs in on the target by link). [r:J2]
 3. **Artwork generation (A10):** kept as is (OpenAI from the server)?
 4. **A dead character, and a campaign that ends (s:77):** where does each stand afterwards (the run, the Tavern,
    gone)?
