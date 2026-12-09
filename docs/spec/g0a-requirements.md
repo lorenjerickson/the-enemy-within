@@ -277,8 +277,11 @@ today's code does it.
    what the GM knows and what the players know or can learn (by a skill roll, for example), settled case by case. The
    model treats knowledge as layered on anything that can be known, not as a flag on a few fields. Discoveries need a
    thorough design review: the current definition (G1, D12) is too narrow (backlog item 54). [r:J5]
-6. **The player character sheet** beyond the in-session one (working agreement: "Loren will specify it"): anything
-   about it the model should allow now?
+6. **The player character sheet:** *Answered (Loren, 2026-12-09):* a player can open their character's sheet at any
+   time: in a session, in a run, and outside any run, session or campaign. Since a character spans runs, the sheet
+   shows the same information outside a campaign or run as inside one. For the model: a character's state belongs to
+   the character, not to a run; a run changes it through events, and the character's current state must be readable
+   wherever the character is (in a run, in the Tavern). The sheet's full contents are still Loren's to specify. [r:J6]
 7. **A new account's roles (A1, A3):** with an invitation that is only a link, anyone who has it can make an account.
    Should a first sign-in get the player role straight away (it shows nothing until a GM gives them a character), or
    no role until a GM grants one? Proposed: the player role straight away.
