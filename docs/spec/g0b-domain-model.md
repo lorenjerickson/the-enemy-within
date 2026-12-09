@@ -38,6 +38,7 @@ with a meaning of its own.
 | Term | Meaning |
 |---|---|
 | Scope | A world, a campaign or a run: where an artifact belongs and where rights are checked (M5–M9). |
+| Layer | What one scope adds or changes, keyed by artifact and field; a view of an artifact folds the stack, run on top, world at the bottom (M13). |
 | World | A setting: everything a GM builds before and for any campaign (M5). |
 | Campaign | A story on one world version, adding to it (M7). |
 | Run | One party's play of one campaign version (M9). |
@@ -214,10 +215,32 @@ with a meaning of its own.
   forked: a run-made artifact is marked as the run's, and a run's state for a definition is keyed by that
   definition's identity. That's what a later **change request** (a merge request from a run to its campaign or world,
   deferred: J1, b:38) will read; nothing else is built for it now.
-- **M13. Resolution:** what a run sees of an artifact is, in order of precedence, the run's own state for it, the run's
-  own artifacts, the campaign version's, then the world version's (wa: "the run wins"; a campaign only adds). From a
-  campaign, its world version is read-only; from a run, both are (wa). A campaign or run never changes an inherited
-  artifact, only adds its own; changes go upstream by change request (Q16, deferred).
+- **M13. The layer stack** (Loren, r:217). A view of an artifact is a **projection of layers**: the world layer at
+  the bottom, the campaign layer on it, the run layer uppermost. Each layer holds only what its scope adds or changes,
+  keyed by artifact identity and field (a sparse overlay); reading an artifact folds the stack from the top down, the
+  first layer that has a value for a field giving it. A layer can add whole artifacts (a campaign's discovery, a
+  run's wandering spider) as well as change fields of ones below. The world and campaign layers are their pinned,
+  immutable versions; the run layer is itself a projection of the run's events (M50). From a campaign, the world layer
+  is read-only; from a run, both lower layers are (wa). A campaign never changes the world's artifacts, only adds and
+  overlays in its own layer (wa, Q16); changes go down by rebase and up by change request (deferred).
+
+  One structure, used everywhere the model layers things, so it's solved once:
+  - **rebase and merge conflicts** (M10a): swapping a lower layer for a newer version and comparing the three
+    (old layer, new layer, the layer above) per field;
+  - **change requests** (J1): proposing part of an upper layer as an edit to the one below;
+  - **fork identity** (M12): what a scope changed is exactly its layer;
+  - **starting value and run value** (M39): the definition's starting value is in a lower layer, play's value in the
+    run layer;
+  - **characters** (M27, M28): a creature template is a layer, the character's own values a layer on it, and a run's
+    state for a campaign character a layer on that;
+  - **effect copies** (M22): a copy is a layer of tuned fields over the effect as it was when copied;
+  - **facets and knowledge** (M16, M17): a player's view is the folded artifact filtered to what their character
+    may see; a filter on the projection, not another copy;
+  - **the graph** (M64): a link belongs to a layer like any other value, so walking the graph for a run folds the same
+    stack.
+
+  How layers are stored and folded efficiently (PostgreSQL rows per layer, the graph per layer, caching folded views)
+  is G0d's; the model's commitment is that every scoped read is this fold and nothing else.
 - **M14. Session:** one sitting of a run (E1): opened at the run's game time, who's present, begun, ended with a
   summary. Not a scope of its own for data: its events are the run's events, marked with the session they happened in.
 
