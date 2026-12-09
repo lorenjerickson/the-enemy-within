@@ -24,7 +24,7 @@ An entity with its own identity.
 | Attribute | Type | From |
 |---|---|---|
 | id | identity | DR1 |
-| name | text, required | DR1 |
+| name | text, required; unique within the scope it's made in (Q15) | DR1, Q15 |
 | scope | one of: world, campaign, run (the scope it was created in) | DR2 |
 | owner | the world, campaign or run it belongs to | DR2 |
 | gmDescription | text, seen only by the GM (the GM's knowledge, G0a J5) | DR3 |
@@ -102,8 +102,8 @@ are an open list ("and probably other mechanisms").
 | Table play | none: the GM reveals it by hand, for what happened at the table | DR7 |
 | Story objective | the objective, and when: on assignment or on completion | DR7 |
 | Proximity | where (a spot, an area, an artifact), the distance, and how: automatic, or a search or skill check (which skill) against a DC | DR7 |
-| NPC conversation | the NPC (assumed: the GM reveals it during or after the talk) | DR7 |
-| Creature encounter | the creature type (its definition), and how: automatic, or a skill check (which skill) against a DC. Fires on the first encounter with that type; a failed check may be retried at the next encounter with that type | DR10 |
+| NPC conversation | the NPC; the GM reveals it by hand, the NPC recorded as the reason (conversations aren't modelled, Q13) | DR7, Q13 |
+| Creature encounter | the creature type (its definition), or one specific creature (Q14); an encounter is that creature coming into a character's view, in or out of rounds; and how: automatic, or a skill check (which skill) against a DC. Fires on the first encounter with that type; a failed check may be retried at the next encounter with that type | DR10 |
 
 Either side may point at the other: a map trigger's outcome names a discovery, and the discovery lists the trigger as
 a path. The model keeps one link (the reveal path) and shows it from both sides.
@@ -147,6 +147,9 @@ G0a C7, "as written when learned": a later edit to the discovery doesn't rewrite
 | writtenAt | game time | DR8, G0a C7 |
 | world, campaign, run | where it was learned, so the journal can group and filter by scope (Q2) | Q2 |
 | sharedFrom | optional: the character whose entry this was replicated from, when a player shared it (Q1) | Q1 |
+
+**Journal note.** A player can add notes to a discovery in their journal (Q17): each note has its text, the entry it
+belongs to, and when it was written. Notes don't change the entry, which stays frozen (Q3).
 
 A player may share a discovery with party members (Q1): the entry is replicated, as it reads in the sharer's journal,
 into each recipient's journal.
@@ -198,24 +201,36 @@ Each has a proposed answer; "agree" accepts it.
   amount of game time, often longer than other effects' (1 day, 2 weeks). No "until the end of the encounter".
 - **Q9. Knowledge of a map location** (DR6): marks the location on the player's map as known, showing what's there,
   without a walk (bug 48). *Proposed:* yes.
+  *Answered (Loren):* agreed.
 - **Q10. Withdrawing a discovery** (DR6): if the GM takes back a reveal, its grants are undone too (items removed,
   modifiers ended, the journal entry struck). *Proposed:* yes, as an event that reverses it.
+  *Answered (Loren):* fine if easy, but it's error correction, not a common play case. So no discovery-specific
+  withdrawal: it's the run's general undo of events (G0c), which reverses the reveal and its grants together.
 
 **Reveal paths**
 - **Q11. Several paths per discovery** (DR7): found by searching the desk, or told by the butler. *Proposed:* yes, any
   number; the first to succeed reveals it.
+  *Answered (Loren):* agreed.
 - **Q12. Proximity** (DR7): checked when a character's token comes within range, each with their own skill; a failed
   check retries the next time they come within range (like DR10). *Proposed:* yes.
+  *Answered (Loren):* agreed.
 - **Q13. NPC conversation and table play** (DR7): both are the GM revealing it by hand, with the NPC or the scene
   recorded as the reason. The app doesn't model conversations. *Proposed:* yes, for now.
+  *Answered (Loren):* yes; the app will probably never model conversations.
 - **Q14. Creature encounters** (DR10): attached to a creature type; "an encounter" is a creature of that type coming
   into a character's view, in or out of rounds. Attaching to one specific creature also allowed. *Proposed:* yes.
+  *Answered (Loren):* agreed.
 
 **Scope, naming and placement**
 - **Q15. Names** (DR1): unique within the scope they're made in (a world, a campaign, a run). *Proposed:* yes.
+  *Answered (Loren):* agreed.
 - **Q16. Inherited discoveries** (DR2): a campaign or run can't change a discovery it inherited, only add its own;
   changes go upstream by change request (deferred). *Proposed:* yes.
+  *Answered (Loren):* agreed.
 - **Q17. Who creates discoveries in a run** (DR2): only the GM. *Proposed:* yes; players' own notes are a separate
   journal feature, if wanted.
+  *Answered (Loren):* correct, but players can add notes to a discovery in their journal. **Follow-up Q17a:** are a
+  player's notes copied when they share the discovery, and can the GM read them? Proposed: not copied; the GM can
+  read them.
 - **Q18. Placement** (DR9): one placement at most; shown on the map as a marker once discovered, hidden before.
   *Proposed:* yes.
