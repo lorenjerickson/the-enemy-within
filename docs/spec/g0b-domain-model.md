@@ -59,10 +59,10 @@ with a meaning of its own.
 | Definition | An artifact as authored: a world's or campaign's, versioned; or one made in a run by its GM (M15, M40). |
 | Facet | The GM-facing or player-facing side of an artifact (M16). |
 | Knowledge | What a particular character knows of an artifact (M17). |
-| Catalogue | A world's **reusable definitions**: things maps and stories use but which aren't placed anywhere themselves: items, creatures (the bestiary), effects, actions, professions and ranks, scripts (the scripts library) and media (the media library). A campaign can add to it. **Not** in the catalogue: locations and maps, placements, characters, discoveries, objectives (M19–M26). |
+| Catalogue | A world's **reusable definitions**: things maps and stories use but which aren't placed anywhere themselves: items, creatures (the bestiary), effects, actions, professions and ranks, scripts (the scripts library) and media (the media library: images, audio, video). A campaign can add to it. **Not** in the catalogue: locations and maps, placements, characters, discoveries, objectives (M19–M26). |
 | Bestiary | The catalogue's creatures (M20). |
 | Scripts library | The catalogue's named scripts (M25). |
-| Media library | The catalogue's images and audio (M26). |
+| Media library | The catalogue's images, audio and video (M26). |
 | Item | A catalogue definition of a thing that can be carried, worn or used (M19). |
 | Item instance | One held item: its item, quantity, durability and wear (M34). |
 | Creature | A bestiary entry: a template for individuals (M20). |
@@ -322,7 +322,7 @@ versioned with their owner (wa).
   moved or deleted); a rank grants modifiers, starting items and actions; a character holds every rank before theirs
   (B6).
 - **M25. Script:** named (unique, case aside), in the scripts library, callable from any script (B7, section 12).
-- **M26. Media asset:** an image (portrait, token, background, map image, tile) or audio clip (B8), referenced by
+- **M26. Media asset:** an image (portrait, token, background, map image, tile) audio clip, or video (B8, r:325; video as in the plan's G6), referenced by
   artifacts; artwork can be generated for items, creatures and characters from their name and description, by the
   server calling OpenAI (A10, J3). Where the bytes live is G6's (object storage).
 
