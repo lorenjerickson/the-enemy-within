@@ -33,7 +33,7 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
 - **Links live in a graph.** The relationships between named artifacts (what a discovery is about, what its text
   mentions, what reveals it, what a character knows about) are a graph, held in LevelGraph (Q6a, plan).
 - **Rights come from authorship and scope.** A GM has GM rights over what they made as a GM; an admin's rights are
-  outside worlds; everyone else, including a GM in another GM's campaign, is a player there (A4, A5).
+  outside worlds; everyone else, including a GM in another GM's campaign, is a player or a spectator there (A4, A5, r:36).
 
 ## 2. People, accounts and rights
 
@@ -50,12 +50,15 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
 - **M4. Rights:**
   - **GM rights** over an artifact belong to the user who made it as GM: the world, its campaigns, runs and
     everything in them that they authored (A5). A GM playing a character in another GM's campaign is a player there
-    and nothing more (A5).
+    and nothing more, and one watching it is a spectator (A5, r:36).
   - **Admin rights** are outside worlds, campaigns and runs: system configuration, users and roles (A4). Admins grant
     and revoke admin with no upper limit and never fewer than one; while there's one, the app suggests a second (A4).
     A GM grants gm and player; only an admin revokes gm, never their own (A4).
   - **Player rights** in a run come from having a character in it: playing that character, seeing what it sees and
     knows, writing in its journal (A5, C7).
+  - **Spectator rights** in a run (the spectator role, A1): watching play without a character. Claude's reading, to
+    confirm: the run's GM admits a spectator to a run; a spectator sees what the players can see together (never a
+    GM-only facet, M16, and no one character's private knowledge or journal), and can't act (section 15, question 7).
   - Every API call checks rights against the scope in its address (A8; how is G0e's).
 
 ## 3. Scopes, versions, pins and forks
@@ -489,3 +492,6 @@ Each has a proposal; "agree" accepts it.
    statements covered placement (DR9) and creatures (DR10); an artifact that moves (an item carried off) wasn't
    asked. *Proposed:* a discovery can be attached to any artifact and moves with it; examining or interacting with
    the artifact is a reveal path (proximity measured from wherever it is).
+7. **Spectators** (M4, r:36). *Proposed:* the run's GM admits a spectator to a run; a spectator sees what the players
+   can see together (the shared map, what's been revealed to the party), never a GM-only facet or one character's
+   private knowledge or journal, and can't act.
