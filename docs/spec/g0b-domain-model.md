@@ -359,6 +359,13 @@ versioned with their owner (wa).
   action, a walk) from an individual, its presence and its capabilities, combined by one pure function: actions,
   speeds, senses, attack and defense, resistances, saves (dl, b:P2-6e). The engine reads actions and ranks through the
   model, not through columns on each owner (b:P2-D4, P2-D5).
+  **Changes go to the sources, never to the actor** (Loren, r:358). The actor is a read-only assembly: damage, an
+  effect landing, an item equipped, a rank gained are events against the source that holds them (the individual's
+  health and effect instances, its inventory, its ranks, the template or the character's own layer), and the next
+  actor is assembled from the changed sources. In aggregate terms, the **individual** is the aggregate that commands
+  change (with the sources it owns), and the actor is a projection of it. Because the actor is always the same
+  assembly from the same sources, an individual that spans sessions or runs (a player's character, M28) is the same
+  actor wherever it's assembled: there's no actor state to carry over or lose.
 - **M32. Individual:** what can be present in play: a character (any of M28's) or a creature instance (a token of a
   bestiary entry with its own health and effects, dl). Every individual has
   - **one presence** at most: where play happens with it (a location, level and position in feet). Elsewhere it may
