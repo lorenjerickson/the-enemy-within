@@ -268,7 +268,7 @@ today's code does it.
    the latest version of a campaign, with its pinned world version. Claude's reading, to confirm: the import adds to
    the target rather than replacing it, a campaign or world already there gets the new versions, and runs and
    accounts stay behind (a player signs in on the target by link). [r:J2]
-3. **Artwork generation (A10):** kept as is (OpenAI from the server)?
+3. **Artwork generation (A10):** *Answered (Loren, 2026-12-09):* kept as is, with OpenAI called from the server. [r:J3]
 4. **A dead character, and a campaign that ends (s:77):** where does each stand afterwards (the run, the Tavern,
    gone)?
 5. **The GM's knowledge:** a discovery's kind (truth, rumour, belief) is the GM's only. Are there other things only
