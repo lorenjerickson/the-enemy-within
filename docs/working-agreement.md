@@ -14,7 +14,29 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 - Game system is bespoke — borrow D&D conventions only where Loren says so.
 - Players always roll their own saves and checks (Loren, 2026-11-26): rolling the dice is pivotal to the experience; never take it from them. The server rolls only for the GM's creatures (and characters the GM plays).
 
-## Milestones (Loren, 2026-12-03; this section wins over older rules below)
+## The green-field plan (Loren, 2026-12-08; this section wins over everything below)
+
+The work is [the green-field plan](greenfield-plan.md): a clean backend (NestJS, PostgreSQL, an event-sourced run)
+on a proved domain model, reusing the engine, the domain, the services' contracts (revised) and the UI components.
+The current app is frozen at main and keeps running the campaign until the importer (F8). What changes:
+
+- **No code before the model is signed off.** G0 proves the domain model (every existing feature, every waiting
+  item, the scenarios in [greenfield-scenarios.md](greenfield-scenarios.md), today's data mapped, the schema traced
+  back, the contracts freed of SQLite's compromises, the engine's needs) and Loren signs it off before G1 starts. A
+  change to the model after that is a decision recorded in the spec, never a fix in code.
+- **A milestone is a vertical slice sized to the work,** not a fixed time box: it ends with something Loren can use,
+  its task list is approved before it starts, and the list is its scope. The 5-minute and 30–60-minute budgets
+  below no longer apply to the new app.
+- **Kept:** the self-assessment before tests are written or run (pass mark 80); one line in BACKLOG.md per
+  milestone; a report per milestone (what changed, what to try, what's left); screen wording shown to Loren before
+  it changes; honest reporting; commits as before.
+- **No live data is migrated** until the importer (F8): no backups or copy checks per slice, no transitional code.
+- **The backlog is ordered by tier:** technical architecture, functional completeness, quality of life, fixes and
+  refinements (BACKLOG.md, Open).
+- The game rules recorded below (rounds, movement, hide, saves, effects…) stay true: they're part of what G0's
+  inventory traces into the model.
+
+## Milestones (Loren, 2026-12-03; for the frozen app; the section above wins)
 
 - **A milestone is 30–60 minutes and ends with something Loren can see:** a screen, a click, a behaviour (not only "the app still runs"). Before it starts, Claude lists its tasks (about 5 minutes each) and what Loren will be able to see at the end; Loren approves the list.
 - **The task list is the scope.** Anything not on it goes to BACKLOG.md, not into the milestone. The milestone's budget is its tasks plus 10%: past that, stop and report (with an audit, rules below) rather than carry on.
