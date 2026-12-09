@@ -18,7 +18,7 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
 |---|---|
 | `@tew/engine` (rules, rounds, effects, exposure, sight, movement) | Pure and tested; its inputs are checked against the model in G0 (what it needs from an actor, a token, an effect) before G5 changes it. |
 | `@tew/domain` | Reviewed against the signed-off model (G0) and changed to match it: nothing is kept because it exists. |
-| `@tew/services` interfaces and contract tests | The new PostgreSQL repositories must pass the same contracts (made async). |
+| `@tew/services` interfaces and contract tests | Revised in G0 to the model, with every compromise SQLite forced into them taken out (below); the new repositories pass the revised contracts. |
 | `@tew/vfx`, the map and editor components | Moved into a shared UI package and re-plumbed to the API. |
 | The decisions in [work-areas.md](work-areas.md) | The specification's starting point: four levels, versions and pins, storage and scope rules, table naming, characters as instances, placements and tokens. |
 | `docs/schema-draft.prisma` | Input to G0's schema (its open questions, 29, get answered there). |
@@ -62,14 +62,20 @@ domain model, so it's checked from every side we know before G1 starts:
    (the importer's specification, F8): nothing unmapped, nothing invented to fit.
 5. **The schema derived from the model, and checked back against it.** Every entity, relationship and rule is a
    table, key or constraint; every table traces to the model. The draft's open questions (29) answered.
-6. **The engine's needs.** What the rules read and write (actors, tokens, effects, rolls) matches the model's shapes
+6. **The services' contracts, freed of SQLite.** An audit of every compromise SQLite led to, each removed from the
+   contracts unless the model needs it for its own reasons. Known so far: every call synchronous (better-sqlite3
+   answers at once); one world and campaign assumed (`assertSingle`, `SINGLE`); transactions that rely on nothing
+   running between their steps; reads with side effects (health rolled and saved the first time it's read, 46);
+   values packed as JSON where the model has relations (a character's own values, equipment, effects on tokens);
+   ids reused after a delete (52). The audit finds the rest.
+7. **The engine's needs.** What the rules read and write (actors, tokens, effects, rolls) matches the model's shapes
    and the event model's commands and events.
-7. **Your review and sign-off.** The model, the scenarios, the mappings and the schema reviewed together; what you
-   change goes back through 1–6. G1 starts only after you sign it off, and a change to the model after that is a
+8. **Your review and sign-off.** The model, the scenarios, the mappings, the schema and the contracts reviewed
+   together; what you change goes back through 1–7. G1 starts only after you sign it off, and a change to the model after that is a
    deliberate decision recorded in the spec, not a fix made in code.
 
-**G1. Foundation.** Monorepo layout for the new app; PostgreSQL in Docker; schema migrations; async repositories
-behind the services' contracts, passing the contract tests; checks (types, tests, dependency rules) from day one.
+**G1. Foundation.** Monorepo layout for the new app; PostgreSQL in Docker; schema migrations; repositories behind
+the revised contracts (G0), passing their tests; checks (types, tests, dependency rules) from day one.
 
 **G2. Auth and access.** Auth0 (from P7); roles; every API call checks scope and access (absorbs P5b-9).
 
