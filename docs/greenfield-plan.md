@@ -52,7 +52,11 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
   decided here. Authoring (the world's and campaign's definitions) stays versioned editing.
 - The API: resources by scope (`/worlds/:w/campaigns/:c/runs/:r/…`), how auth and access are checked (roles, own
   worlds, a GM playing as a character: 49 designed out).
-- The UI's plumbing: a typed client; which components move to a shared package.
+- The UI's plumbing: a typed client, the only way the UI reaches the API. Its interface is in the UI's own terms
+  (what a screen shows and what a person does on it: "the party's tokens on this level", "open this door", "roll
+  for Milo"), never storage's or the API's shapes; inside, it's implemented with the commands and queries the API
+  and the event engine understand, and it holds every mapping between the two. A screen never sees a table, an
+  event or a projection's shape, and storage never shapes a screen. Which components move to a shared package.
 - What each later milestone builds, and the order.
 
 **G0 is not done until the model is proved, and no code is written until it is.** Everything new is built on the
@@ -91,7 +95,8 @@ the revised contracts (G0), passing their tests; checks (types, tests, dependenc
 
 **G2. Auth and access.** Auth0 (from P7); roles; every API call checks scope and access (absorbs P5b-9).
 
-**G3. The API.** NestJS resources for each area as it's ported; a typed client; the live gateway pushes changes.
+**G3. The API.** NestJS resources and commands for each area as it's ported; the typed client, in the UI's own
+terms, holding every mapping to the API's commands and queries; the live gateway pushes changes.
 
 **G4. An event-sourced run (45, required).** Command handlers and an event store that is a run's only record;
 everything that happens in it an event; its state a projection, rebuilt by replaying the store; playback of a whole
