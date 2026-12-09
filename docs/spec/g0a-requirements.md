@@ -99,11 +99,14 @@ today's code does it.
 
 - **D1. Locations** in a hierarchy (a parent can't be itself or inside it); each has levels (added above or below,
   removed). [t:maps, contract maps]
-- **D2. A level's look and settings:** background, map image, grid (or gridless), template colours, illumination,
-  portrait (side-on) maps with a figure height, hidden layers, walls hidden on the GM's view. [a:submitBackground…]
+- **D2. A level's look and settings:** background, map image with its perspective (overhead, portrait or scenic),
+  template colours, illumination, portrait (side-on) maps with a figure height, hidden layers, walls hidden on the
+  GM's view. No map has a grid: overhead and portrait maps are gridless, distances in feet; a scenic map is a picture
+  with nothing to measure. [a:submitBackground…, r:D2]
 - **D3. Structures:** walls, doors (open, locked, a lock DC), windows, level links (an area leading to another level,
   both ways, arriving on the link back); lines whose ends move, snap and break. [t:structures, wallSnap, levelLinks]
-- **D4. Tiles** placed over grid cells from the media library. [a:placeTile]
+- **D4. Tiles** from the media library, placed and sized freely on the map (no grid cells to snap to). [a:placeTile,
+  r:D2]
 - **D5. Lights** (kinds, radius, angle, spread, flicker) switched on and off; **map effects** (rain, snow, wind,
   fog, clouds, fire, electricity…) with intensity, over an area or the whole map; fire burns and fog cuts sight.
   [contract mapThings, t:fogSight, areasOutOfCombat]
@@ -186,8 +189,8 @@ today's code does it.
   and fumbles, resistance, vulnerability, immunity, advantage and disadvantage, unseen attackers, darkness;
   profession modifiers; effects on tokens counting. [t:combat, rules, attacks]
 - **F7. Movement in rounds:** routes round walls, someone in the way stops a move short (no time lost), bodies
-  stepped over, two left in one spot stops the round for the GM's call (or a roll-off), effects that stop movement,
-  gridless maps. [t:movement, a:decideContest, rollOffContest]
+  stepped over, two left in one spot stops the round for the GM's call (or a roll-off), effects that stop movement;
+  distances in feet on gridless maps. [t:movement, a:decideContest, rollOffContest]
 - **F8. Effects in rounds:** damage over time, rounds counting down, saves to end them, permanent ones, concentration,
   shaking off, auras (not through walls), triggers ("when hit", "when you hit", "would hit", once a round),
   reactions (Dodge from its second, Shield-style), invisibility ending on attack. [t:effects, reactions]
