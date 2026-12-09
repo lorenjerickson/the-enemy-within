@@ -67,6 +67,16 @@ renameTable("map_effects", "map_vfx"); // the map's placed visual effects: VFX, 
 renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
 // A run's tokens are run state, named run_* (P5b-7d-3a): what the GM places in the editor is `map_placements`.
 renameTable("map_tokens", "run_tokens");
+// The table's other run state (P5b-7d-3b): each row names its run.
+renameTable("sightings", "run_sightings");
+renameTable("strain", "run_strain");
+renameTable("token_follows", "run_token_follows");
+renameTable("token_hidden", "run_token_hidden");
+renameTable("token_statuses", "run_token_statuses");
+renameTable("token_walks", "run_token_walks");
+renameTable("pings", "run_pings");
+renameTable("link_prompts", "run_link_prompts");
+renameTable("map_fx", "run_map_fx");
 renameColumn("run_tokens", "creature_kind_id", "creature_id"); // B2 (was renamed the other way in R4)
 renameColumn("actions", "creature_kind_id", "creature_id"); // B2
 // Run state is named run_* (docs/work-areas.md, "Naming tables"): a run's characters (P5b-7d-2b-1). An older database's
@@ -498,9 +508,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS map_placements (
   CHECK (campaign_character_id IS NULL OR campaign_id IS NOT NULL)
 )`);
 addColumn("map_levels", "hide_walls", "INTEGER NOT NULL DEFAULT 0"); // 1 = the GM has hidden wall lines (they still act as walls)
-// Where the party starts the campaign: an area (x, y top-left, w × h cells) on one map level.
-db.exec(`CREATE TABLE IF NOT EXISTS party_start (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
+// Where the party starts: an area (x, y top-left, w × h cells) on one level of the world's maps (P5b-7d-3b: part of the
+// world's maps, versioned with them; was one for everything, `party_start`).
+db.exec(`CREATE TABLE IF NOT EXISTS world_party_start (
+  world_id INTEGER PRIMARY KEY REFERENCES worlds(id),
   level_id INTEGER NOT NULL REFERENCES map_levels(id),
   x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL
 )`);
@@ -567,7 +578,7 @@ addColumn("ranks", "profession_id", "INTEGER");
 
 legacyCharacterColumn("rank_id", "INTEGER");
 
-db.exec(`CREATE TABLE IF NOT EXISTS token_follows (
+db.exec(`CREATE TABLE IF NOT EXISTS run_token_follows (
   token_id INTEGER PRIMARY KEY,
   target_id INTEGER NOT NULL,
   mode TEXT NOT NULL
@@ -575,7 +586,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS token_follows (
 
 // Walks out of encounters (free moves, followers), so every map on the level plays them, not just the walker's.
 // Kept a few seconds: a map polls each second and only plays what's fresh.
-db.exec(`CREATE TABLE IF NOT EXISTS token_walks (
+db.exec(`CREATE TABLE IF NOT EXISTS run_token_walks (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
@@ -584,24 +595,24 @@ db.exec(`CREATE TABLE IF NOT EXISTS token_walks (
   at INTEGER NOT NULL
 )`);
 
-addColumn("token_walks", "fps", "REAL NOT NULL DEFAULT 5");
+addColumn("run_token_walks", "fps", "REAL NOT NULL DEFAULT 5");
 
  // how fast it went (feet per second): played back in real time
-addColumn("token_walks", "times", "TEXT");
+addColumn("run_token_walks", "times", "TEXT");
 
 // A level link a token came onto in a round: its player is asked (before planning again) whether to take it;
 // `back` is where they stepped from (where "Stay" puts them).
-db.exec(`CREATE TABLE IF NOT EXISTS link_prompts (
+db.exec(`CREATE TABLE IF NOT EXISTS run_link_prompts (
   token_id INTEGER PRIMARY KEY,
   link_id INTEGER NOT NULL,
   back_col REAL NOT NULL,
   back_row REAL NOT NULL
 )`);
 
-addColumn("link_prompts", "show_at", "INTEGER NOT NULL DEFAULT 0");
+addColumn("run_link_prompts", "show_at", "INTEGER NOT NULL DEFAULT 0");
 
 // Fog of war: every spot a character's token has stood on a level (its centre, grid units); what was seen from them stays explored.
-db.exec(`CREATE TABLE IF NOT EXISTS sightings (
+db.exec(`CREATE TABLE IF NOT EXISTS run_sightings (
   character_id INTEGER NOT NULL,
   level_id INTEGER NOT NULL,
   x REAL NOT NULL,
@@ -684,12 +695,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS hazards (
 )`);
 
 // Exposure to lingering areas' harm, per level: who is still burning, poisoned… (lib/exposure.ts), as JSON.
-db.exec("CREATE TABLE IF NOT EXISTS level_exposure (level_id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
+db.exec("CREATE TABLE IF NOT EXISTS run_level_exposure (run_id INTEGER NOT NULL REFERENCES runs(id), level_id INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (run_id, level_id))"); // a run's (P5b-7d-3b; was level_exposure)
 
 // ---------- Statuses ----------
 
 // What an action left on a token for a while (disadvantage on its attacks, +2 defense); gone once game time passes `ends`.
-db.exec(`CREATE TABLE IF NOT EXISTS token_statuses (
+db.exec(`CREATE TABLE IF NOT EXISTS run_token_statuses (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL,
   token_id INTEGER NOT NULL,
@@ -723,7 +734,7 @@ db.exec("CREATE TABLE IF NOT EXISTS seeded_effects (name TEXT PRIMARY KEY)");
 // Strain: points on a creature's attributes (each −1 to it, never below half), left by effects; they outlast them
 // and drain with rest. A character's follow them from map to map ("c:<character id>"); a creature's stay with its
 // token ("t:<token id>").
-db.exec(`CREATE TABLE IF NOT EXISTS strain (
+db.exec(`CREATE TABLE IF NOT EXISTS run_strain (
   owner TEXT NOT NULL,
   attribute TEXT NOT NULL,
   points INTEGER NOT NULL,
@@ -773,7 +784,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS aura_passes (
 // ---------- Effects played by scripts ----------
 
 // A one-off visual effect a script played (fx('arrow', A, B)): every map in the session draws it from `starts` (ms).
-db.exec(`CREATE TABLE IF NOT EXISTS map_fx (
+db.exec(`CREATE TABLE IF NOT EXISTS run_map_fx (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL,
   starts INTEGER NOT NULL,
@@ -783,7 +794,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS map_fx (
 // ---------- Pings ----------
 
 // Someone pressed and held on the map to point at a spot; everyone in the session sees it for a few seconds.
-db.exec(`CREATE TABLE IF NOT EXISTS pings (
+db.exec(`CREATE TABLE IF NOT EXISTS run_pings (
   id INTEGER PRIMARY KEY,
   level_id INTEGER NOT NULL,
   x REAL NOT NULL,
@@ -810,7 +821,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS roll_requests (
 
 /** Asks a player to roll; replaces any roll they haven't made yet (and puts away one they rolled but left open). */
 // Hide: a token hidden from everyone not on its side, with its Stealth total (what a Search has to beat). Kept until revealed.
-db.exec(`CREATE TABLE IF NOT EXISTS token_hidden (
+db.exec(`CREATE TABLE IF NOT EXISTS run_token_hidden (
   token_id INTEGER PRIMARY KEY,
   stealth INTEGER NOT NULL
 )`);
@@ -853,7 +864,7 @@ addColumn("round_plans", "rolled", "INTEGER NOT NULL DEFAULT 0");
 // ---------- The GM's map ----------
 
 // The level the GM has loaded in the session (null = follow the party). Players are unaffected.
-db.exec("CREATE TABLE IF NOT EXISTS gm_view (id INTEGER PRIMARY KEY CHECK (id = 1), level_id INTEGER)");
+db.exec("CREATE TABLE IF NOT EXISTS run_gm_view (run_id INTEGER PRIMARY KEY REFERENCES runs(id), level_id INTEGER)"); // a run's (P5b-7d-3b; was gm_view)
 
 // ---------- Containers ----------
 
@@ -870,6 +881,15 @@ db.exec(`CREATE TABLE IF NOT EXISTS run_container_items (
   qty INTEGER NOT NULL DEFAULT 1
 )`);
 addColumn("run_container_items", "run_id", "INTEGER REFERENCES runs(id)");
+addColumn("run_sightings", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_strain", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_token_follows", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_token_hidden", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_token_statuses", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_token_walks", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_pings", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_link_prompts", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
+addColumn("run_map_fx", "run_id", "INTEGER REFERENCES runs(id)"); // P5b-7d-3b
 // A player's character in a run (P5b-7d-2b-2): the columns, for a run_characters made before it, and one row per run.
 if (hasColumn("run_characters", "own")) {
   addColumn("run_characters", "player_character_id", "INTEGER REFERENCES player_characters(id)");
@@ -880,27 +900,7 @@ if (hasColumn("run_characters", "own")) {
 // ---------- Traps (lib/traps.ts) ----------
 
 // Hazards the GM places on a level, hidden from players until found; `sprung`: the tokens each has sprung on.
-db.exec(`CREATE TABLE IF NOT EXISTS map_traps (
-  id INTEGER PRIMARY KEY,
-  level_id INTEGER NOT NULL REFERENCES map_levels(id),
-  name TEXT NOT NULL DEFAULT 'Trap',
-  area TEXT NOT NULL, -- JSON TrapArea
-  springs TEXT NOT NULL DEFAULT 'enter', -- enter,start,end
-  who TEXT NOT NULL DEFAULT '', -- '' | party | hostile
-  often TEXT NOT NULL DEFAULT 'once', -- once | each | always
-  damage TEXT,
-  damage_type TEXT NOT NULL DEFAULT '',
-  save_attr TEXT NOT NULL DEFAULT 'agility',
-  save_dc INTEGER NOT NULL DEFAULT 12,
-  save_half INTEGER NOT NULL DEFAULT 1,
-  effects TEXT NOT NULL DEFAULT '[]', -- JSON catalog effect ids
-  stops INTEGER NOT NULL DEFAULT 1,
-  find_dc INTEGER NOT NULL DEFAULT 14,
-  found INTEGER NOT NULL DEFAULT 0,
-  sprung TEXT NOT NULL DEFAULT '[]' -- JSON token ids
-)`);
-
-addColumn("map_traps", "seen_by", "TEXT NOT NULL DEFAULT '[]'");
+// (map_traps, traps before they became hazards, was dropped in P5b-7d-3b.)
 
 // ---------- Map triggers (lib/triggers.ts) ----------
 

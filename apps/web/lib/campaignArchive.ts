@@ -10,7 +10,7 @@ import { db } from "@/lib/db/connection";
 import { settleEffects } from "@/lib/db/effectCatalog";
 import { IMAGE_DIR } from "@/lib/images";
 import "@/lib/scriptLibrary"; // its table, so it goes into (and comes out of) the archive
-import { effectCopies, trapsToHazards } from "@/lib/db/migrations";
+import { effectCopies } from "@/lib/db/migrations";
 
 /** The archive format: 2 since effects say exactly how long they last and what their grants do (E6, 2026-12-02). */
 export const ARCHIVE_FORMAT = "the-enemy-within/campaign/6"; // 6: characters are instances of creatures (P5b-7d-2b-1)
@@ -18,7 +18,7 @@ export const ARCHIVE_FORMAT = "the-enemy-within/campaign/6"; // 6: characters ar
 /** Tables left out: what happens at the table (and logins), not the campaign. */
 const SESSION_TABLES = new Set([
   "game_sessions", "session_presence", "session_events", "logins", // game nights, their log, logins
-  "pings", "roll_requests", "round_plans", "encounters", "map_fx", "token_statuses", "effect_instances", "gm_view", "level_ambient", // in play
+  "run_pings", "roll_requests", "round_plans", "encounters", "run_map_fx", "run_token_statuses", "effect_instances", "run_gm_view", "level_ambient", // in play
 ]);
 
 const campaignTables = () =>
@@ -67,7 +67,6 @@ export async function importCampaignFile(zipPath: string): Promise<{ tables: num
   const { files } = await readZip(zipPath, true);
   const counts = replaceTables(json);
   settleEffects(); // the built-in and seeded effects
-  trapsToHazards(); // and its traps dormant hazards
   effectCopies(); // and its uses of effects copies of them
   return { ...counts, files };
 }

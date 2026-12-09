@@ -1,5 +1,6 @@
 import "@/lib/db/runCharacters"; // run_character_sheets
 import { db, nameUnnamed } from "@/lib/db/connection";
+import { runOneUntilConverted } from "@/lib/db/runState";
 import { SEEN, seenBy } from "@/lib/db/campaignRows";
 import { byId, from, inPlay, runPin, type Pin } from "@/lib/db/versions";
 import { DEFAULT_TEMPLATE_COLORS, DEFAULT_GRID, DEFAULT_BACKGROUND, DEFAULT_MAP_IMAGE } from "@/lib/maps";
@@ -113,7 +114,7 @@ export function removeLevel(levelId: number): void {
     db.prepare<[number]>("DELETE FROM light_sources WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_notes WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_vfx WHERE level_id = ?").run(levelId);
-    db.prepare<[number]>("DELETE FROM party_start WHERE level_id = ?").run(levelId);
+    db.prepare<[number]>("DELETE FROM world_party_start WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_secrets WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_controls WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM encounters WHERE level_id = ?").run(levelId);
@@ -173,19 +174,21 @@ export interface PartyStart {
 /** The party's starting area, if the GM has marked one (and its level still exists). */
 export function getPartyStart(): PartyStart | undefined {
   return db
-    .prepare<[], PartyStart>(
+    .prepare<[number], PartyStart>(
       `SELECT p.level_id, l.id AS location_id, l.name AS location, m.name AS level, p.x, p.y, p.w, p.h
-       FROM party_start p JOIN ${inPlay("map_levels")} m ON m.id = p.level_id JOIN ${inPlay("locations")} l ON l.id = m.location_id`
+       FROM ${from("world_party_start", runPin())} p JOIN ${inPlay("map_levels")} m ON m.id = p.level_id JOIN ${inPlay("locations")} l ON l.id = m.location_id
+       WHERE p.world_id = ?`
     )
-    .get();
+    .get(runPin().worldId); // the run's world's, at its pin (part of the map, P5b-7d-3b)
 }
 
 export function savePartyStart(levelId: number, a: { x: number; y: number; w: number; h: number }): void {
-  db.prepare("INSERT OR REPLACE INTO party_start (id, level_id, x, y, w, h) VALUES (1, ?, ?, ?, ?, ?)").run(levelId, a.x, a.y, a.w, a.h);
+  db.prepare(`INSERT OR REPLACE INTO world_party_start (world_id, level_id, x, y, w, h)
+    SELECT l.world_id, ?, ?, ?, ?, ? FROM map_levels m JOIN locations l ON l.id = m.location_id WHERE m.id = ?`).run(levelId, a.x, a.y, a.w, a.h, levelId); // its map's world
 }
 
-export function clearPartyStart(): void {
-  db.prepare("DELETE FROM party_start").run();
+export function clearPartyStart(worldId: number): void {
+  db.prepare("DELETE FROM world_party_start WHERE world_id = ?").run(worldId);
 }
 
 export function saveFigureHeight(levelId: number, cells: number): void {
@@ -216,11 +219,11 @@ export function getCurrentLevelId(): number | undefined {
 }
 
 export function setGmViewLevel(levelId: number | null): void {
-  db.prepare("INSERT OR REPLACE INTO gm_view (id, level_id) VALUES (1, ?)").run(levelId);
+  db.prepare("INSERT OR REPLACE INTO run_gm_view (run_id, level_id) VALUES (?, ?)").run(Number(runOneUntilConverted().runId), levelId); // TRANSITIONAL (P5b-7d-6)
 }
 
 /** The map the GM is working on: the level they loaded, else the party's. Encounters and the console use it. */
 export function getGmLevelId(): number | undefined {
-  const loaded = db.prepare<[], { level_id: number | null }>(`SELECT m.id AS level_id FROM gm_view g JOIN ${inPlay("map_levels")} m ON m.id = g.level_id`).get()?.level_id;
+  const loaded = db.prepare<[], { level_id: number | null }>(`SELECT m.id AS level_id FROM run_gm_view g JOIN ${inPlay("map_levels")} m ON m.id = g.level_id WHERE g.run_id = ${Number(runOneUntilConverted().runId)}`).get()?.level_id; // TRANSITIONAL (P5b-7d-6)
   return loaded ?? getCurrentLevelId();
 }

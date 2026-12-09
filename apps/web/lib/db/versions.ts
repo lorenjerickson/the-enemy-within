@@ -23,7 +23,7 @@ export type Pin = { worldId: number; campaignId?: number; version?: number; camp
 
 type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items"
   | "locations" | "map_levels" | "map_structures" | "map_tiles" | "light_sources" | "ambient_sounds" | "ambient_clips" | "positional_sounds" | "map_notes"
-  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards" | "discoveries" | "discovery_links" | "objectives" | "campaign_characters" | "map_placements";
+  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards" | "discoveries" | "discovery_links" | "objectives" | "campaign_characters" | "map_placements" | "world_party_start";
 const own = (table: string) => ({ world: (w: number) => `world_id = ${w} AND campaign_id IS NULL`, campaign: (c: number) => `campaign_id = ${c}`, table });
 const OF_WORLD = (t: string, w: number) => `SELECT id FROM ${t} WHERE world_id = ${w} AND campaign_id IS NULL`;
 const RANKS_OF_WORLD = (w: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ${w} AND p.campaign_id IS NULL`;
@@ -65,6 +65,7 @@ const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: num
   discovery_links: { world: () => "0", campaign: (c) => `from_id IN (SELECT id FROM discoveries WHERE campaign_id = ${c})` },
   campaign_characters: { world: () => "0", campaign: (c) => `campaign_id = ${c}` }, // the GM's named characters (P5b-7d-2b-1)
   // Where creatures and the campaign's characters are placed (P5b-7d-3a): a world's on its maps; a campaign's on any map.
+  world_party_start: { world: (w) => `world_id = ${w}`, campaign: () => "0" }, // where the party starts (P5b-7d-3b)
   map_placements: { world: (w) => `level_id IN (${LEVELS_OF_WORLD(w)}) AND campaign_id IS NULL`, campaign: (c) => `campaign_id = ${c}` },
   actions: {
     world: (w) => `item_id IN (${OF_WORLD("items", w)}) OR creature_id IN (${OF_WORLD("creatures", w)}) OR rank_id IN (${RANKS_OF_WORLD(w)})`,

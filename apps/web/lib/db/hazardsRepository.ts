@@ -9,6 +9,8 @@ import type { HazardFields, HazardRepository, PlacedHazard } from "@tew/services
 import type { Exposure } from "@tew/engine/exposure";
 import { assertSingle } from "@tew/services/scope";
 import { db } from "@/lib/db/connection";
+import type { RunScope } from "@tew/services/scope";
+import { knownRun } from "@/lib/db/worldsRepository";
 import { PLAY_RUN, inPlayScope } from "@/lib/db/runState";
 import { from, mapPin } from "@/lib/db/versions";
 
@@ -24,6 +26,9 @@ const runRow = (id: number) => db.prepare<[number, number, number], { id: number
   "SELECT id FROM hazards WHERE run_id = ? AND (overrides_id = ? OR (id = ? AND overrides_id IS NULL))").get(PLAY_RUN, id, id)?.id;
 /** Its id and level are columns, never part of its spec (a placed hazard passed back whole). */
 const withoutPlace = (h: object) => { const { id: _i, levelId: _l, level_id: _ll, ...rest } = h as Record<string, unknown>; return rest as HazardFields; };
+
+/** A run's exposure to lingering areas is its own (P5b-7d-3b). */
+const exposureRun = (scope: unknown): number => { const s = scope as RunScope; knownRun(s); return s.runId; };
 
 export const sqliteHazards: HazardRepository = {
   hazards(scope, levelId, now) { assertSingle(scope); return db.prepare<[number, number], Row>(`${SELECT(scope)} WHERE levelId = ? AND ends > ? ORDER BY id`).all(levelId, now).map(asHazard); },
@@ -55,12 +60,12 @@ export const sqliteHazards: HazardRepository = {
   runOut(scope, now) { assertSingle(scope); return db.prepare<[number], { id: number }>(`${SELECT(scope)} WHERE ends <= ?`).all(now).map((r) => r.id as HazardId); },
   exposures(scope, levelId) {
     assertSingle(scope);
-    const r = db.prepare<[number], { data: string }>("SELECT data FROM level_exposure WHERE level_id = ?").get(levelId);
+    const r = db.prepare<[number, number], { data: string }>("SELECT data FROM run_level_exposure WHERE level_id = ? AND run_id = ?").get(levelId, exposureRun(scope));
     return new Map(r ? (JSON.parse(r.data) as [number, Exposure[]][]) : []);
   },
   saveExposures(scope, levelId, all) {
     assertSingle(scope);
-    db.prepare("INSERT INTO level_exposure (level_id, data) VALUES (?, ?) ON CONFLICT (level_id) DO UPDATE SET data = excluded.data").run(levelId, JSON.stringify([...all]));
+    db.prepare("INSERT INTO run_level_exposure (run_id, level_id, data) VALUES (?, ?, ?) ON CONFLICT (run_id, level_id) DO UPDATE SET data = excluded.data").run(exposureRun(scope), levelId, JSON.stringify([...all]));
   },
-  exposedLevels(scope) { assertSingle(scope); return db.prepare<[], { level_id: number }>("SELECT level_id FROM level_exposure WHERE data != '[]'").all().map((r) => r.level_id as LevelId); },
+  exposedLevels(scope) { assertSingle(scope); return db.prepare<[number], { level_id: number }>("SELECT level_id FROM run_level_exposure WHERE data != '[]' AND run_id = ?").all(exposureRun(scope)).map((r) => r.level_id as LevelId); },
 };

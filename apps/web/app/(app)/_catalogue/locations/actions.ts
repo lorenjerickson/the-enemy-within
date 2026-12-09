@@ -648,8 +648,10 @@ export async function removeControl(locationId: number, id: number) {
 export async function setPartyStart(locationId: number, levelId: number, a: { x: number; y: number; w: number; h: number }) {
   await guardLocation(locationId);
   await requireGm();
+  const at = await stateScope();
+  if (inPlayScope(at)) throw new Error("The party start is part of the world's map: mark it in the world's map editor, then publish a version");
   const n = (v: number) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  services.maps.savePartyStart(currentScope(), { levelId: levelId as LevelId, x: n(a.x), y: n(a.y), w: Math.max(0.25, n(a.w)), h: Math.max(0.25, n(a.h)) });
+  services.maps.savePartyStart(at, { levelId: levelId as LevelId, x: n(a.x), y: n(a.y), w: Math.max(0.25, n(a.w)), h: Math.max(0.25, n(a.h)) });
   revalidateWorld();
   revalidateRun(); // the run's overview shows the party's start
 }
@@ -657,7 +659,9 @@ export async function setPartyStart(locationId: number, levelId: number, a: { x:
 export async function removePartyStart(locationId: number) {
   await guardLocation(locationId);
   await requireGm();
-  services.maps.savePartyStart(currentScope(), null);
+  const at = await stateScope();
+  if (inPlayScope(at)) throw new Error("The party start is part of the world's map: clear it in the world's map editor, then publish a version");
+  services.maps.savePartyStart(at, null);
   revalidateWorld();
   revalidateRun(); // the run's overview shows the party's start
 }

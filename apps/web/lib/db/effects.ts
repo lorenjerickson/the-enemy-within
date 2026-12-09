@@ -1,5 +1,6 @@
 import { cache } from "react"; // read once per render (P4-2): React keeps the answer for one server render only
 import { db } from "@/lib/db/connection";
+import { runOneUntilConverted } from "@/lib/db/runState";
 import { afterLeaving, landingRounds, reapplied, roundsLeftText, type WhenEnds } from "@tew/engine/effects";
 import type { Effect, EffectInstance } from "@tew/engine/effects";
 import { getEffectDef } from "@/lib/db/effectCatalog";
@@ -69,22 +70,23 @@ const strainOwner = (tokenId: number) => {
 
 /** A token's strain points, by attribute. */
 export function getStrain(tokenId: number): Partial<Record<Attribute, number>> {
-  return Object.fromEntries(db.prepare<[string], { attribute: Attribute; points: number }>("SELECT attribute, points FROM strain WHERE owner = ?").all(strainOwner(tokenId)).map((r) => [r.attribute, r.points]));
+  return Object.fromEntries(db.prepare<[string], { attribute: Attribute; points: number }>("SELECT attribute, points FROM run_strain WHERE owner = ?").all(strainOwner(tokenId)).map((r) => [r.attribute, r.points]));
 }
 
 /** Adds strain points to one of a token's attributes (negative: takes them off, not below none); returns the points now. */
 export function addStrain(tokenId: number, attribute: Attribute, points: number): number {
   const owner = strainOwner(tokenId), now = Math.max(0, (getStrain(tokenId)[attribute] ?? 0) + points);
-  if (now) db.prepare("INSERT INTO strain (owner, attribute, points) VALUES (?, ?, ?) ON CONFLICT (owner, attribute) DO UPDATE SET points = excluded.points").run(owner, attribute, now);
-  else db.prepare("DELETE FROM strain WHERE owner = ? AND attribute = ?").run(owner, attribute);
+  if (now) db.prepare("INSERT INTO run_strain (run_id, owner, attribute, points) VALUES ((SELECT run_id FROM run_tokens WHERE id = ?), ?, ?, ?) ON CONFLICT (owner, attribute) DO UPDATE SET points = excluded.points").run(tokenId, owner, attribute, now);
+  else db.prepare("DELETE FROM run_strain WHERE owner = ? AND attribute = ?").run(owner, attribute);
   return now;
 }
 
 /** Rest drains everyone's strain: a short rest 1 point per attribute, a long rest all but 1. */
 export function restStrain(kind: "short" | "long"): void {
   db.transaction(() => {
-    db.prepare(kind === "short" ? "UPDATE strain SET points = points - 1" : "UPDATE strain SET points = MIN(points, 1)").run();
-    db.prepare("DELETE FROM strain WHERE points <= 0").run();
+    const run = Number(runOneUntilConverted().runId); // TRANSITIONAL: the run resting (goes by P5b-7d-6)
+    db.prepare(kind === "short" ? "UPDATE run_strain SET points = points - 1 WHERE run_id = ?" : "UPDATE run_strain SET points = MIN(points, 1) WHERE run_id = ?").run(run);
+    db.prepare("DELETE FROM run_strain WHERE points <= 0").run();
   })();
 }
 

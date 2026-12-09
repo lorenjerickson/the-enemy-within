@@ -7,8 +7,6 @@ import { ensureCharacterSheets, OWN_FIELDS, ownValues, type OwnField } from "@/l
 
 import { usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
 import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
-import { hazardFromTrap } from "@/lib/hazards";
-import type { Trap } from "@/lib/traps";
 import "@/lib/scriptLibrary"; // its table, which versions copy
 import "@/lib/story"; // its tables too
 import { backfillCampaignVersions, backfillVersions, campaignPin, latestCampaignVersion, latestWorldVersion, publishCampaign, publishWorld } from "@/lib/db/versions";
@@ -264,7 +262,6 @@ export function runMigrations(): void {
 
   // Last, once every table exists: the built-in effects are seeded.
   settleEffects();
-  trapsToHazards(); // traps become dormant hazards (backlog X): nothing to do once map_traps is empty
   // Effects copied into each use (backlog W): every action, item and creature gets its own copy of the catalog effects
   // it has, as they are now, so later catalog edits don't reach it. Once; after an import, uses without one get one too.
   once("effect-copies", effectCopies);
@@ -394,6 +391,27 @@ export function runMigrations(): void {
     backfillVersions(["map_placements"]);
     backfillCampaignVersions(["map_placements"]);
   });
+  // Once (P5b-7d-3b): the table's other state is a run's, each row naming its run (today's: their token's or character's
+  // run, else Run 1). Exposure and the GM's view become a run's; the party start part of its world's maps (in each of
+  // the world's versions too); map_traps (emptied into hazards long ago) goes.
+  once("the table's state is a run's (P5b-7d-3b)", () => {
+    const has = (t: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+    db.transaction(() => {
+      for (const t of ["run_token_follows", "run_token_hidden", "run_token_statuses", "run_token_walks", "run_link_prompts"])
+        db.exec(`UPDATE ${t} SET run_id = (SELECT run_id FROM run_tokens WHERE id = ${t}.token_id) WHERE run_id IS NULL`);
+      db.exec("UPDATE run_sightings SET run_id = (SELECT run_id FROM run_characters WHERE id = character_id) WHERE run_id IS NULL");
+      db.exec(`UPDATE run_strain SET run_id = CASE WHEN owner LIKE 'c:%' THEN (SELECT run_id FROM run_characters WHERE id = CAST(substr(owner, 3) AS INTEGER))
+        ELSE (SELECT run_id FROM run_tokens WHERE id = CAST(substr(owner, 3) AS INTEGER)) END WHERE run_id IS NULL`);
+      for (const t of ["run_token_follows", "run_token_hidden", "run_token_statuses", "run_token_walks", "run_link_prompts", "run_sightings", "run_strain", "run_pings", "run_map_fx"])
+        db.exec(`UPDATE ${t} SET run_id = 1 WHERE run_id IS NULL`); // their token or character is gone: Run 1's, the only run there was
+      if (has("level_exposure")) db.exec("INSERT OR IGNORE INTO run_level_exposure (run_id, level_id, data) SELECT 1, level_id, data FROM level_exposure; DROP TABLE level_exposure");
+      if (has("gm_view")) db.exec("INSERT OR IGNORE INTO run_gm_view (run_id, level_id) SELECT 1, level_id FROM gm_view; DROP TABLE gm_view");
+      if (has("party_start")) db.exec(`INSERT OR IGNORE INTO world_party_start (world_id, level_id, x, y, w, h)
+        SELECT l.world_id, p.level_id, p.x, p.y, p.w, p.h FROM party_start p JOIN map_levels m ON m.id = p.level_id JOIN locations l ON l.id = m.location_id; DROP TABLE party_start`);
+      if (has("map_traps")) db.exec("DROP TABLE map_traps");
+    })();
+    backfillVersions(["world_party_start"]);
+  });
   // Once (P5b-7d-1): the clock and sessions are a run's. Today's (the calendar, sessions with their events, members and
   // presence, script triggers) become Run 1's; timers and game variables are keyed by name within their run (rebuilt).
   once("the clock and sessions are a run's (P5b-7d-1)", () => {
@@ -438,29 +456,6 @@ export function effectCopies(): void {
   })();
 }
 
-/**
- * Traps become hazards (backlog X, claude/hazards-design.md): each trap a dormant hazard on its level (a spent "once"
- * trap is dropped), trigger outcomes that set one off now set off its hazard, and `map_traps` is left empty. Runs at
- * start-up and after an import (an older export's traps); nothing to do once the table is empty.
- */
-export function trapsToHazards(): void {
-  db.transaction(() => {
-    const rows = db.prepare<[], Record<string, unknown>>("SELECT * FROM map_traps").all();
-    const moved = new Map<number, number>();
-    for (const r of rows) {
-      const t = { id: r.id, level_id: r.level_id, name: r.name, who: r.who, often: r.often, damage: r.damage, area: JSON.parse(String(r.area)), firesWhen: String(r.springs).split(",").filter(Boolean), effects: JSON.parse(String(r.effects)), firedFor: JSON.parse(String(r.sprung)), damageType: String(r.damage_type ?? ""), saveAttr: String(r.save_attr ?? ""), saveDc: Number(r.save_dc), saveHalf: r.save_half === 1, stops: r.stops === 1, findDc: Number(r.find_dc ?? 14), found: r.found === 1, seenBy: JSON.parse(String(r.seen_by ?? "[]")) } as unknown as Trap & { level_id: number };
-      const h = hazardFromTrap(t, effectToApply);
-      if (!h) continue;
-      const { name, ends, ...spec } = h;
-      moved.set(t.id, Number(db.prepare("INSERT INTO hazards (level_id, name, ends, spec) VALUES (?, ?, ?, ?)").run(t.level_id, name, ends, JSON.stringify(spec)).lastInsertRowid));
-    }
-    for (const tr of db.prepare<[], { id: number; outcomes: string }>("SELECT id, outcomes FROM map_triggers").all()) {
-      const outcomes = (JSON.parse(tr.outcomes) as { kind: string; trap?: number }[]).flatMap((o) => (o.kind !== "trap" ? [o] : moved.has(o.trap!) ? [{ kind: "hazard", hazard: moved.get(o.trap!), to: "activate" }] : []));
-      db.prepare("UPDATE map_triggers SET outcomes = ? WHERE id = ?").run(JSON.stringify(outcomes), tr.id);
-    }
-    db.prepare("DELETE FROM map_traps").run();
-  })();
-}
 
 /** Renames fields on every stored modifier (one-time migrations, E2): any object in a `modifiers` list, wherever it sits. */
 function renameModifierFields(names: Record<string, string>) {
