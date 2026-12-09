@@ -12,17 +12,18 @@ write-ups and the scenario catalogue ([greenfield-scenarios.md](../greenfield-sc
 
 **Reading it:** each capability has an ID (A1, B3…) for G0b to point at. In brackets, where it comes from: a test
 file (`t:`), a server action (`a:`), a working-agreement rule (`wa:`), a design doc (`hz:` hazards, `ar:` areas,
-`en:` encounters), a backlog item (`b:`) or a scenario (`s:`). A capability is what must be possible, not how
+`en:` encounters), a backlog item (`b:`), a scenario (`s:`) or Loren's review of this document (`r:`, with the comment's place). A capability is what must be possible, not how
 today's code does it.
 
 ## A. People, access and the tenancy
 
 - **A1. Users** with any set of roles (player, gm, admin; spectator later), each granted, none implied by another;
   first start makes the admin GM, once. [t:users, wa:Phase 5b]
-- **A2. Sign-in** with a login that lasts until signed out; a new non-GM changes their temporary password first.
-  [t:users, contract users]
-- **A3. Inviting a player:** an account with a temporary password, emailed how to log in; removing one keeps the
-  characters they played, with no player. [a:invitePlayer, removePlayer]
+- **A2. Sign-in without passwords** (Auth0): a person gives their email address and signs in with the one-time code
+  sent to it; a returning person stays signed in while their saved credential is valid, or until they sign out. The
+  app holds no passwords. [r:A3, t:users]
+- **A3. Inviting a player:** sharing the server's link by any channel (a text, Discord); signing in for the first time
+  makes the account. Removing a player keeps the characters they played, with no player. [r:A3, a:removePlayer]
 - **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own) and grants admin, to
   at most three. [t:access]
 - **A5. Access:** a GM authors only their own worlds and runs campaigns only in them, and sees only their own work as
@@ -255,3 +256,6 @@ today's code does it.
    notes)?
 6. **The player character sheet** beyond the in-session one (working agreement: "Loren will specify it"): anything
    about it the model should allow now?
+7. **A new account's roles (A1, A3):** with an invitation that is only a link, anyone who has it can make an account.
+   Should a first sign-in get the player role straight away (it shows nothing until a GM gives them a character), or
+   no role until a GM grants one? Proposed: the player role straight away.
