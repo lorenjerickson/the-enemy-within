@@ -17,7 +17,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [G1](#item-g1) | Foundation: PostgreSQL, async repositories behind the contracts | Green-field | Tier 1 | 2026-12-08 | PostgreSQL in Docker, schema migrations, repositories passing the revised contracts (G0), checks from day one (fulfils 47, P5). |
 | [G2](#item-g2) | Auth and access | Green-field | Tier 1 | 2026-12-08 | Auth0 (from P7), roles, scope and access checked on every API call (absorbs P5b-9; 49 designed out). |
 | [G3](#item-g3) | The API | Green-field | Tier 1 | 2026-12-08 | NestJS resources by scope as each area is ported, a typed client, changes pushed over the live gateway. |
-| [G4](#item-g4) | Event-sourced live play | Green-field | Tier 1 | 2026-12-08 | Required (Loren): commands, an event store, every die an event, projections of a run's state, replays; nothing polls (45, 12). |
+| [G4](#item-g4) | Event-sourced live play | Green-field | Tier 1 | 2026-12-08 | Required (Loren): everything that happens in a run is an event; the event store is the run's only record, its state a projection rebuilt by replaying it, and a whole run can be played back like a film (45); nothing polls (12). |
 | [G5](#item-g5) | The actor | Green-field | Tier 1 | 2026-12-08 | `Actor` with capabilities from its sources, in the engine and on the new base (P2-6e, P2-D4, P2-D5); presence (27) and backgrounds (28) have their place in it. |
 | [G6](#item-g6) | Media in object storage | Green-field | Tier 1 | 2026-12-08 | P6 on the new base: object storage and an asset library, existing media moved with every reference checked. |
 | [G7](#item-g7) | Deployment | Green-field | Tier 1 | 2026-12-08 | P7's services in Docker, environments, the cut-over script. |

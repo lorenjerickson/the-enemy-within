@@ -39,8 +39,17 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
   Items' rarity and quality (25) as two fields from the start.
 - The PostgreSQL schema: tiers as tables and constraints (world_, campaign_, run_, player_), versions and pins,
   identities that are never reused (52), ownership that is a constraint, not a convention (51).
-- Live play as events (45): commands, events (every die an event), projections for a run's current state, what
-  replay and undo mean. Definitions (authoring) stay versioned CRUD.
+- A run as its events (45; Loren, 2026-12-08: the scope is the whole run, not dice). Everything that happens in a
+  run is an event in its event store, from when it starts to now: every move and walk (with its route and timing),
+  door, light, roll and its dice, action, effect, harm, health change, discovery found, journal entry, objective,
+  the clock, sessions and who was present, the GM's interventions, the pin updates it takes. The event store is the
+  run's only source of truth: its current state (tokens, encounters, characters' health and gear, everything in
+  `run_*` today) is a projection, and is restored, whenever needed, by replaying the store (snapshots only as a
+  speed-up, never as the record). A run can be played back from the start like a film, at any pace, to any moment.
+  For that the rules must be deterministic given the events (dice and anything random are recorded, never rolled
+  again), and the definitions a run reads are the immutable versions its pin updates name, so a replay sees exactly
+  what play saw. What replay and undo mean, and what's recorded for playback alone (timings, effects shown), are
+  decided here. Authoring (the world's and campaign's definitions) stays versioned editing.
 - The API: resources by scope (`/worlds/:w/campaigns/:c/runs/:r/…`), how auth and access are checked (roles, own
   worlds, a GM playing as a character: 49 designed out).
 - The UI's plumbing: a typed client; which components move to a shared package.
@@ -56,8 +65,11 @@ domain model, so it's checked from every side we know before G1 starts:
 3. **Worked scenarios, on paper, end to end.** At least: a world version published mid-campaign and taken up by one
    run but not another; Sherlock in two runs of one campaign; a player's character leaving a run for the Tavern and
    joining another; a burning character taking the stairs mid-encounter; a GM playing an absent player's character;
-   a discovery placed on a map, found, and granting an item; two encounters on one level; a round replayed and undone
-   from its events. Each written as the commands, events and rows it produces.
+   a discovery placed on a map, found, and granting an item; two encounters on one level; a round undone from its
+   events; a whole run's state rebuilt from an empty database by replaying its store, and played back as a film
+   from its first event. Each written as the commands, events and rows it produces.
+   Every way play changes a run today (from the inventory in 1) is checked to be an event, with nothing changed
+   behind the store's back.
 4. **Today's data, mapped completely.** Every table and column of the current SQLite database mapped to the model
    (the importer's specification, F8): nothing unmapped, nothing invented to fit.
 5. **The schema derived from the model, and checked back against it.** Every entity, relationship and rule is a
@@ -81,8 +93,9 @@ the revised contracts (G0), passing their tests; checks (types, tests, dependenc
 
 **G3. The API.** NestJS resources for each area as it's ported; a typed client; the live gateway pushes changes.
 
-**G4. Event-sourced live play (45, required).** Command handlers, an event store, every die an event, projections
-(a run's map, tokens, encounters, effects); replays; changes pushed over the gateway, so nothing polls (12).
+**G4. An event-sourced run (45, required).** Command handlers and an event store that is a run's only record;
+everything that happens in it an event; its state a projection, rebuilt by replaying the store; playback of a whole
+run, like a film; changes pushed over the gateway as they're recorded, so nothing polls (12).
 
 **G5. The actor (P2-6e, with P2-D4 and P2-D5).** `Actor` with capabilities gathered from its sources, in the engine
 and on the new base; presence (27) and the background source (28) have their place in it.
