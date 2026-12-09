@@ -40,6 +40,12 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
   Items' rarity and quality (25) as two fields from the start.
 - The PostgreSQL schema: tiers as tables and constraints (world_, campaign_, run_, player_), versions and pins,
   identities that are never reused (52), ownership that is a constraint, not a convention (51).
+- The graph of artifacts (Loren, 2026-12-09: required, missed from the first draft of this plan; must be specified
+  before any code): a graph database, LevelGraph, holding the links between named artifacts (a discovery's subject
+  and the artifacts its text links to, and the other relationships the model finds), so any artifact can be reached
+  from what mentions it. G0b says which relationships live in the graph, G0d how it sits beside PostgreSQL (what's
+  the source of truth for each, how it's kept consistent with versions, pins and runs' events), G0e how the API
+  exposes it.
 - A run as its events (45; Loren, 2026-12-08: the scope is the whole run, not dice). Everything that happens in a
   run is an event in its event store, from when it starts to now: every move and walk (with its route and timing),
   door, light, roll and its dice, action, effect, harm, health change, discovery found, journal entry, objective,
@@ -152,5 +158,5 @@ The working agreement changes with the plan: milestones are vertical slices that
 sized to the slice (not a fixed time box), each with its task list approved first, a self-assessment before tests,
 and one line in the backlog. Nothing migrates live data until the importer (F8); the current app stays frozen and
 playable until then. To settle at G0's review: where the new frontend lives (a new Next.js app on the API, with the
-shared components in a package, is the proposal), and the database toolkit (Prisma, from the draft, or another). NestJS
+shared components in a package, is the proposal), and the database toolkit (Prisma, from the draft, or another). Also how LevelGraph is hosted (it's embedded, on LevelDB, so it runs inside one server process). NestJS
 is the platform for the API and the event engine.

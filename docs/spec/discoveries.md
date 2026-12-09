@@ -76,7 +76,7 @@ below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge
 | veracity | fact, belief, rumor or falsehood; GM-only (Q4) | DR5, Q4 |
 | holder | optional: who holds a belief, or the source of a rumor or falsehood; GM-only | Q5 |
 
-Links in a statement (Q6) are references to artifacts, like the subject, held as edges in the graph of artifacts,
+Links in a statement (Q6) are references to artifacts, like the subject, held as edges in the graph of artifacts (LevelGraph, Q6a),
 so the app can resolve them, show the artifact, and find every statement that mentions it. Following a link shows the
 player only what their character knows of that artifact.
 
@@ -149,7 +149,7 @@ G0a C7, "as written when learned": a later edit to the discovery doesn't rewrite
 | sharedFrom | optional: the character whose entry this was replicated from, when a player shared it (Q1) | Q1 |
 
 **Journal note.** A player can add notes to a discovery in their journal (Q17): each note has its text, the entry it
-belongs to, and when it was written. Notes don't change the entry, which stays frozen (Q3).
+belongs to, and when it was written. Notes don't change the entry, which stays frozen (Q3). The GM can read them; sharing the entry doesn't copy them (Q17a).
 
 A player may share a discovery with party members (Q1): the entry is replicated, as it reads in the sharer's journal,
 into each recipient's journal.
@@ -190,6 +190,8 @@ Each has a proposed answer; "agree" accepts it.
   *Answered (Loren):* free text, but it includes links to named artifacts that the player can follow to inspect the
   artifact; the links come from the graph database. **Follow-up Q6a:** the plan so far has PostgreSQL only; see the
   note under the model.
+  *Answered (Loren):* the architecture includes a graph database, LevelGraph. It was missing from the plan; added to
+  docs/greenfield-plan.md (G0) on 2026-12-09, to be specified before any code.
 
 **Grants**
 - **Q7. Who receives a grant** (DR6): an item goes to the character who found it; modifiers and knowledge go to
@@ -232,6 +234,7 @@ Each has a proposed answer; "agree" accepts it.
   *Answered (Loren):* correct, but players can add notes to a discovery in their journal. **Follow-up Q17a:** are a
   player's notes copied when they share the discovery, and can the GM read them? Proposed: not copied; the GM can
   read them.
+  *Answered (Loren):* agreed.
 - **Q18. Placement** (DR9): one placement at most; shown on the map as a marker once discovered, hidden before.
   *Proposed:* yes.
   *Answered (Loren):* agreed.
