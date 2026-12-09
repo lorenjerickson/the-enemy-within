@@ -34,7 +34,8 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
 
 **G0. The specification (no code).** One document, reviewed before anything is built:
 - The domain model: worlds, campaigns, runs, players; definitions and instances (creatures and characters, placements
-  and tokens, discoveries placed on maps: 43 decided); the actor and its capabilities (P2-6e, P2-D4, P2-D5), its one
+  and tokens, discoveries placed on maps, a secret being a
+  discovery not yet discovered: 43 decided); the actor and its capabilities (P2-6e, P2-D4, P2-D5), its one
   presence (27), relationships (26) and the sources it's built from (kind, profession, equipment, background: 28).
   Items' rarity and quality (25) as two fields from the start.
 - The PostgreSQL schema: tiers as tables and constraints (world_, campaign_, run_, player_), versions and pins,
@@ -120,9 +121,10 @@ Parity first, area by area on the new base (each a vertical slice: schema, repos
 - **F2.** The catalogue: items (with rarity and quality, 25), creatures, effects, actions, professions and ranks,
   scripts.
 - **F3.** Characters as instances (campaign, player, run), with inventory and equipment redesigned simpler (44).
-- **F4.** Maps: locations, levels, walls and doors, lights, sounds, triggers, hazards, placements; discoveries placed
-  on maps instead of secrets (43).
-- **F5.** The story: discoveries (with grants, 42) and objectives.
+- **F4.** Maps: locations, levels, walls and doors, lights, sounds, triggers, hazards, placements (no separate secrets:
+  discoveries are placed on maps in F5).
+- **F5.** The story: discoveries and objectives, with secrets folded in (43; Loren: a secret is just a discovery that
+  hasn't been discovered yet), discoveries placed on maps, and what they grant (42).
 - **F6.** Live play on events: sessions and the lobby, encounters, rounds, rolls (with roll visibility, Y), effects
   and hazards in play.
 - **F7.** The Tavern and membership (P2-T); joining and leaving runs.
