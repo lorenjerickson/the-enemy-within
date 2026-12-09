@@ -44,7 +44,7 @@ export function characterHealth(id: number): HealthValues | null {
 export function tokenHealth(tokenId: number): HealthValues | null {
   const r = db
     .prepare<[number], Row & { character_id: number | null }>(
-      `SELECT t.character_id, t.hp, t.hp_max, t.hp_temp, cr.health AS formula FROM map_tokens t LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
+      `SELECT t.character_id, t.hp, t.hp_max, t.hp_temp, cr.health AS formula FROM run_tokens t LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
   if (!r) return null;
@@ -55,9 +55,9 @@ export function tokenHealth(tokenId: number): HealthValues | null {
 }
 
 export function saveTokenHealth(tokenId: number, h: HealthValues): void {
-  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM run_tokens WHERE id = ?").get(tokenId);
   if (t?.character_id) return saveCharacterHealth(t.character_id, h);
-  db.prepare("UPDATE map_tokens SET hp = ?, hp_max = ?, hp_temp = ? WHERE id = ?").run(...whole(h), tokenId);
+  db.prepare("UPDATE run_tokens SET hp = ?, hp_max = ?, hp_temp = ? WHERE id = ?").run(...whole(h), tokenId);
 }
 
 /**

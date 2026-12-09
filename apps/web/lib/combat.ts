@@ -70,7 +70,7 @@ export function attackRange(tokenId: number, equipment?: Equipment): number {
 
 /** Who a token is (its character or creature), wearing its own equipment: a creature token's refits stay with it. */
 export function tokenWho(tokenId: number) {
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null; equipment: string | null }>("SELECT character_id, creature_id, equipment FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null; equipment: string | null }>("SELECT character_id, creature_id, equipment FROM run_tokens WHERE id = ?").get(tokenId);
   if (t?.character_id) return getCharacter(t.character_id);
   const c = t?.creature_id ? getCreature(t.creature_id) : undefined;
   return c && t?.equipment ? { ...c, equipment: JSON.parse(t.equipment) as Equipment } : c;
@@ -83,7 +83,7 @@ const HANDS: EquipSlot[] = ["main hand", "off hand"];
  * isn't worn already; the GM's creatures (no containers) can pick anything from the item list.
  */
 export function refitOptions(tokenId: number, equipment: Equipment) {
-  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM run_tokens WHERE id = ?").get(tokenId);
   if (!t) return [];
   const carried = t.character_id ? characterContainers(t.character_id).flatMap((c) => c.stacks.map((s) => s.item)) : listItems(pinOf(currentScope()));
   const worn = new Set(Object.values(equipment).filter(Boolean));
@@ -109,7 +109,7 @@ export type PutOptions = {
  * packs). Only characters have containers.
  */
 export function putOptions(tokenId: number, equipment: Equipment, plan: PlanStep[]): PutOptions {
-  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM run_tokens WHERE id = ?").get(tokenId);
   if (!t?.character_id) return { away: [], belt: null, fromPacks: [] };
   const wornIds = new Set(Object.values(equipment).filter(Boolean));
   const containers = characterContainers(t.character_id).filter((c) => wornIds.has(c.container.id)); // still worn by then
@@ -146,7 +146,7 @@ export function putOptions(tokenId: number, equipment: Equipment, plan: PlanStep
  * replaced goes back into it), or on a creature token (not its template).
  */
 export function saveRefit(tokenId: number, equipment: Equipment, swap?: Refit, before?: Equipment, put?: Put): void {
-  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM run_tokens WHERE id = ?").get(tokenId);
   if (!t) return;
   const was = { ...(tokenWho(tokenId)?.equipment ?? {}) }; // as stored, for what leaves its slot (E6-5)
   // Put away: out of a pack (one of its stack) or a slot (emptied below), into the container.
@@ -165,7 +165,7 @@ export function saveRefit(tokenId: number, equipment: Equipment, swap?: Refit, b
   if (t.character_id) {
     const c = getCharacter(t.character_id);
     if (c) { const { id: _id, startedFrom, startedFromName: _t, ...rest } = c; saveCharacter(c.id, startedFrom, { ...rest, equipment }); }
-  } else db.prepare<[string, number]>("UPDATE map_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify(equipment), tokenId);
+  } else db.prepare<[string, number]>("UPDATE run_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify(equipment), tokenId);
   afterUnequipping(t.character_id ? tokensOfCharacter(t.character_id) : [tokenId], was, equipment); // its "runs" effects stay on (E6-5)
 }
 
@@ -175,7 +175,7 @@ export function saveRefit(tokenId: number, equipment: Equipment, swap?: Refit, b
  */
 export function useUpItem(tokenId: number, item: NonNullable<GearAction["item"]>): boolean {
   if (getItem(item.id)?.type !== "consumable") return false;
-  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM run_tokens WHERE id = ?").get(tokenId);
   if (!t) return false;
   if (item.where === "belt" || item.where === "pack") {
     if (!t.character_id) return false;
@@ -201,7 +201,7 @@ export function useUpItem(tokenId: number, item: NonNullable<GearAction["item"]>
  * needs: time, range (squares), to-hit, damage, roll mode.
  */
 export function gearActions(tokenId: number, equipment?: Equipment, opts: { packs?: boolean; onBelt?: { id: number; name: string; container: number; containerName: string }[] } = {}): (GearAction & { source: string })[] {
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM run_tokens WHERE id = ?").get(tokenId);
   const who = tokenWho(tokenId);
   if (!t || !who) return [];
   type Owned = { a: ReturnType<typeof listActions>[number]; source: string; itemRange: number; item?: GearAction["item"] };

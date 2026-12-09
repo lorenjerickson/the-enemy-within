@@ -373,6 +373,27 @@ export function runMigrations(): void {
       }
     })();
   });
+  // Once (P5b-7d-3a): tokens are a run's; where the GM placed creatures and the campaign's characters is how runs start
+  // (Loren, 2026-12-08: today's positions). Every token becomes Run 1's (ids unchanged); a creature's also becomes a
+  // placement on its world's map, one of Campaign 1's characters' a placement of Campaign 1's. Existing versions get them.
+  once("tokens are a run's; placements are where runs start (P5b-7d-3a)", () => {
+    db.transaction(() => {
+      db.exec("UPDATE run_tokens SET run_id = 1 WHERE run_id IS NULL");
+      const tokens = db.prepare<[], { id: number; level: number; creature: number | null; def: number | null; col: number; row: number; allegiance: string | null; world: number | null; kc: number | null }>(
+        `SELECT t.id, t.level_id AS level, t.creature_id AS creature, rc.campaign_character_id AS def, t.col, t.row, t.allegiance,
+           (SELECT l.world_id FROM map_levels m JOIN locations l ON l.id = m.location_id WHERE m.id = t.level_id) AS world,
+           (SELECT campaign_id FROM creatures WHERE id = t.creature_id) AS kc
+         FROM run_tokens t LEFT JOIN run_characters rc ON rc.id = t.character_id WHERE t.run_id = 1 AND t.placement_id IS NULL`).all();
+      const place = db.prepare("INSERT INTO map_placements (level_id, creature_id, campaign_character_id, col, row, allegiance, world_id, campaign_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+      for (const t of tokens) {
+        if (t.world === null || (t.creature === null && t.def === null)) continue; // a player's character's: the run's alone
+        const p = t.creature !== null ? place.run(t.level, t.creature, null, t.col, t.row, t.allegiance, t.world, t.kc) /* a campaign creature: the campaign's */ : place.run(t.level, null, t.def, t.col, t.row, t.allegiance, t.world, 1);
+        db.prepare("UPDATE run_tokens SET placement_id = ? WHERE id = ?").run(Number(p.lastInsertRowid), t.id);
+      }
+    })();
+    backfillVersions(["map_placements"]);
+    backfillCampaignVersions(["map_placements"]);
+  });
   // Once (P5b-7d-1): the clock and sessions are a run's. Today's (the calendar, sessions with their events, members and
   // presence, script triggers) become Run 1's; timers and game variables are keyed by name within their run (rebuilt).
   once("the clock and sessions are a run's (P5b-7d-1)", () => {

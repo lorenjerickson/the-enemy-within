@@ -63,7 +63,7 @@ export function removeEffectDef(id: number): void {
 }
 
 const strainOwner = (tokenId: number) => {
-  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null }>("SELECT character_id FROM run_tokens WHERE id = ?").get(tokenId);
   return t?.character_id ? `c:${t.character_id}` : `t:${tokenId}`;
 };
 

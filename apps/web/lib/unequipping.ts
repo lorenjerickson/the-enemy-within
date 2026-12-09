@@ -16,7 +16,7 @@ export function afterUnequipping(tokenIds: number[], before: Equipment, after: E
       const e = u.copy ?? getEffectDef(u.id);
       if (!e) continue;
       for (const tokenId of tokenIds) {
-        const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
+        const levelId = db.prepare<[number], { level_id: number }>("SELECT level_id FROM run_tokens WHERE id = ?").get(tokenId)?.level_id;
         if (levelId !== undefined && addEffectInstance(levelId, tokenId, (e), null)) put.push(e.name);
       }
     }
@@ -25,4 +25,4 @@ export function afterUnequipping(tokenIds: number[], before: Equipment, after: E
 
 /** A character's tokens (the ones its unequipped items' effects go on). */
 export const tokensOfCharacter = (characterId: number): number[] =>
-  db.prepare<[number], { id: number }>("SELECT id FROM map_tokens WHERE character_id = ?").all(characterId).map((r) => r.id);
+  db.prepare<[number], { id: number }>("SELECT id FROM run_tokens WHERE character_id = ?").all(characterId).map((r) => r.id);

@@ -23,7 +23,7 @@ export type Pin = { worldId: number; campaignId?: number; version?: number; camp
 
 type Versioned = "items" | "creatures" | "effects" | "library_scripts" | "actions" | "professions" | "ranks" | "rank_advancements" | "rank_modifiers" | "rank_items"
   | "locations" | "map_levels" | "map_structures" | "map_tiles" | "light_sources" | "ambient_sounds" | "ambient_clips" | "positional_sounds" | "map_notes"
-  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards" | "discoveries" | "discovery_links" | "objectives" | "campaign_characters";
+  | "map_controls" | "map_secrets" | "map_triggers" | "map_vfx" | "hazards" | "discoveries" | "discovery_links" | "objectives" | "campaign_characters" | "map_placements";
 const own = (table: string) => ({ world: (w: number) => `world_id = ${w} AND campaign_id IS NULL`, campaign: (c: number) => `campaign_id = ${c}`, table });
 const OF_WORLD = (t: string, w: number) => `SELECT id FROM ${t} WHERE world_id = ${w} AND campaign_id IS NULL`;
 const RANKS_OF_WORLD = (w: number) => `SELECT r.id FROM ranks r JOIN professions p ON p.id = r.profession_id WHERE p.world_id = ${w} AND p.campaign_id IS NULL`;
@@ -64,6 +64,8 @@ const SPECS: Record<Versioned, { world: (w: number) => string; campaign: (c: num
   objectives: { world: () => "0", campaign: (c) => `campaign_id = ${c}` },
   discovery_links: { world: () => "0", campaign: (c) => `from_id IN (SELECT id FROM discoveries WHERE campaign_id = ${c})` },
   campaign_characters: { world: () => "0", campaign: (c) => `campaign_id = ${c}` }, // the GM's named characters (P5b-7d-2b-1)
+  // Where creatures and the campaign's characters are placed (P5b-7d-3a): a world's on its maps; a campaign's on any map.
+  map_placements: { world: (w) => `level_id IN (${LEVELS_OF_WORLD(w)}) AND campaign_id IS NULL`, campaign: (c) => `campaign_id = ${c}` },
   actions: {
     world: (w) => `item_id IN (${OF_WORLD("items", w)}) OR creature_id IN (${OF_WORLD("creatures", w)}) OR rank_id IN (${RANKS_OF_WORLD(w)})`,
     campaign: (c) => `item_id IN (SELECT id FROM items WHERE campaign_id = ${c}) OR creature_id IN (SELECT id FROM creatures WHERE campaign_id = ${c}) OR rank_id IN (${RANKS_OF_CAMPAIGN(c)})`,
@@ -178,6 +180,7 @@ export function pinRun(runId: number, version: number): void {
   const r = db.prepare<[number], { c: number }>("SELECT campaign_id AS c FROM runs WHERE id = ?").get(runId);
   if (!r || !db.prepare("SELECT 1 FROM campaign_versions WHERE campaign_id = ? AND version = ?").get(r.c, version)) throw new Error(`No version ${version} of that campaign`);
   cols("campaign_characters");
+  cols("map_placements");
   db.transaction(() => {
     // The campaign's characters (P5b-7d-2b-1): a copy of one the new version no longer has stays in the run (what
     // happened to them is the run's), keeping the campaign's values it had as its own; one new in this version is copied in.
@@ -193,6 +196,15 @@ export function pinRun(runId: number, version: number): void {
     }
     db.prepare(`INSERT OR IGNORE INTO run_characters (run_id, creature_id, campaign_character_id) SELECT @run, creature_id, id
       FROM campaign_characters_v WHERE v_campaign = @c AND v_version = @version`).run({ run: runId, c: r.c, version });
+    // Placements (P5b-7d-3a): a token for each the run doesn't have yet (a campaign character's: the run's copy of it);
+    // tokens it has stay where play left them, even if their placement has gone.
+    const w = db.prepare<[number], { w: number }>("SELECT world_id AS w FROM campaigns WHERE id = ?").get(r.c)!.w;
+    const at: Pin = { worldId: w, campaignId: r.c, version: campaignVersionWorld(r.c, version), campaignVersion: version };
+    db.prepare(`INSERT INTO run_tokens (run_id, placement_id, level_id, creature_id, character_id, col, row, allegiance)
+      SELECT @run, p.id, p.level_id, p.creature_id, rc.id, p.col, p.row, p.allegiance FROM ${from("map_placements", at)} p
+      LEFT JOIN run_characters rc ON rc.run_id = @run AND rc.campaign_character_id = p.campaign_character_id
+      WHERE (p.creature_id IS NOT NULL OR rc.id IS NOT NULL) AND p.id NOT IN (SELECT placement_id FROM run_tokens WHERE run_id = @run AND placement_id IS NOT NULL)`)
+      .run({ run: runId });
     db.prepare("UPDATE runs SET campaign_version = ? WHERE id = ?").run(version, runId);
   })();
 }

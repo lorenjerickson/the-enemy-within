@@ -22,16 +22,16 @@ export function getLevelPlace(levelId: number): { location_id: number; location:
 
 /** The token a token has selected as its target (its last one planned, or one its player clicked), if any. */
 export function getTokenTarget(id: number): number | null {
-  return db.prepare<[number], { target: number | null }>("SELECT target FROM map_tokens WHERE id = ?").get(id)?.target ?? null;
+  return db.prepare<[number], { target: number | null }>("SELECT target FROM run_tokens WHERE id = ?").get(id)?.target ?? null;
 }
 
 export function setTokenTarget(id: number, target: number | null): void {
-  db.prepare<[number | null, number]>("UPDATE map_tokens SET target = ? WHERE id = ?").run(target, id);
+  db.prepare<[number | null, number]>("UPDATE run_tokens SET target = ? WHERE id = ?").run(target, id);
 }
 
 /** Everyone's selected target on a level let go (after each round: targets don't carry over). */
 export function clearTokenTargets(levelId: number): void {
-  db.prepare<[number]>("UPDATE map_tokens SET target = NULL WHERE level_id = ?").run(levelId);
+  db.prepare<[number]>("UPDATE run_tokens SET target = NULL WHERE level_id = ?").run(levelId);
 }
 
 // Standing orders out of encounters: a player's character follows, pursues or evades another token, moving whenever
@@ -48,14 +48,14 @@ export function clearStandingOrder(tokenId: number): void {
 
 /** Clears every standing order on a level (an encounter starts there). */
 export function clearStandingOrdersOn(levelId: number): void {
-  db.prepare("DELETE FROM token_follows WHERE token_id IN (SELECT id FROM map_tokens WHERE level_id = ?)").run(levelId);
+  db.prepare("DELETE FROM token_follows WHERE token_id IN (SELECT id FROM run_tokens WHERE level_id = ?)").run(levelId);
 }
 
 /** A token's standing order, if the one it's about is still on the same level. */
 export function getStandingOrder(tokenId: number): { targetId: number; mode: StandingMode } | undefined {
   const r = db
     .prepare<[number], { target_id: number; mode: StandingMode }>(
-      "SELECT f.target_id, f.mode FROM token_follows f JOIN map_tokens a ON a.id = f.token_id JOIN map_tokens b ON b.id = f.target_id AND b.level_id = a.level_id WHERE f.token_id = ?"
+      "SELECT f.target_id, f.mode FROM token_follows f JOIN run_tokens a ON a.id = f.token_id JOIN run_tokens b ON b.id = f.target_id AND b.level_id = a.level_id WHERE f.token_id = ?"
     )
     .get(tokenId);
   return r && { targetId: r.target_id, mode: r.mode };
@@ -65,7 +65,7 @@ export function getStandingOrder(tokenId: number): { targetId: number; mode: Sta
 export function listStandingOrdersOn(targetId: number): { tokenId: number; mode: StandingMode }[] {
   return db
     .prepare<[number], { token_id: number; mode: StandingMode }>(
-      "SELECT f.token_id, f.mode FROM token_follows f JOIN map_tokens a ON a.id = f.token_id JOIN map_tokens b ON b.id = f.target_id AND b.level_id = a.level_id WHERE f.target_id = ?"
+      "SELECT f.token_id, f.mode FROM token_follows f JOIN run_tokens a ON a.id = f.token_id JOIN run_tokens b ON b.id = f.target_id AND b.level_id = a.level_id WHERE f.target_id = ?"
     )
     .all(targetId)
     .map((r) => ({ tokenId: r.token_id, mode: r.mode }));
@@ -123,14 +123,14 @@ export function leaveEncounter(id: number, from: number): void {
 
 export function recordSighting(tokenId: number): void {
   db.prepare<[number]>(
-    "INSERT OR IGNORE INTO sightings SELECT character_id, level_id, col + 0.5, row + 0.5 FROM map_tokens WHERE id = ? AND character_id IS NOT NULL"
+    "INSERT OR IGNORE INTO sightings SELECT character_id, level_id, col + 0.5, row + 0.5 FROM run_tokens WHERE id = ? AND character_id IS NOT NULL"
   ).run(tokenId);
 }
 
 /** A spot a character's token passed through (each second of a round's movement): it saw from there too. */
 export function recordSightingAt(tokenId: number, col: number, row: number): void {
   db.prepare<[number, number, number]>(
-    "INSERT OR IGNORE INTO sightings SELECT character_id, level_id, ? + 0.5, ? + 0.5 FROM map_tokens WHERE id = ? AND character_id IS NOT NULL"
+    "INSERT OR IGNORE INTO sightings SELECT character_id, level_id, ? + 0.5, ? + 0.5 FROM run_tokens WHERE id = ? AND character_id IS NOT NULL"
   ).run(col, row, tokenId);
 }
 
@@ -152,7 +152,7 @@ export function listSightings(playerId: number, levelId: number): { x: number; y
 export function getPlayerToken(playerId: number): { token_id: number; character_id: number; name: string; attributes: string; movement: string; moved: number; level_id: number; col: number; row: number } | undefined {
   return db
     .prepare<[number, number], { token_id: number; character_id: number; name: string; attributes: string; movement: string; moved: number; level_id: number; col: number; row: number }>(
-      "SELECT t.id AS token_id, c.id AS character_id, c.name, c.attributes, c.movement, t.moved, t.level_id, t.col, t.row FROM map_tokens t JOIN run_character_sheets c ON c.id = t.character_id WHERE c.player_id = ? AND t.level_id = ? ORDER BY t.id DESC LIMIT 1"
+      "SELECT t.id AS token_id, c.id AS character_id, c.name, c.attributes, c.movement, t.moved, t.level_id, t.col, t.row FROM run_tokens t JOIN run_character_sheets c ON c.id = t.character_id WHERE c.player_id = ? AND t.level_id = ? ORDER BY t.id DESC LIMIT 1"
     )
     .get(playerId, getPlayerTokenLevelId(playerId) ?? -1); // the token on the map they're seeing
 }
@@ -165,7 +165,7 @@ export function getTokenActor(tokenId: number): ActorToken | undefined {
     .prepare<[number], ActorToken>(
       `SELECT t.id AS token_id, t.character_id, COALESCE(c.name, cr.name, 'someone') AS name, COALESCE(c.attributes, cr.attributes, '{}') AS attributes,
               COALESCE(c.movement, cr.movement, '{}') AS movement, t.moved, t.level_id, t.col, t.row
-       FROM map_tokens t LEFT JOIN run_character_sheets c ON c.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
+       FROM run_tokens t LEFT JOIN run_character_sheets c ON c.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }
@@ -218,7 +218,7 @@ export function getPartyPlacement(): { start: PartyStart; unplaced: UnplacedChar
   const unplaced = db
     .prepare<[], UnplacedCharacter>(
       `SELECT c.id, c.name, c.image, u.name AS player FROM run_character_sheets c JOIN users u ON u.id = c.player_id
-       WHERE NOT EXISTS (SELECT 1 FROM map_tokens t WHERE t.character_id = c.id) ORDER BY u.name, c.name`
+       WHERE NOT EXISTS (SELECT 1 FROM run_tokens t WHERE t.character_id = c.id) ORDER BY u.name, c.name`
     )
     .all();
   return unplaced.length ? { start, unplaced } : undefined;
@@ -232,7 +232,7 @@ export function getPartyPlacement(): { start: PartyStart; unplaced: UnplacedChar
 export function getPlayerTokenLevelId(playerId: number): number | undefined {
   const levels = db
     .prepare<[number], { level_id: number }>(
-      "SELECT t.level_id FROM map_tokens t JOIN run_character_sheets c ON c.id = t.character_id WHERE c.player_id = ? GROUP BY t.level_id ORDER BY MAX(t.id) DESC"
+      "SELECT t.level_id FROM run_tokens t JOIN run_character_sheets c ON c.id = t.character_id WHERE c.player_id = ? GROUP BY t.level_id ORDER BY MAX(t.id) DESC"
     )
     .all(playerId)
     .map((r) => r.level_id);
@@ -270,7 +270,7 @@ export function clearHidden(tokenId: number): void {
 /** Hidden tokens on a level, with their Stealth totals. */
 export function listHidden(levelId: number): Map<number, number> {
   return new Map(
-    db.prepare<[number], { token_id: number; stealth: number }>("SELECT h.token_id, h.stealth FROM token_hidden h JOIN map_tokens t ON t.id = h.token_id WHERE t.level_id = ?").all(levelId).map((r) => [r.token_id, r.stealth])
+    db.prepare<[number], { token_id: number; stealth: number }>("SELECT h.token_id, h.stealth FROM token_hidden h JOIN run_tokens t ON t.id = h.token_id WHERE t.level_id = ?").all(levelId).map((r) => [r.token_id, r.stealth])
   );
 }
 
@@ -280,7 +280,7 @@ export function setAssist(tokenId: number, byToken: number, byName: string): voi
 
 export function listAssists(levelId: number): { tokenId: number; byToken: number; byName: string }[] {
   return db
-    .prepare<[number], { token_id: number; by_token: number; by_name: string }>("SELECT a.token_id, a.by_token, a.by_name FROM assists a JOIN map_tokens t ON t.id = a.token_id WHERE t.level_id = ?")
+    .prepare<[number], { token_id: number; by_token: number; by_name: string }>("SELECT a.token_id, a.by_token, a.by_name FROM assists a JOIN run_tokens t ON t.id = a.token_id WHERE t.level_id = ?")
     .all(levelId)
     .map((r) => ({ tokenId: r.token_id, byToken: r.by_token, byName: r.by_name }));
 }
@@ -291,8 +291,8 @@ export function clearAssist(tokenId: number): void {
 
 /** A token spends movement: it moves to (col, row) and `feet` is added to what it has moved this turn. */
 export function walkToken(id: number, col: number, row: number, feet: number): void {
-  db.prepare<[number, number]>("UPDATE map_tokens SET moved = moved + ? WHERE id = ?").run(feet, id);
-  db.prepare<[number, number, number]>("UPDATE map_tokens SET col = ?, row = ? WHERE id = ?").run(col, row, id);
+  db.prepare<[number, number]>("UPDATE run_tokens SET moved = moved + ? WHERE id = ?").run(feet, id);
+  db.prepare<[number, number, number]>("UPDATE run_tokens SET col = ?, row = ? WHERE id = ?").run(col, row, id);
   recordSighting(id);
 }
 
@@ -301,7 +301,7 @@ export function getTokenMover(tokenId: number): { token_id: number; level_id: nu
   return db
     .prepare<[number], { token_id: number; level_id: number; col: number; row: number; movement: string }>(
       `SELECT t.id AS token_id, t.level_id, t.col, t.row, COALESCE(ch.movement, cr.movement, '{}') AS movement
-       FROM map_tokens t LEFT JOIN run_character_sheets ch ON ch.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
+       FROM run_tokens t LEFT JOIN run_character_sheets ch ON ch.id = t.character_id LEFT JOIN ${inPlay("creatures")} cr ON cr.id = t.creature_id WHERE t.id = ?`
     )
     .get(tokenId);
 }
@@ -312,7 +312,7 @@ export function listPlayerPlaces(): { character: string; player: string; player_
     .prepare<[], { character: string; player: string; player_id: number; level_id: number | null; location: string | null; level: string | null }>(
       `SELECT c.name AS character, u.name AS player, u.id AS player_id, t.level_id, l.name AS location, m.name AS level
        FROM run_character_sheets c JOIN users u ON u.id = c.player_id
-       LEFT JOIN map_tokens t ON t.character_id = c.id LEFT JOIN ${inPlay("map_levels")} m ON m.id = t.level_id LEFT JOIN ${inPlay("locations")} l ON l.id = m.location_id
+       LEFT JOIN run_tokens t ON t.character_id = c.id LEFT JOIN ${inPlay("map_levels")} m ON m.id = t.level_id LEFT JOIN ${inPlay("locations")} l ON l.id = m.location_id
        ORDER BY u.name, c.name`
     )
     .all();
@@ -324,9 +324,9 @@ export function listPlayerPlaces(): { character: string; player: string; player_
  */
 export function deleteCharacter(id: number): void {
   db.transaction(() => {
-    const tokens = db.prepare<[number], { id: number }>("SELECT id FROM map_tokens WHERE character_id = ?").all(id).map((t) => t.id);
+    const tokens = db.prepare<[number], { id: number }>("SELECT id FROM run_tokens WHERE character_id = ?").all(id).map((t) => t.id);
     for (const t of tokens) db.prepare("DELETE FROM round_plans WHERE token_id = ?").run(t);
-    db.prepare("DELETE FROM map_tokens WHERE character_id = ?").run(id);
+    db.prepare("DELETE FROM run_tokens WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM run_container_items WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM sightings WHERE character_id = ?").run(id);
     db.prepare("DELETE FROM roll_requests WHERE character_id = ?").run(id);

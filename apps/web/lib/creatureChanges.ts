@@ -40,7 +40,7 @@ export function professionStatuses(characterId: number | null): Status[] {
 }
 
 // Read once per render (P4-2): who a token is and what it wears, a creature's name and gear, a character's gear.
-const tokenGearRow = cache((tokenId: number) => db.prepare<[number], { creature_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_id, character_id, equipment FROM map_tokens WHERE id = ?").get(tokenId));
+const tokenGearRow = cache((tokenId: number) => db.prepare<[number], { creature_id: number | null; character_id: number | null; equipment: string | null }>("SELECT creature_id, character_id, equipment FROM run_tokens WHERE id = ?").get(tokenId));
 const creatureGearRow = cache((id: number) => db.prepare<[number], { name: string; equipment: string }>(`SELECT name, equipment FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(id));
 const characterGearRow = cache((id: number) => db.prepare<[number], { equipment: string }>("SELECT equipment FROM run_character_sheets WHERE id = ?").get(id));
 
@@ -76,17 +76,17 @@ export const resistanceTo = (r: Record<string, Resist[]>, type: string) => combi
 
 /** What a token can see, and whether it can be seen, now: its standing effects and the effects on it. */
 export function sensesOf(tokenId: number, levelId?: number): Senses {
-  const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
+  const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM run_tokens WHERE id = ?").get(tokenId)?.level_id;
   const s = sensesFrom([...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(level !== undefined ? (listEffectInstances(level).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])]);
   // In fog: they see no further than 15 ft (as a blind creature perceives, at that range).
-  const t = level !== undefined ? db.prepare<[number], { col: number; row: number }>("SELECT col, row FROM map_tokens WHERE id = ?").get(tokenId) : undefined;
+  const t = level !== undefined ? db.prepare<[number], { col: number; row: number }>("SELECT col, row FROM run_tokens WHERE id = ?").get(tokenId) : undefined;
   if (t && level !== undefined && inFog(level, { x: t.col + 0.5, y: t.row + 0.5 })) return { ...s, blind: true, blindRange: Math.min(s.blind ? s.blindRange : Infinity, blindRangeOf(FOG_SIGHT_FT)) };
   return s;
 }
 
 /** What a token can't do now (effects on it, its standing effects), and why. */
 export function restrictionsOn(tokenId: number, levelId?: number): Restrictions {
-  const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId)?.level_id;
+  const level = levelId ?? db.prepare<[number], { level_id: number }>("SELECT level_id FROM run_tokens WHERE id = ?").get(tokenId)?.level_id;
   const out = noRestrictions();
   for (const e of standingEffects(tokenId)) restrictionsOf(e.modifiers, e.name, null, out);
   if (level !== undefined) for (const a of listEffectInstances(level).get(tokenId) ?? []) restrictionsOf(modifiersOf(a.effect), a.effect.name, a.by, out);
@@ -98,7 +98,7 @@ export function restrictionsOn(tokenId: number, levelId?: number): Restrictions 
  * or standing effects' changes to it (Aid +5; a necrotic drain); never below 1.
  */
 export function effectiveMaxHp(tokenId: number, stored: number): number {
-  const t = db.prepare<[number], { level_id: number; character_id: number | null }>("SELECT level_id, character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { level_id: number; character_id: number | null }>("SELECT level_id, character_id FROM run_tokens WHERE id = ?").get(tokenId);
   if (!t) return stored;
   const fromProfessions = steadyBoost(professionStatuses(t.character_id), "health");
   const mods = [...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(listEffectInstances(t.level_id).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect))];
@@ -122,7 +122,7 @@ export function extrasOn(tokenId: number, levelId: number): { dealing: Extra[]; 
 /** Every status-like change on a token now: statuses, effects, standing effects, professions. */
 /** A token's base attribute scores (its character's or creature's). */
 function baseAttributes(tokenId: number): Partial<Attributes> {
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM run_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
     ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM run_character_sheets WHERE id = ?").get(t.character_id)
     : t?.creature_id ? db.prepare<[number], { attributes: string }>(`SELECT attributes FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(t.creature_id) : undefined;
@@ -140,7 +140,7 @@ export function strainStatus(tokenId: number): Status | undefined {
 }
 
 export function changesOn(tokenId: number): Status[] {
-  const t = db.prepare<[number], { level_id: number; character_id: number | null }>("SELECT level_id, character_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { level_id: number; character_id: number | null }>("SELECT level_id, character_id FROM run_tokens WHERE id = ?").get(tokenId);
   if (!t) return [];
   return [
     ...(listTokenStatuses(t.level_id).get(tokenId) ?? []),
@@ -162,14 +162,14 @@ export const steadyBoost = (changes: Status[], target: ModifierTarget) => change
 
 /** Speed multipliers on a token now (effects, standing effects): Prone ×½, a haste ×2. */
 export function speedFactor(tokenId: number): number {
-  const t = db.prepare<[number], { level_id: number }>("SELECT level_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { level_id: number }>("SELECT level_id FROM run_tokens WHERE id = ?").get(tokenId);
   const mods = [...standingEffects(tokenId).flatMap((e) => e.modifiers), ...(t ? (listEffectInstances(t.level_id).get(tokenId) ?? []).flatMap((a) => modifiersOf(a.effect)) : [])];
   return mods.reduce((f, m) => (m.kind === "speed" ? f * m.factor : f), 1);
 }
 
 /** Whether a token stands in an active hazard with this trait (on ice, in deep water). */
 function standsIn(tokenId: number, trait: Trait): boolean {
-  const t = db.prepare<[number], { level_id: number; col: number; row: number }>("SELECT level_id, col, row FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { level_id: number; col: number; row: number }>("SELECT level_id, col, row FROM run_tokens WHERE id = ?").get(tokenId);
   return !!t && traitAt(listLastingAreas(t.level_id) as Hazard[], trait, { x: t.col + 0.5, y: t.row + 0.5 }, services.calendar.now(currentScope()));
 }
 
@@ -225,7 +225,7 @@ export function skillCheckFor(tokenId: number, skill: string, attributes: Attrib
 /** A saving throw for a token: d20 + the attribute's modifier (as boosted now), with advantage or disadvantage from anything granting it on that save. */
 export function saveRollFor(tokenId: number, attr: Attribute, label: string): RollSpec {
   const changes = changesOn(tokenId);
-  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { character_id: number | null; creature_id: number | null }>("SELECT character_id, creature_id FROM run_tokens WHERE id = ?").get(tokenId);
   const row = t?.character_id
     ? db.prepare<[number], { attributes: string }>("SELECT attributes FROM run_character_sheets WHERE id = ?").get(t.character_id)
     : t?.creature_id ? db.prepare<[number], { attributes: string }>(`SELECT attributes FROM ${inPlay("creatures")} AS c WHERE id = ?`).get(t.creature_id) : undefined;

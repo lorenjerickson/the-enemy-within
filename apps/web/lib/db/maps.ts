@@ -105,7 +105,8 @@ export function removeLevel(levelId: number): void {
   db.transaction(() => {
     db.prepare<[number]>("DELETE FROM map_tiles WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM map_structures WHERE level_id = ?").run(levelId);
-    db.prepare<[number]>("DELETE FROM map_tokens WHERE level_id = ?").run(levelId);
+    db.prepare<[number]>("DELETE FROM run_tokens WHERE level_id = ?").run(levelId);
+    db.prepare<[number]>("DELETE FROM map_placements WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM ambient_clips WHERE sound_id IN (SELECT id FROM ambient_sounds WHERE level_id = ?)").run(levelId);
     db.prepare<[number]>("DELETE FROM ambient_sounds WHERE level_id = ?").run(levelId);
     db.prepare<[number]>("DELETE FROM positional_sounds WHERE level_id = ?").run(levelId);
@@ -207,7 +208,7 @@ export function getIllumination(levelId: number, at: Pin = runPin()): number {
 export function getCurrentLevelId(): number | undefined {
   const row = db
     .prepare<[], { level_id: number }>(
-      `SELECT t.level_id FROM map_tokens t JOIN run_character_sheets c ON c.id = t.character_id
+      `SELECT t.level_id FROM run_tokens t JOIN run_character_sheets c ON c.id = t.character_id
        WHERE c.player_id IS NOT NULL GROUP BY t.level_id ORDER BY COUNT(*) DESC, MAX(t.id) DESC LIMIT 1`
     )
     .get();

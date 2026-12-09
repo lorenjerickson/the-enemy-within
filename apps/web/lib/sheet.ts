@@ -40,7 +40,7 @@ const timeLeft = (minutes: number) => (minutes < 1 ? `${Math.max(1, Math.round(m
 
 /** The sheet for a token on the map (null if it's gone or isn't anyone). */
 export function sheetFor(tokenId: number): Sheet | null {
-  const t = db.prepare<[number], { id: number; level_id: number; character_id: number | null; creature_id: number | null; allegiance: string | null }>("SELECT id, level_id, character_id, creature_id, allegiance FROM map_tokens WHERE id = ?").get(tokenId);
+  const t = db.prepare<[number], { id: number; level_id: number; character_id: number | null; creature_id: number | null; allegiance: string | null }>("SELECT id, level_id, character_id, creature_id, allegiance FROM run_tokens WHERE id = ?").get(tokenId);
   const who = t && tokenWho(t.id);
   if (!t || !who) return null;
   const h = tokenHealth(t.id);

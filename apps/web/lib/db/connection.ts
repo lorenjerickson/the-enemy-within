@@ -65,7 +65,9 @@ renameTable("creature_kinds", "creatures"); // the bestiary's creatures ("Rat"),
 renameTable("token_afflictions", "effect_instances"); // effects on creatures now (E4a-2)
 renameTable("map_effects", "map_vfx"); // the map's placed visual effects: VFX, never "effects" (Loren, 2026-12-01)
 renameColumn("aura_passes", "condition_id", "effect_id"); // the aura's effect they passed the save against (E4a-2)
-renameColumn("map_tokens", "creature_kind_id", "creature_id"); // B2 (was renamed the other way in R4)
+// A run's tokens are run state, named run_* (P5b-7d-3a): what the GM places in the editor is `map_placements`.
+renameTable("map_tokens", "run_tokens");
+renameColumn("run_tokens", "creature_kind_id", "creature_id"); // B2 (was renamed the other way in R4)
 renameColumn("actions", "creature_kind_id", "creature_id"); // B2
 // Run state is named run_* (docs/work-areas.md, "Naming tables"): a run's characters (P5b-7d-2b-1). An older database's
 // `characters` keeps its shape (a full copy of the sheet) until its one-time migration (lib/db/migrations.ts).
@@ -213,7 +215,7 @@ db.exec(`
     target_level_id INTEGER REFERENCES map_levels(id)
   );
   -- Tokens on a level: a creature (initial placement by the GM) or a character, in a grid cell.
-  CREATE TABLE IF NOT EXISTS map_tokens (
+  CREATE TABLE IF NOT EXISTS run_tokens (
     id INTEGER PRIMARY KEY,
     level_id INTEGER NOT NULL REFERENCES map_levels(id),
     creature_id INTEGER REFERENCES creatures(id),
@@ -375,7 +377,7 @@ addColumn("creatures", "token_overhead", "TEXT"); // token art seen from above (
 addColumn("creatures", "token_side", "TEXT"); // token art seen side-on (portrait maps)
 legacyCharacterColumn("token_overhead", "TEXT");
 legacyCharacterColumn("token_side", "TEXT");
-addColumn("map_tokens", "hp", "INTEGER");
+addColumn("run_tokens", "hp", "INTEGER");
 legacyCharacterColumn("in_party", "INTEGER NOT NULL DEFAULT 0"); // 1 = a player character (game.characters.party)
 legacyCharacterColumn("player_id", "INTEGER REFERENCES users(id)"); // the player who plays it (sees its journal)
 // Game time, in minutes since the campaign began, moved forward by the GM; and named timers measured against it.
@@ -445,7 +447,7 @@ addColumn("actions", "kind", "TEXT NOT NULL DEFAULT 'action'"); // ActionKindOf:
 if (hasColumn("actions", "effects") && hasColumn("actions", "conditions")) db.exec("ALTER TABLE actions DROP COLUMN effects");
 renameColumn("actions", "conditions", "effects"); // E4a-2
 addColumn("actions", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON [{ id, on, copy? }]: catalog effects it puts on its user / target
-addColumn("map_tokens", "allegiance", "TEXT"); // Allegiance (party, hostile, neutral); null = by kind (characters party, creatures hostile) // ActionTargets: who it can be used on; '' = worked out from what it does
+addColumn("run_tokens", "allegiance", "TEXT"); // Allegiance (party, hostile, neutral); null = by kind (characters party, creatures hostile) // ActionTargets: who it can be used on; '' = worked out from what it does
 addColumn("items", "slots", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of EquipSlot
 addColumn("items", "range_ft", "REAL NOT NULL DEFAULT 5"); // weapons: how far they reach (5 = melee)
 addColumn("items", "hands", "INTEGER NOT NULL DEFAULT 0"); // held in 0 (not held), 1 or 2 hands
@@ -454,10 +456,10 @@ addColumn("creatures", "effects", "TEXT NOT NULL DEFAULT '[]'"); // JSON effect 
 legacyCharacterColumn("hp", "INTEGER"); // current health; null until first rolled from the health formula
 legacyCharacterColumn("hp_max", "INTEGER"); // maximum health, rolled once from the formula
 legacyCharacterColumn("hp_temp", "INTEGER"); // temporary health, lost before current
-addColumn("map_tokens", "hp_max", "INTEGER");
-addColumn("map_tokens", "target", "INTEGER"); // the token it has selected as its target (kept from round to round)
-addColumn("map_tokens", "hp_temp", "INTEGER");
-addColumn("map_tokens", "equipment", "TEXT"); // a creature token's own equipment once refitted (JSON); null = its template's
+addColumn("run_tokens", "hp_max", "INTEGER");
+addColumn("run_tokens", "target", "INTEGER"); // the token it has selected as its target (kept from round to round)
+addColumn("run_tokens", "hp_temp", "INTEGER");
+addColumn("run_tokens", "equipment", "TEXT"); // a creature token's own equipment once refitted (JSON); null = its template's
 if (legacyCharacters()) renameColumn("run_characters", "conditions", "tags"); // E4f
 legacyCharacterColumn("tags", "TEXT NOT NULL DEFAULT '[]'"); // JSON array of words scripts put on a character (tags.add('strong'))
 db.exec("CREATE TABLE IF NOT EXISTS game_vars (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); // script variables, JSON values
@@ -476,7 +478,25 @@ addColumn("encounters", "last_log", "TEXT NOT NULL DEFAULT '[]'"); // JSON lines
 addColumn("encounters", "waiting", "TEXT NOT NULL DEFAULT '[]'"); // JSON token ids still to roll initiative (players)
 addColumn("encounters", "pending", "TEXT");
 addColumn("encounters", "stories", "TEXT NOT NULL DEFAULT '[]'"); // JSON RoundStory[]: every resolved round's events (players' accounts of earlier rounds) // JSON PendingRound: a round being resolved, waiting on the GM's call on a contested move
-addColumn("map_tokens", "moved", "REAL NOT NULL DEFAULT 0"); // feet moved this turn (counts against the creature's speed)
+addColumn("run_tokens", "moved", "REAL NOT NULL DEFAULT 0"); // feet moved this turn (counts against the creature's speed)
+// A run's tokens (P5b-7d-3a): each names its run, and the placement it came from (none: put down in play).
+addColumn("run_tokens", "run_id", "INTEGER REFERENCES runs(id)");
+addColumn("run_tokens", "placement_id", "INTEGER");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS run_tokens_placement ON run_tokens (run_id, placement_id)");
+// Where the GM places a creature, or one of the campaign's characters, on a level: how every run starts (P5b-7d-3a).
+// A world's placements on its maps; a campaign's on any map it plays (campaigns add). Versioned with their owner.
+db.exec(`CREATE TABLE IF NOT EXISTS map_placements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,          -- never reused: a run's token names the placement it came from
+  level_id INTEGER NOT NULL REFERENCES map_levels(id),
+  creature_id INTEGER REFERENCES creatures(id),  -- a creature, or
+  campaign_character_id INTEGER REFERENCES campaign_characters(id), -- one of the campaign's characters
+  col REAL NOT NULL, row REAL NOT NULL,
+  allegiance TEXT,                               -- as the GM set it (null: by kind)
+  world_id INTEGER NOT NULL REFERENCES worlds(id),
+  campaign_id INTEGER REFERENCES campaigns(id),  -- set: the campaign's (a campaign character's always is)
+  CHECK ((creature_id IS NULL) <> (campaign_character_id IS NULL)),
+  CHECK (campaign_character_id IS NULL OR campaign_id IS NOT NULL)
+)`);
 addColumn("map_levels", "hide_walls", "INTEGER NOT NULL DEFAULT 0"); // 1 = the GM has hidden wall lines (they still act as walls)
 // Where the party starts the campaign: an area (x, y top-left, w × h cells) on one map level.
 db.exec(`CREATE TABLE IF NOT EXISTS party_start (

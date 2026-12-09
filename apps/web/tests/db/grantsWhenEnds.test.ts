@@ -41,7 +41,7 @@ test("a creature token's refit or used-up item goes through saveRefit: its 'runs
   const lamp = item({ name: "Lamp", type: "utility" });
   setStandingEffects({ item_id: lamp }, [{ id: glow, whenEnds: "runs" }]);
   const lv = level("Refit"), tok = addCreatureToken(lv, creature("Lamplighter"), 0, 0);
-  db.prepare("UPDATE map_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify({ "main hand": lamp }), tok);
+  db.prepare("UPDATE run_tokens SET equipment = ? WHERE id = ?").run(JSON.stringify({ "main hand": lamp }), tok);
   saveRefit(tok, { "main hand": null });
   assert.deepEqual(listEffectInstances(lv).get(tok)?.map((a) => [a.effect.name, a.roundsLeft]), [["Afterglow", 2]]);
 });

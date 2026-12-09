@@ -34,7 +34,7 @@ const parseRequest = (r: RollRequestRow): RollRequest => ({ ...r, spec: JSON.par
 /** A roll request for a character who was helped (Assist): advantage on it ("helped by …"), and the help is used up. Not initiative. */
 function withAssist(characterId: number, spec: RollSpec, action: RollAction): RollSpec {
   if (action.kind === "initiative" || action.kind === "effectSave") return spec; // a save mid-round: the round counts help itself
-  const help = db.prepare<[number], { token_id: number; by_name: string }>("SELECT a.token_id, a.by_name FROM assists a JOIN map_tokens t ON t.id = a.token_id WHERE t.character_id = ?").get(characterId);
+  const help = db.prepare<[number], { token_id: number; by_name: string }>("SELECT a.token_id, a.by_name FROM assists a JOIN run_tokens t ON t.id = a.token_id WHERE t.character_id = ?").get(characterId);
   if (!help) return spec;
   clearAssist(help.token_id);
   return { ...spec, mode: spec.mode === "disadvantage" ? "normal" : "advantage", label: `${spec.label} (helped by ${help.by_name})` };
@@ -47,7 +47,7 @@ function withAssist(characterId: number, spec: RollSpec, action: RollAction): Ro
 export function assistOpenRequest(tokenId: number): boolean {
   const r = db
     .prepare<[number], { id: number; spec: string; action: string; character_id: number }>(
-      "SELECT r.id, r.spec, r.action, r.character_id FROM roll_requests r JOIN map_tokens t ON t.character_id = r.character_id WHERE t.id = ? AND r.done = 0 AND r.result IS NULL ORDER BY r.id DESC LIMIT 1"
+      "SELECT r.id, r.spec, r.action, r.character_id FROM roll_requests r JOIN run_tokens t ON t.character_id = r.character_id WHERE t.id = ? AND r.done = 0 AND r.result IS NULL ORDER BY r.id DESC LIMIT 1"
     )
     .get(tokenId);
   if (!r) return false;

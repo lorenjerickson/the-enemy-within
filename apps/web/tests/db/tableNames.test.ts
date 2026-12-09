@@ -15,12 +15,12 @@ const SYSTEM = ["users", "logins", "user_roles", "worlds", "campaigns", "runs", 
 /** A world's entries and a campaign's additions in one table (an explicit `tier` column: backlog). */
 const SHARED = ["items", "creatures", "effects", "actions", "professions", "ranks", "rank_advancements", "rank_modifiers", "rank_items",
   "library_scripts", "locations", "map_levels", "map_structures", "map_tiles", "light_sources", "ambient_sounds", "ambient_clips",
-  "positional_sounds", "map_notes", "map_controls", "map_secrets", "map_triggers", "map_vfx", "level_ambient", "level_hidden_layers", "assets"];
+  "positional_sounds", "map_notes", "map_controls", "map_secrets", "map_triggers", "map_vfx", "level_ambient", "level_hidden_layers", "assets", "map_placements"];
 /** Not yet named for their level: table → the milestone that converts it. */
 const NOT_YET: Record<string, string> = {
   calendar: "7d-6", timers: "7d-6", game_vars: "7d-6", game_sessions: "7d-6", session_events: "7d-6", session_members: "7d-6",
   session_presence: "7d-6", script_triggers: "7d-6",
-  map_tokens: "7d-3", sightings: "7d-3", strain: "7d-3", token_follows: "7d-3", token_hidden: "7d-3", token_statuses: "7d-3", token_walks: "7d-3",
+  sightings: "7d-3", strain: "7d-3", token_follows: "7d-3", token_hidden: "7d-3", token_statuses: "7d-3", token_walks: "7d-3",
   pings: "7d-3", gm_view: "7d-3", link_prompts: "7d-3", party_start: "7d-3", level_exposure: "7d-3", map_fx: "7d-3", map_traps: "7d-3",
   encounters: "7d-4", round_plans: "7d-4", roll_requests: "7d-4", effect_instances: "7d-4", assists: "7d-4", aura_passes: "7d-4",
   improvisations: "7d-4", plan_clock: "7d-4", seeded_effects: "7d-4",

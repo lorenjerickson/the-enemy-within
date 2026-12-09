@@ -69,7 +69,7 @@ import { TRAITS, rearm, type Hazard } from "@/lib/hazards";
 import { tunableCopy, retune } from "@/lib/effectCopy";
 import type { Effect } from "@tew/engine/effects";
 import type { EffectId } from "@tew/domain";
-import type { CreatureId } from "@tew/domain";
+import type { CreatureId, TokenId } from "@tew/domain";
 import { liveNews, playChanged } from "@/lib/playChanged";
 
 const paddingFromForm = (formData: FormData) =>
@@ -288,6 +288,8 @@ export async function changeFigureHeight(locationId: number, levelId: number, ce
 export async function placeCharacterTokenAt(locationId: number, levelId: number, characterId: number, col: number, row: number) {
   await guardLocation(locationId);
   await requireGm();
+  const at = await stateScope();
+  if (!inPlayScope(at)) throw new Error("The world's maps place creatures; a campaign places its characters");
   if (!getCharacter(characterId)) throw new Error("Unknown character");
   placeCharacterToken(levelId, characterId, across(levelId, col), settle(levelId, across(levelId, col), row));
   revalidateWorld();
@@ -298,20 +300,31 @@ export async function placeCreatureToken(locationId: number, levelId: number, cr
   await guardLocation(locationId);
   await requireGm();
   if (!services.creatures.creature(currentScope(), creatureId as CreatureId)) throw new Error("Unknown creature");
-  addCreatureToken(levelId, creatureId, across(levelId, col), settle(levelId, across(levelId, col), row));
+  const at = await stateScope(); // play: a token in the run; the editor: a placement, where runs start (P5b-7d-3a)
+  if (!inPlayScope(at)) services.tokens.placeCreature(at, levelId as LevelId, creatureId as CreatureId, across(levelId, col), settle(levelId, across(levelId, col), row));
+  else addCreatureToken(levelId, creatureId, across(levelId, col), settle(levelId, across(levelId, col), row));
   revalidateWorld();
 }
 
 export async function removeToken(locationId: number, id: number) {
   await guardLocation(locationId);
   await requireGm();
-  deleteToken(id);
+  const at = await stateScope();
+  if (!inPlayScope(at)) services.tokens.remove(at, id as TokenId);
+  else deleteToken(id);
   revalidateWorld();
 }
 
 export async function moveTokenTo(locationId: number, id: number, col: number, row: number) {
   await guardLocation(locationId);
   await requireGm();
+  const at = await stateScope();
+  if (!inPlayScope(at)) { // the editor: a placement
+    const p = services.tokens.token(at, id as TokenId);
+    if (p) services.tokens.move(at, id as TokenId, across(p.levelId, col), settle(p.levelId, across(p.levelId, col), row));
+    revalidateWorld();
+    return;
+  }
   const levelId = getTokenLevel(id);
   if (levelId === undefined) return;
   const was = listTokens(levelId).find((t) => t.id === id);

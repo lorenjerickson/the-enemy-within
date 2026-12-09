@@ -89,6 +89,14 @@ disables the fields not on it.
   while) is the run row's.
 - Reads go through `run_character_sheets`, which resolves run, campaign character and template at the run's pin.
 
+### Tokens (Loren, 2026-12-08)
+
+Where the GM places a creature, or one of the campaign's characters, is a definition (`map_placements`): a world's on
+its maps, a campaign's on any map it plays (campaigns add), versioned with their owner. A run's tokens are its own
+(`run_tokens`): it gets one for each placement when it's built or updated (a campaign character's: the run's copy of
+that character), and play moves, hurts and refits them; tokens it has stay where play left them. The map editor
+edits placements, play the run's tokens.
+
 ## Rules
 
 - **Immutable from below.** From a campaign, its world (at the pinned version) is read-only; from a run, its campaign
