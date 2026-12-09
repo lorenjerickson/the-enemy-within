@@ -271,9 +271,8 @@ today's code does it.
 3. **Artwork generation (A10):** *Answered (Loren, 2026-12-09):* kept as is, with OpenAI called from the server. [r:J3]
 4. **A dead character, and a campaign that ends (s:77):** *Answered (Loren, 2026-12-09):* a character who dies is
    gone: it can't be played again or return to play from the Tavern, but it may be memorialized (shown as fallen) in the
-   Tavern and on its player's dashboard, and the run's events still record its story. A campaign
-   terminated before it's completed sends its characters back to the Tavern with their current state intact. Still
-   open: where characters stand when a campaign is completed. [r:J4]
+   Tavern and on its player's dashboard, and the run's events still record its story. A campaign that ends, whether completed or terminated before it's completed, sends its living characters back to
+   the Tavern with their current state intact. [r:J4]
 5. **The GM's knowledge:** a discovery's kind (truth, rumour, belief) is the GM's only. Are there other things only
    the GM may ever know that the model should mark the same way (hidden hazards' settings, triggers' outcomes,
    notes)?
