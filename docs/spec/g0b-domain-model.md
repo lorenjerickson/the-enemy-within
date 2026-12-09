@@ -360,7 +360,8 @@ are six characters, each with a generated name (M27a).
   - **A run's character** is one made in the run: the GM's placed creatures when the run is built or rebased (one
     character per placement of a creature), and any the GM adds in play. The run's alone, made by an event (wa, M12).
     It persists in the run until it dies or the GM removes it, so a goblin that flees can return sessions later,
-    still wounded; where a survivor is between appearances is section 15, question 10.
+    still wounded; between appearances a survivor is on the run's **roster** (living, no token), from which the GM places it
+    again or selectively dismisses it (section 15, question 10, approved).
 - **M29. Life and death.** A character who dies is **gone**: it can't be played again or return to play from the
   Tavern, but it may be memorialized (shown as fallen) in the Tavern and on its player's dashboard; the run's events
   keep its story (J4). A character in an ended run returns to the Tavern as it is (J4, M11).
@@ -716,9 +717,10 @@ Each has a proposal; "agree" accepts it.
      roster; nothing else changes.
    - *A rebase:* a character made from a placement stays the run's own once made: a rebase that changes or removes
      the placement doesn't touch it (the run wins, M10), and shows as a conflict if the placement changed (M10a).
-   - *Clutter:* after a big fight the GM can dismiss the roster's characters in one go (removed, not dead); the
-     events keep their story.
+   - *Clutter:* after a big fight the GM can selectively dismiss characters from the roster, any number at once
+     (removed, not dead); the events keep their story.
    - *Beyond the run:* a run's character never leaves its run; one worth keeping (a recurring villain) goes to the
      campaign by change request (J1, deferred).
    - *Players' knowledge:* players know a survivor only by what they've seen and learned of it (M17); a returning
      goblin is recognized only if they knew it.
+   *Answered (Loren):* approved, with dismissal selective (the GM picks which characters to dismiss).
