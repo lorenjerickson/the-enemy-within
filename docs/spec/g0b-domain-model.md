@@ -415,7 +415,8 @@ model has and which belong in the graph.
   (D2, r:D2).
   **Isometric** is added as a fast-follow after the first release (Loren, r:413; backlog 55). So the model doesn't
   fix the list: positions are kept in the level's own coordinates in feet, and a perspective is how a level is drawn
-  and measured, so an isometric map is a new way of drawing the same positions, not new data.
+  and measured, so an isometric map is a new way of drawing the same positions, not new data. Isometric maps are gridless too, like
+  every map (r:416).
 - **M37. Location and level:** locations in a hierarchy (a parent is never itself or inside it); each has levels,
   added above or below, removed (D1). A level's look: background, map image and perspective, template colours,
   illumination, hidden layers, walls hidden on the GM's view (D2).

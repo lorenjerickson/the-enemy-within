@@ -395,7 +395,7 @@ Found in the Phase 2 play session (2026-12-04): two item secrets placed on the m
 <a id="item-55"></a>
 ### 55. Isometric maps
 
-Loren, 2026-12-09 (G0b review, M36): add isometric as a map perspective, as a fast-follow after the first release of the new app. G0b keeps positions in feet in the level's own coordinates and treats a perspective as how a level is drawn and measured, so isometric needs no change to the data.
+Loren, 2026-12-09 (G0b review, M36): add isometric as a map perspective, as a fast-follow after the first release of the new app. G0b keeps positions in feet in the level's own coordinates and treats a perspective as how a level is drawn and measured, so isometric needs no change to the data. Gridless, like every map (Loren).
 
 <a id="item-54"></a>
 ### 54. Design review: discoveries and knowledge
