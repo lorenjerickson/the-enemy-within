@@ -106,7 +106,7 @@ today's code does it.
 ## D. Maps (definitions) and their state in a run
 
 - **D1. Locations** in a hierarchy (a parent can't be itself or inside it); each has levels (added above or below,
-  removed). [t:maps, contract maps]
+  renamed, removed; renaming: Loren, G0b review). [t:maps, contract maps]
 - **D2. A level's look and settings:** background, map image with its perspective (overhead, portrait or scenic),
   template colours, illumination, portrait (side-on) maps with a figure height, hidden layers, walls hidden on the
   GM's view. No map has a grid: overhead and portrait maps are gridless, distances in feet; a scenic map is a picture

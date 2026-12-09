@@ -418,7 +418,8 @@ model has and which belong in the graph.
   and measured, so an isometric map is a new way of drawing the same positions, not new data. Isometric maps are gridless too, like
   every map (r:416).
 - **M37. Location and level:** locations in a hierarchy (a parent is never itself or inside it); each has levels,
-  added above or below, removed (D1). A level's look: background, map image and perspective, template colours,
+  added above or below, renamed, removed (D1, r:420). A level is a named artifact with its own identity, so renaming
+  it changes nothing that refers to it. A level's look: background, map image and perspective, template colours,
   illumination, hidden layers, walls hidden on the GM's view (D2).
 - **M38. Map parts,** all artifacts on a level, each positioned in feet (D3–D9, D13):
   - structures: walls, doors (open, locked, lock DC), windows, level links (an area leading to another level, both
