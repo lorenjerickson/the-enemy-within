@@ -158,7 +158,9 @@ A world's entries and a campaign's additions, all artifacts (M15), versioned wit
   character may hold (today's `OWN_FIELDS`), so a field moves on or off it without a model change; what only the
   template gives is shown, not edited (C1, wa).
 - **M28. Whose a character is** (C2, wa):
-  - **A player's character** belongs to its player, in one world. Created from Human at a profession's starting rank
+  - **A player's character** has two relationships: its **player** (who owns and plays it; optional, because a
+    removed player's characters stay with no player, A3) and its **world** (its home, required: it lives in one
+    world, dl). Rights over it come from its player; with no player, from its world's GM (section 15, question 8). Created from Human at a profession's starting rank
     (C3). Its **state belongs to the character**, not to any run (J6): health, strain, ranks, inventory, lasting
     effects (M33), knowledge and journal (section 9). It's in at most one run at a time, otherwise in the **Tavern**
     (inferred, never set: dl). A run changes its state through events; its current state is readable anywhere, and
@@ -497,3 +499,8 @@ Each has a proposal; "agree" accepts it.
 7. **Spectators** (M4, r:36). *Proposed:* the run's GM admits a spectator to a run; a spectator sees what the players
    can see together (the shared map, what's been revealed to the party), never a GM-only facet or one character's
    private knowledge or journal, and can't act.
+8. **A removed player's characters** (A3, M28, r:47). Removing a player keeps their characters, so a character has a
+   world even with no player. *Proposed:* a character with no player stays in its world under the world's GM. In a
+   run, the GM plays it like an absent player's character (E2) or writes it out of the story; out of a run it waits in
+   the Tavern, playerless, until the GM gives it to another player or retires it (shown like a fallen character, M29).
+   Its journal and history stay with it.
