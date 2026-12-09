@@ -70,7 +70,7 @@ with a meaning of its own.
 | Effect copy | An effect's own copy in each place it's used, tunable there (M22). |
 | Effect instance | An effect copy landed on an individual in play (M22). |
 | Action | Something an individual can do, granted by an item, creature, rank or background (M23). |
-| Improvise, improvisation | The action every character a player plays always has: a player's intent ruled on by the GM; each use is an improvisation, made in the run (M23a). |
+| Improvise, improvisation | The action every character always has: a player's intent ruled on by the GM; each use is an improvisation, made in the run (M23a). |
 | Profession, rank | A chain of ranks; a rank grants modifiers, items and actions (M24). |
 | Faction | A group individuals belong to, giving default relationships (M32). |
 
@@ -301,8 +301,7 @@ versioned with their owner (wa).
 - **M23. Action:** granted by an item, a creature, a rank (or a background, M30); kind (action, bonus, free,
   reaction), time cost, range, who it can target and a targeting expression, attack and damage, an area (circle,
   cone, line; on a spot or the user; may stay as a hazard), a save, effects on the user and the target (B5).
-- **M23a. Improvise** (Loren, r:300: different from other actions). Every character a player plays can always
-  Improvise; it isn't granted by a source and has no definition in the catalogue. What it does is decided in play,
+- **M23a. Improvise** (Loren, r:300: different from other actions). A character can always Improvise; it isn't granted by a source and has no definition in the catalogue. What it does is decided in play,
   so each use is its own artifact, an **improvisation**, made in the run (M40) and recorded as events (E12, wa
   Improvise):
   - the **ask**: the player's line of intent, which holds their planning clock in a round;
