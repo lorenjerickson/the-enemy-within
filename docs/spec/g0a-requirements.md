@@ -86,8 +86,8 @@ today's code does it.
 
 ## C. Characters
 
-- **C1. A character is an instance of a creature** with its own values over its template; what only the template
-  gives is shown, not edited. [s:8–11, t:campaignCharacters]
+- **C1. A character is an instance of a creature** with its own values over its template; any template property can
+  be overridden by the character (Loren, G0b review r:331; today only a fixed list can be, the rest shown, not edited). [s:8–11, t:campaignCharacters]
 - **C2. Whose:** a campaign's (the GM's named characters, with a copy per run), a player's (travels between runs and
   the Tavern), or one made in a run. [s:12–15, t:playerCharacters]
 - **C3. A player creates their character** from Human, starting at a profession's starting rank, and plays it.

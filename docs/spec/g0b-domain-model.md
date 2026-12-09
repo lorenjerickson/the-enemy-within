@@ -328,9 +328,12 @@ versioned with their owner (wa).
 
 ## 6. Characters, individuals and the actor
 
-- **M27. Character:** a unique instance of a creature: its own values over its template, from one list of fields a
-  character may hold (today's `OWN_FIELDS`), so a field moves on or off it without a model change; what only the
-  template gives is shown, not edited (C1, wa).
+- **M27. Character:** a unique instance of a creature: a layer of its own values over its template (M13). **Any
+  property of the template can be overridden** by the character; a field it doesn't override reads through from the
+  template (Loren, r:331). This replaces the 2026-12-07 rule of a fixed list of fields a character may hold
+  (`OWN_FIELDS`, with type, hit dice, movement and actions as the template's guardrails) and G0a C1's "shown, not
+  edited". Who may override what is a matter of rights, not of the model: the GM any field of their characters; a
+  player only what the rules let them change on their own character (the sheet, still to be specified, J6).
 - **M28. Whose a character is** (C2, wa):
   - **A player's character** has two relationships: its **player** (who owns and plays it; optional, because a
     removed player's characters stay with no player, A3) and its **world** (its home, required: it lives in one
@@ -593,7 +596,7 @@ you first.
 | B6 professions and ranks | M24 |
 | B7 scripts library | M25, M60 |
 | B8 media library | M26 |
-| C1 character as instance | M27 |
+| C1 character as instance | M27 (every template field overridable, r:331) |
 | C2 whose a character is | M28 |
 | C3 creating a character | M28 |
 | C4 health | M33 |
