@@ -273,9 +273,10 @@ today's code does it.
    gone: it can't be played again or return to play from the Tavern, but it may be memorialized (shown as fallen) in the
    Tavern and on its player's dashboard, and the run's events still record its story. A campaign that ends, whether completed or terminated before it's completed, sends its living characters back to
    the Tavern with their current state intact. [r:J4]
-5. **The GM's knowledge:** a discovery's kind (truth, rumour, belief) is the GM's only. Are there other things only
-   the GM may ever know that the model should mark the same way (hidden hazards' settings, triggers' outcomes,
-   notes)?
+5. **The GM's knowledge:** *Answered (Loren, 2026-12-09):* broadly, most things should support the split between
+   what the GM knows and what the players know or can learn (by a skill roll, for example), settled case by case. The
+   model treats knowledge as layered on anything that can be known, not as a flag on a few fields. Discoveries need a
+   thorough design review: the current definition (G1, D12) is too narrow (backlog item 54). [r:J5]
 6. **The player character sheet** beyond the in-session one (working agreement: "Loren will specify it"): anything
    about it the model should allow now?
 7. **A new account's roles (A1, A3):** with an invitation that is only a link, anyone who has it can make an account.
