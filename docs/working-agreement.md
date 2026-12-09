@@ -27,7 +27,8 @@ The current app is frozen at main and keeps running the campaign until the impor
 - **A milestone is a vertical slice sized to the work,** not a fixed time box: it ends with something Loren can use,
   its task list is approved before it starts, and the list is its scope. The 5-minute and 30–60-minute budgets
   below no longer apply to the new app.
-- **Kept:** the self-assessment before tests are written or run (pass mark 80); one line in BACKLOG.md per
+- **No self-assessments from G0 through the importer (F8)** (Loren, 2026-12-08): they resume after it.
+- **Kept:** one line in BACKLOG.md per
   milestone; a report per milestone (what changed, what to try, what's left); screen wording shown to Loren before
   it changes; honest reporting; commits as before.
 - **No live data is migrated** until the importer (F8): no backups or copy checks per slice, no transitional code.
