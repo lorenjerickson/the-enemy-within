@@ -92,7 +92,7 @@ with a meaning of its own.
 | Tavern | Where a player's character is when it's in no run; inferred, never set (M28). |
 | Encounter | A set of actors on a level playing in rounds (M58). |
 | Round | Six seconds of simultaneous plans, then their resolution (M59). |
-| Roll request | A save or check a player is asked to roll (M57). |
+| Roll request | A roll the GM requires of a player: type, bonuses or penalties, (dis)advantage and visibility, set by the GM; the player rolls (M57). |
 
 **Maps**
 
@@ -561,12 +561,18 @@ The full treatment is G0c's; the model's commitments are:
   Interact, Use, Assist, picking a lock (E8); game time advanced by the GM, rounds, walks and rests, with timers and
   ON triggers firing and harm and effects ticking (E10, M60); pings and script-played map effects at a shared start
   (E11); improvisations (M23a, E12); the GM's tools (E13).
-- **M57. Roll request:** every save or check for a player's character is a request the player rolls, queued (first
-  asked first; the same asked again keeps its place), validated and settled by what it's for. The roll
-  follows the **dice formula** that applies (the check's or save's dice, with advantage, disadvantage and bonus dice
-  as they apply), recorded with the roll (r:565); one throw per interaction, shared by every save that interaction
-  asks (wa). The GM may roll for an absent or slow player (E9). Each roll records its **visibility**: everyone, GM
-  only, GM and player, or player only (b:Y).
+- **M57. Roll request** (Loren, r:564): a roll the GM requires of a player, not part of a player's own planning in
+  rounds (plan dice are F4's, M59). The GM submits it with
+  - its **type** (which check or save),
+  - **bonuses or penalties**,
+  - **advantage or disadvantage**,
+  - its **visibility**: everyone, GM only, GM and player, or player only (b:Y).
+  The player clicks to roll; the dice follow the formula that applies (the type's dice with the bonuses, penalties
+  and advantage given), and both the dice as they roll and the result are shown according to the visibility the GM
+  chose. Requests are queued (first asked first; the same asked again keeps its place), and the GM may roll for an
+  absent or slow player (E9). The request, the formula, the dice and the result are recorded (M51). Saves the rules
+  themselves ask for (a hazard catching someone, an effect landing) reach the player the same way, with one throw
+  per interaction shared by every save it asks (wa); their visibility default is section 15, question 11.
 - **M58. Encounter:** on a level, with **membership per actor** (not per level), so several encounters can run on
   one level at once (b:50); initiative (players roll, the GM's creatures at once, the GM may roll for anyone), a turn
   order used only for ties; ended by the GM (F1). Leaving a level by a link leaves its encounter (E5).
@@ -765,3 +771,6 @@ Each has a proposal; "agree" accepts it.
    - *Players' knowledge:* players know a survivor only by what they've seen and learned of it (M17); a returning
      goblin is recognized only if they knew it.
    *Answered (Loren):* approved, with dismissal selective (the GM picks which characters to dismiss).
+11. **Visibility of saves the rules ask for** (M57): a hazard's or an effect's save isn't submitted by the GM, so no
+   one chose its visibility. *Proposed:* a default per world (GM and player), which the GM can change per hazard or
+   effect where it's defined.
