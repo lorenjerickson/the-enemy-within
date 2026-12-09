@@ -140,6 +140,11 @@ G0a C7, "as written when learned": a later edit to the discovery doesn't rewrite
 | playerDescription | copied from the discovery | DR8 |
 | grants | what was granted, as players see it (an assertion's veracity left out if it's GM-only) | DR8 |
 | writtenAt | game time | DR8, G0a C7 |
+| world, campaign, run | where it was learned, so the journal can group and filter by scope (Q2) | Q2 |
+| sharedFrom | optional: the character whose entry this was replicated from, when a player shared it (Q1) | Q1 |
+
+A player may share a discovery with party members (Q1): the entry is replicated, as it reads in the sharer's journal,
+into each recipient's journal.
 
 DR8 lists the name with the player-facing parts, so the name is player-facing (partly answers the DR3 note).
 
@@ -151,10 +156,17 @@ Each has a proposed answer; "agree" accepts it.
 - **Q1. Who learns a discovery** (DR4, DR8, DR10): per character. Each character has their own discovered state and
   their own journal; a reveal reaches the character who found it, and the GM can share it with others present.
   *Proposed:* yes, per character.
+  *Answered (Loren):* agreed; also, the player may choose to share a discovery with party members. Sharing replicates
+  the journal record into the other characters' journals. **Follow-up Q1a:** does a character who receives a shared
+  entry also count as having discovered it, and get its grants? Proposed: they count as having discovered it and get
+  its knowledge (assertions, map knowledge), but not its items or modifiers, which stay with the finder.
 - **Q2. Does knowledge cross runs** (DR10, G0a J6)? A character who learned about ghouls in one campaign still knows
   it in the next. *Proposed:* yes; a character's journal and discovered state travel with the character.
+  *Answered (Loren):* agreed; the journal must be able to categorize, filter or group entries by scope (world,
+  campaign, run), or it becomes cumbersome.
 - **Q3. Journal entries are frozen copies** (DR8): a later edit to the discovery doesn't rewrite entries already
   written. *Proposed:* yes.
+  *Answered (Loren):* agreed.
 - **Q4. Veracity is GM-only** (DR5): players see the statement, never whether it's a fact, belief, rumor or
   falsehood. *Proposed:* yes.
 
