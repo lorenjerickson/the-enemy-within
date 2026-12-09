@@ -4,67 +4,83 @@ All work, done and to do, is tracked here: one row per item, its write-up under 
 
 **IDs:** P0–P7 are the productization phases, P2-1… Phase 2's areas, P2-D… cleanups deferred during Phase 2. Letters are features added from 2026-11-13; 1–13 the code review of 2026-11-06; R1–R19 the playtest notes of 2026-11-25; 20 and up items that had no ID when the backlog became tables (2026-12-03).
 
-**Statuses:** In progress, Next, Queued (in order), After productization (waits for the refactoring), Later, Descoped. **Tracks:** Productization, Feature, Code health, Maintenance, Art, Docs.
+**Statuses:** Tier 1–4 (Next marks the one being worked on), Stopped, Superseded, Descoped; before 2026-12-08: In progress, Next, Queued, After productization, Later. **Tracks:** Green-field, Productization, Feature, Code health, Maintenance, Art, Docs. **IDs:** G… and F… are the green-field plan's milestones.
 
 ## Open
 
-Rows in the order work is done: **In progress**, **Next**, then **Queued** (in order; "Queued with X" goes with X), then the rest. The productization refactoring (strategy: [docs/productization.md](docs/productization.md); history: [the log](docs/productization-log.md)) is the current work, so everything else waits for it.
+Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green-field plan ([docs/greenfield-plan.md](docs/greenfield-plan.md)):** a clean backend on the domain model the migration taught us, reusing the engine, the domain, the services' contracts and the UI components. Priorities, in order: **Tier 1** technical architecture, **Tier 2** functional completeness, **Tier 3** quality of life, **Tier 4** fixes and refinements. "(in G4)" means the item is done as part of that row. The in-place migration (P5b) stopped; what it made obsolete is **Superseded**.
 
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
-| [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Next | 2026-11-29 | Two GMs each build a world and campaign, on SQLite (Loren, 2026-12-05): worlds and campaigns, ownership columns, repositories accepting more than one; roles; a GM authors only their own worlds. |
-| [53](#item-53) | The Campaign area places its characters on maps | Productization | With P5b-7e | 2026-12-08 | P5b-7d-3a made placements definitions: a world's creatures in the World area's editor, and the campaign's characters as Campaign 1's (from today's tokens). The Campaign area's map of a world location is read-only, so there's no screen yet for a campaign to add, move or remove its own placements. |
-| [52](#item-52) | A deleted catalogue entry's id can be reused | Code health | Before P5b-7e | 2026-12-08 | Found writing P5b-7d-2b-1's tests: SQLite reuses the highest id after a delete, so a run's reference to a deleted world or campaign entry could come to mean a new one. Campaign characters never reuse ids (AUTOINCREMENT); the shared catalogue's tables still can. |
-| [51](#item-51) | Shared catalogue: an explicit, checked tier column | Code health | Before P5b-7d-6 | 2026-12-08 | Loren: who owns a catalogue row (the world or a campaign) is a convention (no campaign id), not a constraint. Give items, creatures, effects, actions, professions, scripts and locations a `tier` column with a CHECK tying it to `campaign_id` (docs/work-areas.md, "Naming tables"). |
-| [50](#item-50) | Several encounters at once on one level | Feature | After productization | 2026-12-07 | Loren: more than one encounter can take place on a level. P5b-7d-4 gives encounters their own id so storage allows it; the rules (initiative, rounds) still assume one per level. |
-| [49](#item-49) | BUG: a GM playing as a character can still edit the world; Back to GM gives a 404 | Productization | Queued with P5b-9 | 2026-12-05 | Found in P5b-7a's click-through (Loren): playing as a character, the GM could rename an item in the World area, the Back to GM banner stayed, and clicking it gave a 404. Every page load needs an access check. |
-| [48](#item-48) | BUG: free movement reveals the map at the destination before the walk | Code health | Queued | 2026-12-05 | Out of combat, a player's map shows what's around the end point as soon as they click, before their token walks there; a trap or trigger on the way may stop them short. The map should be revealed as they move. |
-| [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Later | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
-| [P2-D16](#item-p2-d16) | Removing a character goes through the services | Productization | Queued with P4 | 2026-12-03 | `deleteCharacter` in `lib/db/tokens` also removes the character's map tokens, round plans, stacks and sightings (found in P2-6a-6). |
-| [P5](#item-p5) | Phase 5: PostgreSQL | Productization | Descoped |  | Deferred 2026-12-05 (Loren): PostgreSQL waits for a concrete reason (47); 5b is done on SQLite. |
-| [P2-D8](#item-p2-d8) | The domain's `place` and `owner` for hazards and triggers | Productization | Queued with P5b | 2026-12-03 | Location and level stored with a hazard's or trigger's area; world- or campaign-owned (found in maps, M-D / M-E). |
-| [P2-D12](#item-p2-d12) | Check the one-time migrations' order against an old export | Productization | Later | 2026-12-01 | The effects steps sit before older ones in `migrations.ts`; harmless for today's database (older exports are refused anyway). Was queued with P5 (deferred). |
-| [29](#item-29) | The schema draft's open questions | Productization | Later |  | The schema draft's open questions (docs/schema-draft.prisma, end): for PostgreSQL (47). Ownership questions that 5b meets are settled there. |
-| [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Queued with P5b | 2026-11-29 | Membership is inferred: a character is bound to its campaign until it ends or the character dies; the Tavern is whoever's campaign has ended. With one ongoing campaign nothing to build until campaigns can end (Loren, 2026-12-04). |
-| [P6](#item-p6) | Phase 6: media in object storage | Productization | Queued |  | Object storage and an asset library in the API; existing media migrated. |
-| [P7](#item-p7) | Phase 7: platform | Productization | Queued |  | Auth0; separate services (Docker) with a migration script. |
-| [P2-6e](#item-p2-6e) | The actor | Productization | After productization | 2026-12-03 | Phase 2 narrowed 2026-12-03 (Loren): an engine-wide rename nothing needs yet. `Fighter` / `Combatant` / `Mover` → `Actor`; capabilities from their sources (P2-D4, P2-D5); `GearAction` → `UsableAction`. |
-| [P2-D4](#item-p2-d4) | The app's `Action` loses its three owner columns | Productization | After productization | 2026-12-01 | Inside lib it still carries them; the repository maps them to `grantedBy` (found in 4d). |
-| [P2-D5](#item-p2-d5) | The round engine reads actions and ranks through services | Productization | After productization | 2026-12-01 | `lib/combat` reads them through lib storage (found in 4d); with capabilities from their sources. |
-| [43](#item-43) | Fold secrets into discoveries | Feature | After productization | 2026-12-04 | Map secrets and discoveries overlap a lot; decided 2026-12-07 (Loren): secrets fold into discoveries, one concept. Includes what finding one writes to journals (41) and pairs with grants (42). |
-| [42](#item-42) | Discoveries grant things: items to take, effects and more | Feature | After productization | 2026-12-04 | A hidden item secret can be takable or not (a rusty dagger with a gem in the pommel vs. an old size 9 boot: a clue worth nothing taken). More generally any discovery can grant: items (takable is one way of saying it), effects, other grants. |
-| [44](#item-44) | Simplify inventory and equipment management | Feature | After productization | 2026-12-04 | Today: the GM fills containers on the character's page (campaign editor); in play, Move… menus on the sheet out of combat and Refit (bonus action) in rounds. Clumsy (Loren); to be reworked. |
-| [25](#item-25) | Item rarity and quality | Feature | After productization (first) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
-| [P2-D13](#item-p2-d13) | Durations in months and years | Productization | After productization | 2026-12-02 | When the calendar has months and years (it only knows days). |
-| [P2-D14](#item-p2-d14) | "While in use" activation | Productization | After productization | 2026-12-02 | When items are used over time (a pipe: "while in use, applies Smoky…"). |
-| [47](#item-47) | PostgreSQL | Productization | Later | 2026-12-05 | Was Phase 5: Prisma behind the repositories. Deferred: the whole app is synchronous over better-sqlite3, so it means making 141 files async; waits for a concrete reason (more than one server, managed hosting). |
-| [46](#item-46) | Whole characters read 45 times per play render | Code health | Later | 2026-12-05 | Left out of P4-2's once-per-render reads: reading a character's health the first time rolls and saves it, so caching within a render could roll twice. About 6 ms per render. |
-| [45](#item-45) | Event-sourced live play (CQRS), every die an event | Productization | Later | 2026-12-04 | Was Phase 4's core; deferred by Loren as architectural overreach for what this app is. Kept in case replays, undo or the GM bake-off need it. |
-| [26](#item-26) | Relationships, not sides | Feature | After productization | 2026-11-28 | Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a… |
-| [27](#item-27) | One presence per character and creature | Feature | After productization | 2026-11-28 | Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two… |
-| [30](#item-30) | Softer edges on hazard areas | Feature | After productization | 2026-11-29 | Two sources, both in drawLasting (app/(app)/campaign/locations/[id]/mapLayers.tsx, ~line 329): the area is clipped to what's visible past walls… |
-| [31](#item-31) | Action VFX on the @tew/vfx baseline | Feature | After productization (with 30) | 2026-12-01 | Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new packages/vfx package (VfxManager, particle… |
-| [32](#item-32) | No-code objective conditions, alongside scripts | Feature | After productization | 2026-11-29 | Today an objective's success and failure conditions are scripts (success_check, failure_check), evaluated only when the GM presses Check; the GM then… |
-| [M](#item-m) | Item damage | Feature | After productization |  | Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is… |
-| [O](#item-o) | Rework the action definition form | Feature | After productization | 2026-11-25 | The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting,… |
-| [S](#item-s) | Reactions that watch others | Feature | After productization | 2026-11-25 | A reaction readies an effect whose trigger does the reacting, and triggers today only watch whoever has the effect (hit, attacked, would be hit,… |
-| [Y](#item-y) | Roll visibility | Feature | After productization | 2026-12-02 | When the GM asks a player for a roll, they choose who sees it: public (everyone), GM only, GM and player, or player only. This changes the earlier… |
-| [5](#item-5) | Six hand-rolled useSyncExternalStore stores | Code health | After productization |  | (targetMode, scrub, moveMode, gmPlanner, ScriptPick, ambientPlayer): a small generic createStore<T>(). |
-| [6](#item-6) | Route groups import each other's internals | Code health | After productization |  | MapView imports 8 modules from (play)/play; the play page imports 8 from (app). Move the shared pieces to private folders (app/_map/, app/_session/).… |
-| [8](#item-8) | Split MapView.tsx | Code health | After productization |  | Steps 1–3 done 2026-11-13 (2,899 → 1,591 lines); still to do: pointer handling per mode (~500 lines), with click-testing after. |
-| [28](#item-28) | Backgrounds | Feature | After productization (low) | 2026-11-28 | A character's background (upbringing, trade, social standing) as a capability source of its own, beside professions, equipment and a creature's kind:… |
-| [P2-6d](#item-p2-6d) | Map secrets, and the two direct database imports | Productization | Later | 2026-12-03 | Phase 2 narrowed 2026-12-03 (Loren): only if a later phase needs it. `lib/db/story`'s map secrets behind a service; the two `lib/db/connection` imports in `app/`. |
-| [P2-D6](#item-p2-d6) | Levels stop filling in defaults when read | Productization | Later | 2026-12-02 | `DEFAULT_GRID`, `DEFAULT_BACKGROUND`, `DEFAULT_MAP_IMAGE`, `DEFAULT_TEMPLATE_COLORS` in `listLevels` (found in maps, M-A). Not yet placed. |
-| [P2-D7](#item-p2-d7) | A hazard's fields required, with the domain's defaults | Productization | Later | 2026-12-03 | 64 fill-ins when read, about 34 places that make hazards (mostly tests); no change in behaviour (M-E2d, deferred). |
-| [P2-D9](#item-p2-d9) | Tests through a GM login for how the item form and hazard interview save | Productization | Later | 2026-12-02 | Found in effects (E6). |
-| [P2-D10](#item-p2-d10) | Tests for the "still …" messages out of a round, and "runs" effects through inventory and the character form | Productization | Later | 2026-12-02 | Found in effects (E6). |
-| [P2-D11](#item-p2-d11) | Hazard edge cases: once-only spent mid-catch; a run-out hazard's effects staying until the next is made | Productization | Later | 2026-12-02 | Found in effects (E6). |
-| [12](#item-12) | /play polls every 3 s | Code health | Later |  | (AutoRefresh), re-rendering the whole server tree for every client. Fine at this table size. |
-| [13](#item-13) | Gaps the tests found | Code health | Later |  | Two gaps the tests found are still open (each a { todo } test): an effect rule that renders badly, and script ternary branches that can't assign. |
+| [P5b](#item-p5b) | Phase 5b: multiple GMs (the bake-off) | Productization | Stopped | 2026-11-29 | **Stopped 2026-12-08 at P5b-7d-4 (Loren): replaced by the green-field plan ([docs/greenfield-plan.md](docs/greenfield-plan.md)).** What it decided is the specification's starting point. Two GMs each build a world and campaign, on SQLite (Loren, 2026-12-05): worlds and campaigns, ownership columns, repositories accepting more than one; roles; a GM authors only their own worlds. |
+| [G0](#item-g0) | The specification: domain model, schema, events, API (no code) | Green-field | Tier 1: Next | 2026-12-08 | [docs/greenfield-plan.md](docs/greenfield-plan.md), G0. One document reviewed before anything is built; answers the schema draft's questions (29) and decides the frontend's home, the database toolkit and what is event-sourced. |
+| [G1](#item-g1) | Foundation: PostgreSQL, async repositories behind the contracts | Green-field | Tier 1 | 2026-12-08 | PostgreSQL in Docker, schema migrations, async repositories passing the services' contract tests, checks from day one (fulfils 47, P5). |
+| [G2](#item-g2) | Auth and access | Green-field | Tier 1 | 2026-12-08 | Auth0 (from P7), roles, scope and access checked on every API call (absorbs P5b-9; 49 designed out). |
+| [G3](#item-g3) | The API | Green-field | Tier 1 | 2026-12-08 | NestJS resources by scope as each area is ported, a typed client, changes pushed over the live gateway. |
+| [G4](#item-g4) | Event-sourced live play | Green-field | Tier 1 | 2026-12-08 | Required (Loren): commands, an event store, every die an event, projections of a run's state, replays; nothing polls (45, 12). |
+| [G5](#item-g5) | The actor | Green-field | Tier 1 | 2026-12-08 | `Actor` with capabilities from its sources, in the engine and on the new base (P2-6e, P2-D4, P2-D5); presence (27) and backgrounds (28) have their place in it. |
+| [G6](#item-g6) | Media in object storage | Green-field | Tier 1 | 2026-12-08 | P6 on the new base: object storage and an asset library, existing media moved with every reference checked. |
+| [G7](#item-g7) | Deployment | Green-field | Tier 1 | 2026-12-08 | P7's services in Docker, environments, the cut-over script. |
+| [45](#item-45) | Event-sourced live play (CQRS), every die an event | Productization | Tier 1 (in G4) | 2026-12-04 | Was Phase 4's core; deferred by Loren as architectural overreach for what this app is. Kept in case replays, undo or the GM bake-off need it. |
+| [47](#item-47) | PostgreSQL | Productization | Tier 1 (in G1) | 2026-12-05 | Was Phase 5: Prisma behind the repositories. Deferred: the whole app is synchronous over better-sqlite3, so it means making 141 files async; waits for a concrete reason (more than one server, managed hosting). |
+| [P2-6e](#item-p2-6e) | The actor | Productization | Tier 1 (in G5) | 2026-12-03 | Phase 2 narrowed 2026-12-03 (Loren): an engine-wide rename nothing needs yet. `Fighter` / `Combatant` / `Mover` → `Actor`; capabilities from their sources (P2-D4, P2-D5); `GearAction` → `UsableAction`. |
+| [P2-D4](#item-p2-d4) | The app's `Action` loses its three owner columns | Productization | Tier 1 (in G5) | 2026-12-01 | Inside lib it still carries them; the repository maps them to `grantedBy` (found in 4d). |
+| [P2-D5](#item-p2-d5) | The round engine reads actions and ranks through services | Productization | Tier 1 (in G5) | 2026-12-01 | `lib/combat` reads them through lib storage (found in 4d); with capabilities from their sources. |
+| [P6](#item-p6) | Phase 6: media in object storage | Productization | Tier 1 (in G6) |  | Object storage and an asset library in the API; existing media migrated. |
+| [P7](#item-p7) | Phase 7: platform | Productization | Tier 1 (in G2, G7) |  | Auth0; separate services (Docker) with a migration script. |
+| [29](#item-29) | The schema draft's open questions | Productization | Tier 1 (in G0) |  | The schema draft's open questions (docs/schema-draft.prisma, end): for PostgreSQL (47). Ownership questions that 5b meets are settled there. |
+| [F1](#item-f1) | Worlds, campaigns, runs; versions and pins | Green-field | Tier 2 | 2026-12-08 | Publishing versions and updating pins, as decided in [work-areas.md](docs/work-areas.md). |
+| [F2](#item-f2) | The catalogue | Green-field | Tier 2 | 2026-12-08 | Items (with rarity and quality, 25), creatures, effects, actions, professions and ranks, scripts. |
+| [F3](#item-f3) | Characters as instances; inventory | Green-field | Tier 2 | 2026-12-08 | Campaign, player and run characters over their creature; inventory and equipment redesigned simpler (44). |
+| [F4](#item-f4) | Maps and placements | Green-field | Tier 2 | 2026-12-08 | Locations, levels, walls and doors, lights, sounds, triggers, hazards, placements; discoveries placed on maps instead of secrets (43). |
+| [F5](#item-f5) | The story | Green-field | Tier 2 | 2026-12-08 | Discoveries (with grants, 42) and objectives. |
+| [F6](#item-f6) | Live play on events | Green-field | Tier 2 | 2026-12-08 | Sessions and the lobby, encounters, rounds, rolls (with roll visibility, Y), effects and hazards in play; bug 48 designed out. |
+| [F7](#item-f7) | The Tavern and membership | Green-field | Tier 2 | 2026-12-08 | P2-T on the new base; joining and leaving runs. |
+| [F8](#item-f8) | The importer and cut-over | Green-field | Tier 2 | 2026-12-08 | Today's campaign from the frozen SQLite database into the new model, checked, then the switch. |
+| [25](#item-25) | Item rarity and quality | Feature | Tier 2 (in F2) | 2026-11-28 | Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
+| [44](#item-44) | Simplify inventory and equipment management | Feature | Tier 2 (in F3) | 2026-12-04 | Today: the GM fills containers on the character's page (campaign editor); in play, Move… menus on the sheet out of combat and Refit (bonus action) in rounds. Clumsy (Loren); to be reworked. |
+| [43](#item-43) | Fold secrets into discoveries | Feature | Tier 2 (in F4) | 2026-12-04 | Map secrets and discoveries overlap a lot; decided 2026-12-07 (Loren): secrets fold into discoveries, one concept. Includes what finding one writes to journals (41) and pairs with grants (42). |
+| [42](#item-42) | Discoveries grant things: items to take, effects and more | Feature | Tier 2 (in F5) | 2026-12-04 | A hidden item secret can be takable or not (a rusty dagger with a gem in the pommel vs. an old size 9 boot: a clue worth nothing taken). More generally any discovery can grant: items (takable is one way of saying it), effects, other grants. |
+| [Y](#item-y) | Roll visibility | Feature | Tier 2 (in F6) | 2026-12-02 | When the GM asks a player for a roll, they choose who sees it: public (everyone), GM only, GM and player, or player only. This changes the earlier… |
+| [P2-T](#item-p2-t) | Campaign membership and the Tavern (new screens) | Productization | Tier 2 (in F7) | 2026-11-29 | Membership is inferred: a character is bound to its campaign until it ends or the character dies; the Tavern is whoever's campaign has ended. With one ongoing campaign nothing to build until campaigns can end (Loren, 2026-12-04). |
+| [27](#item-27) | One presence per character and creature | Feature | Tier 2 (model in G5) | 2026-11-28 | Today a character can have a token on every level (placing them on a level only replaces their token on that level), so with encounters open on two… |
+| [26](#item-26) | Relationships, not sides | Feature | Tier 2 (model in G5) | 2026-11-28 | Today each token has one of three sides (party, hostile, neutral), and how two tokens stand is worked out from those alone, the same both ways: a… |
+| [28](#item-28) | Backgrounds | Feature | Tier 2 (source in G5) | 2026-11-28 | A character's background (upbringing, trade, social standing) as a capability source of its own, beside professions, equipment and a creature's kind:… |
+| [50](#item-50) | Several encounters at once on one level | Feature | Tier 2 | 2026-12-07 | Loren: more than one encounter can take place on a level. P5b-7d-4 gives encounters their own id so storage allows it; the rules (initiative, rounds) still assume one per level. |
+| [S](#item-s) | Reactions that watch others | Feature | Tier 2 | 2026-11-25 | A reaction readies an effect whose trigger does the reacting, and triggers today only watch whoever has the effect (hit, attacked, would be hit,… |
+| [M](#item-m) | Item damage | Feature | Tier 2 |  | Effects that damage certain materials (durability goes down; at 0 the item breaks). Equipped gear is exposed; anything put away in a belt or pack is… |
+| [32](#item-32) | No-code objective conditions, alongside scripts | Feature | Tier 2 | 2026-11-29 | Today an objective's success and failure conditions are scripts (success_check, failure_check), evaluated only when the GM presses Check; the GM then… |
+| [P2-D13](#item-p2-d13) | Durations in months and years | Productization | Tier 2 | 2026-12-02 | When the calendar has months and years (it only knows days). |
+| [P2-D14](#item-p2-d14) | "While in use" activation | Productization | Tier 2 | 2026-12-02 | When items are used over time (a pipe: "while in use, applies Smoky…"). |
+| [38](#item-38) | Editing the campaign mid-session without switching modes | Feature | Tier 2 | 2026-12-04 | As GM, Loren often has to switch from the session to campaign editing to make or fix something on the fly (map fixes, library scripts), and switching is slow. Idea (Loren, 2026-12-04): layer the session's state and UI on top of the campaign interface. To solve later. |
+| [O](#item-o) | Rework the action definition form | Feature | Tier 3 | 2026-11-25 | The action editor is confusing and suits attacks, not other actions: to-hit, damage and the area's save sit at the top for everything; area, lasting,… |
+| [31](#item-31) | Action VFX on the @tew/vfx baseline | Feature | Tier 3 | 2026-12-01 | Revise the visual effects of actions (mostly attacks, and weapon effects stacked on them) using the new packages/vfx package (VfxManager, particle… |
+| [30](#item-30) | Softer edges on hazard areas | Feature | Tier 3 (with 31) | 2026-11-29 | Two sources, both in drawLasting (app/(app)/campaign/locations/[id]/mapLayers.tsx, ~line 329): the area is clipped to what's visible past walls… |
+| [48](#item-48) | BUG: free movement reveals the map at the destination before the walk | Code health | Tier 4 (designed out in F6) | 2026-12-05 | Out of combat, a player's map shows what's around the end point as soon as they click, before their token walks there; a trap or trigger on the way may stop them short. The map should be revealed as they move. |
+| [13](#item-13) | Gaps the tests found | Code health | Tier 4 |  | Two gaps the tests found are still open (each a { todo } test): an effect rule that renders badly, and script ternary branches that can't assign. |
+| [P2-D6](#item-p2-d6) | Levels stop filling in defaults when read | Productization | Tier 4 | 2026-12-02 | `DEFAULT_GRID`, `DEFAULT_BACKGROUND`, `DEFAULT_MAP_IMAGE`, `DEFAULT_TEMPLATE_COLORS` in `listLevels` (found in maps, M-A). Not yet placed. |
+| [P2-D7](#item-p2-d7) | A hazard's fields required, with the domain's defaults | Productization | Tier 4 | 2026-12-03 | 64 fill-ins when read, about 34 places that make hazards (mostly tests); no change in behaviour (M-E2d, deferred). |
+| [P2-D11](#item-p2-d11) | Hazard edge cases: once-only spent mid-catch; a run-out hazard's effects staying until the next is made | Productization | Tier 4 | 2026-12-02 | Found in effects (E6). |
+| [P2-D9](#item-p2-d9) | Tests through a GM login for how the item form and hazard interview save | Productization | Tier 4 | 2026-12-02 | Found in effects (E6). |
+| [P2-D10](#item-p2-d10) | Tests for the "still …" messages out of a round, and "runs" effects through inventory and the character form | Productization | Tier 4 | 2026-12-02 | Found in effects (E6). |
+| [8](#item-8) | Split MapView.tsx | Code health | Tier 4 |  | Steps 1–3 done 2026-11-13 (2,899 → 1,591 lines); still to do: pointer handling per mode (~500 lines), with click-testing after. |
+| [5](#item-5) | Six hand-rolled useSyncExternalStore stores | Code health | Tier 4 |  | (targetMode, scrub, moveMode, gmPlanner, ScriptPick, ambientPlayer): a small generic createStore<T>(). |
+| [53](#item-53) | The Campaign area places its characters on maps | Productization | Superseded | 2026-12-08 | **Superseded 2026-12-08: placements are designed in (F4).** P5b-7d-3a made placements definitions: a world's creatures in the World area's editor, and the campaign's characters as Campaign 1's (from today's tokens). The Campaign area's map of a world location is read-only, so there's no screen yet for a campaign to add, move or remove its own placements. |
+| [52](#item-52) | A deleted catalogue entry's id can be reused | Code health | Superseded | 2026-12-08 | **Superseded 2026-12-08: identities are never reused in the new schema (G0).** Found writing P5b-7d-2b-1's tests: SQLite reuses the highest id after a delete, so a run's reference to a deleted world or campaign entry could come to mean a new one. Campaign characters never reuse ids (AUTOINCREMENT); the shared catalogue's tables still can. |
+| [51](#item-51) | Shared catalogue: an explicit, checked tier column | Code health | Superseded | 2026-12-08 | **Superseded 2026-12-08: ownership is a constraint in the new schema (G0).** Loren: who owns a catalogue row (the world or a campaign) is a convention (no campaign id), not a constraint. Give items, creatures, effects, actions, professions, scripts and locations a `tier` column with a CHECK tying it to `campaign_id` (docs/work-areas.md, "Naming tables"). |
+| [49](#item-49) | BUG: a GM playing as a character can still edit the world; Back to GM gives a 404 | Productization | Superseded | 2026-12-05 | **Superseded 2026-12-08: access is checked on every API call (G2).** Found in P5b-7a's click-through (Loren): playing as a character, the GM could rename an item in the World area, the Back to GM banner stayed, and clicking it gave a 404. Every page load needs an access check. |
+| [P2-D16](#item-p2-d16) | Removing a character goes through the services | Productization | Superseded | 2026-12-03 | **Superseded 2026-12-08: characters' storage is new (F3).** `deleteCharacter` in `lib/db/tokens` also removes the character's map tokens, round plans, stacks and sightings (found in P2-6a-6). |
+| [P5](#item-p5) | Phase 5: PostgreSQL | Productization | Superseded |  | **Superseded 2026-12-08: G1.** Deferred 2026-12-05 (Loren): PostgreSQL waits for a concrete reason (47); 5b is done on SQLite. |
+| [P2-D8](#item-p2-d8) | The domain's `place` and `owner` for hazards and triggers | Productization | Superseded | 2026-12-03 | **Superseded 2026-12-08: the specification (G0).** Location and level stored with a hazard's or trigger's area; world- or campaign-owned (found in maps, M-D / M-E). |
+| [P2-D12](#item-p2-d12) | Check the one-time migrations' order against an old export | Productization | Superseded | 2026-12-01 | **Superseded 2026-12-08: the importer (F8) replaces the one-time migrations.** The effects steps sit before older ones in `migrations.ts`; harmless for today's database (older exports are refused anyway). Was queued with P5 (deferred). |
+| [P2-6d](#item-p2-6d) | Map secrets, and the two direct database imports | Productization | Superseded | 2026-12-03 | **Superseded 2026-12-08: maps' storage is new (F4).** Phase 2 narrowed 2026-12-03 (Loren): only if a later phase needs it. `lib/db/story`'s map secrets behind a service; the two `lib/db/connection` imports in `app/`. |
+| [6](#item-6) | Route groups import each other's internals | Code health | Superseded |  | **Superseded 2026-12-08: the new app's layout.** MapView imports 8 modules from (play)/play; the play page imports 8 from (app). Move the shared pieces to private folders (app/_map/, app/_session/).… |
+| [12](#item-12) | /play polls every 3 s | Code health | Superseded |  | **Superseded 2026-12-08: live play is pushed (G4).** (AutoRefresh), re-rendering the whole server tree for every client. Fine at this table size. |
+| [46](#item-46) | Whole characters read 45 times per play render | Code health | Superseded | 2026-12-05 | **Superseded 2026-12-08: the new data layer (G1, G4).** Left out of P4-2's once-per-render reads: reading a character's health the first time rolls and saves it, so caching within a render could roll twice. About 6 ms per render. |
 | [P2-6c](#item-p2-6c) | Effects on tokens | Productization | Descoped | 2026-12-03 | Phase 2 narrowed 2026-12-03 (Loren): absorbed into P4, which rewrites live play. Was: effect instances, strain, aura passes, standing effects behind a service. |
 | [P2-7](#item-p2-7) | Phase 2: live play (encounters, rolls, rounds), thin | Productization | Descoped | 2026-11-29 | Phase 2 narrowed 2026-12-03 (Loren): absorbed into P4, which rewrites live play (encounters, rolls, rounds, live play on tokens). |
 | [P2-8](#item-p2-8) | Phase 2: media, thin | Productization | Descoped | 2026-11-29 | Phase 2 narrowed 2026-12-03 (Loren): absorbed into P6, which rewrites media. |
-| [34](#item-34) | WebRTC | Feature | Descoped (after productization) | 2026-11-27 | (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it. |
+| [34](#item-34) | WebRTC | Feature | Descoped | 2026-11-27 | (voice or video at the table): descoped from the productization refactoring (Loren, 2026-11-27); a feature for after it. |
 
 ## Done
 
@@ -152,6 +168,87 @@ Rows in the order work is done: **In progress**, **Next**, then **Queued** (in o
 | [11](#item-11) | No tests | Code health |  | 2026-11-12 | npm test (Node's runner, no dependencies; each file gets its own temp database), run in CI before the build. 253 tests: engine rules (tests/engine),… |
 
 ## Details
+
+<a id="item-g0"></a>
+### G0. The specification
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G0.
+
+<a id="item-g1"></a>
+### G1. Foundation
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G1.
+
+<a id="item-g2"></a>
+### G2. Auth and access
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G2.
+
+<a id="item-g3"></a>
+### G3. The API
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G3.
+
+<a id="item-g4"></a>
+### G4. Event-sourced live play
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G4.
+
+<a id="item-g5"></a>
+### G5. The actor
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G5.
+
+<a id="item-g6"></a>
+### G6. Media in object storage
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G6.
+
+<a id="item-g7"></a>
+### G7. Deployment
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G7.
+
+<a id="item-f1"></a>
+### F1. Worlds, campaigns, runs; versions and pins
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F1.
+
+<a id="item-f2"></a>
+### F2. The catalogue
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F2.
+
+<a id="item-f3"></a>
+### F3. Characters as instances; inventory
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F3.
+
+<a id="item-f4"></a>
+### F4. Maps and placements
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F4.
+
+<a id="item-f5"></a>
+### F5. The story
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F5.
+
+<a id="item-f6"></a>
+### F6. Live play on events
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F6.
+
+<a id="item-f7"></a>
+### F7. The Tavern and membership
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F7.
+
+<a id="item-f8"></a>
+### F8. The importer and cut-over
+
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F8.
+
 
 <a id="item-p2-6a"></a>
 ### P2-6a. Characters: records, players and party, ranks, containers and stacks

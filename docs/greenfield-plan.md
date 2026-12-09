@@ -1,0 +1,104 @@
+# The green-field plan
+
+Decided 2026-12-08 (Loren): the in-place migration (P5b-7d and on) stops. What was built becomes the reference
+implementation; a new backend is built clean, on the domain model the migration taught us, and the parts that already
+work (the rules engine, the domain, the services' contracts, the UI components) are reused rather than rewritten.
+
+**Why.** Each P5b slice kept the app working on live data while moving it from a one-world SQLite schema to a
+multi-tenant one. That cost (backups, copy checks, legacy shapes, transitional helpers, "Run 1 until 7d-6") grew with
+every split, and most of it was scaffolding to be thrown away again on the move to PostgreSQL. A clean build pays for
+the model once.
+
+**Priorities (Loren, 2026-12-08), in order:** technical architecture completeness; functional completeness; quality
+of life; fixes and refinements of what exists. The backlog is ordered the same way (Tiers 1–4).
+
+## What carries over, and what doesn't
+
+| Carries over | How |
+|---|---|
+| `@tew/engine` (rules, rounds, effects, exposure, sight, movement) | As is: pure and tested. Grows the actor (G5). |
+| `@tew/domain` | As is, then extended by the spec (G0). |
+| `@tew/services` interfaces and contract tests | The new PostgreSQL repositories must pass the same contracts (made async). |
+| `@tew/vfx`, the map and editor components | Moved into a shared UI package and re-plumbed to the API. |
+| The decisions in [work-areas.md](work-areas.md) | The specification's starting point: four levels, versions and pins, storage and scope rules, table naming, characters as instances, placements and tokens. |
+| `docs/schema-draft.prisma` | Input to G0's schema (its open questions, 29, get answered there). |
+| `apps/api` (NestJS, live gateway) | The new backend's home. |
+
+| Left behind | Why |
+|---|---|
+| The SQLite storage layer and its one-time migrations | Replaced by the new schema; today's data comes across once, by an importer (F8). |
+| `currentScope()`, `PLAY_RUN`, `untilConvertedRun()` and every transitional helper | Scope is in every address and every API call from the first line. |
+| `apps/web`'s server actions and pages | Frozen at today's main: it keeps running the current campaign until the importer moves it. |
+
+## Tier 1: technical architecture
+
+**G0. The specification (no code).** One document, reviewed before anything is built:
+- The domain model: worlds, campaigns, runs, players; definitions and instances (creatures and characters, placements
+  and tokens, discoveries placed on maps: 43 decided); the actor and its capabilities (P2-6e, P2-D4, P2-D5), its one
+  presence (27), relationships (26) and the sources it's built from (kind, profession, equipment, background: 28).
+  Items' rarity and quality (25) as two fields from the start.
+- The PostgreSQL schema: tiers as tables and constraints (world_, campaign_, run_, player_), versions and pins,
+  identities that are never reused (52), ownership that is a constraint, not a convention (51).
+- Live play as events (45): commands, events (every die an event), projections for a run's current state, what
+  replay and undo mean. Definitions (authoring) stay versioned CRUD.
+- The API: resources by scope (`/worlds/:w/campaigns/:c/runs/:r/…`), how auth and access are checked (roles, own
+  worlds, a GM playing as a character: 49 designed out).
+- The UI's plumbing: a typed client; which components move to a shared package.
+- What each later milestone builds, and the order.
+
+**G1. Foundation.** Monorepo layout for the new app; PostgreSQL in Docker; schema migrations; async repositories
+behind the services' contracts, passing the contract tests; checks (types, tests, dependency rules) from day one.
+
+**G2. Auth and access.** Auth0 (from P7); roles; every API call checks scope and access (absorbs P5b-9).
+
+**G3. The API.** NestJS resources for each area as it's ported; a typed client; the live gateway pushes changes.
+
+**G4. Event-sourced live play (45, required).** Command handlers, an event store, every die an event, projections
+(a run's map, tokens, encounters, effects); replays; changes pushed over the gateway, so nothing polls (12).
+
+**G5. The actor (P2-6e, with P2-D4 and P2-D5).** `Actor` with capabilities gathered from its sources, in the engine
+and on the new base; presence (27) and the background source (28) have their place in it.
+
+**G6. Media in object storage (P6).** Images, audio and video in object storage, an asset library in the API;
+existing media moved with every reference checked.
+
+**G7. Deployment (P7).** Separate services in Docker, environments, the cut-over script.
+
+## Tier 2: functional completeness
+
+Parity first, area by area on the new base (each a vertical slice: schema, repositories, API, screens, tests):
+
+- **F1.** Worlds, campaigns, runs; publishing versions and updating pins.
+- **F2.** The catalogue: items (with rarity and quality, 25), creatures, effects, actions, professions and ranks,
+  scripts.
+- **F3.** Characters as instances (campaign, player, run), with inventory and equipment redesigned simpler (44).
+- **F4.** Maps: locations, levels, walls and doors, lights, sounds, triggers, hazards, placements; discoveries placed
+  on maps instead of secrets (43).
+- **F5.** The story: discoveries (with grants, 42) and objectives.
+- **F6.** Live play on events: sessions and the lobby, encounters, rounds, rolls (with roll visibility, Y), effects
+  and hazards in play.
+- **F7.** The Tavern and membership (P2-T); joining and leaving runs.
+- **F8.** The importer: today's campaign from the frozen SQLite database into the new model; the cut-over.
+
+Then the features waiting on the new base: several encounters on a level (50), reactions that watch others (S),
+item damage (M), no-code objective conditions (32), longer durations and "while in use" (P2-D13, P2-D14), editing
+mid-session from the scope switcher (38).
+
+## Tier 3: quality of life
+
+The action definition form reworked (O); action VFX on the `@tew/vfx` baseline (31) with softer hazard edges (30).
+
+## Tier 4: fixes and refinements
+
+Bug 48 (the map revealed at the end of a walk before it happens) designed out in F6 and checked; the test gaps (13);
+the hazard and level cleanups (P2-D6, P2-D7, P2-D11); the missing tests (P2-D9, P2-D10); splitting the map view as it
+moves (8, 5).
+
+## How we work
+
+The working agreement changes with the plan: milestones are vertical slices that end in something you can use,
+sized to the slice (not a fixed time box), each with its task list approved first, a self-assessment before tests,
+and one line in the backlog. Nothing migrates live data until the importer (F8); the current app stays frozen and
+playable until then. To settle at G0's review: where the new frontend lives (a new Next.js app on the API, with the
+shared components in a package, is the proposal), the database toolkit (Prisma, from the draft, or another), and
+exactly which state is event-sourced.
