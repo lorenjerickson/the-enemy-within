@@ -27,7 +27,8 @@ today's code does it.
 - **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own) and grants admin, to
   at most three. [t:access]
 - **A5. Access:** a GM authors only their own worlds and runs campaigns only in them, and sees only their own work as
-  GM; anyone plays where their character is; a GM who also plays is both. [t:access]
+  GM; anyone plays where their character is. Being a GM holds only in one's own worlds: a GM playing a character in
+  another GM's world is a player there and nothing more. [t:access, r:A5]
 - **A6. Worlds, campaigns, runs:** a GM starts a world alone; a campaign in a world; runs of a campaign; the
   dashboard lists a GM's worlds, campaigns and runs and a player's characters, the last opened first. [a:newWorld,
   t:worlds, catalogueWorlds]
