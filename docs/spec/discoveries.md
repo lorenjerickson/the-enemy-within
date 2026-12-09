@@ -1,0 +1,195 @@
+# Discoveries: requirements and domain model
+
+Backlog item 54. Built from a blank page (Loren, 2026-12-09): Loren gives short factual statements; the model below
+is derived from them incrementally. Questions are held in the notes until Loren says the statements are done.
+
+## Statements (Loren, verbatim)
+
+- **DR1.** Discoveries are named entities.
+- **DR2.** Discoveries ca be created in the either the world, campaign or run scopes
+- **DR3.** Discoveries have GM-facing and player-facing descriptions
+- **DR4.** Discoveries are undiscovered (hidden) by default
+- **DR5.** Discoveries can include an assertion about the world, campaign, or run, or any artifact therein, and that assertion can be either a fact, a belief, a rumor, or a falsehood
+- **DR6.** Discoveries may include grants, which may be one or more of: items, temporary or permanent attribute or skill modifiers, knowledge of map locations, (the assertions mentioned previously could be considered a type of grant)
+- **DR7.** Discoveries can be revealed through: a map trigger, at the table play, assignment or completion of a story objective, proximity (automatically or with a search or skill check against a DC), conversation with an NPC, and probably other mechanism
+- **DR8.** Discoveries, including their name, player-facing description and the grants they include are written into the player's journal(s)
+- **DR9.** Discoveries can be placed on a location map at a specific position
+- **DR10.** Discoveries can be attached to creatures, such that encountering a creature for the first time reveals the discovery, either automatically or after a skill check of some kind against a DC, failed skill checks can be retried on the next encounter with that creature type
+
+## Model (derived so far)
+
+### Discovery
+An entity with its own identity.
+
+| Attribute | Type | From |
+|---|---|---|
+| id | identity | DR1 |
+| name | text, required | DR1 |
+| scope | one of: world, campaign, run (the scope it was created in) | DR2 |
+| owner | the world, campaign or run it belongs to | DR2 |
+| gmDescription | text, seen only by the GM (the GM's knowledge, G0a J5) | DR3 |
+| playerDescription | text, what players see once they know it | DR3 |
+| placement | optional: a location map (and its level) and a position on it, in feet (maps are gridless, G0a D2) | DR9 |
+
+Scopes follow the fork chain (world, campaign forks a world version, run forks the campaign; G0a J1), so a
+discovery made in a world is inherited by its campaigns and runs; one made in a run lives only in that run
+(unless carried back by a change request, deferred).
+
+A placed discovery has a place proximity can be measured from (DR7), without needing an artifact to hang it on.
+
+### Grant
+What a discovery gives when it's discovered. A discovery has zero or more grants (DR6); each is one of the kinds
+below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge.
+
+| Attribute | Type | From |
+|---|---|---|
+| discovery | the discovery it belongs to | DR6 |
+| kind | item, modifier, map knowledge, assertion | DR6 |
+
+**Item grant**
+
+| Attribute | Type | From |
+|---|---|---|
+| item | the item definition granted | DR6 |
+| quantity | number (assumed; default 1) | DR6 |
+
+**Modifier grant**
+
+| Attribute | Type | From |
+|---|---|---|
+| target | an attribute or a skill | DR6 |
+| amount | the modifier | DR6 |
+| duration | permanent, or temporary with a length (game time) | DR6 |
+
+**Map knowledge grant**
+
+| Attribute | Type | From |
+|---|---|---|
+| location | a map location (a map, a level, an area or spot on it) | DR6 |
+
+**Assertion grant** (DR5)
+
+| Attribute | Type | From |
+|---|---|---|
+| subject | a reference to the world, campaign or run, or any artifact in it (a creature, an item, a location, a map, another discovery...) | DR5 |
+| statement | what it claims about the subject | DR5 |
+| veracity | fact, belief, rumor or falsehood | DR5 |
+
+The assertion's subject is a reference to any artifact, so artifacts need a common, referenceable identity (G0a D12,
+"things the players can interact with", widened to anything in a world, campaign or run).
+
+The grant kinds are an open list: G0a's waiting item 42 ("a discovery, or anything, grants items, effects and other
+things") suggests grants may later hang off things other than discoveries, so Grant is modelled on its own, not as a
+part of Discovery.
+
+### Reveal path
+A way a discovery can become discovered. A discovery has zero or more reveal paths (DR7), each of one kind; the kinds
+are an open list ("and probably other mechanisms").
+
+| Attribute | Type | From |
+|---|---|---|
+| discovery | the discovery it reveals | DR7 |
+| kind | map trigger, table play, story objective, proximity, NPC conversation, creature encounter, (others later) | DR7, DR10 |
+
+| Kind | Its settings | From |
+|---|---|---|
+| Map trigger | the trigger that fires it (the trigger's outcome reveals the discovery) | DR7 |
+| Table play | none: the GM reveals it by hand, for what happened at the table | DR7 |
+| Story objective | the objective, and when: on assignment or on completion | DR7 |
+| Proximity | where (a spot, an area, an artifact), the distance, and how: automatic, or a search or skill check (which skill) against a DC | DR7 |
+| NPC conversation | the NPC (assumed: the GM reveals it during or after the talk) | DR7 |
+| Creature encounter | the creature type (its definition), and how: automatic, or a skill check (which skill) against a DC. Fires on the first encounter with that type; a failed check may be retried at the next encounter with that type | DR10 |
+
+Either side may point at the other: a map trigger's outcome names a discovery, and the discovery lists the trigger as
+a path. The model keeps one link (the reveal path) and shows it from both sides.
+
+### Discovery state (in a run)
+Whether a discovery has been discovered is play state, so it lives in the run (an event, G0a G4), not on the
+definition. Every discovery the run can see (its own and those inherited from its campaign and world) starts
+undiscovered.
+
+| Attribute | Type | From |
+|---|---|---|
+| discovery | the discovery | DR4 |
+| status | undiscovered (default) or discovered | DR4 |
+| revealedBy | the reveal path (or the GM by hand) that revealed it, and when (game time) | DR7 |
+
+### Reveal attempt (in a run)
+Checks against a DC can fail and be retried (DR10), so the run records attempts, not only success: who tried, which
+path, the roll, the outcome, and when. For a creature encounter, a failed attempt lets the next encounter with that
+creature type try again; a success, or an automatic reveal, ends it. (Recorded as events, G0a G4.)
+
+| Attribute | Type | From |
+|---|---|---|
+| discovery, path | what was attempted | DR10 |
+| who | the character who rolled (assumed) | DR10 |
+| encounter | the encounter it happened in (for a creature encounter) | DR10 |
+| roll, DC, outcome | the check and whether it succeeded | DR10 |
+| at | game time | DR10 |
+
+### Journal entry
+When a discovery is revealed, an entry is written into the journal of each player it reaches (DR8). The entry holds
+the discovery's name, its player-facing description and its grants, as they read at that moment (assumed from
+G0a C7, "as written when learned": a later edit to the discovery doesn't rewrite entries already written).
+
+| Attribute | Type | From |
+|---|---|---|
+| journal | the journal it's written in (whose: see the notes) | DR8 |
+| discovery | the discovery it records | DR8 |
+| name | copied from the discovery | DR8 |
+| playerDescription | copied from the discovery | DR8 |
+| grants | what was granted, as players see it (an assertion's veracity left out if it's GM-only) | DR8 |
+| writtenAt | game time | DR8, G0a C7 |
+
+DR8 lists the name with the player-facing parts, so the name is player-facing (partly answers the DR3 note).
+
+## Questions for Loren (statements done, 2026-12-09)
+
+Each has a proposed answer; "agree" accepts it.
+
+**Who knows what**
+- **Q1. Who learns a discovery** (DR4, DR8, DR10): per character. Each character has their own discovered state and
+  their own journal; a reveal reaches the character who found it, and the GM can share it with others present.
+  *Proposed:* yes, per character.
+- **Q2. Does knowledge cross runs** (DR10, G0a J6)? A character who learned about ghouls in one campaign still knows
+  it in the next. *Proposed:* yes; a character's journal and discovered state travel with the character.
+- **Q3. Journal entries are frozen copies** (DR8): a later edit to the discovery doesn't rewrite entries already
+  written. *Proposed:* yes.
+- **Q4. Veracity is GM-only** (DR5): players see the statement, never whether it's a fact, belief, rumor or
+  falsehood. *Proposed:* yes.
+
+**Assertions**
+- **Q5. Telling the kinds apart** (DR5): a belief is held sincerely by someone (and names who), a rumor's source and
+  truth are unknown, a falsehood is a deliberate lie (and may name the liar). *Proposed:* as stated; holder or source
+  optional.
+- **Q6. Is the statement free text** (DR5), or structured so the app can act on it ("this door is trapped")?
+  *Proposed:* free text for now, with the subject as the only structured part.
+
+**Grants**
+- **Q7. Who receives a grant** (DR6): an item goes to the character who found it; modifiers and knowledge go to
+  everyone who learns the discovery (Q1). *Proposed:* as stated.
+- **Q8. A temporary modifier's length** (DR6): game time (minutes, hours, days), like other durations.
+  *Proposed:* game time, plus "until the end of the encounter".
+- **Q9. Knowledge of a map location** (DR6): marks the location on the player's map as known, showing what's there,
+  without a walk (bug 48). *Proposed:* yes.
+- **Q10. Withdrawing a discovery** (DR6): if the GM takes back a reveal, its grants are undone too (items removed,
+  modifiers ended, the journal entry struck). *Proposed:* yes, as an event that reverses it.
+
+**Reveal paths**
+- **Q11. Several paths per discovery** (DR7): found by searching the desk, or told by the butler. *Proposed:* yes, any
+  number; the first to succeed reveals it.
+- **Q12. Proximity** (DR7): checked when a character's token comes within range, each with their own skill; a failed
+  check retries the next time they come within range (like DR10). *Proposed:* yes.
+- **Q13. NPC conversation and table play** (DR7): both are the GM revealing it by hand, with the NPC or the scene
+  recorded as the reason. The app doesn't model conversations. *Proposed:* yes, for now.
+- **Q14. Creature encounters** (DR10): attached to a creature type; "an encounter" is a creature of that type coming
+  into a character's view, in or out of rounds. Attaching to one specific creature also allowed. *Proposed:* yes.
+
+**Scope, naming and placement**
+- **Q15. Names** (DR1): unique within the scope they're made in (a world, a campaign, a run). *Proposed:* yes.
+- **Q16. Inherited discoveries** (DR2): a campaign or run can't change a discovery it inherited, only add its own;
+  changes go upstream by change request (deferred). *Proposed:* yes.
+- **Q17. Who creates discoveries in a run** (DR2): only the GM. *Proposed:* yes; players' own notes are a separate
+  journal feature, if wanted.
+- **Q18. Placement** (DR9): one placement at most; shown on the map as a marker once discovered, hidden before.
+  *Proposed:* yes.
