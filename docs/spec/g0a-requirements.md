@@ -269,8 +269,10 @@ today's code does it.
    the target rather than replacing it, a campaign or world already there gets the new versions, and runs and
    accounts stay behind (a player signs in on the target by link). [r:J2]
 3. **Artwork generation (A10):** *Answered (Loren, 2026-12-09):* kept as is, with OpenAI called from the server. [r:J3]
-4. **A dead character, and a campaign that ends (s:77):** where does each stand afterwards (the run, the Tavern,
-   gone)?
+4. **A dead character, and a campaign that ends (s:77):** *Answered (Loren, 2026-12-09):* a character who dies is
+   gone: it can't be played again or return to the Tavern (the run's events still record its story). A campaign
+   terminated before it's completed sends its characters back to the Tavern with their current state intact. Still
+   open: where characters stand when a campaign is completed. [r:J4]
 5. **The GM's knowledge:** a discovery's kind (truth, rumour, belief) is the GM's only. Are there other things only
    the GM may ever know that the model should mark the same way (hidden hazards' settings, triggers' outcomes,
    notes)?
