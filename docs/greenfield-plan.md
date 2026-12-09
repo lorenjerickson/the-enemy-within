@@ -99,7 +99,11 @@ domain model, so it's checked from every side we know before G1 starts:
 **G1. Foundation.** Monorepo layout for the new app; PostgreSQL in Docker; schema migrations; repositories behind
 the revised contracts (G0), passing their tests; checks (types, tests, dependency rules) from day one.
 
-**G2. Auth and access.** Auth0 (from P7); roles; every API call checks scope and access (absorbs P5b-9).
+**G2. Auth and access.** Auth0 (from P7), passwordless email sign-in; invitations (G0a A3); roles; every API call
+checks scope and access (absorbs P5b-9). **Email goes through Resend** (Loren, 2026-12-09): the app sends its own mail
+(invitations, and anything later) with Resend's API, and Auth0 is set to deliver its one-time codes through Resend as
+its email provider (Auth0 supports Resend as an SMTP provider), so all mail comes from one provider and one sending
+domain. The API key is a secret of the deployment (G7).
 
 **G3. The API.** NestJS resources and commands for each area as it's ported; the typed client, in the UI's own
 terms, holding every mapping to the API's commands and queries; the live gateway pushes changes.

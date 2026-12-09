@@ -41,7 +41,9 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
   on its own, none implied by another (A1). No password: sign-in is Auth0's passwordless one-time code to that address
   (A2). A user's identity in the app is their account; Auth0's subject is linked to it on first sign-in.
 - **M2. Invitation:** made on the server by a GM before anything is sent: the invitee's email address and the roles
-  they'll have, and who invited them. Making it makes the account. The server's link is then shared any way (A3, J7).
+  they'll have, and who invited them. Making it makes the account. The server's link is then shared any way, and the app can also
+  email it (A3, J7). Mail is sent through **Resend** (the app's own mail, and Auth0's one-time codes: greenfield-plan
+  G2, r:43).
   The user list is invite-only: a sign-in whose address has no account is rejected (J7). Removing a player keeps their
   characters, with no player (A3).
 - **M3. Authorship:** every artifact records the user who made it, and in which role (as GM, or as a player: a
