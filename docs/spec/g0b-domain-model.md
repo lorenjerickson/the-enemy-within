@@ -525,6 +525,11 @@ The full treatment is G0c's; the model's commitments are:
     by induction, from the start);
   - a snapshot made by older projection rules can be rebuilt, from an earlier snapshot or the start, when the rules
     change, rather than trusted;
+  - **a rebuild never changes what happened** (Loren, r:526). Events record **outcomes**, not only intents: the game
+    rules (the engine) run when a command is handled, and what they decided (the hit, the damage, the save, the
+    effect landing) is what the event says. Projection rules only fold recorded outcomes into state, so changing
+    them can change how state is shaped or computed, never the result of a past session. A rebuilt snapshot whose
+    outcomes differ from the one it replaces is a bug, and the rebuild is refused;
   - a player character's state across runs (M28, question 1) is snapshotted the same way.
 - **M51. Determinism:** dice and anything random are recorded, never rolled again; the definitions a run reads are the
   immutable versions its pins name, so a replay sees what play saw (G0 plan). A round worked out again with a save
