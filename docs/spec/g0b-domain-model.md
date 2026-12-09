@@ -1,0 +1,488 @@
+# G0b. The domain model
+
+Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). The concepts the new app is built on, their relationships
+and the rules between them. It's checked against [g0a-requirements.md](g0a-requirements.md): every capability has a
+place here (the coverage table, section 14). Discoveries have their own document, [discoveries.md](discoveries.md),
+summarized in section 9.
+
+**What this is and isn't.** Concepts, attributes that matter to the model, relationships, rules and what is state
+versus definition. Not tables (G0d), not commands and events (G0c), not API shapes (G0e). Where a choice belongs to a
+later part, this document names it and leaves it there.
+
+**Reading it:** model rules are numbered M1, M2… so later parts can point at them. In brackets, where a rule comes
+from: a G0a capability (A1, D9…), a discoveries statement or answer (DR4, Q1…), a working-area decision
+([work-areas.md](../work-areas.md), `wa`), the game's language ([domain-language.md](../domain-language.md), `dl`),
+a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in section 15, each with a proposal.
+
+## 1. The shape in one page
+
+- **Three scopes, forked like repositories.** A **world** is authored and publishes **versions**. A **campaign** forks
+  one world version (its pin) and adds to it, publishing its own versions. A **run** forks one campaign version (its
+  pin) and is played. Re-forking is moving a pin to a newer version (J1, wa).
+- **Everything named is an artifact.** Items, creatures, effects, maps and their parts, discoveries, objectives,
+  scripts, characters, media: each is an artifact with an identity that's global and never reused, the scope it was
+  made in, and who made it (M3–M6).
+- **Definitions are authored; a run's state is its events.** A world's and campaign's artifacts are versioned
+  editing. A run never edits them: everything that happens in it, including the artifacts its GM makes on the spot, is
+  an event in the run's store, and the run's state is a projection of those events (G0 plan, 45).
+- **Characters carry their own state.** A player's character is the player's, not a run's: its sheet, gear, health,
+  effects, knowledge and journal go with it from run to run and to the Tavern (J6).
+- **Knowledge is a layer.** Anything that can be known has what the GM knows and what players can know; what each
+  character actually knows is recorded per character (J5, Q1).
+- **Links live in a graph.** The relationships between named artifacts (what a discovery is about, what its text
+  mentions, what reveals it, what a character knows about) are a graph, held in LevelGraph (Q6a, plan).
+- **Rights come from authorship and scope.** A GM has GM rights over what they made as a GM; an admin's rights are
+  outside worlds; everyone else, including a GM in another GM's campaign, is a player there (A4, A5).
+
+## 2. People, accounts and rights
+
+- **M1. User:** a person with an email address and a set of roles (player, gm, admin; spectator later), each granted
+  on its own, none implied by another (A1). No password: sign-in is Auth0's passwordless one-time code to that address
+  (A2). A user's identity in the app is their account; Auth0's subject is linked to it on first sign-in.
+- **M2. Invitation:** made on the server by a GM before anything is sent: the invitee's email address and the roles
+  they'll have, and who invited them. Making it makes the account. The server's link is then shared any way (A3, J7).
+  The user list is invite-only: a sign-in whose address has no account is rejected (J7). Removing a player keeps their
+  characters, with no player (A3).
+- **M3. Authorship:** every artifact records the user who made it, and in which role (as GM, or as a player: a
+  player's character, a player's note). Rights are worked out from this record and the scope, never from the role
+  alone (A5, r:A5).
+- **M4. Rights:**
+  - **GM rights** over an artifact belong to the user who made it as GM: the world, its campaigns, runs and
+    everything in them that they authored (A5). A GM playing a character in another GM's campaign is a player there
+    and nothing more (A5).
+  - **Admin rights** are outside worlds, campaigns and runs: system configuration, users and roles (A4). Admins grant
+    and revoke admin with no upper limit and never fewer than one; while there's one, the app suggests a second (A4).
+    A GM grants gm and player; only an admin revokes gm, never their own (A4).
+  - **Player rights** in a run come from having a character in it: playing that character, seeing what it sees and
+    knows, writing in its journal (A5, C7).
+  - Every API call checks rights against the scope in its address (A8; how is G0e's).
+
+## 3. Scopes, versions, pins and forks
+
+- **M5. World:** a setting, made by one GM (A6). Holds the catalogue (section 5), locations and maps (section 8), the
+  scripts library and media, and discoveries made at world scope (DR2).
+- **M6. World version:** an immutable snapshot of the world's artifacts, published explicitly and numbered (A7). Work
+  since the last version is a draft, seen only in the world's own area.
+- **M7. Campaign:** a story on one world, by that world's GM (A5, A6). It **pins** one world version and only adds to
+  it: its own artifacts (discoveries, objectives, characters, catalogue additions, maps, placements) layered over the
+  pinned world, never changing a world artifact (wa, A7).
+- **M8. Campaign version:** an immutable snapshot of the campaign's own artifacts, carrying its world pin (A7).
+- **M9. Run:** one party's play of a campaign version, started at session zero (wa). It pins one campaign version
+  (and so that version's world pin). Holds its **event store** (section 10), from which its state is projected. A
+  campaign has any number of runs.
+- **M10. Moving a pin** is the GM's choice, all or nothing (a whole version, never thing by thing), and is itself an
+  event in a run (A7, wa). When a run's pin moves, the run's own state wins where it differs from the incoming
+  version (wa). What happens when the new version removed something the run still uses is open in work-areas.md and
+  is G0c's to settle (with the replay rules).
+- **M11. Run lifecycle:** set up (session zero, the party joins), playing, then **ended**, either completed or
+  terminated early. Ending sends every living character back to the Tavern with its state as it is (J4).
+- **M12. Fork identity.** Because a run is a fork, everything it changed is identifiable against the version it
+  forked: a run-made artifact is marked as the run's, and a run's state for a definition is keyed by that
+  definition's identity. That's what a later **change request** (a merge request from a run to its campaign or world,
+  deferred: J1, b:38) will read; nothing else is built for it now.
+- **M13. Resolution:** what a run sees of an artifact is, in order of precedence, the run's own state for it, the run's
+  own artifacts, the campaign version's, then the world version's (wa: "the run wins"; a campaign only adds). From a
+  campaign, its world version is read-only; from a run, both are (wa). A campaign or run never changes an inherited
+  artifact, only adds its own; changes go upstream by change request (Q16, deferred).
+- **M14. Session:** one sitting of a run (E1): opened at the run's game time, who's present, begun, ended with a
+  summary. Not a scope of its own for data: its events are the run's events, marked with the session they happened in.
+
+## 4. Artifacts and identity
+
+- **M15. Artifact:** anything named that the model keeps: it has
+  - an **identity** that is globally unique and never reused (b:52), so a reference can't drift to another artifact,
+    and an exported campaign can be recognized on another server as the same one (A9: "when the same campaign or world
+    is already there, the import adds the new versions");
+  - a **kind** (item, creature, effect, action, profession, rank, script, location, level, a map part, placement,
+    discovery, objective, character, faction, media asset…);
+  - its **scope** and **owner** (the world, campaign or run it belongs to: an explicit, checked tier, never inferred
+    from a missing column: b:51);
+  - its **author** (M3);
+  - a **name**, where it's a named artifact (unique within its scope for discoveries: Q15; per kind elsewhere, as
+    today: scripts unique case aside, B7);
+  - its **facets** (M16).
+- **M16. Facets: what the GM knows and what players can know.** A named artifact can carry a GM-facing side and a
+  player-facing side: a discovery's two descriptions (DR3), a hidden hazard's settings, a trigger's outcomes, a
+  creature's true nature versus how it looks (J5). The model gives every artifact the place for both; which fields of
+  which kind are GM-only is settled case by case as each area is specified (J5). A player never receives a GM-only
+  facet: the API filters it, not the screen (G0e).
+- **M17. Knowledge:** what a particular character knows of an artifact is recorded per character, as play reveals it
+  (section 9: discoveries, the main carrier; also sight, M44, and checks, E7). Following a link to an artifact shows a
+  player only what their character knows of it (Q6).
+- **M18. References between artifacts** (a token's creature, an item in a pack, a discovery's subject, a trigger's
+  outcome naming a door) always name the identity, never a copy of its fields, except where a rule says a copy is
+  taken (an effect's copy in each use, B4; a journal entry, Q3). Which references are kept in the graph is section 13.
+
+## 5. The catalogue (definitions)
+
+A world's entries and a campaign's additions, all artifacts (M15), versioned with their owner (wa).
+
+- **M19. Item:** type; weight; value; **rarity and quality** as two independent fields with their own scales (b:25);
+  durability and **materials**, and whether it's exposed (equipped) or protected (packed) for item damage (b:M);
+  defense dice (armour); attack and damage dice (weapons); effective range; hands (0, 1, 2); the slots it fits; max
+  stack; as a container, capacity and slots; artwork (media); effects it grants while equipped; its actions (B1).
+- **M20. Creature** (the bestiary): a template. Type, height, attributes, health dice, speeds per kind of movement
+  (value, distance unit, time unit), equipment, artwork (portrait, overhead and side-on tokens), effects it always
+  has, its actions (B2, dl). What every instance shares; a character adds only what makes it unique (M27).
+- **M21. Effect:** name; rules written as handbook sentences, compiled to what the engine runs (modifiers, triggers,
+  auras, restrictions, senses…), refused if the engine can't run them; lifecycle (instant; rounds; clock time,
+  including months and years, b:P2-D13; while equipped; **while in use**, b:P2-D14; always; permanent); saves to
+  resist and shake off; what else ends it; reapplying (refresh, ignore, stack to a limit); concentration. Built-ins
+  have fixed rules (B3).
+- **M22. Effect copy:** wherever an effect is used (an item, a creature, an action, a hazard, a grant), the use holds
+  its own copy, tunable in place within limits (name, rounds, save DCs, numbers; never which save, damage types or
+  kind of rule); catalogue edits never reach existing copies (B4). An **effect instance** is a copy landed on an
+  individual in play: the copy as it was, rounds left, who put it there (dl).
+- **M23. Action:** granted by an item, a creature, a rank (or a background, M30); kind (action, bonus, free,
+  reaction), time cost, range, who it can target and a targeting expression, attack and damage, an area (circle,
+  cone, line; on a spot or the user; may stay as a hazard), a save, effects on the user and the target (B5).
+- **M24. Profession and rank:** a profession is a chain of ranks (starting ranks, advancements, order kept when
+  moved or deleted); a rank grants modifiers, starting items and actions; a character holds every rank before theirs
+  (B6).
+- **M25. Script:** named (unique, case aside), in the scripts library, callable from any script (B7, section 12).
+- **M26. Media asset:** an image (portrait, token, background, map image, tile) or audio clip (B8), referenced by
+  artifacts; artwork can be generated for items, creatures and characters from their name and description, by the
+  server calling OpenAI (A10, J3). Where the bytes live is G6's (object storage).
+
+## 6. Characters, individuals and the actor
+
+- **M27. Character:** a unique instance of a creature: its own values over its template, from one list of fields a
+  character may hold (today's `OWN_FIELDS`), so a field moves on or off it without a model change; what only the
+  template gives is shown, not edited (C1, wa).
+- **M28. Whose a character is** (C2, wa):
+  - **A player's character** belongs to its player, in one world. Created from Human at a profession's starting rank
+    (C3). Its **state belongs to the character**, not to any run (J6): health, strain, ranks, inventory, lasting
+    effects (M33), knowledge and journal (section 9). It's in at most one run at a time, otherwise in the **Tavern**
+    (inferred, never set: dl). A run changes its state through events; its current state is readable anywhere, and
+    its sheet shows the same in a session, in a run, or in the Tavern (J6). How that state is projected across runs
+    is section 15, question 1.
+  - **A campaign's character** (the GM's named characters) is the campaign's, versioned with it. A run's view of one
+    is the campaign's definition plus the run's own state for it; on a pin update the run keeps its changes, and one
+    the campaign dropped stays in the run as it was (wa).
+  - **A run's character** is one the GM made in play: the run's alone, an instance of a creature, made by an event
+    (wa, M12).
+- **M29. Life and death.** A character who dies is **gone**: it can't be played again or return to play from the
+  Tavern, but it may be memorialized (shown as fallen) in the Tavern and on its player's dashboard; the run's events
+  keep its story (J4). A character in an ended run returns to the Tavern as it is (J4, M11).
+- **M30. Capability sources:** what an individual can do is combined from independent sources: its creature (kind),
+  its profession and ranks, its equipment (items' actions and standing effects), later its **background** (upbringing,
+  trade, standing: its own source and editor, b:28), with the effects on it modifying the rest. Adding a source is
+  adding one source, nothing else (dl).
+- **M31. Actor and capabilities:** not stored. The engine puts an actor together when it needs one (a round, an
+  action, a walk) from an individual, its presence and its capabilities, combined by one pure function: actions,
+  speeds, senses, attack and defense, resistances, saves (dl, b:P2-6e). The engine reads actions and ranks through the
+  model, not through columns on each owner (b:P2-D4, P2-D5).
+- **M32. Individual:** what can be present in play: a character (any of M28's) or a creature instance (a token of a
+  bestiary entry with its own health and effects, dl). Every individual has
+  - **one presence** at most: where play happens with it (a location, level and position in feet). Elsewhere it may
+    have **placeholders**, stand-ins shown faded where it will appear when that level is staged: not an actor, no
+    turns, no sight, not a target, not in encounters. Staging a level moves each presence to its placeholder (b:27).
+    A character in the Tavern, or off the map, has no presence;
+  - **relationships**: how it regards each other individual (ally, enemy, neutral), directed and not necessarily
+    returned; defaults come from **factions** (the party, a cult, the watch, wildlife: artifacts) and the GM's stances
+    between factions, then per-pair overrides set by the GM, scripts and effects (a charm: "regards its allies as
+    enemies"). Replaces today's three fixed sides (b:26).
+- **M33. Health, strain and lasting effects:** health's maximum rolled once from the hit dice, then kept; current and
+  temporary, whole numbers, never a negative maximum, damage taking temporary first; the GM sets or restores it (C4).
+  Strain on attributes, drained by short and long rests (C6). Lasting effects (a curse) are on the **individual**, not
+  on a token, so a player's character carries them from run to run (J6; settles the schema draft's question 3, b:29).
+  Reading health never rolls it: rolling the maximum is an event (G0 plan, item 6 of the audit, b:46).
+- **M34. Inventory:** containers each with their own contents, kept with the container; stacks to the item's max;
+  stowing and equipping (two-handed empties both hands); moving between containers; refusing what doesn't fit; the GM
+  adds from the catalogue or takes out (C5). The model holds what's where, not today's three places for moving gear,
+  which item 44 will redesign (b:44). An item an individual holds is an **item instance** (its item, quantity,
+  durability and wear) so item damage has somewhere to live (b:M).
+- **M35. The party** of a run: its player characters; tags scripts put on characters; who holds a rank (C6).
+
+## 7. The graph's view of the same things
+
+Several relationships above are links between artifacts rather than attributes: an individual's relationships
+(M32), faction membership, a character's creature (M27), a location's parent (M37). Section 13 lists every link the
+model has and which belong in the graph.
+
+## 8. Maps and their parts
+
+- **M36. Map perspectives:** a level's map is overhead, portrait (side-on, with a figure height) or scenic. No map has
+  a grid: overhead and portrait maps are gridless, measured in feet; a scenic map is a picture with nothing to measure
+  (D2, r:D2).
+- **M37. Location and level:** locations in a hierarchy (a parent is never itself or inside it); each has levels,
+  added above or below, removed (D1). A level's look: background, map image and perspective, template colours,
+  illumination, hidden layers, walls hidden on the GM's view (D2).
+- **M38. Map parts,** all artifacts on a level, each positioned in feet (D3–D9, D13):
+  - structures: walls, doors (open, locked, lock DC), windows, level links (an area leading to another level, both
+    ways, arriving on the link back); lines whose ends move, snap and break (D3);
+  - tiles from the media library, placed and sized freely (D4);
+  - lights (kind, radius, angle, spread, flicker; on or off) and map effects (rain, snow, wind, fog, clouds, fire,
+    electricity…, with intensity, over an area or the whole map; fire burns, fog cuts sight) (D5);
+  - sounds: ambient playlists of clips (modes) shared with everyone on the level; positional sounds with reach, loop
+    and volume (D6);
+  - the GM's notes and controls (map buttons that run a script) (D7);
+  - **placements**: where a creature or a campaign character starts on a level, a definition, versioned with its
+    owner (a world's on its maps, a campaign's on any map it plays) (D8, wa);
+  - **map triggers**: a zone (circle, rectangle, tripwire) or an interactable thing (a lever, an object), firing on
+    coming in, starting or ending a round in it, ending a move in it, or an Interact; for whom; how often (re-arm);
+    hidden until found or set off, always shown, or never; ordered outcomes: doors, lights, map effects, revealing a
+    discovery, activating or switching a hazard, stopping the mover, a script (D9);
+  - **hazards** (traps and areas, one tool): shape; always active, or dormant until activated (by someone, a trigger,
+    a script condition); active for an instant, rounds, or until switched off; whom it catches and when; who it's
+    for; how often; stops the mover; visibility (always, once activated or found, never); look and sound; damage and
+    save; effects (copies, M22); lingering harm (build-up, decay); flammable; traits (Frozen, Impassable, Deep,
+    obscures sight); presets (D10). Hazards interact: fire lights the flammable, cold freezes deep water, fire thaws
+    ice (D11);
+  - **where the party starts**, on the world's maps (D13);
+  - **discovery placements** (a discovery placed at a position on a location map, DR9; section 9).
+- **M39. Starting value and run value.** Every changeable part of a map part (a door's open and locked, a light's on,
+  a hazard's active and spent, a trigger's armed and found, a tile moved…) has a starting value in its definition and
+  the run's own value in the run's state; definitions hold no live state and the run's state is only the run's (D14,
+  wa rules 1–2).
+- **M40. Run-made map parts:** a wall fixed mid-session, a spider that wandered onto a level, an area an action left:
+  made in the run by events, the run's alone (M12, wa).
+- **M41. Token:** an individual's presence on a level in a run, made from a placement when the run is built or
+  updated, or placed in play. Play moves, hurts and refits it; tokens a run already has stay where play left them
+  (wa). Hiding, statuses, standing orders and walks are the run's state about a token (sections 10, 11).
+
+## 9. Discoveries, objectives, knowledge and the journal
+
+The full model, with Loren's statements and answers, is [discoveries.md](discoveries.md). In brief:
+
+- **M42. Discovery:** a named artifact (DR1) made at world, campaign or run scope (DR2), with a GM-facing and a
+  player-facing description (DR3); optionally placed on a location map at a position (DR9, Q18). Undiscovered by
+  default (DR4). Inherited discoveries can't be changed below, only added to (Q16); only the GM makes them in a run
+  (Q17).
+- **M43. Grants:** what a discovery gives when it's discovered: zero or more grants, each an item, a modifier (an
+  attribute or skill; permanent, or for an amount of game time, often long: Q8), knowledge of a map location (marks it
+  known, showing what's there without a walk: Q9) or an **assertion** (DR5, DR6). Grant is its own concept so other
+  things can grant later (b:42). An item goes to the finder; modifiers and knowledge to everyone who learns it (Q7,
+  "may be tweaked later").
+- **M44. Assertion:** a claim about the world, campaign or run or anything in it: a subject (any artifact), a
+  statement in free text with links to named artifacts that a player can follow to inspect them (Q6), a **veracity**
+  (fact, belief, rumor, falsehood) that is GM-only (Q4), and optionally who holds it or its source, which players see
+  (Q5). The subject and the links are graph edges (section 13).
+- **M45. Reveal paths:** the ways a discovery can be revealed, any number, the first to succeed revealing it (Q11):
+  a map trigger's outcome; table play and NPC conversations, both the GM revealing it by hand with the scene or NPC
+  recorded as the reason (Q13; the app won't model conversations); an objective's assignment or completion;
+  **proximity** (a placed discovery or an artifact, within a range, automatic or a check against a DC, each character
+  with their own skill, a failed check retried the next time they come within range: Q12); a **creature encounter**
+  (a creature type or one creature coming into a character's view, automatic or a check, retried at the next
+  encounter: DR10, Q14); and more later (DR7). Search finding secrets (E7) is proximity with a Search check.
+- **M46. Per-character knowledge:** discovered is per character, with each character's journal (Q1). Every reveal
+  attempt is recorded (who, which path, roll, DC, outcome), so retries work (DR10). A player may **share** a
+  discovery with party members: the journal entry is replicated into their journals; they count as having discovered
+  it and get its knowledge, but not its items or modifiers (Q1, Q1a). Knowledge goes with the character into later
+  runs (Q2). Undoing a reveal by mistake is the run's general undo (G0c), not a feature of discoveries (Q10).
+- **M47. Journal:** each character's own (C7, Q1). An entry per discovery or objective learned: a frozen copy of the
+  name, player-facing description and grants as they read then (Q3, C7), with when and where it was learned (world,
+  campaign, run) so the journal groups and filters by scope (Q2), and who shared it, if shared. The player's own notes
+  on an entry, which the GM can read and may edit, aren't copied when it's shared (Q17, Q17a, C7).
+- **M48. Objective:** a story artifact (G3): whom it's for (characters or the whole party); conditions, as scripts or
+  as structured no-code conditions (b:32); deadlines and later penalties; a reward (a discovery, a script), a penalty
+  script; status (open, succeeded, failed: run state); revealed and its details revealed (knowledge, M17); the GM
+  checks and settles it. Assigning or completing one can reveal a discovery (M45). Objectives weren't part of the
+  discovery review: section 15, question 4.
+- **M49. Discovery to discovery:** today's "contradicts" and "reinforces" links (G1) are graph edges between
+  discoveries (section 13); whether they stay is section 15, question 5.
+
+## 10. A run as its events
+
+The full treatment is G0c's; the model's commitments are:
+
+- **M50. The event store is a run's only record** (45). Everything that happens in a run is an event: moves and walks
+  with routes and timing, doors, lights, rolls and their dice, actions, effects, harm and health, reveals and journal
+  entries, objectives, the clock, sessions and who was present, the GM's interventions, artifacts made in play, pin
+  moves (G0 plan). The run's state is a projection, rebuilt by replaying the store.
+- **M51. Determinism:** dice and anything random are recorded, never rolled again; the definitions a run reads are the
+  immutable versions its pins name, so a replay sees what play saw (G0 plan). A round worked out again with a save
+  that arrived late gives the same answer every time (F10).
+- **M52. Run state** (all projections, every part naming its run, wa rule 2): tokens and presences; map parts' run
+  values (M39) and run-made parts (M40); fog of war per character per level (E6); hidden tokens, statuses, standing
+  orders, walks; encounters and rounds (section 11); the clock, timers and script state (section 12); roll requests;
+  objectives' status; the run's view of campaign characters; pings. A player character's state changed in a run is
+  the character's (M28, section 15 question 1).
+- **M53. Playback:** a whole run can be played back from the start like a film, at any pace, to any moment (G0
+  plan); what's recorded only for playback (timings, looks shown) is G0c's. Every event that shows something carries
+  what its look needs (damage types, areas, strokes: b:O, 30, 31).
+
+## 11. Play: sessions, acting, rolls, encounters and rounds
+
+- **M54. Session presence:** players join from their home page, the GM adds an absent player's character to play for
+  them or keeps someone out, begins play, ends it with a summary of what changed; the session's log at game time (E1).
+- **M55. Acting as:** the GM acts as any token: plays a creature, plays an absent player's character, watches a
+  present player's without acting; a player sees only their own character's view (E2). Who acted is recorded on every
+  event (the user and the individual).
+- **M56. Out-of-encounter play** is events on the run: free walks to anywhere seen, step by step, cut short by
+  hazards, triggers and level links, revealing the map only as it's walked (E3, b:48); standing orders (follow,
+  pursue, evade; chains; cleared when an encounter starts: E4); level links asking "Go to …?" (E5); sight (light,
+  illumination, darkvision, blindness, invisibility, fog and smoke; the GM sees everything: E6); Hide and Search (E7);
+  Interact, Use, Assist, picking a lock (E8); game time advanced by the GM, rounds, walks and rests, with timers and
+  ON triggers firing and harm and effects ticking (E10, M60); pings and script-played map effects at a shared start
+  (E11); improvisations (a player's intent, the GM's ruling: narrative, script, map change, effect or template; cost,
+  time, check, failure; a miss placed by the GM, a natural 1 astray: E12); the GM's tools (E13).
+- **M57. Roll request:** every save or check for a player's character is a request the player rolls, queued (first
+  asked first; the same asked again keeps its place), validated and settled by what it's for; one d20 per
+  interaction; the GM may roll for an absent or slow player (E9). Each roll records its **visibility**: everyone, GM
+  only, GM and player, or player only (b:Y).
+- **M58. Encounter:** on a level, with **membership per individual** (not per level), so several encounters can run on
+  one level at once (b:50); initiative (players roll, the GM's creatures at once, the GM may roll for anyone), a turn
+  order used only for ties; ended by the GM (F1). Leaving a level by a link leaves its encounter (E5).
+- **M59. Round:** 6 seconds of simultaneous plans, one timeline per token: one action, one bonus action, one reaction;
+  moves graded by the second; steps end to end, fitting 6 s; reactions declared first; the GM plans creatures by the
+  same rules (F2). Step kinds: move, Dash, chases in 1-second slices, Wait, attack, abilities, Use, Refit, Interact,
+  Hide, Search, Assist, Dodge, improvisations (F3). Plan dice rolled before Ready, to-hit thrown twice so advantage can
+  pick; a 30-second countdown for the last planner (F4). Resolution second by second: each token's step, conflicts in
+  initiative order, interrupts, invalid steps doing nothing, incapacitation ending a plan, the same seed resolving the
+  same way (F5). Combat (F6), movement round walls with blockers, bodies and contests (F7), effects (F8), hazards and
+  triggers springing the second they're crossed, triggers applied after the round (F9), waiting for a save or
+  roll-off (F10). Reactions can watch another individual within a range (b:S). Playback a second at a time from a
+  shared start; the GM scrubs the last round (F11). Each player's own story in second person and the GM's log (F12).
+  Rounds are events (plans, dice, the resolution), so a round's playback is a replay (M53).
+
+## 12. Scripts
+
+- **M60. Scripts and their attachments:** scripts live in the library (M25) or are attached to what runs them: a
+  control, a trigger's outcome, a discovery (run once when found), an objective (conditions, reward, penalty), the GM's
+  console, ON triggers and timers (H1–H4). The language and what it reaches (characters, tokens, the current level's
+  hazards, doors, lights, map effects, game time, timers, discoveries and objectives) are as today (H1, H2), reaching
+  them through the model, scoped to the run.
+- **M61. Script state** (run state): `game.vars`, armed ON triggers (a condition watched until true, firing once),
+  timers firing as game time passes, a failed trigger stopping and saying why (H4). A script that fails changes
+  nothing (H2). `select()` and `ask()` pause for the GM's answer, and the answers are events, so a replay asks nothing
+  (H3, M51).
+
+## 13. The graph of artifacts (LevelGraph)
+
+Required (Loren, 2026-12-09: Q6a, plan). The graph holds the **links between named artifacts**, so any artifact can
+be reached from whatever mentions it, and questions like "what do players know about the Red Abbot?" or "what can
+reveal this discovery?" are graph walks.
+
+**M62. What's in the graph.** Every link between two artifacts that the app traverses, in either direction:
+
+| Link | From → to | Source |
+|---|---|---|
+| is about | assertion → its subject (any artifact) | DR5 |
+| mentions | assertion statement (and other player-facing text) → each linked artifact | Q6 |
+| attached to / found with | discovery → the artifact it belongs to | D12, plan F5 |
+| revealed by | discovery → trigger, objective, creature (type or one), placed position, NPC | DR7, DR10 |
+| grants | discovery → item, location (map knowledge) | DR6 |
+| holds / source | assertion → who holds it or told it | Q5 |
+| contradicts, reinforces | discovery → discovery | G1 (question 5) |
+| rewards, assigns | objective → discovery; discovery → objective | G1, G3 |
+| knows | character → discovery (and, through it, the artifacts it's about) | Q1, Q2 |
+| journal entry shared from | character → character | Q1 |
+| instance of | character, creature instance → creature | C1 |
+| member of | individual → faction | b:26 |
+| regards (ally, enemy, neutral) | individual → individual; faction → faction | b:26 |
+| inside | location → parent location; level → location; map part → level | D1 |
+| leads to | level link → level link | D3 |
+| placed as | placement → creature or campaign character | D8 |
+| plays | user → character; GM of → world, campaign, run (authorship) | M3, M4 |
+| forks | campaign → world version; run → campaign version | M7, M9 |
+| derived from (later) | a run-made artifact → the change request carrying it upstream | J1, deferred |
+
+**M63. What isn't in the graph:** an artifact's own attributes (an item's weight, a hazard's shape), a run's events,
+and high-churn play state (token positions second by second, plans, dice). Those are PostgreSQL's (the entities and
+versions) and the event store's.
+
+**M64. The graph respects scope and versions:** a link belongs to a scope like the artifact that makes it (a world's
+links are in its versions; a run's links, like "knows", are made by its events). Walking the graph for a run sees the
+same layering as M13. How that's done with LevelGraph beside PostgreSQL (which is the source of truth for links, how
+the graph follows versions, pins and replays) is G0d's; section 15, question 3 asks the one thing the model needs from
+you first.
+
+## 14. Coverage: every G0a capability's place
+
+| G0a | Where in the model |
+|---|---|
+| A1 users and roles | M1 |
+| A2 passwordless sign-in | M1 |
+| A3 invitations | M2 |
+| A4 granting roles, admins | M4 |
+| A5 access, GM rights from authorship | M3, M4 |
+| A6 worlds, campaigns, runs, dashboards | M5, M7, M9; dashboards are views (G0e) |
+| A7 versions and pins | M6, M8, M10, M13 |
+| A8 explicit scope | M4, M13; G0e |
+| A9 moving a campaign to another server | M15 (global identity), M8 (campaign version with its world pin), M26 (media) |
+| A10 artwork generation | M26 |
+| B1 items | M19 |
+| B2 creatures | M20 |
+| B3 effects | M21 |
+| B4 effect copies | M22 |
+| B5 actions | M23 |
+| B6 professions and ranks | M24 |
+| B7 scripts library | M25, M60 |
+| B8 media library | M26 |
+| C1 character as instance | M27 |
+| C2 whose a character is | M28 |
+| C3 creating a character | M28 |
+| C4 health | M33 |
+| C5 inventory | M34 |
+| C6 party, tags, strain | M33, M35 |
+| C7 journal | M47 |
+| C8 sheets | M28 (readable anywhere), M31 (capabilities) |
+| D1 locations and levels | M37 |
+| D2 a level's look, gridless maps | M36, M37 |
+| D3–D7 structures, tiles, lights, sounds, notes, controls | M38 |
+| D8 placements | M38, M41 |
+| D9 map triggers | M38, M45 |
+| D10, D11 hazards and their interactions | M38 |
+| D12 discoveries on anything | M42, M45, M62 |
+| D13 party start | M38 |
+| D14 starting and run values | M39 |
+| E1 sessions | M14, M54 |
+| E2 acting as | M55 |
+| E3–E8, E10–E13 play outside encounters | M56 |
+| E9 rolls | M57 |
+| F1 encounters | M58 |
+| F2–F12 rounds | M59 |
+| G1 discoveries | M42–M46, M49 |
+| G2 revealing | M45, M46, M47 |
+| G3 objectives | M48 |
+| H1–H4 scripts | M60, M61 |
+| 25 rarity and quality | M19 |
+| 26 relationships | M32, M62 |
+| 27 one presence | M32 |
+| 28 backgrounds | M30 |
+| 32 no-code conditions | M48 |
+| 38 editing mid-session, change requests | M12 (deferred) |
+| 42 grants | M43 |
+| 43 secrets as discoveries | M42 |
+| 44 simpler inventory | M34 (left open) |
+| 50 several encounters on a level | M58 |
+| M item damage | M19, M34 |
+| O, 30, 31 presentation | M53 |
+| P2-D13, P2-D14 long durations, while in use | M21 |
+| S reactions watching others | M59 |
+| Y roll visibility | M57 |
+| 48 walks reveal as walked | M56 |
+| J1–J7 | M12; M15, A9; M26; M29, M11; M16, M17; M28; M2 |
+| P2-6e, P2-D4, P2-D5 the actor | M30, M31 |
+| b:29 schema draft questions | presence M32; rarity M19; lasting effects M33; id lists (G0d) |
+| b:51, b:52 tier and identities | M15 |
+
+Nothing in G0a is without a place. Two places are deliberately left open for later design: inventory moves (44) and
+change requests (38).
+
+## 15. Questions for Loren
+
+Each has a proposal; "agree" accepts it.
+
+1. **How a player character's state is kept across runs** (J6, M28). Its state belongs to the character, and runs
+   change it through events. *Proposed:* a player character has its own event history: the events of every run it
+   played in that changed it, in order, plus anything done to it outside a run (between campaigns, in the Tavern).
+   Its current state is a projection of that history, so its sheet is the same everywhere and its whole life can be
+   replayed. A run still owns its own events; the character's history points at them.
+2. **Can anything happen to a character in the Tavern?** (M28, question 1) For example levelling up, buying gear or
+   resting between campaigns. *Proposed:* only what you allow as GM-run or player actions to be specified later; the
+   model leaves room for it (events outside a run, question 1).
+3. **The graph and PostgreSQL** (M64, Q6a). The model needs one decision before G0d works out the rest: is LevelGraph
+   the **record** for links (the only place a link lives, PostgreSQL holding the artifacts themselves), or an **index**
+   built from links recorded in PostgreSQL and the events, rebuilt whenever needed? *Proposed:* the record for
+   authored links (world and campaign) and an index for run links made by events (since the event store is the run's
+   only record, M50). I'd like your intent here, since you chose LevelGraph.
+4. **Objectives** (M48) weren't part of the discovery review. *Proposed:* keep them as G3 describes for now (with
+   no-code conditions, 32), and give them the same statement-by-statement review as discoveries before F5.
+5. **"Contradicts" and "reinforces" between discoveries** (G1, M49): today's links. With veracity on assertions, are
+   they still wanted? *Proposed:* keep them as graph links, GM-only, as a GM's aid to keep the story consistent.
+6. **Attaching a discovery to an artifact** (D12, plan F5: an item, a lever, a door, a shopkeeper, a well). Your
+   statements covered placement (DR9) and creatures (DR10); an artifact that moves (an item carried off) wasn't
+   asked. *Proposed:* a discovery can be attached to any artifact and moves with it; examining or interacting with
+   the artifact is a reveal path (proximity measured from wherever it is).
