@@ -241,6 +241,12 @@ with a meaning of its own.
 
   How layers are stored and folded efficiently (PostgreSQL rows per layer, the graph per layer, caching folded views)
   is G0d's; the model's commitment is that every scoped read is this fold and nothing else.
+
+  **Every write is tagged with its layer** (Loren, r:242): an edit, an addition or an event records the layer it's
+  made in (which world, campaign or run, and for authoring, the draft it belongs to), so it lands in that layer and
+  nowhere else. A write never lands in a lower layer by default: an edit made in a run to a world artifact is a value
+  in the run's layer, not a change to the world (wa: "a run's changes are game state, not authoring"). A write with no
+  layer is refused, like a call with no scope (wa rule 4).
 - **M14. Session:** one sitting of a run (E1): opened at the run's game time, who's present, begun, ended with a
   summary. Not a scope of its own for data: its events are the run's events, marked with the session they happened in.
 
