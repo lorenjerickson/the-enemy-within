@@ -152,7 +152,8 @@ G0a C7, "as written when learned": a later edit to the discovery doesn't rewrite
 belongs to, and when it was written. Notes don't change the entry, which stays frozen (Q3). The GM can read them; sharing the entry doesn't copy them (Q17a).
 
 A player may share a discovery with party members (Q1): the entry is replicated, as it reads in the sharer's journal,
-into each recipient's journal.
+into each recipient's journal. A recipient counts as having discovered it and gets its knowledge (assertions, map
+knowledge), but not its items or modifiers, which stay with the finder (Q1a).
 
 DR8 lists the name with the player-facing parts, so the name is player-facing (partly answers the DR3 note).
 
@@ -168,6 +169,7 @@ Each has a proposed answer; "agree" accepts it.
   the journal record into the other characters' journals. **Follow-up Q1a:** does a character who receives a shared
   entry also count as having discovered it, and get its grants? Proposed: they count as having discovered it and get
   its knowledge (assertions, map knowledge), but not its items or modifiers, which stay with the finder.
+  *Answered (Loren):* agreed.
 - **Q2. Does knowledge cross runs** (DR10, G0a J6)? A character who learned about ghouls in one campaign still knows
   it in the next. *Proposed:* yes; a character's journal and discovered state travel with the character.
   *Answered (Loren):* agreed; the journal must be able to categorize, filter or group entries by scope (world,
