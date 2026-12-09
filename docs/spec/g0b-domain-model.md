@@ -46,7 +46,8 @@ with a meaning of its own.
 | Draft | A world's or campaign's work since its last version, seen only by its GM (M6). |
 | Pin | The version a campaign is built on (a world version) or a run plays (a campaign version) (M7, M9). |
 | Fork | Creating a child scope pinned to a version of its parent scope: a campaign forks a world, a run forks a campaign (M7, M9, M10). |
-| Rebase | Syncing upstream changes into a downstream scope: moving its pin to a newer version of its parent, its own changes kept over it (M10). |
+| Rebase | Syncing upstream changes into a downstream scope: moving its pin to a newer version of its parent, its own changes kept over it unless the GM resolves a conflict otherwise (M10, M10a). |
+| Merge conflict | A field or artifact changed both upstream and downstream since the base version, which the GM may resolve during a rebase (M10a). |
 | Change request | A proposal to carry a change made in a run (or campaign) up to the scope above, like a merge request; deferred (M12). |
 
 **Things**
@@ -196,9 +197,17 @@ with a meaning of its own.
   its parent (a campaign forks a world, a run forks a campaign). A **rebase** syncs upstream changes into a downstream
   scope by moving its pin to a newer version of its parent. Rebasing is the GM's choice, all or nothing (a whole version, never thing by thing), and is
   itself an event in a run (A7, wa, r:21). The downstream scope's own changes are kept over the new upstream
-  version. When a run rebases, the run's own state wins where it differs from the incoming
-  version (wa). What happens when the new version removed something the run still uses is open in work-areas.md and
-  is G0c's to settle (with the replay rules).
+  version. When a scope rebases, its own changes win by default where they differ from the incoming version (wa).
+- **M10a. Merge conflicts** (Loren, r:199: wanted if not too hard). A rebase is a three-way comparison, per artifact
+  and per field: the old pinned version (the base), the new upstream version, and the downstream scope's own value.
+  A field changed on only one side merges by itself; a field changed on both sides, or an artifact removed upstream
+  that the downstream still uses or changed, is a **conflict**. The GM can be shown the conflicts and choose, for
+  each, the upstream value, their own, or a merged value they edit; anything left unchosen takes the default (their
+  own wins). The choices are part of the rebase's record (an event in a run, a draft edit in a campaign), so a
+  replay merges the same way. This is cheap for the model because versions are immutable and downstream changes are
+  keyed by the upstream artifact's identity (M12): the base is always at hand. The same comparison serves change
+  requests in the other direction (J1, deferred). Building the conflicts view can come later than rebasing itself;
+  section 15, question 9. Removed-upstream handling, open in work-areas.md, is now a conflict like any other.
 - **M11. Run lifecycle:** set up (session zero, the party joins), playing, then **ended**, either completed or
   terminated early. Ending sends every living character back to the Tavern with its state as it is (J4).
 - **M12. Fork identity.** Because a run is a fork, everything it changed is identifiable against the version it
@@ -623,3 +632,7 @@ Each has a proposal; "agree" accepts it.
    run, the GM plays it like an absent player's character (E2) or writes it out of the story; out of a run it waits in
    the Tavern, playerless, until the GM gives it to another player or retires it (shown like a fallen character, M29).
    Its journal and history stay with it.
+9. **When to build the merge-conflicts view** (M10a, r:199). *Proposed:* the model and the rebase's record carry
+   conflicts and the GM's choices from the start (G0c, G0d), and rebasing first ships with the default (downstream
+   wins) plus a list of what conflicted; the view for choosing per conflict is built with change requests (38), which
+   need the same comparison.
