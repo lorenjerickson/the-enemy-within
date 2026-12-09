@@ -315,7 +315,7 @@ versioned with their owner (wa).
   - for an area, the **placement**: the GM sizes the template, the player places it, the GM moves it or goes ahead;
     a plain miss lands where the GM places it, a natural 1 shifts it by a d8 compass point by its size;
   - the **outcome**: out of a round it plays out when rolled; in a round it plays out after the round; an effect it
-    puts on someone is resisted by that player's own roll (one d20 per interaction, E9).
+    puts on someone is resisted by that player's own roll (M57).
   When the GM improvises for a creature or character they control, they're both asker and ruler: there's no ask to
   wait on, and the improvisation goes straight to its ruling (with a check, if the GM wants one).
   The actor's capabilities (M31) always include Improvise. An improvisation can be kept for later: the GM may save
@@ -562,8 +562,10 @@ The full treatment is G0c's; the model's commitments are:
   ON triggers firing and harm and effects ticking (E10, M60); pings and script-played map effects at a shared start
   (E11); improvisations (M23a, E12); the GM's tools (E13).
 - **M57. Roll request:** every save or check for a player's character is a request the player rolls, queued (first
-  asked first; the same asked again keeps its place), validated and settled by what it's for; one d20 per
-  interaction; the GM may roll for an absent or slow player (E9). Each roll records its **visibility**: everyone, GM
+  asked first; the same asked again keeps its place), validated and settled by what it's for. The roll
+  follows the **dice formula** that applies (the check's or save's dice, with advantage, disadvantage and bonus dice
+  as they apply), recorded with the roll (r:565); one throw per interaction, shared by every save that interaction
+  asks (wa). The GM may roll for an absent or slow player (E9). Each roll records its **visibility**: everyone, GM
   only, GM and player, or player only (b:Y).
 - **M58. Encounter:** on a level, with **membership per actor** (not per level), so several encounters can run on
   one level at once (b:50); initiative (players roll, the GM's creatures at once, the GM may roll for anyone), a turn
