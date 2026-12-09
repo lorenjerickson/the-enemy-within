@@ -14,6 +14,122 @@ from: a G0a capability (A1, D9…), a discoveries statement or answer (DR4, Q1�
 ([work-areas.md](../work-areas.md), `wa`), the game's language ([domain-language.md](../domain-language.md), `dl`),
 a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in section 15, each with a proposal.
 
+## 0. The language
+
+Every term the model uses, with one meaning each (r:68: a ubiquitous language). Where a word here differs from
+[domain-language.md](../domain-language.md), this list wins for the new app; that file will be brought into line
+with it once the model is signed off. A term not in this list shouldn't appear in the spec, the code or the screens
+with a meaning of its own.
+
+**People**
+
+| Term | Meaning |
+|---|---|
+| User | A person with an account: an email address and a set of roles (M1). |
+| Role | Player, GM, admin or spectator: each granted on its own (M1, M4). |
+| Invitation | A GM's record, made on the server, of who may sign in and with which roles; making it makes the account (M2). |
+| GM | A user acting with GM rights: over what they made as GM (M4). Not a person's permanent title. |
+| Player | A user acting through a character they play (M4). |
+| Spectator | A user admitted to watch a run, without a character (M4). |
+| Admin | A user with rights outside worlds: system configuration, users and roles (M4). |
+
+**Scopes and versions** (the git terms: Loren, J1, r:21)
+
+| Term | Meaning |
+|---|---|
+| Scope | A world, a campaign or a run: where an artifact belongs and where rights are checked (M5–M9). |
+| World | A setting: everything a GM builds before and for any campaign (M5). |
+| Campaign | A story on one world version, adding to it (M7). |
+| Run | One party's play of one campaign version (M9). |
+| Session | One sitting of a run (M14). |
+| Version | An immutable, numbered snapshot of a world or campaign, published by its GM (M6, M8). |
+| Draft | A world's or campaign's work since its last version, seen only by its GM (M6). |
+| Pin | The version a campaign is built on (a world version) or a run plays (a campaign version) (M7, M9). |
+| Fork | Making a campaign on a world version, or a run on a campaign version; forking a run from a campaign is a **re-fork** (M10). |
+| Rebase | Moving a pin to a newer version, the scope's own changes replayed over it, its own state winning (M10). |
+| Change request | A proposal to carry a change made in a run (or campaign) up to the scope above, like a merge request; deferred (M12). |
+
+**Things**
+
+| Term | Meaning |
+|---|---|
+| Artifact | Anything named the model keeps, with a global identity never reused, a scope, an author and facets (M15). |
+| Definition | An artifact as authored: a world's or campaign's, versioned; or one made in a run by its GM (M15, M40). |
+| Facet | The GM-facing or player-facing side of an artifact (M16). |
+| Knowledge | What a particular character knows of an artifact (M17). |
+| Catalogue | A world's **reusable definitions**: things maps and stories use but which aren't placed anywhere themselves: items, creatures (the bestiary), effects, actions, professions and ranks, scripts (the scripts library) and media (the media library). A campaign can add to it. **Not** in the catalogue: locations and maps, placements, characters, discoveries, objectives (M19–M26). |
+| Bestiary | The catalogue's creatures (M20). |
+| Scripts library | The catalogue's named scripts (M25). |
+| Media library | The catalogue's images and audio (M26). |
+| Item | A catalogue definition of a thing that can be carried, worn or used (M19). |
+| Item instance | One held item: its item, quantity, durability and wear (M34). |
+| Creature | A bestiary entry: a template for individuals (M20). |
+| Effect | A catalogue definition of something applied to an individual, helpful or harmful (M21). |
+| Effect copy | An effect's own copy in each place it's used, tunable there (M22). |
+| Effect instance | An effect copy landed on an individual in play (M22). |
+| Action | Something an individual can do, granted by an item, creature, rank or background (M23). |
+| Profession, rank | A chain of ranks; a rank grants modifiers, items and actions (M24). |
+| Faction | A group individuals belong to, giving default relationships (M32). |
+
+**Characters and play**
+
+| Term | Meaning |
+|---|---|
+| Character | A unique instance of a creature: a player's, a campaign's, or a run's (M27, M28). |
+| Individual | Anything that can be present in play: a character or a creature instance (M32). |
+| Creature instance | One unnamed creature in a run: a bestiary entry with its own health and effects (M32). |
+| Presence | Where an individual is in play: one place at most (M32). |
+| Placeholder | A faded stand-in where an individual will appear when a level is staged; not an actor (M32). |
+| Token | An individual's presence drawn on a level in a run (M41). |
+| Placement | A definition of where a creature or campaign character starts on a level (M38). |
+| Actor | An individual seen through its capabilities, put together by the engine when needed, never stored (M31). |
+| Capabilities | Everything an individual can do, combined from its capability sources (M31). |
+| Capability source | One thing that grants capabilities: creature, profession and ranks, equipment, background (M30). |
+| Relationship | How one individual regards another: ally, enemy or neutral, directed (M32). |
+| Party | A run's player characters (M35). |
+| Tavern | Where a player's character is when it's in no run; inferred, never set (M28). |
+| Encounter | A set of individuals on a level playing in rounds (M58). |
+| Round | Six seconds of simultaneous plans, then their resolution (M59). |
+| Roll request | A save or check a player is asked to roll (M57). |
+
+**Maps**
+
+| Term | Meaning |
+|---|---|
+| Location | A place in a hierarchy of places; has levels (M37). |
+| Level | One floor or layer of a location, with its map (M37). |
+| Map | A level's picture and how it's measured: overhead, portrait or scenic; never a grid (M36). |
+| Map part | Anything placed on a level: structures, tiles, lights, map effects, sounds, notes, controls, placements, triggers, hazards, the party start, discovery placements (M38). |
+| Map trigger | A zone or interactable thing that fires outcomes (M38). |
+| Hazard | A trap or area that catches individuals (M38). |
+| Starting value, run value | A map part's state as defined, and as play has left it in a run (M39). |
+
+**The story**
+
+| Term | Meaning |
+|---|---|
+| Discovery | A named piece of story that characters can find; undiscovered by default (M42). |
+| Secret | An undiscovered discovery; not a separate thing (M42). |
+| Grant | What a discovery gives when found: an item, a modifier, map knowledge or an assertion (M43). |
+| Assertion | A claim about an artifact, with a veracity players never see (M44). |
+| Veracity | Fact, belief, rumor or falsehood (M44). |
+| Reveal path | One way a discovery can be found (M45). |
+| Journal | A character's own record of what it has learned (M47). |
+| Journal entry | A frozen copy of a discovery or objective as learned (M47). |
+| Objective | A goal set for characters or the party, with conditions, rewards and penalties (M48). |
+
+**Recording**
+
+| Term | Meaning |
+|---|---|
+| Event | One thing that happened in a run, recorded in its event store (M50). |
+| Event store | A run's only record: its events in order (M50). |
+| Projection | State worked out from events, rebuilt by replaying them (M50, M52). |
+| Run state | Everything about a run that's a projection (M52). |
+| Playback | Replaying a run, or a round, from its events (M53). |
+| Graph | The links between named artifacts, held in LevelGraph (M62). |
+| Link | One relationship in the graph between two artifacts (M62). |
+
 ## 1. The shape in one page
 
 - **Three scopes, forked like repositories.** A **world** is authored and publishes **versions**. A **campaign** forks
@@ -58,9 +174,9 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
     A GM grants gm and player; only an admin revokes gm, never their own (A4).
   - **Player rights** in a run come from having a character in it: playing that character, seeing what it sees and
     knows, writing in its journal (A5, C7).
-  - **Spectator rights** in a run (the spectator role, A1): watching play without a character. Claude's reading, to
-    confirm: the run's GM admits a spectator to a run; a spectator sees what the players can see together (never a
-    GM-only facet, M16, and no one character's private knowledge or journal), and can't act (section 15, question 7).
+  - **Spectator rights** in a run (the spectator role, A1): watching play without a character. Confirmed (Loren): the
+    run's GM admits a spectator to a run; a spectator sees what the players can see together (never a
+    GM-only facet, M16, and no one character's private knowledge or journal), and can't act.
   - Every API call checks rights against the scope in its address (A8; how is G0e's).
 
 ## 3. Scopes, versions, pins and forks
@@ -68,7 +184,7 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
 - **M5. World:** a setting, made by one GM (A6). Holds the catalogue (section 5), locations and maps (section 8), the
   scripts library and media, and discoveries made at world scope (DR2).
 - **M6. World version:** an immutable snapshot of the world's artifacts, published explicitly and numbered (A7). Work
-  since the last version is a draft, seen only in the world's own area.
+  since the last version is a draft, seen only by its GM.
 - **M7. Campaign:** a story on one world, by that world's GM (A5, A6). It **pins** one world version and only adds to
   it: its own artifacts (discoveries, objectives, characters, catalogue additions, maps, placements) layered over the
   pinned world, never changing a world artifact (wa, A7).
@@ -123,7 +239,8 @@ a backlog item (`b:`), or Loren's review (`r:`). Questions for Loren are in sect
 
 ## 5. The catalogue (definitions)
 
-A world's entries and a campaign's additions, all artifacts (M15), versioned with their owner (wa).
+The catalogue (section 0): a world's reusable definitions and a campaign's additions to them, all artifacts (M15),
+versioned with their owner (wa).
 
 - **M19. Item:** type; weight; value; **rarity and quality** as two independent fields with their own scales (b:25);
   durability and **materials**, and whether it's exposed (equipped) or protected (packed) for item damage (b:M);
@@ -499,6 +616,7 @@ Each has a proposal; "agree" accepts it.
 7. **Spectators** (M4, r:36). *Proposed:* the run's GM admits a spectator to a run; a spectator sees what the players
    can see together (the shared map, what's been revealed to the party), never a GM-only facet or one character's
    private knowledge or journal, and can't act.
+   *Answered (Loren):* confirmed.
 8. **A removed player's characters** (A3, M28, r:47). Removing a player keeps their characters, so a character has a
    world even with no player. *Proposed:* a character with no player stays in its world under the world's GM. In a
    run, the GM plays it like an absent player's character (E2) or writes it out of the story; out of a run it waits in
