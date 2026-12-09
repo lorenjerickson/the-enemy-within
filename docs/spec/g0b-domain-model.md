@@ -112,13 +112,14 @@ with a meaning of its own.
 |---|---|
 | Discovery | A named piece of story that characters can find; undiscovered by default (M42). |
 | Secret | An undiscovered discovery; not a separate thing (M42). |
-| Grant | What a discovery gives when found: an item, a modifier, map knowledge or an assertion (M43). |
+| Grant | What a discovery gives when found: an item, a modifier, map knowledge, an assertion or an objective (M43). |
 | Assertion | A claim about an artifact, with a veracity players never see (M44). |
 | Veracity | Truth, belief, rumor or falsehood (M44). |
 | Reveal path | One way a discovery can be found (M45). |
 | Journal | A character's own record of what it has learned (M47). |
 | Journal entry | A frozen copy of a discovery or objective as learned (M47). |
-| Objective | A goal set for characters or the party, with conditions, rewards and penalties (M48). |
+| Story | A scope's narrative: its discoveries and objectives (wa: a campaign holds its story) (M42, M48). |
+| Objective | A goal in the story, set for characters or the party when something grants it, with conditions, rewards and penalties (M48). |
 
 **Recording**
 
@@ -469,7 +470,9 @@ The full model, with Loren's statements and answers, is [discoveries.md](discove
   a run (Q17). Whether a character has discovered one is knowledge (M46), not a change to the discovery.
 - **M43. Grants:** what a discovery gives when it's discovered: zero or more grants, each an item, a modifier (an
   attribute or skill; permanent, or for an amount of game time, often long: Q8), knowledge of a map location (marks it
-  known, showing what's there without a walk: Q9) or an **assertion** (DR5, DR6). Grant is its own concept so other
+  known, showing what's there without a walk: Q9), an **assertion** (DR5, DR6), or an **objective**: granting it
+  assigns it, which is how the story typically advances (Loren, r:495). The objective isn't the discovery's: the grant
+  points at an objective that belongs to the story (M48). Grant is its own concept so other
   things can grant later (b:42). An item goes to the finder; modifiers and knowledge to everyone who learns it (Q7,
   "may be tweaked later").
 - **M44. Assertion:** a claim about the world, campaign or run or anything in it: a subject (any artifact), a
@@ -492,10 +495,12 @@ The full model, with Loren's statements and answers, is [discoveries.md](discove
   name, player-facing description and grants as they read then (Q3, C7), with when and where it was learned (world,
   campaign, run) so the journal groups and filters by scope (Q2), and who shared it, if shared. The player's own notes
   on an entry, which the GM can read and may edit, aren't copied when it's shared (Q17, Q17a, C7).
-- **M48. Objective:** a story artifact (G3): whom it's for (characters or the whole party); conditions, as scripts or
+- **M48. Objective:** belongs to the **story**, not to a discovery (Loren, r:495): a story artifact of its scope
+  (G3), assigned when something grants it (a discovery's objective grant, M43; the GM by hand; a script). It has whom it's for (characters or the whole party); conditions, as scripts or
   as structured no-code conditions (b:32); deadlines and later penalties; a reward (a discovery, a script), a penalty
   script; status (open, succeeded, failed: run state); revealed and its details revealed (knowledge, M17); the GM
-  checks and settles it. Assigning or completing one can reveal a discovery (M45). Objectives weren't part of the
+  checks and settles it. Completing one can reveal a discovery (M45), and a discovery can grant the next objective,
+  so the story advances discovery to objective to discovery. Objectives weren't part of the
   discovery review: section 15, question 4.
 - **M49. Discovery to discovery:** today's "contradicts" and "reinforces" links (G1) are graph edges between
   discoveries (section 13); whether they stay is section 15, question 5.
@@ -583,7 +588,8 @@ reveal this discovery?" are graph walks.
 | holds / source | assertion → who holds it or told it | Q5 |
 | contradicts, reinforces | discovery → discovery | G1 (question 5) |
 | qualifies | a discovery → an inherited discovery it adds to | M42, r:465 |
-| rewards, assigns | objective → discovery; discovery → objective | G1, G3 |
+| rewards | objective → discovery it reveals on completion | G3 |
+| grants (objective) | discovery → the story's objective it assigns | M43, r:495 |
 | knows | character → discovery (and, through it, the artifacts it's about) | Q1, Q2 |
 | journal entry shared from | character → character | Q1 |
 | instance of | character → creature | C1 |

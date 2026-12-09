@@ -44,7 +44,7 @@ below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge
 | Attribute | Type | From |
 |---|---|---|
 | discovery | the discovery it belongs to | DR6 |
-| kind | item, modifier, map knowledge, assertion | DR6 |
+| kind | item, modifier, map knowledge, assertion, objective | DR6; objective: Loren, G0b review |
 
 **Item grant**
 
@@ -66,6 +66,13 @@ below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge
 | Attribute | Type | From |
 |---|---|---|
 | location | a map location (a map, a level, an area or spot on it) | DR6 |
+
+**Objective grant** (Loren, G0b review): assigns an objective, which is how the story typically advances. The
+objective belongs to the story, not to the discovery; the grant points at it.
+
+| Attribute | Type | From |
+|---|---|---|
+| objective | the story's objective it assigns | G0b M43 |
 
 **Assertion grant** (DR5)
 
