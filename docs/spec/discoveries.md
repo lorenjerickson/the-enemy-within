@@ -59,7 +59,7 @@ below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge
 |---|---|---|
 | target | an attribute or a skill | DR6 |
 | amount | the modifier | DR6 |
-| duration | permanent, or temporary with a length (game time) | DR6 |
+| duration | permanent, or temporary for an amount of game time, often long (1 day, 2 weeks; Q8) | DR6, Q8 |
 
 **Map knowledge grant**
 
@@ -72,8 +72,13 @@ below. Assertions (DR5) are one kind of grant: the grant of a piece of knowledge
 | Attribute | Type | From |
 |---|---|---|
 | subject | a reference to the world, campaign or run, or any artifact in it (a creature, an item, a location, a map, another discovery...) | DR5 |
-| statement | what it claims about the subject | DR5 |
-| veracity | fact, belief, rumor or falsehood | DR5 |
+| statement | free text with links to named artifacts the player can follow to inspect them (Q6) | DR5, Q6 |
+| veracity | fact, belief, rumor or falsehood; GM-only (Q4) | DR5, Q4 |
+| holder | optional: who holds a belief, or the source of a rumor or falsehood; GM-only | Q5 |
+
+Links in a statement (Q6) are references to artifacts, like the subject, held as edges in the graph of artifacts,
+so the app can resolve them, show the artifact, and find every statement that mentions it. Following a link shows the
+player only what their character knows of that artifact.
 
 The assertion's subject is a reference to any artifact, so artifacts need a common, referenceable identity (G0a D12,
 "things the players can interact with", widened to anything in a world, campaign or run).
@@ -169,19 +174,28 @@ Each has a proposed answer; "agree" accepts it.
   *Answered (Loren):* agreed.
 - **Q4. Veracity is GM-only** (DR5): players see the statement, never whether it's a fact, belief, rumor or
   falsehood. *Proposed:* yes.
+  *Answered (Loren):* agreed.
 
 **Assertions**
 - **Q5. Telling the kinds apart** (DR5): a belief is held sincerely by someone (and names who), a rumor's source and
   truth are unknown, a falsehood is a deliberate lie (and may name the liar). *Proposed:* as stated; holder or source
   optional.
+  *Answered (Loren):* agreed, with the caveat that the character never knows the assertion's type (Q4). The holder
+  or source is GM-only too, since it would give the type away (Claude's reading).
 - **Q6. Is the statement free text** (DR5), or structured so the app can act on it ("this door is trapped")?
   *Proposed:* free text for now, with the subject as the only structured part.
+  *Answered (Loren):* free text, but it includes links to named artifacts that the player can follow to inspect the
+  artifact; the links come from the graph database. **Follow-up Q6a:** the plan so far has PostgreSQL only; see the
+  note under the model.
 
 **Grants**
 - **Q7. Who receives a grant** (DR6): an item goes to the character who found it; modifiers and knowledge go to
   everyone who learns the discovery (Q1). *Proposed:* as stated.
+  *Answered (Loren):* agreed, though it may be tweaked later (so the rule should be easy to change).
 - **Q8. A temporary modifier's length** (DR6): game time (minutes, hours, days), like other durations.
   *Proposed:* game time, plus "until the end of the encounter".
+  *Answered (Loren):* discoveries happen in or out of encounters, most often outside, so the length is just an
+  amount of game time, often longer than other effects' (1 day, 2 weeks). No "until the end of the encounter".
 - **Q9. Knowledge of a map location** (DR6): marks the location on the player's map as known, showing what's there,
   without a walk (bug 48). *Proposed:* yes.
 - **Q10. Withdrawing a discovery** (DR6): if the GM takes back a reveal, its grants are undone too (items removed,
