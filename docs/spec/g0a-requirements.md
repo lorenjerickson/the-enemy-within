@@ -24,11 +24,15 @@ today's code does it.
   app holds no passwords. [r:A3, t:users]
 - **A3. Inviting a player:** sharing the server's link by any channel (a text, Discord); signing in for the first time
   makes the account. Removing a player keeps the characters they played, with no player. [r:A3, a:removePlayer]
-- **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own) and grants admin, to
-  at most three. [t:access]
+- **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own). Admins grant and
+  revoke admin, with no upper limit but never fewer than two once there are two; until there's a second, the app asks
+  the first admin to name one (redundancy without handing out unfettered access). Admin rights cover what lies outside
+  worlds, campaigns and runs (system configuration, users and roles); inside another GM's campaign an admin is a
+  player and nothing more. [t:access, r:A4]
 - **A5. Access:** a GM authors only their own worlds and runs campaigns only in them, and sees only their own work as
-  GM; anyone plays where their character is. Being a GM holds only in one's own worlds: a GM playing a character in
-  another GM's world is a player there and nothing more. [t:access, r:A5]
+  GM; anyone plays where their character is. A GM has GM rights only over what they made as a GM (worlds, campaigns,
+  items, creatures and the rest); playing a character in another GM's campaign, they're a player and nothing more.
+  [t:access, r:A5]
 - **A6. Worlds, campaigns, runs:** a GM starts a world alone; a campaign in a world; runs of a campaign; the
   dashboard lists a GM's worlds, campaigns and runs and a player's characters, the last opened first. [a:newWorld,
   t:worlds, catalogueWorlds]
