@@ -286,17 +286,19 @@ These terms join G0b's and G0c's lists.
    leaving a level by a link leaves its encounter (E5, M58); off-map is "no token" (the roster), so a token's level
    is never null.
 2. **Rarity and quality** (sd 2): two fields with their own scales (M19, b:25; Loren, 2026-12-10): **rarity**
-   mundane, uncommon, rare, legendary, unique; **quality** crude, common, fine, exquisite, masterwork. Today's one
-   field mixes both, so the importer maps each value to a pair, which the GM can change after import:
+   mundane, uncommon, rare, legendary, unique; **quality** crude, common, fine, exquisite, masterwork. The two are
+   independent (Loren: an exquisite blade can be uncommon), so nothing correlates them, and each has a neutral
+   default (rarity mundane, quality common) for new items. Today's one field mixes both, so the importer maps each
+   value to **the one axis it was about** and gives the other its default; the GM sets the other afterwards:
 
    | Today | Rarity | Quality |
    |---|---|---|
-   | unique | unique | masterwork |
-   | legendary | legendary | exquisite |
-   | epic | rare | exquisite |
-   | fine | uncommon | fine |
-   | common | mundane | common |
-   | ramshackle | mundane | crude |
+   | unique | unique | common (default) |
+   | legendary | legendary | common (default) |
+   | epic | rare | common (default) |
+   | fine | mundane (default) | fine |
+   | common | mundane (default) | common (default) |
+   | ramshackle | mundane (default) | crude |
 3. **Lasting effects** (sd 3): on the character, `effect_instance.lasting` with `run_id` null (D17, M33, J6).
 4. **Lists of ids** (sd 4): none are kept as lists. What were lists (activatedOn, seenBy, firedFor, targets, waiting)
    are rows: witnesses (D19), link rows, `roll_request`, `encounter_member` (D22), each with foreign keys.
