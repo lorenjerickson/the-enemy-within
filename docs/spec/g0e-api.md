@@ -1,6 +1,6 @@
 # G0e. The API
 
-Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). How the UI and the outside reach the model: addresses,
+**Status: approved by Loren, 2026-12-10.** Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). How the UI and the outside reach the model: addresses,
 sign-in and rights, authoring, commands, queries, live updates, playback, export and import, administration, and the
 typed client the UI uses. Built on the approved [g0b-domain-model.md](g0b-domain-model.md),
 [g0c-run-as-events.md](g0c-run-as-events.md) and [g0d-schema.md](g0d-schema.md); NestJS is the platform (plan), and
