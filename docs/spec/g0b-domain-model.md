@@ -467,7 +467,9 @@ model has and which belong in the graph.
 The full model, with Loren's statements and answers, is [discoveries.md](discoveries.md). In brief:
 
 - **M42. Discovery:** a named artifact (DR1) made at world, campaign or run scope (DR2), with a GM-facing and a
-  player-facing description (DR3); optionally placed on a location map at a position (DR9, Q18). Undiscovered by
+  player-facing description (DR3); optionally placed on a location map at a position (DR9, Q18), or attached to any artifact (an item, a lever, a
+  door, a shopkeeper, a well) and moving with it, examining or interacting with it being a reveal path (question 6,
+  agreed). Undiscovered by
   default (DR4). **Inherited discoveries are immutable** (Loren, r:465): a child scope can't change or extend one, not
   even by overlaying a field in its layer (an exception to M13's overlays). To qualify an inherited discovery, the GM
   adds a new discovery in their own scope that links to it (a "qualifies" link, M62). Only the GM makes discoveries in
@@ -761,6 +763,8 @@ Each has a proposal; "agree" accepts it.
    statements covered placement (DR9) and creatures (DR10); an artifact that moves (an item carried off) wasn't
    asked. *Proposed:* a discovery can be attached to any artifact and moves with it; examining or interacting with
    the artifact is a reveal path (proximity measured from wherever it is).
+   *Answered (Loren):* agreed.
+
 7. **Spectators** (M4, r:36). *Proposed:* the run's GM admits a spectator to a run; a spectator sees what the players
    can see together (the shared map, what's been revealed to the party), never a GM-only facet or one character's
    private knowledge or journal, and can't act.
