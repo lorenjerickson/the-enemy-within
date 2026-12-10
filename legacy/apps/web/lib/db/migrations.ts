@@ -420,6 +420,9 @@ export function runMigrations(): void {
     db.transaction(() => {
       if (has("encounters")) db.exec(`INSERT OR IGNORE INTO run_encounters (run_id, level_id, round, turn, turn_order, replay, last_log, waiting, pending, stories)
         SELECT 1, level_id, round, turn, turn_order, replay, last_log, waiting, pending, stories FROM encounters; DROP TABLE encounters`);
+      // run_plan_clock is otherwise made when the play page's planClock module loads, after this has run (G1, 2026-12-10).
+      if (has("plan_clock")) db.exec(`CREATE TABLE IF NOT EXISTS run_plan_clock (run_id INTEGER NOT NULL REFERENCES runs(id),
+        level_id INTEGER NOT NULL, token_id INTEGER NOT NULL, started INTEGER NOT NULL, PRIMARY KEY (run_id, level_id))`);
       if (has("plan_clock")) db.exec("INSERT OR IGNORE INTO run_plan_clock (run_id, level_id, token_id, started) SELECT 1, level_id, token_id, started FROM plan_clock; DROP TABLE plan_clock");
       for (const t of ["run_round_plans", "run_aura_passes", "run_effect_instances", "run_assists", "run_improvisations"].filter(has)) // (improvisations: made by lib/improvise.ts, when loaded)
         db.exec(`UPDATE ${t} SET run_id = COALESCE((SELECT run_id FROM run_tokens WHERE id = ${t}.token_id), 1) WHERE run_id IS NULL`);
