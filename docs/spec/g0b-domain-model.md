@@ -579,7 +579,8 @@ The full treatment is G0c's; the model's commitments are:
   chose. Requests are queued (first asked first; the same asked again keeps its place), and the GM may roll for an
   absent or slow player (E9). The request, the formula, the dice and the result are recorded (M51). Saves the rules
   themselves ask for (a hazard catching someone, an effect landing) reach the player the same way, with one throw
-  per interaction shared by every save it asks (wa); their visibility default is section 15, question 11.
+  per interaction shared by every save it asks (wa); the player sees the dice and the result, and the GM sees only
+  the result, not the dice rolling, so a busy fight doesn't flood the GM (section 15, question 11).
 - **M58. Encounter:** on a level, with **membership per actor** (not per level), so several encounters can run on
   one level at once (b:50); initiative (players roll, the GM's creatures at once, the GM may roll for anyone), a turn
   order used only for ties; ended by the GM (F1). Leaving a level by a link leaves its encounter (E5).
@@ -804,3 +805,5 @@ Each has a proposal; "agree" accepts it.
 11. **Visibility of saves the rules ask for** (M57): a hazard's or an effect's save isn't submitted by the GM, so no
    one chose its visibility. *Proposed:* a default per world (GM and player), which the GM can change per hazard or
    effect where it's defined.
+   *Answered (Loren):* that would flood the GM with dice. The player sees the dice and the result; the GM sees only
+   the result and acts on it (M57).
