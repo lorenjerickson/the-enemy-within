@@ -499,6 +499,11 @@ What differs is carried in the request: who asked (the GM, or the rules for a ca
 its visibility (the GM's choice, or for the rules' requests the default: the player sees the dice and the result, the
 GM only the result, M57); and how many saves the one throw decides (one per interaction, each with its own modifier,
 wa).
+A roll for one of the GM's creatures, which the server makes at once (wa: the server rolls only for the GM's
+creatures), has no RollRequested, because no one is asked and nothing waits: it's a RollMade alone, rolled by the
+rules, recorded in the same decision as what caused it (its correlation, EV11), with the same formula, faces and
+result as any other roll. Its visibility follows the cause's (a goblin's save against a trap everyone saw is seen by
+everyone who witnessed it, EV13).
 | Assisted (helper, whose roll) | player (Assist) | advantage on that roll (s:51) |
 
 ### 13.7 Encounters and rounds
