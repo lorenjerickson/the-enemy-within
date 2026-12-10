@@ -1,6 +1,6 @@
 # G0d. The PostgreSQL schema
 
-Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). The tables, keys, constraints and queries that hold the
+**Status: approved by Loren, 2026-12-10.** Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). The tables, keys, constraints and queries that hold the
 approved model ([g0b-domain-model.md](g0b-domain-model.md)) and event store ([g0c-run-as-events.md](g0c-run-as-events.md)):
 how the layer stack, versions and pins are stored and folded, how artifacts and their facets are kept, the links
 table and its walks, the event store and snapshots, the run's and characters' projections, how tenancy is enforced,
