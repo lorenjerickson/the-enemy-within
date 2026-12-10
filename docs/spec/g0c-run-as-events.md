@@ -234,8 +234,7 @@ These terms join G0b's list (section 0 there) and mean only this.
   - otherwise, when **measured cost** says so, not at a fixed count (Loren, r:234: a complex round can make more than
     500 changes). What's measured, per run (beside EV8a's figures): how long a rebuild from the latest snapshot takes,
     how many events and changes it folds, and how long a snapshot takes to write and how big it is. A snapshot is
-    taken when a rebuild from the latest one would exceed a **rebuild-time target** (a setting, starting at a second,
-    adjusted from what play shows), so a run of simple events goes a long way between snapshots and a run of heavy
+    taken when a rebuild from the latest one would exceed the **rebuild-time target**, so a run of simple events goes a long way between snapshots and a run of heavy
     rounds gets them more often. A snapshot is only ever taken **between decisions**, never inside one correlation (a
     round's resolution, a walk, a script run: EV11), however many changes that decision makes.
     **How the estimate is worked out** (Loren, r:236). A rebuild runs the same projection rules over the same events
@@ -250,7 +249,13 @@ These terms join G0b's list (section 0 there) and mean only this.
     4. whenever a real rebuild happens (a server restart, an undo, a rules change, the digest check in EV27), its
        actual time is compared with what the estimate said, and the calibration factor is moved toward the ratio, so
        the estimate follows what rebuilds really cost on that server.
-    Nothing here needs a model of what each event costs: the cost is measured, event by event, in live play;
+    Nothing here needs a model of what each event costs: the cost is measured, event by event, in live play.
+    **Where the target comes from** (Loren, r:236: keep the table responsive). In live play, projections are updated
+    with each command (EV20), so a screen's refresh never waits on a rebuild. A rebuild happens only when the state has
+    to be folded again: after an undo, a server restart mid-session, a rules change, or a playback jump. While it runs,
+    the run's queue waits (EV8), so the table feels it as a stall. The target is therefore the **longest stall the
+    table should feel**, the same figure as EV8a's "commands waiting longer than a second" indicator: one setting for
+    responsiveness, not two. If a rebuild would stall the table past it, it's time for a snapshot;
   - for a character stream, when it joins and leaves a run.
 - **EV25. What it holds:** the stream and position it was taken at, the pins in force (EV18), the version of the
   projection rules (EV22), the projected state, and an **outcome digest** (EV27).
