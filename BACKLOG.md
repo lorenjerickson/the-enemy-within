@@ -19,7 +19,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [56](#item-56) | "Previously on…": last session replayed as a session begins | Green-field | Tier 2: fast-follow after the first release | 2026-12-09 | Loren (G0b review): show players what happened last session, at an accelerated pace, as a new session begins. Playback of the last session's events (G0b M53), each player seeing only what their character saw. |
 | [57](#item-57) | Check round playback's presentation against playback from events | Green-field | Tier 1 (with the frontend's integration, G3) | 2026-12-10 | Loren (G0c review, EV33): when the new frontend is wired to the API, check in on how playback read from the run's events changes the way round playback is presented today (the second-by-second replay, how the GM and players scrub through a round's playback today, each player's story). |
 | [58](#item-58) | Show others' rolls with the 3D dice landing on the recorded faces | Green-field | Tier 1 (with the frontend's integration, G3) | 2026-12-10 | Loren (G0e review, API-14): rolls must be visible to authorized viewers in the browser with the 3D dice already in the product. Today only the roller sees them (`RollPrompt`, `PlanRollPrompt`). Check whether `@3d-dice/dice-box` can land on given faces or replay a throw, and choose how before the roll screens are built. |
-| [G1](#item-g1) | Foundation: PostgreSQL, async repositories behind the contracts | Green-field | Tier 1: Next | 2026-12-08 | PostgreSQL in Docker, schema migrations, repositories passing the revised contracts (G0), checks from day one (fulfils 47, P5). |
+| [G1](#item-g1) | Foundation: PostgreSQL, async repositories behind the contracts | Green-field | Tier 1: Next | 2026-12-08 | **Task list drafted 2026-12-10, waiting for Loren's approval: [docs/spec/g1-tasks.md](docs/spec/g1-tasks.md)** (branch `m/g1`). PostgreSQL in Docker, schema migrations, repositories passing the revised contracts (G0), checks from day one (fulfils 47, P5). |
 | [G2](#item-g2) | Auth and access | Green-field | Tier 1 | 2026-12-08 | Auth0 (from P7), roles, scope and access checked on every API call (absorbs P5b-9; 49 designed out). |
 | [G3](#item-g3) | The API | Green-field | Tier 1 | 2026-12-08 | NestJS resources and commands by scope as each area is ported; a typed client in the UI's own terms, implemented with the API's commands and queries and holding every mapping between them; changes pushed over the live gateway. |
 | [G4](#item-g4) | Event-sourced live play | Green-field | Tier 1 | 2026-12-08 | Required (Loren): everything that happens in a run is an event; the event store is the run's only record, its state a projection rebuilt by replaying it, and a whole run can be played back like a film (45); nothing polls (12). Built on NestJS's CQRS module, with the event store in PostgreSQL. |
@@ -183,6 +183,8 @@ The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G0.
 ### G1. Foundation
 
 The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G1.
+
+Task list: [docs/spec/g1-tasks.md](docs/spec/g1-tasks.md) (drafted 2026-12-10). Open decision: how the frozen `apps/web` keeps its `@tew/` packages (recommended: frozen copies in `legacy/`). Next: Loren approves the list, then task 1.
 
 <a id="item-g2"></a>
 ### G2. Auth and access
