@@ -137,9 +137,22 @@ These terms join G0b's and G0c's lists.
   where the model says so, by unique indexes on the origin revision's `name` (a unique index can't see a fold, so a
   rename in an upper layer is checked by the service): discoveries unique within their scope (Q15), scripts unique
   case aside within their world (B7);
-  every reference the fields hold to another artifact (an item's effects, a creature's actions, a placement's
-  creature) is **also** a link row (D15), which has foreign keys, so a dangling reference is impossible even though
-  the fields are JSON.
+  and references (D14a).
+- **D14a. References live only in links, never in the JSON** (Loren, r:389: does JSON complicate content links?).
+  If a reference were kept in the fields *and* as a link, the two could disagree. So:
+  - an artifact's fields hold **no identities** of other artifacts: values and shapes only (weight, dice, an effect's
+    rules, a hazard's shape). Every reference (a creature's actions, an action's grantor, a placement's creature, an
+    item's container, a level's location, a discovery's subject) is a **link row** (D15), with foreign keys at both
+    ends, in the same layer as the revision that made it. Reading an artifact returns its folded fields together with
+    its folded links, so the engine and the screens see one object, as today;
+  - **copies are not references**: where the model says a copy is taken (an effect copy on an item, M22; a journal
+    entry's frozen copy, M47), the copy's fields are in the JSON and a "copied from" link records the source;
+  - **text that mentions artifacts** (an assertion's statement, a description with links a player can follow: Q6)
+    stores each mention as a token naming the artifact in the text, and the write that saves the text derives its
+    "mentions" links from those tokens in the same transaction, replacing the revision's previous ones. The links are
+    an index of the text, made by the only code path that writes it, so they can't drift; a mention of an artifact
+    that doesn't exist (or isn't in the stack) is refused like any other bad reference (EV47).
+  The shape validators (D6) reject any identity found in a field, so a reference can't sneak into the JSON.
 
 ## 5. The links table
 
@@ -392,9 +405,19 @@ existed during a migration (`*_new`, `*_by_run`, `migrations_done`, `seeded_effe
    schemas, because the approved model makes every kind layer the same way (M13: any field overridable, sparse
    overlays, folds, merge conflicts, change requests later). A table per kind per tier would be about 25 kinds × 3
    tiers of near-identical tables and three copies of the fold. What the database must enforce stays typed (D14):
-   world, layer, kind, names, and every reference as a foreign-keyed link. The cost: a field inside the JSON isn't a
-   column, so a query on it (all items heavier than 10 lb) is a JSON expression, indexable where it matters.
+   world, layer, kind, names, and every reference as a foreign-keyed link (D14a). What it costs elsewhere:
+   - **validation** of the fields moves to the domain's schemas (zod, per kind and shape version), run on every write;
+     the database checks only the typed columns. Key invariants can still get CHECK constraints on JSON expressions
+     where they matter (a health maximum never negative);
+   - **changing a shape** is no `ALTER TABLE`: revisions are immutable, so old versions keep their old shapes and are
+     upcast as they're read, like events (EV43). That's one more set of upcasters to keep, for authored data;
+   - **queries on a field** (all items heavier than 10 lb) are JSON expressions, indexed with expression or GIN
+     indexes where a screen needs them; ad hoc reporting in SQL is clumsier than with columns;
+   - **Drizzle** types each kind's fields with a TypeScript type per kind (a union on `kind`), so code stays typed;
+   - **in return:** one fold, one merge-conflict comparison, one export and import path and one change-request path
+     for every kind, sparse overlays that stay small, and no table to add when a kind is added (a background, b:28).
 3. **Today's rarity values mapped to the new scales** (section 11, item 2; scales from Loren, 2026-12-10). *Proposed:*
    the table there, editable after import.
+   *Answered (Loren, 2026-12-10):* approved.
 4. **`RunImported`** (section 13): an addition to the approved G0c, so today's runs can be imported without the
    history they never recorded. *Proposed:* yes, as described.
