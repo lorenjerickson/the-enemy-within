@@ -357,7 +357,9 @@ are six characters, each with a generated name (M27a).
     (C3). Its **state belongs to the character**, not to any run (J6): health, strain, ranks, inventory, lasting
     effects (M33), knowledge and journal (section 9). It's in at most one run at a time, otherwise in the **Tavern**
     (inferred, never set: dl), where it can level up, refit, restock supplies, and mend or upgrade equipment between
-    runs (Loren, question 2), each an event in its history. A run changes its state through events; its current state is readable anywhere, and
+    runs (Loren, question 2), each an event in its history. Each world has its Tavern, drawing on that world's
+    catalogue and prices; the player acts there alone, within the rules (levelling by the profession's ranks, buying
+    at an item's value, mending at a cost), and the world's GM can see and undo what was done (question 2a, agreed). A run changes its state through events; its current state is readable anywhere, and
     its sheet shows the same in a session, in a run, or in the Tavern (J6). The character has its own **event
     history**: the events of every run it played in that changed it, in order, plus anything done to it outside a
     run; its current state is a projection of that history, snapshotted like a run's (M50a), and its whole life can
@@ -745,6 +747,7 @@ Each has a proposal; "agree" accepts it.
    in one world, M28), drawing on that world's catalogue and its prices; a player acts there alone, within the rules
    (levelling by their profession's ranks, buying at an item's value, mending at a cost), and the world's GM can see
    and undo what was done. Each action is an event in the character's history (question 1).
+   *Answered (Loren):* agreed.
 
 3. **The graph and PostgreSQL** (M64, Q6a). The model needs one decision before G0d works out the rest: is LevelGraph
    the **record** for links (the only place a link lives, PostgreSQL holding the artifacts themselves), or an **index**
