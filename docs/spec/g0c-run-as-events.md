@@ -715,6 +715,7 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
    would have stopped them, the walk is cut short there with an event. The alternative is moving walkers a step at a
    time on the server as time passes, which is heavier and only matters when two people act on each other out of
    combat within seconds.
+   *Answered (Loren, 2026-12-10):* approved.
 5. **What admins can see** (EV55). *Proposed:* admins see each world's operational figures (sizes, queue metrics,
    OpenAI and storage costs) and manage users and roles, but not a world's content (maps, discoveries, journals, play),
    unless they're also a GM or player there. Support for a GM's problem happens with the GM sharing their screen or
