@@ -8,11 +8,11 @@ import type { NextConfig } from "next";
 const { loadEnvConfig } = (nextEnv as typeof nextEnv & { default?: typeof nextEnv }).default ?? nextEnv;
 // forceReload: Next has already loaded apps/web's (empty) env before reading this file, and @next/env caches that
 // first load, so without it this call silently does nothing (OPENAI_API_KEY went missing again, 2026-12-05).
-loadEnvConfig(path.join(__dirname, "../.."), process.env.NODE_ENV !== "production", console, true);
+loadEnvConfig(path.join(__dirname, "../../.."), process.env.NODE_ENV !== "production", console, true);
 
 const nextConfig: NextConfig = {
   output: "standalone", // a self-contained server for the Docker image (see Dockerfile)
-  outputFileTracingRoot: path.join(__dirname, "../.."), // the monorepo's root: its node_modules go into the standalone output
+  outputFileTracingRoot: path.join(__dirname, "../../.."), // the monorepo's root: its node_modules go into the standalone output
   serverExternalPackages: ["better-sqlite3"],
   transpilePackages: ["@tew/domain", "@tew/engine", "@tew/services"], // the workspace's packages are TypeScript source
   experimental: { agentUpgrade: "security", serverActions: { bodySizeLimit: "10mb" } },

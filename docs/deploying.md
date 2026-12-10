@@ -2,7 +2,7 @@
 
 The app runs as one Docker container on Fly.io, with a volume at `/data` for the SQLite database and uploaded
 media (`DATA_DIR`). The container runs two processes: the web app (port 8080) and the live-play API (port 3001,
-`apps/api`), which play pages connect to for live updates; if it's down they refresh every 3 seconds instead. Every push to `main` is checked and deployed by `.github/workflows/deploy.yml`.
+`legacy/apps/api`), which play pages connect to for live updates; if it's down they refresh every 3 seconds instead. Every push to `main` is checked and deployed by `.github/workflows/deploy.yml`.
 
 ## First time
 

@@ -9,7 +9,7 @@
     "typecheck": "turbo run typecheck",
     "coupling": "pnpm --filter @tew/web coupling",
     "timing-report": "pnpm --filter @tew/web timing-report --",
-    "deps": "depcruise apps packages --config .dependency-cruiser.cjs --output-type err"
+    "deps": "depcruise apps packages legacy --config .dependency-cruiser.cjs --output-type err"
   },
   "devDependencies": {
     "dependency-cruiser": "^18.9.0",

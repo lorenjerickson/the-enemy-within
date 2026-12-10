@@ -3,12 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "DATA_DIR=${DATA_DIR:-../../data} next dev",
+    "dev": "DATA_DIR=${DATA_DIR:-../../../data} next dev",
     "build": "next build",
-    "start": "DATA_DIR=${DATA_DIR:-../../data} next start",
+    "start": "DATA_DIR=${DATA_DIR:-../../../data} next start",
     "typecheck": "tsc --noEmit",
     "coupling": "node scripts/coupling.mjs",
-    "timing-report": "DATA_DIR=${DATA_DIR:-../../data} node scripts/timing-report.mjs",
+    "timing-report": "DATA_DIR=${DATA_DIR:-../../../data} node scripts/timing-report.mjs",
     "test": "node --experimental-transform-types --no-warnings --import ./tests/register.mjs --test \"tests/**/*.test.ts\""
   },
   "dependencies": {

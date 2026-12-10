@@ -7,4 +7,4 @@ data
 Claude outputs
 **/*.tsbuildinfo
 **/.env*
-apps/web/tests
+legacy/apps/web/tests
