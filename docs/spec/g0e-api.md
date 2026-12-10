@@ -115,8 +115,11 @@ Command, event, update, playback and the rest are as in G0b and G0c.
 - **API-13. The Tavern:** `POST /worlds/:w/characters/:ch/commands` for the character stream (levelling, buying, selling,
   mending, upgrading: question 2a of G0b), refused while the character is in a run (EV2).
 - **API-14. Rolls:** a roll request reaches the player as an update; the player's click is a command (`roll`, naming
-  the request); the dice are rolled on the server (EV16) and shown per the request's visibility (M57). A double click
-  is one roll (EV9).
+  the request) carrying the faces the 3D dice landed on in their browser (`@3d-dice/dice-box`, as today); the server
+  checks, scores and records them (EV16) and the update shows the roll per the request's visibility (M57). Authorized
+  viewers see the dice in their browsers too, with the same 3D dice showing the recorded faces; whether dice-box can
+  be made to land on given faces (or replay the roller's throw) is to be checked before that screen is built
+  (backlog 58). A double click is one roll (EV9).
 
 ## 6. Reading: queries and views
 

@@ -180,11 +180,17 @@ These terms join G0b's list (section 0 there) and mean only this.
   type, the health it took and from where (temporary first, M33), the effects that landed; not as "Mira attacked the
   ghoul". Projection rules fold these values into state; they never call the engine. So changing the rules or the
   projection code can't change a past session's result: it can only change what future commands decide.
-- **EV16. Randomness is drawn once.** The server draws every random number (a cryptographic random source), at the
-  moment a command is handled, and records it in the event: dice as each die's face, a round's **seed** (F5: the same
-  seed resolving the same way), a d8 scatter (M23a), a generated name (M27a), an encounter's initiative ties. A
-  player "rolling" is a command that asks the server to roll for them (M57); the client animates the recorded faces.
-  Nothing random is drawn in a projection, a rebuild or a playback.
+- **EV16. Randomness is decided once, then recorded.** Corrected 2026-12-10 (Loren, G0e review; checked against
+  today's `RollPrompt` and `PlanRollPrompt`):
+  - **dice a person throws are thrown in their browser** by the 3D dice already in the product (`@3d-dice/dice-box`),
+    whose physics decides the faces, as today. The browser sends the faces with the roll command; the server checks
+    them (the dice the formula asks for, each face in range), scores them and records them in the event. That's the
+    player's own rolls, plan dice and initiative, and the GM's rolls for an absent player (thrown in the GM's
+    browser). The faces are trusted as they are today: the table trusts its players;
+  - **what no one throws is drawn by the server** (a cryptographic random source) when the command is handled: the
+    GM's creatures' rolls (made at once, 13.6), a round's **seed** (F5), a d8 scatter (M23a), initiative ties;
+  - either way, once recorded a number is fixed: nothing random is drawn in a projection, a rebuild or a playback.
+  A generated name is recorded the same way (EV17).
 - **EV17. Anything from outside is recorded too.** A generated name or a generated portrait (OpenAI, A10) used in
   play is recorded as its result (the name; the media asset's identity), never generated again (M27a). Wall-clock
   time is the envelope's.
