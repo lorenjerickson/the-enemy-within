@@ -20,7 +20,7 @@ These terms join G0b's list (section 0 there) and mean only this.
 
 | Term | Meaning |
 |---|---|
-| Command | A request to do something in play ("move Milo here", "roll this save", "open the door"), from a user acting as an actor or as the GM. It's accepted or refused; it's never stored (EV6). |
+| Command | A request to do something in play ("move Milo here", "roll this save", "open the door"), given by a player for their character's actor, or by the GM for any actor in their run or as the GM. It's accepted or refused; it's never stored (EV6). |
 | Event | A fact that happened, recorded in a stream and never changed: what the rules decided, not only what was asked (EV11, M50a). |
 | Stream | One ordered sequence of events: a run's, or a player character's (EV1, EV2). |
 | Position | An event's place in its stream: 1, 2, 3… with no gaps, never reused (EV3). |
@@ -93,10 +93,11 @@ These terms join G0b's list (section 0 there) and mean only this.
 
 ## 3. Commands and how they're handled
 
-- **EV6. A command** names its run (or character, for the Tavern), who's asking (the user) and as whom (an actor, or
-  the GM), what's asked, and an **idempotency key** chosen by the client. A command is never stored: if it's refused,
+- **EV6. A command** names its run (or character, for the Tavern), which actor does it (or the GM, acting as no
+  actor), who gave it (the player, or the GM; the account behind them is checked for rights, M4), what's asked, and
+  an **idempotency key** chosen by the client. A command is never stored: if it's refused,
   nothing is recorded, and the asker is told why. If it's accepted, its events are the record, and they carry the
-  command's key, user and actor (M55).
+  command's key, the actor and who gave it (M55).
 - **EV7. Handling, in order:**
   1. check rights against the scope and the actor (M4, A8): a player commands only their own character's actor, the
      GM any actor in their run, a spectator nothing;
@@ -148,8 +149,11 @@ These terms join G0b's list (section 0 there) and mean only this.
   - its stream and position (EV3) and its **type**, with the version of that type's shape (EV43);
   - when it was recorded (wall-clock time) and the run's **game time** at that moment (M14, E10);
   - the **session** it happened in, if any (M14);
-  - who: the user, the actor they acted as, or the GM, or "the rules" for what follows by itself (a timer firing, a
-    trigger springing, harm ticking) (M55);
+  - **who did it**, in the game's terms: the **actor** (and so its character) that acted, or the GM acting as no
+    actor (a GM intervention, EV32), or "the rules" for what follows by itself (a timer firing, a trigger springing,
+    harm ticking);
+  - **who gave the command**: the character's player, or the GM (playing a creature, or playing an absent player's
+    character: M55). Kept for rights and the GM's log, never shown in the game's story;
   - the command's idempotency key, and a **correlation** that groups the events of one decision (one round's
     resolution, one walk, one script run) and a **cause** naming the event that led to it (a trigger set off by a step);
   - the **layer** it writes to (M13: always the run's layer for a run event; the character for a character event);
@@ -366,7 +370,7 @@ projections need so every write lands in the right place.
 - **EV50. Updates go to the run's room only.** A screen subscribes to a run, and the subscription is authorized like a
   command (EV47); updates (EV23) fan out only to that run's subscribers, then through each viewer's filter (EV23). A user in
   two sessions at once (playing in one GM's run, watching another as a spectator) has two subscriptions, each filtered
-  on its own. A player's dashboard across worlds reads only their own characters and runs, by their user.
+  on its own. A player's dashboard across worlds reads only their own characters and runs, by their account.
 - **EV51. Scripts are confined to their run** (M60). A script reaches only its run's state, through the model,
   scoped to the run; and it has limits (steps, time, memory per run), so a GM's runaway script fails on its own
   (H2) without slowing anyone else's table.
@@ -588,7 +592,7 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
 | 13 | Run A: Damaged, TagAdded (scar), CharacterOverridden (name), ItemAdded ×2, JournalEntryWritten; CharacterLeftRun → LeftRun. Character stream: JoinedRun (Run B) → its projection carries all of it (EV21); the journal folds entries from both spans. |
 | 14 | Run A: CharacterJoinedRun again; its token placed where the GM places it; its state is the character's current state (EV21), not Run A's old copy. |
 | 15 | CharacterMade (in play, creature, generated name) in that run's stream only (M28). |
-| 16 | PlayerAddedForGM; ActingAsChanged (GM as Milo); commands as Milo carry user = GM, actor = Milo; PlayerJoined; ActingAsChanged back. |
+| 16 | PlayerAddedForGM; ActingAsChanged (GM as Milo); commands for Milo's actor carry actor = Milo, given by the GM; PlayerJoined; ActingAsChanged back. |
 | 17 | ControlLent (hireling to the player) … ControlReturned. |
 | 18 | Rights (M4): authoring commands refused while acting as; ActingAsChanged back. |
 | 19 | The actor's capabilities are assembled from sources (M31); events change sources (RankGained, ItemEquipped). |
