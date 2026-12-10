@@ -29,14 +29,17 @@ BEGIN
 END $$;
 --> statement-breakpoint
 
--- Player-facing views (D24): no GM-only facet, no GM-only links. security_invoker so the world policy still applies.
-CREATE VIEW player_revision WITH (security_invoker = true) AS
+-- Player-facing views (D24): no GM-only facet, no GM-only links. The player's role is granted these views and never
+-- the tables, so a GM-only fact can't leave the database on a player's request. The views run with their owner's
+-- rights, so they filter by the world in scope themselves; security_barrier keeps a caller's own conditions from
+-- being evaluated before that filter.
+CREATE VIEW player_revision WITH (security_barrier = true) AS
   SELECT world_id, artifact_id, layer_id, number, fields, shape_version, tombstone, name, author_user_id, created_at
-  FROM revision;
+  FROM revision WHERE world_id = app_world_id();
 --> statement-breakpoint
-CREATE VIEW player_link WITH (security_invoker = true) AS
+CREATE VIEW player_link WITH (security_barrier = true) AS
   SELECT world_id, layer_id, id, from_artifact_id, kind, to_artifact_id, attrs, tombstone, number, created_at
-  FROM link WHERE NOT gm_only;
+  FROM link WHERE world_id = app_world_id() AND NOT gm_only;
 --> statement-breakpoint
 
 -- The application's grants. Artifacts, revisions, versions, manifests and links are append-only: a change is a new

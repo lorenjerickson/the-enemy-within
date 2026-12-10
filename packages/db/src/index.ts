@@ -1,2 +1,3 @@
-// PostgreSQL behind the services' contracts (G1): schema, migrations, repositories.
-export {};
+export * from "./schema.ts";
+export * from "./tx.ts";
+export { migrateDatabase, ownerUrl } from "./migrate.ts";

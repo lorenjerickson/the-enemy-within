@@ -10,7 +10,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
-    "migrate": "node --experimental-transform-types --no-warnings src/migrate.ts"
+    "migrate": "node --experimental-transform-types --no-warnings src/migrate.ts",
+    "test": "node --experimental-transform-types --no-warnings --test \"tests/**/*.test.ts\"",
+    "demo": "node --experimental-transform-types --no-warnings src/demo.ts"
   },
   "dependencies": {
     "@wanderlust/domain": "workspace:*",
