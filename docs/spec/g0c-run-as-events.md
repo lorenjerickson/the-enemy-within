@@ -1,12 +1,12 @@
 # G0c. A run as its events
 
 Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). How a run's event store works: what a command and an event
-are, which streams there are, how state is projected and snapshotted, what undo and playback mean, how dice and
+are, which streams there are, how state is projected and snapshotted, how mistakes are corrected, what playback means, how dice and
 everything random stay fixed, and every event the run records, area by area. Built on the approved domain model,
 [g0b-domain-model.md](g0b-domain-model.md) (section 10 above all: M50–M53), and walked through every scenario in
 [greenfield-scenarios.md](../greenfield-scenarios.md) (section 15).
 
-**What this is and isn't.** Streams, commands, events, projections, snapshots, undo and playback, as rules. Not
+**What this is and isn't.** Streams, commands, events, projections, snapshots, corrections and playback, as rules. Not
 tables or indexes (G0d), not endpoints or the gateway's messages (G0e), not the engine's internals (G5). Where a
 choice belongs to a later part, this document names it and leaves it there.
 
@@ -29,7 +29,7 @@ These terms join G0b's list (section 0 there) and mean only this.
 | Outcome | What the rules decided when a command was handled (the hit, the damage, the save, who saw it), recorded in the event (EV15). |
 | Witness | A character who perceived what an event shows, worked out when it was recorded (EV13). |
 | Look | How an event is shown: a named look from the visual library with its parameters (EV14, M53). |
-| Undo | The GM striking a stream's events back to a chosen position; the struck events stay in the stream, marked struck (EV28). |
+| Correction | A GM intervention that puts something right with an ordinary event (set health, retract a reveal, refund a purchase); there is no undo (EV28). |
 | Playback | Showing a stream's events again in order, like a film, at a pace, to a moment, as one viewer saw them (EV33, M53). |
 | Tenancy | The server hosting many GMs' worlds at once, each world the boundary of what's whose (EV45). |
 | Update | What a screen receives after a commit: the changes to the state it shows, filtered for its viewer, with the looks to play; never the events themselves (EV23). |
@@ -54,8 +54,8 @@ These terms join G0b's list (section 0 there) and mean only this.
   again. A rebuild or a playback reads; it never rolls (M51, M50a).
 - **State is a projection.** The run's tables and a character's sheet are folds of events, snapshotted at least at
   every session's end, and can always be rebuilt from the events.
-- **Undo strikes, never deletes.** The GM can undo back to a point; the events after it stay in the stream, marked
-  struck, and projections fold as if they never happened.
+- **No undo: mistakes have consequences, or the GM corrects them.** A correction is an ordinary event, recorded as
+  the GM's (Loren, 2026-12-10). Nothing is ever taken out of a stream or folded as if it hadn't happened.
 - **Many GMs, one server.** Every event, row and command carries its world, campaign and run; the address is proved
   on every command and enforced by the database, so play in one GM's world never lands in, slows or shows in
   another's (section 12a).
@@ -65,7 +65,7 @@ These terms join G0b's list (section 0 there) and mean only this.
 ## 2. Streams
 
 - **EV1. The run stream.** Each run has exactly one stream, from the run's creation to its end and after (an ended
-  run's stream is closed: no command is accepted, except the GM's undo of the ending, EV31). Everything that happens in
+  run's stream is closed: no command is accepted). Everything that happens in
   the run is an event in it (M50): sessions, moves, rolls, rounds, reveals, the clock, the GM's interventions,
   artifacts made in play, rebases. A run's stream is the consistency boundary: the actors, encounters, rounds and
   sessions inside it are aggregates in the code (M31), but all of them write to the run's one stream, so a command
@@ -86,7 +86,7 @@ These terms join G0b's list (section 0 there) and mean only this.
   the same thing forever.
 - **EV4. What an event touches.** Every run event lists the artifacts it touches (the actors, characters, map parts,
   discoveries it changed or concerned). That list is how a character's history finds its run events (EV2), how the
-  GM's log filters by actor, and how undo checks what it would reach (EV30). Kept as an index beside the stream (G0d).
+  GM's log filters by actor. Kept as an index beside the stream (G0d).
 - **EV5. Identities made in play.** An artifact made by an event (a goblin placed, a wall fixed, an improvisation, a
   stranger at the inn) gets its global identity when the command is handled, and the event records it (M15). A
   rebuild reads the identity from the event; it never makes a new one.
@@ -150,7 +150,7 @@ These terms join G0b's list (section 0 there) and mean only this.
   - when it was recorded (wall-clock time) and the run's **game time** at that moment (M14, E10);
   - the **session** it happened in, if any (M14);
   - **who did it**, in the game's terms: the **actor** (and so its character) that acted, or the GM acting as no
-    actor (a GM intervention, EV32), or "the rules" for what follows by itself (a timer firing, a trigger springing,
+    actor (a GM intervention, EV28), or "the rules" for what follows by itself (a timer firing, a trigger springing,
     harm ticking);
   - **who gave the command**: the character's player, or the GM (playing a creature, or playing an absent player's
     character: M55). Kept for rights and the GM's log, never shown in the game's story;
@@ -229,7 +229,7 @@ These terms join G0b's list (section 0 there) and mean only this.
 - **EV24. When.** A snapshot of a stream's projections is taken:
   - at the end of **every session** (M50a, required);
   - at a **rebase**, before and after (so a merge's state is at hand for the conflicts view, M10a);
-  - at the end of **every round** in an encounter (so the GM's scrub and undo of the last round, s:53, s:54, start
+  - at the end of **every round** in an encounter (so the GM's scrub of the last round, s:53, and playback of it start
     from it);
   - otherwise, when **measured cost** says so, not at a fixed count (Loren, r:234: a complex round can make more than
     500 changes). What's measured, per run (beside EV8a's figures): how long a rebuild from the latest snapshot takes,
@@ -246,21 +246,20 @@ These terms join G0b's list (section 0 there) and mean only this.
     3. after each commit, if the estimate is over the target, a snapshot is taken of the projections as they stand at
        that position (they're already current, so it's a copy, not a fold), in the background, outside the queue
        (EV8a), and the running total starts again from zero;
-    4. whenever a real rebuild happens (a server restart, an undo, a rules change, the digest check in EV27), its
+    4. whenever a real rebuild happens (a server restart, a rules change, the digest check in EV27), its
        actual time is compared with what the estimate said, and the calibration factor is moved toward the ratio, so
        the estimate follows what rebuilds really cost on that server.
     Nothing here needs a model of what each event costs: the cost is measured, event by event, in live play.
     **Where the target comes from** (Loren, r:236: keep the table responsive). In live play, projections are updated
     with each command (EV20), so a screen's refresh never waits on a rebuild. A rebuild happens only when the state has
-    to be folded again: after an undo, a server restart mid-session, a rules change, or a playback jump. While it runs,
+    to be folded again: after a server restart mid-session, a rules change, or a playback jump. While it runs,
     the run's queue waits (EV8), so the table feels it as a stall. The target is therefore the **longest stall the
     table should feel**, the same figure as EV8a's "commands waiting longer than a second" indicator: one setting for
     responsiveness, not two. If a rebuild would stall the table past it, it's time for a snapshot;
   - for a character stream, when it joins and leaves a run.
 - **EV25. What it holds:** the stream and position it was taken at, the pins in force (EV18), the version of the
   projection rules (EV22), the projected state, and an **outcome digest** (EV27).
-- **EV26. Rebuilding.** A projection is rebuilt from the latest usable snapshot (same rules version, no struck event
-  at or before its position: EV29) by folding the events after it. A snapshot can always be rebuilt from the one
+- **EV26. Rebuilding.** A projection is rebuilt from the latest usable snapshot (same rules version) by folding the events after it. A snapshot can always be rebuilt from the one
   before it plus the events between, and so from the start (M50a). Scenario 76 (a run rebuilt from an empty database)
   is a rebuild from position 1.
 - **EV27. A rebuild never changes what happened** (M50a). The **outcome digest** is a fixed reading of the state that
@@ -270,31 +269,20 @@ These terms join G0b's list (section 0 there) and mean only this.
   reported as a bug, and the old snapshot stays in use. The digest's reading is itself versioned, and only ever
   extended.
 
-## 8. Undo
+## 8. Corrections (no undo)
 
-Undo is the run's general correction (M46, Q10), and how a round is undone (s:54).
+Loren, 2026-12-10: undo was dropped. An oops at the table has consequences, or the GM puts it right; the stream is
+never rewound. This replaces scenario 54 ("a round is undone from its events"), discoveries Q10 ("the run's general
+undo") and the Tavern's undo in G0b question 2a.
 
-- **EV28. Undo strikes back to a point.** The GM chooses a position in the run's stream; every event after it is
-  **struck** by one new event, *undone*, which names the range and the GM. Struck events stay in the stream, in place,
-  marked struck (the store is the record of what happened, including the mistake); every projection folds as if they
-  had never happened (EV26 rebuilds from the latest snapshot before the range). Undo is linear: it strikes everything
-  after the point, never one event out of the middle, because later events were decided on the state the earlier
-  ones made.
-- **EV29. After an undo.** Snapshots after the point are set aside. Play continues from the point's state with new
-  commands; dice drawn after an undo are new (EV16), since the struck dice belonged to struck decisions (section 16,
-  question 3). An undo can itself be undone (striking the *undone* event restores the range), until a new command has
-  been handled after it.
-- **EV30. How far back** (section 16, question 2). The GM can undo within the **current session**, and the last
-  session's end until the next session begins. Never back past a player's character **leaving the run** (EV2), since
-  its own stream has moved on, and never past a rebase (EV37) without undoing the rebase too, which the GM is asked to
-  confirm. For anything older, the GM corrects with ordinary events (EV32).
-- **EV31. Ending a run** can be undone by the GM until a character that left with the ending joins another run.
-- **EV32. Corrections without undo.** The GM's interventions (M56, E13: set or restore health, move a token, add or
-  take an item, end or add an effect, retract a reveal from a character, change the clock) are ordinary events,
-  recorded as the GM's, shown in the GM's log. They're how something older than the undo limit is put right, and how a
-  single mistake is fixed without losing what came after.
-- **The Tavern's undo** (question 2a: the GM can undo what was done). The character stream undoes the same way: the
-  GM strikes back to a point in the character's Tavern events since it last left a run. Not past a run span.
+- **EV28. Corrections are ordinary events.** The GM's interventions (M56, E13: set or restore health, move a token,
+  add or take an item, end or add an effect, retract a reveal from a character, change the clock, open or close a
+  door, re-arm or spend a hazard) are events like any other, recorded as the GM's and shown as such in the GM's log.
+  They change state from now on; they never remove or hide what came before, and later events stand.
+- **EV29. In the Tavern** (question 2a), the GM corrects the same way, on the character's stream: a refund for a
+  purchase, an item returned, a rank taken back (TavernCorrected, naming what it corrects).
+- **EV30, EV31.** Withdrawn with undo.
+- **EV32.** Merged into EV28.
 
 ## 9. Playback
 
@@ -313,11 +301,9 @@ Undo is the run's general correction (M46, Q10), and how a round is undone (s:54
   (EV35). The pace is worked out from the span's events before it starts, so the recap ends when it says it will.
 - **EV35. Each viewer's film.** A player's playback shows only what their character witnessed (EV13) and only the
   player-facing parts (EV12), with the fog of war and knowledge they had **then** (folded to that moment), not what
-  they know now. The GM sees everything, and can choose to see struck events, shown as struck (section 16, question
-  3). Players never see struck events. "Previously on…" (b:56) is a player's playback of the last session at the
+  they know now. The GM sees everything, including their corrections, marked as the GM's. "Previously on…" (b:56) is a player's playback of the last session at the
   recap pace (EV34a).
-- **EV36. The GM's scrub** of the last round (F11, s:53) is playback, not undo: it moves the view, not the run. Undoing
-  the round is a separate act (EV28), from the scrubbed view if the GM wants.
+- **EV36. The GM's scrub** of the last round (F11, s:53) is playback: it moves the view, not the run.
 
 ## 10. Pins and rebases in the stream
 
@@ -415,8 +401,8 @@ projections need so every write lands in the right place.
   campaign, run and command type (EV8a), so a slow table or a noisy GM can be found; they never carry game content
   (descriptions, names, journal text, GM-only facets).
 - **EV54. Backups and restores per world.** A database restore to a point in time rolls back every GM at once, so
-  it's for disasters only. A GM's own "put it back" is per world: export and import (A9) for authored content, undo
-  (EV28) for play. Deleting a world deletes everything inside it and nothing else, which the world key (EV48) makes a
+  it's for disasters only. A GM's own "put it back" is per world: export and import (A9) for authored content, the GM's
+  corrections (EV28) for play. Deleting a world deletes everything inside it and nothing else, which the world key (EV48) makes a
   single, checkable operation.
 - **EV55. Admins run the server, not the games** (M4). An admin sees each world's operational figures (sizes, queue
   metrics, costs: EV8a, EV52) but not its content, unless they're also a GM or player there (section 16, question 5).
@@ -424,7 +410,7 @@ projections need so every write lands in the right place.
 ## 13. The events, area by area
 
 Each line is an event (past tense), with the command that asks for it where a person does, and what it changes.
-Names are the model's; the shapes are G0d's and G4's. Events marked **GM** are the GM's interventions (EV32), shown
+Names are the model's; the shapes are G0d's and G4's. Events marked **GM** are the GM's interventions (EV28), shown
 as such in the GM's log. "Rules" means it follows by itself from another event.
 
 ### 13.1 The run and its pins
@@ -436,7 +422,6 @@ as such in the GM's log. "Rules" means it follows by itself from another event.
 | CharacterJoinedRun / CharacterLeftRun | GM: add / write out; rules (death, end) | the party; markers on the character's stream (EV2) |
 | RunRebased (from, to, conflict choices, effects) | GM: rebase | pins, the run's layer (EV37) |
 | RunEnded (completed or terminated) | GM: end run | every living character to the Tavern (M11, J4) |
-| Undone (range) / UndoUndone | GM: undo | strikes (EV28, EV29) |
 
 ### 13.2 Sessions and the table
 
@@ -534,7 +519,7 @@ as such in the GM's log. "Rules" means it follows by itself from another event.
 | JournalEntryWritten (frozen copy) | rules, with the reveal | the character's journal (M47, s:67) |
 | DiscoveryShared (from, to) | player | journal entries replicated, knowledge (Q1, Q1a) |
 | JournalNoteWritten / JournalNoteEdited | player; GM may edit | notes (Q17, Q17a) |
-| RevealRetracted (from whom) | **GM** | knowledge (EV32) |
+| RevealRetracted (from whom) | **GM** | knowledge (EV28) |
 | ObjectiveAssigned (to whom) / ObjectiveRevealed / ObjectiveDetailsRevealed | rules (grant); **GM**; scripts | objectives (M48, s:69, s:70) |
 | ObjectiveSucceeded / ObjectiveFailed / ObjectivePenaltyApplied | **GM**; scripts; rules (deadline) | objectives |
 
@@ -566,7 +551,7 @@ as such in the GM's log. "Rules" means it follows by itself from another event.
 | Refitted / Restocked | player in the Tavern | inventory |
 | PlayerChanged / PlayerRemoved | GM; admin | whose it is (M28, A3) |
 | Retired / Memorialized | GM; rules (death) | shown as fallen (M29) |
-| TavernUndone (range) | GM | strikes (EV32) |
+| TavernCorrected (what it corrects: refund, return, rank) | GM | inventory, money, ranks (EV29) |
 
 ## 14. Coverage: every way play changes a run
 
@@ -587,7 +572,7 @@ producing events above; nothing changes run state behind the store's back (plan,
 | E10 game time | ClockAdvanced, Rested, EffectTicked, LingeringHarm…, TimerFired |
 | E11 pings, played map effects | Pinged, MapEffectStarted (shared start in its look, EV14) |
 | E12 improvisations | 13.9 |
-| E13 the GM's tools | every **GM** event (EV32), Undone |
+| E13 the GM's tools | every **GM** event (EV28) |
 | F1 encounters | Encounter…, InitiativeRolled |
 | F2–F5 plans and resolution | 13.7 |
 | F6–F9 combat, movement, effects, hazards | RoundStepResolved and the events it carries; Hazard…, TriggerFired |
@@ -660,7 +645,7 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
 | 51 | Assisted → the helped actor's next RollMade records advantage and the helper; if a roll is already waiting, it applies to that one. |
 | 52 | RoundStepResolved (attack at a spot; dice still recorded, no one hit) → HazardsInteracted (torch lights the flammable). |
 | 53 | Playback a second at a time (EV34, EV36); players can't plan during it (the round is in its playback phase in the run's state); RoundStoryWritten (GM's recap; each player's own story). |
-| 54 | GM: undo to before RoundOpened → Undone (the round's events struck); the snapshot at the previous round's end rebuilds the state (EV24, EV28). |
+| 54 | Retired with undo (Loren, 2026-12-10): a round stands; the GM corrects what needs it (EV28). |
 | 55 | PlanSubmitted (guard's reaction watching an ally within 10 ft) → RoundStepResolved (triggered). |
 | 56 | RollRequested (visibility) → RollMade; the update shows dice and result per the visibility (EV23). |
 | 57 | Two commands with one idempotency key → one RollMade (EV9). |
@@ -697,16 +682,11 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
    `@nestjs/cqrs` for commands, handlers and aggregates. What this document needs from a store is small (an
    append-only table with positions per stream, an expected-position check, a transaction shared with the
    projections and the links table) and a library's part of it is the easy part; the parts that are ours either way
-   (striking for undo, witnesses, the character stream's run spans, snapshots with outcome digests, upcasters) would
+   (witnesses, the character stream's run spans, snapshots with outcome digests, upcasters) would
    have to be built around a library's model rather than in it. Our own keeps one database, one transaction and no
    dependency to outgrow.
-2. **How far back can the GM undo?** (EV30). *Proposed:* within the current session (and the last session's end,
-   until the next session begins), never past a player's character leaving the run, and past a rebase only by undoing
-   the rebase too. Older mistakes are corrected with the GM's interventions (EV32). The Tavern's undo goes back to the
-   character's last run.
-3. **Dice after an undo, and who sees struck events.** *Proposed:* dice rolled after an undo are new (the struck dice
-   belonged to struck decisions), so an undo is also a re-roll; the GM should know that when they use it. Struck
-   events stay in the store; the GM can show them in playback and the log, marked struck; players never see them.
+2. ~~How far back can the GM undo?~~ *Answered (Loren, 2026-12-10):* no undo; corrections only (section 8).
+3. ~~Dice after an undo, and who sees struck events.~~ Withdrawn with undo.
 4. **Walks decided at once** (EV39). *Proposed:* a walk is worked out completely when it's asked, against the state at
    that moment, and plays out on screens over its recorded duration. Something done to the walker while their walk is
    still playing (a door shut ahead of them) is decided against where the walk says they are at that time, and if it

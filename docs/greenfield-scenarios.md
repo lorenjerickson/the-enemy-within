@@ -116,7 +116,7 @@ PS = the Phase 2 play session (2026-12-04); R = the playtest notes (2026-11-25).
     [P]
 53. A round is replayed a second at a time for everyone; players can't plan during it; the GM can scrub the last
     round; the GM keeps a recap with every number; a player's log shows only their own story of it. [EN, R7, R15, R18]
-54. A round is undone from its events. [Loren 2026-12-08]
+54. ~~A round is undone from its events.~~ Retired 2026-12-10 (Loren): no undo; a round stands and the GM corrects what needs it (G0c section 8). [Loren 2026-12-08]
 55. Reactions that watch others: an ally within 10 ft is attacked, and a guard's readied reaction fires. [BS]
 
 ## Rolls, effects and items

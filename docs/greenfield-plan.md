@@ -57,7 +57,7 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
   speed-up, never as the record). A run can be played back from the start like a film, at any pace, to any moment.
   For that the rules must be deterministic given the events (dice and anything random are recorded, never rolled
   again), and the definitions a run reads are the immutable versions its pin updates name, so a replay sees exactly
-  what play saw. What replay and undo mean, and what's recorded for playback alone (timings, effects shown), are
+  what play saw. What replay means (undo was dropped 2026-12-10, Loren: the GM corrects with events instead, G0c section 8), and what's recorded for playback alone (timings, effects shown), are
   decided here. Authoring (the world's and campaign's definitions) stays versioned editing.
 - The API: resources by scope (`/worlds/:w/campaigns/:c/runs/:r/…`), how auth and access are checked (roles, own
   worlds, a GM playing as a character: 49 designed out).

@@ -220,6 +220,8 @@ Each has a proposed answer; "agree" accepts it.
   modifiers ended, the journal entry struck). *Proposed:* yes, as an event that reverses it.
   *Answered (Loren):* fine if easy, but it's error correction, not a common play case. So no discovery-specific
   withdrawal: it's the run's general undo of events (G0c), which reverses the reveal and its grants together.
+  *Revised 2026-12-10 (Loren):* G0c has no undo. The GM corrects instead: retracting the reveal from a character and
+  taking back what it granted, as ordinary events (G0c section 8).
 
 **Reveal paths**
 - **Q11. Several paths per discovery** (DR7): found by searching the desk, or told by the butler. *Proposed:* yes, any

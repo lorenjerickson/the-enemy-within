@@ -359,7 +359,7 @@ are six characters, each with a generated name (M27a).
     (inferred, never set: dl), where it can level up, refit, restock supplies, and mend or upgrade equipment between
     runs (Loren, question 2), each an event in its history. Each world has its Tavern, drawing on that world's
     catalogue and prices; the player acts there alone, within the rules (levelling by the profession's ranks, buying
-    at an item's value, mending at a cost), and the world's GM can see and undo what was done (question 2a, agreed). A run changes its state through events; its current state is readable anywhere, and
+    at an item's value, mending at a cost), and the world's GM can see what was done and correct it with an event of their own (question 2a, agreed; no undo: G0c section 8). A run changes its state through events; its current state is readable anywhere, and
     its sheet shows the same in a session, in a run, or in the Tavern (J6). The character has its own **event
     history**: the events of every run it played in that changed it, in order, plus anything done to it outside a
     run; its current state is a projection of that history, snapshotted like a run's (M50a), and its whole life can
@@ -500,7 +500,7 @@ The full model, with Loren's statements and answers, is [discoveries.md](discove
   attempt is recorded (who, which path, roll, DC, outcome), so retries work (DR10). A player may **share** a
   discovery with party members: the journal entry is replicated into their journals; they count as having discovered
   it and get its knowledge, but not its items or modifiers (Q1, Q1a). Knowledge goes with the character into later
-  runs (Q2). Undoing a reveal by mistake is the run's general undo (G0c), not a feature of discoveries (Q10).
+  runs (Q2). A reveal made by mistake is corrected by the GM retracting it, an ordinary event (G0c section 8: there is no undo), not a feature of discoveries (Q10).
 - **M47. Journal:** each character's own (C7, Q1). An entry per discovery or objective learned: a frozen copy of the
   name, player-facing description and grants as they read then (Q3, C7), with when and where it was learned (world,
   campaign, run) so the journal groups and filters by scope (Q2), and who shared it, if shared. The player's own notes
