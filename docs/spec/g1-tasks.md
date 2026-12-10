@@ -16,19 +16,17 @@ G1 is a technical foundation, not a product slice: there is no new screen. What 
    tombstone; the other world's GM can't see any of it, even with raw SQL under the application's role.
 3. `pnpm check` runs types, tests (the same contract tests against the in-memory and the PostgreSQL implementations)
    and the dependency rules.
-4. The frozen app (`apps/web`) still runs and passes its tests exactly as on main.
+4. The frozen app (now `legacy/apps/web`) still runs and passes its tests exactly as on main.
 
-## Decision needed before task 1
+## Decided: everything old moves under `legacy/` (Loren, 2026-12-10)
 
-**How the frozen app keeps working.** `apps/web` imports `@tew/domain`, `@tew/engine` and `@tew/services`. G1
-changes those (async repositories, UUID ids, scope without `SINGLE`), which would break the app that is still
-running the campaign.
-
-- **A (recommended): frozen copies.** Copy today's three packages to `legacy/` with their `@tew/` names, unchanged;
-  `apps/web` uses only those. `packages/` becomes `@wanderlust/` and moves on freely. A dependency rule keeps the two
-  sides apart. Cost: the engine exists twice until the importer (F8) retires `apps/web` and `legacy/`.
-- B: rename in place and keep `apps/web` compiling against every change: transitional code the plan rules out.
-- C: `apps/web` built from a git tag outside the workspace: more tooling for the same result as A.
+Everything the frozen app uses moves under `legacy/`, keeping its `@tew/` name: `legacy/apps/web`, `legacy/apps/api`
+(it serves the frozen app's live updates in production), `legacy/packages/domain`, `engine` and `services`. `apps/*`
+and `packages/*` hold only the new solution's packages. The new frontend is a new **`apps/web`** (`@wanderlust/web`),
+built up incrementally with `legacy/apps/web` as its reference; this replaces the name `apps/client` in G0e (API-24)
+and the plan. The new `domain`, `engine`, `services` and `api` start as copies of the legacy ones and move on freely;
+`vfx` has no legacy user, so it's simply renamed. A dependency rule keeps the two sides apart. The engine exists twice
+until the importer (F8) retires `legacy/`.
 
 ## Tasks
 
@@ -36,15 +34,20 @@ Work on branch `m/g1`, a commit per task; main gets the finished, checked milest
 
 **Layout and checks**
 
-1. **Freeze the old packages** (decision A): `legacy/domain`, `legacy/engine`, `legacy/services` as copies with their
-   `@tew/` names; `apps/web` resolves to them; its type check and tests pass unchanged.
-2. **Rename** `packages/domain`, `engine`, `services`, `vfx` and `apps/api` to `@wanderlust/…`, with their imports
-   and configs; the existing tests pass.
+1. **Move the old app under `legacy/`** with `git mv` (history follows): `legacy/apps/web`, `legacy/apps/api`,
+   `legacy/packages/{domain,engine,services}`, names unchanged. Then make it resolve and ship from there: the
+   workspace, tsconfigs and package.json paths, turbo, root scripts, the Dockerfile and `.github/workflows/deploy.yml`
+   (the next push to main deploys it), AGENTS.md files and docs that name the paths. Your local data folder
+   (`apps/web/data`, untracked: `game.db` and images) moves with it, so `next dev` in `legacy/apps/web` finds the same
+   campaign. Done when the frozen app's type check, tests, build and `docker build` pass unchanged.
+2. **The new solution's packages from the legacy ones:** `packages/domain`, `engine`, `services` and `apps/api` as
+   copies named `@wanderlust/…`; `packages/vfx` renamed to `@wanderlust/vfx`; their tests pass.
 3. **Scaffold the new packages:** `@wanderlust/contracts` (zod; the error shapes of API-3 only), `@wanderlust/client`
-   (empty, on contracts), `@wanderlust/ui` (empty), `apps/client` (a bare Next.js page that builds), and
-   `@wanderlust/db`, the home of the PostgreSQL repositories (Drizzle, `pg`), so `@wanderlust/services` stays pure.
-4. **Dependency rules from day one** (`.dependency-cruiser.cjs`): nothing in `packages/` or `apps/client` imports
-   `legacy/` or `@tew/*`; `apps/web` imports no `@wanderlust/*`; contracts import only zod; the client only contracts;
+   (empty, on contracts), `@wanderlust/ui` (empty), a new `apps/web` (`@wanderlust/web`, a bare Next.js page that
+   builds), and `@wanderlust/db`, the home of the PostgreSQL repositories (Drizzle, `pg`), so `@wanderlust/services`
+   stays pure.
+4. **Dependency rules from day one** (`.dependency-cruiser.cjs`): nothing in `apps/` or `packages/` imports `legacy/` or
+   `@tew/*`; nothing in `legacy/` imports `@wanderlust/*`; contracts import only zod; the client only contracts;
    services only domain and engine; only `db` and `apps/api` reach the database. `pnpm check` runs types, tests and
    the rules.
 
@@ -90,7 +93,7 @@ Work on branch `m/g1`, a commit per task; main gets the finished, checked milest
 ## Not in G1 (where it goes)
 
 - The old services interfaces for catalogue, maps, story, tokens, calendar, hazards, sessions and the rest: kept in
-  `legacy/` for `apps/web`; the new app authors every kind through the generic authoring contract, with each kind's
+  `legacy/packages/services` for the frozen app; the new app authors every kind through the generic authoring contract, with each kind's
   field shapes added by its Tier 2 slice (F2 to F5).
 - Event store, command handlers, projections and run read repositories (S3, S4, S12 to S17; D19 to D22): G4.
 - Auth0, sign-in, sending invitations (S10's other half; API-6): G2.

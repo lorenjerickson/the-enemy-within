@@ -184,7 +184,7 @@ The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G0.
 
 The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G1.
 
-Task list: [docs/spec/g1-tasks.md](docs/spec/g1-tasks.md) (drafted 2026-12-10). Open decision: how the frozen `apps/web` keeps its `@tew/` packages (recommended: frozen copies in `legacy/`). Next: Loren approves the list, then task 1.
+Task list: [docs/spec/g1-tasks.md](docs/spec/g1-tasks.md) (drafted 2026-12-10). Decided (Loren, 2026-12-10): everything the frozen app uses moves under `legacy/apps` and `legacy/packages`; the new frontend is a new `apps/web`. Next: Loren approves the list, then task 1.
 
 <a id="item-g2"></a>
 ### G2. Auth and access
