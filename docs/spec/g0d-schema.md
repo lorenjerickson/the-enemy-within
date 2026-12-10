@@ -421,3 +421,4 @@ existed during a migration (`*_new`, `*_by_run`, `migrations_done`, `seeded_effe
    *Answered (Loren, 2026-12-10):* approved.
 4. **`RunImported`** (section 13): an addition to the approved G0c, so today's runs can be imported without the
    history they never recorded. *Proposed:* yes, as described.
+   *Answered (Loren, 2026-12-10):* approved; added to G0c 13.1.

@@ -420,6 +420,7 @@ as such in the GM's log. "Rules" means it follows by itself from another event.
 | Event | Asked by | Changes |
 |---|---|---|
 | RunCreated (pin, run name) | GM: create run | the run, its stream |
+| RunImported (the run's state at import, today's session notes) | the importer | the run's projections, then a snapshot; the stream's first event for a run brought from today's app, which recorded no history (G0d section 13, Loren 2026-12-10) |
 | RunBuilt (characters and tokens from placements, names) | GM: start session zero | roster, tokens (EV38) |
 | CharacterJoinedRun / CharacterLeftRun | GM: add / write out; rules (death, end) | the party; markers on the character's stream (EV2) |
 | RunRebased (from, to, conflict choices, effects) | GM: rebase | pins, the run's layer (EV37) |
