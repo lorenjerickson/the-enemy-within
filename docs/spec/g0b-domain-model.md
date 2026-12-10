@@ -1,6 +1,6 @@
 # G0b. The domain model
 
-Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). The concepts the new app is built on, their relationships
+**Status: approved by Loren, 2026-12-09.** Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). The concepts the new app is built on, their relationships
 and the rules between them. It's checked against [g0a-requirements.md](g0a-requirements.md): every capability has a
 place here (the coverage table, section 14). Discoveries have their own document, [discoveries.md](discoveries.md),
 summarized in section 9.
