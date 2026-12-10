@@ -404,6 +404,10 @@ export function runMigrations(): void {
         ELSE (SELECT run_id FROM run_tokens WHERE id = CAST(substr(owner, 3) AS INTEGER)) END WHERE run_id IS NULL`);
       for (const t of ["run_token_follows", "run_token_hidden", "run_token_statuses", "run_token_walks", "run_link_prompts", "run_sightings", "run_strain", "run_pings", "run_map_fx"])
         db.exec(`UPDATE ${t} SET run_id = 1 WHERE run_id IS NULL`); // their token or character is gone: Run 1's, the only run there was
+      // run_level_exposure is no longer made at start-up (P5b-7d-4 moved its harm onto tokens and drops it below), so a
+      // database from before 7d-3b needs it here first (G1, 2026-12-10).
+      if (has("level_exposure")) db.exec(`CREATE TABLE IF NOT EXISTS run_level_exposure (run_id INTEGER NOT NULL REFERENCES runs(id),
+        level_id INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (run_id, level_id))`);
       if (has("level_exposure")) db.exec("INSERT OR IGNORE INTO run_level_exposure (run_id, level_id, data) SELECT 1, level_id, data FROM level_exposure; DROP TABLE level_exposure");
       if (has("gm_view")) db.exec("INSERT OR IGNORE INTO run_gm_view (run_id, level_id) SELECT 1, level_id FROM gm_view; DROP TABLE gm_view");
       if (has("party_start")) db.exec(`INSERT OR IGNORE INTO world_party_start (world_id, level_id, x, y, w, h)
