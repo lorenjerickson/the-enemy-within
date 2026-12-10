@@ -289,7 +289,8 @@ undo") and the Tavern's undo in G0b question 2a.
 - **EV33. Playback is a reading of the stream.** A run (or a span of it: a session, a round, the last session) is
   shown by reading its events in order and drawing each by its look (EV14) at its recorded timing, at a pace the viewer
   chooses (one second a second, faster, a step at a time), jumping to any moment by rebuilding to the nearest snapshot
-  and folding forward (M53, s:76). Playback never changes the stream.
+  and folding forward (M53, s:76). Playback never changes the stream. How this changes the way round playback is presented
+  today is checked with Loren when the frontend is integrated (r:289, backlog 57).
 - **EV34. Pace and timing.** Out of rounds, playback uses game time and wall time from the envelope (EV11), with long
   quiet gaps shortened; a walk plays its route at its recorded step times; a round plays a second at a time from its
   shared start (F11).

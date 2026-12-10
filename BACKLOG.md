@@ -17,6 +17,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [54](#item-54) | Design review: discoveries and what the GM knows versus what players know or can learn | Green-field | Tier 1 | 2026-12-09 | Loren (G0a review, J5): the current discovery definition is too narrow and needs a thorough design review; most things should support GM knowledge versus player knowledge, including what a skill roll can reveal. Feeds G0b. |
 | [55](#item-55) | Isometric maps | Green-field | Tier 2: fast-follow after the first release | 2026-12-09 | Loren (G0b review): a fourth map perspective beside overhead, portrait and scenic. The model keeps positions in feet in the level's own coordinates, so isometric is a way of drawing them (G0b M36). |
 | [56](#item-56) | "Previously on…": last session replayed as a session begins | Green-field | Tier 2: fast-follow after the first release | 2026-12-09 | Loren (G0b review): show players what happened last session, at an accelerated pace, as a new session begins. Playback of the last session's events (G0b M53), each player seeing only what their character saw. |
+| [57](#item-57) | Check round playback's presentation against playback from events | Green-field | Tier 1 (with the frontend's integration, G3) | 2026-12-10 | Loren (G0c review, EV33): when the new frontend is wired to the API, check in on how playback read from the run's events changes the way round playback is presented today (the second-by-second replay, the GM's scrub, each player's story). |
 | [G1](#item-g1) | Foundation: PostgreSQL, async repositories behind the contracts | Green-field | Tier 1 | 2026-12-08 | PostgreSQL in Docker, schema migrations, repositories passing the revised contracts (G0), checks from day one (fulfils 47, P5). |
 | [G2](#item-g2) | Auth and access | Green-field | Tier 1 | 2026-12-08 | Auth0 (from P7), roles, scope and access checked on every API call (absorbs P5b-9; 49 designed out). |
 | [G3](#item-g3) | The API | Green-field | Tier 1 | 2026-12-08 | NestJS resources and commands by scope as each area is ported; a typed client in the UI's own terms, implemented with the API's commands and queries and holding every mapping between them; changes pushed over the live gateway. |
@@ -392,6 +393,11 @@ Found in the Phase 2 play session (2026-12-04): on the slow page Search could be
 ### 41. Item secrets found on the map don't reach the journal
 
 Found in the Phase 2 play session (2026-12-04): two item secrets placed on the map; neither was written to the journal when discovered (seen in the player's Journal tab, left dock). Measured 2026-12-04: not a bug. Both secrets found (a rusty knife, a human skeleton) had no discovery linked; finding a secret writes journals only through its linked discovery. Folded into 43 (Loren).
+
+<a id="item-57"></a>
+### 57. Round playback's presentation, checked against playback from events
+
+Loren, 2026-12-10 (G0c review, EV33): a check-in for when the frontend is integrated with the new API. Today a round's replay is drawn from the resolved round the client receives (a second at a time from a shared start, looks from `lib/vfx.ts`, the GM's scrub, each player's story). In the new app, playback is a reading of the run's events on the server, turned into per-viewer updates (G0c EV23, EV33–EV36). Before the round screens are rebuilt, walk through what changes for players and the GM: what's sent and when, how the second-by-second pacing and the shared start carry over, the scrub, and what each player is shown of others' steps. Decide the presentation with Loren then.
 
 <a id="item-56"></a>
 ### 56. "Previously on…"
