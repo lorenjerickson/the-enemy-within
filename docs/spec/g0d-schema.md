@@ -346,7 +346,7 @@ existed during a migration (`*_new`, `*_by_run`, `migrations_done`, `seeded_effe
 
 | Today | New |
 |---|---|
-| users, user_roles | app_user, user_role (passwords dropped: Auth0, A2) |
+| users, user_roles | app_user, user_role (passwords dropped: Auth0, A2); emails from the importer's account map, unmapped users become unclaimed accounts (G0e API-6a) |
 | logins | dropped (Auth0 sessions) |
 | worlds, world_versions | world, layer, version, manifest_entry |
 | campaigns, campaign_versions | campaign, layer, version, manifest_entry |

@@ -65,6 +65,19 @@ Command, event, update, playback and the rest are as in G0b and G0c.
   an Auth0 access token; the API checks it (issuer, audience, expiry, signature from Auth0's keys) on every request
   and socket connection. The first sign-in links the Auth0 subject to the invited account (M1); a token whose email
   has no account is refused (J7).
+- **API-6a. Bringing today's accounts across** (Loren, r:64: a shim so the existing world's artifacts are tied to an
+  Auth0 identity). Today's `users` have a username and an optional contact, no verified email and no Auth0 identity,
+  and every imported artifact names its author (M3). So:
+  - the importer takes an **account map** from the person running it: each of today's usernames with the email it
+    should become (Loren's own, each player's). Each mapped user becomes an `app_user` with that email, their roles,
+    and no Auth0 subject yet, exactly as if invited (M2); everything they authored is recorded as theirs (M3), and the
+    imported world's GM is Loren's account;
+  - the first passwordless sign-in with that email links the Auth0 subject to the account (API-6), so Loren signs in
+    and is the GM of the imported world, with every artifact as before; players likewise;
+  - a username left out of the map becomes an **unclaimed account** (no email, can't sign in) that keeps its
+    authorship and characters; an admin claims it later by giving it an email, which works like an invitation;
+  - on a new, empty server, the first admin comes from the deployment's settings (an email named there gets the admin
+    and gm roles on first sign-in), since there's no one yet to invite them (G7).
 - **API-7. Rights, on every request** (M4, EV47): a NestJS guard proves the address chain (run in campaign in world),
   loads the caller's rights there (GM of the world; player with a character in the run; spectator admitted; admin
   outside worlds), and refuses before any handler runs. Then a transaction is opened with `app.world_id`,
