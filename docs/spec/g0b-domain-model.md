@@ -355,8 +355,10 @@ are six characters, each with a generated name (M27a).
     (C3). Its **state belongs to the character**, not to any run (J6): health, strain, ranks, inventory, lasting
     effects (M33), knowledge and journal (section 9). It's in at most one run at a time, otherwise in the **Tavern**
     (inferred, never set: dl). A run changes its state through events; its current state is readable anywhere, and
-    its sheet shows the same in a session, in a run, or in the Tavern (J6). How that state is projected across runs
-    is section 15, question 1.
+    its sheet shows the same in a session, in a run, or in the Tavern (J6). The character has its own **event
+    history**: the events of every run it played in that changed it, in order, plus anything done to it outside a
+    run; its current state is a projection of that history, snapshotted like a run's (M50a), and its whole life can
+    be replayed. A run still owns its own events; the character's history points at them (question 1, approved).
   - **A campaign's character** (the GM's named characters) is the campaign's, versioned with it. A run's view of one
     is the campaign's definition plus the run's own state for it; on a rebase the run keeps its changes, and one
     the campaign dropped stays in the run as it was (wa).
@@ -724,6 +726,8 @@ Each has a proposal; "agree" accepts it.
    played in that changed it, in order, plus anything done to it outside a run (between campaigns, in the Tavern).
    Its current state is a projection of that history, so its sheet is the same everywhere and its whole life can be
    replayed. A run still owns its own events; the character's history points at them.
+   *Answered (Loren):* approved, with snapshots (M50a).
+
 2. **Can anything happen to a character in the Tavern?** (M28, question 1) For example levelling up, buying gear or
    resting between campaigns. *Proposed:* only what you allow as GM-run or player actions to be specified later; the
    model leaves room for it (events outside a run, question 1).
