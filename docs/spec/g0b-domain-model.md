@@ -351,7 +351,9 @@ are six characters, each with a generated name (M27a).
 - **M28. Whose a character is** (C2, wa):
   - **A player's character** has two relationships: its **player** (who owns and plays it; optional, because a
     removed player's characters stay with no player, A3) and its **world** (its home, required: it lives in one
-    world, dl). Rights over it come from its player; with no player, from its world's GM (section 15, question 8). Created from Human at a profession's starting rank
+    world, dl). Rights over it come from its player; with no player, from its world's GM: in a run the GM plays it like an
+    absent player's character or writes it out; out of a run it waits in the Tavern until the GM gives it to another
+    player or retires it, keeping its journal and history (question 8, agreed). Created from Human at a profession's starting rank
     (C3). Its **state belongs to the character**, not to any run (J6): health, strain, ranks, inventory, lasting
     effects (M33), knowledge and journal (section 9). It's in at most one run at a time, otherwise in the **Tavern**
     (inferred, never set: dl), where it can level up, refit, restock supplies, and mend or upgrade equipment between
@@ -774,6 +776,8 @@ Each has a proposal; "agree" accepts it.
    run, the GM plays it like an absent player's character (E2) or writes it out of the story; out of a run it waits in
    the Tavern, playerless, until the GM gives it to another player or retires it (shown like a fallen character, M29).
    Its journal and history stay with it.
+   *Answered (Loren):* agreed.
+
 9. **When to build the merge-conflicts view** (M10a, r:199). *Proposed:* the model and the rebase's record carry
    conflicts and the GM's choices from the start (G0c, G0d), and rebasing first ships with the default (downstream
    wins) plus a list of what conflicted; the view for choosing per conflict is built with change requests (38), which
