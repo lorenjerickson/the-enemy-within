@@ -793,8 +793,9 @@ Each has a proposal; "agree" accepts it.
      roster; nothing else changes.
    - *A rebase:* a character made from a placement stays the run's own once made: a rebase that changes or removes
      the placement doesn't touch it (the run wins, M10), and shows as a conflict if the placement changed (M10a).
-   - *Clutter:* after a big fight the GM can selectively dismiss characters from the roster, any number at once
-     (removed, not dead); the events keep their story.
+   - *Clutter:* after a big fight the GM can selectively dismiss **surviving** characters from the roster, any
+     number at once (removed, not dead); dead characters are already gone and never on the roster (M29); the events
+     keep both stories.
    - *Beyond the run:* a run's character never leaves its run; one worth keeping (a recurring villain) goes to the
      campaign by change request (J1, deferred).
    - *Players' knowledge:* players know a survivor only by what they've seen and learned of it (M17); a returning
