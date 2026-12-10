@@ -41,7 +41,9 @@ Command, event, update, playback and the rest are as in G0b and G0c.
 
 - **API-1. One contracts package,** `@wanderlust/contracts`: every command, query, view, update and error as a zod schema with
   its TypeScript type. NestJS validates requests with it; the typed client is built on it; nothing is generated, and
-  an OpenAPI description is produced from the schemas for reference only.
+  an OpenAPI description is produced from the schemas for reference only. **Contract-first** (Loren, 2026-12-10): every slice
+  starts by writing its contracts (commands, queries, views, updates, errors) and their tests, reviewed before the
+  handlers or screens that use them are written; the API and the client are then built to the contracts.
 - **API-2. Transport:** HTTPS with JSON for authoring, commands and queries; socket.io (as `apps/api` has now) for live
   updates and playback. Commands go over HTTP, not the socket (section 12, question 2): retries, idempotency keys,
   status codes and tracing are simpler there, and the latency is the same on a kept-alive connection.
@@ -211,3 +213,4 @@ Command, event, update, playback and the rest are as in G0b and G0c.
    *Answered (Loren, 2026-12-10):* approved.
 3. **Contracts as shared zod schemas, nothing generated** (API-1). *Proposed:* as written, with an OpenAPI description
    produced from the schemas only for reference (and for anyone scripting against the API later).
+   *Answered (Loren, 2026-12-10):* approved, **contract-first**: see API-1.

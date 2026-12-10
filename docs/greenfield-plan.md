@@ -161,7 +161,7 @@ moves (8, 5).
 ## How we work
 
 The working agreement changes with the plan: milestones are vertical slices that end in something you can use,
-sized to the slice (not a fixed time box), each with its task list approved first, a self-assessment before tests,
+sized to the slice (not a fixed time box), each with its task list approved first, its contracts written and reviewed before its handlers and screens (contract-first, Loren 2026-12-10, G0e API-1), a self-assessment before tests,
 and one line in the backlog. Nothing migrates live data until the importer (F8); the current app stays frozen and
 playable until then. To settle at G0's review: where the new frontend lives (a new Next.js app on the API, with the
 shared components in a package, is the proposal), and the database toolkit (Prisma, from the draft, or another; **decided 2026-12-10, Loren: Drizzle**, G0d). NestJS
