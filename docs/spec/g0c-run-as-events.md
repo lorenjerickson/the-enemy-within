@@ -32,6 +32,7 @@ These terms join G0b's list (section 0 there) and mean only this.
 | Undo | The GM striking a stream's events back to a chosen position; the struck events stay in the stream, marked struck (EV28). |
 | Playback | Showing a stream's events again in order, like a film, at a pace, to a moment, as one viewer saw them (EV33, M53). |
 | Tenancy | The server hosting many GMs' worlds at once, each world the boundary of what's whose (EV45). |
+| Update | What a screen receives after a commit: the changes to the state it shows, filtered for its viewer, with the looks to play; never the events themselves (EV23). |
 | Rebuild | Folding a stream's events again, from a snapshot or the start, to get a projection's state (EV26). |
 
 ## 1. The shape in one page
@@ -104,7 +105,8 @@ These terms join G0b's list (section 0 there) and mean only this.
      (EV16);
   4. work out each event's witnesses (EV13) and look (EV14);
   5. append the events and update the projections in **one transaction** (EV20), naming the expected position (EV3);
-  6. after the commit, push the events to everyone entitled to see them (EV23).
+  6. after the commit, send each screen that shows any of it an **update**: the changes to the state it shows,
+     filtered for its viewer, with the looks to play (EV23).
 - **EV8. One writer per run.** A run's commands are handled one at a time (a lock per run, or the expected position
   with a retry: G0d picks). Play has a handful of people per run, so this costs nothing and removes every race: the
   rules always decide against the latest state, and two players' commands are ordered the way they were handled.
@@ -113,7 +115,7 @@ These terms join G0b's list (section 0 there) and mean only this.
 - **EV8a. The run's queue, watched and kept short** (Loren, r:49). One writer per run means each run has a queue of
   commands waiting their turn, so its throughput is measured and protected:
   - **What's measured,** per run and per command type: how many commands are waiting, how long each waited, how long
-    each took to handle (and within that, the rules, the append and the push), and how many were refused, timed out
+    each took to handle (and within that, the rules, the append and sending the updates), and how many were refused, timed out
     or retried. Kept as metrics with percentiles (G7's monitoring), and shown live to admins (every run) and to the
     run's GM (their own run: a small indicator that turns amber when commands wait longer than a second).
   - **Budgets.** A command has a handling budget (a target of 50 ms for ordinary commands; a round's resolution has
@@ -121,7 +123,7 @@ These terms join G0b's list (section 0 there) and mean only this.
     are found and fixed; one over a hard limit (5 s) is abandoned, refused with nothing appended, and reported.
   - **Nothing slow inside the queue.** A command's handling never waits on anything outside the database: calls to
     OpenAI (a generated name or portrait, M27a, A10), media uploads and email happen before the command is queued,
-    and their results ride in the command (EV17). Pushing to screens happens after the commit (EV7), outside the
+    and their results ride in the command (EV17). Sending updates to screens happens after the commit (EV7), outside the
     queue.
   - **Only real decisions are commands.** What's only being shown while someone works (a token being dragged, a
     path previewed, a template sized, a cursor) goes to the other screens over the gateway without being a command;
@@ -205,10 +207,18 @@ These terms join G0b's list (section 0 there) and mean only this.
   Tavern (J6), because it's one projection.
 - **EV22. Projection rules are versioned.** Each projection records the version of the rules that built it. When the
   rules change, affected projections are rebuilt (EV26), not trusted.
-- **EV23. Reading and pushing, per viewer.** What a viewer receives, live or later, is the projection or the events
-  filtered for them: the GM sees everything in their run; a player sees what their character witnessed (EV13) and
-  knows (M17), never a GM-only part (EV12); a spectator sees what the players together could see (M4). The push after
-  each commit (EV7) sends each viewer their filtered events; nothing polls (b:12). The gateway's messages are G0e's.
+- **EV23. Updates, per viewer, and no eventual consistency** (Loren, r:107). Events are the store's record; screens
+  never receive them and never fold them. What a screen receives is an **update**: after each commit, the changes
+  the command made to the state that screen shows (Milo's health is now 3 of 8; the door is open; the goblin is
+  here), in the UI's own terms through the typed client (plan G0), with the look to play for each (EV14). Because the
+  projections were updated in the same transaction as the events (EV20), the update is the committed state, the
+  same that any read would return: play is never shown a state that's still catching up. Each update is filtered for
+  its viewer: the GM sees everything in their run; a player sees what their character witnessed (EV13) and knows
+  (M17), never a GM-only part (EV12); a spectator sees what the players together could see (M4). Updates carry the
+  run's position they bring a screen to, so a screen that missed one (a dropped connection) asks for the state from
+  its last position and is never left wrong; nothing polls (b:12). The gateway's messages are G0e's. Playback
+  (section 9) is the one place events themselves are read for viewers, on the server, and turned into the same kind
+  of updates.
 
 ## 7. Snapshots
 
@@ -353,8 +363,8 @@ projections need so every write lands in the right place.
   copy, since nothing can change it), run state by run and position. There's no "current world" or "current run"
   held anywhere outside a command's own handling. Each run has its own random source (EV16), its own clock and its own
   timers and scripts (EV41, EV42).
-- **EV50. Pushes go to the run's room only.** A screen subscribes to a run, and the subscription is authorized like a
-  command (EV47); events fan out only to that run's subscribers, then through each viewer's filter (EV23). A user in
+- **EV50. Updates go to the run's room only.** A screen subscribes to a run, and the subscription is authorized like a
+  command (EV47); updates (EV23) fan out only to that run's subscribers, then through each viewer's filter (EV23). A user in
   two sessions at once (playing in one GM's run, watching another as a spectator) has two subscriptions, each filtered
   on its own. A player's dashboard across worlds reads only their own characters and runs, by their user.
 - **EV51. Scripts are confined to their run** (M60). A script reaches only its run's state, through the model,
@@ -618,7 +628,7 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
 | 53 | Playback a second at a time (EV34, EV36); players can't plan during it (the round is in its playback phase in the run's state); RoundStoryWritten (GM's recap; each player's own story). |
 | 54 | GM: undo to before RoundOpened → Undone (the round's events struck); the snapshot at the previous round's end rebuilds the state (EV24, EV28). |
 | 55 | PlanSubmitted (guard's reaction watching an ally within 10 ft) → RoundStepResolved (triggered). |
-| 56 | RollRequested (visibility) → RollMade; pushed per the visibility (EV23). |
+| 56 | RollRequested (visibility) → RollMade; the update shows dice and result per the visibility (EV23). |
 | 57 | Two commands with one idempotency key → one RollMade (EV9). |
 | 58 | The effect copy's tuning is in the ring's definition (authoring); EffectLanded carries the tuned copy (M22). |
 | 59 | ItemUnequipped → EffectEnded for "while equipped"; "runs" effects stay (no event). |
