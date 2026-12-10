@@ -14,6 +14,17 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The new solution's database tests (packages/db) run against PostgreSQL, as locally (docker-compose.yml).
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wanderlust
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wanderlust" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
@@ -22,6 +33,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Database roles
+        run: psql "postgres://postgres:postgres@localhost:5433/wanderlust" -v ON_ERROR_STOP=1 -f packages/db/docker/01-roles.sql
       - run: pnpm typecheck
       - run: pnpm deps # coupling rules (.dependency-cruiser.cjs)
       - run: pnpm test
