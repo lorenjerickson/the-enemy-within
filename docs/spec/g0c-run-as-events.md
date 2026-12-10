@@ -104,6 +104,30 @@ These terms join G0b's list (section 0 there) and mean only this.
 - **EV8. One writer per run.** A run's commands are handled one at a time (a lock per run, or the expected position
   with a retry: G0d picks). Play has a handful of people per run, so this costs nothing and removes every race: the
   rules always decide against the latest state, and two players' commands are ordered the way they were handled.
+  Runs are independent, so different runs' commands are handled in parallel; only one run's commands wait on each
+  other.
+- **EV8a. The run's queue, watched and kept short** (Loren, r:49). One writer per run means each run has a queue of
+  commands waiting their turn, so its throughput is measured and protected:
+  - **What's measured,** per run and per command type: how many commands are waiting, how long each waited, how long
+    each took to handle (and within that, the rules, the append and the push), and how many were refused, timed out
+    or retried. Kept as metrics with percentiles (G7's monitoring), and shown live to admins (every run) and to the
+    run's GM (their own run: a small indicator that turns amber when commands wait longer than a second).
+  - **Budgets.** A command has a handling budget (a target of 50 ms for ordinary commands; a round's resolution has
+    its own, larger one, measured separately). A command over budget is logged with its type and size so slow rules
+    are found and fixed; one over a hard limit (5 s) is abandoned, refused with nothing appended, and reported.
+  - **Nothing slow inside the queue.** A command's handling never waits on anything outside the database: calls to
+    OpenAI (a generated name or portrait, M27a, A10), media uploads and email happen before the command is queued,
+    and their results ride in the command (EV17). Pushing to screens happens after the commit (EV7), outside the
+    queue.
+  - **Only real decisions are commands.** What's only being shown while someone works (a token being dragged, a
+    path previewed, a template sized, a cursor) goes to the other screens over the gateway without being a command;
+    only the drop, the confirmed walk or the placed area is one.
+  - **Back-pressure.** Each run's queue has a cap, and each user a rate per run; past either, a command is refused at
+    once with "busy, try again" rather than queued, so one stuck client or runaway script can't starve a table. A
+    client shows a command as pending while it waits, so a slow moment looks like a wait, not a lost click.
+  - **Many servers.** With more than one API server, a run's commands still have one writer: a database lock per run
+    held for the command's transaction (G0d), so whichever server takes a command, it waits its turn there.
+  Figures here are starting points, tuned in G4 against measured play.
 - **EV9. The same command twice** (s:57, b:40): a command whose idempotency key was already handled in that run
   returns the first result and appends nothing. A double click on "roll" rolls once, and the prompt still on screen
   rolls the request that's waiting.
