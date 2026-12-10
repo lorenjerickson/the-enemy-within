@@ -287,11 +287,17 @@ Undo is the run's general correction (M46, Q10), and how a round is undone (s:54
 - **EV34. Pace and timing.** Out of rounds, playback uses game time and wall time from the envelope (EV11), with long
   quiet gaps shortened; a walk plays its route at its recorded step times; a round plays a second at a time from its
   shared start (F11).
+- **EV34a. The recap pace** (Loren, r:287). "Previously on…" (b:56) plays a whole session in a few minutes, not at
+  play's pace: it's fitted to a **target length** (a setting, starting at about three minutes for a session, the
+  player able to slow it, pause or skip). To fit it: quiet gaps are cut out entirely, not shortened; walks play at many
+  times their speed; a round plays its seconds quickly, with only the moments that changed something for that player
+  held long enough to see (a hit, a fall, a door, a reveal); and events that show that player nothing are left out
+  (EV35). The pace is worked out from the span's events before it starts, so the recap ends when it says it will.
 - **EV35. Each viewer's film.** A player's playback shows only what their character witnessed (EV13) and only the
   player-facing parts (EV12), with the fog of war and knowledge they had **then** (folded to that moment), not what
   they know now. The GM sees everything, and can choose to see struck events, shown as struck (section 16, question
-  3). Players never see struck events. "Previously on…" (b:56) is a player's playback of the last session at an
-  accelerated pace.
+  3). Players never see struck events. "Previously on…" (b:56) is a player's playback of the last session at the
+  recap pace (EV34a).
 - **EV36. The GM's scrub** of the last round (F11, s:53) is playback, not undo: it moves the view, not the run. Undoing
   the round is a separate act (EV28), from the scrubbed view if the GM wants.
 
