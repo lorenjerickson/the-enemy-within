@@ -1,0 +1,373 @@
+/**
+ * In-memory accounts, scopes and authoring (G1 task 11): the same contracts as PostgreSQL's, for the services' own
+ * tests (g0-proofs section 2). It keeps the same rules the database enforces (append-only revisions, tombstones,
+ * unique names, the world in every lookup), so a test that passes here means the same there.
+ */
+import {
+  ArtifactFields,
+  NOT_OVERLAID,
+  type AccountRole,
+  type ArtifactId,
+  type ArtifactKind,
+  type AuthorRole,
+  type CampaignId,
+  type InvitationId,
+  type Json,
+  type LayerId,
+  type LayerKind,
+  type LinkId,
+  type RunId,
+  type RunStatus,
+  type UserId,
+  type VersionId,
+  type WorldId,
+} from "@wanderlust/domain";
+import type { Account, AccountsRepository, Invitation } from "./accounts.ts";
+import type { ArtifactChange, AuthoringRepository, FoldedArtifact, FoldedLink, LinkInput, NewArtifact } from "./authoring.ts";
+import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
+import { newId } from "./ids.ts";
+import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
+import type { CampaignSummary, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
+
+type User = { id: UserId; email: string; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
+type Layer = { worldId: WorldId; id: LayerId; kind: LayerKind; scopeId: string; parent: LayerId | null };
+type World = { id: WorldId; name: string; namingTheme: string | null; gmUserId: UserId; layer: LayerId };
+type Campaign = { worldId: WorldId; id: CampaignId; name: string; pin: VersionId | null; layer: LayerId };
+type Run = { worldId: WorldId; id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pin: VersionId | null; layer: LayerId };
+type Artifact = { worldId: WorldId; id: ArtifactId; kind: ArtifactKind; origin: LayerId; author: UserId; authorRole: AuthorRole };
+type Revision = { worldId: WorldId; artifactId: ArtifactId; layer: LayerId; number: number; fields: ArtifactFields; gmFields: ArtifactFields | null; tombstone: boolean };
+type Link = { worldId: WorldId; layer: LayerId; id: LinkId; from: ArtifactId; kind: string; to: ArtifactId; attrs: Json | null; gmOnly: boolean; tombstone: boolean; number: number };
+type Version = { worldId: WorldId; id: VersionId; layer: LayerId; number: number; base: VersionId | null; revisions: Map<ArtifactId, Revision>; links: Link[] };
+
+const sortedRoles = (roles: Iterable<AccountRole>) => [...new Set(roles)].sort();
+const nameOf = (f: ArtifactFields | undefined) => (typeof f?.name === "string" ? f.name : "");
+const linkKey = (l: { from: ArtifactId; kind: string; to: ArtifactId }) => `${l.from}|${l.kind}|${l.to}`;
+
+export function inMemoryRepositories() {
+  const users = new Map<UserId, User>();
+  const invitations = new Map<InvitationId, Invitation>();
+  const worlds = new Map<WorldId, World>();
+  const campaigns = new Map<CampaignId, Campaign>();
+  const runs = new Map<RunId, Run>();
+  const layers = new Map<LayerId, Layer>();
+  const artifacts = new Map<ArtifactId, Artifact>();
+  const revisions: Revision[] = [];
+  const links: Link[] = [];
+  const versions = new Map<VersionId, Version>();
+
+  // ── accounts ──
+  const account = (u: User): Account => ({ id: u.id, email: u.email, roles: sortedRoles(u.roles), auth0Subject: u.auth0Subject, removedAt: u.removedAt });
+  const byEmail = (email: string) => [...users.values()].find((u) => u.email.toLowerCase() === email.toLowerCase());
+  const user = (id: UserId) => {
+    const u = users.get(id);
+    if (!u) throw notFound("No such account.");
+    return u;
+  };
+  const adminsLeft = () => [...users.values()].filter((u) => u.roles.has("admin") && !u.removedAt).length;
+  const makeUser = (email: string, roles: AccountRole[]) => {
+    if (byEmail(email)) throw conflict("That email already has an account.");
+    const u: User = { id: newId<UserId>(), email, roles: new Set(roles), auth0Subject: null, removedAt: null };
+    users.set(u.id, u);
+    return u;
+  };
+
+  const accounts: AccountsRepository = {
+    async create(email, roles) {
+      return account(makeUser(email, roles));
+    },
+    async byId(id) {
+      const u = users.get(id);
+      return u && account(u);
+    },
+    async byEmail(email) {
+      const u = byEmail(email);
+      return u && account(u);
+    },
+    async list() {
+      return [...users.values()].map(account).sort((a, b) => a.email.localeCompare(b.email));
+    },
+    async grant(id, role) {
+      user(id).roles.add(role);
+    },
+    async revoke(id, role) {
+      const u = user(id);
+      if (role === "admin" && u.roles.has("admin") && !u.removedAt && adminsLeft() <= 1) throw refused("last-admin", "There must always be an admin.");
+      u.roles.delete(role);
+    },
+    async remove(id) {
+      const u = user(id);
+      if (u.roles.has("admin") && !u.removedAt && adminsLeft() <= 1) throw refused("last-admin", "There must always be an admin.");
+      u.removedAt ??= new Date();
+    },
+    async invite(invitedBy, email, roles) {
+      user(invitedBy);
+      const u = makeUser(email, roles);
+      const inv: Invitation = { id: newId<InvitationId>(), email, roles: sortedRoles(roles), invitedBy, userId: u.id, createdAt: new Date(), sentAt: null, acceptedAt: null };
+      invitations.set(inv.id, inv);
+      return { ...inv };
+    },
+    async invitations() {
+      return [...invitations.values()].map((i) => ({ ...i }));
+    },
+    async markSent(id) {
+      const i = invitations.get(id);
+      if (!i) throw notFound();
+      i.sentAt ??= new Date();
+    },
+    async markAccepted(id) {
+      const i = invitations.get(id);
+      if (!i) throw notFound();
+      i.acceptedAt ??= new Date();
+    },
+  };
+
+  // ── scopes ──
+  const makeLayer = (worldId: WorldId, kind: LayerKind, scopeId: string, parent: LayerId | null) => {
+    const l: Layer = { worldId, id: newId<LayerId>(), kind, scopeId, parent };
+    layers.set(l.id, l);
+    return l.id;
+  };
+  const worldOf = (worldId: WorldId) => {
+    const w = worlds.get(worldId);
+    if (!w) throw notFound();
+    return w;
+  };
+  const latestVersion = (layer: LayerId) =>
+    [...versions.values()].filter((v) => v.layer === layer).sort((a, b) => b.number - a.number)[0] ?? null;
+  const asGm = (scope: Scope) => {
+    if (scope.as !== "gm" || worldOf(scope.worldId).gmUserId !== scope.userId) throw forbidden("Only the world's GM can do that.");
+  };
+  const campaignOf = (scope: { worldId: WorldId; campaignId: CampaignId }) => {
+    const c = campaigns.get(scope.campaignId);
+    if (!c || c.worldId !== scope.worldId) throw notFound();
+    return c;
+  };
+
+  const scopes: ScopesRepository = {
+    async createWorld(gm, name, namingTheme = null) {
+      user(gm);
+      const id = newId<WorldId>();
+      worlds.set(id, { id, name, namingTheme, gmUserId: gm, layer: makeLayer(id, "world", id, null) });
+      return stampProved<WorldScope>({ level: "world", worldId: id, userId: gm, as: "gm" });
+    },
+    async worldsOf(gm) {
+      return [...worlds.values()].filter((w) => w.gmUserId === gm).map(summary).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async world(scope) {
+      return summary(worldOf(scope.worldId));
+    },
+    async createCampaign(scope, name) {
+      asGm(scope);
+      const w = worldOf(scope.worldId);
+      const id = newId<CampaignId>();
+      campaigns.set(id, { worldId: w.id, id, name, pin: latestVersion(w.layer)?.id ?? null, layer: makeLayer(w.id, "campaign", id, w.layer) });
+      return stampProved<CampaignScope>({ level: "campaign", worldId: w.id, campaignId: id, userId: scope.userId, as: scope.as });
+    },
+    async campaigns(scope) {
+      return [...campaigns.values()].filter((c) => c.worldId === scope.worldId).map(campaignSummary).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async campaign(scope) {
+      return campaignSummary(campaignOf(scope));
+    },
+    async createRun(scope, name) {
+      asGm(scope);
+      const c = campaignOf(scope);
+      const id = newId<RunId>();
+      runs.set(id, { worldId: c.worldId, id, campaignId: c.id, name, status: "set-up", pin: latestVersion(c.layer)?.id ?? null, layer: makeLayer(c.worldId, "run", id, c.layer) });
+      return stampProved<RunScope>({ level: "run", worldId: c.worldId, campaignId: c.id, runId: id, userId: scope.userId, as: scope.as });
+    },
+    async runs(scope) {
+      return [...runs.values()].filter((r) => r.worldId === scope.worldId && r.campaignId === scope.campaignId).map(runSummary).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async prove(userId: UserId, address: Address, as: Acting) {
+      const w = worlds.get(address.worldId);
+      if (!w) throw notFound();
+      const c = address.campaignId === undefined ? undefined : campaigns.get(address.campaignId);
+      if (address.campaignId !== undefined && (!c || c.worldId !== w.id)) throw notFound();
+      const r = address.runId === undefined ? undefined : runs.get(address.runId);
+      if (address.runId !== undefined && (!r || r.worldId !== w.id || r.campaignId !== c?.id)) throw notFound();
+      if (as === "gm" && w.gmUserId !== userId) throw forbidden("Only the world's GM can act as its GM.");
+      const base = { worldId: w.id, userId, as };
+      if (r && c) return stampProved<RunScope>({ ...base, level: "run", campaignId: c.id, runId: r.id });
+      if (c) return stampProved<CampaignScope>({ ...base, level: "campaign", campaignId: c.id });
+      return stampProved<WorldScope>({ ...base, level: "world" });
+    },
+  } as ScopesRepository;
+
+  function summary(w: World): WorldSummary {
+    return { id: w.id, name: w.name, namingTheme: w.namingTheme, gmUserId: w.gmUserId };
+  }
+  function campaignSummary(c: Campaign): CampaignSummary {
+    return { id: c.id, name: c.name, pinnedWorldVersionId: c.pin };
+  }
+  function runSummary(r: Run): RunSummary {
+    return { id: r.id, campaignId: r.campaignId, name: r.name, status: r.status, pinnedCampaignVersionId: r.pin };
+  }
+
+  // ── authoring ──
+
+  /** What the scope folds, lowest first: for each layer, how to find its revision of an artifact and its links. */
+  type Source = { layer: Layer; revision(a: ArtifactId): Revision | undefined; links(a: ArtifactId): Link[] };
+  const latestIn = (layer: LayerId, a: ArtifactId) =>
+    revisions.filter((r) => r.layer === layer && r.artifactId === a).reduce<Revision | undefined>((m, r) => (!m || r.number > m.number ? r : m), undefined);
+  /** The latest row per link identity in a set of rows. */
+  const latestLinks = (rows: Link[]) => {
+    const byKey = new Map<string, Link>();
+    for (const l of rows) byKey.set(linkKey(l), l); // rows are in insertion order: later wins
+    return [...byKey.values()];
+  };
+  const draft = (layer: Layer): Source => ({
+    layer,
+    revision: (a) => latestIn(layer.id, a),
+    links: (a) => latestLinks(links.filter((l) => l.layer === layer.id && l.from === a)),
+  });
+  const published = (v: Version): Source => ({
+    layer: layers.get(v.layer)!,
+    revision: (a) => v.revisions.get(a),
+    links: (a) => v.links.filter((l) => l.from === a),
+  });
+  const layerOf = (scope: AuthoringScope) => (scope.level === "world" ? layers.get(worldOf(scope.worldId).layer)! : layers.get(campaignOf(scope).layer)!);
+  const sources = (scope: AuthoringScope): Source[] => {
+    if (scope.level === "world") return [draft(layerOf(scope))];
+    const c = campaignOf(scope);
+    const pin = c.pin ? versions.get(c.pin) : undefined;
+    return [...(pin ? [published(pin)] : []), draft(layers.get(c.layer)!)];
+  };
+
+  const fold = (scope: AuthoringScope, a: Artifact): FoldedArtifact | undefined => {
+    if (a.worldId !== scope.worldId) return undefined;
+    const stack = sources(scope);
+    const originAt = stack.findIndex((s) => s.layer.id === a.origin);
+    if (originAt < 0) return undefined;
+    let fields: ArtifactFields = {};
+    let gmFields: ArtifactFields | null = null;
+    let seen = false;
+    const folded = new Map<string, FoldedLink & { number: number }>();
+    for (const s of stack.slice(originAt)) {
+      const r = s.revision(a.id);
+      if (r) {
+        if (r.tombstone) return undefined;
+        if (s.layer.id === a.origin) seen = true;
+        fields = { ...fields, ...r.fields };
+        if (r.gmFields) gmFields = { ...(gmFields ?? {}), ...r.gmFields };
+      }
+      for (const l of s.links(a.id)) {
+        if (l.tombstone) folded.delete(linkKey(l));
+        else folded.set(linkKey(l), { id: l.id, kind: l.kind, to: l.to, attrs: l.attrs, gmOnly: l.gmOnly, layer: s.layer.kind, number: l.number });
+      }
+    }
+    if (!seen) return undefined;
+    const own = latestIn(layerOf(scope).id, a.id);
+    const origin = layers.get(a.origin)!.kind;
+    const ordered = [...folded.values()].sort((x, y) => x.number - y.number).map(({ number: _n, ...l }) => l);
+    return { id: a.id, kind: a.kind, origin, fields, gmFields, links: ordered, base: own?.number ?? 0 };
+  };
+
+  const visible = (scope: AuthoringScope, id: ArtifactId) => {
+    const a = artifacts.get(id);
+    const f = a && fold(scope, a);
+    if (!a || !f) throw notFound();
+    return { a, f };
+  };
+  const checkFields = (f: ArtifactFields | undefined) => {
+    if (f === undefined) return;
+    const parsed = ArtifactFields.safeParse(f);
+    if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join("; "));
+  };
+  const checkLinks = (scope: AuthoringScope, ls: LinkInput[] | undefined) => {
+    for (const l of ls ?? []) visible(scope, l.to);
+  };
+  /** D14: scripts unique case aside within the world; discoveries within their origin layer. */
+  const checkName = (a: Pick<Artifact, "id" | "kind" | "worldId" | "origin">, name: string) => {
+    if (a.kind !== "script" && a.kind !== "discovery") return;
+    const key = name.toLowerCase();
+    for (const other of artifacts.values()) {
+      if (other.id === a.id || other.kind !== a.kind || other.worldId !== a.worldId) continue;
+      if (a.kind === "discovery" && other.origin !== a.origin) continue;
+      const r = latestIn(other.origin, other.id);
+      if (r && !r.tombstone && nameOf(r.fields).toLowerCase() === key) throw refused("name-taken", `There's already a ${a.kind} called ${name}.`);
+    }
+  };
+  const writeLinks = (worldId: WorldId, layer: LayerId, from: ArtifactId, want: LinkInput[], current: FoldedLink[]) => {
+    const wanted = new Set(want.map((l) => linkKey({ from, kind: l.kind, to: l.to })));
+    for (const l of current)
+      if (!wanted.has(linkKey({ from, kind: l.kind, to: l.to })))
+        links.push({ worldId, layer, id: newId<LinkId>(), from, kind: l.kind, to: l.to, attrs: null, gmOnly: l.gmOnly, tombstone: true, number: 0 });
+    want.forEach((l, i) =>
+      links.push({ worldId, layer, id: newId<LinkId>(), from, kind: l.kind, to: l.to, attrs: l.attrs ?? null, gmOnly: l.gmOnly ?? false, tombstone: false, number: i + 1 }));
+  };
+
+  const authoring: AuthoringRepository = {
+    async create(scope, input: NewArtifact) {
+      asGm(scope);
+      checkFields(input.fields);
+      checkFields(input.gmFields);
+      checkLinks(scope, input.links);
+      const layer = layerOf(scope);
+      const a: Artifact = { worldId: scope.worldId, id: newId<ArtifactId>(), kind: input.kind, origin: layer.id, author: scope.userId, authorRole: "gm" };
+      checkName(a, nameOf(input.fields));
+      artifacts.set(a.id, a);
+      revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: 1, fields: { ...input.fields }, gmFields: input.gmFields ? { ...input.gmFields } : null, tombstone: false });
+      writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
+      return fold(scope, a)!;
+    },
+    async revise(scope, id, base, change: ArtifactChange) {
+      asGm(scope);
+      const { a, f } = visible(scope, id);
+      const layer = layerOf(scope);
+      if (layer.id !== a.origin && NOT_OVERLAID.includes(a.kind)) throw refused("not-overlaid", `A ${a.kind} can't be changed outside the layer that made it.`);
+      if (base !== f.base) throw conflict();
+      checkFields(change.fields);
+      checkFields(change.gmFields);
+      checkLinks(scope, change.links);
+      if (layer.id === a.origin && change.fields && "name" in change.fields) checkName(a, nameOf(change.fields));
+      // A revision holds the layer's whole contribution: the change over that layer's previous revision.
+      const prev = latestIn(layer.id, a.id);
+      const gm = change.gmFields || prev?.gmFields ? { ...(prev?.gmFields ?? {}), ...(change.gmFields ?? {}) } : null;
+      revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: base + 1, fields: { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, gmFields: gm, tombstone: false });
+      if (change.links) writeLinks(a.worldId, layer.id, a.id, change.links, f.links);
+      return fold(scope, a)!;
+    },
+    async remove(scope, id, base) {
+      asGm(scope);
+      const { a, f } = visible(scope, id);
+      if (base !== f.base) throw conflict();
+      revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layerOf(scope).id, number: base + 1, fields: {}, gmFields: null, tombstone: true });
+    },
+    async get(scope, id) {
+      const a = artifacts.get(id);
+      return a && fold(scope, a);
+    },
+    async list(scope, kind) {
+      return [...artifacts.values()]
+        .filter((a) => a.kind === kind && a.worldId === scope.worldId)
+        .flatMap((a) => fold(scope, a) ?? [])
+        .sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id));
+    },
+    async publish(scope) {
+      asGm(scope);
+      const layer = layerOf(scope);
+      const v: Version = {
+        worldId: scope.worldId,
+        id: newId<VersionId>(),
+        layer: layer.id,
+        number: (latestVersion(layer.id)?.number ?? 0) + 1,
+        base: scope.level === "campaign" ? campaignOf(scope).pin : null,
+        revisions: new Map(),
+        links: latestLinks(links.filter((l) => l.layer === layer.id)),
+      };
+      for (const r of revisions) if (r.layer === layer.id && (v.revisions.get(r.artifactId)?.number ?? 0) < r.number) v.revisions.set(r.artifactId, r);
+      versions.set(v.id, v);
+      return { id: v.id, number: v.number };
+    },
+    async pin(scope, worldVersion) {
+      asGm(scope);
+      const c = campaignOf(scope);
+      const v = versions.get(worldVersion);
+      if (!v || v.worldId !== scope.worldId || v.layer !== worldOf(scope.worldId).layer) throw notFound();
+      c.pin = v.id;
+    },
+  };
+
+  return { accounts, scopes, authoring };
+}

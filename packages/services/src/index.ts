@@ -4,3 +4,4 @@ export * from "./scope.ts";
 export * from "./accounts.ts";
 export * from "./scopes.ts";
 export * from "./authoring.ts";
+export * from "./memory.ts";
