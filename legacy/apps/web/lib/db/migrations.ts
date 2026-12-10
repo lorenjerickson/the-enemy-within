@@ -9,6 +9,7 @@ import { usesOf, withCopies, type EffectUse } from "@/lib/db/effects";
 import { effectToApply, settleEffects } from "@/lib/db/effectCatalog";
 import "@/lib/scriptLibrary"; // its table, which versions copy
 import "@/lib/story"; // its tables too
+import "@/lib/improvise"; // its table and run_id column (P5b-7d-4 fills it in): production's database had the table without it
 import { backfillCampaignVersions, backfillVersions, campaignPin, latestCampaignVersion, latestWorldVersion, publishCampaign, publishWorld } from "@/lib/db/versions";
 import { PLAY_RUN } from "@/lib/db/runState";
 
