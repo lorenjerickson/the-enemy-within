@@ -35,9 +35,14 @@ These terms join G0b's list (section 0 there) and mean only this.
 
 ## 1. The shape in one page
 
-- **Two kinds of stream.** Every run has one stream; every player's character has one stream for what happens to it
-  outside runs (the Tavern) and for joining and leaving runs. Authoring (worlds and campaigns) isn't evented: it's
-  versioned editing (plan, M13).
+- **Two kinds of stream, never both for the same moment.** Every run has one stream, and it records everything that
+  happens in the run, including every change to a player's character while it's in that run. Every player's
+  character has one stream for what happens to it **outside** runs (the Tavern) and two markers per run, joined and
+  left. So a hazard that catches a player's character and three goblins is one event in the run's stream, with every
+  character's damage in it; nothing is written to the character's stream. The character's history is its own stream
+  with each run's span spliced in between its markers (EV2, EV4). The only writes to both kinds of stream are the
+  joined and left markers, made in the same transaction as the run's event (EV2). Authoring (worlds and campaigns)
+  isn't evented: it's versioned editing (plan, M13).
 - **Commands in, events out.** A command is checked (rights, scope, the rules), the engine decides what happens, and
   the outcome is appended as one or more events in a single transaction, with the projections updated in that same
   transaction. A refused command leaves nothing.
@@ -64,7 +69,10 @@ These terms join G0b's list (section 0 there) and mean only this.
   done to it in the Tavern (levelling, buying, selling, mending, upgrading: question 2a), its player changing, its
   memorial, and two markers per run it plays in: **joined run** (which run, at which position of the run's stream)
   and **left run** (at which position, and why: the run ended, the GM wrote it out, it died). Between those markers,
-  the character's history is the run stream's events that touched it (EV4). Since a character is in at most one run
+  the character's history is the run stream's events that touched it (EV4): nothing that happens to the character
+  in a run is copied into its own stream, so there's nothing to keep in step. The markers are appended in the same
+  transaction as the run's CharacterJoinedRun or CharacterLeftRun, so the two streams always agree on where the
+  character is; while it's in a run, its stream accepts no command (Tavern actions wait until it leaves). Since a character is in at most one run
   at a time (M28), its history is one sequence: its own stream's events with each run's span spliced in at its
   markers. Campaign characters and run characters (M28) have no stream of their own: they live in the run's stream.
 - **EV3. Positions.** A stream's events are numbered 1, 2, 3… with no gaps. Appending names the position the writer
