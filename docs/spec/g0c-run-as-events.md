@@ -528,7 +528,7 @@ everyone who witnessed it, EV13).
 
 | Event | Asked by | Changes |
 |---|---|---|
-| DiscoveryMade (in the run) | **GM** | the run's discoveries (M42, Q17) |
+| DiscoveryAuthored (by the GM, in the run; undiscovered until revealed) | **GM** | the run's discoveries (M42, Q17) |
 | RevealAttempted (who, path, roll, DC, outcome) | rules (proximity, encounter); player (Search, examine) | attempts, for retries (M46) |
 | DiscoveryRevealed (to whom, path, reason) | rules; **GM** (table play, an NPC: Q13) | knowledge, "knows" links (M46, M64) |
 | GrantGiven (item to the finder, modifier, map knowledge, assertion, objective) | rules, with the reveal | inventory, modifiers, fog of war, knowledge, objectives (M43) |
