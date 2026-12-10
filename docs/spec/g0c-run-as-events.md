@@ -231,7 +231,13 @@ These terms join G0b's list (section 0 there) and mean only this.
   - at a **rebase**, before and after (so a merge's state is at hand for the conflicts view, M10a);
   - at the end of **every round** in an encounter (so the GM's scrub and undo of the last round, s:53, s:54, start
     from it);
-  - every **500 events** otherwise, so no rebuild folds more than that (the number is a setting, tuned in G4);
+  - otherwise, when **measured cost** says so, not at a fixed count (Loren, r:234: a complex round can make more than
+    500 changes). What's measured, per run (beside EV8a's figures): how long a rebuild from the latest snapshot takes,
+    how many events and changes it folds, and how long a snapshot takes to write and how big it is. A snapshot is
+    taken when a rebuild from the latest one would exceed a **rebuild-time target** (a setting, starting at a second,
+    adjusted from what play shows), so a run of simple events goes a long way between snapshots and a run of heavy
+    rounds gets them more often. A snapshot is only ever taken **between decisions**, never inside one correlation (a
+    round's resolution, a walk, a script run: EV11), however many changes that decision makes;
   - for a character stream, when it joins and leaves a run.
 - **EV25. What it holds:** the stream and position it was taken at, the pins in force (EV18), the version of the
   projection rules (EV22), the projected state, and an **outcome digest** (EV27).
