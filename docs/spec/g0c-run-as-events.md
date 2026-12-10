@@ -512,7 +512,9 @@ everyone who witnessed it, EV13).
 | Event | Asked by | Changes |
 |---|---|---|
 | EncounterStarted (level, members) / ActorJoinedEncounter / ActorLeftEncounter / EncounterEnded | **GM**; rules (link taken) | encounters (M58, s:48) |
-| InitiativeRolled (each actor's dice, the order) | players; rules for the GM's creatures | turn order for ties |
+| RollRequested (type: initiative), one per player's actor | rules, as the encounter starts | the queue: who still has to roll (13.6) |
+| RollMade (initiative), one per actor | the player; the GM for an absent or slow player; rules, at once, for the GM's creatures | each actor's initiative; who rolled it is recorded, so playback shows who was rolled for in their absence (Loren, r:515) |
+| InitiativeSet (the order) | rules, once every initiative is in | turn order for ties (M58) |
 | RoundOpened | rules; GM | the round |
 | PlanSubmitted (steps) / PlanWithdrawn | player; GM for creatures | plans, hidden until resolution (EV40) |
 | PlanDiceRolled | player before Ready | the plan's dice (F4) |
@@ -587,7 +589,7 @@ producing events above; nothing changes run state behind the store's back (plan,
 | E11 pings, played map effects | Pinged, MapEffectStarted (shared start in its look, EV14) |
 | E12 improvisations | 13.9 |
 | E13 the GM's tools | every **GM** event (EV28) |
-| F1 encounters | Encounter…, InitiativeRolled |
+| F1 encounters | Encounter…, RollRequested and RollMade (initiative), InitiativeSet |
 | F2–F5 plans and resolution | 13.7 |
 | F6–F9 combat, movement, effects, hazards | RoundStepResolved and the events it carries; Hazard…, TriggerFired |
 | F10 waiting for a save | RollRequested (by the rules), RoundResolutionPaused (EV40) |
