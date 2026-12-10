@@ -237,7 +237,20 @@ These terms join G0b's list (section 0 there) and mean only this.
     taken when a rebuild from the latest one would exceed a **rebuild-time target** (a setting, starting at a second,
     adjusted from what play shows), so a run of simple events goes a long way between snapshots and a run of heavy
     rounds gets them more often. A snapshot is only ever taken **between decisions**, never inside one correlation (a
-    round's resolution, a walk, a script run: EV11), however many changes that decision makes;
+    round's resolution, a walk, a script run: EV11), however many changes that decision makes.
+    **How the estimate is worked out** (Loren, r:236). A rebuild runs the same projection rules over the same events
+    that live play already ran when each command was handled (EV20), so play measures it as it goes:
+    1. each command's handling already times its projection update (EV8a); the run keeps a running total of those
+       times since its latest snapshot;
+    2. the estimate of a rebuild is the time to load the latest snapshot (measured the last time it was loaded, or
+       from its size) plus that running total, multiplied by a **calibration factor** (starting at 1);
+    3. after each commit, if the estimate is over the target, a snapshot is taken of the projections as they stand at
+       that position (they're already current, so it's a copy, not a fold), in the background, outside the queue
+       (EV8a), and the running total starts again from zero;
+    4. whenever a real rebuild happens (a server restart, an undo, a rules change, the digest check in EV27), its
+       actual time is compared with what the estimate said, and the calibration factor is moved toward the ratio, so
+       the estimate follows what rebuilds really cost on that server.
+    Nothing here needs a model of what each event costs: the cost is measured, event by event, in live play;
   - for a character stream, when it joins and leaves a run.
 - **EV25. What it holds:** the stream and position it was taken at, the pins in force (EV18), the version of the
   projection rules (EV22), the projected state, and an **outcome digest** (EV27).
