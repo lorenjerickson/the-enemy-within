@@ -304,7 +304,8 @@ undo") and the Tavern's undo in G0b question 2a.
   player-facing parts (EV12), with the fog of war and knowledge they had **then** (folded to that moment), not what
   they know now. The GM sees everything, including their corrections, marked as the GM's. "Previously on…" (b:56) is a player's playback of the last session at the
   recap pace (EV34a).
-- **EV36. The GM's scrub** of the last round (F11, s:53) is playback: it moves the view, not the run.
+- **EV36. Scrubbing** through a round's playback, by the GM and by players as today (F11, s:53, Loren r:289), is
+  playback: it moves the viewer's view, not the run; a player scrubs their own film (EV35).
 
 ## 10. Pins and rebases in the stream
 
