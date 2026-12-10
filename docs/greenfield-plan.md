@@ -32,7 +32,7 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
 
 ## Tier 1: technical architecture
 
-**G0. The specification (no code).** One document, reviewed before anything is built:
+**G0. The specification (no code).** **Signed off by Loren 2026-12-10** (the proofs, checks 6 and 7: [docs/spec/g0-proofs.md](spec/g0-proofs.md)). One document, reviewed before anything is built:
 - The domain model: worlds, campaigns, runs, players; definitions and instances (creatures and characters, placements
   and tokens, discoveries belonging to anything the players
   can interact with, a secret being a discovery not yet discovered: 43 decided); the actor and its capabilities (P2-6e, P2-D4, P2-D5), its one

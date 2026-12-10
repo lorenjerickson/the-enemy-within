@@ -17,9 +17,9 @@ or engine does, citing the approved spec (M… in G0b, EV… in G0c, D… in G0d
 | 3. Worked scenarios | G0c section 15 (all 78, as commands and events; 10, 11 and 54 retired) | Done |
 | 4. Today's data mapped | G0d section 13 (all 90 tables) and G0e API-6a (accounts) | Done |
 | 5. The schema derived and traced back | G0d sections 11 and 12 | Done |
-| 6. The services' contracts freed of SQLite | Section 2 below | Done here, for review |
-| 7. The engine's needs | Section 3 below | Done here, for review |
-| 8. Loren's review and sign-off | After this document | Waiting |
+| 6. The services' contracts freed of SQLite | Section 2 below | Done |
+| 7. The engine's needs | Section 3 below | Done |
+| 8. Loren's review and sign-off | After this document | **Signed off by Loren 2026-12-10** |
 
 ## 2. Check 6: the services' contracts, freed of SQLite
 
