@@ -491,9 +491,14 @@ as such in the GM's log. "Rules" means it follows by itself from another event.
 
 | Event | Asked by | Changes |
 |---|---|---|
-| RollRequested (type, bonuses, (dis)advantage, visibility, queue place) | **GM** | the queue (M57, s:56) |
+| RollRequested (type, bonuses, (dis)advantage, visibility, queue place; asked by the GM or by the rules for a cause, with every save that throw decides) | **GM**; rules (a hazard catching someone, an effect landing) | the queue (M57, s:56) |
 | RollMade (formula, faces, result, rolled by player or GM for them) | player: roll; GM for an absent player | the request settled; result to its cause (EV16) |
-| SaveAsked (one throw for every save in an interaction) / SaveMade | rules | as RollRequested and RollMade; the GM sees only the result (M57, question 11) |
+
+One request and one roll, whoever asks (Loren, r:494: a rules-raised save is the same thing as the GM's request).
+What differs is carried in the request: who asked (the GM, or the rules for a cause such as a hazard or an effect);
+its visibility (the GM's choice, or for the rules' requests the default: the player sees the dice and the result, the
+GM only the result, M57); and how many saves the one throw decides (one per interaction, each with its own modifier,
+wa).
 | Assisted (helper, whose roll) | player (Assist) | advantage on that roll (s:51) |
 
 ### 13.7 Encounters and rounds
@@ -579,7 +584,7 @@ producing events above; nothing changes run state behind the store's back (plan,
 | F1 encounters | Encounter…, InitiativeRolled |
 | F2–F5 plans and resolution | 13.7 |
 | F6–F9 combat, movement, effects, hazards | RoundStepResolved and the events it carries; Hazard…, TriggerFired |
-| F10 waiting for a save | SaveAsked, RoundResolutionPaused (EV40) |
+| F10 waiting for a save | RollRequested (by the rules), RoundResolutionPaused (EV40) |
 | F11 playback, scrub | playback (EV33–EV36) |
 | F12 stories | RoundStoryWritten |
 | G1–G3 discoveries, objectives | 13.8 |
@@ -623,15 +628,15 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
 | 26 | Authoring; CharacterJoinedRun → CharacterPlaced at the party start. |
 | 27 | Run A: LockPicked (roll) → DoorUnlocked, DoorOpened. Run B: nothing; the definition's starting value stands (M39). |
 | 28 | Witnesses and Seen fold into each character's fog of war per level (EV13, EV19). |
-| 29 | WalkTaken stopped by the pit → HazardSprang (SaveAsked/SaveMade, Damaged) → Hid off; later Search → TriggerFound; GM: HazardRearmed. |
+| 29 | WalkTaken stopped by the pit → HazardSprang (RollRequested by the rules / RollMade, Damaged) → Hid off; later Search → TriggerFound; GM: HazardRearmed. |
 | 30 | HazardSprang → HazardSpent (once-only); the map part's run value is spent. |
-| 31 | TriggerFired (plate) → HazardActivated; mid-round, the cloud is active from the next RoundOpened (rules); SoundPlayed (hiss) witnessed by hearing even when hidden; SaveMade fail → EffectLanded (Poisoned). |
+| 31 | TriggerFired (plate) → HazardActivated; mid-round, the cloud is active from the next RoundOpened (rules); SoundPlayed (hiss) witnessed by hearing even when hidden; RollMade fails the save → EffectLanded (Poisoned). |
 | 32 | Action → MapPartAdded (fire wall, run-made); crossing → HazardSprang, LingeringHarmBuilt; leaving → LingeringHarmDecayed as ClockAdvanced passes; HazardSpent. |
 | 33 | LevelLinkTaken; the burn is an effect instance on the character, so it goes with it (M33). |
 | 34 | ImprovisationAsked → ImprovisationRuled (2 s, Might DC 12) → AreaPlaced → RollMade (plain miss) → AreaMovedByGM, or natural 1 → AreaScattered (d8); the oil lands → TerrainAdded (oil, Flammable, Slippery); next round the torch → TerrainChanged (lit; a burning hazard starts) → HazardSprang ×n → HazardSpent and TerrainRemoved after 3 rounds. |
-| 35 | WalkTaken through never-shown gas → SaveAsked (player sees their dice, GM the result) → SaveMade → EffectLanded; EffectTicked per 6 s walked. |
+| 35 | WalkTaken through never-shown gas → RollRequested by the rules (player sees their dice, GM the result) → RollMade → EffectLanded; EffectTicked per 6 s walked. |
 | 36 | TerrainChanged (fire thaws the pond to deep water, permanent; a cone of cold freezes the harbour: Frozen, Slippery). Speed halving is the actor's assembly from the terrain's trait (M31). |
-| 37 | Aura on the ghoul's effect: moving within 10 ft → SaveAsked; a pass recorded on the effect instance until they leave (EffectLanded / EffectEnded). |
+| 37 | Aura on the ghoul's effect: moving within 10 ft → RollRequested by the rules; a pass recorded on the effect instance until they leave (EffectLanded / EffectEnded). |
 | 38 | TriggerFired (plate) → HazardSprang (darts); TriggerFound for the plate doesn't touch the darts; lever Interact → TriggerFired → DoorOpened (trap door) over the acid pool. |
 | 39 | MapEffectStarted (fog, 10 ft); sight, witnesses, targets and Hide read it (EV13). |
 | 40 | HazardSprang with no witness among the player's characters → nothing shown; EffectLanded on someone they see is shown (EV13). |
