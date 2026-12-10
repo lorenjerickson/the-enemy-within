@@ -1,0 +1,394 @@
+/**
+ * PostgreSQL accounts, scopes and authoring (G1 task 12): the same contracts as the in-memory ones
+ * (packages/services/src/contracts/g1.ts). Every call is one transaction in its proved scope's context (tx.ts), so
+ * row-level security keeps it inside its world whatever the query says. The fold (D12) is SQL: a campaign's draft is
+ * its pinned world version's manifest with the campaign layer's latest revisions laid over it, field by field (`||`).
+ */
+import type pg from "pg";
+import {
+  ArtifactFields,
+  NOT_OVERLAID,
+  UUID_V7,
+  type AccountRole,
+  type ArtifactId,
+  type ArtifactKind,
+  type CampaignId,
+  type InvitationId,
+  type LayerId,
+  type LinkId,
+  type UserId,
+  type VersionId,
+  type WorldId,
+} from "@wanderlust/domain";
+import {
+  conflict,
+  forbidden,
+  invalid,
+  newId,
+  notFound,
+  refused,
+  stampProved,
+  type Account,
+  type AccountsRepository,
+  type Acting,
+  type Address,
+  type AuthoringRepository,
+  type AuthoringScope,
+  type CampaignScope,
+  type CampaignSummary,
+  type FoldedArtifact,
+  type FoldedLink,
+  type Invitation,
+  type LinkInput,
+  type RunScope,
+  type RunSummary,
+  type Scope,
+  type ScopesRepository,
+  type WorldScope,
+  type WorldSummary,
+} from "@wanderlust/services";
+import { inScope, withContext, type Context } from "./tx.ts";
+
+type Client = pg.PoolClient;
+
+/** Database errors the contracts name: a taken name, a revision someone else just wrote, a broken rule. */
+function translate(e: unknown): never {
+  const err = e as { code?: string; constraint?: string; message?: string };
+  if (err.code === "23505" && err.constraint === "artifact_name_key") throw refused("name-taken", "That name is taken.");
+  if (err.code === "23505" && err.constraint === "app_user_email_key") throw conflict("That email already has an account.");
+  if (err.code === "23505") throw conflict();
+  if (err.code === "23514") throw invalid(err.message ?? "That breaks a rule.");
+  throw e;
+}
+const run = async <T>(p: Promise<T>) => {
+  try {
+    return await p;
+  } catch (e) {
+    translate(e);
+  }
+};
+const isId = (v: unknown) => typeof v === "string" && UUID_V7.test(v);
+const nameOf = (f: ArtifactFields | undefined) => (typeof f?.name === "string" ? f.name : "");
+
+export function postgresRepositories(pool: pg.Pool) {
+  const ctx = <T>(c: Context, fn: (client: Client) => Promise<T>) => run(withContext(pool, c, (_, client) => fn(client)));
+  const scoped = <T>(s: Scope, fn: (client: Client) => Promise<T>) => run(inScope(pool, s, (_, client) => fn(client)));
+
+  // ── accounts (not in a world: no row-level security) ──
+  const ACCOUNT = `SELECT u.id, u.email, u.auth0_subject, u.removed_at,
+      COALESCE(array_agg(r.role::text ORDER BY r.role::text) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
+    FROM app_user u LEFT JOIN user_role r ON r.user_id = u.id`;
+  const account = (r: any): Account => ({ id: r.id, email: r.email, roles: r.roles, auth0Subject: r.auth0_subject, removedAt: r.removed_at });
+  const invitationOf = (r: any): Invitation => ({
+    id: r.id, email: r.email, roles: [...r.roles].sort(), invitedBy: r.invited_by, userId: r.user_id,
+    createdAt: r.created_at, sentAt: r.sent_at, acceptedAt: r.accepted_at,
+  });
+  const exists = async (c: Client, id: UserId) => {
+    if (!isId(id) || !(await c.query("SELECT 1 FROM app_user WHERE id = $1", [id])).rowCount) throw notFound("No such account.");
+  };
+  const makeUser = async (c: Client, email: string, roles: AccountRole[]) => {
+    const id = newId<UserId>();
+    await c.query("INSERT INTO app_user (id, email) VALUES ($1, $2)", [id, email]);
+    for (const role of new Set(roles)) await c.query("INSERT INTO user_role (user_id, role) VALUES ($1, $2)", [id, role]);
+    return id;
+  };
+  /** There must always be an admin: counted under a lock, so two removals at once can't take the last two. */
+  const keepAnAdmin = async (c: Client, id: UserId) => {
+    await c.query("LOCK TABLE user_role IN SHARE ROW EXCLUSIVE MODE");
+    const { rows } = await c.query(
+      `SELECT bool_or(u.id = $1) AS mine, count(*)::int AS n FROM user_role r JOIN app_user u ON u.id = r.user_id
+       WHERE r.role = 'admin' AND u.removed_at IS NULL`, [id]);
+    if (rows[0].mine && rows[0].n <= 1) throw refused("last-admin", "There must always be an admin.");
+  };
+  const byIdIn = async (c: Client, id: UserId) =>
+    isId(id) ? (await c.query(`${ACCOUNT} WHERE u.id = $1 GROUP BY u.id`, [id])).rows.map(account)[0] : undefined;
+
+  const accounts: AccountsRepository = {
+    create: (email, roles) => ctx({}, async (c) => (await byIdIn(c, await makeUser(c, email, roles)))!),
+    byId: (id) => ctx({}, (c) => byIdIn(c, id)),
+    byEmail: (email) => ctx({}, async (c) => (await c.query(`${ACCOUNT} WHERE lower(u.email) = lower($1) GROUP BY u.id`, [email])).rows.map(account)[0]),
+    list: () => ctx({}, async (c) => (await c.query(`${ACCOUNT} GROUP BY u.id`)).rows.map(account).sort((a, b) => a.email.localeCompare(b.email))),
+    grant: (id, role) => ctx({}, async (c) => {
+      await exists(c, id);
+      await c.query("INSERT INTO user_role (user_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING", [id, role]);
+    }),
+    revoke: (id, role) => ctx({}, async (c) => {
+      await exists(c, id);
+      if (role === "admin") await keepAnAdmin(c, id);
+      await c.query("DELETE FROM user_role WHERE user_id = $1 AND role = $2", [id, role]);
+    }),
+    remove: (id) => ctx({}, async (c) => {
+      await exists(c, id);
+      await keepAnAdmin(c, id);
+      await c.query("UPDATE app_user SET removed_at = COALESCE(removed_at, now()) WHERE id = $1", [id]);
+    }),
+    invite: (invitedBy, email, roles) => ctx({}, async (c) => {
+      await exists(c, invitedBy);
+      const userId = await makeUser(c, email, roles);
+      const { rows } = await c.query(
+        "INSERT INTO invitation (id, email, roles, invited_by, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+        [newId<InvitationId>(), email, [...new Set(roles)], invitedBy, userId]);
+      return invitationOf(rows[0]);
+    }),
+    invitations: () => ctx({}, async (c) => (await c.query("SELECT * FROM invitation ORDER BY created_at, id")).rows.map(invitationOf)),
+    markSent: (id) => ctx({}, async (c) => {
+      if (!isId(id) || !(await c.query("UPDATE invitation SET sent_at = COALESCE(sent_at, now()) WHERE id = $1", [id])).rowCount) throw notFound();
+    }),
+    markAccepted: (id) => ctx({}, async (c) => {
+      if (!isId(id) || !(await c.query("UPDATE invitation SET accepted_at = COALESCE(accepted_at, now()) WHERE id = $1", [id])).rowCount) throw notFound();
+    }),
+  };
+
+  // ── scopes ──
+  const summary = (r: any): WorldSummary => ({ id: r.id, name: r.name, namingTheme: r.naming_theme, gmUserId: r.gm_user_id });
+  const campaignSummary = (r: any): CampaignSummary => ({ id: r.id, name: r.name, pinnedWorldVersionId: r.pinned_world_version_id });
+  const runSummary = (r: any): RunSummary => ({
+    id: r.id, campaignId: r.campaign_id, name: r.name, status: r.status, pinnedCampaignVersionId: r.pinned_campaign_version_id,
+  });
+  const byName = <T extends { name: string }>(xs: T[]) => xs.sort((a, b) => a.name.localeCompare(b.name));
+  const layerId = async (c: Client, kind: "world" | "campaign", scopeId: string): Promise<LayerId> =>
+    (await c.query("SELECT id FROM layer WHERE kind = $1 AND scope_id = $2", [kind, scopeId])).rows[0].id;
+  const latestVersion = async (c: Client, layer: LayerId): Promise<VersionId | null> =>
+    (await c.query("SELECT id FROM version WHERE layer_id = $1 ORDER BY number DESC LIMIT 1", [layer])).rows[0]?.id ?? null;
+  const asGm = async (c: Client, s: Scope) => {
+    const { rows } = await c.query("SELECT gm_user_id FROM world WHERE id = $1", [s.worldId]);
+    if (!rows[0]) throw notFound();
+    if (s.as !== "gm" || rows[0].gm_user_id !== s.userId) throw forbidden("Only the world's GM can do that.");
+  };
+  const campaignRow = async (c: Client, s: { campaignId: CampaignId }) => {
+    const row = isId(s.campaignId) ? (await c.query("SELECT * FROM campaign WHERE id = $1", [s.campaignId])).rows[0] : undefined;
+    if (!row) throw notFound();
+    return row;
+  };
+
+  const scopes = {
+    createWorld: (gm: UserId, name: string, namingTheme: string | null = null) => {
+      const id = newId<WorldId>();
+      return ctx({ worldId: id, userId: gm, as: "gm" }, async (c) => {
+        await exists(c, gm);
+        await c.query("INSERT INTO world (id, gm_user_id, name, naming_theme) VALUES ($1, $2, $3, $4)", [id, gm, name, namingTheme]);
+        await c.query("INSERT INTO layer (world_id, id, kind, scope_id) VALUES ($1, $2, 'world', $1)", [id, newId<LayerId>()]);
+        return stampProved<WorldScope>({ level: "world", worldId: id, userId: gm, as: "gm" });
+      });
+    },
+    worldsOf: (gm: UserId) => ctx({ userId: gm }, async (c) =>
+      byName((await c.query("SELECT * FROM world WHERE gm_user_id = $1", [gm])).rows.map(summary))),
+    world: (s: Scope) => scoped(s, async (c) => {
+      const row = (await c.query("SELECT * FROM world WHERE id = $1", [s.worldId])).rows[0];
+      if (!row) throw notFound();
+      return summary(row);
+    }),
+    createCampaign: (s: WorldScope, name: string) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const worldLayer = await layerId(c, "world", s.worldId);
+      const id = newId<CampaignId>();
+      await c.query("INSERT INTO campaign (world_id, id, name, pinned_world_version_id) VALUES ($1, $2, $3, $4)",
+        [s.worldId, id, name, await latestVersion(c, worldLayer)]);
+      await c.query("INSERT INTO layer (world_id, id, kind, scope_id, parent_layer_id) VALUES ($1, $2, 'campaign', $3, $4)",
+        [s.worldId, newId<LayerId>(), id, worldLayer]);
+      return stampProved<CampaignScope>({ level: "campaign", worldId: s.worldId, campaignId: id, userId: s.userId, as: s.as });
+    }),
+    campaigns: (s: WorldScope) => scoped(s, async (c) => byName((await c.query("SELECT * FROM campaign")).rows.map(campaignSummary))),
+    campaign: (s: CampaignScope | RunScope) => scoped(s, async (c) => campaignSummary(await campaignRow(c, s))),
+    createRun: (s: CampaignScope, name: string) => scoped(s, async (c) => {
+      await asGm(c, s);
+      await campaignRow(c, s);
+      const campaignLayer = await layerId(c, "campaign", s.campaignId);
+      const id = newId<RunScope["runId"]>();
+      await c.query("INSERT INTO run (world_id, id, campaign_id, name, pinned_campaign_version_id) VALUES ($1, $2, $3, $4, $5)",
+        [s.worldId, id, s.campaignId, name, await latestVersion(c, campaignLayer)]);
+      await c.query("INSERT INTO layer (world_id, id, kind, scope_id, parent_layer_id) VALUES ($1, $2, 'run', $3, $4)",
+        [s.worldId, newId<LayerId>(), id, campaignLayer]);
+      return stampProved<RunScope>({ level: "run", worldId: s.worldId, campaignId: s.campaignId, runId: id, userId: s.userId, as: s.as });
+    }),
+    runs: (s: CampaignScope) => scoped(s, async (c) =>
+      byName((await c.query("SELECT * FROM run WHERE campaign_id = $1", [s.campaignId])).rows.map(runSummary))),
+    prove: (userId: UserId, address: Address, as: Acting) => {
+      const ids = [address.worldId, address.campaignId, address.runId].filter((x) => x !== undefined);
+      if (!ids.every(isId)) return Promise.reject(notFound());
+      // The proof is read as the application, not the player's role: it only reads the chain and the world's GM.
+      return ctx({ worldId: address.worldId, userId }, async (c) => {
+        const w = (await c.query("SELECT gm_user_id FROM world WHERE id = $1", [address.worldId])).rows[0];
+        if (!w) throw notFound();
+        if (address.campaignId !== undefined && !(await c.query("SELECT 1 FROM campaign WHERE id = $1", [address.campaignId])).rowCount) throw notFound();
+        if (address.runId !== undefined
+          && !(await c.query("SELECT 1 FROM run WHERE id = $1 AND campaign_id = $2", [address.runId, address.campaignId])).rowCount) throw notFound();
+        if (as === "gm" && w.gm_user_id !== userId) throw forbidden("Only the world's GM can act as its GM.");
+        const base = { worldId: address.worldId, userId, as };
+        if (address.runId !== undefined) return stampProved<RunScope>({ ...base, level: "run", campaignId: address.campaignId!, runId: address.runId });
+        if (address.campaignId !== undefined) return stampProved<CampaignScope>({ ...base, level: "campaign", campaignId: address.campaignId });
+        return stampProved<WorldScope>({ ...base, level: "world" });
+      });
+    },
+  } as unknown as ScopesRepository;
+
+  // ── authoring ──
+
+  /** The scope's own layer, and the version folded beneath it (a campaign's pinned world version). */
+  const stackOf = async (c: Client, s: AuthoringScope): Promise<{ layer: LayerId; pin: VersionId | null }> => {
+    if (s.level === "world") return { layer: await layerId(c, "world", s.worldId), pin: null };
+    const row = await campaignRow(c, s);
+    return { layer: await layerId(c, "campaign", s.campaignId), pin: row.pinned_world_version_id };
+  };
+
+  /**
+   * The fold (D12), for one artifact or every artifact of a kind: the pinned version's revision (lower) with the
+   * layer's latest revision (upper) laid over it, top-level field by field. A tombstone in either hides it, and it's
+   * seen only if its origin layer is in the stack.
+   */
+  const FOLD = `
+    WITH lower AS (
+      SELECT r.* FROM manifest_entry m
+      JOIN revision r ON r.world_id = m.world_id AND r.artifact_id = m.artifact_id AND r.layer_id = m.revision_layer_id AND r.number = m.revision_number
+      WHERE m.version_id = $2
+    ), upper AS (
+      SELECT DISTINCT ON (artifact_id) * FROM revision WHERE layer_id = $1 ORDER BY artifact_id, number DESC
+    )
+    SELECT a.id, a.kind, ol.kind AS origin,
+      COALESCE(lo.fields, '{}') || COALESCE(up.fields, '{}') AS fields,
+      CASE WHEN lo.gm_fields IS NULL AND up.gm_fields IS NULL THEN NULL
+           ELSE COALESCE(lo.gm_fields, '{}') || COALESCE(up.gm_fields, '{}') END AS gm_fields,
+      COALESCE(up.number, 0) AS base
+    FROM artifact a
+    JOIN layer ol ON ol.world_id = a.world_id AND ol.id = a.origin_layer_id
+    LEFT JOIN lower lo ON lo.artifact_id = a.id
+    LEFT JOIN upper up ON up.artifact_id = a.id
+    WHERE NOT COALESCE(lo.tombstone, false) AND NOT COALESCE(up.tombstone, false)
+      AND ((a.origin_layer_id = $1 AND up.artifact_id IS NOT NULL) OR lo.layer_id = a.origin_layer_id)`;
+
+  /** Links folded the same way: per (from, kind, to), the layer's latest row over the pinned version's; order by number. */
+  const LINKS = `
+    WITH lower AS (
+      SELECT l.* FROM manifest_link ml JOIN link l ON l.world_id = ml.world_id AND l.id = ml.link_id
+      WHERE ml.version_id = $2 AND l.from_artifact_id = ANY($3)
+    ), upper AS (
+      SELECT DISTINCT ON (from_artifact_id, kind, to_artifact_id) * FROM link
+      WHERE layer_id = $1 AND from_artifact_id = ANY($3)
+      ORDER BY from_artifact_id, kind, to_artifact_id, created_at DESC, number DESC
+    ), folded AS (
+      SELECT COALESCE(u.id, lo.id) AS id, COALESCE(u.from_artifact_id, lo.from_artifact_id) AS from_id,
+        COALESCE(u.kind, lo.kind) AS kind, COALESCE(u.to_artifact_id, lo.to_artifact_id) AS to_id,
+        CASE WHEN u.id IS NULL THEN lo.attrs ELSE u.attrs END AS attrs, COALESCE(u.gm_only, lo.gm_only) AS gm_only,
+        COALESCE(u.tombstone, lo.tombstone) AS tombstone, COALESCE(u.number, lo.number) AS number,
+        COALESCE(u.layer_id, lo.layer_id) AS layer_id
+      FROM lower lo FULL JOIN upper u
+        ON u.from_artifact_id = lo.from_artifact_id AND u.kind = lo.kind AND u.to_artifact_id = lo.to_artifact_id
+    )
+    SELECT f.*, l.kind AS layer_kind FROM folded f JOIN layer l ON l.id = f.layer_id
+    WHERE NOT f.tombstone ORDER BY f.from_id, f.number`;
+
+  const folded = async (c: Client, s: AuthoringScope, where: string, params: unknown[]): Promise<FoldedArtifact[]> => {
+    const { layer, pin } = await stackOf(c, s);
+    const { rows } = await c.query(`${FOLD} ${where}`, [layer, pin, ...params]);
+    if (!rows.length) return [];
+    const links = new Map<string, FoldedLink[]>();
+    for (const l of (await c.query(LINKS, [layer, pin, rows.map((r) => r.id)])).rows) {
+      const list = links.get(l.from_id) ?? [];
+      list.push({ id: l.id, kind: l.kind, to: l.to_id, attrs: l.attrs, gmOnly: l.gm_only, layer: l.layer_kind });
+      links.set(l.from_id, list);
+    }
+    return rows.map((r) => ({
+      id: r.id, kind: r.kind, origin: r.origin, fields: r.fields, gmFields: r.gm_fields, links: links.get(r.id) ?? [], base: r.base,
+    }));
+  };
+  const getIn = async (c: Client, s: AuthoringScope, id: ArtifactId) =>
+    isId(id) ? (await folded(c, s, "AND a.id = $3", [id]))[0] : undefined;
+  const visible = async (c: Client, s: AuthoringScope, id: ArtifactId) => {
+    const f = await getIn(c, s, id);
+    if (!f) throw notFound();
+    return f;
+  };
+  const checkFields = (f: ArtifactFields | undefined) => {
+    if (f === undefined) return;
+    const parsed = ArtifactFields.safeParse(f);
+    if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join("; "));
+  };
+  const checkLinks = async (c: Client, s: AuthoringScope, ls: LinkInput[] | undefined) => {
+    for (const l of ls ?? []) await visible(c, s, l.to);
+  };
+  const writeRevision = (c: Client, s: AuthoringScope, a: ArtifactId, layer: LayerId, n: number, fields: object, gm: object | null, tombstone = false) =>
+    c.query(
+      `INSERT INTO revision (world_id, artifact_id, layer_id, number, fields, gm_fields, shape_version, tombstone, author_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8)`,
+      [s.worldId, a, layer, n, fields, gm, tombstone, s.userId]);
+  const writeLinks = async (c: Client, s: AuthoringScope, layer: LayerId, from: ArtifactId, want: LinkInput[], current: FoldedLink[]) => {
+    const key = (kind: string, to: string) => `${kind}|${to}`;
+    const wanted = new Set(want.map((l) => key(l.kind, l.to)));
+    const insert = (kind: string, to: string, attrs: unknown, gmOnly: boolean, tombstone: boolean, n: number) =>
+      c.query(
+        `INSERT INTO link (world_id, layer_id, id, from_artifact_id, kind, to_artifact_id, attrs, gm_only, tombstone, number)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [s.worldId, layer, newId<LinkId>(), from, kind, to, attrs === undefined ? null : JSON.stringify(attrs), gmOnly, tombstone, n]);
+    for (const l of current) if (!wanted.has(key(l.kind, l.to))) await insert(l.kind, l.to, null, l.gmOnly, true, 0);
+    for (const [i, l] of want.entries()) await insert(l.kind, l.to, l.attrs, l.gmOnly ?? false, false, i + 1);
+  };
+
+  const authoring: AuthoringRepository = {
+    create: (s, input) => scoped(s, async (c) => {
+      await asGm(c, s);
+      checkFields(input.fields);
+      checkFields(input.gmFields);
+      await checkLinks(c, s, input.links);
+      const { layer } = await stackOf(c, s);
+      const id = newId<ArtifactId>();
+      await c.query("INSERT INTO artifact (world_id, id, kind, origin_layer_id, author_user_id, author_role) VALUES ($1, $2, $3, $4, $5, 'gm')",
+        [s.worldId, id, input.kind, layer, s.userId]);
+      await writeRevision(c, s, id, layer, 1, input.fields, input.gmFields ?? null);
+      await writeLinks(c, s, layer, id, input.links ?? [], []);
+      return (await getIn(c, s, id))!;
+    }),
+    revise: (s, id, base, change) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const f = await visible(c, s, id);
+      const { layer } = await stackOf(c, s);
+      const origin = (await c.query("SELECT origin_layer_id FROM artifact WHERE id = $1", [id])).rows[0].origin_layer_id;
+      if (origin !== layer && NOT_OVERLAID.includes(f.kind)) throw refused("not-overlaid", `A ${f.kind} can't be changed outside the layer that made it.`);
+      if (base !== f.base) throw conflict();
+      checkFields(change.fields);
+      checkFields(change.gmFields);
+      await checkLinks(c, s, change.links);
+      // A revision holds the layer's whole contribution: the change over that layer's previous revision.
+      const prev = (await c.query("SELECT fields, gm_fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, base])).rows[0];
+      const gm = change.gmFields || prev?.gm_fields ? { ...(prev?.gm_fields ?? {}), ...(change.gmFields ?? {}) } : null;
+      await writeRevision(c, s, id, layer, base + 1, { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, gm);
+      if (change.links) await writeLinks(c, s, layer, id, change.links, f.links);
+      return (await getIn(c, s, id))!;
+    }),
+    remove: (s, id, base) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const f = await visible(c, s, id);
+      if (base !== f.base) throw conflict();
+      await writeRevision(c, s, id, (await stackOf(c, s)).layer, base + 1, {}, null, true);
+    }),
+    get: (s, id) => scoped(s, (c) => getIn(c, s, id)),
+    list: (s, kind: ArtifactKind) => scoped(s, async (c) =>
+      (await folded(c, s, "AND a.kind = $3", [kind])).sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id))),
+    publish: (s) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const { layer, pin } = await stackOf(c, s);
+      const number = (await c.query("SELECT COALESCE(max(number), 0) + 1 AS n FROM version WHERE layer_id = $1", [layer])).rows[0].n;
+      const id = newId<VersionId>();
+      await c.query("INSERT INTO version (world_id, id, layer_id, number, base_version_id, published_by) VALUES ($1, $2, $3, $4, $5, $6)",
+        [s.worldId, id, layer, number, s.level === "campaign" ? pin : null, s.userId]);
+      await c.query(
+        `INSERT INTO manifest_entry (world_id, version_id, artifact_id, revision_layer_id, revision_number)
+         SELECT DISTINCT ON (artifact_id) world_id, $1::uuid, artifact_id, layer_id, number FROM revision WHERE layer_id = $2
+         ORDER BY artifact_id, number DESC`, [id, layer]);
+      await c.query(
+        `INSERT INTO manifest_link (world_id, version_id, link_id)
+         SELECT world_id, $1::uuid, id FROM (SELECT DISTINCT ON (from_artifact_id, kind, to_artifact_id) * FROM link WHERE layer_id = $2
+           ORDER BY from_artifact_id, kind, to_artifact_id, created_at DESC, number DESC) latest`, [id, layer]);
+      return { id, number };
+    }),
+    pin: (s, worldVersion) => scoped(s, async (c) => {
+      await asGm(c, s);
+      await campaignRow(c, s);
+      const ok = isId(worldVersion) && (await c.query(
+        "SELECT 1 FROM version v JOIN layer l ON l.id = v.layer_id WHERE v.id = $1 AND l.kind = 'world'", [worldVersion])).rowCount;
+      if (!ok) throw notFound();
+      await c.query("UPDATE campaign SET pinned_world_version_id = $1 WHERE id = $2", [worldVersion, s.campaignId]);
+    }),
+  };
+
+  return { accounts, scopes, authoring };
+}
