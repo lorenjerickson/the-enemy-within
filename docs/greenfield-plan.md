@@ -115,7 +115,7 @@ everything that happens in it an event; its state a projection, rebuilt by repla
 run, like a film; changes pushed over the gateway as they're recorded, so nothing polls (12). Built on NestJS, not a
 separate platform (Loren, 2026-12-08): its CQRS module (`@nestjs/cqrs`: commands, queries, events, aggregates rebuilt
 from their history) is the pattern. It doesn't store events itself, so the store is ours, in PostgreSQL beside
-everything else, or a maintained library on top of `@nestjs/cqrs` that stores them there; G0 picks which.
+everything else, or a maintained library on top of `@nestjs/cqrs` that stores them there; G0 picks which. **Picked (Loren, 2026-12-10, G0c question 1): our own**, behind its own interface, revisited if it grows too complex or an offering in the existing stack appears (Loren prefers buy over build).
 
 **G5. The actor (P2-6e, with P2-D4 and P2-D5).** `Actor` with capabilities gathered from its sources, in the engine
 and on the new base; presence (27) and the background source (28) have their place in it.

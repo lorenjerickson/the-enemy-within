@@ -701,6 +701,12 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
    (witnesses, the character stream's run spans, snapshots with outcome digests, upcasters) would
    have to be built around a library's model rather than in it. Our own keeps one database, one transaction and no
    dependency to outgrow.
+   *Answered (Loren, 2026-12-10):* approved, though Loren generally prefers buy over build: revisit if the event
+   sourcing becomes too complex, especially if an offering within the existing stack (NestJS, PostgreSQL) appears.
+   To keep that cheap, the store sits behind its own interface (append with an expected position, read a stream from
+   a position, snapshots), so a library could replace it without touching handlers or projections. Signs it's time
+   to revisit, checked at each milestone's review from G4 on: the store's own code grows past what one person can
+   hold in their head, or we find ourselves building something a maintained library already does well.
 2. ~~How far back can the GM undo?~~ *Answered (Loren, 2026-12-10):* no undo; corrections only (section 8).
 3. ~~Dice after an undo, and who sees struck events.~~ Withdrawn with undo.
 4. **Walks decided at once** (EV39). *Proposed:* a walk is worked out completely when it's asked, against the state at
