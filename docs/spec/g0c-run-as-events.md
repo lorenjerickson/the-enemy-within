@@ -31,6 +31,7 @@ These terms join G0b's list (section 0 there) and mean only this.
 | Look | How an event is shown: a named look from the visual library with its parameters (EV14, M53). |
 | Undo | The GM striking a stream's events back to a chosen position; the struck events stay in the stream, marked struck (EV28). |
 | Playback | Showing a stream's events again in order, like a film, at a pace, to a moment, as one viewer saw them (EV33, M53). |
+| Tenancy | The server hosting many GMs' worlds at once, each world the boundary of what's whose (EV45). |
 | Rebuild | Folding a stream's events again, from a snapshot or the start, to get a projection's state (EV26). |
 
 ## 1. The shape in one page
@@ -54,6 +55,9 @@ These terms join G0b's list (section 0 there) and mean only this.
   every session's end, and can always be rebuilt from the events.
 - **Undo strikes, never deletes.** The GM can undo back to a point; the events after it stay in the stream, marked
   struck, and projections fold as if they never happened.
+- **Many GMs, one server.** Every event, row and command carries its world, campaign and run; the address is proved
+  on every command and enforced by the database, so play in one GM's world never lands in, slows or shows in
+  another's (section 12a).
 - **Each viewer sees their own film.** Live play and playback filter events by what each viewer's character
   witnessed and knows; the GM sees everything.
 
@@ -310,6 +314,68 @@ Undo is the run's general correction (M46, Q10), and how a round is undone (s:54
   reshapes; it never decides an outcome (EV15). A type that's retired keeps its upcaster for as long as streams hold it.
 - **EV44. Exported runs.** Export moves a campaign's latest version and its pinned world (A9), not runs, so streams
   don't travel between servers today. If they ever do, positions and identities (EV3, EV5) are already global enough.
+
+## 12a. Many GMs at once (multi-tenancy)
+
+Loren, r:57: the server is **multi-tenant**: several GMs host runs of different campaigns on different worlds at the
+same time, and nothing one does may land in, slow down or be seen from another's. G0a already has the pieces (A6: a
+GM's world is their own; A8: the scope is always in the address); this section says what the event store and the
+projections need so every write lands in the right place.
+
+- **EV45. The world is the boundary.** Every artifact, stream, event, projection row, snapshot, link, media asset and
+  job belongs to exactly one **world**, directly or through its campaign and run (M5, M15). A world has one GM (M5,
+  A6), so the GM's tenancy is the set of their worlds. Only three things cross worlds, and each is checked where it
+  does: **users** (one person can play in two GMs' runs, and a GM can play in someone else's campaign as a player:
+  M4), **invitations** (the GM who made them, M2), and the **code** (the engine, the projection rules and upcasters are
+  the same for everyone). A player's character lives in one world (M28), so its stream is inside that world too.
+- **EV46. Every event carries its full address.** The envelope (EV11) records the world, the campaign and the run
+  (or, for a character stream, the world and the character), not just the stream. Denormalized on purpose: any
+  event, row or log line says whose it is without a lookup, and the database can check it (EV48).
+- **EV47. Commands are addressed in full, and the address is proved.** A command names world, campaign and run (A8,
+  G0e's `/worlds/:w/campaigns/:c/runs/:r/…`). Before anything else the server proves the chain: the run belongs to that
+  campaign, the campaign to that world, and the user has rights there (M4). A bare run id is never enough, and
+  nothing infers a scope from "the current one" (wa rule 4). Every artifact a command names (a target, an item, a map
+  part) must be in that run's layer stack (M13: the run's own layer, its pinned campaign version, its pinned world
+  version); one from anywhere else refuses the command, so an identity guessed or copied from another world can't be
+  used, even though identities are global (M15).
+- **EV48. The database enforces it too.** Defense in depth, so a bug in a handler can't write across worlds:
+  - every table that holds world-owned data has the **world** in its key, and references between rows include it
+    (a run's token can only point at a character of the same world), so a cross-world reference is a constraint
+    violation, not a convention (b:51);
+  - **row-level security** in PostgreSQL, keyed on the world (and for players, on what they may read), set at the start
+    of each transaction from the proved address (EV47); a query that forgets its filter returns nothing rather than
+    another GM's rows;
+  - one database and one schema for everyone (not a database or schema per GM), which keeps migrations, the event
+    store and the links table single, with the world key and row-level security doing the separating. G0d works out
+    the keys, policies and partitioning (the event store partitioned by world or run if it grows).
+- **EV49. Nothing shared in memory that belongs to someone.** In a server process, anything cached is keyed by what
+  makes it safe: definitions by their **immutable version** (two runs on the same world version can share one cached
+  copy, since nothing can change it), run state by run and position. There's no "current world" or "current run"
+  held anywhere outside a command's own handling. Each run has its own random source (EV16), its own clock and its own
+  timers and scripts (EV41, EV42).
+- **EV50. Pushes go to the run's room only.** A screen subscribes to a run, and the subscription is authorized like a
+  command (EV47); events fan out only to that run's subscribers, then through each viewer's filter (EV23). A user in
+  two sessions at once (playing in one GM's run, watching another as a spectator) has two subscriptions, each filtered
+  on its own. A player's dashboard across worlds reads only their own characters and runs, by their user.
+- **EV51. Scripts are confined to their run** (M60). A script reaches only its run's state, through the model,
+  scoped to the run; and it has limits (steps, time, memory per run), so a GM's runaway script fails on its own
+  (H2) without slowing anyone else's table.
+- **EV52. Fair shares.** One writer per run (EV8) already keeps runs from blocking each other; on top of that:
+  - commands from all runs share the server's workers fairly (round robin across runs with waiting commands), so a
+    busy run can't starve a quiet one;
+  - rebuilds, snapshots and playback preparation are background jobs, throttled and tagged by world, always behind
+    live commands;
+  - per-GM limits on what costs money or space: OpenAI calls for names and artwork (A10), media storage (G6), and
+    how many runs can be in session at once, each counted by world and GM (section 16, question 6).
+- **EV53. Everything observable is tagged, nothing private is logged.** Metrics, traces and logs carry world,
+  campaign, run and command type (EV8a), so a slow table or a noisy GM can be found; they never carry game content
+  (descriptions, names, journal text, GM-only facets).
+- **EV54. Backups and restores per world.** A database restore to a point in time rolls back every GM at once, so
+  it's for disasters only. A GM's own "put it back" is per world: export and import (A9) for authored content, undo
+  (EV28) for play. Deleting a world deletes everything inside it and nothing else, which the world key (EV48) makes a
+  single, checkable operation.
+- **EV55. Admins run the server, not the games** (M4). An admin sees each world's operational figures (sizes, queue
+  metrics, costs: EV8a, EV52) but not its content, unless they're also a GM or player there (section 16, question 5).
 
 ## 13. The events, area by area
 
@@ -603,3 +669,10 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
    would have stopped them, the walk is cut short there with an event. The alternative is moving walkers a step at a
    time on the server as time passes, which is heavier and only matters when two people act on each other out of
    combat within seconds.
+5. **What admins can see** (EV55). *Proposed:* admins see each world's operational figures (sizes, queue metrics,
+   OpenAI and storage costs) and manage users and roles, but not a world's content (maps, discoveries, journals, play),
+   unless they're also a GM or player there. Support for a GM's problem happens with the GM sharing their screen or
+   exporting the campaign, not by an admin reading their world.
+6. **Per-GM limits** (EV52). *Proposed:* the model records usage per world and GM from the start (OpenAI calls, media
+   bytes, runs in session), and limits are settings with no cap by default, so the first release just measures, and
+   a cap can be set later without a change to the model.
