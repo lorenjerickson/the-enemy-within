@@ -1,3 +1,3 @@
 Read and maintain [BACKLOG.md](BACKLOG.md) for project work and handoffs.
 
-The repository is a pnpm + Turborepo monorepo: the new solution's apps are in `apps/` and its packages in `packages/` (all `@wanderlust/`); the frozen app and everything it uses are in `legacy/apps` and `legacy/packages` (`@tew/`; the old app is `legacy/apps/web`, with its own AGENTS.md), kept as they are until the importer (F8). Run `pnpm dev`, `pnpm test`, `pnpm typecheck`, `pnpm build` from the root.
+The repository is a pnpm + Turborepo monorepo: the new solution's apps are in `apps/` and its packages in `packages/` (all `@wanderlust/`); the frozen app and everything it uses are in `legacy/apps` and `legacy/packages` (`@tew/`; the old app is `legacy/apps/web`, with its own AGENTS.md), kept as they are until the importer (F8). Run `pnpm dev` (the new apps; `pnpm dev:legacy` for the frozen app), `pnpm test`, `pnpm typecheck`, `pnpm build` from the root.

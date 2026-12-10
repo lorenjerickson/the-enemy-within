@@ -2,7 +2,8 @@
   "name": "the-enemy-within",
   "private": true,
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --filter='./apps/*'",
+    "dev:legacy": "turbo run dev --filter='./legacy/apps/*'",
     "build": "turbo run build",
     "start": "pnpm --filter @tew/web start",
     "test": "turbo run test",
