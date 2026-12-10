@@ -209,8 +209,8 @@ with a meaning of its own.
   own wins). The choices are part of the rebase's record (an event in a run, a draft edit in a campaign), so a
   replay merges the same way. This is cheap for the model because versions are immutable and downstream changes are
   keyed by the upstream artifact's identity (M12): the base is always at hand. The same comparison serves change
-  requests in the other direction (J1, deferred). Building the conflicts view can come later than rebasing itself;
-  section 15, question 9. Removed-upstream handling, open in work-areas.md, is now a conflict like any other.
+  requests in the other direction (J1, deferred). Building the conflicts view comes later than rebasing itself
+  (question 9, agreed). Removed-upstream handling, open in work-areas.md, is now a conflict like any other.
 - **M11. Run lifecycle:** set up (session zero, the party joins), playing, then **ended**, either completed or
   terminated early. Ending sends every living character back to the Tavern with its state as it is (J4).
 - **M12. Fork identity.** Because a run is a fork, everything it changed is identifiable against the version it
@@ -782,6 +782,8 @@ Each has a proposal; "agree" accepts it.
    conflicts and the GM's choices from the start (G0c, G0d), and rebasing first ships with the default (downstream
    wins) plus a list of what conflicted; the view for choosing per conflict is built with change requests (38), which
    need the same comparison.
+   *Answered (Loren):* agreed; resolving merge conflicts can come later.
+
 10. **Surviving GM characters** (M28, r:369: keep the idea, sweep the corners). A character the GM placed persists in
    the run until it dies or is removed. The corners, each with a proposal:
    - *Where it is when it's not on a map:* the run keeps a **roster** of its characters who are alive but have no
