@@ -285,9 +285,18 @@ These terms join G0b's and G0c's lists.
 1. **Presence and off-map creatures** (sd 1): one token per character per run (D22, key on character); a character
    leaving a level by a link leaves its encounter (E5, M58); off-map is "no token" (the roster), so a token's level
    is never null.
-2. **Rarity and quality** (sd 2): two fields with their own scales (M19, b:25). Today's "epic" maps to rarity
-   *legendary* with quality *fine*, as the importer's default, which the GM can change (section 13; tell me if epic
-   should map differently).
+2. **Rarity and quality** (sd 2): two fields with their own scales (M19, b:25; Loren, 2026-12-10): **rarity**
+   mundane, uncommon, rare, legendary, unique; **quality** crude, common, fine, exquisite, masterwork. Today's one
+   field mixes both, so the importer maps each value to a pair, which the GM can change after import:
+
+   | Today | Rarity | Quality |
+   |---|---|---|
+   | unique | unique | masterwork |
+   | legendary | legendary | exquisite |
+   | epic | rare | exquisite |
+   | fine | uncommon | fine |
+   | common | mundane | common |
+   | ramshackle | mundane | crude |
 3. **Lasting effects** (sd 3): on the character, `effect_instance.lasting` with `run_id` null (D17, M33, J6).
 4. **Lists of ids** (sd 4): none are kept as lists. What were lists (activatedOn, seenBy, firedFor, targets, waiting)
    are rows: witnesses (D19), link rows, `roll_request`, `encounter_member` (D22), each with foreign keys.
@@ -382,6 +391,7 @@ existed during a migration (`*_new`, `*_by_run`, `migrations_done`, `seeded_effe
    tiers of near-identical tables and three copies of the fold. What the database must enforce stays typed (D14):
    world, layer, kind, names, and every reference as a foreign-keyed link. The cost: a field inside the JSON isn't a
    column, so a query on it (all items heavier than 10 lb) is a JSON expression, indexable where it matters.
-3. **Today's "epic" rarity** (section 11, item 2). *Proposed:* rarity legendary, quality fine, editable after import.
+3. **Today's rarity values mapped to the new scales** (section 11, item 2; scales from Loren, 2026-12-10). *Proposed:*
+   the table there, editable after import.
 4. **`RunImported`** (section 13): an addition to the approved G0c, so today's runs can be imported without the
    history they never recorded. *Proposed:* yes, as described.

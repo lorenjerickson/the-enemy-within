@@ -285,7 +285,7 @@ with a meaning of its own.
 The catalogue (section 0): a world's reusable definitions and a campaign's additions to them, all artifacts (M15),
 versioned with their owner (wa).
 
-- **M19. Item:** type; weight; value; **rarity and quality** as two independent fields with their own scales (b:25);
+- **M19. Item:** type; weight; value; **rarity and quality** as two independent fields with their own scales (b:25): **rarity** mundane, uncommon, rare, legendary, unique (how hard it is to come by); **quality** crude, common, fine, exquisite, masterwork (how well it's made) (Loren, 2026-12-10);
   durability and **materials**, and whether it's exposed (equipped) or protected (packed) for item damage (b:M);
   defense dice (armour); attack and damage dice (weapons); effective range; hands (0, 1, 2); the slots it fits; max
   stack; as a container, capacity and slots; artwork (media); effects it grants while equipped; its actions (B1).
