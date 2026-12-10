@@ -101,9 +101,10 @@ with a meaning of its own.
 | Location | A place in a hierarchy of places; has levels (M37). |
 | Level | One floor or layer of a location, with its map (M37). |
 | Map | A level's picture and how it's measured: overhead, portrait or scenic; never a grid (M36). |
-| Map part | Anything placed on a level: structures, tiles, lights, map effects, sounds, notes, controls, placements, triggers, hazards, the party start, discovery placements (M38). |
+| Map part | Anything placed on a level: structures, tiles, lights, map effects, sounds, notes, controls, placements, triggers, hazards, terrain, the party start, discovery placements (M38). |
 | Map trigger | A zone or interactable thing that fires outcomes (M38). |
 | Hazard | A trap or area that catches actors (M38). |
+| Terrain | What a stretch of a level is made of or covered by (water, ice, oil, mud, rubble), with traits that hazards, effects and actions can change; not a hazard itself (M38, r:483). |
 | Starting value, run value | A map part's state as defined, and as play has left it in a run (M39). |
 
 **The story**
@@ -449,13 +450,18 @@ model has and which belong in the graph.
   - **hazards** (traps and areas, one tool): shape; always active, or dormant until activated (by someone, a trigger,
     a script condition); active for an instant, rounds, or until switched off; whom it catches and when; who it's
     for; how often; stops the mover; visibility (always, once activated or found, never); look and sound; damage and
-    save; effects (copies, M22); lingering harm (build-up, decay); flammable; traits (Frozen, Impassable, Deep,
-    obscures sight); presets (D10). Hazards interact: fire lights the flammable, cold freezes deep water, fire thaws
-    ice (D11);
+    save; effects (copies, M22); lingering harm (build-up, decay); presets (D10);
+  - **terrain** (Loren, r:483: oil and a pond aren't hazards): a shape on a level and what it's made of or covered
+    by (water, ice, oil, mud, rubble), with **traits** (Deep, Frozen, Slippery, Flammable, Impassable, obscures sight)
+    that change how actors move and see there (a frozen pond halves walking speed). Terrain catches no one by
+    itself. Hazards, effects and actions change it (D11): fire lights flammable terrain, which then burns as a
+    hazard for as long as it lasts; cold freezes deep water; fire thaws ice to deep water. Terrain is a map part like
+    the others, with starting values and run values (M39), and terrain left by play (an oil barrel tipped over) is
+    run-made (M40);
   - **where the party starts**, on the world's maps (D13);
   - **discovery placements** (a discovery placed at a position on a location map, DR9; section 9).
 - **M39. Starting value and run value.** Every changeable part of a map part (a door's open and locked, a light's on,
-  a hazard's active and spent, a trigger's armed and found, a tile moved…) has a starting value in its definition and
+  a hazard's active and spent, terrain's traits, a trigger's armed and found, a tile moved…) has a starting value in its definition and
   the run's own value in the run's state; definitions hold no live state and the run's state is only the run's (D14,
   wa rules 1–2).
 - **M40. Run-made map parts:** a wall fixed mid-session, a spider that wandered onto a level, an area an action left:
@@ -690,7 +696,7 @@ its walks are G0d's.
 | D3–D7 structures, tiles, lights, sounds, notes, controls | M38 |
 | D8 placements | M38, M41 |
 | D9 map triggers | M38, M45 |
-| D10, D11 hazards and their interactions | M38 |
+| D10, D11 hazards, terrain and their interactions | M38 |
 | D12 discoveries on anything | M42, M45, M62 |
 | D13 party start | M38 |
 | D14 starting and run values | M39 |

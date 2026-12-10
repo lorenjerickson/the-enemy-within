@@ -480,7 +480,8 @@ as such in the GM's log. "Rules" means it follows by itself from another event.
 | DoorOpened / DoorClosed / DoorLocked / DoorUnlocked / LockPicked (roll) | player (Interact); rules (triggers); **GM** | door run values (M39, s:27) |
 | LightSwitched / MapEffectStarted / MapEffectStopped | rules; scripts; **GM** | lights, map effects (s:39) |
 | HazardActivated / HazardSwitchedOff / HazardSprang (whom, saves, damage) / HazardSpent / HazardRearmed | rules; triggers; scripts; **GM** | hazards (M38, s:29–s:38) |
-| HazardsInteracted (fire lit the oil, cold froze the pond) | rules | hazards' traits (D11, s:34, s:36) |
+| TerrainChanged (what changed it; traits before and after; a hazard it starts, such as burning oil) | rules; scripts; **GM** | terrain's run values (M38, D11, s:34, s:36) |
+| TerrainAdded / TerrainRemoved (run-made: oil spilled, a slick burnt away) | rules; **GM** | the run's terrain (M40) |
 | LingeringHarmBuilt / LingeringHarmDecayed | rules, as time passes | per character, per hazard (s:32, s:41) |
 | TriggerFired (whom, outcomes) / TriggerFound / TriggerRearmed | rules; Search; **GM** | triggers (M38, s:38) |
 | MapPartAdded / MapPartChanged / MapPartRemoved (run-made: a wall fixed, an area left by an action) | **GM**; rules | the run's map parts (M40, s:75) |
@@ -627,9 +628,9 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
 | 31 | TriggerFired (plate) → HazardActivated; mid-round, the cloud is active from the next RoundOpened (rules); SoundPlayed (hiss) witnessed by hearing even when hidden; SaveMade fail → EffectLanded (Poisoned). |
 | 32 | Action → MapPartAdded (fire wall, run-made); crossing → HazardSprang, LingeringHarmBuilt; leaving → LingeringHarmDecayed as ClockAdvanced passes; HazardSpent. |
 | 33 | LevelLinkTaken; the burn is an effect instance on the character, so it goes with it (M33). |
-| 34 | ImprovisationAsked → ImprovisationRuled (2 s, Might DC 12) → AreaPlaced → RollMade (plain miss) → AreaMovedByGM, or natural 1 → AreaScattered (d8); next round the torch → HazardsInteracted (lit) → HazardSprang ×n → HazardSpent after 3 rounds. |
+| 34 | ImprovisationAsked → ImprovisationRuled (2 s, Might DC 12) → AreaPlaced → RollMade (plain miss) → AreaMovedByGM, or natural 1 → AreaScattered (d8); the oil lands → TerrainAdded (oil, Flammable, Slippery); next round the torch → TerrainChanged (lit; a burning hazard starts) → HazardSprang ×n → HazardSpent and TerrainRemoved after 3 rounds. |
 | 35 | WalkTaken through never-shown gas → SaveAsked (player sees their dice, GM the result) → SaveMade → EffectLanded; EffectTicked per 6 s walked. |
-| 36 | HazardsInteracted (fire thaws to deep water, permanent; cone of cold freezes the harbour). Speed halving is the actor's assembly from the hazard's trait (M31). |
+| 36 | TerrainChanged (fire thaws the pond to deep water, permanent; a cone of cold freezes the harbour: Frozen, Slippery). Speed halving is the actor's assembly from the terrain's trait (M31). |
 | 37 | Aura on the ghoul's effect: moving within 10 ft → SaveAsked; a pass recorded on the effect instance until they leave (EffectLanded / EffectEnded). |
 | 38 | TriggerFired (plate) → HazardSprang (darts); TriggerFound for the plate doesn't touch the darts; lever Interact → TriggerFired → DoorOpened (trap door) over the acid pool. |
 | 39 | MapEffectStarted (fog, 10 ft); sight, witnesses, targets and Hide read it (EV13). |
@@ -645,7 +646,7 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
 | 49 | Two runs, two streams; nothing shared but definitions. |
 | 50 | CountdownStarted (start time) read by every screen (EV40). |
 | 51 | Assisted → the helped actor's next RollMade records advantage and the helper; if a roll is already waiting, it applies to that one. |
-| 52 | RoundStepResolved (attack at a spot; dice still recorded, no one hit) → HazardsInteracted (torch lights the flammable). |
+| 52 | RoundStepResolved (attack at a spot; dice still recorded, no one hit) → TerrainChanged (the torch lights flammable terrain there). |
 | 53 | Playback a second at a time (EV34, EV36); players can't plan during it (the round is in its playback phase in the run's state); RoundStoryWritten (GM's recap; each player's own story). |
 | 54 | Retired with undo (Loren, 2026-12-10): a round stands; the GM corrects what needs it (EV28). |
 | 55 | PlanSubmitted (guard's reaction watching an ally within 10 ft) → RoundStepResolved (triggered). |
