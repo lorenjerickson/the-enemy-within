@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CampaignId, CharacterId, EffectId, HazardId, LevelId, SessionId, StructureId, TokenId, UserId } from "./ids.ts";
+import { Uuid, CampaignId, CharacterId, EffectId, HazardId, LevelId, SessionId, StructureId, TokenId, UserId } from "./ids.ts";
 import { RollMode } from "./basics.ts";
 
 /**
@@ -57,14 +57,14 @@ export const RollPurpose = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("hide"), levelId: LevelId, tokenId: TokenId, inRound: z.boolean().optional() }),
   z.object({ kind: z.literal("rolloff"), levelId: LevelId, tokenId: TokenId }), // for a contested spot
   z.object({ kind: z.literal("effectSave"), levelId: LevelId, tokenId: TokenId, key: z.string() }), // against an effect landing mid-round
-  z.object({ kind: z.literal("improvise"), id: z.number().int().positive() }),
+  z.object({ kind: z.literal("improvise"), id: Uuid }),
   z.object({ kind: z.literal("landSave"), levelId: LevelId, tokenId: TokenId, source: z.string(), effects: z.array(EffectId) }), // out of a round: effects landing from an item or improvisation
   z.object({ kind: z.literal("hazardSave"), levelId: LevelId, hazardId: HazardId, tokenId: TokenId, when: z.enum(["activated", "enter", "inside", "leave"]) }), // out of a round: a save against a hazard, and what happened (activated on them; they came in, stayed in or left)
 ]);
 export type RollPurpose = z.infer<typeof RollPurpose>;
 
 /** A roll a player is asked to make, for one of their characters; queued (the first asked first). */
-export const RollRequest = z.object({ id: z.number().int().positive(), playerId: UserId, characterId: CharacterId, spec: RollSpec, purpose: RollPurpose, result: RollResult.nullable() });
+export const RollRequest = z.object({ id: Uuid, playerId: UserId, characterId: CharacterId, spec: RollSpec, purpose: RollPurpose, result: RollResult.nullable() });
 export type RollRequest = z.infer<typeof RollRequest>;
 
 /** The round in progress on a level: the turn order (by initiative), the round, and who still has to roll initiative. */

@@ -1,23 +1,30 @@
-import type { CampaignId, RunId, WorldId } from "@wanderlust/domain";
+import type { CampaignId, RunId, UserId, WorldId } from "@wanderlust/domain";
 
 /**
- * Where a service call applies (Loren, 2026-11-29: both ids on every service where they're relevant). A world's
- * definitions (catalogue, maps, media) take a WorldScope; anything a campaign plays (game time, tokens, story, sessions,
- * a map's state) takes a CampaignScope, which names its world too, so a repository can check the campaign is in it.
- * Until Phase 5 the SQLite repositories hold one world and one campaign: `SINGLE` is them, and the repositories refuse
- * any other.
+ * Where a call applies, and who is making it (check 6 S2; G0c EV47; G0d D23). A scope is **proved**: only the scopes
+ * repository makes one, after checking the address chain (run in campaign in world) and the caller's standing there,
+ * so nothing can pass an unchecked id. There is no default world, campaign or run (`SINGLE` is gone): every call
+ * carries its scope, and the database enforces its world (row-level security).
+ *
+ * G1 proves the chain and that a GM is the world's GM; the rest of the rights (players, spectators, admins) is G2's.
  */
-export type WorldScope = { worldId: WorldId };
-export type CampaignScope = { worldId: WorldId; campaignId: CampaignId };
-/** A run's: what its play reads and writes (its game state, its pinned campaign version). Built only at the boundary
- * (docs/work-areas.md, "Storage and scope rules"), never defaulted. */
-export type RunScope = { worldId: WorldId; campaignId: CampaignId; runId: RunId };
+export type Acting = "gm" | "player" | "spectator" | "admin";
 
-/** Today's only world and campaign (SQLite, until Phase 5). */
-export const SINGLE: CampaignScope = { worldId: 1 as WorldId, campaignId: 1 as CampaignId };
+declare const proved: unique symbol;
+type Proved<T> = Readonly<T> & { readonly [proved]: true };
 
-/** For SQLite repositories: anything but today's world and campaign is a mistake, not missing data. */
-export function assertSingle(scope: WorldScope | CampaignScope): void {
-  if (scope.worldId !== SINGLE.worldId || ("campaignId" in scope && scope.campaignId !== SINGLE.campaignId))
-    throw new Error(`Only world ${SINGLE.worldId}, campaign ${SINGLE.campaignId} exist until PostgreSQL (Phase 5): got ${JSON.stringify(scope)}`);
-}
+export type WorldScope = Proved<{ level: "world"; worldId: WorldId; userId: UserId; as: Acting }>;
+export type CampaignScope = Proved<{ level: "campaign"; worldId: WorldId; campaignId: CampaignId; userId: UserId; as: Acting }>;
+export type RunScope = Proved<{ level: "run"; worldId: WorldId; campaignId: CampaignId; runId: RunId; userId: UserId; as: Acting }>;
+export type Scope = WorldScope | CampaignScope | RunScope;
+/** Where authoring writes: a world's layer or a campaign's (G0e API-9). A run's changes are events (G4). */
+export type AuthoringScope = WorldScope | CampaignScope;
+
+/** What a caller asks for before it's proved: ids from a URL (G0e API-5). */
+export type Address = { worldId: WorldId; campaignId?: CampaignId; runId?: RunId };
+
+/**
+ * For repository implementations only: stamps a scope as proved. Call it after the checks `ScopesRepository.prove`
+ * documents, never from a caller.
+ */
+export const stampProved = <S extends Scope>(s: Omit<S, typeof proved>): S => Object.freeze({ ...s }) as S;

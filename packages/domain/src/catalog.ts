@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActionId, CreatureId, EffectId, ItemId, ProfessionId, RankId } from "./ids.ts";
+import { Uuid, ActionId, CreatureId, EffectId, ItemId, ProfessionId, RankId } from "./ids.ts";
 import { Effect } from "./effects.ts";
 import { AreaShape, Attribute, Attributes, Boost, DamageType, DurationUnit, Movement, RollGrant, RollMode, TargetCount, TargetWho, ModifierTarget } from "./basics.ts";
 
@@ -75,7 +75,7 @@ export const Rank = z.object({ id: RankId, professionId: ProfessionId.nullable()
 export type Rank = z.infer<typeof Rank>;
 
 /** What a rank adds while held: a target (an attribute, a skill, health…) and a signed number or dice ("+1", "1d4"). */
-export const RankModifier = z.object({ id: z.number().int().positive(), rankId: RankId, target: ModifierTarget, value: z.string() });
+export const RankModifier = z.object({ id: Uuid, rankId: RankId, target: ModifierTarget, value: z.string() });
 export type RankModifier = z.infer<typeof RankModifier>;
 
 /** Who grants an action: exactly one rank, item or creature. */

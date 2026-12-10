@@ -62,3 +62,45 @@ export type AccountRole = z.infer<typeof AccountRole>;
 /** A run's status (G0b M9, M11). */
 export const RunStatus = z.enum(["set-up", "playing", "ended"]);
 export type RunStatus = z.infer<typeof RunStatus>;
+
+/** Anything JSON can hold: what an artifact's fields are made of. */
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+const JsonValue: z.ZodType<Json> = z.lazy(() =>
+  z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(JsonValue), z.record(z.string(), JsonValue)]),
+);
+
+const ANY_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** The path of the first identity found anywhere in a JSON value, or undefined (G0d D14a). */
+export function identityIn(value: Json, path = ""): string | undefined {
+  if (typeof value === "string") return ANY_UUID.test(value) ? path || "(value)" : undefined;
+  if (Array.isArray(value)) {
+    for (const [i, v] of value.entries()) {
+      const found = identityIn(v, `${path}[${i}]`);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      if (ANY_UUID.test(k)) return `${path}.${k}`;
+      const found = identityIn(v, `${path}.${k}`);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * An artifact's fields (G0d D9, D14a): values and shapes only, never another artifact's identity: every reference is
+ * a link. Each kind's own shape is checked by its Tier 2 slice; this is what every kind shares.
+ */
+export const ArtifactFields = z.record(z.string(), JsonValue).superRefine((fields, ctx) => {
+  const at = identityIn(fields);
+  if (at) ctx.addIssue({ code: "custom", message: `fields hold no identities: references are links (D14a), found one at ${at}` });
+});
+export type ArtifactFields = z.infer<typeof ArtifactFields>;
+
+/** A JSON shape the rules read carries its schema's version (G0d D6). */
+export const ShapeVersion = z.number().int().positive();
+export type ShapeVersion = z.infer<typeof ShapeVersion>;

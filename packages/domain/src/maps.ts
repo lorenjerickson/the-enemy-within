@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AssetId, CampaignId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, SecretId, StructureId, WorldId } from "./ids.ts";
+import { Uuid, AssetId, CampaignId, DiscoveryId, LevelId, LightId, LocationId, MapVfxId, SecretId, StructureId, WorldId } from "./ids.ts";
 import { Look } from "./basics.ts";
 import { Owner } from "./ownership.ts";
 
@@ -105,13 +105,13 @@ export const SecretState = z.object({ campaignId: CampaignId, secretId: SecretId
 export type SecretState = z.infer<typeof SecretState>;
 
 /** A tile placed on a map (an image from the media). */
-export const MapTile = z.object({ id: z.number().int().positive(), levelId: LevelId, assetId: AssetId, col: z.number(), row: z.number(), cols: z.number(), rows: z.number() });
+export const MapTile = z.object({ id: Uuid, levelId: LevelId, assetId: AssetId, col: z.number(), row: z.number(), cols: z.number(), rows: z.number() });
 export type MapTile = z.infer<typeof MapTile>;
 /** The GM's sticky note on a map. */
-export const MapNote = z.object({ id: z.number().int().positive(), levelId: LevelId, x: z.number(), y: z.number(), w: z.number(), h: z.number(), text: z.string() });
+export const MapNote = z.object({ id: Uuid, levelId: LevelId, x: z.number(), y: z.number(), w: z.number(), h: z.number(), text: z.string() });
 export type MapNote = z.infer<typeof MapNote>;
 /** A button on a map's edge that runs a script. */
-export const MapControl = z.object({ id: z.number().int().positive(), levelId: LevelId, edge: z.enum(["top", "right", "bottom", "left"]), icon: z.string(), label: z.string(), script: z.string() });
+export const MapControl = z.object({ id: Uuid, levelId: LevelId, edge: z.enum(["top", "right", "bottom", "left"]), icon: z.string(), label: z.string(), script: z.string() });
 export type MapControl = z.infer<typeof MapControl>;
 /** Where the party arrives on a level. */
 export const PartyStart = z.object({ levelId: LevelId, x: z.number(), y: z.number(), w: z.number(), h: z.number() });
@@ -129,10 +129,10 @@ export const Asset = z.object({
 export type Asset = z.infer<typeof Asset>;
 
 /** A level's ambient sound: a playlist of clips, each looped in turn, layered, played on an event or by hand. */
-export const AmbientClip = z.object({ id: z.number().int().positive(), assetId: AssetId, mode: z.enum(["loop", "layer", "event", "manual"]) });
+export const AmbientClip = z.object({ id: Uuid, assetId: AssetId, mode: z.enum(["loop", "layer", "event", "manual"]) });
 export type AmbientClip = z.infer<typeof AmbientClip>;
-export const AmbientSound = z.object({ id: z.number().int().positive(), levelId: LevelId, name: z.string(), volume: z.number().min(0).max(1), clips: z.array(AmbientClip) });
+export const AmbientSound = z.object({ id: Uuid, levelId: LevelId, name: z.string(), volume: z.number().min(0).max(1), clips: z.array(AmbientClip) });
 export type AmbientSound = z.infer<typeof AmbientSound>;
 /** A sound placed on a map, heard within its radius. */
-export const PositionalSound = z.object({ id: z.number().int().positive(), levelId: LevelId, assetId: AssetId, x: z.number(), y: z.number(), radius: z.number(), volume: z.number().min(0).max(1), loop: z.boolean() });
+export const PositionalSound = z.object({ id: Uuid, levelId: LevelId, assetId: AssetId, x: z.number(), y: z.number(), radius: z.number(), volume: z.number().min(0).max(1), loop: z.boolean() });
 export type PositionalSound = z.infer<typeof PositionalSound>;

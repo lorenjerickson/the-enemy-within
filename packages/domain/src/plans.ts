@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActionId, CampaignId, EffectId, ItemId, LevelId, StructureId, TokenId, TriggerId } from "./ids.ts";
+import { Uuid, ActionId, CampaignId, EffectId, ItemId, LevelId, StructureId, TokenId, TriggerId } from "./ids.ts";
 import { AreaShape, Attribute, Look, TargetCount, TargetWho } from "./basics.ts";
 import { EquipSlot } from "./catalog.ts";
 import { Effect } from "./effects.ts";
@@ -86,7 +86,7 @@ export const PlanStep = z.discriminatedUnion("kind", [
     seconds: z.number().optional(), // Evade / Pursue for so long (none: the rest of the round)
     swap: Refit.optional(),
     put: Put.optional(),
-    improv: z.object({ id: z.number().int().positive(), name: z.string(), seconds: z.number(), cost: z.enum(["action", "bonus", "free"]) }).optional(),
+    improv: z.object({ id: Uuid, name: z.string(), seconds: z.number(), cost: z.enum(["action", "bonus", "free"]) }).optional(),
     dice: StepDice.optional(),
     picks: z.array(Named(TokenId)).optional(), // the targets chosen (several, or which of those in an area)
     door: Named(StructureId).extend({ open: z.boolean() }).optional(), // Interact with a door (open: how it was when planned)
@@ -140,7 +140,7 @@ export type Agreed = z.infer<typeof Agreed>;
 
 /** A player's own idea: asked, agreed by the GM, missed (the GM places where it lands), done or dropped. */
 export const Improvisation = z.object({
-  id: z.number().int().positive(),
+  id: Uuid,
   campaignId: CampaignId,
   levelId: LevelId,
   tokenId: TokenId,

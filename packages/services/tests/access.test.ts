@@ -4,7 +4,7 @@ import type { Role, User, UserId } from "@wanderlust/domain";
 import { MAX_ADMINS, canAuthor, canGrant, canManageUsers, canPlay, canRevoke, canRun, worldsToAuthor } from "../src/access.ts";
 
 const user = (id: number, ...roles: Role[]): User =>
-  ({ id: id as UserId, name: `U${id}`, username: `u${id}`, contact: null, roles, mustChangePassword: false });
+  ({ id: String(id) as UserId, name: `U${id}`, username: `u${id}`, contact: null, roles, mustChangePassword: false });
 const admin = user(1, "admin", "gm"), gm2 = user(2, "gm", "player"), player = user(3, "player"), nobody = user(4);
 const w1 = { ownerId: admin.id }, w2 = { ownerId: gm2.id };
 
@@ -13,7 +13,7 @@ test("a GM authors only their own worlds, and sees only those as GM", () => {
   assert.equal(canAuthor(admin, w2), false);
   assert.equal(canAuthor(gm2, w2), true);
   assert.equal(canAuthor(player, { ownerId: player.id }), false, "not a GM");
-  assert.equal(canAuthor(user(5, "admin"), { ownerId: 5 as UserId }), false, "admin doesn't imply GM");
+  assert.equal(canAuthor(user(5, "admin"), { ownerId: "5" as UserId }), false, "admin doesn't imply GM");
   assert.deepEqual(worldsToAuthor(gm2, [w1, w2]), [w2]);
 });
 

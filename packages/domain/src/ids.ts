@@ -1,7 +1,14 @@
 import { z } from "zod";
 
-/** A positive whole number, as every id is today (SQLite rowids). */
-const rowId = z.number().int().positive();
+/**
+ * Every identity is a UUIDv7 made by the server (G0d D2, check 6 S7): globally unique, never reused, time-ordered.
+ * Order is never read from an id: where order matters it's a field of its own.
+ */
+export const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** Any identity (an artifact's, a version's, a link's…), before it's branded as a particular kind. */
+export const Uuid = z.string().regex(UUID_V7, "a UUIDv7");
+export type Uuid = z.infer<typeof Uuid>;
+const rowId = Uuid;
 
 /**
  * Ids, branded so one kind can't be passed where another is meant (a level id where a token id goes). Grouped by who
@@ -74,3 +81,15 @@ export const ObjectiveId = rowId.brand<"ObjectiveId">();
 export type ObjectiveId = z.infer<typeof ObjectiveId>;
 export const DiscoveryId = rowId.brand<"DiscoveryId">();
 export type DiscoveryId = z.infer<typeof DiscoveryId>;
+
+// The authoring model (G0d D7–D15)
+export const ArtifactId = rowId.brand<"ArtifactId">();
+export type ArtifactId = z.infer<typeof ArtifactId>;
+export const LayerId = rowId.brand<"LayerId">();
+export type LayerId = z.infer<typeof LayerId>;
+export const VersionId = rowId.brand<"VersionId">();
+export type VersionId = z.infer<typeof VersionId>;
+export const LinkId = rowId.brand<"LinkId">();
+export type LinkId = z.infer<typeof LinkId>;
+export const InvitationId = rowId.brand<"InvitationId">();
+export type InvitationId = z.infer<typeof InvitationId>;

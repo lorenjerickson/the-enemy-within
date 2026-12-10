@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CampaignId, CharacterId, DiscoveryId, ItemId, LevelId, LocationId, ObjectiveId, StoryId } from "./ids.ts";
+import { Uuid, CampaignId, CharacterId, DiscoveryId, ItemId, LevelId, LocationId, ObjectiveId, StoryId } from "./ids.ts";
 
 /**
  * A campaign's stories (World → Campaign → Story → Discovery): what the party can learn (discoveries) and what it's
@@ -67,7 +67,7 @@ export type Objective = z.infer<typeof Objective>;
 
 /** An entry in a character's journal: a discovery or objective of a story, with the player's own notes. */
 export const JournalEntry = z.object({
-  id: z.number().int().positive(),
+  id: Uuid,
   campaignId: CampaignId,
   characterId: CharacterId,
   discoveryId: DiscoveryId.nullable(),
@@ -87,7 +87,7 @@ export type GameVars = z.infer<typeof GameVars>;
 
 /** An ON trigger a script left waiting: it goes off as its condition becomes true. */
 export const ScriptTrigger = z.object({
-  id: z.number().int().positive(),
+  id: Uuid,
   campaignId: CampaignId,
   prelude: z.array(z.string()), // WITH lines naming what it refers to
   condition: z.string(),
