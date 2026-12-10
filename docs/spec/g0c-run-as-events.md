@@ -1,6 +1,6 @@
 # G0c. A run as its events
 
-Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). How a run's event store works: what a command and an event
+**Status: approved by Loren, 2026-12-10.** Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). How a run's event store works: what a command and an event
 are, which streams there are, how state is projected and snapshotted, how mistakes are corrected, what playback means, how dice and
 everything random stay fixed, and every event the run records, area by area. Built on the approved domain model,
 [g0b-domain-model.md](g0b-domain-model.md) (section 10 above all: M50–M53), and walked through every scenario in
