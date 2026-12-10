@@ -8,6 +8,20 @@
       "when": 1796921813429,
       "tag": "0000_accounts_scopes_artifacts",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796921850295,
+      "tag": "0001_constraint_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796921851395,
+      "tag": "0002_row_level_security",
+      "breakpoints": true
     }
   ]
 }
