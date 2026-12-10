@@ -9,6 +9,7 @@ import {
   ArtifactFields,
   NOT_OVERLAID,
   UUID_V7,
+  fieldProblems,
   type AccountRole,
   type ArtifactId,
   type ArtifactKind,
@@ -32,7 +33,8 @@ import {
   type AccountsRepository,
   type Acting,
   type Address,
-  type AuthoringRepository,
+  typedByKind,
+  type UntypedAuthoring,
   type AuthoringScope,
   type CampaignScope,
   type CampaignSummary,
@@ -291,14 +293,19 @@ export function postgresRepositories(pool: pg.Pool) {
       id: r.id, kind: r.kind, origin: r.origin, fields: r.fields, gmFields: r.gm_fields, links: links.get(r.id) ?? [], base: r.base,
     }));
   };
-  const getIn = async (c: Client, s: AuthoringScope, id: ArtifactId) =>
-    isId(id) ? (await folded(c, s, "AND a.id = $3", [id]))[0] : undefined;
-  const visible = async (c: Client, s: AuthoringScope, id: ArtifactId) => {
-    const f = await getIn(c, s, id);
+  const getIn = async (c: Client, s: AuthoringScope, id: ArtifactId, kind?: ArtifactKind) =>
+    isId(id) ? (await folded(c, s, "AND a.id = $3 AND ($4::artifact_kind IS NULL OR a.kind = $4)", [id, kind ?? null]))[0] : undefined;
+  const visible = async (c: Client, s: AuthoringScope, id: ArtifactId, kind?: ArtifactKind) => {
+    const f = await getIn(c, s, id, kind);
     if (!f) throw notFound();
     return f;
   };
-  const checkFields = (f: ArtifactFields | undefined) => {
+  const checkFields = (kind: ArtifactKind, f: unknown, partial = false) => {
+    if (f === undefined) return;
+    const problems = fieldProblems(kind, f, partial);
+    if (problems) throw invalid(problems);
+  };
+  const checkGmFields = (f: ArtifactFields | undefined) => {
     if (f === undefined) return;
     const parsed = ArtifactFields.safeParse(f);
     if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join("; "));
@@ -323,11 +330,11 @@ export function postgresRepositories(pool: pg.Pool) {
     for (const [i, l] of want.entries()) await insert(l.kind, l.to, l.attrs, l.gmOnly ?? false, false, i + 1);
   };
 
-  const authoring: AuthoringRepository = {
+  const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
       await asGm(c, s);
-      checkFields(input.fields);
-      checkFields(input.gmFields);
+      checkFields(input.kind, input.fields);
+      checkGmFields(input.gmFields);
       await checkLinks(c, s, input.links);
       const { layer } = await stackOf(c, s);
       const id = newId<ArtifactId>();
@@ -337,15 +344,15 @@ export function postgresRepositories(pool: pg.Pool) {
       await writeLinks(c, s, layer, id, input.links ?? [], []);
       return (await getIn(c, s, id))!;
     }),
-    revise: (s, id, base, change) => scoped(s, async (c) => {
+    revise: (s, kind, id, base, change) => scoped(s, async (c) => {
       await asGm(c, s);
-      const f = await visible(c, s, id);
+      const f = await visible(c, s, id, kind);
       const { layer } = await stackOf(c, s);
       const origin = (await c.query("SELECT origin_layer_id FROM artifact WHERE id = $1", [id])).rows[0].origin_layer_id;
       if (origin !== layer && NOT_OVERLAID.includes(f.kind)) throw refused("not-overlaid", `A ${f.kind} can't be changed outside the layer that made it.`);
       if (base !== f.base) throw conflict();
-      checkFields(change.fields);
-      checkFields(change.gmFields);
+      checkFields(f.kind, change.fields, true);
+      checkGmFields(change.gmFields);
       await checkLinks(c, s, change.links);
       // A revision holds the layer's whole contribution: the change over that layer's previous revision.
       const prev = (await c.query("SELECT fields, gm_fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, base])).rows[0];
@@ -354,13 +361,13 @@ export function postgresRepositories(pool: pg.Pool) {
       if (change.links) await writeLinks(c, s, layer, id, change.links, f.links);
       return (await getIn(c, s, id))!;
     }),
-    remove: (s, id, base) => scoped(s, async (c) => {
+    remove: (s, kind, id, base) => scoped(s, async (c) => {
       await asGm(c, s);
-      const f = await visible(c, s, id);
+      const f = await visible(c, s, id, kind);
       if (base !== f.base) throw conflict();
       await writeRevision(c, s, id, (await stackOf(c, s)).layer, base + 1, {}, null, true);
     }),
-    get: (s, id) => scoped(s, (c) => getIn(c, s, id)),
+    get: (s, kind, id) => scoped(s, (c) => getIn(c, s, id, kind)),
     list: (s, kind: ArtifactKind) => scoped(s, async (c) =>
       (await folded(c, s, "AND a.kind = $3", [kind])).sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id))),
     publish: (s) => scoped(s, async (c) => {
@@ -390,5 +397,5 @@ export function postgresRepositories(pool: pg.Pool) {
     }),
   };
 
-  return { accounts, scopes, authoring };
+  return { accounts, scopes, authoring: typedByKind(authoring) };
 }

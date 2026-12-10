@@ -6,6 +6,7 @@
 import {
   ArtifactFields,
   NOT_OVERLAID,
+  fieldProblems,
   type AccountRole,
   type ArtifactId,
   type ArtifactKind,
@@ -23,7 +24,7 @@ import {
   type WorldId,
 } from "@wanderlust/domain";
 import type { Account, AccountsRepository, Invitation } from "./accounts.ts";
-import type { ArtifactChange, AuthoringRepository, FoldedArtifact, FoldedLink, LinkInput, NewArtifact } from "./authoring.ts";
+import { typedByKind, type FoldedArtifact, type FoldedLink, type LinkInput, type UntypedAuthoring } from "./authoring.ts";
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
@@ -263,13 +264,18 @@ export function inMemoryRepositories() {
     return { id: a.id, kind: a.kind, origin, fields, gmFields, links: ordered, base: own?.number ?? 0 };
   };
 
-  const visible = (scope: AuthoringScope, id: ArtifactId) => {
+  const visible = (scope: AuthoringScope, id: ArtifactId, kind?: ArtifactKind) => {
     const a = artifacts.get(id);
-    const f = a && fold(scope, a);
+    const f = a && (kind === undefined || a.kind === kind) ? fold(scope, a) : undefined;
     if (!a || !f) throw notFound();
     return { a, f };
   };
-  const checkFields = (f: ArtifactFields | undefined) => {
+  const checkFields = (kind: ArtifactKind, f: unknown, partial = false) => {
+    if (f === undefined) return;
+    const problems = fieldProblems(kind, f, partial);
+    if (problems) throw invalid(problems);
+  };
+  const checkGmFields = (f: unknown) => {
     if (f === undefined) return;
     const parsed = ArtifactFields.safeParse(f);
     if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join("; "));
@@ -297,11 +303,11 @@ export function inMemoryRepositories() {
       links.push({ worldId, layer, id: newId<LinkId>(), from, kind: l.kind, to: l.to, attrs: l.attrs ?? null, gmOnly: l.gmOnly ?? false, tombstone: false, number: i + 1 }));
   };
 
-  const authoring: AuthoringRepository = {
-    async create(scope, input: NewArtifact) {
+  const authoring: UntypedAuthoring = {
+    async create(scope, input) {
       asGm(scope);
-      checkFields(input.fields);
-      checkFields(input.gmFields);
+      checkFields(input.kind, input.fields);
+      checkGmFields(input.gmFields);
       checkLinks(scope, input.links);
       const layer = layerOf(scope);
       const a: Artifact = { worldId: scope.worldId, id: newId<ArtifactId>(), kind: input.kind, origin: layer.id, author: scope.userId, authorRole: "gm" };
@@ -311,14 +317,14 @@ export function inMemoryRepositories() {
       writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
       return fold(scope, a)!;
     },
-    async revise(scope, id, base, change: ArtifactChange) {
+    async revise(scope, kind, id, base, change) {
       asGm(scope);
-      const { a, f } = visible(scope, id);
+      const { a, f } = visible(scope, id, kind);
       const layer = layerOf(scope);
       if (layer.id !== a.origin && NOT_OVERLAID.includes(a.kind)) throw refused("not-overlaid", `A ${a.kind} can't be changed outside the layer that made it.`);
       if (base !== f.base) throw conflict();
-      checkFields(change.fields);
-      checkFields(change.gmFields);
+      checkFields(a.kind, change.fields, true);
+      checkGmFields(change.gmFields);
       checkLinks(scope, change.links);
       if (layer.id === a.origin && change.fields && "name" in change.fields) checkName(a, nameOf(change.fields));
       // A revision holds the layer's whole contribution: the change over that layer's previous revision.
@@ -328,15 +334,15 @@ export function inMemoryRepositories() {
       if (change.links) writeLinks(a.worldId, layer.id, a.id, change.links, f.links);
       return fold(scope, a)!;
     },
-    async remove(scope, id, base) {
+    async remove(scope, kind, id, base) {
       asGm(scope);
-      const { a, f } = visible(scope, id);
+      const { a, f } = visible(scope, id, kind);
       if (base !== f.base) throw conflict();
       revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layerOf(scope).id, number: base + 1, fields: {}, gmFields: null, tombstone: true });
     },
-    async get(scope, id) {
+    async get(scope, kind, id) {
       const a = artifacts.get(id);
-      return a && fold(scope, a);
+      return a && a.kind === kind ? fold(scope, a) : undefined;
     },
     async list(scope, kind) {
       return [...artifacts.values()]
@@ -369,5 +375,5 @@ export function inMemoryRepositories() {
     },
   };
 
-  return { accounts, scopes, authoring };
+  return { accounts, scopes, authoring: typedByKind(authoring) };
 }

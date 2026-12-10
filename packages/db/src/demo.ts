@@ -30,22 +30,22 @@ try {
 
   const campaign = await scopes.createCampaign(valdris, "The Long Road");
   say(`She makes a campaign, The Long Road, pinned to version ${v1.number}.`);
-  const seen = await authoring.get(campaign, dagger.id);
-  const overlaid = await authoring.revise(campaign, dagger.id, seen!.base, { fields: { weight: 3 } });
+  const seen = await authoring.get(campaign, "item", dagger.id);
+  const overlaid = await authoring.revise(campaign, "item", dagger.id, seen!.base, { fields: { weight: 3 } });
   say(`In the campaign she makes the dagger heavier. Folded there: ${show(overlaid.fields)}.`);
-  say(`In the world it's unchanged: ${show((await authoring.get(valdris, dagger.id))!.fields)}.`);
+  say(`In the world it's unchanged: ${show((await authoring.get(valdris, "item", dagger.id))!.fields)}.`);
 
-  const edited = await authoring.revise(valdris, dagger.id, dagger.base, { fields: { name: "Old Dagger" } });
+  const edited = await authoring.revise(valdris, "item", dagger.id, dagger.base, { fields: { name: "Old Dagger" } });
   say(`She renames it in the world (revision ${edited.base}).`);
   try {
-    await authoring.revise(valdris, dagger.id, dagger.base, { fields: { name: "Rusty Dagger" } });
+    await authoring.revise(valdris, "item", dagger.id, dagger.base, { fields: { name: "Rusty Dagger" } });
   } catch (e) {
     if (!isServiceError(e, "conflict")) throw e;
     say(`An edit made from revision ${dagger.base}, now stale, is refused: ${e.kind}.`);
   }
 
-  await authoring.remove(valdris, dagger.id, edited.base);
-  say(`She removes it from the world: get() now gives ${show(await authoring.get(valdris, dagger.id))}.`);
+  await authoring.remove(valdris, "item", dagger.id, edited.base);
+  say(`She removes it from the world: get() now gives ${show(await authoring.get(valdris, "item", dagger.id))}.`);
   const rows = await withContext(pool, { worldId: valdris.worldId, userId: mira.id, as: "gm" }, async (_, c) =>
     (await c.query("SELECT number, tombstone FROM revision r JOIN layer l ON l.id = r.layer_id WHERE artifact_id = $1 AND l.kind = 'world' ORDER BY number", [dagger.id])).rows);
   say(`Its history stays, ending in a tombstone: ${rows.map((r) => `${r.number}${r.tombstone ? " (tombstone)" : ""}`).join(", ")}.`);

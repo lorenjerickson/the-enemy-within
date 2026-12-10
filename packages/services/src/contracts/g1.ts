@@ -161,7 +161,7 @@ export function authoringContract(make: Make) {
     });
     assert.match(made.id, UUID_V7);
     assert.deepEqual([made.kind, made.origin, made.base], ["item", "world", 1]);
-    const read = await authoring.get(wa, made.id);
+    const read = await authoring.get(wa, "item", made.id);
     assert.deepEqual(read?.fields, dagger);
     assert.deepEqual(read?.gmFields, { secret: "the gem is paste" });
     assert.deepEqual(read?.links.map((l) => [l.kind, l.to, l.gmOnly, l.layer]), [["holds", gem.id, false, "world"], ["holds", box.id, true, "world"]]);
@@ -181,21 +181,38 @@ export function authoringContract(make: Make) {
     const { authoring } = await repos();
     const { wa } = await setUp();
     const made = await authoring.create(wa, { kind: "item", fields: dagger });
-    const first = await authoring.revise(wa, made.id, made.base, { fields: { weight: 2 } });
+    const first = await authoring.revise(wa, "item", made.id, made.base, { fields: { weight: 2 } });
     assert.equal(first.base, 2);
     assert.deepEqual(first.fields, { ...dagger, weight: 2 });
-    await rejects(authoring.revise(wa, made.id, made.base, { fields: { weight: 3 } }), "conflict");
-    await rejects(authoring.revise(wa, made.id, 7, { fields: { weight: 3 } }), "conflict");
-    assert.equal((await authoring.get(wa, made.id))?.fields.weight, 2);
+    await rejects(authoring.revise(wa, "item", made.id, made.base, { fields: { weight: 3 } }), "conflict");
+    await rejects(authoring.revise(wa, "item", made.id, 7, { fields: { weight: 3 } }), "conflict");
+    assert.equal((await authoring.get(wa, "item", made.id))?.fields.weight, 2);
+  });
+
+  test("authoring: typed by kind: fields are checked against the kind's shape, and another kind is not found (G1)", async () => {
+    const { authoring } = await repos();
+    const { wa } = await setUp();
+    const made = await authoring.create(wa, { kind: "item", fields: dagger });
+    const weight: number | undefined = made.fields.weight; // typed: an item's weight is a number
+    assert.equal(weight, 1);
+    await rejects(authoring.create(wa, { kind: "item", fields: { weight: 1 } as never }), "invalid"); // no name
+    await rejects(authoring.create(wa, { kind: "item", fields: { name: "Anvil", weight: "heavy" } as never }), "invalid");
+    await rejects(authoring.revise(wa, "item", made.id, made.base, { fields: { weight: -1 } }), "invalid");
+    const lighter = await authoring.revise(wa, "item", made.id, made.base, { fields: { weight: 0.5 } }); // a change sets some fields
+    assert.deepEqual(lighter.fields, { ...dagger, weight: 0.5 });
+    assert.equal(await authoring.get(wa, "creature", made.id), undefined);
+    await rejects(authoring.revise(wa, "creature", made.id, lighter.base, { fields: { name: "Wolf" } }), "not-found");
+    await rejects(authoring.remove(wa, "script", made.id, lighter.base), "not-found");
+    assert.deepEqual((await authoring.list(wa, "creature")).map((x) => x.id), []);
   });
 
   test("authoring: removing writes a tombstone; it's gone from reads, and its identity is never reused (S6)", async () => {
     const { authoring } = await repos();
     const { wa } = await setUp();
     const made = await authoring.create(wa, { kind: "item", fields: dagger });
-    await rejects(authoring.remove(wa, made.id, 0), "conflict");
-    await authoring.remove(wa, made.id, made.base);
-    assert.equal(await authoring.get(wa, made.id), undefined);
+    await rejects(authoring.remove(wa, "item", made.id, 0), "conflict");
+    await authoring.remove(wa, "item", made.id, made.base);
+    assert.equal(await authoring.get(wa, "item", made.id), undefined);
     assert.deepEqual((await authoring.list(wa, "item")).map((x) => x.id), []);
     const again = await authoring.create(wa, { kind: "item", fields: dagger });
     assert.notEqual(again.id, made.id);
@@ -211,7 +228,7 @@ export function authoringContract(make: Make) {
     await rejects(authoring.create(wa, { kind: "discovery", fields: { name: "A Torn Letter" } }), "refused", "name-taken");
     const ca = await scopes.createCampaign(wa, "C");
     await authoring.create(ca, { kind: "discovery", fields: { name: "A torn letter" } }); // the campaign's own story
-    await authoring.remove(wa, clue.id, clue.base);
+    await authoring.remove(wa, "discovery", clue.id, clue.base);
     await authoring.create(wa, { kind: "discovery", fields: { name: "A torn letter" } }); // the name is free again
   });
 
@@ -223,15 +240,15 @@ export function authoringContract(make: Make) {
     assert.equal(v1.number, 1);
     const ca = await scopes.createCampaign(wa, "C");
     assert.equal((await scopes.campaign(ca)).pinnedWorldVersionId, v1.id, "pinned to the latest version when made");
-    await authoring.revise(wa, made.id, made.base, { fields: { weight: 5 } });
-    assert.equal((await authoring.get(ca, made.id))?.fields.weight, 1, "the draft isn't published yet");
+    await authoring.revise(wa, "item", made.id, made.base, { fields: { weight: 5 } });
+    assert.equal((await authoring.get(ca, "item", made.id))?.fields.weight, 1, "the draft isn't published yet");
     const v2 = await authoring.publish(wa);
     assert.equal(v2.number, 2);
-    assert.equal((await authoring.get(ca, made.id))?.fields.weight, 1, "still pinned to version 1");
+    assert.equal((await authoring.get(ca, "item", made.id))?.fields.weight, 1, "still pinned to version 1");
     await authoring.pin(ca, v2.id);
-    assert.equal((await authoring.get(ca, made.id))?.fields.weight, 5);
+    assert.equal((await authoring.get(ca, "item", made.id))?.fields.weight, 5);
     const later = await authoring.create(wa, { kind: "item", fields: { name: "Unpublished" } });
-    assert.equal(await authoring.get(ca, later.id), undefined, "not in the pinned version");
+    assert.equal(await authoring.get(ca, "item", later.id), undefined, "not in the pinned version");
   });
 
   test("overlays: a campaign changes a world artifact in its own layer; the world's stays as it was", async () => {
@@ -241,14 +258,14 @@ export function authoringContract(make: Make) {
     const made = await authoring.create(wa, { kind: "item", fields: dagger, links: [{ kind: "holds", to: gem.id }] });
     await authoring.publish(wa);
     const ca = await scopes.createCampaign(wa, "C");
-    const seen = await authoring.get(ca, made.id);
+    const seen = await authoring.get(ca, "item", made.id);
     assert.deepEqual([seen?.origin, seen?.base], ["world", 0], "no campaign revision yet");
-    const over = await authoring.revise(ca, made.id, 0, { fields: { weight: 3 }, links: [] });
+    const over = await authoring.revise(ca, "item", made.id, 0, { fields: { weight: 3 }, links: [] });
     assert.deepEqual([over.fields.name, over.fields.weight, over.base, over.links.length], ["Rusty dagger", 3, 1, 0]);
-    const world = await authoring.get(wa, made.id);
+    const world = await authoring.get(wa, "item", made.id);
     assert.deepEqual([world?.fields.weight, world?.links.length], [1, 1]);
-    await rejects(authoring.revise(ca, made.id, 0, { fields: { weight: 4 } }), "conflict");
-    const back = await authoring.revise(ca, made.id, 1, { links: [{ kind: "holds", to: gem.id }] });
+    await rejects(authoring.revise(ca, "item", made.id, 0, { fields: { weight: 4 } }), "conflict");
+    const back = await authoring.revise(ca, "item", made.id, 1, { links: [{ kind: "holds", to: gem.id }] });
     assert.deepEqual(back.links.map((l) => [l.to, l.layer]), [[gem.id, "campaign"]]);
   });
 
@@ -258,7 +275,7 @@ export function authoringContract(make: Make) {
     const clue = await authoring.create(wa, { kind: "discovery", fields: { name: "The ledger" } });
     await authoring.publish(wa);
     const ca = await scopes.createCampaign(wa, "C");
-    await rejects(authoring.revise(ca, clue.id, 0, { fields: { name: "Changed" } }), "refused", "not-overlaid");
+    await rejects(authoring.revise(ca, "discovery", clue.id, 0, { fields: { name: "Changed" } }), "refused", "not-overlaid");
   });
 
   test("two worlds side by side: neither sees the other's artifacts or versions, even by id (S2)", async () => {
@@ -266,10 +283,10 @@ export function authoringContract(make: Make) {
     const { wa, wb } = await setUp();
     const mine = await authoring.create(wa, { kind: "item", fields: dagger });
     const v = await authoring.publish(wa);
-    assert.equal(await authoring.get(wb, mine.id), undefined);
+    assert.equal(await authoring.get(wb, "item", mine.id), undefined);
     assert.deepEqual(await authoring.list(wb, "item"), []);
-    await rejects(authoring.revise(wb, mine.id, 1, { fields: { weight: 9 } }), "not-found");
-    await rejects(authoring.remove(wb, mine.id, 1), "not-found");
+    await rejects(authoring.revise(wb, "item", mine.id, 1, { fields: { weight: 9 } }), "not-found");
+    await rejects(authoring.remove(wb, "item", mine.id, 1), "not-found");
     const cb = await scopes.createCampaign(wb, "CB");
     await rejects(authoring.pin(cb, v.id), "not-found");
   });

@@ -104,3 +104,35 @@ export type ArtifactFields = z.infer<typeof ArtifactFields>;
 /** A JSON shape the rules read carries its schema's version (G0d D6). */
 export const ShapeVersion = z.number().int().positive();
 export type ShapeVersion = z.infer<typeof ShapeVersion>;
+
+/**
+ * An item's fields (the worked example of a kind's own shape): a name, and a weight if it has one. Its other fields
+ * pass through until the catalogue moves over and gives them shapes.
+ */
+export const ItemFields = z.object({ name: z.string().min(1), weight: z.number().nonnegative().optional() }).catchall(JsonValue);
+export type ItemFields = z.infer<typeof ItemFields>;
+
+/**
+ * Each kind's fields (G1): what the authoring contract is typed by, and what the repositories check. A kind without a
+ * shape of its own yet takes the shared one (ArtifactFields); each area gives its kinds theirs as it moves over.
+ */
+export const ARTIFACT_SHAPES = {
+  ...(Object.fromEntries(ARTIFACT_KINDS.map((k) => [k, ArtifactFields])) as { [K in ArtifactKind]: typeof ArtifactFields }),
+  item: ItemFields,
+} satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
+export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
+/** The fields of one kind of artifact. */
+export type FieldsOf<K extends ArtifactKind> = ArtifactShapes[K];
+
+const issues = (e: z.ZodError) => e.issues.map((i) => `${i.path.join(".") || "fields"}: ${i.message}`).join("; ");
+/**
+ * Checks fields for a kind: never an identity (D14a), and the kind's shape; `partial` for a change, which sets only
+ * some fields. Gives the problems, or undefined if there are none.
+ */
+export function fieldProblems(kind: ArtifactKind, fields: unknown, partial = false): string | undefined {
+  const shared = ArtifactFields.safeParse(fields);
+  if (!shared.success) return issues(shared.error);
+  const shape = ARTIFACT_SHAPES[kind];
+  const own = (partial && shape instanceof z.ZodObject ? shape.partial() : shape).safeParse(fields);
+  return own.success ? undefined : issues(own.error);
+}

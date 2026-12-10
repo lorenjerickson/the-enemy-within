@@ -1,4 +1,4 @@
-import type { ArtifactFields, ArtifactId, ArtifactKind, Json, LayerKind, LinkId, VersionId } from "@wanderlust/domain";
+import type { ArtifactFields, ArtifactId, ArtifactKind, FieldsOf, Json, LayerKind, LinkId, VersionId } from "@wanderlust/domain";
 import type { AuthoringScope, CampaignScope } from "./scope.ts";
 
 /**
@@ -19,12 +19,12 @@ import type { AuthoringScope, CampaignScope } from "./scope.ts";
 export type LinkInput = { kind: string; to: ArtifactId; attrs?: Json; gmOnly?: boolean };
 export type FoldedLink = { id: LinkId; kind: string; to: ArtifactId; attrs: Json | null; gmOnly: boolean; layer: LayerKind };
 
-export type FoldedArtifact = {
+export type FoldedArtifact<K extends ArtifactKind = ArtifactKind> = {
   id: ArtifactId;
-  kind: ArtifactKind;
+  kind: K;
   /** The layer that made it. */
   origin: LayerKind;
-  fields: ArtifactFields;
+  fields: FieldsOf<K>;
   /** The GM-only facet (M16), folded the same way; null when it has none. */
   gmFields: ArtifactFields | null;
   links: FoldedLink[];
@@ -32,11 +32,11 @@ export type FoldedArtifact = {
   base: number;
 };
 
-export type NewArtifact = { kind: ArtifactKind; fields: ArtifactFields; gmFields?: ArtifactFields; links?: LinkInput[] };
+export type NewArtifact<K extends ArtifactKind = ArtifactKind> = { kind: K; fields: FieldsOf<K>; gmFields?: ArtifactFields; links?: LinkInput[] };
 
-export type ArtifactChange = {
-  /** Fields to set in this layer (top-level; upper wins in the fold). */
-  fields?: ArtifactFields;
+export type ArtifactChange<K extends ArtifactKind = ArtifactKind> = {
+  /** Fields to set in this layer (top-level; upper wins in the fold): some of the kind's fields. */
+  fields?: Partial<FieldsOf<K>>;
   gmFields?: ArtifactFields;
   /** The links it should have, all of them, in order: the layer records what's added and what's taken away. */
   links?: LinkInput[];
@@ -44,23 +44,42 @@ export type ArtifactChange = {
 
 export type PublishedVersion = { id: VersionId; number: number };
 
+/**
+ * Typed by kind (G1): each call names the kind, so fields are that kind's shape (FieldsOf, the domain's registry), and
+ * the repositories check them against it. An artifact of another kind is not found, as if it weren't there.
+ */
 export interface AuthoringRepository {
   /** Makes an artifact in the scope's layer. Fields holding an identity are invalid; a taken name is refused. */
-  create(scope: AuthoringScope, artifact: NewArtifact): Promise<FoldedArtifact>;
+  create<K extends ArtifactKind>(scope: AuthoringScope, artifact: NewArtifact<K>): Promise<FoldedArtifact<K>>;
   /**
    * Writes a revision in the scope's layer: for a world artifact in a campaign, an overlay. `base` is this layer's
    * revision the change was made from (FoldedArtifact.base); anything else is a conflict. Discoveries can't be
    * overlaid (refused, "not-overlaid"). Not found if the scope doesn't see the artifact.
    */
-  revise(scope: AuthoringScope, id: ArtifactId, base: number, change: ArtifactChange): Promise<FoldedArtifact>;
+  revise<K extends ArtifactKind>(scope: AuthoringScope, kind: K, id: ArtifactId, base: number, change: ArtifactChange<K>): Promise<FoldedArtifact<K>>;
   /** Removes it in the scope's layer: a tombstone, with the same base rule as revise. */
-  remove(scope: AuthoringScope, id: ArtifactId, base: number): Promise<void>;
-  /** The draft, folded; undefined if the scope doesn't see it or it's removed. */
-  get(scope: AuthoringScope, id: ArtifactId): Promise<FoldedArtifact | undefined>;
+  remove(scope: AuthoringScope, kind: ArtifactKind, id: ArtifactId, base: number): Promise<void>;
+  /** The draft, folded; undefined if the scope doesn't see it, it's removed, or it isn't of that kind. */
+  get<K extends ArtifactKind>(scope: AuthoringScope, kind: K, id: ArtifactId): Promise<FoldedArtifact<K> | undefined>;
   /** Every artifact of a kind the scope sees in its draft, by name. */
-  list(scope: AuthoringScope, kind: ArtifactKind): Promise<FoldedArtifact[]>;
+  list<K extends ArtifactKind>(scope: AuthoringScope, kind: K): Promise<FoldedArtifact<K>[]>;
   /** Publishes the scope's layer as its next version: every artifact and link it holds, at its latest revision. */
   publish(scope: AuthoringScope): Promise<PublishedVersion>;
   /** Pins a campaign to one of its world's versions; not found if it isn't one. */
   pin(scope: CampaignScope, worldVersion: VersionId): Promise<void>;
 }
+
+/**
+ * What an implementation writes: the same calls, untyped by kind. Its runtime checks (the kind's shape on every write,
+ * the kind on every read) are what make the typed contract true, so `typedByKind` is the one place that says so.
+ */
+export type UntypedAuthoring = {
+  create(scope: AuthoringScope, artifact: { kind: ArtifactKind; fields: ArtifactFields; gmFields?: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
+  revise(scope: AuthoringScope, kind: ArtifactKind, id: ArtifactId, base: number, change: { fields?: ArtifactFields; gmFields?: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
+  remove(scope: AuthoringScope, kind: ArtifactKind, id: ArtifactId, base: number): Promise<void>;
+  get(scope: AuthoringScope, kind: ArtifactKind, id: ArtifactId): Promise<FoldedArtifact | undefined>;
+  list(scope: AuthoringScope, kind: ArtifactKind): Promise<FoldedArtifact[]>;
+  publish(scope: AuthoringScope): Promise<PublishedVersion>;
+  pin(scope: CampaignScope, worldVersion: VersionId): Promise<void>;
+};
+export const typedByKind = (untyped: UntypedAuthoring) => untyped as unknown as AuthoringRepository;
