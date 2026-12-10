@@ -131,7 +131,7 @@ with a meaning of its own.
 | Snapshot | A run's state saved at a point in its event store, at least at the end of every session, so a rebuild replays only later events; never the record (M50a). |
 | Run state | Everything about a run that's a projection (M52). |
 | Playback | Replaying a run, or a round, from its events (M53). |
-| Graph | The links between named artifacts, held in LevelGraph (M62). |
+| Graph | The links between named artifacts, held as a links table in PostgreSQL (M62). |
 | Link | One relationship in the graph between two artifacts (M62). |
 
 ## 1. The shape in one page
@@ -151,7 +151,7 @@ with a meaning of its own.
 - **Knowledge is a layer.** Anything that can be known has what the GM knows and what players can know; what each
   character actually knows is recorded per character (J5, Q1).
 - **Links live in a graph.** The relationships between named artifacts (what a discovery is about, what its text
-  mentions, what reveals it, what a character knows about) are a graph, held in LevelGraph (Q6a, plan).
+  mentions, what reveals it, what a character knows about) are a graph, held as a links table in PostgreSQL (Q6a, plan, question 3).
 - **Rights come from authorship and scope.** A GM has GM rights over what they made as a GM; an admin's rights are
   outside worlds; everyone else, including a GM in another GM's campaign, is a player or a spectator there (A4, A5, r:36).
 
@@ -504,8 +504,8 @@ The full model, with Loren's statements and answers, is [discoveries.md](discove
   as structured no-code conditions (b:32); deadlines and later penalties; a reward (a discovery, a script), a penalty
   script; status (open, succeeded, failed: run state); revealed and its details revealed (knowledge, M17); the GM
   checks and settles it. Completing one can reveal a discovery (M45), and a discovery can grant the next objective,
-  so the story advances discovery to objective to discovery. Objectives weren't part of the
-  discovery review: section 15, question 4.
+  so the story advances discovery to objective to discovery. Objectives get their own statement-by-statement
+  review before F5 (question 4, agreed).
 - **M49. Discovery to discovery:** today's "contradicts" and "reinforces" links (G1) are graph edges between
   discoveries (section 13), and they stay (Loren, r:500). GM-only, as the GM's aid to keep the story consistent
   (question 5's proposal; tell me if players should ever see them).
@@ -603,11 +603,14 @@ The full treatment is G0c's; the model's commitments are:
   nothing (H2). `select()` and `ask()` pause for the GM's answer, and the answers are events, so a replay asks nothing
   (H3, M51).
 
-## 13. The graph of artifacts (LevelGraph)
+## 13. The graph of artifacts (links in PostgreSQL)
 
 Required (Loren, 2026-12-09: Q6a, plan). The graph holds the **links between named artifacts**, so any artifact can
 be reached from whatever mentions it, and questions like "what do players know about the Red Abbot?" or "what can
-reveal this discovery?" are graph walks.
+reveal this discovery?" are graph walks. **Where it lives** (Loren, 2026-12-09, question 3): a links table in
+PostgreSQL, the record for every link, in the same transactions, versions and layers as the artifacts it joins;
+walks are recursive SQL, behind a graph interface of its own so a graph extension could replace it later. LevelGraph
+was dropped: it runs on LevelDB, outside the database.
 
 **M62. What's in the graph.** Every link between two artifacts that the app traverses, in either direction:
 
@@ -641,9 +644,9 @@ versions) and the event store's.
 
 **M64. The graph respects scope and versions:** a link belongs to a scope like the artifact that makes it (a world's
 links are in its versions; a run's links, like "knows", are made by its events). Walking the graph for a run sees the
-same layering as M13. How that's done with LevelGraph beside PostgreSQL (which is the source of truth for links, how
-the graph follows versions, pins and replays) is G0d's; section 15, question 3 asks the one thing the model needs from
-you first.
+same layering as M13. Links are rows in their scope's layer: authored links are versioned with their world or
+campaign; a run's links are a projection of its events (M50), like the rest of its state. The table, its indexes and
+its walks are G0d's.
 
 ## 14. Coverage: every G0a capability's place
 
@@ -743,8 +746,13 @@ Each has a proposal; "agree" accepts it.
    built from links recorded in PostgreSQL and the events, rebuilt whenever needed? *Proposed:* the record for
    authored links (world and campaign) and an index for run links made by events (since the event store is the run's
    only record, M50). I'd like your intent here, since you chose LevelGraph.
+   *Answered (Loren, decision):* neither: LevelGraph runs on LevelDB, not in PostgreSQL. Links are a table in
+   PostgreSQL, the record for authored links and a projection of events for a run's (section 13).
+
 4. **Objectives** (M48) weren't part of the discovery review. *Proposed:* keep them as G3 describes for now (with
    no-code conditions, 32), and give them the same statement-by-statement review as discoveries before F5.
+   *Answered (Loren):* agreed.
+
 5. **"Contradicts" and "reinforces" between discoveries** (G1, M49): today's links. With veracity on assertions, are
    they still wanted? *Proposed:* keep them as graph links, GM-only, as a GM's aid to keep the story consistent.
    *Answered (Loren):* they definitely stay.

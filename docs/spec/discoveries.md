@@ -83,7 +83,7 @@ objective belongs to the story, not to the discovery; the grant points at it.
 | veracity | truth, belief, rumor or falsehood ("truth" where DR5 says "fact", for consistency: Loren, G0b review); GM-only (Q4) | DR5, Q4 |
 | holder | optional: who holds a belief, or the source of a rumor or falsehood; visible to players (only the veracity is hidden) | Q5 |
 
-Links in a statement (Q6) are references to artifacts, like the subject, held as edges in the graph of artifacts (LevelGraph, Q6a),
+Links in a statement (Q6) are references to artifacts, like the subject, held as edges in the graph of artifacts (a links table in PostgreSQL, Q6a),
 so the app can resolve them, show the artifact, and find every statement that mentions it. Following a link shows the
 player only what their character knows of that artifact.
 
@@ -201,7 +201,8 @@ Each has a proposed answer; "agree" accepts it.
   *Answered (Loren):* free text, but it includes links to named artifacts that the player can follow to inspect the
   artifact; the links come from the graph database. **Follow-up Q6a:** the plan so far has PostgreSQL only; see the
   note under the model.
-  *Answered (Loren):* the architecture includes a graph database, LevelGraph. It was missing from the plan; added to
+  *Answered (Loren):* the architecture includes a graph of artifacts (first named as LevelGraph; then, since LevelGraph
+  runs outside PostgreSQL, a links table in PostgreSQL: Loren's decision, 2026-12-09). It was missing from the plan; added to
   docs/greenfield-plan.md (G0) on 2026-12-09, to be specified before any code.
 
 **Grants**
