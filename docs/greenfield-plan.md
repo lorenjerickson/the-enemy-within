@@ -16,10 +16,10 @@ of life; fixes and refinements of what exists. The backlog is ordered the same w
 
 | Carries over | How |
 |---|---|
-| `@tew/engine` (rules, rounds, effects, exposure, sight, movement) | Pure and tested; its inputs are checked against the model in G0 (what it needs from an actor, a token, an effect) before G5 changes it. |
-| `@tew/domain` | Reviewed against the signed-off model (G0) and changed to match it: nothing is kept because it exists. |
-| `@tew/services` interfaces and contract tests | Revised in G0 to the model, with every compromise SQLite forced into them taken out (below); the new repositories pass the revised contracts. |
-| `@tew/vfx`, the map and editor components | Moved into a shared UI package and re-plumbed to the API. |
+| `@wanderlust/engine` (rules, rounds, effects, exposure, sight, movement) | Pure and tested; its inputs are checked against the model in G0 (what it needs from an actor, a token, an effect) before G5 changes it. |
+| `@wanderlust/domain` | Reviewed against the signed-off model (G0) and changed to match it: nothing is kept because it exists. |
+| `@wanderlust/services` interfaces and contract tests | Revised in G0 to the model, with every compromise SQLite forced into them taken out (below); the new repositories pass the revised contracts. |
+| `@wanderlust/vfx`, the map and editor components | Moved into a shared UI package and re-plumbed to the API. |
 | The decisions in [work-areas.md](work-areas.md) | The specification's starting point: four levels, versions and pins, storage and scope rules, table naming, characters as instances, placements and tokens. |
 | `docs/schema-draft.prisma` | Input to G0's schema (its open questions, 29, get answered there). |
 | `apps/api` (NestJS, live gateway) | The new backend's home. |
@@ -98,7 +98,7 @@ domain model, so it's checked from every side we know before G1 starts:
    together; what you change goes back through 1–7. G1 starts only after you sign it off, and a change to the model after that is a
    deliberate decision recorded in the spec, not a fix made in code.
 
-**G1. Foundation.** Monorepo layout for the new app; PostgreSQL in Docker; schema migrations; repositories behind
+**G1. Foundation.** Monorepo layout for the new app, with every package in the final architecture under the **`@wanderlust/`** scope (Loren, 2026-12-10: `@tew` is tied to one campaign): `@wanderlust/engine`, `domain`, `services`, `vfx`, `api`, and the new `contracts`, `client`, `ui` and the `apps/client` frontend; the frozen `apps/web` keeps `@tew/web` until it's retired; PostgreSQL in Docker; schema migrations; repositories behind
 the revised contracts (G0), passing their tests; checks (types, tests, dependency rules) from day one.
 
 **G2. Auth and access.** Auth0 (from P7), passwordless email sign-in; invitations (G0a A3); roles; every API call
@@ -150,7 +150,7 @@ mid-session from the scope switcher (38).
 
 ## Tier 3: quality of life
 
-The action definition form reworked (O); action VFX on the `@tew/vfx` baseline (31) with softer hazard edges (30).
+The action definition form reworked (O); action VFX on the `@wanderlust/vfx` baseline (31) with softer hazard edges (30).
 
 ## Tier 4: fixes and refinements
 

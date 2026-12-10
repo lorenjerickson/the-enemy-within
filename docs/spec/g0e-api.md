@@ -39,7 +39,7 @@ Command, event, update, playback and the rest are as in G0b and G0c.
 
 ## 2. Contracts and transport
 
-- **API-1. One contracts package,** `@tew/contracts`: every command, query, view, update and error as a zod schema with
+- **API-1. One contracts package,** `@wanderlust/contracts`: every command, query, view, update and error as a zod schema with
   its TypeScript type. NestJS validates requests with it; the typed client is built on it; nothing is generated, and
   an OpenAPI description is produced from the schemas for reference only.
 - **API-2. Transport:** HTTPS with JSON for authoring, commands and queries; socket.io (as `apps/api` has now) for live
@@ -172,11 +172,11 @@ Command, event, update, playback and the rest are as in G0b and G0c.
 
 ## 10. The typed client
 
-- **API-23. `@tew/client`** is the UI's only way to the API (plan G0). Its interface is in the UI's terms: `party.tokensOn
+- **API-23. `@wanderlust/client`** is the UI's only way to the API (plan G0). Its interface is in the UI's terms: `party.tokensOn
   (level)`, `door.open(door)`, `rolls.rollFor(character, request)`, `journal.entries({scope})`, `run.subscribe(onUpdate)`.
   Inside, it calls the commands, queries and socket above, holds every mapping between the two, keeps the position
   it has seen, rejoins with `since` after a dropped connection (API-17), shows commands as pending until accepted (EV8a),
-  and turns `busy` into a retry. A screen never imports `@tew/contracts` directly.
+  and turns `busy` into a retry. A screen never imports `@wanderlust/contracts` directly.
 - **API-24. Where the new frontend lives** (plan, "to settle at G0's review"; section 12, question 1).
 
 ## 11. Coverage: every G0a capability's way in
@@ -200,11 +200,14 @@ Command, event, update, playback and the rest are as in G0b and G0c.
 ## 12. Questions for Loren
 
 1. **Where the new frontend lives** (plan). *Proposed:* a new Next.js app, `apps/client`, talking only to the API
-   through `@tew/client`; the components worth keeping move from `apps/web` into a shared `packages/ui` as each Tier 2
+   through `@wanderlust/client`; the components worth keeping move from `apps/web` into a shared `packages/ui` as each Tier 2
    slice needs them; `apps/web` stays frozen and playable until the importer (F8). The Next.js server is used only to
    serve the app and handle the Auth0 sign-in redirect, never to reach the database.
+   *Answered (Loren, 2026-12-10):* approved. With it, every package in the final architecture takes the
+   `@wanderlust/` scope instead of `@tew/` (renamed in G1; the frozen `apps/web` keeps its name until it's retired).
 2. **Commands over HTTP, updates over the socket** (API-2). *Proposed:* as written. The alternative, commands over the
    socket with acknowledgements, saves little on a kept-alive connection and loses HTTP's status codes, retries and
    tracing.
+   *Answered (Loren, 2026-12-10):* approved.
 3. **Contracts as shared zod schemas, nothing generated** (API-1). *Proposed:* as written, with an OpenAPI description
    produced from the schemas only for reference (and for anyone scripting against the API later).
