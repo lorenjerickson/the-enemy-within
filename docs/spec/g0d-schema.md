@@ -416,6 +416,7 @@ existed during a migration (`*_new`, `*_by_run`, `migrations_done`, `seeded_effe
    - **Drizzle** types each kind's fields with a TypeScript type per kind (a union on `kind`), so code stays typed;
    - **in return:** one fold, one merge-conflict comparison, one export and import path and one change-request path
      for every kind, sparse overlays that stay small, and no table to add when a kind is added (a background, b:28).
+   *Answered (Loren, 2026-12-10):* approved.
 3. **Today's rarity values mapped to the new scales** (section 11, item 2; scales from Loren, 2026-12-10). *Proposed:*
    the table there, editable after import.
    *Answered (Loren, 2026-12-10):* approved.
