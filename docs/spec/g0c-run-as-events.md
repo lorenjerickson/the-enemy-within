@@ -492,19 +492,20 @@ as such in the GM's log. "Rules" means it follows by itself from another event.
 | Event | Asked by | Changes |
 |---|---|---|
 | RollRequested (type, bonuses, (dis)advantage, visibility, queue place; asked by the GM or by the rules for a cause, with every save that throw decides) | **GM**; rules (a hazard catching someone, an effect landing) | the queue (M57, s:56) |
-| RollMade (formula, faces, result, rolled by player or GM for them) | player: roll; GM for an absent player | the request settled; result to its cause (EV16) |
+| RollMade (formula, faces, result, rolled by player or GM for them) | player: roll; GM for an absent player; rules, at once, for the GM's creatures | the request settled, if there was one; result to its cause (EV16) |
+| Assisted (helper, whose roll) | player (Assist) | advantage on that roll (s:51) |
 
 One request and one roll, whoever asks (Loren, r:494: a rules-raised save is the same thing as the GM's request).
 What differs is carried in the request: who asked (the GM, or the rules for a cause such as a hazard or an effect);
 its visibility (the GM's choice, or for the rules' requests the default: the player sees the dice and the result, the
 GM only the result, M57); and how many saves the one throw decides (one per interaction, each with its own modifier,
 wa).
+
 A roll for one of the GM's creatures, which the server makes at once (wa: the server rolls only for the GM's
 creatures), has no RollRequested, because no one is asked and nothing waits: it's a RollMade alone, rolled by the
 rules, recorded in the same decision as what caused it (its correlation, EV11), with the same formula, faces and
 result as any other roll. Its visibility follows the cause's (a goblin's save against a trap everyone saw is seen by
 everyone who witnessed it, EV13).
-| Assisted (helper, whose roll) | player (Assist) | advantage on that roll (s:51) |
 
 ### 13.7 Encounters and rounds
 
