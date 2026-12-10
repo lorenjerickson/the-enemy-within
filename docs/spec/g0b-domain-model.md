@@ -89,7 +89,7 @@ with a meaning of its own.
 | Capability source | One thing that grants capabilities: creature, profession and ranks, equipment, background (M30). |
 | Relationship | How one character regards another: ally, enemy or neutral, directed (M32). |
 | Party | A run's player characters (M35). |
-| Tavern | Where a player's character is when it's in no run; inferred, never set (M28). |
+| Tavern | Where a player's character is when it's in no run (inferred, never set), and a place to level up, refit, restock, mend or upgrade equipment between runs (M28). |
 | Encounter | A set of actors on a level playing in rounds (M58). |
 | Round | Six seconds of simultaneous plans, then their resolution (M59). |
 | Roll request | A roll the GM requires of a player: type, bonuses or penalties, (dis)advantage and visibility, set by the GM; the player rolls (M57). |
@@ -354,7 +354,8 @@ are six characters, each with a generated name (M27a).
     world, dl). Rights over it come from its player; with no player, from its world's GM (section 15, question 8). Created from Human at a profession's starting rank
     (C3). Its **state belongs to the character**, not to any run (J6): health, strain, ranks, inventory, lasting
     effects (M33), knowledge and journal (section 9). It's in at most one run at a time, otherwise in the **Tavern**
-    (inferred, never set: dl). A run changes its state through events; its current state is readable anywhere, and
+    (inferred, never set: dl), where it can level up, refit, restock supplies, and mend or upgrade equipment between
+    runs (Loren, question 2), each an event in its history. A run changes its state through events; its current state is readable anywhere, and
     its sheet shows the same in a session, in a run, or in the Tavern (J6). The character has its own **event
     history**: the events of every run it played in that changed it, in order, plus anything done to it outside a
     run; its current state is a projection of that history, snapshotted like a run's (M50a), and its whole life can
@@ -731,6 +732,12 @@ Each has a proposal; "agree" accepts it.
 2. **Can anything happen to a character in the Tavern?** (M28, question 1) For example levelling up, buying gear or
    resting between campaigns. *Proposed:* only what you allow as GM-run or player actions to be specified later; the
    model leaves room for it (events outside a run, question 1).
+   *Answered (Loren):* yes: the Tavern is a place to level up, refit, restock supplies, mend or upgrade equipment.
+   **Follow-up 2a:** whose Tavern is it, and who acts there? *Proposed:* each world has its Tavern (a character lives
+   in one world, M28), drawing on that world's catalogue and its prices; a player acts there alone, within the rules
+   (levelling by their profession's ranks, buying at an item's value, mending at a cost), and the world's GM can see
+   and undo what was done. Each action is an event in the character's history (question 1).
+
 3. **The graph and PostgreSQL** (M64, Q6a). The model needs one decision before G0d works out the rest: is LevelGraph
    the **record** for links (the only place a link lives, PostgreSQL holding the artifacts themselves), or an **index**
    built from links recorded in PostgreSQL and the events, rebuilt whenever needed? *Proposed:* the record for
