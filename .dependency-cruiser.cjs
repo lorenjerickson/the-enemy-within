@@ -97,7 +97,7 @@ module.exports = {
       name: "no-orphans-in-packages",
       severity: "warn",
       comment: "A module in a shared package nothing imports (and that isn't an entry point) is probably dead.",
-      from: { orphan: true, path: "^(legacy/)?packages/", pathNot: "(^|/)(index|[^/]+\\.test)\\.ts$" },
+      from: { orphan: true, path: "^(legacy/)?packages/", pathNot: "(^|/)(index|[^/]+\\.test|[^/]+\\.config)\\.ts$" },
       to: {},
     },
   ],
