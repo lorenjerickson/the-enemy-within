@@ -8,6 +8,7 @@
     "start": "pnpm --filter @tew/web start",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
+    "check": "pnpm typecheck && pnpm deps && pnpm test",
     "coupling": "pnpm --filter @tew/web coupling",
     "timing-report": "pnpm --filter @tew/web timing-report --",
     "deps": "depcruise apps packages legacy --config .dependency-cruiser.cjs --output-type err"
