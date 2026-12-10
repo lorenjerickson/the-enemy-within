@@ -207,6 +207,8 @@ Command, event, update, playback and the rest are as in G0b and G0c.
    serve the app and handle the Auth0 sign-in redirect, never to reach the database.
    *Answered (Loren, 2026-12-10):* approved. With it, every package in the final architecture takes the
    `@wanderlust/` scope instead of `@tew/` (renamed in G1; the frozen `apps/web` keeps its name until it's retired).
+   *Changed (Loren, 2026-12-10, G1 task list):* everything the frozen app uses moves under `legacy/apps` and
+   `legacy/packages`; the new frontend is a new `apps/web` (`@wanderlust/web`), not `apps/client`.
 2. **Commands over HTTP, updates over the socket** (API-2). *Proposed:* as written. The alternative, commands over the
    socket with acknowledgements, saves little on a kept-alive connection and loses HTTP's status codes, retries and
    tracing.
