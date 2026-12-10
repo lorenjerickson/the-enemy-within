@@ -1,0 +1,573 @@
+# G0c. A run as its events
+
+Part of G0 ([greenfield-plan.md](../greenfield-plan.md)). How a run's event store works: what a command and an event
+are, which streams there are, how state is projected and snapshotted, what undo and playback mean, how dice and
+everything random stay fixed, and every event the run records, area by area. Built on the approved domain model,
+[g0b-domain-model.md](g0b-domain-model.md) (section 10 above all: M50–M53), and walked through every scenario in
+[greenfield-scenarios.md](../greenfield-scenarios.md) (section 15).
+
+**What this is and isn't.** Streams, commands, events, projections, snapshots, undo and playback, as rules. Not
+tables or indexes (G0d), not endpoints or the gateway's messages (G0e), not the engine's internals (G5). Where a
+choice belongs to a later part, this document names it and leaves it there.
+
+**Reading it:** rules are numbered EV1, EV2… so later parts can point at them. In brackets, where a rule comes from:
+a G0b rule (M50…), a G0a capability (E9…), a scenario (s:54), a working-area decision (`wa`), a backlog item (`b:`)
+or the plan. Questions for Loren are in section 16, each with a proposal.
+
+## 0. The language
+
+These terms join G0b's list (section 0 there) and mean only this.
+
+| Term | Meaning |
+|---|---|
+| Command | A request to do something in play ("move Milo here", "roll this save", "open the door"), from a user acting as an actor or as the GM. It's accepted or refused; it's never stored (EV6). |
+| Event | A fact that happened, recorded in a stream and never changed: what the rules decided, not only what was asked (EV11, M50a). |
+| Stream | One ordered sequence of events: a run's, or a player character's (EV1, EV2). |
+| Position | An event's place in its stream: 1, 2, 3… with no gaps, never reused (EV3). |
+| Projection | State folded from events by projection rules: a run's state, a character's state, a run's links (EV19). |
+| Snapshot | A projection's state saved at a position, so a rebuild starts there (EV24, M50a). |
+| Outcome | What the rules decided when a command was handled (the hit, the damage, the save, who saw it), recorded in the event (EV15). |
+| Witness | A character who perceived what an event shows, worked out when it was recorded (EV13). |
+| Look | How an event is shown: a named look from the visual library with its parameters (EV14, M53). |
+| Undo | The GM striking a stream's events back to a chosen position; the struck events stay in the stream, marked struck (EV28). |
+| Playback | Showing a stream's events again in order, like a film, at a pace, to a moment, as one viewer saw them (EV33, M53). |
+| Rebuild | Folding a stream's events again, from a snapshot or the start, to get a projection's state (EV26). |
+
+## 1. The shape in one page
+
+- **Two kinds of stream.** Every run has one stream; every player's character has one stream for what happens to it
+  outside runs (the Tavern) and for joining and leaving runs. Authoring (worlds and campaigns) isn't evented: it's
+  versioned editing (plan, M13).
+- **Commands in, events out.** A command is checked (rights, scope, the rules), the engine decides what happens, and
+  the outcome is appended as one or more events in a single transaction, with the projections updated in that same
+  transaction. A refused command leaves nothing.
+- **One writer per run at a time.** Commands for a run are handled one after another, so the rules always see the
+  run's latest state, and a run's events have one order everyone agrees on.
+- **Events say what happened.** Dice, seeds, generated names, who saw what: decided once, recorded, never decided
+  again. A rebuild or a playback reads; it never rolls (M51, M50a).
+- **State is a projection.** The run's tables and a character's sheet are folds of events, snapshotted at least at
+  every session's end, and can always be rebuilt from the events.
+- **Undo strikes, never deletes.** The GM can undo back to a point; the events after it stay in the stream, marked
+  struck, and projections fold as if they never happened.
+- **Each viewer sees their own film.** Live play and playback filter events by what each viewer's character
+  witnessed and knows; the GM sees everything.
+
+## 2. Streams
+
+- **EV1. The run stream.** Each run has exactly one stream, from the run's creation to its end and after (an ended
+  run's stream is closed: no command is accepted, except the GM's undo of the ending, EV31). Everything that happens in
+  the run is an event in it (M50): sessions, moves, rolls, rounds, reveals, the clock, the GM's interventions,
+  artifacts made in play, rebases. A run's stream is the consistency boundary: the actors, encounters, rounds and
+  sessions inside it are aggregates in the code (M31), but all of them write to the run's one stream, so a command
+  touching two actors (an attack, a shove, a shared save) is one decision and one append.
+- **EV2. The character stream.** Each player's character has its own stream (M28, question 1): its creation, what's
+  done to it in the Tavern (levelling, buying, selling, mending, upgrading: question 2a), its player changing, its
+  memorial, and two markers per run it plays in: **joined run** (which run, at which position of the run's stream)
+  and **left run** (at which position, and why: the run ended, the GM wrote it out, it died). Between those markers,
+  the character's history is the run stream's events that touched it (EV4). Since a character is in at most one run
+  at a time (M28), its history is one sequence: its own stream's events with each run's span spliced in at its
+  markers. Campaign characters and run characters (M28) have no stream of their own: they live in the run's stream.
+- **EV3. Positions.** A stream's events are numbered 1, 2, 3… with no gaps. Appending names the position the writer
+  expects to follow (the last it read); if another append got there first, the append fails and the command is
+  handled again against the new state (EV8). A position never moves and is never reused, so "event 412 of run A" means
+  the same thing forever.
+- **EV4. What an event touches.** Every run event lists the artifacts it touches (the actors, characters, map parts,
+  discoveries it changed or concerned). That list is how a character's history finds its run events (EV2), how the
+  GM's log filters by actor, and how undo checks what it would reach (EV30). Kept as an index beside the stream (G0d).
+- **EV5. Identities made in play.** An artifact made by an event (a goblin placed, a wall fixed, an improvisation, a
+  stranger at the inn) gets its global identity when the command is handled, and the event records it (M15). A
+  rebuild reads the identity from the event; it never makes a new one.
+
+## 3. Commands and how they're handled
+
+- **EV6. A command** names its run (or character, for the Tavern), who's asking (the user) and as whom (an actor, or
+  the GM), what's asked, and an **idempotency key** chosen by the client. A command is never stored: if it's refused,
+  nothing is recorded, and the asker is told why. If it's accepted, its events are the record, and they carry the
+  command's key, user and actor (M55).
+- **EV7. Handling, in order:**
+  1. check rights against the scope and the actor (M4, A8): a player commands only their own character's actor, the
+     GM any actor in their run, a spectator nothing;
+  2. load the run's current state (its projections, EV19) and the definitions its pin names (M51);
+  3. run the rules (the engine, pure): they decide the outcome, drawing any randomness from the run's random source
+     (EV16);
+  4. work out each event's witnesses (EV13) and look (EV14);
+  5. append the events and update the projections in **one transaction** (EV20), naming the expected position (EV3);
+  6. after the commit, push the events to everyone entitled to see them (EV23).
+- **EV8. One writer per run.** A run's commands are handled one at a time (a lock per run, or the expected position
+  with a retry: G0d picks). Play has a handful of people per run, so this costs nothing and removes every race: the
+  rules always decide against the latest state, and two players' commands are ordered the way they were handled.
+- **EV9. The same command twice** (s:57, b:40): a command whose idempotency key was already handled in that run
+  returns the first result and appends nothing. A double click on "roll" rolls once, and the prompt still on screen
+  rolls the request that's waiting.
+- **EV10. Commands that wait.** Some commands are answered by a person later: a roll request waits for the player's
+  click (M57), a round waits for every plan (M59), a script's `ask()` waits for the GM (M61). The request is an event
+  (the request is a fact); the answer is a later command, and its result another event. Nothing waits inside a
+  transaction.
+
+## 4. What an event carries
+
+- **EV11. The envelope.** Every event records:
+  - its stream and position (EV3) and its **type**, with the version of that type's shape (EV43);
+  - when it was recorded (wall-clock time) and the run's **game time** at that moment (M14, E10);
+  - the **session** it happened in, if any (M14);
+  - who: the user, the actor they acted as, or the GM, or "the rules" for what follows by itself (a timer firing, a
+    trigger springing, harm ticking) (M55);
+  - the command's idempotency key, and a **correlation** that groups the events of one decision (one round's
+    resolution, one walk, one script run) and a **cause** naming the event that led to it (a trigger set off by a step);
+  - the **layer** it writes to (M13: always the run's layer for a run event; the character for a character event);
+  - what it **touches** (EV4);
+  - its **witnesses** (EV13) and its **look** (EV14), where it shows something;
+  - its payload: the outcome, in the model's terms (EV15).
+- **EV12. Facets on events.** An event can carry a GM-only part (a hidden hazard's DC, a creature's true name, a
+  discovery's GM description, an assertion's veracity: M16, M44). The GM-only part is never sent to a player or a
+  spectator, live or in playback (EV23); the filter is the server's, not the screen's (M16).
+- **EV13. Witnesses.** Who saw or heard what an event shows is an outcome of the rules (sight, light, fog, hiding,
+  hearing: M56, E6), so it's decided when the event is handled and recorded with it, per character: saw it, heard it,
+  or only its result (a lasting effect seen afterwards, s:40). Live play, the GM's and players' logs, playback and
+  "Previously on…" all read the recorded witnesses; none of them works sight out again. This is what makes a trap
+  set off out of sight show no marker (s:40), a walk never reveal a destination it didn't reach (s:42, b:48), and a
+  player's playback show only their own story (M53).
+- **EV14. Looks.** An event that shows something names its look from the visual library (`lib/vfx.ts` today) with
+  what the look needs (damage types, area, stroke, start time and duration: b:O, 30, 31), so playback draws exactly
+  what play drew. Timings for playback are part of the event: a walk's route with the time at each step, a round's
+  steps at their second, an effect's start (EV34). Nothing is recorded *only* for playback that isn't true of play.
+
+## 5. Outcomes, randomness and determinism
+
+- **EV15. Events record outcomes** (M50a). An attack is recorded as the dice, the hit or miss, the damage dealt by
+  type, the health it took and from where (temporary first, M33), the effects that landed; not as "Mira attacked the
+  ghoul". Projection rules fold these values into state; they never call the engine. So changing the rules or the
+  projection code can't change a past session's result: it can only change what future commands decide.
+- **EV16. Randomness is drawn once.** The server draws every random number (a cryptographic random source), at the
+  moment a command is handled, and records it in the event: dice as each die's face, a round's **seed** (F5: the same
+  seed resolving the same way), a d8 scatter (M23a), a generated name (M27a), an encounter's initiative ties. A
+  player "rolling" is a command that asks the server to roll for them (M57); the client animates the recorded faces.
+  Nothing random is drawn in a projection, a rebuild or a playback.
+- **EV17. Anything from outside is recorded too.** A generated name or a generated portrait (OpenAI, A10) used in
+  play is recorded as its result (the name; the media asset's identity), never generated again (M27a). Wall-clock
+  time is the envelope's.
+- **EV18. Definitions at a position.** The definitions a run reads are its pinned versions (M51). A rebase is an
+  event (EV37), so for any position the pins in force are known, and a rebuild or playback at that position reads the
+  definitions play read then (s:7). Since events carry outcomes (EV15), most events need no definition to rebuild at
+  all; definitions matter to playback's looks (a portrait then, s:78) and to the GM's log's names.
+
+## 6. Projections
+
+- **EV19. What's projected.** From the run stream: the run's state (M52: tokens and presences, map parts' run values
+  and run-made parts, fog of war per character per level, hidden tokens, statuses, standing orders, walks in
+  progress, encounters and rounds, the clock, timers and script state, roll requests waiting, objectives' status, the
+  roster, campaign characters' run state, pings), each character's knowledge and journal for that run (M46, M47), and
+  the run's links in the graph ("knows", run-made relationships: M64). From a character's stream plus its runs'
+  spans: the character's state (M28: health, strain, ranks, inventory, lasting effects, knowledge, journal), the same
+  wherever its sheet is read (J6).
+- **EV20. Projections update with the append.** The run's state and the touched characters' states are updated in
+  the same transaction as the events that change them, so a read straight after a command sees its result, and there's
+  never a moment when the events and the state disagree. Projections that can lag (search indexes, the GM's analytics,
+  if any) are built after the commit and say so.
+- **EV21. A player character's state in a run.** While a player's character is in a run, the run's events change its
+  state (M28), and its projection is updated by them. Its sheet reads the same in the run, in a session, or in the
+  Tavern (J6), because it's one projection.
+- **EV22. Projection rules are versioned.** Each projection records the version of the rules that built it. When the
+  rules change, affected projections are rebuilt (EV26), not trusted.
+- **EV23. Reading and pushing, per viewer.** What a viewer receives, live or later, is the projection or the events
+  filtered for them: the GM sees everything in their run; a player sees what their character witnessed (EV13) and
+  knows (M17), never a GM-only part (EV12); a spectator sees what the players together could see (M4). The push after
+  each commit (EV7) sends each viewer their filtered events; nothing polls (b:12). The gateway's messages are G0e's.
+
+## 7. Snapshots
+
+- **EV24. When.** A snapshot of a stream's projections is taken:
+  - at the end of **every session** (M50a, required);
+  - at a **rebase**, before and after (so a merge's state is at hand for the conflicts view, M10a);
+  - at the end of **every round** in an encounter (so the GM's scrub and undo of the last round, s:53, s:54, start
+    from it);
+  - every **500 events** otherwise, so no rebuild folds more than that (the number is a setting, tuned in G4);
+  - for a character stream, when it joins and leaves a run.
+- **EV25. What it holds:** the stream and position it was taken at, the pins in force (EV18), the version of the
+  projection rules (EV22), the projected state, and an **outcome digest** (EV27).
+- **EV26. Rebuilding.** A projection is rebuilt from the latest usable snapshot (same rules version, no struck event
+  at or before its position: EV29) by folding the events after it. A snapshot can always be rebuilt from the one
+  before it plus the events between, and so from the start (M50a). Scenario 76 (a run rebuilt from an empty database)
+  is a rebuild from position 1.
+- **EV27. A rebuild never changes what happened** (M50a). The **outcome digest** is a fixed reading of the state that
+  matters to play, independent of how projections are shaped: every character's health, strain, ranks, inventory and
+  effects; every token's place; every map part's run values; knowledge and journals; objectives; the clock. When a
+  snapshot is rebuilt under new rules, its digest must equal the old one's; if it doesn't, the rebuild is refused and
+  reported as a bug, and the old snapshot stays in use. The digest's reading is itself versioned, and only ever
+  extended.
+
+## 8. Undo
+
+Undo is the run's general correction (M46, Q10), and how a round is undone (s:54).
+
+- **EV28. Undo strikes back to a point.** The GM chooses a position in the run's stream; every event after it is
+  **struck** by one new event, *undone*, which names the range and the GM. Struck events stay in the stream, in place,
+  marked struck (the store is the record of what happened, including the mistake); every projection folds as if they
+  had never happened (EV26 rebuilds from the latest snapshot before the range). Undo is linear: it strikes everything
+  after the point, never one event out of the middle, because later events were decided on the state the earlier
+  ones made.
+- **EV29. After an undo.** Snapshots after the point are set aside. Play continues from the point's state with new
+  commands; dice drawn after an undo are new (EV16), since the struck dice belonged to struck decisions (section 16,
+  question 3). An undo can itself be undone (striking the *undone* event restores the range), until a new command has
+  been handled after it.
+- **EV30. How far back** (section 16, question 2). The GM can undo within the **current session**, and the last
+  session's end until the next session begins. Never back past a player's character **leaving the run** (EV2), since
+  its own stream has moved on, and never past a rebase (EV37) without undoing the rebase too, which the GM is asked to
+  confirm. For anything older, the GM corrects with ordinary events (EV32).
+- **EV31. Ending a run** can be undone by the GM until a character that left with the ending joins another run.
+- **EV32. Corrections without undo.** The GM's interventions (M56, E13: set or restore health, move a token, add or
+  take an item, end or add an effect, retract a reveal from a character, change the clock) are ordinary events,
+  recorded as the GM's, shown in the GM's log. They're how something older than the undo limit is put right, and how a
+  single mistake is fixed without losing what came after.
+- **The Tavern's undo** (question 2a: the GM can undo what was done). The character stream undoes the same way: the
+  GM strikes back to a point in the character's Tavern events since it last left a run. Not past a run span.
+
+## 9. Playback
+
+- **EV33. Playback is a reading of the stream.** A run (or a span of it: a session, a round, the last session) is
+  shown by reading its events in order and drawing each by its look (EV14) at its recorded timing, at a pace the viewer
+  chooses (one second a second, faster, a step at a time), jumping to any moment by rebuilding to the nearest snapshot
+  and folding forward (M53, s:76). Playback never changes the stream.
+- **EV34. Pace and timing.** Out of rounds, playback uses game time and wall time from the envelope (EV11), with long
+  quiet gaps shortened; a walk plays its route at its recorded step times; a round plays a second at a time from its
+  shared start (F11).
+- **EV35. Each viewer's film.** A player's playback shows only what their character witnessed (EV13) and only the
+  player-facing parts (EV12), with the fog of war and knowledge they had **then** (folded to that moment), not what
+  they know now. The GM sees everything, and can choose to see struck events, shown as struck (section 16, question
+  3). Players never see struck events. "Previously on…" (b:56) is a player's playback of the last session at an
+  accelerated pace.
+- **EV36. The GM's scrub** of the last round (F11, s:53) is playback, not undo: it moves the view, not the run. Undoing
+  the round is a separate act (EV28), from the scrubbed view if the GM wants.
+
+## 10. Pins and rebases in the stream
+
+- **EV37. A rebase is an event** (M10): from which campaign version to which, and the GM's choices for each conflict
+  (M10a: upstream, theirs, or a merged value), so a rebuild merges the same way. What the rebase did to the run's own
+  layer (characters made from changed placements: none, per question 10; tokens: stay where play left them, wa) is
+  part of its outcome.
+- **EV38. Building a run** (session zero, M11) is events too: the run made with its pin; a character and a token for
+  each placement (M28, M41), each with its generated name (M27a); doors, lights and the rest at their starting values
+  only as they're first changed (M39: the run's layer is sparse).
+
+## 11. Things that take time
+
+- **EV39. Walks** (M56, E3, b:48). A walk is decided when it's asked: the rules work out the route step by step
+  against the run's state at that moment, cutting it short at the first hazard, trigger, level link or sighting that
+  stops it, and record the steps taken with their times, what each revealed to whom, and what stopped it. The token
+  is at the walk's end as soon as the command is handled; screens play the walk over its recorded duration (EV14). A
+  later command that would affect the walker mid-walk (another player shuts a door in front of them) is decided
+  against the walk as recorded (section 16, question 4).
+- **EV40. Rounds** (M59). A round is a sequence of events in one correlation: the round opened; each actor's plan
+  submitted (hidden from everyone but its planner and the GM until resolution); plan dice rolled before Ready (F4);
+  the countdown started for the last planner (s:50, its start time recorded so every screen counts from the same
+  moment); the round's seed drawn; then the resolution, as the events it decided, each at its second (moves, attacks,
+  effects, hazards springing: F5–F9). If resolution needs a save or a roll-off (F10), it records how far it got, asks,
+  and on the answer resolves the rest from the same seed and recorded answers, so it gives the same result whenever
+  the answer arrives (M51). Triggers fire after the round (F9).
+- **EV41. Game time** advances only by events: the GM moving the clock, a round's 6 seconds, a walk's duration, a
+  rest. Each advance records what came due within it, in order: timers firing, ON triggers coming true, harm and
+  effects ticking (E10, M61, s:41).
+- **EV42. Scripts** run when a command, a trigger or a timer runs them; what a script changes is recorded as the
+  events it caused (correlated to the script run), so a rebuild never runs a script. A script that fails records the
+  failure and changes nothing (H2). `select()` and `ask()` are a waiting request (EV10) whose answer is an event (M61).
+
+## 12. Event shapes over time
+
+- **EV43. Events are never rewritten.** Each event type has a numbered shape. When a shape changes, events already
+  stored keep theirs, and an **upcaster** turns an older shape into the current one as it's read. An upcaster only
+  reshapes; it never decides an outcome (EV15). A type that's retired keeps its upcaster for as long as streams hold it.
+- **EV44. Exported runs.** Export moves a campaign's latest version and its pinned world (A9), not runs, so streams
+  don't travel between servers today. If they ever do, positions and identities (EV3, EV5) are already global enough.
+
+## 13. The events, area by area
+
+Each line is an event (past tense), with the command that asks for it where a person does, and what it changes.
+Names are the model's; the shapes are G0d's and G4's. Events marked **GM** are the GM's interventions (EV32), shown
+as such in the GM's log. "Rules" means it follows by itself from another event.
+
+### 13.1 The run and its pins
+
+| Event | Asked by | Changes |
+|---|---|---|
+| RunCreated (pin, run name) | GM: create run | the run, its stream |
+| RunBuilt (characters and tokens from placements, names) | GM: start session zero | roster, tokens (EV38) |
+| CharacterJoinedRun / CharacterLeftRun | GM: add / write out; rules (death, end) | the party; markers on the character's stream (EV2) |
+| RunRebased (from, to, conflict choices, effects) | GM: rebase | pins, the run's layer (EV37) |
+| RunEnded (completed or terminated) | GM: end run | every living character to the Tavern (M11, J4) |
+| Undone (range) / UndoUndone | GM: undo | strikes (EV28, EV29) |
+
+### 13.2 Sessions and the table
+
+| Event | Asked by | Changes |
+|---|---|---|
+| SessionOpened (game time) | GM: open lobby | the session (M14, M54) |
+| PlayerJoined / PlayerLeft | player's page checking in / leaving | presence |
+| PlayerAddedForGM / PlayerLeftOut / PlayerLetIn | GM | presence, who plays whom (s:16) |
+| SessionBegun / SessionEnded (summary) | GM | the session; a snapshot (EV24) |
+| ActingAsChanged (GM acts as an actor, or back) | GM | the GM's view; recorded so the log says who acted (M55) |
+| ControlLent / ControlReturned (an actor lent to a player) | GM | who may command the actor (s:17) |
+| Pinged (spot, level) | anyone | shown for a few seconds (s:74) |
+
+### 13.3 Characters, the roster and the actor's sources
+
+| Event | Asked by | Changes |
+|---|---|---|
+| CharacterMade (creature, name, overrides, by placement or in play) | GM: add a character; rules (EV38) | roster, run character (M28) |
+| CharacterOverridden (fields) | GM; player within the rules | the character's layer (M27) |
+| CharacterPlaced / CharacterRemovedFromMap (to roster) | GM: place, stage; rules (fled) | tokens, roster (M32, question 10) |
+| CharactersDismissed (which) | GM | roster (question 10) |
+| PresenceStaged (level) | GM: stage a level | placeholders become presences (M32, s:21) |
+| HealthMaximumRolled (dice) | rules, first time needed | health (M33, b:46) |
+| Damaged (by type, amount, from temporary and current, cause) | rules | health |
+| Healed / TemporaryHealthGained | rules; **GM** | health |
+| HealthSet | **GM** | health |
+| Died | rules | the character is gone (M29) |
+| StrainTaken / StrainDrained (rest) | rules | strain (s:62) |
+| EffectLanded (copy, rounds or time, source) / EffectEnded (why) / EffectTicked | rules; **GM** | effect instances (M22, M33) |
+| ItemAdded / ItemRemoved / ItemMoved / ItemStacked | player (stow, move); rules (loot, grant); **GM** | inventory (M34) |
+| ItemEquipped / ItemUnequipped | player; Refit in a round | inventory, the actor's sources (s:59, s:64) |
+| ItemWorn (durability) / ItemBroke | rules (acid, b:M) | item instance (s:60) |
+| RankGained | **GM**; the Tavern | ranks (M24) |
+| RelationshipSet (from, to, stance) / FactionStanceSet | **GM**; scripts; rules (a charm) | relationships (M32, s:20) |
+| TagAdded / TagRemoved | **GM**; scripts | tags (M35) |
+| NameGenerated (for whom, theme, name) | rules, where a character is made | recorded name (M27a, EV17) |
+
+### 13.4 Moving and seeing
+
+| Event | Asked by | Changes |
+|---|---|---|
+| WalkTaken (route with times, steps revealed, stopped by) | player or GM: walk | token, fog of war (EV39, s:42) |
+| WalkCutShort (where, by what) | rules, when something done mid-walk would have stopped it | token, fog of war (EV39, question 4) |
+| TokenMoved | **GM**; scripts | token |
+| LevelLinkOffered / LevelLinkTaken / LevelLinkDeclined | rules; player answers "Go to …?" | token to the linked level (M37, E5, s:24, s:25) |
+| StandingOrderSet / StandingOrderCleared | player; rules (encounter starts) | standing orders (E4) |
+| Seen (who, what, level) | rules | fog of war per character (E6, s:28); usually folded into the event that caused it as witnesses (EV13) |
+| Hid / Revealed (Hide, Search result) | player; rules | hidden tokens (E7) |
+
+### 13.5 The map's run values
+
+| Event | Asked by | Changes |
+|---|---|---|
+| DoorOpened / DoorClosed / DoorLocked / DoorUnlocked / LockPicked (roll) | player (Interact); rules (triggers); **GM** | door run values (M39, s:27) |
+| LightSwitched / MapEffectStarted / MapEffectStopped | rules; scripts; **GM** | lights, map effects (s:39) |
+| HazardActivated / HazardSwitchedOff / HazardSprang (whom, saves, damage) / HazardSpent / HazardRearmed | rules; triggers; scripts; **GM** | hazards (M38, s:29–s:38) |
+| HazardsInteracted (fire lit the oil, cold froze the pond) | rules | hazards' traits (D11, s:34, s:36) |
+| LingeringHarmBuilt / LingeringHarmDecayed | rules, as time passes | per character, per hazard (s:32, s:41) |
+| TriggerFired (whom, outcomes) / TriggerFound / TriggerRearmed | rules; Search; **GM** | triggers (M38, s:38) |
+| MapPartAdded / MapPartChanged / MapPartRemoved (run-made: a wall fixed, an area left by an action) | **GM**; rules | the run's map parts (M40, s:75) |
+| SoundPlaylistChanged / SoundPlayed | **GM**; scripts | sounds (D6) |
+
+### 13.6 Rolls
+
+| Event | Asked by | Changes |
+|---|---|---|
+| RollRequested (type, bonuses, (dis)advantage, visibility, queue place) | **GM** | the queue (M57, s:56) |
+| RollMade (formula, faces, result, rolled by player or GM for them) | player: roll; GM for an absent player | the request settled; result to its cause (EV16) |
+| SaveAsked (one throw for every save in an interaction) / SaveMade | rules | as RollRequested and RollMade; the GM sees only the result (M57, question 11) |
+| Assisted (helper, whose roll) | player (Assist) | advantage on that roll (s:51) |
+
+### 13.7 Encounters and rounds
+
+| Event | Asked by | Changes |
+|---|---|---|
+| EncounterStarted (level, members) / ActorJoinedEncounter / ActorLeftEncounter / EncounterEnded | **GM**; rules (link taken) | encounters (M58, s:48) |
+| InitiativeRolled (each actor's dice, the order) | players; rules for the GM's creatures | turn order for ties |
+| RoundOpened | rules; GM | the round |
+| PlanSubmitted (steps) / PlanWithdrawn | player; GM for creatures | plans, hidden until resolution (EV40) |
+| PlanDiceRolled | player before Ready | the plan's dice (F4) |
+| PlannerReady / CountdownStarted (start time) | player; rules | the round (s:50) |
+| RoundSeedDrawn | rules | the round's seed (EV16) |
+| RoundStepResolved (actor, second, step, outcome) | rules | tokens, health, effects, hazards: the resolution as events (F5–F9, s:43–s:47, s:52, s:55) |
+| RoundResolutionPaused (awaiting which roll) / RoundResolved | rules | the round (F10) |
+| RoundStoryWritten (per player, second person; the GM's recap) | rules | logs (F12, s:53) |
+
+### 13.8 Discoveries, knowledge, the journal and objectives
+
+| Event | Asked by | Changes |
+|---|---|---|
+| DiscoveryMade (in the run) | **GM** | the run's discoveries (M42, Q17) |
+| RevealAttempted (who, path, roll, DC, outcome) | rules (proximity, encounter); player (Search, examine) | attempts, for retries (M46) |
+| DiscoveryRevealed (to whom, path, reason) | rules; **GM** (table play, an NPC: Q13) | knowledge, "knows" links (M46, M64) |
+| GrantGiven (item to the finder, modifier, map knowledge, assertion, objective) | rules, with the reveal | inventory, modifiers, fog of war, knowledge, objectives (M43) |
+| JournalEntryWritten (frozen copy) | rules, with the reveal | the character's journal (M47, s:67) |
+| DiscoveryShared (from, to) | player | journal entries replicated, knowledge (Q1, Q1a) |
+| JournalNoteWritten / JournalNoteEdited | player; GM may edit | notes (Q17, Q17a) |
+| RevealRetracted (from whom) | **GM** | knowledge (EV32) |
+| ObjectiveAssigned (to whom) / ObjectiveRevealed / ObjectiveDetailsRevealed | rules (grant); **GM**; scripts | objectives (M48, s:69, s:70) |
+| ObjectiveSucceeded / ObjectiveFailed / ObjectivePenaltyApplied | **GM**; scripts; rules (deadline) | objectives |
+
+### 13.9 Time, scripts and improvisations
+
+| Event | Asked by | Changes |
+|---|---|---|
+| ClockAdvanced (by, what came due) | **GM**; rules (round, walk, rest) | the clock (EV41, s:73) |
+| Rested (short or long) | GM; party | strain, health per the rules (s:62) |
+| TimerStarted / TimerFired | scripts; rules | timers (M61) |
+| OnTriggerArmed / OnTriggerFired | scripts; rules | armed conditions (M61, s:71) |
+| ScriptRan (which, by what) / ScriptFailed (why) | control, trigger, discovery, objective, console | correlates the events it caused (EV42) |
+| VariableSet (`game.vars`) | scripts | script state |
+| ScriptAsked / ScriptAnswered (`select()`, `ask()`) | scripts; GM | waiting request and answer (EV10) |
+| ImprovisationAsked (line of intent) | player | an improvisation (M23a, s:34) |
+| ImprovisationRuled (outcome, cost, time, check, failure) | **GM** | the improvisation |
+| AreaPlaced (by player) / AreaMovedByGM / AreaScattered (d8) | player; GM; rules | the area, then a hazard (M23a) |
+| ImprovisationPlayedOut | rules | its outcome's events |
+
+### 13.10 The character stream (outside runs)
+
+| Event | Asked by | Changes |
+|---|---|---|
+| CharacterCreated (creature, profession's starting rank, name offered and chosen) | player | the character, in the Tavern (C3, s:12) |
+| JoinedRun / LeftRun (run, position, why) | rules (from the run's CharacterJoinedRun, CharacterLeftRun) | markers (EV2) |
+| LevelledUp (rank) | player in the Tavern | ranks (question 2a) |
+| Bought / Sold (item, price) | player in the Tavern | inventory, money |
+| Mended / Upgraded (item, cost) | player in the Tavern | item instances |
+| Refitted / Restocked | player in the Tavern | inventory |
+| PlayerChanged / PlayerRemoved | GM; admin | whose it is (M28, A3) |
+| Retired / Memorialized | GM; rules (death) | shown as fallen (M29) |
+| TavernUndone (range) | GM | strikes (EV32) |
+
+## 14. Coverage: every way play changes a run
+
+G0a's play capabilities (E1–E13, F1–F12, G1–G3, H1–H4) and C4–C7, each with its events. Every one is a command
+producing events above; nothing changes run state behind the store's back (plan, check 3).
+
+| G0a | Events (section 13) |
+|---|---|
+| E1 sessions | 13.2 |
+| E2 acting as | ActingAsChanged, ControlLent; actor on every envelope (EV11) |
+| E3 walks | WalkTaken (EV39) |
+| E4 standing orders | StandingOrderSet, StandingOrderCleared |
+| E5 level links | LevelLink…, ActorLeftEncounter |
+| E6 sight | witnesses (EV13), Seen |
+| E7 Hide and Search | Hid, Revealed, RevealAttempted, TriggerFound |
+| E8 Interact, Use, Assist, locks | Door…, LockPicked, Assisted, ItemAdded / Removed, EffectLanded |
+| E9 roll requests | 13.6 |
+| E10 game time | ClockAdvanced, Rested, EffectTicked, LingeringHarm…, TimerFired |
+| E11 pings, played map effects | Pinged, MapEffectStarted (shared start in its look, EV14) |
+| E12 improvisations | 13.9 |
+| E13 the GM's tools | every **GM** event (EV32), Undone |
+| F1 encounters | Encounter…, InitiativeRolled |
+| F2–F5 plans and resolution | 13.7 |
+| F6–F9 combat, movement, effects, hazards | RoundStepResolved and the events it carries; Hazard…, TriggerFired |
+| F10 waiting for a save | SaveAsked, RoundResolutionPaused (EV40) |
+| F11 playback, scrub | playback (EV33–EV36) |
+| F12 stories | RoundStoryWritten |
+| G1–G3 discoveries, objectives | 13.8 |
+| H1–H4 scripts | 13.9 |
+| C4 health | HealthMaximumRolled, Damaged, Healed, HealthSet |
+| C5 inventory | Item… |
+| C6 strain, ranks, tags | Strain…, RankGained, Tag… |
+| C7 journal | JournalEntryWritten, JournalNote…, DiscoveryShared |
+
+## 15. The scenarios, walked
+
+Each scenario from [greenfield-scenarios.md](../greenfield-scenarios.md) as its commands and events. Authoring
+scenarios (worlds and campaigns) are versioned editing and have no run events; the rows each leaves are G0d's.
+
+| # | Commands → events |
+|---|---|
+| 1 | Authoring publishes world v2 and campaign v2; GM rebases Run A → RunRebased (v1→v2). Run B has no event and reads v1 (EV18). |
+| 2 | Authoring only (M13: the world layer is read-only from a campaign). |
+| 3 | Rebase → RunRebased: the typo fix merges; where the run had overridden the field (CharacterOverridden earlier), the run's value wins (M10a default). |
+| 4 | Rebase → RunRebased records the character removed upstream as a conflict resolved "keep theirs" by default; the run's character stays. |
+| 5 | Identities are never reused (M15, EV5): the run's events name the old character's identity, which the new one can't take. |
+| 6 | Authoring and rights (M4); no run events. |
+| 7 | Playback of session 1 reads the pins in force at those positions (EV18), before the two RunRebased events. |
+| 8 | Each run's stream has its own Damaged events and CharacterOverridden (name "Mr. Sigerson"); the campaign's Sherlock is untouched (M13). |
+| 9 | Authoring (the campaign character's template changed); a run sees it after a rebase. |
+| 10, 11 | Superseded by M27 (any template field can be overridden; who may is a matter of rights). |
+| 12 | Character stream: CharacterCreated (Human, starting rank, name chosen); in the Tavern (no run marker). |
+| 13 | Run A: Damaged, TagAdded (scar), CharacterOverridden (name), ItemAdded ×2, JournalEntryWritten; CharacterLeftRun → LeftRun. Character stream: JoinedRun (Run B) → its projection carries all of it (EV21); the journal folds entries from both spans. |
+| 14 | Run A: CharacterJoinedRun again; its token placed where the GM places it; its state is the character's current state (EV21), not Run A's old copy. |
+| 15 | CharacterMade (in play, creature, generated name) in that run's stream only (M28). |
+| 16 | PlayerAddedForGM; ActingAsChanged (GM as Milo); commands as Milo carry user = GM, actor = Milo; PlayerJoined; ActingAsChanged back. |
+| 17 | ControlLent (hireling to the player) … ControlReturned. |
+| 18 | Rights (M4): authoring commands refused while acting as; ActingAsChanged back. |
+| 19 | The actor's capabilities are assembled from sources (M31); events change sources (RankGained, ItemEquipped). |
+| 20 | RelationshipSet (charm, one direction); FactionStanceSet (watch ↔ party, watch ↔ cult). |
+| 21 | PresenceStaged moves the presence; placeholders aren't actors and get no events. |
+| 22 | RunBuilt makes 18 rat characters and 5 campaign-character tokens; WalkTaken moves a rat; the world's placement moves by authoring; RunRebased leaves the rat where play left it (wa); a new run's RunBuilt uses the new spot. |
+| 23 | Authoring. |
+| 24 | WalkTaken onto a link → LevelLinkOffered → LevelLinkTaken (arrives on the link back). |
+| 25 | In a round: RoundStepResolved reaching the link → LevelLinkOffered after the step plays (EV40). |
+| 26 | Authoring; CharacterJoinedRun → CharacterPlaced at the party start. |
+| 27 | Run A: LockPicked (roll) → DoorUnlocked, DoorOpened. Run B: nothing; the definition's starting value stands (M39). |
+| 28 | Witnesses and Seen fold into each character's fog of war per level (EV13, EV19). |
+| 29 | WalkTaken stopped by the pit → HazardSprang (SaveAsked/SaveMade, Damaged) → Hid off; later Search → TriggerFound; GM: HazardRearmed. |
+| 30 | HazardSprang → HazardSpent (once-only); the map part's run value is spent. |
+| 31 | TriggerFired (plate) → HazardActivated; mid-round, the cloud is active from the next RoundOpened (rules); SoundPlayed (hiss) witnessed by hearing even when hidden; SaveMade fail → EffectLanded (Poisoned). |
+| 32 | Action → MapPartAdded (fire wall, run-made); crossing → HazardSprang, LingeringHarmBuilt; leaving → LingeringHarmDecayed as ClockAdvanced passes; HazardSpent. |
+| 33 | LevelLinkTaken; the burn is an effect instance on the character, so it goes with it (M33). |
+| 34 | ImprovisationAsked → ImprovisationRuled (2 s, Might DC 12) → AreaPlaced → RollMade (plain miss) → AreaMovedByGM, or natural 1 → AreaScattered (d8); next round the torch → HazardsInteracted (lit) → HazardSprang ×n → HazardSpent after 3 rounds. |
+| 35 | WalkTaken through never-shown gas → SaveAsked (player sees their dice, GM the result) → SaveMade → EffectLanded; EffectTicked per 6 s walked. |
+| 36 | HazardsInteracted (fire thaws to deep water, permanent; cone of cold freezes the harbour). Speed halving is the actor's assembly from the hazard's trait (M31). |
+| 37 | Aura on the ghoul's effect: moving within 10 ft → SaveAsked; a pass recorded on the effect instance until they leave (EffectLanded / EffectEnded). |
+| 38 | TriggerFired (plate) → HazardSprang (darts); TriggerFound for the plate doesn't touch the darts; lever Interact → TriggerFired → DoorOpened (trap door) over the acid pool. |
+| 39 | MapEffectStarted (fog, 10 ft); sight, witnesses, targets and Hide read it (EV13). |
+| 40 | HazardSprang with no witness among the player's characters → nothing shown; EffectLanded on someone they see is shown (EV13). |
+| 41 | ClockAdvanced (GM, rest) → LingeringHarmDecayed, EffectTicked, in order (EV41). |
+| 42 | WalkTaken stopped by a trap: steps after the stop aren't taken, so their sightings aren't recorded (EV39). |
+| 43 | PlanSubmitted ×n → RoundSeedDrawn → RoundStepResolved (backstab, second 2) → RoundStepResolved (rifle shot interrupted, fails). |
+| 44 | RoundStepResolved (pursue) … attack only while time is left: the rule decides; the steps say what happened. |
+| 45 | RoundStepResolved per second, evade and pursue re-decided against the target's spot then. |
+| 46 | PlanSubmitted with a readied reaction; RoundStepResolved (triggered, robs time). |
+| 47 | RoundStepResolved (incapacitated) → later steps resolve as nothing. |
+| 48 | Two EncounterStarted on one level, each with its own RoundOpened… (membership per actor, M58). |
+| 49 | Two runs, two streams; nothing shared but definitions. |
+| 50 | CountdownStarted (start time) read by every screen (EV40). |
+| 51 | Assisted → the helped actor's next RollMade records advantage and the helper; if a roll is already waiting, it applies to that one. |
+| 52 | RoundStepResolved (attack at a spot; dice still recorded, no one hit) → HazardsInteracted (torch lights the flammable). |
+| 53 | Playback a second at a time (EV34, EV36); players can't plan during it (the round is in its playback phase in the run's state); RoundStoryWritten (GM's recap; each player's own story). |
+| 54 | GM: undo to before RoundOpened → Undone (the round's events struck); the snapshot at the previous round's end rebuilds the state (EV24, EV28). |
+| 55 | PlanSubmitted (guard's reaction watching an ally within 10 ft) → RoundStepResolved (triggered). |
+| 56 | RollRequested (visibility) → RollMade; pushed per the visibility (EV23). |
+| 57 | Two commands with one idempotency key → one RollMade (EV9). |
+| 58 | The effect copy's tuning is in the ring's definition (authoring); EffectLanded carries the tuned copy (M22). |
+| 59 | ItemUnequipped → EffectEnded for "while equipped"; "runs" effects stay (no event). |
+| 60 | HazardSprang (acid) → ItemWorn for exposed items only → ItemBroke at 0. |
+| 61 | Authoring (two fields on the item). |
+| 62 | StrainTaken; Rested (short) → StrainDrained (1 each); Rested (long) → all but 1. |
+| 63 | EffectLanded (months, by game time) → EffectEnded when ClockAdvanced passes it; "while in use" ends with ItemUnequipped or the use ending. |
+| 64 | Out of a round: ItemMoved (stowed). In a round: PlanSubmitted with Refit → RoundStepResolved → ItemEquipped (2 s, bonus action). |
+| 65 | RevealAttempted (Search in range) → DiscoveryRevealed → GrantGiven (the dagger to the finder) → JournalEntryWritten. The boot: a discovery with no item grant. |
+| 66 | Each attachment is a reveal path (M45): Interact with the lever → TriggerFired → DiscoveryRevealed; examining the door → RevealAttempted; the shopkeeper → GM reveals by hand (DiscoveryRevealed, reason: the NPC). |
+| 67 | DiscoveryRevealed → JournalEntryWritten for each character who learned it, in that run (M47). |
+| 68 | Veracity is the discovery's GM-only part (EV12); "contradicts" is an authored link (M49). |
+| 69 | ObjectiveRevealed → later ObjectiveDetailsRevealed; deadline passes on ClockAdvanced → ObjectiveFailed → TimerStarted; two weeks later TimerFired → ObjectivePenaltyApplied. |
+| 70 | ObjectiveAssigned (two characters) in Run A; (the party) in Run B. |
+| 71 | ScriptRan → VariableSet, HazardActivated; OnTriggerArmed → OnTriggerFired → HazardActivated. |
+| 72 | 13.2: SessionOpened, PlayerJoined ×n, SessionBegun, SessionEnded (summary, snapshot). |
+| 73 | ClockAdvanced by rounds, walks and the GM → TimerFired. |
+| 74 | Pinged. |
+| 75 | MapPartChanged (run layer) in session; editing the campaign itself is authoring, reaching the run by rebase (M13). |
+| 76 | Rebuild from position 1 (EV26); playback from the first event (EV33). |
+| 77 | RunEnded → CharacterLeftRun (each living character) → LeftRun on their streams; Died earlier → Memorialized. |
+| 78 | Looks and envelopes reference media identities (EV14); playback reads the portrait the pins named then (EV18). |
+
+## 16. Questions for Loren
+
+1. **The event store: ours, or a library?** (plan G4: "the store is ours, in PostgreSQL beside everything else, or a
+   maintained library on top of `@nestjs/cqrs` that stores them there; G0 picks which"). The candidates:
+   [Emmett](https://event-driven-io.github.io/emmett/event-stores/postgresql.html) (a maintained Node event-sourcing
+   library with a PostgreSQL store, not tied to Nest), and Nest-specific packages such as
+   [@event-nest](https://www.npmjs.com/package/@event-nest/core) and
+   [@ocoda/event-sourcing](https://www.github.com/ocoda/event-sourcing). *Proposed:* **our own**, on
+   `@nestjs/cqrs` for commands, handlers and aggregates. What this document needs from a store is small (an
+   append-only table with positions per stream, an expected-position check, a transaction shared with the
+   projections and the links table) and a library's part of it is the easy part; the parts that are ours either way
+   (striking for undo, witnesses, the character stream's run spans, snapshots with outcome digests, upcasters) would
+   have to be built around a library's model rather than in it. Our own keeps one database, one transaction and no
+   dependency to outgrow.
+2. **How far back can the GM undo?** (EV30). *Proposed:* within the current session (and the last session's end,
+   until the next session begins), never past a player's character leaving the run, and past a rebase only by undoing
+   the rebase too. Older mistakes are corrected with the GM's interventions (EV32). The Tavern's undo goes back to the
+   character's last run.
+3. **Dice after an undo, and who sees struck events.** *Proposed:* dice rolled after an undo are new (the struck dice
+   belonged to struck decisions), so an undo is also a re-roll; the GM should know that when they use it. Struck
+   events stay in the store; the GM can show them in playback and the log, marked struck; players never see them.
+4. **Walks decided at once** (EV39). *Proposed:* a walk is worked out completely when it's asked, against the state at
+   that moment, and plays out on screens over its recorded duration. Something done to the walker while their walk is
+   still playing (a door shut ahead of them) is decided against where the walk says they are at that time, and if it
+   would have stopped them, the walk is cut short there with an event. The alternative is moving walkers a step at a
+   time on the server as time passes, which is heavier and only matters when two people act on each other out of
+   combat within seconds.
