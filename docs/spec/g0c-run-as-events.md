@@ -720,6 +720,7 @@ scenarios (worlds and campaigns) are versioned editing and have no run events; t
    OpenAI and storage costs) and manage users and roles, but not a world's content (maps, discoveries, journals, play),
    unless they're also a GM or player there. Support for a GM's problem happens with the GM sharing their screen or
    exporting the campaign, not by an admin reading their world.
+   *Answered (Loren, 2026-12-10):* approved.
 6. **Per-GM limits** (EV52). *Proposed:* the model records usage per world and GM from the start (OpenAI calls, media
    bytes, runs in session), and limits are settings with no cap by default, so the first release just measures, and
    a cap can be set later without a change to the model.
