@@ -128,6 +128,8 @@ Command, event, update, playback and the rest are as in G0b and G0c.
   - the **run view** for a viewer: the level they're on, tokens they can see, fog, map parts as they know them,
     encounters and rounds they're in, roll requests waiting for them, the clock;
   - the **GM's run view**: all of that unfiltered, plus the roster, the queue indicator (EV8a) and the GM's log;
+    selecting any token opens that **character's sheet** for the GM (any character in their run: a player's, a
+    campaign's or one made in the run), with the GM-only facets and the GM's controls on it (Loren, r:130);
   - the **character sheet** (the same anywhere: J6), the **journal** with notes, grouped and filterable by scope
     (M47);
   - **catalogue and map views** for authoring (folded drafts with links);
