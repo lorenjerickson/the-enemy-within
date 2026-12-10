@@ -58,7 +58,7 @@ These terms join G0b's and G0c's lists.
 - **D4. The world in every key.** Every table holding a world's data has `world_id`, first in its primary key or in a
   unique key, and every reference between such tables includes `world_id` (a composite foreign key), so a row can't
   point into another world (EV48, b:51).
-- **D5. The toolkit:** schema, migrations and queries in TypeScript with **Drizzle** (section 14, question 1), with
+- **D5. The toolkit:** schema, migrations and queries in TypeScript with **Drizzle** (approved, section 14, question 1), with
   plain SQL where the fold, the walk or row-level security need it.
 - **D6. JSON shapes are versioned.** Every JSONB shape the rules read (an artifact's fields, an event's payload, a
   snapshot) carries the version of its schema, so an upcaster (EV43) or a migration knows what it's reading.
@@ -385,6 +385,7 @@ existed during a migration (`*_new`, `*_by_run`, `migrations_done`, `seeded_effe
    query builder but has no schema or migrations of its own. Comparisons:
    [Drizzle vs Prisma (Bytebase)](https://bytebase.com/blog/drizzle-vs-prisma),
    [Kysely vs Drizzle (Marmelab)](https://marmelab.com/blog/2025/06/26/kysely-vs-drizzle.html).
+   *Answered (Loren, 2026-12-10):* Drizzle approved.
 2. **Artifacts as one table of revisions with JSON fields, rather than a table per kind** (D9). This departs from the
    plan's wording ("tiers as tables: world_, campaign_, run_, player_") and from the draft's table per kind.
    *Proposed:* one `artifact` and one `revision` table, with the rules' shapes in JSONB validated by the domain's

@@ -164,5 +164,5 @@ The working agreement changes with the plan: milestones are vertical slices that
 sized to the slice (not a fixed time box), each with its task list approved first, a self-assessment before tests,
 and one line in the backlog. Nothing migrates live data until the importer (F8); the current app stays frozen and
 playable until then. To settle at G0's review: where the new frontend lives (a new Next.js app on the API, with the
-shared components in a package, is the proposal), and the database toolkit (Prisma, from the draft, or another). NestJS
+shared components in a package, is the proposal), and the database toolkit (Prisma, from the draft, or another; **decided 2026-12-10, Loren: Drizzle**, G0d). NestJS
 is the platform for the API and the event engine.
