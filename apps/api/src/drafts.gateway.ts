@@ -1,5 +1,5 @@
 import { Inject } from "@nestjs/common";
-import { MessageBody, ConnectedSocket, SubscribeMessage, WebSocketGateway, WebSocketServer, type OnGatewayConnection } from "@nestjs/websockets";
+import { MessageBody, ConnectedSocket, SubscribeMessage, WebSocketGateway, WebSocketServer, type OnGatewayInit } from "@nestjs/websockets";
 import { DraftsJoin, SOCKET_EVENTS, type DraftsChanged, type DraftsJoined, type ScopeRef } from "@wanderlust/contracts";
 import type { CampaignId, WorldId } from "@wanderlust/domain";
 import { isServiceError, signIn, type Account } from "@wanderlust/services";
@@ -15,7 +15,7 @@ const room = (s: ScopeRef) => `drafts:${s.worldId}:${s.campaignId ?? "-"}`;
  * to the room as `drafts.changed`. Run rooms and replay come with G4's events.
  */
 @WebSocketGateway({ cors: { origin: true } })
-export class DraftsGateway implements OnGatewayConnection, Drafts {
+export class DraftsGateway implements OnGatewayInit, Drafts {
   @WebSocketServer() server!: Server;
 
   constructor(
@@ -24,15 +24,17 @@ export class DraftsGateway implements OnGatewayConnection, Drafts {
     @Inject(SETTINGS) private readonly settings: Settings,
   ) {}
 
-  async handleConnection(client: Socket) {
-    try {
+  /** The token is checked before the connection is accepted: a bad one is refused ("unauthenticated"). */
+  afterInit(server: Server) {
+    server.use((client, next) => {
       const token = String((client.handshake.auth as { token?: unknown })?.token ?? "");
-      const account = await signIn(this.repos.accounts, await this.verify(token), this.settings.firstAdminEmail);
-      client.data.account = account;
-    } catch {
-      client.emit("unauthenticated");
-      client.disconnect(true);
-    }
+      this.verify(token)
+        .then((claims) => signIn(this.repos.accounts, claims, this.settings.firstAdminEmail))
+        .then((account) => {
+          client.data.account = account;
+          next();
+        }, () => next(new Error("unauthenticated")));
+    });
   }
 
   /** Joins the scope's drafts room, leaving any other: a screen shows one scope at a time. */

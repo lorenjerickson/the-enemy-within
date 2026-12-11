@@ -18,7 +18,6 @@ async function open(base: string, token: string | undefined) {
 }
 const join = (s: Socket, scope: unknown) => s.timeout(2000).emitWithAck("drafts.join", scope) as Promise<DraftsJoined>;
 const next = (s: Socket) => new Promise<DraftsChanged>((ok) => s.once("drafts.changed", ok));
-const closed = (s: Socket) => new Promise<void>((ok) => (s.disconnected ? ok() : s.once("disconnect", () => ok())));
 
 test("the gateway: a bad token is dropped; only the owning GM joins; a committed change reaches the room", async () => {
   const t = await setUp([], new Outbox());
@@ -31,10 +30,7 @@ test("the gateway: a bad token is dropped; only the owning GM joins; a committed
     await t.repos.accounts.create("ash@example.test", ["gm"]);
     const ash = await t.token("email|ash", "ash@example.test");
 
-    const stranger = await open(base, "not-a-token");
-    sockets.push(stranger);
-    await closed(stranger);
-    assert.equal(stranger.connected, false, "a bad token is disconnected");
+    await assert.rejects(open(base, "not-a-token"), /unauthenticated/, "a bad token isn't accepted");
 
     const mine = await open(base, loren);
     const theirs = await open(base, ash);
