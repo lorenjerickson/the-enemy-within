@@ -59,8 +59,8 @@ command line when you've done it. Credentials go only in `.env.local` (git-ignor
 
 ## Screen and mail wording (for your review with the list)
 
-- Sign-in page (ours, before Auth0's): **"Wanderlust"**, "Sign in with your email. We'll send you a code." Button:
-  **"Sign in"**.
+- Sign-in: no page of ours. Anyone not signed in goes straight to Auth0's Universal Login, branded with the logo set
+  in Auth0 (Loren, 2026-12-11); it asks for the email and sends the code.
 - Refused (no invitation): **"There's no account for {email}. Ask your GM for an invitation."** Button: "Try another
   email".
 - Home: "Signed in as {email}" · roles as chips · **"Your worlds"** (each with its campaigns) · button **"New world"**.
@@ -101,8 +101,7 @@ command line when you've done it. Credentials go only in `.env.local` (git-ignor
    refusals.
 9. **The typed client** (`@wanderlust/client`): the calls of task 5 in the UI's own terms, with the token attached and
    API-3's errors as typed results.
-10. **The new app's sign-in** (`apps/web`): Auth0's Next.js SDK (login, callback, logout, session), our sign-in and
-    refused pages, the access token passed to the client.
+10. **The new app's sign-in** (`apps/web`): Auth0's Next.js SDK (login, callback, logout, session), the refused page (sign-in itself is Auth0's page), the access token passed to the client.
 11. **Home, worlds, invitations and users screens** (`apps/web`, `@wanderlust/ui` for what they share), worded as
     above; each screen's journey checked in a browser.
 12. **Isolation and access proofs end to end:** the API refuses every case in "What you can try" item 6 with real
