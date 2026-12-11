@@ -7,3 +7,8 @@ export const REPOS = Symbol("repos");
 export const VERIFY = Symbol("verify");
 export const SETTINGS = Symbol("settings");
 export const MAILER = Symbol("mailer");
+
+/** Where committed draft changes are announced (the gateway's drafts rooms, G3); a no-op until the gateway is up. */
+export type Drafts = { changed(change: import("@wanderlust/contracts").DraftsChanged): void };
+export const DRAFTS = Symbol("drafts");
+export const noDrafts: Drafts = { changed() {} };

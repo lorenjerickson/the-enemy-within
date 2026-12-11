@@ -4,7 +4,8 @@ import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
 import { AuthGuard } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import type { Verify } from "./auth/tokens.ts";
-import { MAILER, REPOS, SETTINGS, VERIFY, type Repos, type Settings } from "./deps.ts";
+import { DRAFTS, MAILER, REPOS, SETTINGS, VERIFY, noDrafts, type Drafts, type Repos, type Settings } from "./deps.ts";
+import { G3_CONTROLLERS } from "./authoring.routes.ts";
 import { Outbox, type Mailer } from "./mail/mailer.ts";
 import { G2_CONTROLLERS } from "./routes.ts";
 import { ErrorsFilter } from "./errors.filter.ts";
@@ -19,17 +20,18 @@ class HealthController {
   }
 }
 
-export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer };
+export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts };
 
 /** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
   @Module({
-    controllers: [HealthController, LiveController, ...G2_CONTROLLERS, ...controllers],
+    controllers: [HealthController, LiveController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...controllers],
     providers: [
       LiveGateway,
       { provide: REPOS, useValue: deps.repos },
       { provide: VERIFY, useValue: deps.verify },
       { provide: SETTINGS, useValue: deps.settings },
+      { provide: DRAFTS, useValue: deps.drafts ?? noDrafts },
       { provide: MAILER, useValue: deps.mailer ?? new Outbox(true) },
       { provide: APP_GUARD, useClass: AuthGuard },
       { provide: APP_FILTER, useClass: ErrorsFilter },

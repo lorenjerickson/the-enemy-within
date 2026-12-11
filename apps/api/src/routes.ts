@@ -57,11 +57,6 @@ export class WorldsController {
     const w = await this.repos.scopes.world(scope);
     return { id: w.id, name: w.name, namingTheme: w.namingTheme };
   }
-
-  @Get(":w/campaigns")
-  campaigns(@Req() req: unknown) {
-    return this.repos.scopes.campaigns(signed(req).scope as WorldScope);
-  }
 }
 
 @Controller("invitations")
