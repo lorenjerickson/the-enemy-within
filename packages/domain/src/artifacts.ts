@@ -117,6 +117,9 @@ export const ItemFields = z.object({
   description: z.string().optional(),
   image: z.string().nullable().optional(),
   weight: z.number().nonnegative().optional(),
+  value: z.number().int().nonnegative().optional(),
+  rarity: z.enum(["mundane", "uncommon", "rare", "legendary", "unique"]).optional(),
+  quality: z.enum(["crude", "common", "fine", "exquisite", "masterwork"]).optional(),
 }).catchall(JsonValue);
 export type ItemFields = z.infer<typeof ItemFields>;
 

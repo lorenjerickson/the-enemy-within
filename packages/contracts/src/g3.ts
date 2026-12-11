@@ -15,7 +15,13 @@ export const IF_MATCH = "if-match";
 export const ItemType = z.enum(["consumable", "armor", "weapon", "ingredient", "tool", "utility", "container"]);
 export type ItemType = z.infer<typeof ItemType>;
 
-/** An item's own fields in G3 (Loren, 2026-12-11: effects, actions, rarity and quality come with F2). */
+/** How hard an item is to come by, and how well it's made (item 25; scales from G0d, Loren 2026-12-10). */
+export const Rarity = z.enum(["mundane", "uncommon", "rare", "legendary", "unique"]);
+export type Rarity = z.infer<typeof Rarity>;
+export const Quality = z.enum(["crude", "common", "fine", "exquisite", "masterwork"]);
+export type Quality = z.infer<typeof Quality>;
+
+/** An item's own fields in G3 (Loren, 2026-12-11: its effects and actions come with F2). */
 export const ItemFields = z.object({
   name: z.string().trim().min(1).max(120),
   type: ItemType,
@@ -23,6 +29,10 @@ export const ItemFields = z.object({
   /** A path or URL until uploads arrive (G6). */
   image: z.string().max(2000).nullable(),
   weight: z.number().nonnegative().optional(),
+  /** In the campaign's currency, smallest unit. */
+  value: z.number().int().nonnegative(),
+  rarity: Rarity,
+  quality: Quality,
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 
@@ -56,10 +66,25 @@ export type CampaignCard = z.infer<typeof CampaignCard>;
 export const CreateCampaign = z.object({ name: z.string().trim().min(1).max(120) });
 export type CreateCampaign = z.infer<typeof CreateCampaign>;
 
+// ── identity ──
+
+/** The kinds the API authors so far; each Tier 2 slice adds its own. */
+export const Kind = z.enum(["item"]);
+export type Kind = z.infer<typeof Kind>;
+/** Where an artifact is seen from: a world's draft, or a campaign's (its layer over its pinned world version). */
+export const ScopeRef = z.object({ worldId: Id, campaignId: Id.nullable() });
+export type ScopeRef = z.infer<typeof ScopeRef>;
+/**
+ * An artifact's identity pinned to what was seen (Loren, 2026-12-11): which artifact, in which scope, at which
+ * revision. The one shape for "this thing as I saw it": updates, conflicts, history and links reuse it.
+ */
+export const ArtifactRef = z.object({ scope: ScopeRef, kind: Kind, id: Id, revision: Revision });
+export type ArtifactRef = z.infer<typeof ArtifactRef>;
+
 // ── the socket (API-17): drafts rooms, for the GM who owns the world or campaign (Loren, 2026-12-11) ──
 
 /** `drafts.join`: the client names the world, and the campaign for its room; the answer is joined or refused. */
-export const DraftsJoin = z.object({ worldId: Id, campaignId: Id.optional() });
+export const DraftsJoin = ScopeRef;
 export type DraftsJoin = z.infer<typeof DraftsJoin>;
 export const DraftsJoined = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true) }),
@@ -67,14 +92,7 @@ export const DraftsJoined = z.discriminatedUnion("ok", [
 ]);
 export type DraftsJoined = z.infer<typeof DraftsJoined>;
 /** `drafts.changed`: something in the room's drafts changed; the screen refetches what it shows. */
-export const DraftsChanged = z.object({
-  worldId: Id,
-  campaignId: Id.nullable(),
-  kind: z.literal("item"),
-  id: Id,
-  /** The new revision; null when removed. */
-  revision: Revision.nullable(),
-});
+export const DraftsChanged = z.object({ ref: ArtifactRef, removed: z.boolean() });
 export type DraftsChanged = z.infer<typeof DraftsChanged>;
 export const SOCKET_EVENTS = { join: "drafts.join", changed: "drafts.changed" } as const;
 

@@ -25,7 +25,7 @@ export function authoringScreensContract(make: Make) {
     const gm = (await r.accounts.create(`gm-${unique()}@example.test`, ["gm"])).id;
     return { ...r, wa: await r.scopes.createWorld(gm, `World ${unique()}`) };
   };
-  const lamp = { name: "Lamp", type: "utility", description: "Burns for six hours.", image: null, weight: 1 } as const;
+  const lamp = { name: "Lamp", type: "utility", description: "Burns for six hours.", image: null, weight: 1, value: 10, rarity: "mundane", quality: "common" } as const;
 
   test("items keep G3's fields: type, description and picture", async () => {
     const { authoring, wa } = await setUp();
