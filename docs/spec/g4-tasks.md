@@ -70,7 +70,11 @@ Not deployed (G7). Production keeps running the frozen app.
 ## Screen wording (for your review with the list)
 
 - Campaign page: tabs **Items** · **Runs**. Runs: a list of cards (name, status "Not started", "Session in
-  progress", "Between sessions", "Ended", and the game time), **New run** (name).
+  progress", "Between sessions", "Ended", and the game time), **New run** (name). Each card's image (Loren,
+  2026-12-11), in order of preference: a screen capture of the map at the end of the last session; else the level
+  the characters were on when the last session ended; else the location's starting level (where characters first
+  arrive); else a solid background. Maps and tokens arrive with F4 and F6, so in G4 every card shows the solid
+  background, and those slices fill in the rest (the capture taken when a session ends, kept with its snapshot).
 - Run page: the run's name; a status line ("Session 2 in progress · Day 1, 14:30"); for the GM, buttons **Begin
   session**, **Advance the clock** (a number and minutes or hours), **Roll** (an expression, and "Only I see this"),
   **Add a correction** (a note, optionally GM-only), **End session** (asks for a summary in the app's dialog),
