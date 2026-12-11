@@ -4,7 +4,7 @@ The green-field plan's G3 ([greenfield-plan.md](../greenfield-plan.md)): NestJS 
 ported, the typed client in the UI's own terms, and the live gateway pushing changes. It builds on G1's authoring
 (revisions, layers, versions, pins) and G2's guard, and on the signed-off spec: G0e API-9, API-10, API-15 (authoring
 views), API-16, API-17 (the socket's sign-in and rooms), API-23. **This list is G3's scope: anything not on it goes to
-BACKLOG.md.** Drafted 2026-12-11, waiting for Loren's approval; no code before it.
+BACKLOG.md.** Drafted 2026-12-11, approved by Loren 2026-12-11 (with his changes: items partial, owner-only drafts rooms, item and campaign cards).
 
 G3 proves the API's shape on one area end to end, **items**, so that every Tier 2 slice after it (F1 to F7) adds its
 area the same way: contracts, endpoints, client calls, screens, live updates.
