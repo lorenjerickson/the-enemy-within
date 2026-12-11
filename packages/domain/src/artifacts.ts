@@ -109,7 +109,16 @@ export type ShapeVersion = z.infer<typeof ShapeVersion>;
  * An item's fields (the worked example of a kind's own shape): a name, and a weight if it has one. Its other fields
  * pass through until the catalogue moves over and gives them shapes.
  */
-export const ItemFields = z.object({ name: z.string().min(1), weight: z.number().nonnegative().optional() }).catchall(JsonValue);
+export const ItemType = z.enum(["consumable", "armor", "weapon", "ingredient", "tool", "utility", "container"]);
+export type ItemType = z.infer<typeof ItemType>;
+/** G3 adds type, description and picture (a path or URL until uploads, G6); optional, so earlier drafts still read. */
+export const ItemFields = z.object({
+  name: z.string().min(1),
+  type: ItemType.optional(),
+  description: z.string().optional(),
+  image: z.string().nullable().optional(),
+  weight: z.number().nonnegative().optional(),
+}).catchall(JsonValue);
 export type ItemFields = z.infer<typeof ItemFields>;
 
 /**
