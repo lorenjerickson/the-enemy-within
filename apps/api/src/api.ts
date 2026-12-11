@@ -9,7 +9,7 @@ import { G3_CONTROLLERS } from "./authoring.routes.ts";
 import { Outbox, type Mailer } from "./mail/mailer.ts";
 import { G2_CONTROLLERS } from "./routes.ts";
 import { ErrorsFilter } from "./errors.filter.ts";
-import { LiveController, LiveGateway } from "./live.gateway.ts";
+import { DraftsGateway } from "./drafts.gateway.ts";
 
 @Controller("health")
 @Needs({ public: true })
@@ -25,13 +25,22 @@ export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer
 /** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
   @Module({
-    controllers: [HealthController, LiveController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...controllers],
+    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...controllers],
     providers: [
-      LiveGateway,
+      DraftsGateway,
       { provide: REPOS, useValue: deps.repos },
       { provide: VERIFY, useValue: deps.verify },
       { provide: SETTINGS, useValue: deps.settings },
-      { provide: DRAFTS, useValue: deps.drafts ?? noDrafts },
+      {
+        provide: DRAFTS,
+        inject: [DraftsGateway],
+        useFactory: (gateway: DraftsGateway): Drafts => ({
+          changed: (c) => {
+            gateway.changed(c);
+            (deps.drafts ?? noDrafts).changed(c);
+          },
+        }),
+      },
       { provide: MAILER, useValue: deps.mailer ?? new Outbox(true) },
       { provide: APP_GUARD, useClass: AuthGuard },
       { provide: APP_FILTER, useClass: ErrorsFilter },
