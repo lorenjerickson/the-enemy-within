@@ -51,6 +51,7 @@ export function inMemoryRepositories() {
   const worlds = new Map<WorldId, World>();
   const campaigns = new Map<CampaignId, Campaign>();
   const runs = new Map<RunId, Run>();
+  const watchers = new Map<RunId, Set<UserId>>(); // run_spectator
   const layers = new Map<LayerId, Layer>();
   const artifacts = new Map<ArtifactId, Artifact>();
   const revisions: Revision[] = [];
@@ -199,6 +200,21 @@ export function inMemoryRepositories() {
     async runs(scope) {
       return [...runs.values()].filter((r) => r.worldId === scope.worldId && r.campaignId === scope.campaignId).map(runSummary).sort((a, b) => a.name.localeCompare(b.name));
     },
+    async admitSpectator(scope: RunScope, userId: UserId) {
+      asGm(scope);
+      const u = users.get(userId);
+      if (!u) throw notFound("No such account.");
+      if (!u.roles.has("spectator") || u.removedAt) throw refused("not-a-spectator", "That account doesn't have the spectator role.");
+      watchers.set(scope.runId, (watchers.get(scope.runId) ?? new Set()).add(userId));
+    },
+    async removeSpectator(scope: RunScope, userId: UserId) {
+      asGm(scope);
+      watchers.get(scope.runId)?.delete(userId);
+    },
+    async spectators(scope: RunScope) {
+      asGm(scope);
+      return [...(watchers.get(scope.runId) ?? [])].sort();
+    },
     async prove(userId: UserId, address: Address, as: Acting) {
       const w = worlds.get(address.worldId);
       if (!w) throw notFound();
@@ -209,7 +225,7 @@ export function inMemoryRepositories() {
       const u = users.get(userId);
       if (!u) throw forbidden("No such account.");
       const level = r ? "run" : c ? "campaign" : "world";
-      const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: false, playsHere: false });
+      const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: !!r && !!watchers.get(r.id)?.has(userId), playsHere: false });
       if (why) throw forbidden(why.message);
       const base = { worldId: w.id, userId, as };
       if (r && c) return stampProved<RunScope>({ ...base, level: "run", campaignId: c.id, runId: r.id });

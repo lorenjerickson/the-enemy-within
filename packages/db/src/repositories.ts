@@ -226,6 +226,21 @@ export function postgresRepositories(pool: pg.Pool) {
     }),
     runs: (s: CampaignScope) => scoped(s, async (c) =>
       byName((await c.query("SELECT * FROM run WHERE campaign_id = $1", [s.campaignId])).rows.map(runSummary))),
+    admitSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const who = await byIdIn(c, userId);
+      if (!who) throw notFound("No such account.");
+      if (!who.roles.includes("spectator") || who.removedAt) throw refused("not-a-spectator", "That account doesn't have the spectator role.");
+      await c.query("INSERT INTO run_spectator (world_id, run_id, user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [s.worldId, s.runId, userId]);
+    }),
+    removeSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
+      await asGm(c, s);
+      if (isId(userId)) await c.query("DELETE FROM run_spectator WHERE run_id = $1 AND user_id = $2", [s.runId, userId]);
+    }),
+    spectators: (s: RunScope) => scoped(s, async (c) => {
+      await asGm(c, s);
+      return (await c.query("SELECT user_id FROM run_spectator WHERE run_id = $1 ORDER BY user_id", [s.runId])).rows.map((r) => r.user_id);
+    }),
     prove: (userId: UserId, address: Address, as: Acting) => {
       const ids = [address.worldId, address.campaignId, address.runId].filter((x) => x !== undefined);
       if (!ids.every(isId)) return Promise.reject(notFound());
@@ -239,7 +254,9 @@ export function postgresRepositories(pool: pg.Pool) {
         const me = await byIdIn(c, userId);
         if (!me) throw forbidden("No such account.");
         const level = address.runId !== undefined ? "run" : address.campaignId !== undefined ? "campaign" : "world";
-        const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted: false, playsHere: false });
+        const admitted = address.runId !== undefined && !!(await c.query(
+          "SELECT 1 FROM run_spectator WHERE run_id = $1 AND user_id = $2", [address.runId, userId])).rowCount;
+        const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted, playsHere: false });
         if (why) throw forbidden(why.message);
         const base = { worldId: address.worldId, userId, as };
         if (address.runId !== undefined) return stampProved<RunScope>({ ...base, level: "run", campaignId: address.campaignId!, runId: address.runId });

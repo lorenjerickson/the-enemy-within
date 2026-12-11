@@ -61,3 +61,41 @@ export function signInContract(make: Make) {
     await rejects(accounts.linkSubject("01938a4e-7c1f-7a3b-9d2e-000000000998" as UserId, `email|${unique()}`), "not-found");
   });
 }
+
+export function spectatorsContract(make: Make) {
+  let repos: (Repositories & { close(): Promise<void> }) | undefined;
+  test.after(async () => repos?.close());
+  const store = async () => (repos ??= await make());
+
+  test("spectators: the run's GM admits and removes them; only the admitted watch, and can't author (M4)", async () => {
+    const { accounts, scopes, authoring } = await store();
+    const gm = (await accounts.create(email("gm"), ["gm"])).id;
+    const other = (await accounts.create(email("other-gm"), ["gm"])).id;
+    const sam = (await accounts.create(email("Sam"), ["spectator"])).id;
+    const pat = (await accounts.create(email("Pat"), ["player"])).id;
+    const world = await scopes.createWorld(gm, "Valdris");
+    const run = await scopes.createRun(await scopes.createCampaign(world, "C"), "R");
+    const address = { worldId: run.worldId, campaignId: run.campaignId, runId: run.runId };
+
+    await rejects(scopes.prove(sam, address, "spectator"), "forbidden");
+    await scopes.admitSpectator(run, sam);
+    await scopes.admitSpectator(run, sam);
+    assert.deepEqual(await scopes.spectators(run), [sam]);
+    const watching = await scopes.prove(sam, address, "spectator");
+    assert.equal(watching.as, "spectator");
+    await rejects(scopes.prove(sam, { worldId: run.worldId, campaignId: run.campaignId }, "spectator"), "forbidden");
+    await rejects(authoring.create(watching as never, { kind: "item", fields: { name: "Nope" } }), "forbidden");
+
+    await rejects(scopes.admitSpectator(run, pat), "refused");
+    await rejects(scopes.admitSpectator(run, "01938a4e-7c1f-7a3b-9d2e-000000000997" as UserId), "not-found");
+    const otherWorld = await scopes.createWorld(other, "Ashfall");
+    const otherRun = await scopes.createRun(await scopes.createCampaign(otherWorld, "C2"), "R2");
+    await rejects(scopes.prove(sam, { worldId: otherRun.worldId, campaignId: otherRun.campaignId, runId: otherRun.runId }, "spectator"), "forbidden");
+    await rejects(scopes.spectators(watching), "forbidden");
+    await rejects(scopes.admitSpectator(watching, pat), "forbidden");
+
+    await scopes.removeSpectator(run, sam);
+    assert.deepEqual(await scopes.spectators(run), []);
+    await rejects(scopes.prove(sam, address, "spectator"), "forbidden");
+  });
+}

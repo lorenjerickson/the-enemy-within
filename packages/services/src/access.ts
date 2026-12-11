@@ -68,7 +68,7 @@ export function actingRefusal(as: Acting, s: Standing): Refusal | undefined {
     case "player":
       return s.level === "run" && s.playsHere ? undefined : no("no-character", "You have no character here.");
     case "spectator":
-      return s.level === "run" && s.admitted ? undefined : no("not-admitted", "You haven't been admitted to watch this run.");
+      return s.level === "run" && s.admitted && has(s.account, "spectator") ? undefined : no("not-admitted", "You haven't been admitted to watch this run.");
     case "admin":
       return no("admin-outside-worlds", "Admin rights are outside worlds.");
   }

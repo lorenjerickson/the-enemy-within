@@ -39,9 +39,11 @@ test("standing: GM of their own world only; player through a character; spectato
   assert.equal(reason(actingRefusal("player", at(player))), "no-character");
   assert.equal(actingRefusal("player", at(player, { playsHere: true })), undefined);
   assert.equal(reason(actingRefusal("player", at(player, { playsHere: true, level: "world" }))), "no-character");
-  assert.equal(reason(actingRefusal("spectator", at(player))), "not-admitted");
-  assert.equal(actingRefusal("spectator", at(player, { admitted: true })), undefined);
-  assert.equal(reason(actingRefusal("spectator", at(player, { admitted: true, level: "campaign" }))), "not-admitted");
+  const watcher = acct("w", "spectator");
+  assert.equal(reason(actingRefusal("spectator", at(watcher))), "not-admitted");
+  assert.equal(actingRefusal("spectator", at(watcher, { admitted: true })), undefined);
+  assert.equal(reason(actingRefusal("spectator", at(player, { admitted: true }))), "not-admitted", "without the spectator role");
+  assert.equal(reason(actingRefusal("spectator", at(watcher, { admitted: true, level: "campaign" }))), "not-admitted");
   assert.equal(reason(actingRefusal("admin", at(admin))), "admin-outside-worlds");
 });
 

@@ -23,10 +23,19 @@ export interface ScopesRepository {
   createRun(scope: CampaignScope, name: string): Promise<RunScope>;
   runs(scope: CampaignScope): Promise<RunSummary[]>;
   /**
+   * The run's GM admits someone with the spectator role to watch it (M4); admitting again changes nothing. Forbidden
+   * for anyone but the world's GM; refused ("not-a-spectator") for an account without the role; not found for no account.
+   */
+  admitSpectator(scope: RunScope, user: UserId): Promise<void>;
+  /** The run's GM takes a spectator's admission away (no change if there was none). */
+  removeSpectator(scope: RunScope, user: UserId): Promise<void>;
+  /** Who is admitted to watch the run, for its GM. */
+  spectators(scope: RunScope): Promise<UserId[]>;
+  /**
    * Proves an address for a user acting in a role, and returns its scope. Not found if any link of the chain is
    * missing or belongs elsewhere (a campaign of another world, a run of another campaign): the same answer either
    * way, so nothing outside the user's reach is confirmed to exist. Acting as GM: forbidden unless the user is the
-   * world's GM. Other roles are proved by the chain only until G2 adds their rights.
+   * world's GM. Every role is checked against the user's standing there (G2: access.ts actingRefusal).
    */
   prove(user: UserId, address: Address & { campaignId?: undefined; runId?: undefined }, as: Acting): Promise<WorldScope>;
   prove(user: UserId, address: Address & { campaignId: CampaignId; runId?: undefined }, as: Acting): Promise<CampaignScope>;
