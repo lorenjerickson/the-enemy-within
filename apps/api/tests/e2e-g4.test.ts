@@ -89,7 +89,7 @@ test("G4 on PostgreSQL: the run's GM plays; others watch only as allowed", async
     for (let i = 0; i < 40 && heard.length < 5; i++) await new Promise((r) => setTimeout(r, 50));
     assert.deepEqual(heard.map((h) => h.kind === "changes" && h.position), [2, 3, 4, 5, 7]);
     const lorenId = (await repos.accounts.byEmail("loren@example.test"))!.id;
-    const scope = await repos.scopes.prove(lorenId, { worldId: w, campaignId: c, runId: run.id } as never, "gm") as RunScope;
+    const scope = await repos.scopes.prove(lorenId, { worldId: w, campaignId: c, runId: run.id } as never, "gm") as unknown as RunScope;
     const check = await rebuildCheck(repos.runs, scope);
     assert.deepEqual([check.same, check.snapshotAt, check.stored.status], [true, 7, "ended"]);
   } finally {

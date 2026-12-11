@@ -1,12 +1,13 @@
 /**
- * `pnpm api:demo` (G2 task 13; G3 task 10 adds authoring): the API on a fresh PostgreSQL database, called over HTTP with signed tokens (a key
+ * `pnpm api:demo` (G2 task 13; G3 task 10 adds authoring; G4 task 10 a run): the API on a fresh PostgreSQL database, called over HTTP with signed tokens (a key
  * made here stands in for Auth0's, so no one has to type a code), showing who gets in and what each is refused.
  * Needs `pnpm db:up`.
  */
 import { freshDatabase } from "@wanderlust/db/fresh";
 import { postgresRepositories } from "@wanderlust/db";
 import { io } from "socket.io-client";
-import type { DraftsChanged } from "@wanderlust/contracts";
+import { gameClock, type DraftsChanged, type PlaybackFrame, type RunUpdate } from "@wanderlust/contracts";
+import { rebuildCheck, type RunScope } from "@wanderlust/services";
 import { Outbox } from "../src/mail/mailer.ts";
 import { setUp } from "../tests/helpers.ts";
 
@@ -84,6 +85,49 @@ try {
   await new Promise((r) => setTimeout(r, 200));
   live.close();
   ashLive.close();
+
+  say("\nG4, an event-sourced run: Loren starts a run in the campaign and watches its room on the socket:");
+  const runs = `/worlds/${valdris.id}/campaigns/${camp.id}/runs`;
+  const night = (await t.call(runs, loren, { method: "POST", json: { name: "Night at the inn" } })).body;
+  say(`  made "${night.name}": ${night.state.status}, ${gameClock(night.state.gameTime)}, position ${night.position}`);
+  const room = io(base, { auth: { token: loren }, transports: ["websocket"], reconnection: false });
+  await new Promise<void>((ok) => room.once("connect", () => ok()));
+  const address = { worldId: valdris.id, campaignId: camp.id, runId: night.id };
+  await room.timeout(2000).emitWithAck("run.join", { ...address, since: night.position });
+  room.on("run.update", (u: RunUpdate) => u.kind === "changes" &&
+    say(`  ↳ socket: position ${u.position}, ${u.state.status}, ${gameClock(u.state.gameTime)}${u.added.map((e) => `; "${e.what.type}"`).join("")}`));
+  let k = 0;
+  const go = (command: unknown, key = `demo-key-${k++}`, as = loren) => t.call(`${runs}/${night.id}/commands`, as, { method: "POST", json: { idempotencyKey: key, command } });
+  say(`  begin session: ${JSON.stringify((await go({ type: "begin-session" })).body)}`);
+  say(`  advance the clock 90 minutes: ${JSON.stringify((await go({ type: "advance-clock", minutes: 90 })).body)}`);
+  const roll = await go({ type: "roll", expression: "2d6+1", visibility: "gm" }, "demo-roll-key");
+  say(`  roll 2d6+1, only the GM sees it: ${JSON.stringify(roll.body)}`);
+  say(`  the same roll sent again (a double click): ${JSON.stringify((await go({ type: "roll", expression: "2d6+1", visibility: "gm" }, "demo-roll-key")).body)}`);
+  show("begin session again", await go({ type: "begin-session" }));
+  show("roll \"lots\"", await go({ type: "roll", expression: "lots", visibility: "open" }));
+  say(`  end session: ${JSON.stringify((await go({ type: "end-session", summary: "They met the innkeeper." })).body)}`);
+  await new Promise((r) => setTimeout(r, 200));
+  const gmView = (await t.call(`${runs}/${night.id}`, loren)).body;
+  say("  Loren's log, newest first:");
+  for (const e of gmView.log) say(`    ${e.position}. ${e.what.type}${e.what.type === "rolled" ? ` ${e.what.expression}: ${e.what.dice.map((d: { rolled: number }) => d.rolled).join(" + ")} + ${e.what.modifier} = ${e.what.total}` : ""}${e.visibility === "gm" ? " (only you)" : ""}`);
+  await t.call(`${runs}/${night.id}/spectators/${samId}`, loren, { method: "PUT" });
+  const samView = (await t.call(`${runs}/${night.id}`, sam)).body;
+  say(`  Sam, admitted to watch, sees: ${samView.log.map((e: { what: { type: string } }) => e.what.type).join(", ")}`);
+  show("Sam tries to advance the clock", await go({ type: "advance-clock", minutes: 5 }, "demo-sam-key", sam));
+  show("Ash asks for the run", await t.call(`${runs}/${night.id}`, ash));
+  const lorenId = (await repos.accounts.byEmail("loren@example.test"))!.id;
+  const scope = (await repos.scopes.prove(lorenId, address as never, "gm")) as unknown as RunScope;
+  const check = await rebuildCheck(repos.runs, scope);
+  say(`  rebuild check: replayed from nothing and from the snapshot at position ${check.snapshotAt}; matches the stored state: ${check.same}`);
+  say("  Sam plays back the whole run at 16×:");
+  const samRoom = io(base, { auth: { token: sam }, transports: ["websocket"], reconnection: false });
+  await new Promise<void>((ok) => samRoom.once("connect", () => ok()));
+  samRoom.on("playback.frame", (f: PlaybackFrame) => say(`    ${f.index} of ${f.total}: ${f.entry.what.type} (${f.state.status}, ${gameClock(f.state.gameTime)})`));
+  const done = new Promise((ok) => samRoom.once("playback.ended", ok));
+  await samRoom.timeout(2000).emitWithAck("playback.start", { ...address, span: { of: "whole-run" }, pace: "16x" });
+  await done;
+  room.close();
+  samRoom.close();
 } finally {
   await t.app.close();
   await db.drop();
