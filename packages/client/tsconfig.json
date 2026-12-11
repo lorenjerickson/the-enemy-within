@@ -2,7 +2,8 @@
   "compilerOptions": {
     "target": "ES2022",
     "lib": [
-      "esnext"
+      "esnext",
+      "dom"
     ],
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -14,6 +15,7 @@
     "resolveJsonModule": true
   },
   "include": [
-    "src"
+    "src",
+    "tests"
   ]
 }

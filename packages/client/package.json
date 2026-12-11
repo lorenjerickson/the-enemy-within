@@ -8,10 +8,12 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-transform-types --no-warnings --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
-    "@wanderlust/contracts": "workspace:*"
+    "@wanderlust/contracts": "workspace:*",
+    "zod": "^4"
   },
   "devDependencies": {
     "@types/node": "^22",
