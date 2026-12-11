@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Accepted, Command, RunAddress } from "@wanderlust/contracts";
 import { api } from "../lib/api";
@@ -12,6 +13,22 @@ export async function doCommand(run: RunAddress, command: Command, key: string):
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).do(command, { key });
   if (r.ok) return r;
   return { ok: false, message: r.error.error === "invalid" ? "Please check what you entered." : r.error.message };
+}
+
+/** The run's GM lets an account with the spectator role watch the run, or stops them (bound with the run). */
+export async function admitSpectator(run: RunAddress, _: Outcome, form: FormData): Promise<Outcome> {
+  const userId = String(form.get("userId") ?? "");
+  if (!userId) return { error: "Choose who may watch." };
+  const r = await (await api()).admitSpectator(run.worldId, run.campaignId!, run.runId, userId);
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(`/play/${run.worldId}/${run.campaignId}/${run.runId}`);
+  return {};
+}
+export async function dismissSpectator(run: RunAddress, userId: string, _: Outcome): Promise<Outcome> {
+  const r = await (await api()).dismissSpectator(run.worldId, run.campaignId!, run.runId, userId);
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(`/play/${run.worldId}/${run.campaignId}/${run.runId}`);
+  return {};
 }
 
 /** New run (bound with the world and campaign): its page is next. */

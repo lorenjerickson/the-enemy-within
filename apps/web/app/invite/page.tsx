@@ -23,6 +23,7 @@ export default async function Invite() {
             <p className="checks">
               <label><input type="checkbox" name="roles" value="player" defaultChecked /> Player</label>
               {me.roles.includes("gm") || me.roles.includes("admin") ? <label><input type="checkbox" name="roles" value="gm" /> GM</label> : null}
+              {me.roles.includes("gm") || me.roles.includes("admin") ? <label><input type="checkbox" name="roles" value="spectator" /> Spectator</label> : null}
             </p>
             <button type="submit">Send invitation</button>
           </ActionForm>

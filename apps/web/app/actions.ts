@@ -28,7 +28,7 @@ export async function createWorld(_: Outcome, f: FormData): Promise<Outcome> {
 }
 
 export async function invite(_: Outcome, f: FormData): Promise<Outcome> {
-  const roles = f.getAll("roles").map(String) as ("player" | "gm")[];
+  const roles = f.getAll("roles").map(String) as ("player" | "gm" | "spectator")[];
   const name = text(f, "name"), email = text(f, "email");
   if (!name || !email) return { error: "Please enter a name and an email." };
   if (!roles.length) return { error: "Please choose at least one role." };

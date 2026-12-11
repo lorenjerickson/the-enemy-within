@@ -60,3 +60,4 @@ label.check { display: flex; gap: .3rem; align-items: center; font-size: .9rem; 
 .log { list-style: none; padding: 0; margin: 0; border-top: 1px solid #e6e4df; }
 .log li { padding: .45rem .2rem; border-bottom: 1px solid #f0eee9; }
 dialog.confirm label.prompt { margin-bottom: 1rem; } dialog.confirm textarea { width: 100%; }
+.plain { list-style: none; padding: 0; } .watchers { margin-top: 2rem; }
