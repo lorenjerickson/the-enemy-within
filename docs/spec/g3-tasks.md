@@ -61,8 +61,11 @@ Not deployed (G7). Production keeps running the frozen app.
   buttons **Keep mine** (saves yours over the newer revision) and **Take theirs** (discards yours).
 - Versions: **Publish** ("Publish the world as it is now? Campaigns can then update to it."); a list of versions with
   their numbers and dates.
-- Campaigns: a list, **New campaign** (name); each shows "Pinned to version {n}" or "Not pinned yet", and
-  **Update to latest** when a newer version exists.
+- Campaigns (Loren, 2026-12-11): a wrapping list of **larger cards**, each with the campaign's name, "Pinned to
+  version {n}" or "Not pinned yet", and **Update to latest** when a newer version exists; **New campaign** (name).
+  The card's image is a crop of the map level where play begins; if no starting area is set, the top-level location;
+  if there are no locations, a solid background. Locations and maps arrive with F4, so in G3 every card shows the
+  solid background, and F4 fills in the rest of the rule.
 - Campaign items: as the world's, plus a mark **"Changed in this campaign"** and a button **Revert to the world's**.
 - Live: when another tab saves the open item, the form's values update and a line says **"Updated just now."** If
   you have unsaved changes, it says **"Someone saved a newer version. Your changes are kept; saving will ask which to
