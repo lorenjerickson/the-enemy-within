@@ -12,7 +12,7 @@ const fake = (status: number, body: unknown, seen: { url?: string; init?: Reques
 test("a call carries the token and acting-as, and answers the contract's value", async () => {
   const seen: { url?: string; init?: RequestInit } = {};
   const api = wanderlustClient({ baseUrl: "http://api/", token: () => "tok", actingAs: () => "ch1",
-    fetch: fake(200, { id, name: "Loren", email: "l@example.test", roles: ["gm"], worlds: [] }, seen) });
+    fetch: fake(200, { id, name: "Loren", email: "l@example.test", roles: ["gm"], worlds: [], watching: [] }, seen) });
   const me = await api.me();
   assert.ok(me.ok && me.value.name === "Loren");
   assert.equal(seen.url, "http://api/me");

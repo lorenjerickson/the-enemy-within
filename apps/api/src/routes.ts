@@ -29,8 +29,8 @@ export class MeController {
   constructor(@Inject(REPOS) private readonly repos: Repos) {}
 
   private async view(a: Account): Promise<Me> {
-    const worlds = await this.repos.scopes.worldsOf(a.id);
-    return { id: a.id, name: a.name, email: a.email, roles: a.roles, worlds: worlds.map((w) => ({ id: w.id, name: w.name, namingTheme: w.namingTheme })) };
+    const [worlds, watching] = await Promise.all([this.repos.scopes.worldsOf(a.id), this.repos.scopes.watching(a.id)]);
+    return { id: a.id, name: a.name, email: a.email, roles: a.roles, worlds: worlds.map((w) => ({ id: w.id, name: w.name, namingTheme: w.namingTheme })), watching };
   }
 
   @Get()

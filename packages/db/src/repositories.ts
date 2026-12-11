@@ -236,6 +236,9 @@ export function postgresRepositories(pool: pg.Pool) {
         return stampProved<WorldScope>({ level: "world", worldId: id, userId: gm, as: "gm" });
       });
     },
+    watching: (user: UserId) => ctx({ userId: user }, async (c) =>
+      (await c.query("SELECT * FROM my_watched_runs() ORDER BY run_name")).rows
+        .map((r) => ({ worldId: r.world_id, campaignId: r.campaign_id, runId: r.run_id, runName: r.run_name, worldName: r.world_name }))),
     worldsOf: (gm: UserId) => ctx({ userId: gm }, async (c) =>
       byName((await c.query("SELECT * FROM world WHERE gm_user_id = $1", [gm])).rows.map(summary))),
     world: (s: Scope) => scoped(s, async (c) => {

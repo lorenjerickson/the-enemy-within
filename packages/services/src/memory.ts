@@ -188,6 +188,11 @@ export function inMemoryRepositories() {
       worlds.set(id, { id, name, namingTheme, gmUserId: gm, layer: makeLayer(id, "world", id, null) });
       return stampProved<WorldScope>({ level: "world", worldId: id, userId: gm, as: "gm" });
     },
+    async watching(user) {
+      return [...runs.values()].filter((r) => watchers.get(r.id)?.has(user))
+        .map((r) => ({ worldId: r.worldId, campaignId: r.campaignId, runId: r.id, runName: r.name, worldName: worlds.get(r.worldId)!.name }))
+        .sort((a, b) => a.runName.localeCompare(b.runName));
+    },
     async worldsOf(gm) {
       return [...worlds.values()].filter((w) => w.gmUserId === gm).map(summary).sort((a, b) => a.name.localeCompare(b.name));
     },

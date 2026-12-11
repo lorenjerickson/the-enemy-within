@@ -4,6 +4,7 @@ import type { Acting, Address, CampaignScope, RunScope, Scope, WorldScope } from
 /** Worlds, campaigns and runs, and their layers (G0b M5, M7, M9, M13; G0d D7). */
 export type WorldSummary = { id: WorldId; name: string; namingTheme: string | null; gmUserId: UserId };
 export type CampaignSummary = { id: CampaignId; name: string; pinnedWorldVersionId: VersionId | null; pinnedWorldVersionNumber: number | null };
+export type WatchedRun = { worldId: WorldId; campaignId: CampaignId; runId: RunId; runName: string; worldName: string };
 export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pinnedCampaignVersionId: VersionId | null };
 
 export interface ScopesRepository {
@@ -11,6 +12,8 @@ export interface ScopesRepository {
   createWorld(gm: UserId, name: string, namingTheme?: string | null): Promise<WorldScope>;
   /** The worlds this user is the GM of (M5), by name. */
   worldsOf(gm: UserId): Promise<WorldSummary[]>;
+  /** The runs a spectator has been let watch, in any world (G4: their home page lists them). */
+  watching(user: UserId): Promise<WatchedRun[]>;
   world(scope: Scope): Promise<WorldSummary>;
   /**
    * The world's GM makes a campaign, with its campaign layer, pinned to the world's latest published version (none if

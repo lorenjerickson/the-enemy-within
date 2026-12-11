@@ -21,7 +21,10 @@ export const CampaignSummary = z.object({ id: Id, name: z.string(), pinnedWorldV
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
 
 /** GET /me: the signed-in account, its roles and the worlds it is GM of (characters and runs come with play). */
-export const Me = z.object({ id: Id, name: z.string().nullable(), email: Email, roles: z.array(Role), worlds: z.array(WorldSummary) });
+/** A run the account has been let watch (G4). */
+export const WatchedRun = z.object({ worldId: Id, campaignId: Id, runId: Id, runName: z.string(), worldName: z.string() });
+export type WatchedRun = z.infer<typeof WatchedRun>;
+export const Me = z.object({ id: Id, name: z.string().nullable(), email: Email, roles: z.array(Role), worlds: z.array(WorldSummary), watching: z.array(WatchedRun) });
 export type Me = z.infer<typeof Me>;
 
 /** PUT /me/name: your own display name ("What should we call you?"). */

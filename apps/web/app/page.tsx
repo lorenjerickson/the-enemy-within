@@ -57,6 +57,17 @@ export default async function Home() {
         </section>
       )}
 
+      {me.watching.length > 0 && (
+        <section>
+          <h2>Runs you can watch</h2>
+          <ul className="worlds">
+            {me.watching.map((r) => (
+              <li key={r.runId}><Link href={`/play/${r.worldId}/${r.campaignId}/${r.runId}`}><strong>{r.runName}</strong></Link> <span className="muted">in {r.worldName}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <details className="rename">
         <summary>Change your name</summary>
         <ActionForm action={setName} className="inline">

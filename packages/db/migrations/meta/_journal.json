@@ -43,6 +43,13 @@
       "when": 1797024330353,
       "tag": "0005_event_store",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797026883430,
+      "tag": "0006_watched_runs",
+      "breakpoints": true
     }
   ]
 }
