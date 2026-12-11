@@ -1,54 +1,90 @@
-import type { Campaign, Character, Role, User, World } from "@wanderlust/domain";
+import type { AccountRole, UserId } from "@wanderlust/domain";
+import type { Account } from "./accounts.ts";
+import type { Acting, Scope } from "./scope.ts";
 
 /**
- * Who may see and do what (Loren, 2026-11-29). Pure rules over someone's roles and what they're looking at; services
- * check them before acting, and pages use them to show only what's someone's own. One login for every role; a role is
- * granted, never implied by another:
- * - gm: authors only the worlds they created, and runs campaigns only in those; as GM they see only that;
- * - player: plays a campaign their character is in (a GM with the player role too, in someone else's campaign);
- * - gm and admin: see every user and create users; any GM grants the GM and player roles; only an admin revokes the
- *   GM role (never their own: there's always one);
- * - admin: first start gives it to the first GM; only an admin grants it, to at most MAX_ADMINS users in all; it isn't
- *   revoked here.
- * Stored roles and ownership, and the screens, arrive with "Multiple GMs" after PostgreSQL (docs/productization.md).
+ * Who may do what (G2 task 3): pure rules over an account, where it is and what it made (G0a A1, A4, A5; G0b M3, M4;
+ * G0e API-7, API-8). Each answers with a refusal (a reason code and a message for the screen) or undefined when it's
+ * allowed; the repositories and the API's guard turn a refusal into an error. A role is a grant, never implied by
+ * another; a removed account holds none.
  */
-type Owned = Pick<World, "ownerId">;
+export type Refusal = { reason: string; message: string };
+const no = (reason: string, message: string): Refusal => ({ reason, message });
 
-/** Whether this user (if anyone is signed in) has this role. */
-export const has = (u: User | undefined, role: Role): boolean => !!u && u.roles.includes(role);
+export const has = (a: Pick<Account, "roles" | "removedAt"> | undefined, role: AccountRole): boolean =>
+  !!a && !a.removedAt && a.roles.includes(role);
 
-/** May author this world (its catalogue, maps, media, scripts). */
-export const canAuthor = (u: User, world: Owned): boolean => has(u, "gm") && world.ownerId === u.id;
+// ── roles (A4, M4) ──
 
-/** May run this campaign as its GM: their own campaign, in a world of their own. */
-export const canRun = (u: User, campaign: Pick<Campaign, "ownerId">, world: Owned): boolean =>
-  canAuthor(u, world) && campaign.ownerId === u.id;
-
-/** May play in this campaign: a player, and one of its characters is theirs. */
-export const canPlay = (u: User, charactersInCampaign: Pick<Character, "playerId">[]): boolean =>
-  has(u, "player") && charactersInCampaign.some((c) => c.playerId === u.id);
-
-/** The worlds someone sees as GM: their own. */
-export const worldsToAuthor = <W extends Owned>(u: User, worlds: W[]): W[] => worlds.filter((w) => canAuthor(u, w));
-
-/** May see the list of users, and create users. */
-export const canManageUsers = (u: User): boolean => has(u, "gm") || has(u, "admin");
-
-/** At most this many admins at once (Loren, 2026-11-29). */
-export const MAX_ADMINS = 3;
-
-/** May give this user this role (one they haven't got). `admins`: how many users have the admin role now. */
-export function canGrant(u: User, target: User, role: Role, admins: number): boolean {
-  if (has(target, role)) return false;
-  if (role === "gm" || role === "player") return has(u, "gm");
-  if (role === "admin") return has(u, "admin") && admins < MAX_ADMINS;
-  return false;
+/** Whether `by` may give `target` this role. A GM grants gm, player and spectator; only an admin grants admin. */
+export function grantRefusal(by: Account, target: Account, role: AccountRole): Refusal | undefined {
+  if (target.removedAt) return no("removed", "That account has been removed.");
+  if (role === "admin") return has(by, "admin") ? undefined : no("admin-only", "Only an admin can grant admin.");
+  return has(by, "gm") || has(by, "admin") ? undefined : no("gm-only", "Only a GM or an admin can grant roles.");
 }
 
-/** May take this role from this user. */
-export function canRevoke(u: User, target: User, role: Role): boolean {
-  if (!has(target, role)) return false;
-  if (role === "gm") return has(u, "admin") && target.id !== u.id;
-  if (role === "player") return has(u, "gm");
-  return false; // admin: never taken here
+/**
+ * Whether `by` may take this role from `target`. Only an admin takes gm, never their own; admins take admin, never
+ * the last one (`admins`: how many accounts hold admin now); a GM takes player and spectator.
+ */
+export function revokeRefusal(by: Account, target: Account, role: AccountRole, admins: number): Refusal | undefined {
+  if (role === "gm") {
+    if (!has(by, "admin")) return no("admin-only", "Only an admin can take the GM role.");
+    return by.id === target.id ? no("own-gm", "An admin can't take their own GM role.") : undefined;
+  }
+  if (role === "admin") {
+    if (!has(by, "admin")) return no("admin-only", "Only an admin can take the admin role.");
+    return has(target, "admin") && admins <= 1 ? no("last-admin", "There must always be an admin.") : undefined;
+  }
+  return has(by, "gm") || has(by, "admin") ? undefined : no("gm-only", "Only a GM or an admin can take roles.");
+}
+
+/** While there's only one admin, the users page suggests naming a second (A4). */
+export const suggestSecondAdmin = (admins: number): boolean => admins === 1;
+
+// ── standing at an address (M4, API-7) ──
+
+/** What the store knows about a user at a proved address chain. */
+export type Standing = {
+  account: Account;
+  level: Scope["level"];
+  /** The world's GM. */
+  worldGm: UserId;
+  /** A run's GM has admitted this user as a spectator (only at a run). */
+  admitted: boolean;
+  /** One of this user's characters is in this run (only at a run; characters arrive with the play slices). */
+  playsHere: boolean;
+};
+
+/**
+ * Whether the user may act in this role here. GM: the world's GM, holding gm (a GM in another GM's world is a player
+ * or spectator there and nothing more). Player: through a character in the run. Spectator: admitted to the run.
+ * Admin: outside worlds only, so never at a world address (inside a world an admin is whatever else they are).
+ */
+export function actingRefusal(as: Acting, s: Standing): Refusal | undefined {
+  switch (as) {
+    case "gm":
+      return has(s.account, "gm") && s.worldGm === s.account.id ? undefined : no("not-gm", "Only the world's GM can act as its GM.");
+    case "player":
+      return s.level === "run" && s.playsHere ? undefined : no("no-character", "You have no character here.");
+    case "spectator":
+      return s.level === "run" && s.admitted ? undefined : no("not-admitted", "You haven't been admitted to watch this run.");
+    case "admin":
+      return no("admin-outside-worlds", "Admin rights are outside worlds.");
+  }
+}
+
+// ── authoring and acting as a character (API-8, P5b-9) ──
+
+/** Whether this scope may author. Only as GM, and never while the GM is acting as a character. */
+export function authoringRefusal(scope: Pick<Scope, "as">, actingAs?: string | null): Refusal | undefined {
+  if (scope.as !== "gm") return no("not-gm", "Only the world's GM can author it.");
+  return actingAs ? no("acting-as", "You're playing as a character. Go back to GM to change the world.") : undefined;
+}
+
+/** Whether a user may act as this character's actor: a player only their own character; the GM any in their run. */
+export function actingAsRefusal(scope: Pick<Scope, "as" | "userId">, character: { playerUserId: UserId | null }): Refusal | undefined {
+  if (scope.as === "gm") return undefined;
+  if (scope.as === "player" && character.playerUserId === scope.userId) return undefined;
+  return no("not-your-character", "That isn't your character.");
 }

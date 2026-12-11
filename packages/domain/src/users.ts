@@ -3,7 +3,7 @@ import { UserId } from "./ids.ts";
 
 /**
  * People using the app (the platform, above worlds) (docs/domain-language.md), each with any set of roles (Loren,
- * 2026-11-29): a role is a named grant, never implied by another. What each allows: @wanderlust/services/access. One login for
+ * 2026-11-29): a role is a named grant, never implied by another. What each allows: @wanderlust/services/access (G2: over accounts, G0b M4). One login for
  * every role: what someone may see and do follows from their roles and where they are.
  * A login is one signed-in browser (a token in a cookie); "session" always means a game night (GameSession). Passwords
  * never leave the repository; Auth0 replaces them in Phase 7. Who a GM is acting as (a player, a token) is per request.

@@ -23,6 +23,7 @@ import {
   type VersionId,
   type WorldId,
 } from "@wanderlust/domain";
+import { actingRefusal } from "./access.ts";
 import type { Account, AccountsRepository, Invitation } from "./accounts.ts";
 import { typedByKind, type FoldedArtifact, type FoldedLink, type LinkInput, type UntypedAuthoring } from "./authoring.ts";
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
@@ -205,7 +206,11 @@ export function inMemoryRepositories() {
       if (address.campaignId !== undefined && (!c || c.worldId !== w.id)) throw notFound();
       const r = address.runId === undefined ? undefined : runs.get(address.runId);
       if (address.runId !== undefined && (!r || r.worldId !== w.id || r.campaignId !== c?.id)) throw notFound();
-      if (as === "gm" && w.gmUserId !== userId) throw forbidden("Only the world's GM can act as its GM.");
+      const u = users.get(userId);
+      if (!u) throw forbidden("No such account.");
+      const level = r ? "run" : c ? "campaign" : "world";
+      const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: false, playsHere: false });
+      if (why) throw forbidden(why.message);
       const base = { worldId: w.id, userId, as };
       if (r && c) return stampProved<RunScope>({ ...base, level: "run", campaignId: c.id, runId: r.id });
       if (c) return stampProved<CampaignScope>({ ...base, level: "campaign", campaignId: c.id });

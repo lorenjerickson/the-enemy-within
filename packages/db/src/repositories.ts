@@ -22,6 +22,7 @@ import {
   type WorldId,
 } from "@wanderlust/domain";
 import {
+  actingRefusal,
   conflict,
   forbidden,
   invalid,
@@ -235,7 +236,11 @@ export function postgresRepositories(pool: pg.Pool) {
         if (address.campaignId !== undefined && !(await c.query("SELECT 1 FROM campaign WHERE id = $1", [address.campaignId])).rowCount) throw notFound();
         if (address.runId !== undefined
           && !(await c.query("SELECT 1 FROM run WHERE id = $1 AND campaign_id = $2", [address.runId, address.campaignId])).rowCount) throw notFound();
-        if (as === "gm" && w.gm_user_id !== userId) throw forbidden("Only the world's GM can act as its GM.");
+        const me = await byIdIn(c, userId);
+        if (!me) throw forbidden("No such account.");
+        const level = address.runId !== undefined ? "run" : address.campaignId !== undefined ? "campaign" : "world";
+        const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted: false, playsHere: false });
+        if (why) throw forbidden(why.message);
         const base = { worldId: address.worldId, userId, as };
         if (address.runId !== undefined) return stampProved<RunScope>({ ...base, level: "run", campaignId: address.campaignId!, runId: address.runId });
         if (address.campaignId !== undefined) return stampProved<CampaignScope>({ ...base, level: "campaign", campaignId: address.campaignId });
