@@ -63,3 +63,37 @@ test("the gateway: a bad token is dropped; only the owning GM joins; a committed
     await t.app.close();
   }
 });
+
+test("the client's live watch rejoins after a dropped connection and hears changes again", async () => {
+  const { live } = await import("@wanderlust/client");
+  const { DraftsGateway } = await import("../src/drafts.gateway.ts");
+  const t = await setUp([], new Outbox());
+  const base = `http://127.0.0.1:${(t.app.getHttpServer().address() as { port: number }).port}`;
+  let stop = () => {};
+  let conn: ReturnType<typeof live> | undefined;
+  try {
+    const loren = await t.token("email|loren", "loren@example.test");
+    await t.call("/me", loren);
+    const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id;
+    const heard: DraftsChanged[] = [];
+    conn = live({ baseUrl: base, token: async () => loren });
+    stop = conn.watch({ worldId: w, campaignId: null }, (c: DraftsChanged) => heard.push(c));
+    const until = async (ok: () => boolean) => {
+      for (let n = 0; n < 100 && !ok(); n++) await new Promise((r) => setTimeout(r, 50));
+      assert.ok(ok());
+    };
+    const gateway = t.app.get(DraftsGateway);
+    await until(() => gateway.server.sockets.adapter.rooms.has(`drafts:${w}:-`));
+    await t.call(`/worlds/${w}/items`, loren, { method: "POST", json: { fields: lamp } });
+    await until(() => heard.length === 1);
+    for (const s of gateway.server.sockets.sockets.values()) s.conn.close(); // the transport drops, as a network would
+    await until(() => !gateway.server.sockets.adapter.rooms.has(`drafts:${w}:-`));
+    await until(() => gateway.server.sockets.adapter.rooms.has(`drafts:${w}:-`));
+    await t.call(`/worlds/${w}/items`, loren, { method: "POST", json: { fields: { ...lamp, name: "Second lamp" } } });
+    await until(() => heard.length === 2);
+  } finally {
+    stop();
+    conn?.close();
+    await t.app.close();
+  }
+});

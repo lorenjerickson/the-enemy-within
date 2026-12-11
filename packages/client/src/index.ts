@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ACTING_AS, ApiError, CampaignSummary, Invitation, Me, Spectators, UserRow, Users, WorldSummary,
-  type CreateInvitation, type CreateWorld, type Role } from "@wanderlust/contracts";
+import { ACTING_AS, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary,
+  type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef } from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -8,6 +8,8 @@ import { ACTING_AS, ApiError, CampaignSummary, Invitation, Me, Spectators, UserR
  */
 export type Failure = ApiError | { error: "unauthenticated"; message: string } | { error: "server"; message: string };
 export type Result<T> = { ok: true; value: T } | { ok: false; error: Failure };
+/** A save's answer: the saved item, or a failure; a conflict also carries what's saved now. */
+export type Saved = Result<Item> | { ok: false; error: Failure; saved: Item };
 
 export type ClientOptions = {
   baseUrl: string;
@@ -20,8 +22,9 @@ export type ClientOptions = {
 
 export function wanderlustClient(o: ClientOptions) {
   const doFetch = o.fetch ?? fetch;
-  async function call<T>(method: string, path: string, answer: z.ZodType<T> | null, body?: unknown): Promise<Result<T>> {
+  async function call<T>(method: string, path: string, answer: z.ZodType<T> | null, body?: unknown, revision?: number): Promise<Result<T>> {
     const headers: Record<string, string> = {};
+    if (revision !== undefined) headers[IF_MATCH] = String(revision);
     const token = await o.token();
     if (token) headers.authorization = `Bearer ${token}`;
     const acting = o.actingAs?.();
@@ -29,7 +32,8 @@ export function wanderlustClient(o: ClientOptions) {
     if (body !== undefined) headers["content-type"] = "application/json";
     let res: Response;
     try {
-      res = await doFetch(o.baseUrl.replace(/\/$/, "") + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
+      const init = { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" };
+      res = await doFetch(o.baseUrl.replace(/\/$/, "") + path, init as RequestInit);
     } catch {
       return { ok: false, error: { error: "server", message: "The server couldn't be reached." } };
     }
@@ -45,7 +49,44 @@ export function wanderlustClient(o: ClientOptions) {
   }
   const id = encodeURIComponent;
   const run = (w: string, c: string, r: string) => `/worlds/${id(w)}/campaigns/${id(c)}/runs/${id(r)}`;
+  /**
+   * A world's or a campaign's drafts, in the screens' terms (G3). Saving names the revision the screen loaded; if someone
+   * saved since, the answer is a conflict carrying what's saved now, so the screen can show both and let the person
+   * choose ("Keep mine" saves their changes over the newer revision; "Take theirs" just uses it).
+   */
+  function drafts(scope: ScopeRef) {
+    const base = `/worlds/${id(scope.worldId)}${scope.campaignId ? `/campaigns/${id(scope.campaignId)}` : ""}`;
+    const items = `${base}/items`;
+    const item = (i: string) => `${items}/${id(i)}`;
+    return {
+      scope,
+      items: () => call("GET", items, z.array(Item)),
+      item: (itemId: string) => call("GET", item(itemId), Item),
+      add: (fields: ItemFields) => call("POST", items, Item, { fields }),
+      async save(loaded: Item, changes: Partial<ItemFields>): Promise<Saved> {
+        const r = await call("PATCH", item(loaded.id), Item, { fields: changes }, loaded.revision);
+        if (r.ok || r.error.error !== "conflict") return r;
+        const now = await call("GET", item(loaded.id), Item);
+        return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+      },
+      remove: (loaded: Item) => call("DELETE", item(loaded.id), null, undefined, loaded.revision),
+      /** In a campaign: back to the world's item. */
+      revert: (loaded: Item) => call("DELETE", `${item(loaded.id)}/overlay`, Item, undefined, loaded.revision),
+    };
+  }
+  const world = (worldId: string) => ({
+    ...drafts({ worldId, campaignId: null }),
+    publish: () => call("POST", `/worlds/${id(worldId)}/versions`, Version),
+    versions: () => call("GET", `/worlds/${id(worldId)}/versions`, z.array(Version)),
+    campaigns: () => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignCard)),
+    newCampaign: (name: string) => call("POST", `/worlds/${id(worldId)}/campaigns`, CampaignCard, { name }),
+    campaign: (campaignId: string) => ({
+      ...drafts({ worldId, campaignId }),
+      updateToLatest: () => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/pin`, CampaignCard),
+    }),
+  });
   return {
+    world,
     me: () => call("GET", "/me", Me),
     setMyName: (name: string) => call("PUT", "/me/name", Me, { name }),
     createWorld: (world: CreateWorld) => call("POST", "/worlds", WorldSummary, world),
@@ -62,3 +103,5 @@ export function wanderlustClient(o: ClientOptions) {
   };
 }
 export type WanderlustClient = ReturnType<typeof wanderlustClient>;
+
+export { live, type Live, type LiveOptions } from "./live.ts";
