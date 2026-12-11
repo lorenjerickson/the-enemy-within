@@ -1,10 +1,12 @@
 /**
- * `pnpm api:demo` (G2 task 13): the API on a fresh PostgreSQL database, called over HTTP with signed tokens (a key
+ * `pnpm api:demo` (G2 task 13; G3 task 10 adds authoring): the API on a fresh PostgreSQL database, called over HTTP with signed tokens (a key
  * made here stands in for Auth0's, so no one has to type a code), showing who gets in and what each is refused.
  * Needs `pnpm db:up`.
  */
 import { freshDatabase } from "@wanderlust/db/fresh";
 import { postgresRepositories } from "@wanderlust/db";
+import { io } from "socket.io-client";
+import type { DraftsChanged } from "@wanderlust/contracts";
 import { Outbox } from "../src/mail/mailer.ts";
 import { setUp } from "../tests/helpers.ts";
 
@@ -52,6 +54,36 @@ try {
   show("Loren tries to stop being the only admin", await t.call(`/admin/users/${me.id}/roles/admin`, loren, { method: "DELETE" }));
   show("Ash (a GM) tries to make themself admin", await t.call(`/admin/users/${(await t.call("/me", ash)).body.id}/roles/admin`, ash, { method: "PUT" }));
   show("A forged token (another key)", await t.call("/me", await t.token("email|loren", "loren@example.test", { key: t.otherKey })));
+
+  say("\nG3, authoring: Loren opens Valdris's drafts on the live socket, then edits items over HTTP:");
+  const base = `http://127.0.0.1:${(t.app.getHttpServer().address() as { port: number }).port}`;
+  const live = io(base, { auth: { token: loren }, transports: ["websocket"], reconnection: false });
+  await new Promise<void>((ok) => live.once("connect", () => ok()));
+  const joined = await live.timeout(2000).emitWithAck("drafts.join", { worldId: valdris.id, campaignId: null });
+  say(`  joined the drafts room: ${JSON.stringify(joined)}`);
+  live.on("drafts.changed", (c: DraftsChanged) => say(`  ↳ socket: item ${c.ref.id.slice(0, 8)}… now at revision ${c.ref.revision}${c.removed ? " (removed)" : ""}`));
+  const lamp = { name: "Lamp", type: "utility", description: "Burns for six hours.", image: null, value: 10, rarity: "mundane", quality: "common" };
+  const made = (await t.call(`/worlds/${valdris.id}/items`, loren, { method: "POST", json: { fields: lamp } })).body;
+  say(`  made "${made.fields.name}" at revision ${made.revision}`);
+  const tabA = await t.call(`/worlds/${valdris.id}/items/${made.id}`, loren, { method: "PATCH", json: { fields: { value: 12 } }, ifMatch: 1 });
+  say(`  tab A saves value 12 (based on revision 1): ${tabA.status}, now revision ${tabA.body.revision}`);
+  show("tab B saves value 15, also based on revision 1", await t.call(`/worlds/${valdris.id}/items/${made.id}`, loren, { method: "PATCH", json: { fields: { value: 15 } }, ifMatch: 1 }));
+  const v = (await t.call(`/worlds/${valdris.id}/versions`, loren, { method: "POST" })).body;
+  say(`  published version ${v.number}`);
+  const camp = (await t.call(`/worlds/${valdris.id}/campaigns`, loren, { method: "POST", json: { name: "The Enemy Within" } })).body;
+  say(`  campaign "${camp.name}": pinned to version ${camp.pinnedVersion}, latest ${camp.latestVersion}`);
+  const over = (await t.call(`/worlds/${valdris.id}/campaigns/${camp.id}/items/${made.id}`, loren, { method: "PATCH", json: { fields: { value: 30 } }, ifMatch: 0 })).body;
+  const inWorld = (await t.call(`/worlds/${valdris.id}/items/${made.id}`, loren)).body;
+  say(`  the campaign changes the lamp's value to ${over.fields.value} (${over.origin}); the world's stays ${inWorld.fields.value}`);
+  const back = (await t.call(`/worlds/${valdris.id}/campaigns/${camp.id}/items/${made.id}/overlay`, loren, { method: "DELETE", ifMatch: over.revision })).body;
+  say(`  reverted: ${back.fields.value} (${back.origin})`);
+  show("Ash asks for Valdris's items", await t.call(`/worlds/${valdris.id}/items`, ash));
+  const ashLive = io(base, { auth: { token: ash }, transports: ["websocket"], reconnection: false });
+  await new Promise<void>((ok) => ashLive.once("connect", () => ok()));
+  say(`  Ash tries to join Valdris's drafts on the socket: ${JSON.stringify(await ashLive.timeout(2000).emitWithAck("drafts.join", { worldId: valdris.id, campaignId: null }))}`);
+  await new Promise((r) => setTimeout(r, 200));
+  live.close();
+  ashLive.close();
 } finally {
   await t.app.close();
   await db.drop();
