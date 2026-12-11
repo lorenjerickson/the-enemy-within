@@ -1,0 +1,166 @@
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req } from "@nestjs/common";
+import { CreateInvitation, CreateWorld, Rename, Role, type Invitation as InvitationView, type Me, type UserRow, type Users } from "@wanderlust/contracts";
+import type { UserId } from "@wanderlust/domain";
+import {
+  grantRefusal, has, notFound, refused, revokeRefusal, suggestSecondAdmin,
+  type Account, type Invitation, type RunScope, type WorldScope,
+} from "@wanderlust/services";
+import { signed } from "./auth/guard.ts";
+import { Needs } from "./auth/needs.ts";
+import { MAILER, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
+import { invitationMail } from "./mail/invitation.ts";
+import type { Mailer } from "./mail/mailer.ts";
+
+/** The G2 calls (packages/contracts/src/g2.ts; docs/spec/g2-api.md). The guard has already checked who and where. */
+
+const row = (a: Account): UserRow => ({ id: a.id, name: a.name, email: a.email, roles: a.roles, removed: !!a.removedAt });
+const invitationView = (i: Invitation): InvitationView => ({
+  id: i.id, email: i.email, roles: i.roles, invitedBy: i.invitedBy,
+  createdAt: i.createdAt.toISOString(), sentAt: i.sentAt?.toISOString() ?? null, acceptedAt: i.acceptedAt?.toISOString() ?? null,
+});
+const roleParam = (r: string) => {
+  const parsed = Role.safeParse(r);
+  if (!parsed.success) throw notFound();
+  return parsed.data;
+};
+
+@Controller("me")
+export class MeController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
+  private async view(a: Account): Promise<Me> {
+    const worlds = await this.repos.scopes.worldsOf(a.id);
+    return { id: a.id, name: a.name, email: a.email, roles: a.roles, worlds: worlds.map((w) => ({ id: w.id, name: w.name, namingTheme: w.namingTheme })) };
+  }
+
+  @Get()
+  me(@Req() req: unknown) {
+    return this.view(signed(req).account);
+  }
+
+  @Put("name")
+  async rename(@Req() req: unknown, @Body() body: unknown) {
+    const { name } = Rename.parse(body);
+    return this.view(await this.repos.accounts.rename(signed(req).account.id, name));
+  }
+}
+
+@Controller("worlds")
+export class WorldsController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
+  @Post()
+  @Needs({ roles: ["gm"], changes: true })
+  async create(@Req() req: unknown, @Body() body: unknown) {
+    const { name, namingTheme } = CreateWorld.parse(body);
+    const scope = await this.repos.scopes.createWorld(signed(req).account.id, name, namingTheme ?? null);
+    const w = await this.repos.scopes.world(scope);
+    return { id: w.id, name: w.name, namingTheme: w.namingTheme };
+  }
+
+  @Get(":w/campaigns")
+  campaigns(@Req() req: unknown) {
+    return this.repos.scopes.campaigns(signed(req).scope as WorldScope);
+  }
+}
+
+@Controller("invitations")
+@Needs({ roles: ["gm", "admin"] })
+export class InvitationsController {
+  constructor(
+    @Inject(REPOS) private readonly repos: Repos,
+    @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(SETTINGS) private readonly settings: Settings,
+  ) {}
+
+  /** Makes the account and the invitation, then emails the link; if mail fails, it stays unsent for sharing by hand. */
+  @Post()
+  @Needs({ roles: ["gm", "admin"], changes: true })
+  async invite(@Req() req: unknown, @Body() body: unknown) {
+    const me = signed(req).account;
+    const { name, email, roles } = CreateInvitation.parse(body);
+    const inv = await this.repos.accounts.invite(me.id, email, roles, name);
+    try {
+      await this.mailer.send(invitationMail({ to: email, gmName: me.name ?? me.email, roles, link: `${this.settings.appBaseUrl}/` }));
+      await this.repos.accounts.markSent(inv.id);
+    } catch (e) {
+      console.warn(`Invitation to ${email} not sent: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const now = (await this.repos.accounts.invitations()).find((i) => i.id === inv.id) ?? inv;
+    return invitationView(now);
+  }
+
+  /** A GM sees the invitations they sent; an admin sees all. */
+  @Get()
+  async list(@Req() req: unknown) {
+    const me = signed(req).account;
+    const all = await this.repos.accounts.invitations();
+    return all.filter((i) => has(me, "admin") || i.invitedBy === me.id).map(invitationView);
+  }
+}
+
+@Controller("admin/users")
+@Needs({ roles: ["gm", "admin"] })
+export class UsersController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
+  private async admins() {
+    return (await this.repos.accounts.list()).filter((a) => has(a, "admin")).length;
+  }
+
+  @Get()
+  async list(): Promise<Users> {
+    const all = await this.repos.accounts.list();
+    return { users: all.map(row), suggestSecondAdmin: suggestSecondAdmin(all.filter((a) => has(a, "admin")).length) };
+  }
+
+  @Put(":u/roles/:role")
+  @Needs({ roles: ["gm", "admin"], changes: true })
+  async grant(@Req() req: unknown, @Param("u") u: string, @Param("role") r: string) {
+    const role = roleParam(r);
+    const target = await this.repos.accounts.byId(u as UserId);
+    if (!target) throw notFound("No such account.");
+    const why = grantRefusal(signed(req).account, target, role);
+    if (why) throw refused(why.reason, why.message);
+    await this.repos.accounts.grant(target.id, role);
+    return row((await this.repos.accounts.byId(target.id))!);
+  }
+
+  @Delete(":u/roles/:role")
+  @Needs({ roles: ["gm", "admin"], changes: true })
+  async revoke(@Req() req: unknown, @Param("u") u: string, @Param("role") r: string) {
+    const role = roleParam(r);
+    const target = await this.repos.accounts.byId(u as UserId);
+    if (!target) throw notFound("No such account.");
+    const why = revokeRefusal(signed(req).account, target, role, await this.admins());
+    if (why) throw refused(why.reason, why.message);
+    await this.repos.accounts.revoke(target.id, role);
+    return row((await this.repos.accounts.byId(target.id))!);
+  }
+}
+
+@Controller("worlds/:w/campaigns/:c/runs/:r/spectators")
+export class SpectatorsController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
+  @Get()
+  async list(@Req() req: unknown) {
+    return { userIds: await this.repos.scopes.spectators(signed(req).scope as RunScope) };
+  }
+
+  @Put(":u")
+  @HttpCode(204)
+  @Needs({ changes: true })
+  admit(@Req() req: unknown, @Param("u") u: string) {
+    return this.repos.scopes.admitSpectator(signed(req).scope as RunScope, u as UserId);
+  }
+
+  @Delete(":u")
+  @HttpCode(204)
+  @Needs({ changes: true })
+  dismiss(@Req() req: unknown, @Param("u") u: string) {
+    return this.repos.scopes.removeSpectator(signed(req).scope as RunScope, u as UserId);
+  }
+}
+
+export const G2_CONTROLLERS = [MeController, WorldsController, InvitationsController, UsersController, SpectatorsController];
