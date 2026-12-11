@@ -186,7 +186,7 @@ export function postgresRepositories(pool: pg.Pool) {
 
   // ── scopes ──
   const summary = (r: any): WorldSummary => ({ id: r.id, name: r.name, namingTheme: r.naming_theme, gmUserId: r.gm_user_id });
-  const campaignSummary = (r: any): CampaignSummary => ({ id: r.id, name: r.name, pinnedWorldVersionId: r.pinned_world_version_id });
+  const campaignSummary = (r: any): CampaignSummary => ({ id: r.id, name: r.name, pinnedWorldVersionId: r.pinned_world_version_id, pinnedWorldVersionNumber: r.pinned_number ?? null });
   const runSummary = (r: any): RunSummary => ({
     id: r.id, campaignId: r.campaign_id, name: r.name, status: r.status, pinnedCampaignVersionId: r.pinned_campaign_version_id,
   });
@@ -200,8 +200,9 @@ export function postgresRepositories(pool: pg.Pool) {
     if (!rows[0]) throw notFound();
     if (s.as !== "gm" || rows[0].gm_user_id !== s.userId) throw forbidden("Only the world's GM can do that.");
   };
+  const CAMPAIGNS = "SELECT c.*, v.number AS pinned_number FROM campaign c LEFT JOIN version v ON v.id = c.pinned_world_version_id";
   const campaignRow = async (c: Client, s: { campaignId: CampaignId }) => {
-    const row = isId(s.campaignId) ? (await c.query("SELECT * FROM campaign WHERE id = $1", [s.campaignId])).rows[0] : undefined;
+    const row = isId(s.campaignId) ? (await c.query(`${CAMPAIGNS} WHERE c.id = $1`, [s.campaignId])).rows[0] : undefined;
     if (!row) throw notFound();
     return row;
   };
@@ -233,7 +234,7 @@ export function postgresRepositories(pool: pg.Pool) {
         [s.worldId, newId<LayerId>(), id, worldLayer]);
       return stampProved<CampaignScope>({ level: "campaign", worldId: s.worldId, campaignId: id, userId: s.userId, as: s.as });
     }),
-    campaigns: (s: WorldScope) => scoped(s, async (c) => byName((await c.query("SELECT * FROM campaign")).rows.map(campaignSummary))),
+    campaigns: (s: WorldScope) => scoped(s, async (c) => byName((await c.query(CAMPAIGNS)).rows.map(campaignSummary))),
     campaign: (s: CampaignScope | RunScope) => scoped(s, async (c) => campaignSummary(await campaignRow(c, s))),
     createRun: (s: CampaignScope, name: string) => scoped(s, async (c) => {
       await asGm(c, s);
@@ -319,7 +320,9 @@ export function postgresRepositories(pool: pg.Pool) {
       COALESCE(lo.fields, '{}') || COALESCE(up.fields, '{}') AS fields,
       CASE WHEN lo.gm_fields IS NULL AND up.gm_fields IS NULL THEN NULL
            ELSE COALESCE(lo.gm_fields, '{}') || COALESCE(up.gm_fields, '{}') END AS gm_fields,
-      COALESCE(up.number, 0) AS base
+      COALESCE(up.number, 0) AS base,
+      (a.origin_layer_id <> $1 AND up.artifact_id IS NOT NULL AND NOT up.tombstone
+        AND (up.fields <> '{}'::jsonb OR up.gm_fields IS NOT NULL)) AS overlaid
     FROM artifact a
     JOIN layer ol ON ol.world_id = a.world_id AND ol.id = a.origin_layer_id
     LEFT JOIN lower lo ON lo.artifact_id = a.id
@@ -360,6 +363,7 @@ export function postgresRepositories(pool: pg.Pool) {
     }
     return rows.map((r) => ({
       id: r.id, kind: r.kind, origin: r.origin, fields: r.fields, gmFields: r.gm_fields, links: links.get(r.id) ?? [], base: r.base,
+      overlaid: r.overlaid,
     }));
   };
   const getIn = async (c: Client, s: AuthoringScope, id: ArtifactId, kind?: ArtifactKind) =>
@@ -454,7 +458,7 @@ export function postgresRepositories(pool: pg.Pool) {
         `INSERT INTO manifest_link (world_id, version_id, link_id)
          SELECT world_id, $1::uuid, id FROM (SELECT DISTINCT ON (from_artifact_id, kind, to_artifact_id) * FROM link WHERE layer_id = $2
            ORDER BY from_artifact_id, kind, to_artifact_id, created_at DESC, number DESC) latest`, [id, layer]);
-      return { id, number };
+      return { id, number, publishedAt: (await c.query("SELECT published_at FROM version WHERE id = $1", [id])).rows[0].published_at };
     }),
     pin: (s, worldVersion) => scoped(s, async (c) => {
       await asGm(c, s);
@@ -463,6 +467,21 @@ export function postgresRepositories(pool: pg.Pool) {
         "SELECT 1 FROM version v JOIN layer l ON l.id = v.layer_id WHERE v.id = $1 AND l.kind = 'world'", [worldVersion])).rowCount;
       if (!ok) throw notFound();
       await c.query("UPDATE campaign SET pinned_world_version_id = $1 WHERE id = $2", [worldVersion, s.campaignId]);
+    }),
+    versions: (s) => scoped(s, async (c) => {
+      const { layer } = await stackOf(c, s);
+      return (await c.query("SELECT id, number, published_at FROM version WHERE layer_id = $1 ORDER BY number DESC", [layer])).rows
+        .map((r) => ({ id: r.id, number: r.number, publishedAt: r.published_at }));
+    }),
+    revert: (s, kind, id, base) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const f = await visible(c, s, id, kind);
+      const { layer } = await stackOf(c, s);
+      const origin = (await c.query("SELECT origin_layer_id FROM artifact WHERE id = $1", [id])).rows[0].origin_layer_id;
+      if (origin === layer) throw refused("not-overlaid", "It was made in this campaign; there's no world's version to go back to.");
+      if (base !== f.base) throw conflict();
+      await writeRevision(c, s, id, layer, base + 1, {}, null);
+      return (await getIn(c, s, id))!;
     }),
   };
 

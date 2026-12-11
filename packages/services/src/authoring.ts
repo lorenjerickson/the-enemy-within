@@ -30,6 +30,8 @@ export type FoldedArtifact<K extends ArtifactKind = ArtifactKind> = {
   links: FoldedLink[];
   /** What to name as `base` when changing it in this scope: this layer's latest revision number, 0 if it has none. */
   base: number;
+  /** Made in a lower layer and changed in this one: a campaign's overlay of a world artifact ("changed here", G3). */
+  overlaid: boolean;
 };
 
 export type NewArtifact<K extends ArtifactKind = ArtifactKind> = { kind: K; fields: FieldsOf<K>; gmFields?: ArtifactFields; links?: LinkInput[] };
@@ -42,7 +44,7 @@ export type ArtifactChange<K extends ArtifactKind = ArtifactKind> = {
   links?: LinkInput[];
 };
 
-export type PublishedVersion = { id: VersionId; number: number };
+export type PublishedVersion = { id: VersionId; number: number; publishedAt: Date };
 
 /**
  * Typed by kind (G1): each call names the kind, so fields are that kind's shape (FieldsOf, the domain's registry), and
@@ -67,6 +69,13 @@ export interface AuthoringRepository {
   publish(scope: AuthoringScope): Promise<PublishedVersion>;
   /** Pins a campaign to one of its world's versions; not found if it isn't one. */
   pin(scope: CampaignScope, worldVersion: VersionId): Promise<void>;
+  /** The scope's layer's versions, newest first (G3). */
+  versions(scope: AuthoringScope): Promise<PublishedVersion[]>;
+  /**
+   * Removes a campaign's overlay of a world artifact's fields: it reads as the world's again (G3). `base` as for
+   * revise. Refused ("not-overlaid") for an artifact made in the campaign. Links overlaid stay (no kind in G3 has them).
+   */
+  revert<K extends ArtifactKind>(scope: CampaignScope, kind: K, id: ArtifactId, base: number): Promise<FoldedArtifact<K>>;
 }
 
 /**
@@ -81,5 +90,7 @@ export type UntypedAuthoring = {
   list(scope: AuthoringScope, kind: ArtifactKind): Promise<FoldedArtifact[]>;
   publish(scope: AuthoringScope): Promise<PublishedVersion>;
   pin(scope: CampaignScope, worldVersion: VersionId): Promise<void>;
+  versions(scope: AuthoringScope): Promise<PublishedVersion[]>;
+  revert(scope: CampaignScope, kind: ArtifactKind, id: ArtifactId, base: number): Promise<FoldedArtifact>;
 };
 export const typedByKind = (untyped: UntypedAuthoring) => untyped as unknown as AuthoringRepository;

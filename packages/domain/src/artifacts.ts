@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ItemType } from "./catalog.ts";
 
 /**
  * What an artifact can be (G0d D9, D14: the database keeps the kind as an enum). Every authored thing is an artifact
@@ -109,8 +110,6 @@ export type ShapeVersion = z.infer<typeof ShapeVersion>;
  * An item's fields (the worked example of a kind's own shape): a name, and a weight if it has one. Its other fields
  * pass through until the catalogue moves over and gives them shapes.
  */
-export const ItemType = z.enum(["consumable", "armor", "weapon", "ingredient", "tool", "utility", "container"]);
-export type ItemType = z.infer<typeof ItemType>;
 /** G3 adds type, description and picture (a path or URL until uploads, G6); optional, so earlier drafts still read. */
 export const ItemFields = z.object({
   name: z.string().min(1),

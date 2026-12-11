@@ -39,7 +39,7 @@ type Run = { worldId: WorldId; id: RunId; campaignId: CampaignId; name: string; 
 type Artifact = { worldId: WorldId; id: ArtifactId; kind: ArtifactKind; origin: LayerId; author: UserId; authorRole: AuthorRole };
 type Revision = { worldId: WorldId; artifactId: ArtifactId; layer: LayerId; number: number; fields: ArtifactFields; gmFields: ArtifactFields | null; tombstone: boolean };
 type Link = { worldId: WorldId; layer: LayerId; id: LinkId; from: ArtifactId; kind: string; to: ArtifactId; attrs: Json | null; gmOnly: boolean; tombstone: boolean; number: number };
-type Version = { worldId: WorldId; id: VersionId; layer: LayerId; number: number; base: VersionId | null; revisions: Map<ArtifactId, Revision>; links: Link[] };
+type Version = { worldId: WorldId; id: VersionId; layer: LayerId; number: number; publishedAt: Date; base: VersionId | null; revisions: Map<ArtifactId, Revision>; links: Link[] };
 
 const sortedRoles = (roles: Iterable<AccountRole>) => [...new Set(roles)].sort();
 const nameOf = (f: ArtifactFields | undefined) => (typeof f?.name === "string" ? f.name : "");
@@ -257,7 +257,7 @@ export function inMemoryRepositories() {
     return { id: w.id, name: w.name, namingTheme: w.namingTheme, gmUserId: w.gmUserId };
   }
   function campaignSummary(c: Campaign): CampaignSummary {
-    return { id: c.id, name: c.name, pinnedWorldVersionId: c.pin };
+    return { id: c.id, name: c.name, pinnedWorldVersionId: c.pin, pinnedWorldVersionNumber: c.pin ? versions.get(c.pin)!.number : null };
   }
   function runSummary(r: Run): RunSummary {
     return { id: r.id, campaignId: r.campaignId, name: r.name, status: r.status, pinnedCampaignVersionId: r.pin };
@@ -319,7 +319,8 @@ export function inMemoryRepositories() {
     const own = latestIn(layerOf(scope).id, a.id);
     const origin = layers.get(a.origin)!.kind;
     const ordered = [...folded.values()].sort((x, y) => x.number - y.number).map(({ number: _n, ...l }) => l);
-    return { id: a.id, kind: a.kind, origin, fields, gmFields, links: ordered, base: own?.number ?? 0 };
+    const overlaid = a.origin !== layerOf(scope).id && !!own && !own.tombstone && (Object.keys(own.fields).length > 0 || own.gmFields !== null);
+    return { id: a.id, kind: a.kind, origin, fields, gmFields, links: ordered, base: own?.number ?? 0, overlaid };
   };
 
   const visible = (scope: AuthoringScope, id: ArtifactId, kind?: ArtifactKind) => {
@@ -416,13 +417,14 @@ export function inMemoryRepositories() {
         id: newId<VersionId>(),
         layer: layer.id,
         number: (latestVersion(layer.id)?.number ?? 0) + 1,
+        publishedAt: new Date(),
         base: scope.level === "campaign" ? campaignOf(scope).pin : null,
         revisions: new Map(),
         links: latestLinks(links.filter((l) => l.layer === layer.id)),
       };
       for (const r of revisions) if (r.layer === layer.id && (v.revisions.get(r.artifactId)?.number ?? 0) < r.number) v.revisions.set(r.artifactId, r);
       versions.set(v.id, v);
-      return { id: v.id, number: v.number };
+      return { id: v.id, number: v.number, publishedAt: v.publishedAt };
     },
     async pin(scope, worldVersion) {
       asGm(scope);
@@ -430,6 +432,19 @@ export function inMemoryRepositories() {
       const v = versions.get(worldVersion);
       if (!v || v.worldId !== scope.worldId || v.layer !== worldOf(scope.worldId).layer) throw notFound();
       c.pin = v.id;
+    },
+    async versions(scope) {
+      const layer = layerOf(scope).id;
+      return [...versions.values()].filter((v) => v.layer === layer).sort((x, y) => y.number - x.number)
+        .map((v) => ({ id: v.id, number: v.number, publishedAt: v.publishedAt }));
+    },
+    async revert(scope, kind, id, base) {
+      asGm(scope);
+      const { a, f } = visible(scope, id, kind);
+      if (a.origin === layerOf(scope).id) throw refused("not-overlaid", "It was made in this campaign; there's no world's version to go back to.");
+      if (base !== f.base) throw conflict();
+      revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layerOf(scope).id, number: base + 1, fields: {}, gmFields: null, tombstone: false });
+      return fold(scope, a)!;
     },
   };
 

@@ -3,7 +3,7 @@ import type { Acting, Address, CampaignScope, RunScope, Scope, WorldScope } from
 
 /** Worlds, campaigns and runs, and their layers (G0b M5, M7, M9, M13; G0d D7). */
 export type WorldSummary = { id: WorldId; name: string; namingTheme: string | null; gmUserId: UserId };
-export type CampaignSummary = { id: CampaignId; name: string; pinnedWorldVersionId: VersionId | null };
+export type CampaignSummary = { id: CampaignId; name: string; pinnedWorldVersionId: VersionId | null; pinnedWorldVersionNumber: number | null };
 export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pinnedCampaignVersionId: VersionId | null };
 
 export interface ScopesRepository {
