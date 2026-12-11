@@ -64,11 +64,15 @@ command line when you've done it. Credentials go only in `.env.local` (git-ignor
 - Refused (no invitation), shown after Auth0 has checked the code, so the email is proven: **"There's no account for
   {email}. Ask your GM for an invitation."** Button: "Try another email" (signs out of Auth0, then back to its login).
 - Home: "Signed in as {email}" · roles as chips · **"Your worlds"** (each with its campaigns) · button **"New world"**.
-- Invite (GM): **"Invite a player"**, fields "Email" and roles (checkboxes: Player, GM), button **"Send invitation"**;
+- Names (Loren, 2026-12-11: mail names the GM, not their email): every account has a display name. The invite form
+  asks for the invitee's name; on first sign-in with no name (the first admin), the home page asks **"What should we
+  call you?"** before anything else; your name is editable on the home page. Where a name is missing, the email
+  stands in.
+- Invite (GM): **"Invite a player"**, fields "Name", "Email" and roles (checkboxes: Player, GM), button **"Send invitation"**;
   after: "Invitation sent to {email}." Invitations list: email, roles, "Sent"/"Accepted" with dates.
 - Users (admin): **"Users"**, a row per person with role chips to grant or revoke; the one-admin note: **"You're the
   only admin. Name a second so the server is never locked out."**
-- Invitation email: subject **"{GM's email} invited you to play"**; body: "{GM's email} has invited you to join their
+- Invitation email: subject **"{GM's name} invited you to play"**; body: "{GM's name} has invited you to join their
   table on Wanderlust as {roles}. Sign in with this email address: {link}. No password needed: we'll email you a code
   each time." From: `Wanderlust <invitations@{your domain}>`.
 
@@ -78,7 +82,8 @@ command line when you've done it. Credentials go only in `.env.local` (git-ignor
    `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_AUDIENCE`, `AUTH0_SECRET`, `APP_BASE_URL`, `RESEND_API_KEY`,
    `MAIL_FROM`, `FIRST_ADMIN_EMAIL`, `API_URL`; a check script (`pnpm auth:check`) that confirms each is set and
    reachable (Auth0's keys load; Resend accepts the key) without sending anything.
-2. **Accounts contract additions** (with tests first, both implementations): `linkSubject` (first sign-in links the
+2. **Accounts contract additions** (with tests first, both implementations): a display name (`app_user.name`, set at
+   invitation, editable by its owner); `linkSubject` (first sign-in links the
    Auth0 subject to the account with that email; a second subject for the same account is a conflict), `bySubject`;
    `firstAdmin` (makes the settings' admin only if no admin exists, in one transaction).
 3. **Rights in services** (`access.ts`, pure, tested): who may do what, from the account, the scope and authorship:
