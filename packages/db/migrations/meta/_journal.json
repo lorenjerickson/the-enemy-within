@@ -29,6 +29,13 @@
       "when": 1796948910368,
       "tag": "0003_account_name",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797017245027,
+      "tag": "0004_revoke_invitation",
+      "breakpoints": true
     }
   ]
 }

@@ -46,6 +46,12 @@ test("invitations: a GM invites by name and email; the mail names the GM; the in
     assert.deepEqual(kimMe.roles, ["player"]);
     assert.ok((await call("/invitations", loren)).body[0].acceptedAt);
     assert.equal((await call("/invitations", kim)).status, 403, "a player can't invite or see invitations");
+    const typo = (await call("/invitations", loren, { method: "POST", json: { name: "Jim", email: "jim@gmaill.test", roles: ["player"] } })).body;
+    const kimInvite = (await call("/invitations", loren)).body.find((i: { email: string }) => i.email === "kim@example.test");
+    assert.equal((await call(`/invitations/${kimInvite.id}`, loren, { method: "DELETE" })).body.reason, "accepted");
+    assert.equal((await call(`/invitations/${typo.id}`, kim, { method: "DELETE" })).status, 403, "only an admin revokes");
+    assert.equal((await call(`/invitations/${typo.id}`, loren, { method: "DELETE" })).status, 204);
+    assert.equal((await call("/invitations", loren, { method: "POST", json: { name: "Jim", email: "jim@gmaill.test", roles: ["player"] } })).status, 201, "the address can be invited again");
     assert.equal((await call("/worlds", kim, { method: "POST", json: { name: "Mine" } })).status, 403, "a player can't make worlds");
   } finally {
     await app.close();

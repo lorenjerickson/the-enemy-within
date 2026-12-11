@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { api, must } from "../../lib/api";
 import { ActionForm } from "../../components/ActionForm";
-import { invite } from "../actions";
+import { invite, revokeInvitation } from "../actions";
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" }) : "");
 
@@ -10,6 +10,7 @@ export default async function Invite() {
   const client = await api();
   const me = await must(await client.me());
   const list = await client.invitations();
+  const isAdmin = me.roles.includes("admin");
   return (
     <main className="narrow">
       <p><Link href="/">← Home</Link></p>
@@ -34,6 +35,14 @@ export default async function Invite() {
                   <td>{i.email}</td>
                   <td>{i.roles.join(", ")}</td>
                   <td>{i.acceptedAt ? `Accepted ${day(i.acceptedAt)}` : i.sentAt ? `Sent ${day(i.sentAt)}` : "Not sent"}</td>
+                  <td>
+                    {isAdmin && !i.acceptedAt && (
+                      <ActionForm action={revokeInvitation} className="chip-form">
+                        <input type="hidden" name="id" value={i.id} />
+                        <button type="submit" className="chip" title={`Revoke the invitation to ${i.email}`}>Revoke</button>
+                      </ActionForm>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

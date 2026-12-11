@@ -128,6 +128,15 @@ export function inMemoryRepositories() {
       if (!i) throw notFound();
       i.acceptedAt ??= new Date();
     },
+    async revokeInvitation(id) {
+      const i = invitations.get(id);
+      if (!i) throw notFound();
+      const u = users.get(i.userId);
+      if (i.acceptedAt || u?.auth0Subject) throw refused("accepted", "That invitation has been accepted; remove the account instead.");
+      invitations.delete(id);
+      if (u && ![...watchers.values()].some((s) => s.has(u.id))) users.delete(u.id);
+      else if (u) u.removedAt ??= new Date();
+    },
     async bySubject(subject) {
       const u = [...users.values()].find((x) => x.auth0Subject === subject);
       return u && account(u);

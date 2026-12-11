@@ -65,6 +65,7 @@ export const G2_ROUTES = {
   campaigns: { method: "GET", path: "/worlds/:w/campaigns", body: null, answer: z.array(CampaignSummary) },
   invite: { method: "POST", path: "/invitations", body: CreateInvitation, answer: Invitation },
   invitations: { method: "GET", path: "/invitations", body: null, answer: z.array(Invitation) },
+  revokeInvitation: { method: "DELETE", path: "/invitations/:id", body: null, answer: null },
   users: { method: "GET", path: "/admin/users", body: null, answer: Users },
   grant: { method: "PUT", path: "/admin/users/:u/roles/:role", body: null, answer: UserRow },
   revoke: { method: "DELETE", path: "/admin/users/:u/roles/:role", body: null, answer: UserRow },

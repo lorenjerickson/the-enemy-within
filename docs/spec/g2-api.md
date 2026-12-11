@@ -13,6 +13,7 @@ API-8). Tasks 6 to 9 are built to this once it's reviewed.
 | `POST /worlds` `{name, namingTheme?}` | gm | Makes a world (with its world layer); the caller is its GM. |
 | `GET /worlds/:w/campaigns` | the world's GM | Its campaigns, for the home page. |
 | `POST /invitations` `{name, email, roles}` | gm or admin | Makes the account and the invitation, then emails the link (M2). Admin is never given by invitation; an email with an account is a conflict. |
+| `DELETE /invitations/:id` | admin | Revokes an invitation not yet accepted, with the account it made, so the address can be invited again (Loren, 2026-12-11). Refused `accepted` once accepted. |
 | `GET /invitations` | gm or admin | A GM sees the invitations they sent; an admin sees all. |
 | `GET /admin/users` | gm or admin | Everyone, their roles, and whether to suggest a second admin. |
 | `PUT`/`DELETE /admin/users/:u/roles/:role` | as A4 allows | Grants or takes a role: a GM grants gm, player and spectator; only an admin takes gm (never their own); admins grant and take admin, never the last. |

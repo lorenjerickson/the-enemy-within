@@ -58,4 +58,9 @@ export interface AccountsRepository {
   firstAdmin(email: string): Promise<Account | undefined>;
   markSent(id: InvitationId): Promise<void>;
   markAccepted(id: InvitationId): Promise<void>;
+  /**
+   * Revokes an invitation not yet accepted: the invitation and the account it made go, so the address can be invited
+   * again (Loren, 2026-12-11). Refused ("accepted") once accepted or signed in; not found if there's no such invitation.
+   */
+  revokeInvitation(id: InvitationId): Promise<void>;
 }

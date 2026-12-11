@@ -40,6 +40,13 @@ export async function invite(_: Outcome, f: FormData): Promise<Outcome> {
     : { error: `The invitation for ${email} is made, but the email didn't send. Share this link with them: ${process.env.APP_BASE_URL ?? ""}/` };
 }
 
+export async function revokeInvitation(_: Outcome, f: FormData): Promise<Outcome> {
+  const r = await (await api()).revokeInvitation(text(f, "id"));
+  if (!r.ok) return failed(r);
+  revalidatePath("/invite");
+  return {};
+}
+
 export async function changeRole(_: Outcome, f: FormData): Promise<Outcome> {
   const userId = text(f, "userId"), role = text(f, "role") as Role, give = text(f, "give") === "1";
   const client = await api();

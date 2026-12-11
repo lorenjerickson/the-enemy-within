@@ -59,6 +59,23 @@ export function signInContract(make: Make) {
     assert.equal((await accounts.rename(gm.id, "   ")).name, null);
   });
 
+  test("invitations: one not yet accepted can be revoked, taking its account, so the address can be invited again", async () => {
+    const { accounts } = await store();
+    const gm = await accounts.create(email("gm"), ["gm"]);
+    const typo = email("typo");
+    const inv = await accounts.invite(gm.id, typo, ["player"], "Typo");
+    await accounts.revokeInvitation(inv.id);
+    assert.equal((await accounts.invitations()).some((i) => i.id === inv.id), false);
+    assert.equal(await accounts.byEmail(typo), undefined);
+    const again = await accounts.invite(gm.id, typo, ["player"], "Typo");
+    await rejects(accounts.revokeInvitation(inv.id), "not-found");
+    await accounts.markAccepted(again.id);
+    await rejects(accounts.revokeInvitation(again.id), "refused");
+    const linked = await accounts.invite(gm.id, email("linked"), ["player"]);
+    await accounts.linkSubject(linked.userId, `email|${unique()}`);
+    await rejects(accounts.revokeInvitation(linked.id), "refused");
+  });
+
   test("sign-in: an Auth0 identity is linked on first sign-in; again changes nothing; a second identity is a conflict (M1)", async () => {
     const { accounts } = await store();
     const ada = await accounts.create(email("Ada"), ["player"]);

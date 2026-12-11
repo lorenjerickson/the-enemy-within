@@ -90,6 +90,14 @@ export class InvitationsController {
     return invitationView(now);
   }
 
+  /** An admin revokes an invitation not yet accepted, with the account it made (Loren, 2026-12-11). */
+  @Delete(":id")
+  @HttpCode(204)
+  @Needs({ roles: ["admin"], changes: true })
+  revoke(@Param("id") id: string) {
+    return this.repos.accounts.revokeInvitation(id as Invitation["id"]);
+  }
+
   /** A GM sees the invitations they sent; an admin sees all. */
   @Get()
   async list(@Req() req: unknown) {

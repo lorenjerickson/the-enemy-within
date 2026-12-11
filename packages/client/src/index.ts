@@ -52,6 +52,7 @@ export function wanderlustClient(o: ClientOptions) {
     campaigns: (worldId: string) => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignSummary)),
     invite: (invitation: CreateInvitation) => call("POST", "/invitations", Invitation, invitation),
     invitations: () => call("GET", "/invitations", z.array(Invitation)),
+    revokeInvitation: (invitationId: string) => call("DELETE", `/invitations/${id(invitationId)}`, null),
     users: () => call("GET", "/admin/users", Users),
     grant: (userId: string, role: Role) => call("PUT", `/admin/users/${id(userId)}/roles/${role}`, UserRow),
     revoke: (userId: string, role: Role) => call("DELETE", `/admin/users/${id(userId)}/roles/${role}`, UserRow),

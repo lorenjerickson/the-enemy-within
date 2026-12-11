@@ -145,6 +145,23 @@ export function postgresRepositories(pool: pg.Pool) {
     markAccepted: (id) => ctx({}, async (c) => {
       if (!isId(id) || !(await c.query("UPDATE invitation SET accepted_at = COALESCE(accepted_at, now()) WHERE id = $1", [id])).rowCount) throw notFound();
     }),
+    revokeInvitation: (id) => ctx({}, async (c) => {
+      const inv = isId(id) ? (await c.query(
+        "SELECT i.user_id, i.accepted_at, u.auth0_subject FROM invitation i JOIN app_user u ON u.id = i.user_id WHERE i.id = $1", [id])).rows[0] : undefined;
+      if (!inv) throw notFound();
+      if (inv.accepted_at || inv.auth0_subject) throw refused("accepted", "That invitation has been accepted; remove the account instead.");
+      await c.query("DELETE FROM invitation WHERE id = $1", [id]);
+      await c.query("DELETE FROM user_role WHERE user_id = $1", [inv.user_id]);
+      await c.query("SAVEPOINT drop_account");
+      try {
+        await c.query("DELETE FROM app_user WHERE id = $1", [inv.user_id]);
+      } catch (e) {
+        // Something already names the account (admitted to watch a run): keep it, removed.
+        if ((e as { code?: string }).code !== "23503") throw e;
+        await c.query("ROLLBACK TO SAVEPOINT drop_account");
+        await c.query("UPDATE app_user SET removed_at = COALESCE(removed_at, now()) WHERE id = $1", [inv.user_id]);
+      }
+    }),
     bySubject: (subject) => ctx({}, async (c) => (await c.query(`${ACCOUNT} WHERE u.auth0_subject = $1 GROUP BY u.id`, [subject])).rows.map(account)[0]),
     linkSubject: (id, subject) => ctx({}, async (c) => {
       await exists(c, id);
