@@ -88,7 +88,7 @@ export function spectatorsContract(make: Make) {
     const run = await scopes.createRun(await scopes.createCampaign(world, "C"), "R");
     const address = { worldId: run.worldId, campaignId: run.campaignId, runId: run.runId };
 
-    await rejects(scopes.prove(sam, address, "spectator"), "forbidden");
+    await rejects(scopes.prove(sam, address, "spectator"), "not-found"); // no standing in this world yet
     await scopes.admitSpectator(run, sam);
     await scopes.admitSpectator(run, sam);
     assert.deepEqual(await scopes.spectators(run), [sam]);
@@ -101,12 +101,12 @@ export function spectatorsContract(make: Make) {
     await rejects(scopes.admitSpectator(run, "01938a4e-7c1f-7a3b-9d2e-000000000997" as UserId), "not-found");
     const otherWorld = await scopes.createWorld(other, "Ashfall");
     const otherRun = await scopes.createRun(await scopes.createCampaign(otherWorld, "C2"), "R2");
-    await rejects(scopes.prove(sam, { worldId: otherRun.worldId, campaignId: otherRun.campaignId, runId: otherRun.runId }, "spectator"), "forbidden");
+    await rejects(scopes.prove(sam, { worldId: otherRun.worldId, campaignId: otherRun.campaignId, runId: otherRun.runId }, "spectator"), "not-found");
     await rejects(scopes.spectators(watching), "forbidden");
     await rejects(scopes.admitSpectator(watching, pat), "forbidden");
 
     await scopes.removeSpectator(run, sam);
     assert.deepEqual(await scopes.spectators(run), []);
-    await rejects(scopes.prove(sam, address, "spectator"), "forbidden");
+    await rejects(scopes.prove(sam, address, "spectator"), "not-found");
   });
 }

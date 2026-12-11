@@ -131,8 +131,8 @@ export function scopesContract(make: Make) {
     await rejects(scopes.prove(a, { worldId: wa.worldId, campaignId: cb.campaignId }, "gm"), "not-found");
     await rejects(scopes.prove(b, { worldId: wb.worldId, campaignId: cb.campaignId, runId: ra.runId }, "gm"), "not-found");
     await rejects(scopes.prove(a, { worldId: NOWHERE_WORLD }, "gm"), "not-found");
-    await rejects(scopes.prove(b, { worldId: wa.worldId }, "gm"), "forbidden");
-    await rejects(scopes.prove(b, { worldId: wa.worldId }, "player"), "forbidden"); // no character there (G2)
+    await rejects(scopes.prove(b, { worldId: wa.worldId }, "gm"), "not-found"); // no standing there: as if it didn't exist
+    await rejects(scopes.prove(b, { worldId: wa.worldId }, "player"), "not-found"); // no character there (G2)
     // Even a scope that claims to be proved (as an implementation could stamp one) can't make another GM's campaign.
     const asPlayer = stampProved<WorldScope>({ level: "world", worldId: wa.worldId, userId: b, as: "player" });
     await rejects(scopes.createCampaign(asPlayer, "not theirs"), "forbidden");
@@ -296,7 +296,7 @@ export function authoringContract(make: Make) {
   test("only the GM authors: a scope proved as a player can't write (G1; G2 adds the rest)", async () => {
     const { authoring, scopes } = await repos();
     const { wa, b } = await setUp();
-    await rejects(scopes.prove(b, { worldId: wa.worldId }, "player"), "forbidden");
+    await rejects(scopes.prove(b, { worldId: wa.worldId }, "player"), "not-found");
     const asPlayer = stampProved<WorldScope>({ level: "world", worldId: wa.worldId, userId: b, as: "player" });
     await rejects(authoring.create(asPlayer, { kind: "item", fields: dagger }), "forbidden");
   });

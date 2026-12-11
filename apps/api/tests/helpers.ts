@@ -8,11 +8,11 @@ import { Outbox, type Mailer } from "../src/mail/mailer.ts";
 
 const DOMAIN = "tenant.example.test", AUDIENCE = "https://api.example.test";
 
-export async function setUp(controllers: Type[] = [], mailer: Mailer = new Outbox()) {
+export async function setUp(controllers: Type[] = [], mailer: Mailer = new Outbox(), stores?: ReturnType<typeof inMemoryRepositories>) {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const other = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" };
-  const repos = inMemoryRepositories();
+  const repos = stores ?? inMemoryRepositories();
   const app = await createApi({
     repos,
     verify: auth0Verifier({ domain: DOMAIN, audience: AUDIENCE, keys: createLocalJWKSet({ keys: [jwk] }) }),

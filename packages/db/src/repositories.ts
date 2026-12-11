@@ -262,7 +262,12 @@ export function postgresRepositories(pool: pg.Pool) {
         const admitted = address.runId !== undefined && !!(await c.query(
           "SELECT 1 FROM run_spectator WHERE run_id = $1 AND user_id = $2", [address.runId, userId])).rowCount;
         const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted, playsHere: false });
-        if (why) throw forbidden(why.message);
+        if (why) {
+          // No standing anywhere in this world: it's as if it didn't exist (API-3: existence isn't leaked).
+          const standing = w.gm_user_id === userId
+            || !!(await c.query("SELECT 1 FROM run_spectator WHERE user_id = $1 LIMIT 1", [userId])).rowCount;
+          throw standing ? forbidden(why.message) : notFound();
+        }
         const base = { worldId: address.worldId, userId, as };
         if (address.runId !== undefined) return stampProved<RunScope>({ ...base, level: "run", campaignId: address.campaignId!, runId: address.runId });
         if (address.campaignId !== undefined) return stampProved<CampaignScope>({ ...base, level: "campaign", campaignId: address.campaignId });

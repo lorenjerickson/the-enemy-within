@@ -232,7 +232,11 @@ export function inMemoryRepositories() {
       if (!u) throw forbidden("No such account.");
       const level = r ? "run" : c ? "campaign" : "world";
       const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: !!r && !!watchers.get(r.id)?.has(userId), playsHere: false });
-      if (why) throw forbidden(why.message);
+      if (why) {
+        // No standing anywhere in this world: it's as if it didn't exist (API-3: existence isn't leaked).
+        const standing = w.gmUserId === userId || [...runs.values()].some((x) => x.worldId === w.id && watchers.get(x.id)?.has(userId));
+        throw standing ? forbidden(why.message) : notFound();
+      }
       const base = { worldId: w.id, userId, as };
       if (r && c) return stampProved<RunScope>({ ...base, level: "run", campaignId: c.id, runId: r.id });
       if (c) return stampProved<CampaignScope>({ ...base, level: "campaign", campaignId: c.id });

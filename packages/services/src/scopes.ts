@@ -34,8 +34,8 @@ export interface ScopesRepository {
   /**
    * Proves an address for a user acting in a role, and returns its scope. Not found if any link of the chain is
    * missing or belongs elsewhere (a campaign of another world, a run of another campaign): the same answer either
-   * way, so nothing outside the user's reach is confirmed to exist. Acting as GM: forbidden unless the user is the
-   * world's GM. Every role is checked against the user's standing there (G2: access.ts actingRefusal).
+   * way, so nothing outside the user's reach is confirmed to exist. Lacking the standing for the role: forbidden if
+   * the user has some standing in the world (its GM, an admitted spectator), not found if none. Every role is checked against the user's standing there (G2: access.ts actingRefusal).
    */
   prove(user: UserId, address: Address & { campaignId?: undefined; runId?: undefined }, as: Acting): Promise<WorldScope>;
   prove(user: UserId, address: Address & { campaignId: CampaignId; runId?: undefined }, as: Acting): Promise<CampaignScope>;

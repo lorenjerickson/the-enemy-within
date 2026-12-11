@@ -64,7 +64,7 @@ test("guard: a world address is proved; another GM's world is forbidden, a missi
     const ash = await repos.accounts.create("ash@example.test", ["gm"]);
     const theirs = await repos.scopes.createWorld(ash.id, "Ashfall");
     assert.deepEqual((await call(`/probe/worlds/${mine.worldId}`, t)).body, { worldId: mine.worldId, as: "gm" });
-    assert.equal((await call(`/probe/worlds/${theirs.worldId}`, t)).status, 403);
+    assert.equal((await call(`/probe/worlds/${theirs.worldId}`, t)).status, 404, "another GM's world, no standing there: as if missing");
     assert.equal((await call("/probe/worlds/01938a4e-7c1f-7a3b-9d2e-000000000999", t)).status, 404);
     assert.equal((await call(`/probe/worlds/${mine.worldId}/change`, t, { method: "POST" })).status, 201);
     const acting = await call(`/probe/worlds/${mine.worldId}/change`, t, { method: "POST", actingAs: "some-character" });
