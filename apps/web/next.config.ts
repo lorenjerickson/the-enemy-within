@@ -1,10 +1,15 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 
 // The new frontend (G0e API-24, Loren 2026-12-10): it reaches the API only through @wanderlust/client, never a database.
+// One settings file for the repository: .env.local at its root (Auth0, the API's address).
+const rootEnv = path.join(__dirname, "../../.env.local");
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  transpilePackages: ["@wanderlust/client"], // the workspace's packages are TypeScript source
+  transpilePackages: ["@wanderlust/client", "@wanderlust/contracts"], // the workspace's packages are TypeScript source
 };
 
 export default nextConfig;
