@@ -4,7 +4,7 @@ import type { AccountRole, UserId } from "@wanderlust/domain";
 import type { Account } from "../src/accounts.ts";
 import { actingAsRefusal, actingRefusal, authoringRefusal, grantRefusal, revokeRefusal, suggestSecondAdmin, type Standing } from "../src/access.ts";
 
-const acct = (id: string, ...roles: AccountRole[]): Account => ({ id: id as UserId, email: `${id}@example.test`, roles, auth0Subject: null, removedAt: null });
+const acct = (id: string, ...roles: AccountRole[]): Account => ({ id: id as UserId, email: `${id}@example.test`, name: null, roles, auth0Subject: null, removedAt: null });
 const admin = acct("a", "admin", "gm"), gm = acct("g", "gm"), player = acct("p", "player"), other = acct("o", "admin");
 const reason = (r: { reason: string } | undefined) => r?.reason;
 

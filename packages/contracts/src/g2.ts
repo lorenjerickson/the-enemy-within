@@ -21,8 +21,12 @@ export const CampaignSummary = z.object({ id: Id, name: z.string(), pinnedWorldV
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
 
 /** GET /me: the signed-in account, its roles and the worlds it is GM of (characters and runs come with play). */
-export const Me = z.object({ id: Id, email: Email, roles: z.array(Role), worlds: z.array(WorldSummary) });
+export const Me = z.object({ id: Id, name: z.string().nullable(), email: Email, roles: z.array(Role), worlds: z.array(WorldSummary) });
 export type Me = z.infer<typeof Me>;
+
+/** PUT /me/name: your own display name ("What should we call you?"). */
+export const Rename = z.object({ name: z.string().trim().min(1).max(80) });
+export type Rename = z.infer<typeof Rename>;
 
 /** POST /worlds (a GM): a new world, with its world layer. */
 export const CreateWorld = z.object({ name: z.string().trim().min(1).max(120), namingTheme: z.string().trim().max(200).nullable().optional() });
@@ -30,6 +34,7 @@ export type CreateWorld = z.infer<typeof CreateWorld>;
 
 /** POST /invitations (a GM or admin): makes the account and emails the link (M2, A3). */
 export const CreateInvitation = z.object({
+  name: z.string().trim().min(1).max(80),
   email: Email,
   roles: z.array(Role.exclude(["admin"])).min(1).refine((r) => new Set(r).size === r.length, "each role once"),
 });
@@ -40,7 +45,7 @@ export const Invitation = z.object({
 export type Invitation = z.infer<typeof Invitation>;
 
 /** GET /admin/users (a GM or admin): everyone and their roles, and whether to suggest a second admin (A4). */
-export const UserRow = z.object({ id: Id, email: Email, roles: z.array(Role), removed: z.boolean() });
+export const UserRow = z.object({ id: Id, name: z.string().nullable(), email: Email, roles: z.array(Role), removed: z.boolean() });
 export type UserRow = z.infer<typeof UserRow>;
 export const Users = z.object({ users: z.array(UserRow), suggestSecondAdmin: z.boolean() });
 export type Users = z.infer<typeof Users>;
@@ -55,6 +60,7 @@ export type Spectators = z.infer<typeof Spectators>;
  */
 export const G2_ROUTES = {
   me: { method: "GET", path: "/me", body: null, answer: Me },
+  rename: { method: "PUT", path: "/me/name", body: Rename, answer: Me },
   createWorld: { method: "POST", path: "/worlds", body: CreateWorld, answer: WorldSummary },
   campaigns: { method: "GET", path: "/worlds/:w/campaigns", body: null, answer: z.array(CampaignSummary) },
   invite: { method: "POST", path: "/invitations", body: CreateInvitation, answer: Invitation },

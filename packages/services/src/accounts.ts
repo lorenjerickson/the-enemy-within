@@ -8,6 +8,8 @@ export type Account = {
   id: UserId;
   email: string;
   roles: AccountRole[]; // sorted, each once
+  /** A display name (G2); the email stands in while it is null. */
+  name: string | null;
   auth0Subject: string | null;
   removedAt: Date | null;
 };
@@ -25,7 +27,9 @@ export type Invitation = {
 
 export interface AccountsRepository {
   /** Makes an account. An email already used (case aside) is a conflict. */
-  create(email: string, roles: AccountRole[]): Promise<Account>;
+  create(email: string, roles: AccountRole[], name?: string | null): Promise<Account>;
+  /** Sets the display name (blank clears it). */
+  rename(id: UserId, name: string | null): Promise<Account>;
   byId(id: UserId): Promise<Account | undefined>;
   /** Case aside. */
   byEmail(email: string): Promise<Account | undefined>;
@@ -38,7 +42,7 @@ export interface AccountsRepository {
   /** Marks an account removed; its identity stays (D2). Refused ("last-admin") for the last admin. */
   remove(id: UserId): Promise<void>;
   /** Invites someone by email: the invitation and its account, in one transaction (D7). An email in use is a conflict. */
-  invite(invitedBy: UserId, email: string, roles: AccountRole[]): Promise<Invitation>;
+  invite(invitedBy: UserId, email: string, roles: AccountRole[], name?: string | null): Promise<Invitation>;
   invitations(): Promise<Invitation[]>;
   /** The account an Auth0 identity is linked to (G2, API-6). */
   bySubject(subject: string): Promise<Account | undefined>;

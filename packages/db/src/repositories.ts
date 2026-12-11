@@ -78,10 +78,10 @@ export function postgresRepositories(pool: pg.Pool) {
   const scoped = <T>(s: Scope, fn: (client: Client) => Promise<T>) => run(inScope(pool, s, (_, client) => fn(client)));
 
   // ── accounts (not in a world: no row-level security) ──
-  const ACCOUNT = `SELECT u.id, u.email, u.auth0_subject, u.removed_at,
+  const ACCOUNT = `SELECT u.id, u.email, u.name, u.auth0_subject, u.removed_at,
       COALESCE(array_agg(r.role::text ORDER BY r.role::text) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles
     FROM app_user u LEFT JOIN user_role r ON r.user_id = u.id`;
-  const account = (r: any): Account => ({ id: r.id, email: r.email, roles: r.roles, auth0Subject: r.auth0_subject, removedAt: r.removed_at });
+  const account = (r: any): Account => ({ id: r.id, email: r.email, name: r.name, roles: r.roles, auth0Subject: r.auth0_subject, removedAt: r.removed_at });
   const invitationOf = (r: any): Invitation => ({
     id: r.id, email: r.email, roles: [...r.roles].sort(), invitedBy: r.invited_by, userId: r.user_id,
     createdAt: r.created_at, sentAt: r.sent_at, acceptedAt: r.accepted_at,
@@ -89,9 +89,9 @@ export function postgresRepositories(pool: pg.Pool) {
   const exists = async (c: Client, id: UserId) => {
     if (!isId(id) || !(await c.query("SELECT 1 FROM app_user WHERE id = $1", [id])).rowCount) throw notFound("No such account.");
   };
-  const makeUser = async (c: Client, email: string, roles: AccountRole[]) => {
+  const makeUser = async (c: Client, email: string, roles: AccountRole[], name: string | null = null) => {
     const id = newId<UserId>();
-    await c.query("INSERT INTO app_user (id, email) VALUES ($1, $2)", [id, email]);
+    await c.query("INSERT INTO app_user (id, email, name) VALUES ($1, $2, $3)", [id, email, name?.trim() || null]);
     for (const role of new Set(roles)) await c.query("INSERT INTO user_role (user_id, role) VALUES ($1, $2)", [id, role]);
     return id;
   };
@@ -107,7 +107,12 @@ export function postgresRepositories(pool: pg.Pool) {
     isId(id) ? (await c.query(`${ACCOUNT} WHERE u.id = $1 GROUP BY u.id`, [id])).rows.map(account)[0] : undefined;
 
   const accounts: AccountsRepository = {
-    create: (email, roles) => ctx({}, async (c) => (await byIdIn(c, await makeUser(c, email, roles)))!),
+    create: (email, roles, name) => ctx({}, async (c) => (await byIdIn(c, await makeUser(c, email, roles, name)))!),
+    rename: (id, name) => ctx({}, async (c) => {
+      await exists(c, id);
+      await c.query("UPDATE app_user SET name = $2 WHERE id = $1", [id, name?.trim() || null]);
+      return (await byIdIn(c, id))!;
+    }),
     byId: (id) => ctx({}, (c) => byIdIn(c, id)),
     byEmail: (email) => ctx({}, async (c) => (await c.query(`${ACCOUNT} WHERE lower(u.email) = lower($1) GROUP BY u.id`, [email])).rows.map(account)[0]),
     list: () => ctx({}, async (c) => (await c.query(`${ACCOUNT} GROUP BY u.id`)).rows.map(account).sort((a, b) => a.email.localeCompare(b.email))),
@@ -125,9 +130,9 @@ export function postgresRepositories(pool: pg.Pool) {
       await keepAnAdmin(c, id);
       await c.query("UPDATE app_user SET removed_at = COALESCE(removed_at, now()) WHERE id = $1", [id]);
     }),
-    invite: (invitedBy, email, roles) => ctx({}, async (c) => {
+    invite: (invitedBy, email, roles, name) => ctx({}, async (c) => {
       await exists(c, invitedBy);
-      const userId = await makeUser(c, email, roles);
+      const userId = await makeUser(c, email, roles, name);
       const { rows } = await c.query(
         "INSERT INTO invitation (id, email, roles, invited_by, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING *",
         [newId<InvitationId>(), email, [...new Set(roles)], invitedBy, userId]);

@@ -31,7 +31,7 @@ import { newId } from "./ids.ts";
 import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
 import type { CampaignSummary, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
 
-type User = { id: UserId; email: string; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
+type User = { id: UserId; email: string; name: string | null; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
 type Layer = { worldId: WorldId; id: LayerId; kind: LayerKind; scopeId: string; parent: LayerId | null };
 type World = { id: WorldId; name: string; namingTheme: string | null; gmUserId: UserId; layer: LayerId };
 type Campaign = { worldId: WorldId; id: CampaignId; name: string; pin: VersionId | null; layer: LayerId };
@@ -59,7 +59,8 @@ export function inMemoryRepositories() {
   const versions = new Map<VersionId, Version>();
 
   // ── accounts ──
-  const account = (u: User): Account => ({ id: u.id, email: u.email, roles: sortedRoles(u.roles), auth0Subject: u.auth0Subject, removedAt: u.removedAt });
+  const clean = (name: string | null | undefined) => name?.trim() || null;
+  const account = (u: User): Account => ({ id: u.id, email: u.email, roles: sortedRoles(u.roles), name: u.name, auth0Subject: u.auth0Subject, removedAt: u.removedAt });
   const byEmail = (email: string) => [...users.values()].find((u) => u.email.toLowerCase() === email.toLowerCase());
   const user = (id: UserId) => {
     const u = users.get(id);
@@ -67,16 +68,21 @@ export function inMemoryRepositories() {
     return u;
   };
   const adminsLeft = () => [...users.values()].filter((u) => u.roles.has("admin") && !u.removedAt).length;
-  const makeUser = (email: string, roles: AccountRole[]) => {
+  const makeUser = (email: string, roles: AccountRole[], name: string | null = null) => {
     if (byEmail(email)) throw conflict("That email already has an account.");
-    const u: User = { id: newId<UserId>(), email, roles: new Set(roles), auth0Subject: null, removedAt: null };
+    const u: User = { id: newId<UserId>(), email, roles: new Set(roles), name: clean(name), auth0Subject: null, removedAt: null };
     users.set(u.id, u);
     return u;
   };
 
   const accounts: AccountsRepository = {
-    async create(email, roles) {
-      return account(makeUser(email, roles));
+    async create(email, roles, name) {
+      return account(makeUser(email, roles, name));
+    },
+    async rename(id, name) {
+      const u = user(id);
+      u.name = clean(name);
+      return account(u);
     },
     async byId(id) {
       const u = users.get(id);
@@ -102,9 +108,9 @@ export function inMemoryRepositories() {
       if (u.roles.has("admin") && !u.removedAt && adminsLeft() <= 1) throw refused("last-admin", "There must always be an admin.");
       u.removedAt ??= new Date();
     },
-    async invite(invitedBy, email, roles) {
+    async invite(invitedBy, email, roles, name) {
       user(invitedBy);
-      const u = makeUser(email, roles);
+      const u = makeUser(email, roles, name);
       const inv: Invitation = { id: newId<InvitationId>(), email, roles: sortedRoles(roles), invitedBy, userId: u.id, createdAt: new Date(), sentAt: null, acceptedAt: null };
       invitations.set(inv.id, inv);
       return { ...inv };

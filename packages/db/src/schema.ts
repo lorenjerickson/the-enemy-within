@@ -40,6 +40,7 @@ export const appUser = pgTable(
   {
     id: uuid("id").primaryKey(),
     email: text("email").notNull(),
+    name: text("name"), // a display name (G2); the email stands in while it is null
     auth0Subject: text("auth0_subject").unique(),
     createdAt: created(),
     removedAt: timestamp("removed_at", { withTimezone: true }),

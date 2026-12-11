@@ -46,6 +46,17 @@ export function signInContract(make: Make) {
     }
   });
 
+  test("names: given at invitation or creation, trimmed, editable by rename; blank clears it", async () => {
+    const { accounts } = await store();
+    const gm = await accounts.create(email("gm"), ["gm"], "  Loren ");
+    assert.equal(gm.name, "Loren");
+    const inv = await accounts.invite(gm.id, email("kim"), ["player"], "Kim");
+    assert.equal((await accounts.byId(inv.userId))?.name, "Kim");
+    assert.equal((await accounts.create(email("anon"), []))?.name, null);
+    assert.equal((await accounts.rename(gm.id, "Loren E.")).name, "Loren E.");
+    assert.equal((await accounts.rename(gm.id, "   ")).name, null);
+  });
+
   test("sign-in: an Auth0 identity is linked on first sign-in; again changes nothing; a second identity is a conflict (M1)", async () => {
     const { accounts } = await store();
     const ada = await accounts.create(email("Ada"), ["player"]);
