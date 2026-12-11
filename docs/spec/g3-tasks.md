@@ -34,7 +34,7 @@ Not deployed (G7). Production keeps running the frozen app.
 
 1. **One area, items.** The other kinds (creatures, effects, actions, characters, maps, the story) arrive with their
    Tier 2 slices, each adding its contracts, endpoints, client calls and screens the way items do here.
-   **Items aren't complete in G3** (Loren, 2026-12-11): only their own fields (name, weight). The effects and actions
+   **Items aren't complete in G3** (Loren, 2026-12-11): only their own fields (name, type, description, picture, weight). The effects and actions
    an item carries, and its rarity and quality, come with F2, when those kinds exist to link to.
 2. **The socket signs in like a request.** A screen connects with its access token; joining a room is authorized by
    the guard's rules (API-17, EV50). G3's rooms are a world's or a campaign's **drafts**: only the GM who owns that world
@@ -51,8 +51,11 @@ Not deployed (G7). Production keeps running the frozen app.
 ## Screen wording (for your review with the list)
 
 - World page: the world's name as the heading; tabs **Items** · **Campaigns** · **Versions**.
-- Items: a table (Name, Weight); button **Add item**; each row opens the item. Empty: "No items yet."
-- Item form: **Name**, **Weight** (optional, a number); buttons **Save**, **Remove** (asks "Remove {name}? It stays
+- Items (Loren, 2026-12-11): a wrapping list of **cards**, each with the item's picture, name, type and short
+  description; clicking anywhere on a card opens its edit page. Button **Add item**. Empty: "No items yet." An item
+  with no picture shows a plain placeholder with its type.
+- Item form (its own page): **Name**, **Type** (Consumable, Armor, Weapon, Ingredient, Tool, Utility, Container, as
+  today), **Description**, **Picture** (shown if the item has one), **Weight** (optional, a number); buttons **Save**, **Remove** (asks "Remove {name}? It stays
   in published versions.").
 - Conflict: **"{name} was changed while you were editing."** Each differing field shows "Yours: …" and "Saved: …";
   buttons **Keep mine** (saves yours over the newer revision) and **Take theirs** (discards yours).
@@ -70,7 +73,8 @@ Not deployed (G7). Production keeps running the frozen app.
 1. **Authoring contracts** (`@wanderlust/contracts`, zod): folded items with links and revision; create, change (with
    the base revision), remove; lists; publish and versions; campaigns (create, list, pin, update to latest); the
    socket's join and update messages. **Review point:** these come to you before tasks 3–8 are written.
-2. **Services gaps** (contract tests first, both stores): versions listed with numbers and dates; a campaign's pin
+2. **Services gaps** (contract tests first, both stores): item fields gain type, description and picture (as today's
+   catalogue has them); versions listed with numbers and dates; a campaign's pin
    and the world's latest version in its summary; an artifact's origin in a campaign (world, campaign, or both:
    "changed here"); removing a campaign's overlay (reverting to the world's).
 3. **Authoring endpoints** (`apps/api`): API-9's under `/worlds/:w` and `/worlds/:w/campaigns/:c`, with `If-Match`;
@@ -99,5 +103,6 @@ Not deployed (G7). Production keeps running the frozen app.
 - Other kinds of artifact: their Tier 2 slices (F2 to F5).
 - The rebase preview and conflicts view for a campaign's pin (M10a): F1.
 - Runs' rooms, positions, replay and playback (API-16 to API-19 for runs): G4.
-- Graph queries (`related`): F5. Generated names and artwork (API-11): F2. Media: G6.
+- Graph queries (`related`): F5. Generated names and artwork (API-11): F2. Uploading pictures (object storage): G6;
+  until then a picture is a path or URL, as the importer will bring today's.
 - Production deployment of the new app and API: G7.
