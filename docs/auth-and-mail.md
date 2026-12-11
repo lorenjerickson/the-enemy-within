@@ -37,7 +37,7 @@ It confirms each setting is filled in and accepted, without printing a value or 
    Username-Password-Authentication and any social connections, so the code is the only way in.
 5. **Login page:** Authentication › Authentication Profile › **Identifier First**, so the hosted page asks for the
    email and sends the code.
-6. **The email in the token:** Actions › Library › Create Action › Build from scratch, trigger **Login / Post Login**,
+6. **The email in the token (optional):** without it, the API asks Auth0's userinfo for the verified email on a first sign-in. Actions › Library › Create Action › Build from scratch, trigger **Login / Post Login**,
    named e.g. "Email in access token", with this code; Deploy it, then add it to the Login flow (Actions › Triggers ›
    post-login, drag it in, Apply):
 

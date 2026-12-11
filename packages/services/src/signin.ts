@@ -2,7 +2,12 @@ import type { Account, AccountsRepository } from "./accounts.ts";
 import { refused } from "./errors.ts";
 
 /** What a verified Auth0 access token says about its holder (G0e API-6). */
-export type Claims = { subject: string; email: string | null };
+export type Claims = {
+  subject: string;
+  email: string | null;
+  /** Where the token carries no email, how to ask for the verified one (Auth0's userinfo); only on a first sign-in. */
+  loadEmail?: () => Promise<string | null>;
+};
 
 /**
  * Finds the account a verified token belongs to (G2; M1, J7, API-6a): by its Auth0 identity; on a first sign-in by
@@ -12,7 +17,7 @@ export type Claims = { subject: string; email: string | null };
 export async function signIn(accounts: AccountsRepository, claims: Claims, firstAdminEmail?: string | null): Promise<Account> {
   const linked = await accounts.bySubject(claims.subject);
   if (linked) return usable(linked, claims.email);
-  const email = claims.email?.trim();
+  const email = (claims.email ?? (await claims.loadEmail?.()) ?? null)?.trim();
   if (!email) throw noAccount(null);
   let account = await accounts.byEmail(email);
   if (!account && firstAdminEmail && firstAdminEmail.trim().toLowerCase() === email.toLowerCase()) {
