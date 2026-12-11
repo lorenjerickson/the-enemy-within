@@ -51,6 +51,8 @@ export function signInContract(make: Make) {
     const gm = await accounts.create(email("gm"), ["gm"], "  Loren ");
     assert.equal(gm.name, "Loren");
     const inv = await accounts.invite(gm.id, email("kim"), ["player"], "Kim");
+    assert.deepEqual(inv.roles, ["player"], "roles come back as a list (PostgreSQL's enum arrays)");
+    assert.deepEqual((await accounts.invitations()).find((i) => i.id === inv.id)?.roles, ["player"]);
     assert.equal((await accounts.byId(inv.userId))?.name, "Kim");
     assert.equal((await accounts.create(email("anon"), []))?.name, null);
     assert.equal((await accounts.rename(gm.id, "Loren E.")).name, "Loren E.");

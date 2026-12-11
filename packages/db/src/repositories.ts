@@ -134,11 +134,11 @@ export function postgresRepositories(pool: pg.Pool) {
       await exists(c, invitedBy);
       const userId = await makeUser(c, email, roles, name);
       const { rows } = await c.query(
-        "INSERT INTO invitation (id, email, roles, invited_by, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+        "INSERT INTO invitation (id, email, roles, invited_by, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING *, roles::text[] AS roles",
         [newId<InvitationId>(), email, [...new Set(roles)], invitedBy, userId]);
       return invitationOf(rows[0]);
     }),
-    invitations: () => ctx({}, async (c) => (await c.query("SELECT * FROM invitation ORDER BY created_at, id")).rows.map(invitationOf)),
+    invitations: () => ctx({}, async (c) => (await c.query("SELECT *, roles::text[] AS roles FROM invitation ORDER BY created_at, id")).rows.map(invitationOf)),
     markSent: (id) => ctx({}, async (c) => {
       if (!isId(id) || !(await c.query("UPDATE invitation SET sent_at = COALESCE(sent_at, now()) WHERE id = $1", [id])).rowCount) throw notFound();
     }),
