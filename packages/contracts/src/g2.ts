@@ -22,7 +22,10 @@ export type CampaignSummary = z.infer<typeof CampaignSummary>;
 
 /** GET /me: the signed-in account, its roles and the worlds it is GM of (characters and runs come with play). */
 /** A run the account has been let watch (G4). */
-export const WatchedRun = z.object({ worldId: Id, campaignId: Id, runId: Id, runName: z.string(), worldName: z.string() });
+export const WatchedRun = z.object({
+  worldId: Id, campaignId: Id, runId: Id, runName: z.string(), worldName: z.string(),
+  status: z.enum(["not-started", "in-session", "between-sessions", "ended"]), session: z.number().int().nonnegative(),
+});
 export type WatchedRun = z.infer<typeof WatchedRun>;
 export const Me = z.object({ id: Id, name: z.string().nullable(), email: Email, roles: z.array(Role), worlds: z.array(WorldSummary), watching: z.array(WatchedRun) });
 export type Me = z.infer<typeof Me>;

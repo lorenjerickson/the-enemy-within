@@ -224,3 +224,25 @@ test("the client watching a run: a dropped connection rejoins from the position 
     await t.app.close();
   }
 });
+
+test("letting someone watch tells their open screens at once, once", async () => {
+  const t = await world();
+  const sockets: Socket[] = [];
+  try {
+    const sam = (await t.repos.accounts.create("sam@example.test", ["spectator"])).id;
+    const watcher = await open(t.base, await t.token("email|sam", "sam@example.test"));
+    sockets.push(watcher);
+    const told: unknown[] = [];
+    watcher.on("run.invited", (i: unknown) => told.push(i));
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal((await t.call(`${t.runs}/${t.run.id}/spectators/${sam}`, t.loren, { method: "PUT" })).status, 204);
+    assert.equal((await t.call(`${t.runs}/${t.run.id}/spectators/${sam}`, t.loren, { method: "PUT" })).status, 204);
+    for (let i = 0; i < 20 && !told.length; i++) await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(told, [{ worldId: t.w, campaignId: t.c, runId: t.run.id, runName: "Night at the inn", by: "Your GM" }], "once, though admitted twice; Loren has no name set here");
+    assert.equal((await t.call("/me", await t.token("email|sam", "sam@example.test"))).body.watching[0].status, "not-started");
+  } finally {
+    for (const s of sockets) s.close();
+    await t.app.close();
+  }
+});

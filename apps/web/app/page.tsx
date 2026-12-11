@@ -2,6 +2,7 @@ import Link from "next/link";
 import { api, must } from "../lib/api";
 import { ActionForm } from "../components/ActionForm";
 import { createWorld, setName } from "./actions";
+import { STATUS } from "../lib/runWords";
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", gm: "GM", player: "Player", spectator: "Spectator" };
 
@@ -62,7 +63,10 @@ export default async function Home() {
           <h2>Runs you can watch</h2>
           <ul className="worlds">
             {me.watching.map((r) => (
-              <li key={r.runId}><Link href={`/play/${r.worldId}/${r.campaignId}/${r.runId}`}><strong>{r.runName}</strong></Link> <span className="muted">in {r.worldName}</span></li>
+              <li key={r.runId}>
+                <Link href={`/play/${r.worldId}/${r.campaignId}/${r.runId}`}><strong>{r.runName}</strong></Link>{" "}
+                <span className="muted">in {r.worldName} · {r.status === "in-session" ? `Session ${r.session} in progress` : STATUS[r.status]}</span>
+              </li>
             ))}
           </ul>
         </section>

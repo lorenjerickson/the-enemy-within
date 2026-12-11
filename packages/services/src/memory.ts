@@ -190,7 +190,7 @@ export function inMemoryRepositories() {
     },
     async watching(user) {
       return [...runs.values()].filter((r) => watchers.get(r.id)?.has(user))
-        .map((r) => ({ worldId: r.worldId, campaignId: r.campaignId, runId: r.id, runName: r.name, worldName: worlds.get(r.worldId)!.name }))
+        .map((r) => ({ worldId: r.worldId, campaignId: r.campaignId, runId: r.id, runName: r.name, worldName: worlds.get(r.worldId)!.name, status: streams.get(r.id)?.state.status ?? "not-started", session: streams.get(r.id)?.state.session ?? 0 }))
         .sort((a, b) => a.runName.localeCompare(b.runName));
     },
     async worldsOf(gm) {

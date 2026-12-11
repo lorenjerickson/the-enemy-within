@@ -6,6 +6,7 @@ import {
   type Account, type Invitation, type RunScope, type WorldScope,
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
+import { RunsGateway } from "./runs.gateway.ts";
 import { Needs } from "./auth/needs.ts";
 import { MAILER, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
 import { invitationMail } from "./mail/invitation.ts";
@@ -144,7 +145,7 @@ export class UsersController {
 
 @Controller("worlds/:w/campaigns/:c/runs/:r/spectators")
 export class SpectatorsController {
-  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(RunsGateway) private readonly runs: RunsGateway) {}
 
   @Get()
   async list(@Req() req: unknown) {
@@ -154,8 +155,15 @@ export class SpectatorsController {
   @Put(":u")
   @HttpCode(204)
   @Needs({ changes: true })
-  admit(@Req() req: unknown, @Param("u") u: string) {
-    return this.repos.scopes.admitSpectator(signed(req).scope as RunScope, u as UserId);
+  async admit(@Req() req: unknown, @Param("u") u: string) {
+    const { scope, account } = signed(req) as { scope: RunScope; account: Account };
+    const already = (await this.repos.scopes.spectators(scope)).includes(u as UserId);
+    await this.repos.scopes.admitSpectator(scope, u as UserId);
+    if (!already) {
+      // A run with no stream yet (made before G4) has no name to show; letting them watch still stands.
+      const runName = await this.repos.runs.current(scope).then((c) => c.state.name, () => null);
+      if (runName) this.runs.invited(u, { worldId: scope.worldId, campaignId: scope.campaignId, runId: scope.runId, runName, by: account.name ?? "Your GM" });
+    }
   }
 
   @Delete(":u")

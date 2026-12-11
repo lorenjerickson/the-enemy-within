@@ -1,8 +1,8 @@
 import { Inject } from "@nestjs/common";
-import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer, type OnGatewayDisconnect } from "@nestjs/websockets";
+import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer, type OnGatewayConnection, type OnGatewayDisconnect } from "@nestjs/websockets";
 import {
   PlaybackControl, PlaybackStart, RUN_EVENTS, RunJoin,
-  type Pace, type PlaybackEnded, type PlaybackFrame, type PlaybackSpan, type PlaybackStarted, type RunJoined, type RunUpdate,
+  type Pace, type PlaybackEnded, type PlaybackFrame, type PlaybackSpan, type PlaybackStarted, type RunJoined, type RunUpdate, type WatchInvite,
 } from "@wanderlust/contracts";
 import type { CampaignId, RunId, WorldId } from "@wanderlust/domain";
 import { EMPTY, fold, foldAll } from "@wanderlust/engine/run";
@@ -39,7 +39,7 @@ const proveError = (e: unknown) => (isServiceError(e, "not-found") ? "not-found"
  * update. Playback reads the stream on the server, folds it and sends the same kind of frames at the pace asked.
  */
 @WebSocketGateway({ cors: { origin: true } })
-export class RunsGateway implements OnGatewayDisconnect {
+export class RunsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
   private readonly playing = new Map<string, Playing>();
 
@@ -138,6 +138,16 @@ export class RunsGateway implements OnGatewayDisconnect {
     else if (c.action === "pace") (p.pace = c.pace), this.schedule(c.playbackId);
     else if (c.action === "step") this.emitNext(c.playbackId);
     return { ok: true };
+  }
+
+  /** Each signed-in screen hears what's for its account alone (a GM letting them watch a run). */
+  handleConnection(client: Socket) {
+    const account = client.data.account as Account | undefined;
+    if (account) void client.join(`user:${account.id}`);
+  }
+
+  invited(userId: string, invite: WatchInvite) {
+    this.server?.to(`user:${userId}`).emit(RUN_EVENTS.invited, invite);
   }
 
   handleDisconnect(client: Socket) {

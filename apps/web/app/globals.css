@@ -61,3 +61,6 @@ label.check { display: flex; gap: .3rem; align-items: center; font-size: .9rem; 
 .log li { padding: .45rem .2rem; border-bottom: 1px solid #f0eee9; }
 dialog.confirm label.prompt { margin-bottom: 1rem; } dialog.confirm textarea { width: 100%; }
 .plain { list-style: none; padding: 0; } .watchers { margin-top: 2rem; }
+.invites { position: sticky; top: 0; z-index: 10; display: grid; gap: .4rem; padding: .5rem; }
+.invite { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 0 auto; max-width: 48rem; background: #eef3f8; border: 1px solid #c9d8e8; border-radius: 10px; padding: .6rem .8rem; }
+.invite span { flex: 1; }

@@ -190,7 +190,12 @@ export type PlaybackFrame = z.infer<typeof PlaybackFrame>;
 export const PlaybackEnded = z.object({ playbackId: Id, reason: z.enum(["finished", "stopped"]) });
 export type PlaybackEnded = z.infer<typeof PlaybackEnded>;
 
+/** Sent to an account's open screens when a GM lets them watch a run (G4, Loren 2026-12-11: a Watch now / Later banner). */
+export const WatchInvite = RunAddress.extend({ runName: z.string(), by: z.string() });
+export type WatchInvite = z.infer<typeof WatchInvite>;
+
 export const RUN_EVENTS = {
+  invited: "run.invited",
   join: "run.join",
   update: "run.update",
   playbackStart: "playback.start",

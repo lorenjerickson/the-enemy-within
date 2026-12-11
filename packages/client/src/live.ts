@@ -2,7 +2,7 @@ import { io, type Socket } from "socket.io-client";
 import {
   RUN_EVENTS, SOCKET_EVENTS,
   type DraftsChanged, type DraftsJoined, type Pace, type PlaybackEnded, type PlaybackFrame, type PlaybackSpan, type PlaybackStarted,
-  type RunAddress, type RunJoined, type RunUpdate, type ScopeRef,
+  type RunAddress, type RunJoined, type RunUpdate, type ScopeRef, type WatchInvite,
 } from "@wanderlust/contracts";
 
 export type LiveOptions = {
@@ -35,6 +35,8 @@ export type Live = {
     onFrame: (f: PlaybackFrame) => void,
     onEnd: (e: PlaybackEnded) => void,
   ): Promise<{ ok: true; started: Extract<PlaybackStarted, { ok: true }>; pause(): void; resume(): void; step(): void; pace(p: Pace): void; stop(): void } | Exclude<PlaybackStarted, { ok: true }>>;
+  /** Hears a GM letting this account watch a run, while any page is open. Answers a stop function. */
+  onInvited(handler: (invite: WatchInvite) => void): () => void;
   /** Closes the connection (a page leaving). */
   close(): void;
 };
@@ -113,6 +115,11 @@ export function live(o: LiveOptions): Live {
         pace: (p: Pace) => control({ action: "pace", pace: p }),
         stop: () => control({ action: "stop" }),
       };
+    },
+    onInvited(handler) {
+      const s = connect();
+      s.on(RUN_EVENTS.invited, handler);
+      return () => void s.off(RUN_EVENTS.invited, handler);
     },
     close() {
       socket?.close();
