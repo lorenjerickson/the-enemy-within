@@ -4,7 +4,7 @@ The green-field plan's G2 ([greenfield-plan.md](../greenfield-plan.md)): Auth0 p
 roles, and every API call checking scope and access (absorbs P5b-9). Mail goes through Resend. It builds on G1's
 accounts, scopes and row-level security, and on the signed-off spec: G0a A1–A5, G0b M1–M4, G0e API-5 to API-8,
 G0d D23. **This list is G2's scope: anything not on it goes to BACKLOG.md.** Drafted 2026-12-10, waiting for Loren's
-approval; no code before it.
+approval; no code before it. **Approved by Loren 2026-12-11.**
 
 ## What Loren can try at the end
 
