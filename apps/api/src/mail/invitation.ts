@@ -1,0 +1,17 @@
+import type { Mail } from "./mailer.ts";
+
+const ROLE_WORDS: Record<string, string> = { player: "a player", gm: "a GM", spectator: "a spectator", admin: "an admin" };
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** The invitation email, worded as docs/spec/g2-tasks.md has it (Loren, 2026-12-11: the GM's name, not their email). */
+export function invitationMail(o: { to: string; gmName: string; roles: string[]; link: string }): Mail {
+  const roles = list(o.roles.map((r) => ROLE_WORDS[r] ?? r));
+  const subject = `${o.gmName} invited you to play`;
+  const text = `${o.gmName} has invited you to join their table on Wanderlust as ${roles}.\n\n`
+    + `Sign in with this email address: ${o.link}\n\nNo password needed: we'll email you a code each time.\n`;
+  const html = `<p>${escape(o.gmName)} has invited you to join their table on Wanderlust as ${escape(roles)}.</p>`
+    + `<p>Sign in with this email address: <a href="${escape(o.link)}">${escape(o.link)}</a></p>`
+    + `<p>No password needed: we'll email you a code each time.</p>`;
+  return { to: o.to, subject, text, html };
+}
