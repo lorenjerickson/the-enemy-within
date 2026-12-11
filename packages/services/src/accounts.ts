@@ -40,6 +40,18 @@ export interface AccountsRepository {
   /** Invites someone by email: the invitation and its account, in one transaction (D7). An email in use is a conflict. */
   invite(invitedBy: UserId, email: string, roles: AccountRole[]): Promise<Invitation>;
   invitations(): Promise<Invitation[]>;
+  /** The account an Auth0 identity is linked to (G2, API-6). */
+  bySubject(subject: string): Promise<Account | undefined>;
+  /**
+   * Links an Auth0 identity to an account on its first sign-in (M1). The same link again changes nothing; a different
+   * identity for an account that has one, or an identity already linked elsewhere, is a conflict.
+   */
+  linkSubject(id: UserId, subject: string): Promise<Account>;
+  /**
+   * The first admin, from the deployment's settings (API-6a): only while no account holds admin, makes the account with
+   * that email (or takes the existing one) with admin and gm. Once an admin exists it does nothing: undefined.
+   */
+  firstAdmin(email: string): Promise<Account | undefined>;
   markSent(id: InvitationId): Promise<void>;
   markAccepted(id: InvitationId): Promise<void>;
 }

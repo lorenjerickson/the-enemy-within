@@ -1,0 +1,63 @@
+/**
+ * G2's additions to the contracts: signing in (linking an Auth0 identity, the first admin). Its own suite, on its own
+ * store: the first admin needs a store with no admin yet, so this runs before anything in it grants admin.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { UserId } from "@wanderlust/domain";
+import { isServiceError, type ServiceErrorKind } from "../errors.ts";
+import type { Make, Repositories } from "./g1.ts";
+
+const unique = () => Math.random().toString(36).slice(2, 10);
+const email = (who: string) => `${who}-${unique()}@example.test`;
+
+async function rejects(p: Promise<unknown>, kind: ServiceErrorKind) {
+  await assert.rejects(p, (e: unknown) => {
+    assert.ok(isServiceError(e, kind), `expected ${kind}, got ${e instanceof Error ? e.message : String(e)}`);
+    return true;
+  });
+}
+
+export function signInContract(make: Make) {
+  let repos: (Repositories & { close(): Promise<void> }) | undefined;
+  test.after(async () => repos?.close());
+  const store = async () => (repos ??= await make());
+
+  test("sign-in: the first admin comes from settings, once; after that the setting does nothing (API-6a)", async () => {
+    const { accounts } = await store();
+    const loren = email("Loren");
+    const first = await accounts.firstAdmin(loren.toUpperCase());
+    assert.deepEqual(first?.roles, ["admin", "gm"]);
+    assert.equal((await accounts.byEmail(loren))?.id, first?.id, "found by email case aside");
+    assert.equal(await accounts.firstAdmin(email("Someone")), undefined, "an admin exists: nothing happens");
+    assert.equal(await accounts.firstAdmin(loren), undefined);
+    assert.equal((await accounts.list()).filter((a) => a.roles.includes("admin")).length, 1);
+  });
+
+  test("sign-in: an existing account named in settings gets admin and gm, while there's still no admin", async () => {
+    const fresh = await make(); // a store with no admin yet
+    try {
+      const kim = await fresh.accounts.create(email("Kim"), ["player"]);
+      const made = await fresh.accounts.firstAdmin(kim.email);
+      assert.equal(made?.id, kim.id);
+      assert.deepEqual(made?.roles, ["admin", "gm", "player"]);
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  test("sign-in: an Auth0 identity is linked on first sign-in; again changes nothing; a second identity is a conflict (M1)", async () => {
+    const { accounts } = await store();
+    const ada = await accounts.create(email("Ada"), ["player"]);
+    const sub = `email|${unique()}`;
+    assert.equal(await accounts.bySubject(sub), undefined);
+    const linked = await accounts.linkSubject(ada.id, sub);
+    assert.equal(linked.auth0Subject, sub);
+    assert.equal((await accounts.bySubject(sub))?.id, ada.id);
+    assert.equal((await accounts.linkSubject(ada.id, sub)).auth0Subject, sub, "the same link again: no change");
+    await rejects(accounts.linkSubject(ada.id, `email|${unique()}`), "conflict");
+    const bo = await accounts.create(email("Bo"), ["player"]);
+    await rejects(accounts.linkSubject(bo.id, sub), "conflict");
+    await rejects(accounts.linkSubject("01938a4e-7c1f-7a3b-9d2e-000000000998" as UserId, `email|${unique()}`), "not-found");
+  });
+}

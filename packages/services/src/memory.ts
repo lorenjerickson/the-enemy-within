@@ -120,6 +120,24 @@ export function inMemoryRepositories() {
       if (!i) throw notFound();
       i.acceptedAt ??= new Date();
     },
+    async bySubject(subject) {
+      const u = [...users.values()].find((x) => x.auth0Subject === subject);
+      return u && account(u);
+    },
+    async linkSubject(id, subject) {
+      const u = user(id);
+      if (u.auth0Subject === subject) return account(u);
+      if (u.auth0Subject) throw conflict("That account is linked to another sign-in.");
+      if ([...users.values()].some((x) => x.auth0Subject === subject)) throw conflict("That sign-in is linked to another account.");
+      u.auth0Subject = subject;
+      return account(u);
+    },
+    async firstAdmin(email) {
+      if (adminsLeft() > 0) return undefined;
+      const u = byEmail(email) ?? makeUser(email.toLowerCase(), []);
+      u.roles.add("admin").add("gm");
+      return account(u);
+    },
   };
 
   // ── scopes ──

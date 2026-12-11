@@ -139,6 +139,26 @@ export function postgresRepositories(pool: pg.Pool) {
     markAccepted: (id) => ctx({}, async (c) => {
       if (!isId(id) || !(await c.query("UPDATE invitation SET accepted_at = COALESCE(accepted_at, now()) WHERE id = $1", [id])).rowCount) throw notFound();
     }),
+    bySubject: (subject) => ctx({}, async (c) => (await c.query(`${ACCOUNT} WHERE u.auth0_subject = $1 GROUP BY u.id`, [subject])).rows.map(account)[0]),
+    linkSubject: (id, subject) => ctx({}, async (c) => {
+      await exists(c, id);
+      // Only an account with no link, or the same link, is updated; anything else is a conflict (a subject linked
+      // elsewhere fails the unique constraint, which translate() turns into a conflict too).
+      const { rowCount } = await c.query(
+        "UPDATE app_user SET auth0_subject = $2 WHERE id = $1 AND (auth0_subject IS NULL OR auth0_subject = $2)", [id, subject]);
+      if (!rowCount) throw conflict("That account is linked to another sign-in.");
+      return (await byIdIn(c, id))!;
+    }),
+    firstAdmin: (email) => ctx({}, async (c) => {
+      await c.query("LOCK TABLE user_role IN SHARE ROW EXCLUSIVE MODE");
+      const { rows } = await c.query(
+        `SELECT count(*)::int AS n FROM user_role r JOIN app_user u ON u.id = r.user_id WHERE r.role = 'admin' AND u.removed_at IS NULL`);
+      if (rows[0].n > 0) return undefined;
+      const found = (await c.query("SELECT id FROM app_user WHERE lower(email) = lower($1)", [email])).rows[0];
+      const id: UserId = found?.id ?? (await makeUser(c, email.toLowerCase(), []));
+      await c.query("INSERT INTO user_role (user_id, role) VALUES ($1, 'admin'), ($1, 'gm') ON CONFLICT DO NOTHING", [id]);
+      return (await byIdIn(c, id))!;
+    }),
   };
 
   // ── scopes ──
