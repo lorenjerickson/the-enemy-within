@@ -19,3 +19,27 @@ table { border-collapse: collapse; width: 100%; } td { padding: .5rem .4rem; bor
 .error { color: #a12a2a; } .done { color: #2c6e3a; }
 .note { background: #fff6dc; border: 1px solid #ecd58a; padding: .6rem .8rem; border-radius: 6px; }
 .worlds { padding-left: 1.1rem; } .rename { margin-top: 2.5rem; }
+main.wide { max-width: 72rem; }
+.crumbs { margin: 0 0 .5rem; font-size: .9rem; }
+.tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid #e6e4df; margin-bottom: 1.25rem; padding-bottom: .4rem; }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+button.secondary { background: white; color: #2f5d8a; } button.danger { background: white; color: #a12a2a; border-color: #a12a2a; }
+button:disabled { opacity: .5; cursor: default; }
+select, textarea { font: inherit; padding: .45rem .6rem; border: 1px solid #c9c7c2; border-radius: 6px; background: white; }
+.cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; }
+.cards.large { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
+.card { position: relative; display: flex; flex-direction: column; height: 100%; border: 1px solid #e6e4df; border-radius: 10px; background: white; color: inherit; text-decoration: none; overflow: hidden; }
+a.card:hover, .card.campaign:hover { border-color: #2f5d8a; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+.picture { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #f0eee9; }
+.picture.placeholder { display: grid; place-items: center; color: #8a877f; font-size: .9rem; }
+.picture.large { max-width: 16rem; border-radius: 8px; }
+.cards.large .picture { aspect-ratio: 16 / 7; }
+.picture.backdrop { background: linear-gradient(135deg, #3c4f63, #1f2a36); }
+.card-body { display: grid; gap: .2rem; padding: .7rem .8rem .9rem; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .9rem; color: #444; }
+.mark { font-size: .78rem; color: #7a4f00; background: #fff6dc; border: 1px solid #ecd58a; border-radius: 999px; padding: .05rem .5rem; justify-self: start; }
+.stretched { color: inherit; text-decoration: none; } .stretched::after { content: ""; position: absolute; inset: 0; }
+.above { position: relative; z-index: 1; margin-top: .4rem; }
+.item-form { max-width: 40rem; } .item-form .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+.both div { margin-bottom: .5rem; } .both dt { font-weight: 600; } .both dd { margin: 0 0 0 1rem; }
+.campaign-title { margin-top: 0; }

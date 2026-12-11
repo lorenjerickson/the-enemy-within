@@ -45,8 +45,8 @@ export default async function Home() {
           <ul className="worlds">
             {worlds.map((w) => (
               <li key={w.id}>
-                <strong>{w.name}</strong>
-                {w.campaigns.length > 0 && <ul>{w.campaigns.map((c) => <li key={c.id}>{c.name}</li>)}</ul>}
+                <Link href={`/worlds/${w.id}/items`}><strong>{w.name}</strong></Link>
+                {w.campaigns.length > 0 && <ul>{w.campaigns.map((c) => <li key={c.id}><Link href={`/worlds/${w.id}/campaigns/${c.id}/items`}>{c.name}</Link></li>)}</ul>}
               </li>
             ))}
           </ul>
