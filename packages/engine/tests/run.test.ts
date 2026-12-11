@@ -17,7 +17,7 @@ test("a roll records every face and its total; the state doesn't change", () => 
   const d = decide(s, { type: "roll", expression: "2d6+1", visibility: "gm" }, dice(4, 2));
   assert.ok(d.ok);
   const e = d.events[0]!;
-  assert.deepEqual(e, { type: "RollMade", expression: "2d6+1", dice: [{ sides: 6, face: 4, sign: 1 }, { sides: 6, face: 2, sign: 1 }], modifier: 1, total: 7, visibility: "gm" });
+  assert.deepEqual(e, { type: "RollMade", expression: "2d6+1", dice: [{ sides: 6, rolled: 4, sign: 1 }, { sides: 6, rolled: 2, sign: 1 }], modifier: 1, total: 7, visibility: "gm" });
   assert.ok(gmOnly(e));
   assert.equal(fold(s, e), s);
   const no = decide(s, { type: "roll", expression: "lots", visibility: "open" }, dice());

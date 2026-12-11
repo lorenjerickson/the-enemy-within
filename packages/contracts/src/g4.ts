@@ -68,8 +68,8 @@ export type RunRefusal = z.infer<typeof RunRefusal>;
 
 // ---- Views (API-15, API-16) ----
 
-/** One die rolled: its sides and the face it landed on. */
-export const Die = z.object({ sides: z.number().int().min(2).max(1000), face: z.number().int().min(1) });
+/** One die rolled: how many sides it has and the value it rolled. */
+export const Die = z.object({ sides: z.number().int().min(2).max(1000), rolled: z.number().int().min(1) });
 
 /** A line of the run's log, in the model's terms; the screen words it. `by` is who gave it, as the viewer may know. */
 export const LogEntry = z.object({

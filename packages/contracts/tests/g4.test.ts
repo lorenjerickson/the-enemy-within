@@ -12,7 +12,7 @@ test("commands parse by type and refuse what isn't theirs", () => {
 test("a roll's log line and an update carry the model's terms", () => {
   const entry = LogEntry.parse({
     position: 4, at: "2026-12-11T20:00:00.000Z", gameTime: 52200, by: "Loren", visibility: "open",
-    what: { type: "rolled", expression: "2d6+1", dice: [{ sides: 6, face: 4, sign: 1 }, { sides: 6, face: 2, sign: 1 }], modifier: 1, total: 7 },
+    what: { type: "rolled", expression: "2d6+1", dice: [{ sides: 6, rolled: 4, sign: 1 }, { sides: 6, rolled: 2, sign: 1 }], modifier: 1, total: 7 },
   });
   const u = RunUpdate.parse({ kind: "changes", runId: "01a2668b-d712-7033-beb2-ebc0b3bde4cc", position: 4,
     state: { status: "in-session", session: 2, gameTime: 52200 }, added: [entry] });

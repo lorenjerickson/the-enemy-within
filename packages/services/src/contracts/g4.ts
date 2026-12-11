@@ -84,7 +84,7 @@ export function runStoreContract(make: MakeRuns) {
     assert.deepEqual((await runs.read(run)).map((e) => e.event.type), ["RunCreated", "SessionBegun", "RollMade", "RollMade", "Corrected"]);
     const seen = await runs.read(watching);
     assert.deepEqual(seen.map((e) => [e.position, e.event.type]), [[1, "RunCreated"], [2, "SessionBegun"], [4, "RollMade"]]);
-    assert.deepEqual(seen[2]!.event, { type: "RollMade", expression: "2d6+1", dice: [{ sides: 6, face: 3, sign: 1 }, { sides: 6, face: 3, sign: 1 }], modifier: 1, total: 7, visibility: "open" });
+    assert.deepEqual(seen[2]!.event, { type: "RollMade", expression: "2d6+1", dice: [{ sides: 6, rolled: 3, sign: 1 }, { sides: 6, rolled: 3, sign: 1 }], modifier: 1, total: 7, visibility: "open" });
     assert.deepEqual(await runs.current(watching), await runs.current(run));
     await rejects(command(runs, watching, key(), { type: "advance-clock", minutes: 5 }), "forbidden");
     await rejects(runs.snapshot(watching), "forbidden");

@@ -12,7 +12,7 @@ export type Status = "not-started" | "in-session" | "between-sessions" | "ended"
 export type RunState = { name: string; status: Status; session: number; gameTime: number };
 
 /** One die in a roll, in the order the expression names them, with its sign. */
-export type RolledDie = { sides: number; face: number; sign: 1 | -1 };
+export type RolledDie = { sides: number; rolled: number; sign: 1 | -1 };
 
 /** G4's events (G0c 13.1, 13.2, 13.6, 13.9 and section 8's corrections), past tense, in the model's terms. */
 export type RunEvent =
@@ -111,9 +111,9 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
       let modifier = 0;
       for (const t of terms) {
         if ("flat" in t) modifier += t.flat;
-        else for (let i = 0; i < t.count; i++) dice.push({ sides: t.sides, face: die(t.sides), sign: t.sign });
+        else for (let i = 0; i < t.count; i++) dice.push({ sides: t.sides, rolled: die(t.sides), sign: t.sign });
       }
-      const total = dice.reduce((n, d) => n + d.sign * d.face, modifier);
+      const total = dice.reduce((n, d) => n + d.sign * d.rolled, modifier);
       return { ok: true, events: [{ type: "RollMade", expression: c.expression.replace(/\s+/g, ""), dice, modifier, total, visibility: c.visibility }] };
     }
     case "correct":
