@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Item, ItemFields, ScopeRef } from "@wanderlust/contracts";
 import { addItem, getItem, removeItem, revertItem, saveItem } from "../app/drafts-actions";
@@ -23,9 +23,21 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
   const router = useRouter();
   const [loaded, setLoaded] = useState<Item | null>(initial);
   const [form, setForm] = useState<ItemFields>(initial?.fields ?? BLANK_ITEM);
-  const [conflict, setConflict] = useState<Item | null>(null);
+  /** What's saved now, and the changes this page made (only those can be "yours"). */
+  const [conflict, setConflict] = useState<{ saved: Item; mine: Partial<ItemFields> } | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, startTransition] = useTransition();
+  /** While this page is saving, the socket's echo of its own change is ignored: the answer carries it. */
+  const saving = useRef(false);
+  const start = (work: () => Promise<void>) =>
+    startTransition(async () => {
+      saving.current = true;
+      try {
+        await work();
+      } finally {
+        saving.current = false;
+      }
+    });
 
   const changes = (): Partial<ItemFields> =>
     Object.fromEntries(KEYS.filter((k) => !same(form[k], loaded?.fields[k])).map((k) => [k, form[k]])) as Partial<ItemFields>;
@@ -33,7 +45,7 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
   const set = <K extends Key>(k: K, v: ItemFields[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   useLive(url, scope, (c) => {
-    if (!loaded || c.ref.id !== loaded.id || c.ref.revision <= loaded.revision) return;
+    if (saving.current || !loaded || c.ref.id !== loaded.id || c.ref.revision <= loaded.revision) return;
     if (c.removed) return setNote({ text: "This item was removed.", error: true });
     if (dirty) return setNote({ text: "Someone saved a newer version. Your changes are kept; saving will ask which to keep." });
     void getItem(scope, loaded.id).then((r) => {
@@ -44,7 +56,7 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
     });
   });
 
-  const save = (over: Item | null = loaded) =>
+  const save = (over: Item | null = loaded, mine?: Partial<ItemFields>) =>
     start(async () => {
       setNote(null);
       if (!over) {
@@ -53,7 +65,7 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
         router.replace(`${base}/items/${r.value.id}`);
         return;
       }
-      const wanted = over === loaded ? changes() : Object.fromEntries(KEYS.filter((k) => !same(form[k], over.fields[k])).map((k) => [k, form[k]]));
+      const wanted = mine ?? changes();
       const r = await saveItem(scope, over, wanted);
       if (r.ok) {
         setLoaded(r.value);
@@ -61,7 +73,12 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
         setConflict(null);
         return setNote({ text: "Saved." });
       }
-      if (r.saved) return setConflict(r.saved);
+      if (r.saved) {
+        // Fields this page didn't change take the saved values; the ones it did are kept, to choose between.
+        setLoaded(r.saved);
+        setForm({ ...r.saved.fields, ...wanted });
+        return setConflict({ saved: r.saved, mine: wanted });
+      }
       setNote({ text: r.message, error: true });
     });
 
@@ -82,25 +99,25 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
       setNote({ text: "Back to the world's." });
     });
 
-  const differs = conflict ? KEYS.filter((k) => !same(form[k], conflict.fields[k])) : [];
+  const differs = conflict ? KEYS.filter((k) => k in conflict.mine && !same(conflict.mine[k], conflict.saved.fields[k])) : [];
   return (
     <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
-          <p><strong>{conflict.fields.name} was changed while you were editing.</strong></p>
+          <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
           <dl className="both">
             {differs.map((k) => (
               <div key={k}>
                 <dt>{FIELD_LABELS[k]}</dt>
-                <dd>Yours: {shown(k, form[k])}</dd>
-                <dd>Saved: {shown(k, conflict.fields[k])}</dd>
+                <dd>Yours: {shown(k, conflict.mine[k])}</dd>
+                <dd>Saved: {shown(k, conflict.saved.fields[k])}</dd>
               </div>
             ))}
           </dl>
           <p className="actions">
-            <button type="button" onClick={() => save(conflict)} disabled={busy}>Keep mine</button>
+            <button type="button" onClick={() => save(conflict.saved, conflict.mine)} disabled={busy}>Keep mine</button>
             <button type="button" className="secondary" disabled={busy}
-              onClick={() => { setLoaded(conflict); setForm(conflict.fields); setConflict(null); setNote(null); }}>Take theirs</button>
+              onClick={() => { setForm(conflict.saved.fields); setConflict(null); setNote(null); }}>Take theirs</button>
           </p>
         </section>
       )}
