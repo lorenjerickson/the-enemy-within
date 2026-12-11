@@ -61,8 +61,8 @@ command line when you've done it. Credentials go only in `.env.local` (git-ignor
 
 - Sign-in: no page of ours. Anyone not signed in goes straight to Auth0's Universal Login, branded with the logo set
   in Auth0 (Loren, 2026-12-11); it asks for the email and sends the code.
-- Refused (no invitation): **"There's no account for {email}. Ask your GM for an invitation."** Button: "Try another
-  email".
+- Refused (no invitation), shown after Auth0 has checked the code, so the email is proven: **"There's no account for
+  {email}. Ask your GM for an invitation."** Button: "Try another email" (signs out of Auth0, then back to its login).
 - Home: "Signed in as {email}" · roles as chips · **"Your worlds"** (each with its campaigns) · button **"New world"**.
 - Invite (GM): **"Invite a player"**, fields "Email" and roles (checkboxes: Player, GM), button **"Send invitation"**;
   after: "Invitation sent to {email}." Invitations list: email, roles, "Sent"/"Accepted" with dates.
