@@ -1,0 +1,103 @@
+import { z } from "zod";
+
+/**
+ * G3's API contracts (G0e API-9, API-10, API-15's authoring views, API-17's drafts rooms), proved on items. Each kind
+ * gets its own typed calls (`/items`, later `/creatures`…) rather than API-9's one `/artifacts?kind=`, so every call
+ * is typed by what it authors (G1's typed-by-kind authoring). Zod only.
+ */
+const Id = z.uuid();
+const When = z.iso.datetime();
+/** The revision an artifact was folded from, sent back as `If-Match` when changing it (API-9). */
+export const Revision = z.number().int().nonnegative();
+export const IF_MATCH = "if-match";
+
+/** Today's item types (the frozen app's catalogue). */
+export const ItemType = z.enum(["consumable", "armor", "weapon", "ingredient", "tool", "utility", "container"]);
+export type ItemType = z.infer<typeof ItemType>;
+
+/** An item's own fields in G3 (Loren, 2026-12-11: effects, actions, rarity and quality come with F2). */
+export const ItemFields = z.object({
+  name: z.string().trim().min(1).max(120),
+  type: ItemType,
+  description: z.string().max(4000),
+  /** A path or URL until uploads arrive (G6). */
+  image: z.string().max(2000).nullable(),
+  weight: z.number().nonnegative().optional(),
+});
+export type ItemFields = z.infer<typeof ItemFields>;
+
+/** Where a campaign's artifact comes from: the world (through the pin), the campaign, or the world changed here. */
+export const Origin = z.enum(["world", "campaign", "changed-here"]);
+export type Origin = z.infer<typeof Origin>;
+
+/** An item as a screen shows it, folded through the scope's layers (API-15). */
+export const Item = z.object({ id: Id, fields: ItemFields, revision: Revision, origin: Origin });
+export type Item = z.infer<typeof Item>;
+
+/** POST …/items. */
+export const CreateItem = z.object({ fields: ItemFields });
+export type CreateItem = z.infer<typeof CreateItem>;
+/** PATCH …/items/:id with `If-Match: <revision>`: only the fields given change. A stale revision is `conflict`. */
+export const ChangeItem = z.object({ fields: ItemFields.partial() });
+export type ChangeItem = z.infer<typeof ChangeItem>;
+
+/** A published version of a world (API-10). */
+export const Version = z.object({ id: Id, number: z.number().int().positive(), publishedAt: When });
+export type Version = z.infer<typeof Version>;
+
+/** A campaign's card (Loren, 2026-12-11): its pin and whether a newer version exists. The image comes with F4. */
+export const CampaignCard = z.object({
+  id: Id,
+  name: z.string(),
+  pinnedVersion: z.number().int().positive().nullable(),
+  latestVersion: z.number().int().positive().nullable(),
+});
+export type CampaignCard = z.infer<typeof CampaignCard>;
+export const CreateCampaign = z.object({ name: z.string().trim().min(1).max(120) });
+export type CreateCampaign = z.infer<typeof CreateCampaign>;
+
+// ── the socket (API-17): drafts rooms, for the GM who owns the world or campaign (Loren, 2026-12-11) ──
+
+/** `drafts.join`: the client names the world, and the campaign for its room; the answer is joined or refused. */
+export const DraftsJoin = z.object({ worldId: Id, campaignId: Id.optional() });
+export type DraftsJoin = z.infer<typeof DraftsJoin>;
+export const DraftsJoined = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), error: z.enum(["not-found", "forbidden", "unauthenticated"]) }),
+]);
+export type DraftsJoined = z.infer<typeof DraftsJoined>;
+/** `drafts.changed`: something in the room's drafts changed; the screen refetches what it shows. */
+export const DraftsChanged = z.object({
+  worldId: Id,
+  campaignId: Id.nullable(),
+  kind: z.literal("item"),
+  id: Id,
+  /** The new revision; null when removed. */
+  revision: Revision.nullable(),
+});
+export type DraftsChanged = z.infer<typeof DraftsChanged>;
+export const SOCKET_EVENTS = { join: "drafts.join", changed: "drafts.changed" } as const;
+
+const items = (base: string) => ({
+  list: { method: "GET", path: `${base}/items`, body: null, answer: z.array(Item) },
+  get: { method: "GET", path: `${base}/items/:id`, body: null, answer: Item },
+  create: { method: "POST", path: `${base}/items`, body: CreateItem, answer: Item },
+  change: { method: "PATCH", path: `${base}/items/:id`, body: ChangeItem, answer: Item },
+  remove: { method: "DELETE", path: `${base}/items/:id`, body: null, answer: null },
+});
+
+/** Every G3 call. Changes need the world's or campaign's owning GM and are refused while acting as a character. */
+export const G3_ROUTES = {
+  worldItems: items("/worlds/:w"),
+  campaignItems: {
+    ...items("/worlds/:w/campaigns/:c"),
+    /** Removes the campaign's overlay of a world item: it reads as the world's again. */
+    revert: { method: "DELETE", path: "/worlds/:w/campaigns/:c/items/:id/overlay", body: null, answer: Item },
+  },
+  publish: { method: "POST", path: "/worlds/:w/versions", body: null, answer: Version },
+  versions: { method: "GET", path: "/worlds/:w/versions", body: null, answer: z.array(Version) },
+  campaigns: { method: "GET", path: "/worlds/:w/campaigns", body: null, answer: z.array(CampaignCard) },
+  createCampaign: { method: "POST", path: "/worlds/:w/campaigns", body: CreateCampaign, answer: CampaignCard },
+  /** Moves the campaign's pin to the world's latest version (API-10's rebase, without the preview: F1). */
+  updateToLatest: { method: "POST", path: "/worlds/:w/campaigns/:c/pin", body: null, answer: CampaignCard },
+} as const;
