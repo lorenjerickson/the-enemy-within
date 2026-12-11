@@ -2,7 +2,7 @@
   "name": "the-enemy-within",
   "private": true,
   "scripts": {
-    "dev": "turbo run dev --filter='./apps/*'",
+    "dev": "pnpm db:up && pnpm db:migrate && turbo run dev --filter='./apps/*'",
     "dev:legacy": "turbo run dev --filter='./legacy/apps/*'",
     "build": "turbo run build",
     "start": "pnpm --filter @tew/web start",
