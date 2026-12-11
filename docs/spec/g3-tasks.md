@@ -37,8 +37,8 @@ Not deployed (G7). Production keeps running the frozen app.
    **Items aren't complete in G3** (Loren, 2026-12-11): only their own fields (name, weight). The effects and actions
    an item carries, and its rarity and quality, come with F2, when those kinds exist to link to.
 2. **The socket signs in like a request.** A screen connects with its access token; joining a room is authorized by
-   the guard's rules (API-17, EV50). G3's rooms are a world's or a campaign's **drafts**: anyone with GM standing there
-   gets `{kind, id, revision}` when an artifact changes. Run rooms, positions and replay come with G4's events.
+   the guard's rules (API-17, EV50). G3's rooms are a world's or a campaign's **drafts**: only the GM who owns that world
+   or campaign may join, and gets `{kind, id, revision}` when an artifact changes (Loren, 2026-12-11). Run rooms, positions and replay come with G4's events.
 3. **The browser gets its token from the app's session** (Auth0's SDK serves a short-lived access token to the
    signed-in page), only to open the socket; HTTP calls still go through the app's server.
 4. **The old live controller in `apps/api` goes** (the `x-tew-key` endpoint copied from the frozen app; the frozen
