@@ -34,6 +34,8 @@ Not deployed (G7). Production keeps running the frozen app.
 
 1. **One area, items.** The other kinds (creatures, effects, actions, characters, maps, the story) arrive with their
    Tier 2 slices, each adding its contracts, endpoints, client calls and screens the way items do here.
+   **Items aren't complete in G3** (Loren, 2026-12-11): only their own fields (name, weight). The effects and actions
+   an item carries, and its rarity and quality, come with F2, when those kinds exist to link to.
 2. **The socket signs in like a request.** A screen connects with its access token; joining a room is authorized by
    the guard's rules (API-17, EV50). G3's rooms are a world's or a campaign's **drafts**: anyone with GM standing there
    gets `{kind, id, revision}` when an artifact changes. Run rooms, positions and replay come with G4's events.
