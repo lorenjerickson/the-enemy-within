@@ -6,3 +6,4 @@ export * from "./scopes.ts";
 export * from "./authoring.ts";
 export * from "./memory.ts";
 export * from "./access.ts";
+export * from "./signin.ts";

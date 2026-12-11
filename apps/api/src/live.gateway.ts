@@ -1,6 +1,7 @@
 import { Inject, BadRequestException, Body, Controller, ForbiddenException, Headers, HttpCode, Param, ParseIntPipe, Post } from "@nestjs/common";
 import { WebSocketGateway, WebSocketServer, type OnGatewayConnection } from "@nestjs/websockets";
 import type { Server, Socket } from "socket.io";
+import { Needs } from "./auth/needs.ts";
 
 /** Who may tell the gateway something changed: the web app's server, by a shared key (API_KEY). */
 export const apiKey = () => process.env.API_KEY ?? "dev-only-key";
@@ -35,6 +36,7 @@ const room = (campaignId: number) => `campaign:${campaignId}`;
 
 /** The web app's server calls this after anything that changes play (in place of a play page's next 3-second refresh). */
 @Controller("campaigns")
+@Needs({ public: true }) // its own key, from the web app's server (the G2 guard is for people)
 export class LiveController {
   constructor(@Inject(LiveGateway) private readonly live: LiveGateway) {}
 

@@ -1,0 +1,38 @@
+import "reflect-metadata";
+import { Controller, Get, Module, type Type } from "@nestjs/common";
+import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
+import { AuthGuard } from "./auth/guard.ts";
+import { Needs } from "./auth/needs.ts";
+import type { Verify } from "./auth/tokens.ts";
+import { REPOS, SETTINGS, VERIFY, type Repos, type Settings } from "./deps.ts";
+import { ErrorsFilter } from "./errors.filter.ts";
+import { LiveController, LiveGateway } from "./live.gateway.ts";
+
+@Controller("health")
+@Needs({ public: true })
+class HealthController {
+  @Get()
+  health() {
+    return { ok: true };
+  }
+}
+
+export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; providers?: { provide: symbol; useValue: unknown }[] };
+
+/** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
+export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
+  @Module({
+    controllers: [HealthController, LiveController, ...controllers],
+    providers: [
+      LiveGateway,
+      { provide: REPOS, useValue: deps.repos },
+      { provide: VERIFY, useValue: deps.verify },
+      { provide: SETTINGS, useValue: deps.settings },
+      ...(deps.providers ?? []),
+      { provide: APP_GUARD, useClass: AuthGuard },
+      { provide: APP_FILTER, useClass: ErrorsFilter },
+    ],
+  })
+  class Api {}
+  return NestFactory.create(Api, { logger: ["error", "warn"] });
+}

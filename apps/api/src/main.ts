@@ -1,12 +1,22 @@
-import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module.ts";
+import { makePool, postgresRepositories } from "@wanderlust/db";
+import { createApi } from "./api.ts";
+import { auth0Verifier } from "./auth/tokens.ts";
 
-/** The live-play API (productization Phase 3): the WebSocket gateway play pages listen on. Port API_PORT (3001). */
+/** The new API (G2): PostgreSQL, Auth0 sign-in, on API_PORT (3001). Settings come from .env.local. */
 async function main() {
-  const app = await NestFactory.create(AppModule, { logger: ["error", "warn"] });
+  const need = (k: string) => {
+    const v = process.env[k]?.trim();
+    if (!v) throw new Error(`${k} is not set (see .env.example and docs/auth-and-mail.md).`);
+    return v;
+  };
+  const app = await createApi({
+    repos: postgresRepositories(makePool()),
+    verify: auth0Verifier({ domain: need("AUTH0_DOMAIN"), audience: need("AUTH0_AUDIENCE") }),
+    settings: { firstAdminEmail: process.env.FIRST_ADMIN_EMAIL?.trim() || null, appBaseUrl: need("APP_BASE_URL") },
+  });
+  app.enableCors({ origin: need("APP_BASE_URL"), allowedHeaders: ["authorization", "content-type", "acting-as"] });
   const port = Number(process.env.API_PORT ?? 3001);
   await app.listen(port);
-  console.log(`Live-play API listening on port ${port}`);
+  console.log(`API listening on port ${port}`);
 }
 void main();
