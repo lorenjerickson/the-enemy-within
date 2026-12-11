@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NestFactory } from "@nestjs/core";
 import { io } from "socket.io-client";
-import { AppModule } from "../src/app.module";
-import { apiKey } from "../src/live.gateway";
+import { AppModule } from "../src/app.module.ts";
+import { apiKey } from "../src/live.gateway.ts";
 
 test("a change in one campaign reaches that campaign's play pages, not another's; only the web app may say so", async () => {
   const app = await NestFactory.create(AppModule, { logger: false });

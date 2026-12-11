@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Headers, HttpCode, Param, ParseIntPipe, Post } from "@nestjs/common";
+import { Inject, BadRequestException, Body, Controller, ForbiddenException, Headers, HttpCode, Param, ParseIntPipe, Post } from "@nestjs/common";
 import { WebSocketGateway, WebSocketServer, type OnGatewayConnection } from "@nestjs/websockets";
 import type { Server, Socket } from "socket.io";
 
@@ -36,7 +36,7 @@ const room = (campaignId: number) => `campaign:${campaignId}`;
 /** The web app's server calls this after anything that changes play (in place of a play page's next 3-second refresh). */
 @Controller("campaigns")
 export class LiveController {
-  constructor(private readonly live: LiveGateway) {}
+  constructor(@Inject(LiveGateway) private readonly live: LiveGateway) {}
 
   @Post(":id/changed")
   @HttpCode(204)

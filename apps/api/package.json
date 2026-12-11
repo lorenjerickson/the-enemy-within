@@ -3,11 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json && node --enable-source-maps dist/src/main.js",
-    "start": "node dist/src/main.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && node --test \"dist/tests/**/*.test.js\""
+    "dev": "node --env-file-if-exists=../../.env.local --import tsx --watch src/main.ts",
+    "start": "node --env-file-if-exists=../../.env.local --import tsx src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
@@ -15,12 +14,20 @@
     "@nestjs/platform-express": "^11.2.12",
     "@nestjs/platform-socket.io": "^11.2.12",
     "@nestjs/websockets": "^11.2.12",
+    "@wanderlust/contracts": "workspace:*",
+    "@wanderlust/db": "workspace:*",
+    "@wanderlust/domain": "workspace:*",
+    "@wanderlust/services": "workspace:*",
+    "jose": "^6.3.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
-    "socket.io-client": "^4.8.4"
-  }
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.15"
+  },
+  "type": "module"
 }
