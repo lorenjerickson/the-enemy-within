@@ -5,7 +5,7 @@ a run's only record; everything that happens in it an event; its state a project
 playback of a whole run, like a film; changes pushed over the gateway as they're recorded, so nothing polls. Built
 on NestJS's CQRS module with our own store in PostgreSQL, behind its own interface (G0c question 1, Loren
 2026-12-10). The signed-off spec: G0c (EV1–EV36), G0d D19–D22, G0e API-12, API-15 to API-19. **This list is G4's
-scope: anything not on it goes to BACKLOG.md.** Drafted 2026-12-11, waiting for Loren's approval; no code before it.
+scope: anything not on it goes to BACKLOG.md.** Drafted 2026-12-11, approved by Loren 2026-12-11 (with his run-card image rule).
 
 G4 proves the run's machinery end to end on a thin slice of play that needs nothing from Tier 2: a run, its
 sessions, its clock, the GM's dice rolls and corrections. Every Tier 2 slice after it (characters, maps, encounters,
