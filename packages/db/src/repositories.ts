@@ -49,7 +49,14 @@ import {
   type ScopesRepository,
   type WorldScope,
   type WorldSummary,
+  digest,
+  runStatusOf,
+  type Appended,
+  type AppendRequest,
+  type Recorded,
+  type RunsRepository,
 } from "@wanderlust/services";
+import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
 import { inScope, withContext, type Context } from "./tx.ts";
 
 type Client = pg.PoolClient;
@@ -201,6 +208,18 @@ export function postgresRepositories(pool: pg.Pool) {
     if (s.as !== "gm" || rows[0].gm_user_id !== s.userId) throw forbidden("Only the world's GM can do that.");
   };
   const CAMPAIGNS = "SELECT c.*, v.number AS pinned_number FROM campaign c LEFT JOIN version v ON v.id = c.pinned_world_version_id";
+  /** Makes a run with its run layer, pinned to the campaign's latest published version (or none), in c's transaction. */
+  const makeRun = async (c: Client, s: CampaignScope, name: string) => {
+      await asGm(c, s);
+      await campaignRow(c, s);
+      const campaignLayer = await layerId(c, "campaign", s.campaignId);
+      const id = newId<RunScope["runId"]>();
+      await c.query("INSERT INTO run (world_id, id, campaign_id, name, pinned_campaign_version_id) VALUES ($1, $2, $3, $4, $5)",
+        [s.worldId, id, s.campaignId, name, await latestVersion(c, campaignLayer)]);
+      await c.query("INSERT INTO layer (world_id, id, kind, scope_id, parent_layer_id) VALUES ($1, $2, 'run', $3, $4)",
+        [s.worldId, newId<LayerId>(), id, campaignLayer]);
+      return stampProved<RunScope>({ level: "run", worldId: s.worldId, campaignId: s.campaignId, runId: id, userId: s.userId, as: s.as });
+  };
   const campaignRow = async (c: Client, s: { campaignId: CampaignId }) => {
     const row = isId(s.campaignId) ? (await c.query(`${CAMPAIGNS} WHERE c.id = $1`, [s.campaignId])).rows[0] : undefined;
     if (!row) throw notFound();
@@ -236,17 +255,7 @@ export function postgresRepositories(pool: pg.Pool) {
     }),
     campaigns: (s: WorldScope) => scoped(s, async (c) => byName((await c.query(CAMPAIGNS)).rows.map(campaignSummary))),
     campaign: (s: CampaignScope | RunScope) => scoped(s, async (c) => campaignSummary(await campaignRow(c, s))),
-    createRun: (s: CampaignScope, name: string) => scoped(s, async (c) => {
-      await asGm(c, s);
-      await campaignRow(c, s);
-      const campaignLayer = await layerId(c, "campaign", s.campaignId);
-      const id = newId<RunScope["runId"]>();
-      await c.query("INSERT INTO run (world_id, id, campaign_id, name, pinned_campaign_version_id) VALUES ($1, $2, $3, $4, $5)",
-        [s.worldId, id, s.campaignId, name, await latestVersion(c, campaignLayer)]);
-      await c.query("INSERT INTO layer (world_id, id, kind, scope_id, parent_layer_id) VALUES ($1, $2, 'run', $3, $4)",
-        [s.worldId, newId<LayerId>(), id, campaignLayer]);
-      return stampProved<RunScope>({ level: "run", worldId: s.worldId, campaignId: s.campaignId, runId: id, userId: s.userId, as: s.as });
-    }),
+    createRun: (s: CampaignScope, name: string) => scoped(s, (c) => makeRun(c, s, name)),
     runs: (s: CampaignScope) => scoped(s, async (c) =>
       byName((await c.query("SELECT * FROM run WHERE campaign_id = $1", [s.campaignId])).rows.map(runSummary))),
     admitSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
@@ -485,5 +494,103 @@ export function postgresRepositories(pool: pg.Pool) {
     }),
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring) };
+  // ── runs: the event store and the run's projection (G4; G0d D19–D22) ──
+  const recorded = (r: any): Recorded => ({
+    position: r.position, recordedAt: r.recorded_at, gameTime: Number(r.game_time), session: r.session,
+    givenBy: r.given_by_user_id ?? null, idempotencyKey: r.idempotency_key, gmOnly: r.gm_only ?? false, event: r.payload,
+  });
+  const streamFor = async (c: Client, s: RunScope, lock = false) => {
+    const { rows } = await c.query(
+      `SELECT st.id, st.last_position, st.closed FROM stream st JOIN run r ON r.id = st.run_id
+       WHERE st.run_id = $1 AND r.campaign_id = $2${lock ? " FOR UPDATE OF st" : ""}`, [s.runId, s.campaignId]);
+    if (!rows[0]) throw notFound();
+    return rows[0] as { id: string; last_position: number; closed: boolean };
+  };
+  const stateOf = async (c: Client, s: RunScope): Promise<RunState> =>
+    (await c.query("SELECT state FROM run_state WHERE run_id = $1", [s.runId])).rows[0]?.state ?? EMPTY;
+  /** EV7 steps 3–5 in c's transaction, under the stream's row lock (EV8, D20). */
+  const appendIn = async (c: Client, s: RunScope, req: AppendRequest): Promise<Appended> => {
+    const st = await streamFor(c, s, true);
+    const seen = (await c.query("SELECT * FROM event WHERE stream_id = $1 AND idempotency_key = $2 ORDER BY position", [st.id, req.idempotencyKey])).rows;
+    if (seen.length) return { position: seen.at(-1).position, events: seen.map(recorded), repeated: true, state: await stateOf(c, s) };
+    if (st.closed) throw refused("run-ended", "This run has ended.");
+    if (req.expectedPosition !== undefined && req.expectedPosition !== st.last_position) throw refused("stale", "The run has moved on since you looked; look again.");
+    let state = await stateOf(c, s);
+    const d = req.decide(state);
+    if (!d.ok) throw refused(d.reason, d.message);
+    const correlation = newId();
+    const added: Recorded[] = [];
+    let position = st.last_position;
+    let closed = false;
+    for (const [i, event] of d.events.entries()) {
+      const before = state;
+      state = foldRun(state, event);
+      position += 1;
+      const session = before.status === "in-session" || state.status === "in-session" ? state.session : 0;
+      const { rows } = await c.query(
+        `INSERT INTO event (world_id, stream_id, position, type, game_time, session, given_by_user_id, idempotency_key,
+           decision_index, correlation_id, payload, gm_only)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+        [s.worldId, st.id, position, event.type, state.gameTime, session, s.userId, req.idempotencyKey, i, correlation, JSON.stringify(event), gmOnly(event)]);
+      added.push(recorded(rows[0]));
+      if (snapshotAfter(event)) {
+        const started = Date.now();
+        const json = JSON.stringify(state);
+        await c.query(
+          `INSERT INTO snapshot (world_id, stream_id, position, rules_version, state, digest, bytes, took_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [s.worldId, st.id, position, RULES_VERSION, json, digest(state), Buffer.byteLength(json), Date.now() - started]);
+      }
+      closed ||= closes(event);
+    }
+    await c.query("UPDATE stream SET last_position = $1, closed = $2 WHERE world_id = $3 AND id = $4", [position, closed, s.worldId, st.id]);
+    await c.query(
+      `INSERT INTO run_state (world_id, run_id, position, rules_version, state) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (world_id, run_id) DO UPDATE SET position = EXCLUDED.position, rules_version = EXCLUDED.rules_version, state = EXCLUDED.state`,
+      [s.worldId, s.runId, position, RULES_VERSION, JSON.stringify(state)]);
+    await c.query("UPDATE run SET status = $1, game_time = $2 WHERE id = $3", [runStatusOf(state), state.gameTime, s.runId]);
+    return { position, events: added, repeated: false, state };
+  };
+  const runs: RunsRepository = {
+    create: (s, name, startsAt = DEFAULT_START) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const scope = await makeRun(c, s, name);
+      await c.query("INSERT INTO stream (world_id, id, kind, run_id) VALUES ($1, $2, 'run', $3)", [s.worldId, newId(), scope.runId]);
+      const appended = await appendIn(c, scope, { idempotencyKey: `create:${scope.runId}`, decide: () => ({ ok: true, events: [{ type: "RunCreated", name, startsAt }] }) });
+      return { scope, appended };
+    }),
+    list: (s) => scoped(s, async (c) => {
+      await asGm(c, s);
+      await campaignRow(c, s);
+      const { rows } = await c.query(
+        "SELECT r.id, r.name, rs.state, rs.position FROM run r JOIN run_state rs ON rs.run_id = r.id WHERE r.campaign_id = $1", [s.campaignId]);
+      return byName(rows.map((r) => ({ id: r.id, name: r.name, state: r.state, position: r.position })));
+    }),
+    append: (s, req) => scoped(s, async (c) => {
+      await asGm(c, s);
+      return appendIn(c, s, req);
+    }),
+    current: (s) => scoped(s, async (c) => {
+      const st = await streamFor(c, s);
+      return { state: await stateOf(c, s), position: st.last_position };
+    }),
+    read: (s, after = 0, upTo) => scoped(s, async (c) => {
+      const st = await streamFor(c, s);
+      const table = s.as === "gm" ? "event" : "player_event";
+      const { rows } = await c.query(
+        `SELECT * FROM ${table} WHERE stream_id = $1 AND position > $2 AND ($3::int IS NULL OR position <= $3) ORDER BY position`,
+        [st.id, after, upTo ?? null]);
+      return rows.map(recorded);
+    }),
+    snapshot: (s, upTo) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const st = await streamFor(c, s);
+      const { rows } = await c.query(
+        `SELECT * FROM snapshot WHERE stream_id = $1 AND ($2::int IS NULL OR position <= $2) ORDER BY position DESC LIMIT 1`, [st.id, upTo ?? null]);
+      const r = rows[0];
+      return r ? { position: r.position, rulesVersion: r.rules_version, state: r.state, digest: r.digest, createdAt: r.created_at } : null;
+    }),
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs };
 }

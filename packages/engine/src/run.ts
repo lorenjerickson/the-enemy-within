@@ -1,0 +1,124 @@
+/**
+ * A run's rules for G4's slice of play (g4-tasks.md; G0c EV7, EV16, EV19): for each command, `decide` works out the
+ * events from the run's current state, drawing any dice from the source it's given; `fold` applies one event to the
+ * state. Both are pure: the same fold keeps the projection, rebuilds it and drives playback, so the three agree by
+ * construction (decision 3). Tier 2 slices add their commands and events here.
+ */
+
+export type Visibility = "open" | "gm";
+export type Status = "not-started" | "in-session" | "between-sessions" | "ended";
+
+/** The run's state: what's projected and snapshotted. */
+export type RunState = { name: string; status: Status; session: number; gameTime: number };
+
+/** One die in a roll, in the order the expression names them, with its sign. */
+export type RolledDie = { sides: number; face: number; sign: 1 | -1 };
+
+/** G4's events (G0c 13.1, 13.2, 13.6, 13.9 and section 8's corrections), past tense, in the model's terms. */
+export type RunEvent =
+  | { type: "RunCreated"; name: string; startsAt: number }
+  | { type: "SessionBegun"; session: number }
+  | { type: "ClockAdvanced"; seconds: number; to: number }
+  | { type: "RollMade"; expression: string; dice: RolledDie[]; modifier: number; total: number; visibility: Visibility }
+  | { type: "Corrected"; note: string; visibility: Visibility }
+  | { type: "SessionEnded"; session: number; summary: string }
+  | { type: "RunEnded" };
+
+export type RunCommand =
+  | { type: "begin-session" }
+  | { type: "advance-clock"; minutes: number }
+  | { type: "roll"; expression: string; visibility: Visibility }
+  | { type: "correct"; note: string; visibility: Visibility }
+  | { type: "end-session"; summary: string }
+  | { type: "end-run" };
+
+export type Refusal = "not-dice" | "session-in-progress" | "no-session" | "run-ended";
+export type Decision = { ok: true; events: RunEvent[] } | { ok: false; reason: Refusal; message: string };
+
+/** The version of these rules: a projection or snapshot built by another is rebuilt, not trusted (EV22). */
+export const RULES_VERSION = 1;
+
+/** Game time is in seconds from the start of day 1 (G0d D3). Day 1, 08:00 is when a run's clock starts unless the GM
+ * says otherwise. */
+export const DEFAULT_START = 8 * 3600;
+
+export const EMPTY: RunState = { name: "", status: "not-started", session: 0, gameTime: 0 };
+
+export function fold(s: RunState, e: RunEvent): RunState {
+  switch (e.type) {
+    case "RunCreated": return { name: e.name, status: "not-started", session: 0, gameTime: e.startsAt };
+    case "SessionBegun": return { ...s, status: "in-session", session: e.session };
+    case "ClockAdvanced": return { ...s, gameTime: e.to };
+    case "SessionEnded": return { ...s, status: "between-sessions" };
+    case "RunEnded": return { ...s, status: "ended" };
+    case "RollMade":
+    case "Corrected": return s;
+  }
+}
+
+export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
+  let s = from;
+  for (const e of events) s = fold(s, e);
+  return s;
+};
+
+/** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
+export const gmOnly = (e: RunEvent) => (e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm";
+
+/** A snapshot is written after these (EV24: at least at every session's end). */
+export const snapshotAfter = (e: RunEvent) => e.type === "SessionEnded" || e.type === "RunEnded";
+
+/** The run's stream accepts nothing after this (EV1). */
+export const closes = (e: RunEvent) => e.type === "RunEnded";
+
+type Term = { count: number; sides: number; sign: 1 | -1 } | { flat: number };
+
+/** Parses `2d6+1`, `d20 - 1 + 1d4`: dice and whole numbers added or taken away. Null if it isn't one. */
+export function parseDice(expression: string): Term[] | null {
+  const s = expression.replace(/\s+/g, "").toLowerCase();
+  if (!s || !/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(s)) return null;
+  const terms: Term[] = [];
+  for (const [, sign, body] of s.matchAll(/([+-]?)(\d*d\d+|\d+)/g)) {
+    const sg = sign === "-" ? -1 : 1;
+    const d = body!.match(/^(\d*)d(\d+)$/);
+    if (d) {
+      const count = d[1] ? Number(d[1]) : 1;
+      const sides = Number(d[2]);
+      if (count < 1 || count > 100 || sides < 2 || sides > 1000) return null;
+      terms.push({ count, sides, sign: sg });
+    } else terms.push({ flat: sg * Number(body) });
+  }
+  return terms.some((t) => "sides" in t) ? terms : null;
+}
+
+/** Decides a command against the state (EV7 step 3). `die(sides)` is the run's random source, called once per die. */
+export function decide(s: RunState, c: RunCommand, die: (sides: number) => number): Decision {
+  const no = (reason: Refusal, message: string): Decision => ({ ok: false, reason, message });
+  if (s.status === "ended") return no("run-ended", "This run has ended.");
+  switch (c.type) {
+    case "begin-session":
+      if (s.status === "in-session") return no("session-in-progress", "A session is already in progress.");
+      return { ok: true, events: [{ type: "SessionBegun", session: s.session + 1 }] };
+    case "end-session":
+      if (s.status !== "in-session") return no("no-session", "There's no session in progress.");
+      return { ok: true, events: [{ type: "SessionEnded", session: s.session, summary: c.summary.trim() }] };
+    case "advance-clock":
+      return { ok: true, events: [{ type: "ClockAdvanced", seconds: c.minutes * 60, to: s.gameTime + c.minutes * 60 }] };
+    case "roll": {
+      const terms = parseDice(c.expression);
+      if (!terms) return no("not-dice", "That's not a dice expression (try 2d6+1).");
+      const dice: RolledDie[] = [];
+      let modifier = 0;
+      for (const t of terms) {
+        if ("flat" in t) modifier += t.flat;
+        else for (let i = 0; i < t.count; i++) dice.push({ sides: t.sides, face: die(t.sides), sign: t.sign });
+      }
+      const total = dice.reduce((n, d) => n + d.sign * d.face, modifier);
+      return { ok: true, events: [{ type: "RollMade", expression: c.expression.replace(/\s+/g, ""), dice, modifier, total, visibility: c.visibility }] };
+    }
+    case "correct":
+      return { ok: true, events: [{ type: "Corrected", note: c.note.trim(), visibility: c.visibility }] };
+    case "end-run":
+      return { ok: true, events: [...(s.status === "in-session" ? [{ type: "SessionEnded", session: s.session, summary: "" } as const] : []), { type: "RunEnded" }] };
+  }
+}

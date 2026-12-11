@@ -16,14 +16,15 @@
   },
   "dependencies": {
     "@wanderlust/domain": "workspace:*",
+    "@wanderlust/engine": "workspace:*",
     "@wanderlust/services": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^22",
-    "typescript": "^5",
     "@types/pg": "^8.23.1",
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5"
   }
 }

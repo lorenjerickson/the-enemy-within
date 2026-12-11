@@ -13,7 +13,7 @@ const When = z.iso.datetime();
 export const Position = z.number().int().nonnegative();
 export type Position = z.infer<typeof Position>;
 
-/** Game time in minutes from the start of day 1 (so 870 is "Day 1, 14:30"). */
+/** Game time in seconds from the start of day 1 (G0d D3; so 52200 is "Day 1, 14:30"). */
 export const GameTime = z.number().int().nonnegative();
 export type GameTime = z.infer<typeof GameTime>;
 
@@ -81,7 +81,7 @@ export const LogEntry = z.object({
   what: z.discriminatedUnion("type", [
     z.object({ type: z.literal("run-created"), name: z.string() }),
     z.object({ type: z.literal("session-begun"), session: z.number().int().min(1) }),
-    z.object({ type: z.literal("clock-advanced"), minutes: z.number().int().min(1), to: GameTime }),
+    z.object({ type: z.literal("clock-advanced"), seconds: z.number().int().min(1), to: GameTime }),
     z.object({
       type: z.literal("rolled"),
       expression: z.string(),
@@ -212,7 +212,7 @@ export const G4_ROUTES = {
 
 /** "Day 1, 14:30" from game time: the wording every screen uses. */
 export const gameClock = (t: GameTime): string => {
-  const day = Math.floor(t / 1440) + 1;
-  const m = t % 1440;
+  const day = Math.floor(t / 86400) + 1;
+  const m = Math.floor((t % 86400) / 60);
   return `Day ${day}, ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };

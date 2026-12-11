@@ -323,6 +323,9 @@ importers:
       '@wanderlust/domain':
         specifier: workspace:*
         version: link:../domain
+      '@wanderlust/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@wanderlust/services':
         specifier: workspace:*
         version: link:../services

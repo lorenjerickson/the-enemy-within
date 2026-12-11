@@ -3,6 +3,8 @@
  * tests (g0-proofs section 2). It keeps the same rules the database enforces (append-only revisions, tombstones,
  * unique names, the world in every lookup), so a test that passes here means the same there.
  */
+import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
+import { digest, runStatusOf, type Appended, type AppendRequest, type Recorded, type RunsRepository, type Snapshot } from "./runs.ts";
 import {
   ArtifactFields,
   NOT_OVERLAID,
@@ -448,5 +450,72 @@ export function inMemoryRepositories() {
     },
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring) };
+  // ── runs: each run's stream, projection and snapshots (G4) ──
+  type Stream = { events: Recorded[]; state: RunState; snapshots: Snapshot[]; closed: boolean };
+  const streams = new Map<RunId, Stream>();
+  const streamOf = (scope: RunScope) => {
+    const r = runs.get(scope.runId);
+    const st = streams.get(scope.runId);
+    if (!r || r.worldId !== scope.worldId || r.campaignId !== scope.campaignId || !st) throw notFound();
+    return { r, st };
+  };
+  const appendTo = (scope: RunScope, req: AppendRequest): Appended => {
+    const { r, st } = streamOf(scope);
+    const position = () => st.events.length;
+    const seen = st.events.filter((e) => e.idempotencyKey === req.idempotencyKey);
+    if (seen.length) return { position: seen.at(-1)!.position, events: seen, repeated: true, state: st.state };
+    if (st.closed) throw refused("run-ended", "This run has ended.");
+    if (req.expectedPosition !== undefined && req.expectedPosition !== position()) throw refused("stale", "The run has moved on since you looked; look again.");
+    const d = req.decide(st.state);
+    if (!d.ok) throw refused(d.reason, d.message);
+    const added: Recorded[] = [];
+    for (const event of d.events) {
+      const before = st.state;
+      st.state = foldRun(st.state, event);
+      const rec: Recorded = {
+        position: position() + 1, recordedAt: new Date(), gameTime: st.state.gameTime,
+        session: before.status === "in-session" || st.state.status === "in-session" ? st.state.session : 0,
+        givenBy: scope.userId, idempotencyKey: req.idempotencyKey, gmOnly: gmOnly(event), event,
+      };
+      st.events.push(rec);
+      added.push(rec);
+      if (snapshotAfter(event)) st.snapshots.push({ position: rec.position, rulesVersion: RULES_VERSION, state: st.state, digest: digest(st.state), createdAt: rec.recordedAt });
+      if (closes(event)) st.closed = true;
+    }
+    r.status = runStatusOf(st.state);
+    return { position: position(), events: added, repeated: false, state: st.state };
+  };
+  const runsRepo: RunsRepository = {
+    async create(scope, name, startsAt = DEFAULT_START) {
+      const runScope = await scopes.createRun(scope, name);
+      streams.set(runScope.runId, { events: [], state: EMPTY, snapshots: [], closed: false });
+      const appended = appendTo(runScope, { idempotencyKey: `create:${runScope.runId}`, decide: () => ({ ok: true, events: [{ type: "RunCreated", name, startsAt }] }) });
+      return { scope: runScope, appended };
+    },
+    async list(scope) {
+      asGm(scope);
+      campaignOf(scope);
+      return [...runs.values()].filter((r) => r.worldId === scope.worldId && r.campaignId === scope.campaignId && streams.has(r.id))
+        .map((r) => ({ id: r.id, name: r.name, state: streams.get(r.id)!.state, position: streams.get(r.id)!.events.length }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async append(scope, req) {
+      asGm(scope);
+      return appendTo(scope, req);
+    },
+    async current(scope) {
+      const { st } = streamOf(scope);
+      return { state: st.state, position: st.events.length };
+    },
+    async read(scope, after = 0, upTo = Infinity) {
+      const { st } = streamOf(scope);
+      return st.events.filter((e) => e.position > after && e.position <= upTo && (scope.as === "gm" || !e.gmOnly));
+    },
+    async snapshot(scope, upTo = Infinity) {
+      asGm(scope);
+      return streamOf(scope).st.snapshots.filter((s) => s.position <= upTo).at(-1) ?? null;
+    },
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs: runsRepo };
 }

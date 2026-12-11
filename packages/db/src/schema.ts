@@ -285,6 +285,133 @@ export const manifestLink = pgTable(
   ],
 );
 
+// ── The event store (D19–D21) and the run's projection (D22) ─────────────────────────────────────────────────────
+
+/** A run's stream, or (from F3) a character's: positions 1, 2, 3… with no gaps, its last one kept here (EV1–EV3). */
+export const stream = pgTable(
+  "stream",
+  {
+    worldId: uuid("world_id").notNull().references(() => world.id),
+    id: uuid("id").notNull(),
+    kind: text("kind").notNull(), // run | character
+    runId: uuid("run_id"),
+    characterId: uuid("character_id"),
+    lastPosition: integer("last_position").notNull().default(0),
+    closed: boolean("closed").notNull().default(false),
+    createdAt: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.id] }),
+    uniqueIndex("stream_run_key").on(t.worldId, t.runId),
+    foreignKey({ columns: [t.worldId, t.runId], foreignColumns: [run.worldId, run.id] }),
+  ],
+);
+
+/** The record (EV11): append-only for the application (D23). */
+export const event = pgTable(
+  "event",
+  {
+    worldId: uuid("world_id").notNull(),
+    streamId: uuid("stream_id").notNull(),
+    position: integer("position").notNull(),
+    type: text("type").notNull(),
+    typeVersion: integer("type_version").notNull().default(1),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    gameTime: bigint("game_time", { mode: "number" }).notNull(),
+    session: integer("session").notNull().default(0),
+    actorId: uuid("actor_id"),
+    givenByUserId: uuid("given_by_user_id").references(() => appUser.id),
+    idempotencyKey: text("idempotency_key").notNull(),
+    /** Which of its decision's events this is (0 for the first): the key is unique on the first (EV9). */
+    decisionIndex: integer("decision_index").notNull().default(0),
+    correlationId: uuid("correlation_id").notNull(),
+    causePosition: integer("cause_position"),
+    layerId: uuid("layer_id"),
+    payload: jsonb("payload").notNull(),
+    gmPayload: jsonb("gm_payload"),
+    /** Seen by the GM only (EV12): never in a player's or spectator's reads (D24). */
+    gmOnly: boolean("gm_only").notNull().default(false),
+    look: jsonb("look"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.streamId, t.position] }),
+    foreignKey({ columns: [t.worldId, t.streamId], foreignColumns: [stream.worldId, stream.id] }),
+    uniqueIndex("event_idempotency_key").on(t.worldId, t.streamId, t.idempotencyKey).where(sql`decision_index = 0`),
+  ],
+);
+
+/** What each event touches (EV4), for a character's history and the GM's log by actor. Filled from F3. */
+export const eventTouch = pgTable(
+  "event_touch",
+  {
+    worldId: uuid("world_id").notNull(),
+    streamId: uuid("stream_id").notNull(),
+    position: integer("position").notNull(),
+    artifactId: uuid("artifact_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.streamId, t.position, t.artifactId] }),
+    foreignKey({ columns: [t.worldId, t.streamId, t.position], foreignColumns: [event.worldId, event.streamId, event.position] }),
+    index("event_touch_artifact").on(t.worldId, t.artifactId, t.streamId, t.position),
+  ],
+);
+
+/** Who witnessed each event, per character (EV13). Filled from F3/F6, when there are characters and sight. */
+export const eventWitness = pgTable(
+  "event_witness",
+  {
+    worldId: uuid("world_id").notNull(),
+    streamId: uuid("stream_id").notNull(),
+    position: integer("position").notNull(),
+    characterId: uuid("character_id").notNull(),
+    how: text("how").notNull(), // saw | heard | result
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.streamId, t.position, t.characterId] }),
+    foreignKey({ columns: [t.worldId, t.streamId, t.position], foreignColumns: [event.worldId, event.streamId, event.position] }),
+    index("event_witness_character").on(t.worldId, t.characterId, t.streamId, t.position),
+  ],
+);
+
+/** A stream's state at a position, to rebuild from (EV24–EV27). */
+export const snapshot = pgTable(
+  "snapshot",
+  {
+    worldId: uuid("world_id").notNull(),
+    streamId: uuid("stream_id").notNull(),
+    position: integer("position").notNull(),
+    rulesVersion: integer("rules_version").notNull(),
+    pins: jsonb("pins"),
+    state: jsonb("state").notNull(),
+    digest: text("digest").notNull(),
+    digestVersion: integer("digest_version").notNull().default(1),
+    bytes: integer("bytes").notNull(),
+    tookMs: integer("took_ms").notNull(),
+    createdAt: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.streamId, t.position] }),
+    foreignKey({ columns: [t.worldId, t.streamId, t.position], foreignColumns: [event.worldId, event.streamId, event.position] }),
+  ],
+);
+
+/** The run's state as projected (D22), updated in each append's transaction (EV20). G4's slice keeps it in one row;
+ * Tier 2's slices add their tables (tokens, fog, encounters…) beside it. */
+export const runState = pgTable(
+  "run_state",
+  {
+    worldId: uuid("world_id").notNull(),
+    runId: uuid("run_id").notNull(),
+    position: integer("position").notNull(),
+    rulesVersion: integer("rules_version").notNull(),
+    state: jsonb("state").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.runId] }),
+    foreignKey({ columns: [t.worldId, t.runId], foreignColumns: [run.worldId, run.id] }),
+  ],
+);
+
 /** Every table holding a world's data (D4): each gets the world policy (D23). */
 export const WORLD_TABLES = [
   "layer",
@@ -298,4 +425,10 @@ export const WORLD_TABLES = [
   "manifest_entry",
   "link",
   "manifest_link",
+  "stream",
+  "event",
+  "event_touch",
+  "event_witness",
+  "snapshot",
+  "run_state",
 ] as const;
