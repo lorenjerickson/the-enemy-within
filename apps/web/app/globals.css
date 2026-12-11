@@ -41,5 +41,12 @@ a.card:hover, .card.campaign:hover { border-color: #2f5d8a; box-shadow: 0 1px 6p
 .stretched { color: inherit; text-decoration: none; } .stretched::after { content: ""; position: absolute; inset: 0; }
 .above { position: relative; z-index: 1; margin-top: .4rem; }
 .item-form { max-width: 40rem; } .item-form .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
-.both div { margin-bottom: .5rem; } .both dt { font-weight: 600; } .both dd { margin: 0 0 0 1rem; }
+.both { display: grid; grid-template-columns: max-content 1fr 1fr; gap: .45rem 1.25rem; align-items: start; margin: .5rem 0 .25rem; }
+.both-row { display: contents; } .both .head { font-weight: 600; border-bottom: 1px solid #ecd58a; padding-bottom: .2rem; }
+.both .field { font-weight: 600; } .both span { overflow-wrap: anywhere; }
+dialog.confirm { border: 1px solid #e6e4df; border-radius: 12px; padding: 1.25rem 1.4rem; max-width: 26rem; width: calc(100% - 2rem); box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+dialog.confirm::backdrop { background: rgba(20, 24, 30, .45); }
+dialog.confirm h2 { margin: 0 0 .5rem; font-size: 1.1rem; } dialog.confirm p { margin: 0 0 1rem; color: #444; }
+.actions.end { justify-content: flex-end; margin: 0; }
+button.danger.solid { background: #a12a2a; color: white; }
 .campaign-title { margin-top: 0; }

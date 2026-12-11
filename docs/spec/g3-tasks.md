@@ -57,8 +57,10 @@ Not deployed (G7). Production keeps running the frozen app.
 - Item form (its own page): **Name**, **Type** (Consumable, Armor, Weapon, Ingredient, Tool, Utility, Container, as
   today), **Description**, **Picture** (shown if the item has one), **Weight** (optional, a number); buttons **Save**, **Remove** (asks "Remove {name}? It stays
   in published versions.").
-- Conflict: **"{name} was changed while you were editing."** Each differing field shows "Yours: …" and "Saved: …";
-  buttons **Keep mine** (saves yours over the newer revision) and **Take theirs** (discards yours).
+- Conflict: **"{name} was changed while you were editing."** The fields this page changed, side by side in two
+  columns, **Yours** and **Saved**, with **Keep mine** under Yours and **Take theirs** under Saved (Loren, 2026-12-11).
+- Confirmations (publish, remove) use the app's own dialog, never the browser's (Loren, 2026-12-11: the built-in
+  browser blocks it).
 - Versions: **Publish** ("Publish the world as it is now? Campaigns can then update to it."); a list of versions with
   their numbers and dates.
 - Campaigns (Loren, 2026-12-11): a wrapping list of **larger cards**, each with the campaign's name, "Pinned to

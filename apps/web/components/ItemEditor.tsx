@@ -5,6 +5,7 @@ import type { Item, ItemFields, ScopeRef } from "@wanderlust/contracts";
 import { addItem, getItem, removeItem, revertItem, saveItem } from "../app/drafts-actions";
 import { BLANK_ITEM, FIELD_LABELS, QUALITIES, RARITIES, TYPES } from "../lib/labels";
 import { useLive } from "./useLive";
+import { useConfirm } from "./Confirm";
 
 type Key = keyof ItemFields;
 const KEYS: Key[] = ["name", "type", "description", "image", "weight", "value", "rarity", "quality"];
@@ -27,6 +28,7 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
   const [conflict, setConflict] = useState<{ saved: Item; mine: Partial<ItemFields> } | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, startTransition] = useTransition();
+  const confirm = useConfirm();
   /** While this page is saving, the socket's echo of its own change is ignored: the answer carries it. */
   const saving = useRef(false);
   const start = (work: () => Promise<void>) =>
@@ -82,8 +84,8 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
       setNote({ text: r.message, error: true });
     });
 
-  const remove = () => {
-    if (!loaded || !confirm(`Remove ${loaded.fields.name}? It stays in published versions.`)) return;
+  const remove = async () => {
+    if (!loaded || !(await confirm({ title: `Remove ${loaded.fields.name}?`, message: "It stays in published versions.", confirm: "Remove", danger: true }))) return;
     start(async () => {
       const r = await removeItem(scope, loaded);
       if (!r.ok) return setNote({ text: r.message, error: true });
@@ -105,20 +107,22 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
-          <dl className="both">
+          <div className="both">
+            <span />
+            <span className="head">Yours</span>
+            <span className="head">Saved</span>
             {differs.map((k) => (
-              <div key={k}>
-                <dt>{FIELD_LABELS[k]}</dt>
-                <dd>Yours: {shown(k, conflict.mine[k])}</dd>
-                <dd>Saved: {shown(k, conflict.saved.fields[k])}</dd>
+              <div key={k} className="both-row">
+                <span className="field">{FIELD_LABELS[k]}</span>
+                <span>{shown(k, conflict.mine[k])}</span>
+                <span>{shown(k, conflict.saved.fields[k])}</span>
               </div>
             ))}
-          </dl>
-          <p className="actions">
-            <button type="button" onClick={() => save(conflict.saved, conflict.mine)} disabled={busy}>Keep mine</button>
-            <button type="button" className="secondary" disabled={busy}
-              onClick={() => { setForm(conflict.saved.fields); setConflict(null); setNote(null); }}>Take theirs</button>
-          </p>
+            <span />
+            <span><button type="button" onClick={() => save(conflict.saved, conflict.mine)} disabled={busy}>Keep mine</button></span>
+            <span><button type="button" className="secondary" disabled={busy}
+              onClick={() => { setForm(conflict.saved.fields); setConflict(null); setNote(null); }}>Take theirs</button></span>
+          </div>
         </section>
       )}
       <fieldset disabled={busy}>
