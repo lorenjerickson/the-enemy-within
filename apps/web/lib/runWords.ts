@@ -1,0 +1,41 @@
+import { gameClock, type LogEntry, type RunState } from "@wanderlust/contracts";
+
+/** The run screens' wording (G4 list, reviewed by Loren 2026-12-11). */
+export const STATUS: Record<RunState["status"], string> = {
+  "not-started": "Not started",
+  "in-session": "Session in progress",
+  "between-sessions": "Between sessions",
+  ended: "Ended",
+};
+
+/** "Session 2 in progress · Day 1, 14:30" */
+export function statusLine(s: RunState) {
+  const what = s.status === "in-session" ? `Session ${s.session} in progress` : STATUS[s.status];
+  return `${what} · ${gameClock(s.gameTime)}`;
+}
+
+/** "30 minutes", "2 hours", "1 hour 30 minutes" */
+export function duration(seconds: number) {
+  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60);
+  const part = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? "" : "s"}` : "");
+  return [part(h, "hour"), part(m, "minute")].filter(Boolean).join(" ") || "a moment";
+}
+
+/** One log line, as the viewer sees it. */
+export function logLine(e: LogEntry): string {
+  const who = e.by ?? "The GM";
+  const w = e.what;
+  switch (w.type) {
+    case "run-created": return "Run created";
+    case "session-begun": return `Session ${w.session} began`;
+    case "clock-advanced": return `The clock advanced ${duration(w.seconds)} to ${gameClock(w.to)}`;
+    case "rolled": {
+      const parts = w.dice.map((d, i) => `${i === 0 ? (d.sign < 0 ? "-" : "") : d.sign < 0 ? "- " : "+ "}${d.rolled}`);
+      if (w.modifier) parts.push(`${w.modifier < 0 ? "-" : "+"} ${Math.abs(w.modifier)}`);
+      return `${who} rolled ${w.expression}: ${parts.join(" ")} = ${w.total}`;
+    }
+    case "corrected": return `Correction: ${w.note}`;
+    case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
+    case "run-ended": return "The run ended";
+  }
+}

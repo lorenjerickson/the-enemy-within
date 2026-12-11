@@ -1,0 +1,22 @@
+"use server";
+import { redirect } from "next/navigation";
+import type { Accepted, Command, RunAddress } from "@wanderlust/contracts";
+import { api } from "../lib/api";
+import type { Outcome } from "./actions";
+
+/** The run screens' server actions (G4): each goes through the typed client with the person's token. */
+export type Done = { ok: true; value: Accepted } | { ok: false; message: string };
+
+/** Sends a command with the key the page chose for that click, so a double click or a retry records once (EV9). */
+export async function doCommand(run: RunAddress, command: Command, key: string): Promise<Done> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).do(command, { key });
+  if (r.ok) return r;
+  return { ok: false, message: r.error.error === "invalid" ? "Please check what you entered." : r.error.message };
+}
+
+/** New run (bound with the world and campaign): its page is next. */
+export async function newRun(w: string, c: string, _: Outcome, form: FormData): Promise<Outcome> {
+  const r = await (await api()).world(w).campaign(c).newRun(String(form.get("name") ?? ""));
+  if (!r.ok) return { error: r.error.error === "invalid" ? "Give the run a name." : r.error.message };
+  redirect(`/play/${w}/${c}/${r.value.id}`);
+}
