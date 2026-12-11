@@ -185,3 +185,42 @@ test("the queue: one run's commands in order, refused at once past its cap, timi
   await assert.rejects(rate.run("r", "u", "x", async () => 2), (e: any) => e.reason === "busy");
   assert.equal(await rate.run("r", "v", "x", async () => 3), 3);
 });
+
+test("the client watching a run: a dropped connection rejoins from the position it shows and catches up", async () => {
+  const { live } = await import("@wanderlust/client");
+  const { RunsGateway } = await import("../src/runs.gateway.ts");
+  const t = await world();
+  const conn = live({ baseUrl: t.base, token: async () => t.loren });
+  let shown = t.run.position;
+  const added: number[] = [];
+  const connection: boolean[] = [];
+  const stop = conn.watchRun({ worldId: t.w, campaignId: t.c, runId: t.run.id }, () => shown, (u) => {
+    if (u.kind !== "changes") return;
+    added.push(...u.added.map((e) => e.position));
+    shown = u.position;
+  }, undefined, (up) => connection.push(up));
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(ok());
+  };
+  try {
+    const gateway = t.app.get(RunsGateway);
+    const inRoom = () => !!gateway.server.sockets.adapter.rooms.get(`run:${t.run.id}`)?.size;
+    await until(inRoom);
+    await t.go({ type: "begin-session" });
+    await until(() => shown === 2);
+    for (const s of gateway.server.sockets.sockets.values()) s.conn.close();
+    await until(() => !inRoom());
+    await t.go({ type: "advance-clock", minutes: 10 }); // while it's away
+    await until(inRoom);
+    await until(() => shown === 3);
+    await t.go({ type: "advance-clock", minutes: 10 });
+    await until(() => shown === 4);
+    assert.deepEqual(added, [2, 3, 4]);
+    assert.deepEqual(connection, [true, false, true]);
+  } finally {
+    stop();
+    conn.close();
+    await t.app.close();
+  }
+});

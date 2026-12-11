@@ -1,5 +1,9 @@
 import { io, type Socket } from "socket.io-client";
-import { SOCKET_EVENTS, type DraftsChanged, type DraftsJoined, type ScopeRef } from "@wanderlust/contracts";
+import {
+  RUN_EVENTS, SOCKET_EVENTS,
+  type DraftsChanged, type DraftsJoined, type Pace, type PlaybackEnded, type PlaybackFrame, type PlaybackSpan, type PlaybackStarted,
+  type RunAddress, type RunJoined, type RunUpdate, type ScopeRef,
+} from "@wanderlust/contracts";
 
 export type LiveOptions = {
   baseUrl: string;
@@ -12,6 +16,25 @@ export type Live = {
    * function. `onRefused` hears a join the server refused (not the scope's GM, or signed out).
    */
   watch(scope: ScopeRef, onChange: (c: DraftsChanged) => void, onRefused?: (r: Exclude<DraftsJoined, { ok: true }>) => void): () => void;
+  /**
+   * Hears a run's updates (API-17). Each (re)join asks from `since()`, the position the screen shows, so a dropped
+   * connection catches up on what it missed and is never left wrong. Answers a stop function.
+   */
+  watchRun(
+    run: RunAddress,
+    since: () => number,
+    onUpdate: (u: RunUpdate) => void,
+    onRefused?: (r: Exclude<RunJoined, { ok: true }>) => void,
+    onConnection?: (connected: boolean) => void,
+  ): () => void;
+  /** Plays a span of the run back (API-19): frames arrive through `onFrame`; answers the controls, or why it can't. */
+  playBack(
+    run: RunAddress,
+    span: PlaybackSpan,
+    pace: Pace,
+    onFrame: (f: PlaybackFrame) => void,
+    onEnd: (e: PlaybackEnded) => void,
+  ): Promise<{ ok: true; started: Extract<PlaybackStarted, { ok: true }>; pause(): void; resume(): void; step(): void; pace(p: Pace): void; stop(): void } | Exclude<PlaybackStarted, { ok: true }>>;
   /** Closes the connection (a page leaving). */
   close(): void;
 };
@@ -41,6 +64,54 @@ export function live(o: LiveOptions): Live {
       return () => {
         s.off("connect", join);
         s.off(SOCKET_EVENTS.changed, heard);
+      };
+    },
+    watchRun(run, since, onUpdate, onRefused, onConnection) {
+      const s = connect();
+      const join = () => {
+        onConnection?.(true);
+        void s.timeout(5000).emitWithAck(RUN_EVENTS.join, { ...run, since: since() }).then(
+          (r: RunJoined) => (r.ok ? undefined : onRefused?.(r)),
+          () => undefined,
+        );
+      };
+      const dropped = () => onConnection?.(false);
+      const heard = (u: RunUpdate) => {
+        if (u.runId === run.runId) onUpdate(u);
+      };
+      s.on("connect", join);
+      s.on("disconnect", dropped);
+      s.on(RUN_EVENTS.update, heard);
+      if (s.connected) join();
+      return () => {
+        s.off("connect", join);
+        s.off("disconnect", dropped);
+        s.off(RUN_EVENTS.update, heard);
+      };
+    },
+    async playBack(run, span, pace, onFrame, onEnd) {
+      const s = connect();
+      if (!s.connected) await new Promise<void>((ok) => s.once("connect", () => ok()));
+      const started: PlaybackStarted = await s.timeout(5000).emitWithAck(RUN_EVENTS.playbackStart, { ...run, span, pace });
+      if (!started.ok) return started;
+      const id = started.playbackId;
+      const frame = (f: PlaybackFrame) => f.playbackId === id && onFrame(f);
+      const ended = (e: PlaybackEnded) => {
+        if (e.playbackId !== id) return;
+        s.off(RUN_EVENTS.playbackFrame, frame);
+        s.off(RUN_EVENTS.playbackEnded, ended);
+        onEnd(e);
+      };
+      s.on(RUN_EVENTS.playbackFrame, frame);
+      s.on(RUN_EVENTS.playbackEnded, ended);
+      const control = (c: object) => void s.emit(RUN_EVENTS.playbackControl, { playbackId: id, ...c });
+      return {
+        ok: true, started,
+        pause: () => control({ action: "pause" }),
+        resume: () => control({ action: "resume" }),
+        step: () => control({ action: "step" }),
+        pace: (p: Pace) => control({ action: "pace", pace: p }),
+        stop: () => control({ action: "stop" }),
       };
     },
     close() {

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ACTING_AS, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary,
-  type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef } from "@wanderlust/contracts";
+import { Accepted, ACTING_AS, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary,
+  type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef } from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -74,6 +74,25 @@ export function wanderlustClient(o: ClientOptions) {
       revert: (loaded: Item) => call("DELETE", `${item(loaded.id)}/overlay`, Item, undefined, loaded.revision),
     };
   }
+  /**
+   * A run in the screens' terms (G4): its view, and `do` for a command. `do` picks the command's key once and sends the
+   * same key on every retry, so a retried or double-sent command is recorded once (EV9); "busy" and an unreachable
+   * server are retried with growing pauses before giving up. The changes arrive as updates (`live().watchRun`).
+   */
+  const playing = (worldId: string, campaignId: string, runId: string) => ({
+    view: () => call("GET", run(worldId, campaignId, runId), RunView),
+    async do(command: Command, o: { key?: string; tries?: number; pause?: (ms: number) => Promise<void> } = {}): Promise<Result<Accepted>> {
+      const idempotencyKey = o.key ?? globalThis.crypto.randomUUID();
+      const pause = o.pause ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
+      const tries = o.tries ?? 4;
+      for (let i = 1; ; i++) {
+        const r = await call("POST", `${run(worldId, campaignId, runId)}/commands`, Accepted, { idempotencyKey, command });
+        const again = !r.ok && ((r.error.error === "refused" && r.error.reason === "busy") || r.error.error === "server");
+        if (!again || i >= tries) return r;
+        await pause(250 * 2 ** (i - 1));
+      }
+    },
+  });
   const world = (worldId: string) => ({
     ...drafts({ worldId, campaignId: null }),
     publish: () => call("POST", `/worlds/${id(worldId)}/versions`, Version),
@@ -83,6 +102,9 @@ export function wanderlustClient(o: ClientOptions) {
     campaign: (campaignId: string) => ({
       ...drafts({ worldId, campaignId }),
       updateToLatest: () => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/pin`, CampaignCard),
+      runs: () => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/runs`, z.array(RunCard)),
+      newRun: (name: string) => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/runs`, RunView, { name }),
+      run: (runId: string) => playing(worldId, campaignId, runId),
     }),
   });
   return {
