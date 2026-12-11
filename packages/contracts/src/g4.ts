@@ -1,0 +1,218 @@
+import { z } from "zod";
+import { ScopeRef } from "./g3.ts";
+
+/**
+ * G4's API contracts: a run's commands (G0e API-12), its views (API-15, API-16), its room on the socket (API-17) and
+ * playback (API-19), on G4's thin slice of play: sessions, the clock, the GM's rolls and corrections (g4-tasks.md).
+ * Tier 2's slices add command types, log entries and view fields to these same shapes. Zod only.
+ */
+const Id = z.uuid();
+const When = z.iso.datetime();
+
+/** A run stream's position: 1, 2, 3… with no gaps; 0 before anything (EV3). */
+export const Position = z.number().int().nonnegative();
+export type Position = z.infer<typeof Position>;
+
+/** Game time in minutes from the start of day 1 (so 870 is "Day 1, 14:30"). */
+export const GameTime = z.number().int().nonnegative();
+export type GameTime = z.infer<typeof GameTime>;
+
+/** Who may see a roll or a correction: everyone in the run, or the GM only (EV12; witnesses per character: F3/F6). */
+export const Visibility = z.enum(["open", "gm"]);
+export type Visibility = z.infer<typeof Visibility>;
+
+export const RunStatus = z.enum(["not-started", "in-session", "between-sessions", "ended"]);
+export type RunStatus = z.infer<typeof RunStatus>;
+
+// ---- Commands (API-12) ----
+
+/** A dice expression: dice and numbers added or taken away, such as `2d6+1` or `d20-1+1d4`. Checked by the rules. */
+export const DiceExpression = z.string().trim().min(1).max(60);
+
+/** G4's commands, all the GM's, acting as no actor (EV28). Tier 2 adds the rest of G0c section 13. */
+export const Command = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("begin-session") }),
+  z.object({ type: z.literal("advance-clock"), minutes: z.number().int().min(1).max(60 * 24 * 365) }),
+  z.object({ type: z.literal("roll"), expression: DiceExpression, visibility: Visibility }),
+  z.object({ type: z.literal("correct"), note: z.string().trim().min(1).max(2000), visibility: Visibility }),
+  z.object({ type: z.literal("end-session"), summary: z.string().trim().max(4000) }),
+  z.object({ type: z.literal("end-run") }),
+]);
+export type Command = z.infer<typeof Command>;
+export type CommandType = Command["type"];
+
+/** What's sent: the command, the client's key for it (a retry sends the same key: EV9), and optionally the position the
+ * client last saw (EV3; without it the command is decided against the latest state). */
+export const CommandRequest = z.object({
+  idempotencyKey: z.string().min(8).max(100),
+  expectedPosition: Position.optional(),
+  command: Command,
+});
+export type CommandRequest = z.infer<typeof CommandRequest>;
+
+/** Accepted: the run's position after it and how many events it recorded. The changes themselves come as updates. A
+ * repeated key answers the first result again, with `repeated`. */
+export const Accepted = z.object({ position: Position, events: z.number().int().nonnegative(), repeated: z.boolean() });
+export type Accepted = z.infer<typeof Accepted>;
+
+/** Why a command was refused (422 `refused`, with the screen's sentence in `message`). `busy` is the queue's (EV8a). */
+export const RunRefusal = z.enum([
+  "not-dice",
+  "session-in-progress",
+  "no-session",
+  "run-ended",
+  "stale",
+  "busy",
+]);
+export type RunRefusal = z.infer<typeof RunRefusal>;
+
+// ---- Views (API-15, API-16) ----
+
+/** One die rolled: its sides and the face it landed on. */
+export const Die = z.object({ sides: z.number().int().min(2).max(1000), face: z.number().int().min(1) });
+
+/** A line of the run's log, in the model's terms; the screen words it. `by` is who gave it, as the viewer may know. */
+export const LogEntry = z.object({
+  position: Position,
+  at: When,
+  gameTime: GameTime,
+  by: z.string().nullable(),
+  visibility: Visibility,
+  what: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("run-created"), name: z.string() }),
+    z.object({ type: z.literal("session-begun"), session: z.number().int().min(1) }),
+    z.object({ type: z.literal("clock-advanced"), minutes: z.number().int().min(1), to: GameTime }),
+    z.object({
+      type: z.literal("rolled"),
+      expression: z.string(),
+      /** Each die in the order the expression names them, with its sign. */
+      dice: z.array(Die.extend({ sign: z.union([z.literal(1), z.literal(-1)]) })),
+      modifier: z.number().int(),
+      total: z.number().int(),
+    }),
+    z.object({ type: z.literal("corrected"), note: z.string() }),
+    z.object({ type: z.literal("session-ended"), session: z.number().int().min(1), summary: z.string() }),
+    z.object({ type: z.literal("run-ended") }),
+  ]),
+});
+export type LogEntry = z.infer<typeof LogEntry>;
+
+/** The run's state as screens show it: the part an update replaces whole. */
+export const RunState = z.object({
+  status: RunStatus,
+  /** The session in progress, or the last one held; 0 before the first. */
+  session: z.number().int().nonnegative(),
+  gameTime: GameTime,
+});
+export type RunState = z.infer<typeof RunState>;
+
+/** A run as a card in the campaign's Runs tab. The image follows Loren's rule (g4-tasks.md); null until F4/F6. */
+export const RunCard = z.object({ id: Id, name: z.string(), state: RunState, image: z.string().nullable() });
+export type RunCard = z.infer<typeof RunCard>;
+
+/** The run page's view, for its viewer, at a position (API-16): the log newest first, GM-only lines only for the GM. */
+export const RunView = z.object({
+  id: Id,
+  scope: ScopeRef,
+  name: z.string(),
+  viewer: z.enum(["gm", "spectator"]),
+  position: Position,
+  state: RunState,
+  log: z.array(LogEntry),
+});
+export type RunView = z.infer<typeof RunView>;
+
+export const CreateRun = z.object({ name: z.string().trim().min(1).max(120) });
+export type CreateRun = z.infer<typeof CreateRun>;
+
+// ---- The run's room (API-17) ----
+
+export const RunAddress = ScopeRef.extend({ runId: Id });
+export type RunAddress = z.infer<typeof RunAddress>;
+
+/** Joining a run's room: from `since`, the position the screen's view reflects. */
+export const RunJoin = RunAddress.extend({ since: Position });
+export type RunJoin = z.infer<typeof RunJoin>;
+export const RunJoined = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), error: z.enum(["not-found", "forbidden", "unauthenticated"]) }),
+]);
+export type RunJoined = z.infer<typeof RunJoined>;
+
+/** What a screen receives (EV23): the state after a commit and the log lines it added that the viewer may see, or a
+ * whole fresh view when what it missed is older than the server replays (API-17). Never events. */
+export const RunUpdate = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("changes"), runId: Id, position: Position, state: RunState, added: z.array(LogEntry) }),
+  z.object({ kind: z.literal("fresh"), runId: Id, view: RunView }),
+]);
+export type RunUpdate = z.infer<typeof RunUpdate>;
+
+// ---- Playback (API-19) ----
+
+/** A span to play back: one session, the last one held, or the whole run. */
+export const PlaybackSpan = z.discriminatedUnion("of", [
+  z.object({ of: z.literal("session"), session: z.number().int().min(1) }),
+  z.object({ of: z.literal("last-session") }),
+  z.object({ of: z.literal("whole-run") }),
+]);
+export type PlaybackSpan = z.infer<typeof PlaybackSpan>;
+
+/** As it happened (quiet gaps over ten seconds shortened to two), faster, or a step at a time. */
+export const Pace = z.enum(["as-it-happened", "4x", "16x", "step"]);
+export type Pace = z.infer<typeof Pace>;
+
+export const PlaybackStart = RunAddress.extend({ span: PlaybackSpan, pace: Pace });
+export type PlaybackStart = z.infer<typeof PlaybackStart>;
+export const PlaybackStarted = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), playbackId: Id, total: z.number().int().nonnegative(), state: RunState }),
+  z.object({ ok: z.literal(false), error: z.enum(["not-found", "forbidden", "unauthenticated", "nothing-to-play"]) }),
+]);
+export type PlaybackStarted = z.infer<typeof PlaybackStarted>;
+
+export const PlaybackControl = z.discriminatedUnion("action", [
+  z.object({ playbackId: Id, action: z.literal("pause") }),
+  z.object({ playbackId: Id, action: z.literal("resume") }),
+  z.object({ playbackId: Id, action: z.literal("step") }),
+  z.object({ playbackId: Id, action: z.literal("pace"), pace: Pace }),
+  z.object({ playbackId: Id, action: z.literal("stop") }),
+]);
+export type PlaybackControl = z.infer<typeof PlaybackControl>;
+
+/** One moment of the film: the state then and the line it adds (`index` of `total`), filtered as live play is. */
+export const PlaybackFrame = z.object({
+  playbackId: Id,
+  index: z.number().int().min(1),
+  total: z.number().int().min(1),
+  state: RunState,
+  entry: LogEntry,
+});
+export type PlaybackFrame = z.infer<typeof PlaybackFrame>;
+export const PlaybackEnded = z.object({ playbackId: Id, reason: z.enum(["finished", "stopped"]) });
+export type PlaybackEnded = z.infer<typeof PlaybackEnded>;
+
+export const RUN_EVENTS = {
+  join: "run.join",
+  update: "run.update",
+  playbackStart: "playback.start",
+  playbackControl: "playback.control",
+  playbackFrame: "playback.frame",
+  playbackEnded: "playback.ended",
+} as const;
+
+const run = "/worlds/:w/campaigns/:c/runs";
+
+/** Every G4 call. Commands need the run's GM and are refused while acting as a character; views and the room are for
+ * the GM and the run's admitted spectators (G2). */
+export const G4_ROUTES = {
+  runs: { method: "GET", path: run, body: null, answer: z.array(RunCard) },
+  createRun: { method: "POST", path: run, body: CreateRun, answer: RunView },
+  view: { method: "GET", path: `${run}/:r`, body: null, answer: RunView },
+  command: { method: "POST", path: `${run}/:r/commands`, body: CommandRequest, answer: Accepted },
+} as const;
+
+/** "Day 1, 14:30" from game time: the wording every screen uses. */
+export const gameClock = (t: GameTime): string => {
+  const day = Math.floor(t / 1440) + 1;
+  const m = t % 1440;
+  return `Day ${day}, ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
