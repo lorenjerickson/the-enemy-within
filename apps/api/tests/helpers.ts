@@ -6,10 +6,11 @@ import { createApi } from "../src/api.ts";
 import { EMAIL_CLAIM, auth0Verifier } from "../src/auth/tokens.ts";
 import { Outbox, type Mailer } from "../src/mail/mailer.ts";
 import type { Drafts } from "../src/deps.ts";
+import type { QueueSettings } from "../src/runs.queue.ts";
 
 const DOMAIN = "tenant.example.test", AUDIENCE = "https://api.example.test";
 
-export async function setUp(controllers: Type[] = [], mailer: Mailer = new Outbox(), stores?: ReturnType<typeof inMemoryRepositories>, drafts?: Drafts) {
+export async function setUp(controllers: Type[] = [], mailer: Mailer = new Outbox(), stores?: ReturnType<typeof inMemoryRepositories>, drafts?: Drafts, queue?: Partial<QueueSettings>) {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const other = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" };
@@ -20,6 +21,7 @@ export async function setUp(controllers: Type[] = [], mailer: Mailer = new Outbo
     settings: { firstAdminEmail: "loren@example.test", appBaseUrl: "http://localhost:3100" },
     mailer,
     drafts,
+    queue,
   }, controllers);
   await app.listen(0);
   const base = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;

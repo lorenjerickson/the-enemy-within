@@ -1,0 +1,68 @@
+/** The run's views in the UI's terms (G0e API-15, API-16; EV23): never events, filtered for their viewer. */
+import type { LogEntry, RunCard, RunState, RunUpdate, RunView } from "@wanderlust/contracts";
+import type { RunEvent, RunState as Folded } from "@wanderlust/engine/run";
+import type { UserId } from "@wanderlust/domain";
+import type { Appended, Recorded, RunListing, RunScope } from "@wanderlust/services";
+import type { Repos } from "./deps.ts";
+
+export const stateView = (s: Folded): RunState => ({ status: s.status, session: s.session, gameTime: s.gameTime });
+export const cardView = (r: RunListing): RunCard => ({ id: r.id, name: r.name, state: stateView(r.state), image: null });
+
+const what = (e: RunEvent): LogEntry["what"] => {
+  switch (e.type) {
+    case "RunCreated": return { type: "run-created", name: e.name };
+    case "SessionBegun": return { type: "session-begun", session: e.session };
+    case "ClockAdvanced": return { type: "clock-advanced", seconds: e.seconds, to: e.to };
+    case "RollMade": return { type: "rolled", expression: e.expression, dice: e.dice, modifier: e.modifier, total: e.total };
+    case "Corrected": return { type: "corrected", note: e.note };
+    case "SessionEnded": return { type: "session-ended", session: e.session, summary: e.summary };
+    case "RunEnded": return { type: "run-ended" };
+  }
+};
+
+/** Names for who gave the commands, as the GM sees them; a spectator is never told (EV11). */
+export async function namesFor(repos: Repos, scope: RunScope, events: Recorded[]) {
+  const names = new Map<string, string>();
+  if (scope.as !== "gm") return names;
+  for (const id of new Set(events.map((e) => e.givenBy).filter((x): x is UserId => !!x))) {
+    const a = await repos.accounts.byId(id);
+    if (a) names.set(id, a.name ?? a.email.split("@")[0]!);
+  }
+  return names;
+}
+
+export const entry = (r: Recorded, names: Map<string, string>): LogEntry => ({
+  position: r.position,
+  at: r.recordedAt.toISOString(),
+  gameTime: r.gameTime,
+  by: (r.givenBy && names.get(r.givenBy)) ?? null,
+  visibility: r.gmOnly ? "gm" : "open",
+  what: what(r.event),
+});
+
+/** Who may see a recorded event: the GM everything, anyone else what's open (EV12; per character from F3/F6). */
+export const visibleTo = (scope: RunScope, r: Recorded) => scope.as === "gm" || !r.gmOnly;
+
+export async function runView(repos: Repos, scope: RunScope): Promise<RunView> {
+  const [{ state, position }, events] = await Promise.all([repos.runs.current(scope), repos.runs.read(scope)]);
+  const upTo = events.filter((e) => e.position <= position);
+  const names = await namesFor(repos, scope, upTo);
+  return {
+    id: scope.runId,
+    scope: { worldId: scope.worldId, campaignId: scope.campaignId },
+    name: state.name,
+    viewer: scope.as === "gm" ? "gm" : "spectator",
+    position,
+    state: stateView(state),
+    log: upTo.map((e) => entry(e, names)).reverse(),
+  };
+}
+
+/** The update an append makes for one viewer (EV23). */
+export const updateFor = (scope: RunScope, appended: Appended, names: Map<string, string>): RunUpdate => ({
+  kind: "changes",
+  runId: scope.runId,
+  position: appended.position,
+  state: stateView(appended.state),
+  added: appended.events.filter((e) => visibleTo(scope, e)).map((e) => entry(e, names)).reverse(),
+});

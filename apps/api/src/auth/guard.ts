@@ -1,7 +1,7 @@
 import { Inject, Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import type { CampaignId, RunId, WorldId } from "@wanderlust/domain";
-import { authoringRefusal, forbidden, has, refused, signIn, type Account, type Scope } from "@wanderlust/services";
+import type { CampaignId, RunId, UserId, WorldId } from "@wanderlust/domain";
+import { authoringRefusal, forbidden, has, refused, signIn, type Account, type RunScope, type Scope } from "@wanderlust/services";
 import { NEED, type Need } from "./needs.ts";
 import type { Verify } from "./tokens.ts";
 import { REPOS, SETTINGS, VERIFY, type Repos, type Settings } from "../deps.ts";
@@ -47,9 +47,22 @@ export class AuthGuard implements CanActivate {
     const { w, c, r } = req.params ?? {};
     if (w) {
       const address = { worldId: w as WorldId, campaignId: c as CampaignId | undefined, runId: r as RunId | undefined };
-      scope = await this.repos.scopes.prove(account.id, address as never, need.as ?? "gm");
+      scope = need.as === "viewer"
+        ? await proveViewer(this.repos, account.id, address as never)
+        : await this.repos.scopes.prove(account.id, address as never, need.as ?? "gm");
     }
     req.signed = { account, scope, actingAs };
     return true;
+  }
+}
+
+/** A run's GM, or else one of its admitted spectators (G4): the GM's answer if neither, so nothing more is confirmed. */
+export async function proveViewer(repos: Repos, user: UserId, address: { worldId: WorldId; campaignId: CampaignId; runId: RunId }): Promise<RunScope> {
+  try {
+    return await repos.scopes.prove(user, address, "gm");
+  } catch (asGm) {
+    return repos.scopes.prove(user, address, "spectator").catch(() => {
+      throw asGm;
+    });
   }
 }

@@ -10,6 +10,10 @@ import { Outbox, type Mailer } from "./mail/mailer.ts";
 import { G2_CONTROLLERS } from "./routes.ts";
 import { ErrorsFilter } from "./errors.filter.ts";
 import { DraftsGateway } from "./drafts.gateway.ts";
+import { CqrsModule } from "@nestjs/cqrs";
+import { G4_CONTROLLERS, IssueRunCommandHandler } from "./runs.routes.ts";
+import { RunsGateway } from "./runs.gateway.ts";
+import { QUEUE_DEFAULTS, RUN_QUEUE, RunQueue, type QueueSettings } from "./runs.queue.ts";
 
 @Controller("health")
 @Needs({ public: true })
@@ -20,14 +24,18 @@ class HealthController {
   }
 }
 
-export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts };
+export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings> };
 
 /** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
   @Module({
-    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...controllers],
+    imports: [CqrsModule.forRoot()],
+    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...controllers],
     providers: [
       DraftsGateway,
+      RunsGateway,
+      IssueRunCommandHandler,
+      { provide: RUN_QUEUE, useValue: new RunQueue({ ...QUEUE_DEFAULTS, ...deps.queue }) },
       { provide: REPOS, useValue: deps.repos },
       { provide: VERIFY, useValue: deps.verify },
       { provide: SETTINGS, useValue: deps.settings },
