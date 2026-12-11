@@ -1,9 +1,69 @@
-// The new frontend's first page. Screens arrive with the Tier 2 slices, built on legacy/apps/web as the reference.
-export default function Home() {
+import Link from "next/link";
+import { api, must } from "../lib/api";
+import { ActionForm } from "../components/ActionForm";
+import { createWorld, setName } from "./actions";
+
+const ROLE_LABEL: Record<string, string> = { admin: "Admin", gm: "GM", player: "Player", spectator: "Spectator" };
+
+/** Home (G2; wording reviewed with the G2 list): who you are, your roles, your worlds. */
+export default async function Home() {
+  const client = await api();
+  const me = await must(await client.me());
+
+  if (!me.name) {
+    return (
+      <main className="narrow">
+        <h1>What should we call you?</h1>
+        <ActionForm action={setName}>
+          <label>Your name <input name="name" autoFocus required maxLength={80} /></label>
+          <button type="submit">Save</button>
+        </ActionForm>
+      </main>
+    );
+  }
+
+  const isGm = me.roles.includes("gm"), manages = isGm || me.roles.includes("admin");
+  const worlds = await Promise.all(me.worlds.map(async (w) => ({ ...w, campaigns: await must(await client.campaigns(w.id)) })));
   return (
     <main>
-      <h1>Wanderlust</h1>
-      <p>The new app is being built. The campaign still runs in the old one.</p>
+      <header className="bar">
+        <div>
+          <p>Signed in as {me.name} ({me.email})</p>
+          <p className="chips">{me.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r] ?? r}</span>)}</p>
+        </div>
+        <nav>
+          {manages && <Link href="/invite">Invite a player</Link>}
+          {manages && <Link href="/users">Users</Link>}
+          <a href="/auth/logout">Sign out</a>
+        </nav>
+      </header>
+
+      {isGm && (
+        <section>
+          <h2>Your worlds</h2>
+          {worlds.length === 0 && <p className="muted">No worlds yet.</p>}
+          <ul className="worlds">
+            {worlds.map((w) => (
+              <li key={w.id}>
+                <strong>{w.name}</strong>
+                {w.campaigns.length > 0 && <ul>{w.campaigns.map((c) => <li key={c.id}>{c.name}</li>)}</ul>}
+              </li>
+            ))}
+          </ul>
+          <ActionForm action={createWorld} className="inline">
+            <input name="name" placeholder="World name" aria-label="World name" required maxLength={120} />
+            <button type="submit">New world</button>
+          </ActionForm>
+        </section>
+      )}
+
+      <details className="rename">
+        <summary>Change your name</summary>
+        <ActionForm action={setName} className="inline">
+          <input name="name" defaultValue={me.name} aria-label="Your name" required maxLength={80} />
+          <button type="submit">Save</button>
+        </ActionForm>
+      </details>
     </main>
   );
 }
