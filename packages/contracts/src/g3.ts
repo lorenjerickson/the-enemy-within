@@ -69,7 +69,7 @@ export type CreateCampaign = z.infer<typeof CreateCampaign>;
 // ── identity ──
 
 /** The kinds the API authors so far; each Tier 2 slice adds its own. */
-export const Kind = z.enum(["item", "effect"]);
+export const Kind = z.enum(["item", "effect", "action"]);
 export type Kind = z.infer<typeof Kind>;
 /** Where an artifact is seen from: a world's draft, or a campaign's (its layer over its pinned world version). */
 export const ScopeRef = z.object({ worldId: Id, campaignId: Id.nullable() });
