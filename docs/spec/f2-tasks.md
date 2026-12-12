@@ -86,7 +86,7 @@ authoring them. The handbook-sentence grammar exists only in the frozen app (`le
 
 ## F2b. Actions: tasks
 
-Drafted 2026-12-12, after F2a merged. Waiting for Loren's go-ahead.
+Drafted 2026-12-12, after F2a merged. Approved by Loren 2026-12-12 ("F2b is approved").
 
 ### What Loren can try at the end
 
