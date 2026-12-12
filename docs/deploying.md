@@ -69,7 +69,7 @@ every password and key they print in your password manager: Fly doesn't show sec
    fly storage create -a wanderlust-staging-api -n wanderlust-staging-media
    ```
    The private address is how the web app reaches the API (Flycast). `fly storage create` sets the bucket's secrets
-   (`AWS_*`, `BUCKET_NAME`) on the API; save the keys it prints for the cut-over.
+   (`AWS_*`, `BUCKET_NAME`) on the API. The cut-over needs those keys on your Mac: save what it prints, or read them back later (see the cut-over below).
 3. **The API's secrets.**
    ```
    fly secrets set -a wanderlust-staging-api --stage \
@@ -106,5 +106,10 @@ export DATABASE_OWNER_URL=postgres://wanderlust_owner:<OWNER_PASSWORD>@localhost
 export AWS_ENDPOINT_URL_S3=https://fly.storage.tigris.dev BUCKET_NAME=wanderlust-staging-media \
   AWS_ACCESS_KEY_ID=<saved> AWS_SECRET_ACCESS_KEY=<saved> AWS_REGION=auto
 pnpm cutover --target staging --world <world id>
+```
+The bucket's values are the staging API's own secrets, not the ones in `.env.local` (those are the local RustFS's). If
+you didn't save what `fly storage create` printed, read them from the API (they print in your terminal only):
+```
+fly ssh console -a wanderlust-staging-api -C "printenv AWS_ENDPOINT_URL_S3 BUCKET_NAME AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY"
 ```
 The world must exist on staging (made in the app, by its GM). Production's cut-over is the same, after F8.
