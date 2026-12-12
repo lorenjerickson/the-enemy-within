@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
     "migrate": "node --experimental-transform-types --no-warnings src/migrate.ts",
-    "test": "node --experimental-transform-types --no-warnings --test \"tests/**/*.test.ts\"",
+    "test": "node --experimental-transform-types --no-warnings --test --test-timeout=60000 --test-force-exit \"tests/**/*.test.ts\"",
     "demo": "node --experimental-transform-types --no-warnings src/demo.ts"
   },
   "dependencies": {
