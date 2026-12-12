@@ -91,3 +91,27 @@ button.quiet { background: none; border: none; color: #2f5d8a; padding: 0 .25rem
 .dashboard .cards { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
 .dashboard .card-body { padding: .8rem 1rem; gap: .4rem; }
 .chip { white-space: nowrap; }
+
+/* F2a: the effect sentence builder */
+.builder { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: .6rem .8rem; margin: .8rem 0; display: grid; gap: .5rem; }
+.builder legend { font-weight: 600; padding: 0 .3rem; }
+.builder .toggle { display: flex; gap: .3rem; }
+.builder .rule { background: var(--soft, #f4f2ee); border-radius: 6px; padding: .4rem .6rem; }
+.builder .sentence { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; line-height: 2; }
+.builder .sentence > button:last-child { margin-left: auto; }
+.builder select, .builder input.dice, .builder input.number { width: auto; padding: .15rem .3rem; font-size: .9rem; }
+.builder input.dice { width: 5.5rem; }
+.builder input.number { width: 4.5rem; }
+.builder select.next { outline: 2px solid var(--accent, #2b4c7e); }
+.builder .amount { display: inline-flex; gap: .3rem; align-items: center; }
+.builder .text-view textarea { width: 100%; font-family: ui-monospace, monospace; line-height: 1.6; }
+.builder .suggestions { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.builder .line-status { list-style: none; padding: 0; margin: 0; }
+.small { font-size: .85rem; }
+button.small, .button.small { padding: .15rem .5rem; }
+.item-form.effect-form { max-width: 56rem; }
+.item-form .builder select, .item-form .builder input.dice, .item-form .builder input.number { width: auto; display: inline-block; margin: 0; }
+.item-form .builder input.dice { width: 5.5rem; }
+.item-form .builder input.number { width: 4.5rem; }
+.item-form .builder button.small { width: auto; }
+.item-form .builder > button.small { justify-self: start; }

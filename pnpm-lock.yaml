@@ -105,6 +105,12 @@ importers:
       '@wanderlust/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@wanderlust/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@wanderlust/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       next:
         specifier: 16.5.0
         version: 16.5.0(@types/node@22.20.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
