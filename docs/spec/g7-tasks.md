@@ -2,7 +2,7 @@
 
 The green-field plan's G7 ([greenfield-plan.md](../greenfield-plan.md)), Phase 7 of the productization plan: separate
 services in Docker, environments, the cut-over script. **This list is G7's scope: anything not on it goes to
-BACKLOG.md.** Drafted 2026-12-11 for Loren's review.
+BACKLOG.md.** Drafted 2026-12-11, approved by Loren 2026-12-11 (after questions on the cost of separate apps and on local settings: local development keeps .env.local).
 
 Today one Fly machine (`the-enemy-within`) runs the frozen app (Next.js and its live-play API) on a SQLite volume, and
 every push to main runs the checks and deploys it. The new apps (apps/web, apps/api) run only on Loren's Mac. G7 puts
