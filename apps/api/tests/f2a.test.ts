@@ -71,7 +71,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const changed = await t.call(base, t.loren, { method: "PATCH", json: { fields: { saveDc: 15 } }, ifMatch: seen.revision });
       assert.equal(changed.status, 200, JSON.stringify(changed.body));
       assert.deepEqual([changed.body.fields.saveDc, changed.body.origin], [15, "changed-here"]);
-      const back = await t.call(`${base}/revert`, t.loren, { method: "POST", ifMatch: changed.body.revision });
+      const back = await t.call(`${base}/overlay`, t.loren, { method: "DELETE", ifMatch: changed.body.revision });
       assert.deepEqual([back.body.fields.saveDc, back.body.origin], [13, "world"]);
     } finally { await t.app.close(); }
   });

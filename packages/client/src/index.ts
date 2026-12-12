@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin,
-  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened } from "@wanderlust/contracts";
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect,
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -10,6 +10,8 @@ export type Failure = ApiError | { error: "unauthenticated"; message: string } |
 export type Result<T> = { ok: true; value: T } | { ok: false; error: Failure };
 /** A save's answer: the saved item, or a failure; a conflict also carries what's saved now. */
 export type Saved = Result<Item> | { ok: false; error: Failure; saved: Item };
+/** F2a: an effect's save, the same way. */
+export type SavedEffect = Result<Effect> | { ok: false; error: Failure; saved: Effect };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
  *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
@@ -109,6 +111,22 @@ export function wanderlustClient(o: ClientOptions) {
       remove: (loaded: Item) => call("DELETE", item(loaded.id), null, undefined, loaded.revision),
       /** In a campaign: back to the world's item. */
       revert: (loaded: Item) => call("DELETE", `${item(loaded.id)}/overlay`, Item, undefined, loaded.revision),
+      /** F2a: the scope's effects (a world's first look gives it the starter library), and saving them like items. */
+      effects: {
+        list: () => call("GET", `${base}/effects`, z.array(Effect)),
+        get: (effectId: string) => call("GET", `${base}/effects/${id(effectId)}`, Effect),
+        add: (fields: EffectFields) => call("POST", `${base}/effects`, Effect, { fields }),
+        async save(loaded: Effect, changes: Partial<EffectFields>): Promise<SavedEffect> {
+          const at = `${base}/effects/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Effect, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Effect);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Effect) => call("DELETE", `${base}/effects/${id(loaded.id)}`, null, undefined, loaded.revision),
+        /** In a campaign: back to the world's effect. */
+        revert: (loaded: Effect) => call("DELETE", `${base}/effects/${id(loaded.id)}/overlay`, Effect, undefined, loaded.revision),
+      },
     };
   }
   /**

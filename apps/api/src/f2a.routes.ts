@@ -134,7 +134,7 @@ export class CampaignEffectsController extends EffectsRoutes {
   }
 
   /** Back to the world's effect: the campaign's change to it is dropped. */
-  @Post("effects/:id/revert")
+  @Delete("effects/:id/overlay")
   @Needs({ changes: true })
   async revert(@Req() req: unknown, @Param("id") id: string) {
     const s = this.scope(req);
