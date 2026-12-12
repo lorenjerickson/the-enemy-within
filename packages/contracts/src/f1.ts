@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CampaignCard, Kind, Version } from "./g3.ts";
+import { CampaignCard, Version } from "./g3.ts";
 import { RunStatus } from "./g4.ts";
 
 /**
@@ -28,7 +28,8 @@ export type Rebase = z.infer<typeof Rebase>;
 
 /** One artifact the update would bring in: added, changed (which fields) or removed upstream. */
 export const RebaseChange = z.object({
-  kind: Kind,
+  /** Any artifact kind the versions hold (items, media…), not only the kinds G3's authoring calls cover. */
+  kind: z.string(),
   id: Id,
   name: z.string(),
   change: z.enum(["added", "changed", "removed"]),
@@ -40,7 +41,7 @@ export type RebaseChange = z.infer<typeof RebaseChange>;
  * while this level still changed it. Until the choosing view exists (G0b question 9), this level's own value is kept.
  */
 export const RebaseConflict = z.object({
-  kind: Kind,
+  kind: z.string(),
   id: Id,
   name: z.string(),
   reason: z.enum(["changed-both", "removed-upstream"]),
