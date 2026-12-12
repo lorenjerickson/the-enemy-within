@@ -2,7 +2,7 @@
 
 Tier 2's second area ([greenfield-plan.md](../greenfield-plan.md) F2): G0a B1–B7 (items, creatures, effects, copies of
 effects, actions, professions and ranks, the scripts library). B8 (media) came with G6. Drafted 2026-12-12 after
-Loren's "on to F2"; **waiting for Loren's approval.**
+Loren's "on to F2"; **approved by Loren 2026-12-12 ("F2 is approved").**
 
 ## F2 is six slices, not one
 
