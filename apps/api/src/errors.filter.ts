@@ -2,6 +2,9 @@ import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from "
 import { ServiceError } from "@wanderlust/services";
 import { ZodError } from "zod";
 
+/** What a refusal carries for the screen beyond its message (G6: what still uses an asset). */
+const details = (e: ServiceError) => (e as { details?: unknown }).details;
+
 const STATUS = { refused: 422, forbidden: 403, "not-found": 404, conflict: 409, invalid: 400 } as const;
 
 /** Every failure as one of API-3's error bodies (G0e API-3); a missing or bad token is a bare 401. */
@@ -13,7 +16,8 @@ export class ErrorsFilter implements ExceptionFilter {
       // Being turned away at sign-in is about access, not a rule of play: 403.
       const status = e.kind === "refused" && e.reason === "no-account" ? 403 : STATUS[e.kind];
       return res.status(status).json(e.kind === "refused" ? { error: "refused", reason: e.reason, message: e.message }
-        : e.kind === "invalid" ? { error: "invalid", message: e.message, issues: [] } : { error: e.kind, message: e.message });
+        : e.kind === "invalid" ? { error: "invalid", message: e.message, issues: [] }
+        : { error: e.kind, message: e.message, ...(details(e) ? { details: details(e) } : {}) });
     }
     if (e instanceof ZodError) {
       return res.status(400).json({ error: "invalid", message: "That doesn't match what this call takes.",

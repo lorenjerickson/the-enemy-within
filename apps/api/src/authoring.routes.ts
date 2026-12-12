@@ -5,7 +5,7 @@ import {
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
 import {
-  invalid, notFound, refused,
+  getMedia, invalid, notFound, refused,
   type AuthoringScope, type CampaignScope, type CampaignSummary, type FoldedArtifact, type PublishedVersion, type WorldScope,
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -19,11 +19,10 @@ import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
  */
 
 /** Items made before G3's fields (G1's) read with plain defaults, so every answer matches the contract. */
-const itemFields = (f: Record<string, unknown>): ItemFields => ({
+const itemFields = (f: Record<string, unknown>): Omit<ItemFields, "image"> => ({
   name: String(f.name),
   type: (f.type as ItemFields["type"]) ?? "utility",
   description: (f.description as string) ?? "",
-  image: (f.image as string | null) ?? null,
   ...(typeof f.weight === "number" ? { weight: f.weight } : {}),
   value: (f.value as number) ?? 0,
   rarity: (f.rarity as ItemFields["rarity"]) ?? "mundane",
@@ -31,7 +30,7 @@ const itemFields = (f: Record<string, unknown>): ItemFields => ({
 });
 export const itemView = (f: FoldedArtifact<"item">): Item => ({
   id: f.id,
-  fields: itemFields(f.fields),
+  fields: { ...itemFields(f.fields), image: f.links.find((l) => l.kind === "image")?.to ?? null },
   revision: f.base,
   origin: f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world",
 });
@@ -43,6 +42,21 @@ const ifMatch = (req: unknown): number => {
   if (!/^\d+$/.test(raw)) throw invalid("Name the revision you changed in If-Match.");
   return Number(raw);
 };
+/**
+ * An item's picture is its link of kind "image" to a media asset (D14a), never a field: a picture given must be an
+ * image in the library. Gives the fields without it, and the links to write (undefined: leave them as they are).
+ */
+async function pictureOf(repos: Repos, s: AuthoringScope, fields: Partial<ItemFields>, current?: FoldedArtifact<"item">) {
+  const { image, ...rest } = fields;
+  if (image === undefined) return { fields: rest, links: undefined };
+  if (image !== null) {
+    const m = await getMedia(repos.authoring, repos.media, s as WorldScope, image as ArtifactId);
+    if (!m || m.kind !== "image") throw invalid("That picture isn't an image in the world's media.");
+  }
+  const others = (current?.links ?? []).filter((l) => l.kind !== "image").map((l) => ({ kind: l.kind, to: l.to, attrs: l.attrs ?? undefined, gmOnly: l.gmOnly }));
+  return { fields: rest, links: [...others, ...(image ? [{ kind: "image", to: image as ArtifactId }] : [])] };
+}
+
 const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: s.level === "campaign" ? s.campaignId : null });
 
 class ItemsRoutes {
@@ -69,7 +83,8 @@ class ItemsRoutes {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const { fields } = CreateItem.parse(body);
     const s = this.scope(req);
-    const made = itemView(await this.repos.authoring.create(s, { kind: "item", fields }));
+    const p = await pictureOf(this.repos, s, fields);
+    const made = itemView(await this.repos.authoring.create(s, { kind: "item", fields: p.fields as ItemFields, links: p.links }));
     this.announce(s, made.id, made.revision);
     return made;
   }
@@ -79,7 +94,8 @@ class ItemsRoutes {
   async change(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
     const { fields } = ChangeItem.parse(body);
     const s = this.scope(req);
-    const changed = itemView(await this.repos.authoring.revise(s, "item", id as ArtifactId, ifMatch(req), { fields }));
+    const p = await pictureOf(this.repos, s, fields, await this.repos.authoring.get(s, "item", id as ArtifactId));
+    const changed = itemView(await this.repos.authoring.revise(s, "item", id as ArtifactId, ifMatch(req), { fields: p.fields, ...(p.links ? { links: p.links } : {}) }));
     this.announce(s, changed.id, changed.revision);
     return changed;
   }

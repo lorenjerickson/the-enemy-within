@@ -5,6 +5,7 @@
  */
 import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
 import type { MediaRepository, MediaState } from "./media.ts";
+import { today, type UsageDay, type UsageRepository } from "./usage.ts";
 import { digest, runStatusOf, type Appended, type AppendRequest, type Recorded, type RunsRepository, type Snapshot } from "./runs.ts";
 import {
   ArtifactFields,
@@ -552,5 +553,20 @@ export function inMemoryRepositories() {
     },
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring), runs: runsRepo, media };
+  // D22a: usage per world per day.
+  const spent = new Map<string, UsageDay & { worldId: WorldId }>();
+  const usage: UsageRepository = {
+    async record(s, kind, count, bytes) {
+      const day = today(), key = `${s.worldId}|${day}|${kind}`;
+      const u = spent.get(key) ?? { worldId: s.worldId, day, kind, count: 0, bytes: 0 };
+      u.count += count;
+      u.bytes += bytes;
+      spent.set(key, u);
+    },
+    async days(s) {
+      return [...spent.values()].filter((u) => u.worldId === s.worldId).map(({ worldId: _, ...u }) => u).sort((a, b) => a.day.localeCompare(b.day) || a.kind.localeCompare(b.kind));
+    },
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs: runsRepo, media, usage };
 }

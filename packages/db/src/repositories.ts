@@ -57,6 +57,7 @@ import {
   type RunsRepository,
   type MediaRepository,
   type MediaState,
+  type UsageRepository,
 } from "@wanderlust/services";
 import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
 import { inScope, withContext, type Context } from "./tx.ts";
@@ -625,5 +626,14 @@ export function postgresRepositories(pool: pg.Pool) {
     }),
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring), runs, media };
+  const usage: UsageRepository = {
+    record: (s, kind, count, bytes) => scoped(s, async (c) => {
+      await c.query(`INSERT INTO usage (world_id, day, kind, count, bytes) VALUES ($1, (now() AT TIME ZONE 'UTC')::date, $2, $3, $4)
+        ON CONFLICT (world_id, day, kind) DO UPDATE SET count = usage.count + EXCLUDED.count, bytes = usage.bytes + EXCLUDED.bytes`, [s.worldId, kind, count, bytes]);
+    }),
+    days: (s) => scoped(s, async (c) =>
+      (await c.query("SELECT to_char(day, 'YYYY-MM-DD') AS day, kind, count, bytes::float8 AS bytes FROM usage ORDER BY day, kind")).rows),
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs, media, usage };
 }

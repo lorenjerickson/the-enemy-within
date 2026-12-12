@@ -10,10 +10,12 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  date,
   foreignKey,
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -429,6 +431,20 @@ export const mediaUpload = pgTable(
   ],
 );
 
+/** What a world spends, per day (D22a, EV52): media bytes stored and viewed (G6); OpenAI calls and runs later. */
+export const usage = pgTable(
+  "usage",
+  {
+    worldId: uuid("world_id").notNull().references(() => world.id),
+    day: date("day").notNull(),
+    kind: text("kind").notNull(),
+    count: integer("count").notNull().default(0),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+    cost: numeric("cost"),
+  },
+  (t) => [primaryKey({ columns: [t.worldId, t.day, t.kind] })],
+);
+
 /** Every table holding a world's data (D4): each gets the world policy (D23). */
 export const WORLD_TABLES = [
   "layer",
@@ -449,4 +465,5 @@ export const WORLD_TABLES = [
   "snapshot",
   "run_state",
   "media_upload",
+  "usage",
 ] as const;
