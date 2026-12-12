@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary,
-  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef } from "@wanderlust/contracts";
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin,
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened } from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -118,6 +118,13 @@ export function wanderlustClient(o: ClientOptions) {
    */
   const playing = (worldId: string, campaignId: string, runId: string) => ({
     view: () => call("GET", run(worldId, campaignId, runId), RunView),
+    /** F1: the campaign version it plays, and the latest. */
+    pin: () => call("GET", `${run(worldId, campaignId, runId)}/pin`, RunPin),
+    /** F1: what updating to campaign version `to` would do; nothing changes. */
+    previewUpdate: (to: number) => call("GET", `${run(worldId, campaignId, runId)}/rebase-preview?to=${to}`, RebasePreview),
+    /** F1: updates the run to campaign version `to`, all or nothing; recorded in its history. */
+    update: (to: number) => call("POST", `${run(worldId, campaignId, runId)}/rebase`, RebasePreview, { to }),
+    rename: (name: string) => call("PUT", `${run(worldId, campaignId, runId)}/name`, null, { name }),
     async do(command: Command, o: { key?: string; tries?: number; pause?: (ms: number) => Promise<void> } = {}): Promise<Result<Accepted>> {
       const idempotencyKey = o.key ?? globalThis.crypto.randomUUID();
       const pause = o.pause ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
@@ -165,13 +172,21 @@ export function wanderlustClient(o: ClientOptions) {
   const world = (worldId: string) => ({
     ...drafts({ worldId, campaignId: null }),
     media: media(worldId),
-    publish: () => call("POST", `/worlds/${id(worldId)}/versions`, Version),
+    publish: (note?: string | null) => call("POST", `/worlds/${id(worldId)}/versions`, Version, { note: note || null }),
+    rename: (name: string) => call("PUT", `/worlds/${id(worldId)}/name`, null, { name }),
     versions: () => call("GET", `/worlds/${id(worldId)}/versions`, z.array(Version)),
     campaigns: () => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignCard)),
     newCampaign: (name: string) => call("POST", `/worlds/${id(worldId)}/campaigns`, CampaignCard, { name }),
     campaign: (campaignId: string) => ({
       ...drafts({ worldId, campaignId }),
       updateToLatest: () => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/pin`, CampaignCard),
+      /** F1: the campaign's own versions, newest first, and publishing the next. */
+      versions: () => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/versions`, z.array(CampaignVersion)),
+      publish: (note?: string | null) => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/versions`, CampaignVersion, { note: note || null }),
+      /** F1: what moving the world pin to world version `to` would do; nothing changes. */
+      previewUpdate: (to: number) => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/rebase-preview?to=${to}`, RebasePreview),
+      update: (to: number) => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/rebase`, RebasePreview, { to }),
+      rename: (name: string) => call("PUT", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/name`, null, { name }),
       runs: () => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/runs`, z.array(RunCard)),
       newRun: (name: string) => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/runs`, RunView, { name }),
       run: (runId: string) => playing(worldId, campaignId, runId),
@@ -180,6 +195,10 @@ export function wanderlustClient(o: ClientOptions) {
   return {
     world,
     me: () => call("GET", "/me", Me),
+    /** F1: the GM's worlds, campaigns and runs, the last opened first. */
+    dashboard: () => call("GET", "/dashboard", Dashboard),
+    /** F1: tells the server what the screen just opened (for "Last opened"). */
+    opened: (o: Opened) => call("PUT", "/me/opened", null, o),
     setMyName: (name: string) => call("PUT", "/me/name", Me, { name }),
     createWorld: (world: CreateWorld) => call("POST", "/worlds", WorldSummary, world),
     campaigns: (worldId: string) => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignSummary)),
