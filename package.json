@@ -20,7 +20,8 @@
     "auth:check": "node --env-file-if-exists=.env.local apps/api/scripts/auth-check.mjs",
     "api:demo": "pnpm --filter @wanderlust/api demo",
     "engine:demo": "pnpm --filter @wanderlust/engine demo",
-    "media:copy": "pnpm --filter @wanderlust/api media:copy"
+    "media:copy": "pnpm --filter @wanderlust/api media:copy",
+    "cutover": "pnpm --filter @wanderlust/api cutover"
   },
   "devDependencies": {
     "dependency-cruiser": "^18.9.0",

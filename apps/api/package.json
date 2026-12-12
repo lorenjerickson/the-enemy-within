@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "demo": "node --import tsx scripts/demo.ts",
-    "media:copy": "node --env-file-if-exists=../../.env.local --import tsx scripts/media-copy.ts"
+    "media:copy": "node --env-file-if-exists=../../.env.local --import tsx scripts/media-copy.ts",
+    "cutover": "node --import tsx scripts/cutover.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
