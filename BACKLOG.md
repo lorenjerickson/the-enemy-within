@@ -224,7 +224,7 @@ Started 2026-12-11 (Loren: "on to G7"). Usage baseline weekly 21% (stop at 26%).
 The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F1.
 
 Started 2026-12-12 (Loren: "let's start tier 2"), branch `m/f1`. Usage baseline weekly 22% (stop at 27%). Task list
-drafted in [docs/spec/f1-tasks.md](docs/spec/f1-tasks.md), approved by Loren 2026-12-12 ("approved, continue"), wording included. Next: task 1 (contracts), then 2–9 in order. Today: world versions and a
+drafted in [docs/spec/f1-tasks.md](docs/spec/f1-tasks.md), approved by Loren 2026-12-12 ("approved, continue"), wording included. Done: 1 (packages/contracts/src/f1.ts: PublishVersion, CampaignVersion, RenameScope, Rebase, RebaseChange, RebaseConflict, RebasePreview, RunPin, Opened, Dashboard*, F1_ROUTES as path functions like G6; tests/f1.test.ts). Next: 2 the store (campaign versions, runs pinned, rebase preview three-way, last opened), then 3–9. Today: world versions and a
 campaign's pin to the latest exist; campaigns have no versions and runs pin nothing (schema has run.pinned_campaign_version_id
 and the run_pin trigger, unused by services/runs.ts); home lists worlds only; no renaming.
 
