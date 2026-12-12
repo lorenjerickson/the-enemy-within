@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary,
-  type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef } from "@wanderlust/contracts";
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary,
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef } from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -11,6 +11,27 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: Failure };
 /** A save's answer: the saved item, or a failure; a conflict also carries what's saved now. */
 export type Saved = Result<Item> | { ok: false; error: Failure; saved: Item };
 
+/** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
+ *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
+export type PutFile = (ticket: UploadTicket, file: Blob, progress: (fraction: number) => void) => Promise<boolean>;
+/** Why an upload didn't happen, in the approved wording's terms. */
+export type UploadFailure = { error: "too-large"; message: string } | { error: "not-a-media-type"; message: string } | { error: "send-failed"; message: string } | Failure;
+
+const xhrPut: PutFile = (ticket, file, progress) => new Promise((done) => {
+  const x = new XMLHttpRequest();
+  x.open("PUT", ticket.url);
+  for (const [k, v] of Object.entries(ticket.headers)) x.setRequestHeader(k, v);
+  x.upload.onprogress = (e) => e.lengthComputable && progress(e.loaded / e.total);
+  x.onload = () => done(x.status >= 200 && x.status < 300);
+  x.onerror = () => done(false);
+  x.send(file);
+});
+const fetchPut = (doFetch: typeof fetch): PutFile => async (ticket, file, progress) => {
+  const r = await doFetch(ticket.url, { method: "PUT", headers: ticket.headers, body: file }).catch(() => null);
+  progress(1);
+  return !!r?.ok;
+};
+
 export type ClientOptions = {
   baseUrl: string;
   /** The current Auth0 access token (the web app's session holds it). */
@@ -18,6 +39,8 @@ export type ClientOptions = {
   /** The character the GM or player is playing, if any (API-8). */
   actingAs?: () => string | null | undefined;
   fetch?: typeof fetch;
+  /** How a file is sent to object storage (default: XMLHttpRequest in a browser, fetch elsewhere). */
+  putFile?: PutFile;
 };
 
 export function wanderlustClient(o: ClientOptions) {
@@ -93,8 +116,42 @@ export function wanderlustClient(o: ClientOptions) {
       }
     },
   });
+  /**
+   * A world's media library (G6), for its GM. `upload` checks the file first (its type and size, in the approved
+   * wording), asks for a ticket, sends the bytes straight to object storage with progress, then registers the asset.
+   * `remove` refused while something uses the asset answers `inUse` with what uses it.
+   */
+  const media = (worldId: string) => ({
+    list: (filter: MediaFilter = {}) => {
+      const q = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
+      return call("GET", G6_ROUTES.media(id(worldId)) + (q ? `?${q}` : ""), MediaList);
+    },
+    get: (assetId: string) => call("GET", G6_ROUTES.asset(id(worldId), id(assetId)), MediaAsset),
+    change: (assetId: string, change: ChangeMedia) => call("PATCH", G6_ROUTES.asset(id(worldId), id(assetId)), MediaAsset, change),
+    async remove(assetId: string): Promise<Result<void> & { inUse?: MediaUser[] }> {
+      const r = await call<void>("DELETE", G6_ROUTES.asset(id(worldId), id(assetId)), null);
+      if (r.ok || r.error.error !== "conflict") return r;
+      const used = MediaInUse.safeParse(r.error.details);
+      return used.success ? { ...r, inUse: used.data.usedBy } : r;
+    },
+    async upload(file: { name: string; type: string; size: number; blob: Blob }, use: MediaUse, progress: (fraction: number) => void = () => {}):
+      Promise<{ ok: true; value: MediaAsset } | { ok: false; error: UploadFailure }> {
+      const kind = kindOfType(file.type);
+      if (!kind) return { ok: false, error: { error: "not-a-media-type", message: `${file.name} isn't a kind of file the library takes.` } };
+      if (file.size > MEDIA_LIMITS[kind]) {
+        return { ok: false, error: { error: "too-large", message: `${file.name} is too large (the most for ${kind} is ${formatBytes(MEDIA_LIMITS[kind])}).` } };
+      }
+      const request = UploadRequest.parse({ name: file.name, contentType: file.type, bytes: file.size, use });
+      const ticket = await call("POST", G6_ROUTES.uploads(id(worldId)), UploadTicket, request);
+      if (!ticket.ok) return ticket;
+      const put = o.putFile ?? (typeof XMLHttpRequest === "undefined" ? fetchPut(doFetch) : xhrPut);
+      if (!(await put(ticket.value, file.blob, progress))) return { ok: false, error: { error: "send-failed", message: `${file.name} couldn't be sent. Try again.` } };
+      return call("POST", G6_ROUTES.media(id(worldId)), MediaAsset, { assetId: ticket.value.assetId });
+    },
+  });
   const world = (worldId: string) => ({
     ...drafts({ worldId, campaignId: null }),
+    media: media(worldId),
     publish: () => call("POST", `/worlds/${id(worldId)}/versions`, Version),
     versions: () => call("GET", `/worlds/${id(worldId)}/versions`, z.array(Version)),
     campaigns: () => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignCard)),
