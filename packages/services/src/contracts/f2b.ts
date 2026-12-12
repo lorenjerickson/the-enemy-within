@@ -21,7 +21,7 @@ export function actionsContract(make: MakeActions) {
   };
   const bolt = {
     name: "Fire bolt", description: "A mote of flame.", kind: "action", seconds: 2, attack: "+4", damage: "1d10", damageType: "fire",
-    rangeFt: 120, targetWho: "enemy", effects: [{ name: "Burning", on: "target" }],
+    rangeFt: 120, targetWho: "enemy", effects: [{ name: "Burning", on: "target" as const }],
   };
 
   test("an action is drafted, changed in a campaign, published and carried by an update", async () => {

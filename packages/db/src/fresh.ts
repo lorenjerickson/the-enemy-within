@@ -31,8 +31,20 @@ export async function freshDatabase() {
       await ownerPool.end();
       const c = new pg.Client({ connectionString: ownerUrl() });
       await c.connect();
-      await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-      await c.end();
+      // FORCE can't end a background process of another role (autovacuum on the new database): wait for it, a few times.
+      try {
+        for (let tries = 1; ; tries++) {
+          try {
+            await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+            break;
+          } catch (e) {
+            if ((e as { code?: string }).code !== "42501" || tries === 10) throw e;
+            await new Promise((r) => setTimeout(r, 200 * tries));
+          }
+        }
+      } finally {
+        await c.end();
+      }
     },
   };
 }
