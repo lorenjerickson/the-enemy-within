@@ -1,0 +1,33 @@
+# The new web app on Fly, staging (G7). Deployed from the repository root by CI:
+#   flyctl deploy . --config apps/web/fly.toml --dockerfile apps/web/Dockerfile
+# Secrets (fly secrets set -a wanderlust-staging …): docs/deploying.md lists each.
+app = "wanderlust-staging"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_BASE_URL = "https://wanderlust-staging.fly.dev"
+  # The API on Fly's private network (Flycast: starts a stopped API machine), and where browsers reach its live gateway.
+  API_URL = "http://wanderlust-staging-api.flycast"
+  API_PUBLIC_URL = "https://wanderlust-staging-api.fly.dev"
+
+[http_service]
+  internal_port = 3100
+  force_https = true
+  # Staging stops when idle and starts on the next request.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

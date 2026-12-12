@@ -1,0 +1,39 @@
+# The new API on Fly, staging (G7). Deployed from the repository root by CI:
+#   flyctl deploy . --config apps/api/fly.toml --dockerfile apps/api/Dockerfile
+# Secrets (fly secrets set -a wanderlust-staging-api …): docs/deploying.md lists each.
+app = "wanderlust-staging-api"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  # Migrations run before the new version starts, as the schema's owner (DATABASE_OWNER_URL); if they fail, the deploy
+  # stops and the running version stays up.
+  release_command = "node --experimental-transform-types --no-warnings /app/packages/db/src/migrate.ts"
+
+[env]
+  APP_BASE_URL = "https://wanderlust-staging.fly.dev"
+
+# Browsers reach it here (the live gateway); the web app reaches it on the private network, through Flycast
+# (http://wanderlust-staging-api.flycast), which also starts a stopped machine.
+[http_service]
+  internal_port = 3001
+  # Off: Flycast is HTTP only, and a redirect to HTTPS would break the web app's private calls. Browsers use the
+  # https address (API_PUBLIC_URL).
+  force_https = false
+  # Staging stops when idle and starts on the next request (costs little; the first request waits a few seconds).
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
