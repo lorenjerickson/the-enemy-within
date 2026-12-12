@@ -1,6 +1,6 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import type { ScopeRef } from "@wanderlust/contracts";
+import type { MediaAsset, ScopeRef } from "@wanderlust/contracts";
 import { api, must } from "./api";
 
 /** Where a page is: a world, or a campaign in it, with names for headings and the path its item pages live under. */
@@ -15,6 +15,12 @@ export async function place(w: string, c?: string): Promise<Place> {
   const campaign = (await must(await client.world(w).campaigns())).find((x) => x.id === c);
   if (!campaign) notFound();
   return { scope: { worldId: w, campaignId: c }, worldName: world.name, campaignName: campaign.name, base: `/worlds/${w}/campaigns/${c}` };
+}
+
+/** The world's images (G6), for item pictures and the picker; none when the library is off or unreachable. */
+export async function worldImages(worldId: string): Promise<MediaAsset[]> {
+  const r = await (await api()).world(worldId).media.list({ kind: "image" });
+  return r.ok ? r.value.assets : [];
 }
 
 /** The typed client's drafts for a place. */

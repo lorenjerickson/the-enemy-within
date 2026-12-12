@@ -17,7 +17,7 @@ export type PutFile = (ticket: UploadTicket, file: Blob, progress: (fraction: nu
 /** Why an upload didn't happen, in the approved wording's terms. */
 export type UploadFailure = { error: "too-large"; message: string } | { error: "not-a-media-type"; message: string } | { error: "send-failed"; message: string } | Failure;
 
-const xhrPut: PutFile = (ticket, file, progress) => new Promise((done) => {
+export const xhrPut: PutFile = (ticket, file, progress) => new Promise((done) => {
   const x = new XMLHttpRequest();
   x.open("PUT", ticket.url);
   for (const [k, v] of Object.entries(ticket.headers)) x.setRequestHeader(k, v);
@@ -31,6 +31,14 @@ const fetchPut = (doFetch: typeof fetch): PutFile => async (ticket, file, progre
   progress(1);
   return !!r?.ok;
 };
+
+/** Checks a file before any call: a type the library takes, within its kind's limit; null when it's fine. */
+export function checkMediaFile(file: { name: string; type: string; size: number }): Extract<UploadFailure, { error: "too-large" | "not-a-media-type" }> | null {
+  const kind = kindOfType(file.type);
+  if (!kind) return { error: "not-a-media-type", message: `${file.name} isn't a kind of file the library takes.` };
+  if (file.size > MEDIA_LIMITS[kind]) return { error: "too-large", message: `${file.name} is too large (the most for ${kind} is ${formatBytes(MEDIA_LIMITS[kind])}).` };
+  return null;
+}
 
 export type ClientOptions = {
   baseUrl: string;
@@ -136,18 +144,17 @@ export function wanderlustClient(o: ClientOptions) {
     },
     async upload(file: { name: string; type: string; size: number; blob: Blob }, use: MediaUse, progress: (fraction: number) => void = () => {}):
       Promise<{ ok: true; value: MediaAsset } | { ok: false; error: UploadFailure }> {
-      const kind = kindOfType(file.type);
-      if (!kind) return { ok: false, error: { error: "not-a-media-type", message: `${file.name} isn't a kind of file the library takes.` } };
-      if (file.size > MEDIA_LIMITS[kind]) {
-        return { ok: false, error: { error: "too-large", message: `${file.name} is too large (the most for ${kind} is ${formatBytes(MEDIA_LIMITS[kind])}).` } };
-      }
-      const request = UploadRequest.parse({ name: file.name, contentType: file.type, bytes: file.size, use });
-      const ticket = await call("POST", G6_ROUTES.uploads(id(worldId)), UploadTicket, request);
+      const bad = checkMediaFile(file);
+      if (bad) return { ok: false, error: bad };
+      const ticket = await this.ticket({ name: file.name, contentType: file.type, bytes: file.size, use });
       if (!ticket.ok) return ticket;
       const put = o.putFile ?? (typeof XMLHttpRequest === "undefined" ? fetchPut(doFetch) : xhrPut);
       if (!(await put(ticket.value, file.blob, progress))) return { ok: false, error: { error: "send-failed", message: `${file.name} couldn't be sent. Try again.` } };
-      return call("POST", G6_ROUTES.media(id(worldId)), MediaAsset, { assetId: ticket.value.assetId });
+      return this.register(ticket.value.assetId);
     },
+    /** The steps of an upload, for a caller that sends the bytes itself (the web app: from the browser). */
+    ticket: (request: UploadRequest) => call("POST", G6_ROUTES.uploads(id(worldId)), UploadTicket, request),
+    register: (assetId: string) => call("POST", G6_ROUTES.media(id(worldId)), MediaAsset, { assetId }),
   });
   const world = (worldId: string) => ({
     ...drafts({ worldId, campaignId: null }),

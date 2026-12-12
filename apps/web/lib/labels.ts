@@ -1,4 +1,4 @@
-import type { ItemFields } from "@wanderlust/contracts";
+import type { ItemFields, MediaKind, MediaUse } from "@wanderlust/contracts";
 
 /** The words the item screens show for each value (G3 screen wording). */
 export const TYPES: Record<ItemFields["type"], string> = {
@@ -7,6 +7,13 @@ export const TYPES: Record<ItemFields["type"], string> = {
 export const RARITIES: Record<ItemFields["rarity"], string> = { mundane: "Mundane", uncommon: "Uncommon", rare: "Rare", legendary: "Legendary", unique: "Unique" };
 export const QUALITIES: Record<ItemFields["quality"], string> = { crude: "Crude", common: "Common", fine: "Fine", exquisite: "Exquisite", masterwork: "Masterwork" };
 export const FIELD_LABELS: Record<keyof ItemFields, string> = {
-  name: "Name", type: "Type", description: "Description", image: "Picture", weight: "Weight", value: "Value", rarity: "Rarity", quality: "Quality",
+  name: "Name", type: "Type", description: "Description", image: "Image", weight: "Weight", value: "Value", rarity: "Rarity", quality: "Quality",
 };
 export const BLANK_ITEM: ItemFields = { name: "", type: "utility", description: "", image: null, value: 0, rarity: "mundane", quality: "common" };
+
+/** The media screens' words (G6 screen wording). */
+export const KIND_FILTERS: Record<MediaKind, string> = { image: "Images", audio: "Audio", video: "Video" };
+export const KIND_NAMES: Record<MediaKind, string> = { image: "Image", audio: "Audio", video: "Video" };
+export const USE_FILTERS: Partial<Record<MediaUse, string>> = {
+  portrait: "Portraits", token: "Tokens", background: "Backgrounds", map: "Maps", tile: "Tiles", ambient: "Ambient sound",
+};

@@ -64,3 +64,14 @@ dialog.confirm label.prompt { margin-bottom: 1rem; } dialog.confirm textarea { w
 .invites { position: sticky; top: 0; z-index: 10; display: grid; gap: .4rem; padding: .5rem; }
 .invite { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 0 auto; max-width: 48rem; background: #eef3f8; border: 1px solid #c9d8e8; border-radius: 10px; padding: .6rem .8rem; }
 .invite span { flex: 1; }
+/* G6: the media library */
+a.chip { text-decoration: none; } a.chip[aria-current="page"] { background: #e8eef5; border-color: #2f5d8a; color: #1f3f60; }
+button.small { font-size: .82rem; padding: .2rem .6rem; }
+.dropzone { border: 2px dashed transparent; border-radius: 10px; padding: .25rem; }
+.dropzone.over { border-color: #2f5d8a; background: #f3f6fa; }
+.media-audio audio { width: 90%; }
+.picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem; max-height: 50vh; overflow: auto; padding: 0; list-style: none; }
+.picker button { padding: 0; background: white; border: 2px solid #e6e4df; border-radius: 8px; overflow: hidden; color: inherit; width: 100%; text-align: left; }
+.picker button[aria-pressed="true"] { border-color: #2f5d8a; }
+.picker .name { display: block; font-size: .8rem; padding: .2rem .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog.media-picker { width: min(40rem, 92vw); }

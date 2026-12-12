@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { draftsAt, liveUrl, type Place } from "../lib/scope";
+import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
 import { must } from "../lib/api";
 import { ItemEditor } from "./ItemEditor";
 
@@ -16,7 +16,7 @@ export async function ItemPage({ p, id }: { p: Place; id: string | null }) {
     <section>
       <p className="crumbs"><Link href={`${p.base}/items`}>{p.campaignName ? `${p.campaignName}: items` : "Items"}</Link></p>
       <h2>{item ? item.fields.name : "New item"}</h2>
-      <ItemEditor key={item?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={item} />
+      <ItemEditor key={item?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={item} images={await worldImages(p.scope.worldId)} />
     </section>
   );
 }

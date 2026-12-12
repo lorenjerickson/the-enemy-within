@@ -1,11 +1,12 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Item, ItemFields, ScopeRef } from "@wanderlust/contracts";
+import type { Item, ItemFields, MediaAsset, ScopeRef } from "@wanderlust/contracts";
 import { addItem, getItem, removeItem, revertItem, saveItem } from "../app/drafts-actions";
 import { BLANK_ITEM, FIELD_LABELS, QUALITIES, RARITIES, TYPES } from "../lib/labels";
 import { useLive } from "./useLive";
 import { useConfirm } from "./Confirm";
+import { uploadFile } from "../lib/upload";
 
 type Key = keyof ItemFields;
 const KEYS: Key[] = ["name", "type", "description", "image", "weight", "value", "rarity", "quality"];
@@ -20,8 +21,14 @@ const shown = (k: Key, v: unknown) =>
  * shows both values of each field that differs and lets the person choose. Live: another tab's save updates the page,
  * or, with unsaved changes here, says so and keeps them.
  */
-export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; base: string; url: string; initial: Item | null }) {
+export function ItemEditor({ scope, base, url, initial, images: given }: { scope: ScopeRef; base: string; url: string; initial: Item | null; images: MediaAsset[] }) {
   const router = useRouter();
+  /** The world's images, for the picture and the picker (G6); an upload from here joins them. */
+  const [images, setImages] = useState(given);
+  const picture = (id: string | null | undefined) => images.find((a) => a.id === id);
+  const chooser = useRef<HTMLDialogElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState<{ name: string; p: number } | null>(null);
   const [loaded, setLoaded] = useState<Item | null>(initial);
   const [form, setForm] = useState<ItemFields>(initial?.fields ?? BLANK_ITEM);
   /** What's saved now, and the changes this page made (only those can be "yours"). */
@@ -101,6 +108,17 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
       setNote({ text: "Back to the world's." });
     });
 
+  const show = (k: Key, v: unknown) => (k === "image" ? (v ? picture(v as string)?.name ?? "A picture" : "(none)") : shown(k, v));
+  const uploadNew = async (f: File) => {
+    setNote(null);
+    setSending({ name: f.name, p: 0 });
+    const r = await uploadFile(scope.worldId, f, "other", (p) => setSending({ name: f.name, p }));
+    setSending(null);
+    if (!r.ok) return setNote({ text: r.message, error: true });
+    setImages((all) => [r.value, ...all]);
+    set("image", r.value.id);
+  };
+
   const differs = conflict ? KEYS.filter((k) => k in conflict.mine && !same(conflict.mine[k], conflict.saved.fields[k])) : [];
   return (
     <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
@@ -114,8 +132,8 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
             {differs.map((k) => (
               <div key={k} className="both-row">
                 <span className="field">{FIELD_LABELS[k]}</span>
-                <span>{shown(k, conflict.mine[k])}</span>
-                <span>{shown(k, conflict.saved.fields[k])}</span>
+                <span>{show(k, conflict.mine[k])}</span>
+                <span>{show(k, conflict.saved.fields[k])}</span>
               </div>
             ))}
             <span />
@@ -126,7 +144,7 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
         </section>
       )}
       <fieldset disabled={busy}>
-        {form.image ? <img src={form.image} alt="" className="picture large" /> : null}
+        {picture(form.image) ? <img src={picture(form.image)!.url} alt="" className="picture large" /> : null}
         <label>Name <input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={120} autoFocus={!initial} /></label>
         <label>Type
           <select value={form.type} onChange={(e) => set("type", e.target.value as ItemFields["type"])}>
@@ -134,7 +152,14 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
           </select>
         </label>
         <label>Description <textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={4000} /></label>
-        <label>Picture <input value={form.image ?? ""} placeholder="A web address or path" onChange={(e) => set("image", e.target.value.trim() || null)} /></label>
+        <div className="row" role="group" aria-label="Image">
+          <span>Image{form.image ? `: ${picture(form.image)?.name ?? "a picture"}` : ""}</span>
+          <button type="button" className="secondary small" onClick={() => chooser.current?.showModal()}>Choose from media</button>
+          <button type="button" className="secondary small" onClick={() => file.current?.click()}>Upload new</button>
+          {form.image && <button type="button" className="secondary small" onClick={() => set("image", null)}>No image</button>}
+          <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadNew(f); }} />
+        </div>
+        {sending && <p role="status">Uploading {sending.name}: {Math.round(sending.p * 100)}% <progress max={1} value={sending.p} /></p>}
         <div className="row">
           <label>Weight <input type="number" min={0} step="any" value={form.weight ?? ""}
             onChange={(e) => set("weight", e.target.value === "" ? undefined : Number(e.target.value))} /></label>
@@ -158,6 +183,22 @@ export function ItemEditor({ scope, base, url, initial }: { scope: ScopeRef; bas
         </p>
       </fieldset>
       {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
+      <dialog ref={chooser} className="confirm media-picker" aria-labelledby="picker-title">
+        <h2 id="picker-title">Choose from media</h2>
+        {images.length ? (
+          <ul className="picker">
+            {images.map((a) => (
+              <li key={a.id}>
+                <button type="button" aria-pressed={form.image === a.id} onClick={() => { set("image", a.id); chooser.current?.close(); }}>
+                  <img src={a.url} alt="" className="picture" loading="lazy" />
+                  <span className="name">{a.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">No media yet. Upload images, audio or video to use in this world.</p>}
+        <p className="actions end"><button type="button" className="secondary" onClick={() => chooser.current?.close()}>Cancel</button></p>
+      </dialog>
     </form>
   );
 }
