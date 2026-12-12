@@ -137,3 +137,4 @@ button.small, .button.small { padding: .15rem .5rem; }
 .item-form .choice input { width: auto; margin-top: .2rem; }
 .choice.picked { border-color: var(--accent, #2b4c7e); }
 .choice > span { display: grid; gap: .1rem; }
+.interview .question[data-bad] input.dice { border-color: #b42318; outline-color: #b42318; }

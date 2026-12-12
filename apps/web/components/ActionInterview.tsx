@@ -150,7 +150,7 @@ export function ActionInterview({ scope, base, initial, effects }: { scope: Scop
             </li>
           ))}
         </ol>
-        <fieldset disabled={busy} className="question" data-question={at}>
+        <fieldset disabled={busy} className="question" data-question={at} data-bad={ok ? undefined : ""}>
           <p className="muted small">Question {i + 1} of {qs.length}</p>
           {at === "name" && (<>
             <label>What&apos;s it called, and what is it, in your words?
