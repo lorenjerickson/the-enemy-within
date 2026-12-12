@@ -18,7 +18,7 @@ test("invitations: an email and at least one role, each once; admin is never giv
 test("worlds: a name is needed and trimmed; me and users parse", () => {
   assert.equal(CreateWorld.parse({ name: "  Valdris " }).name, "Valdris");
   assert.ok(!CreateWorld.safeParse({ name: "   " }).success);
-  assert.ok(Me.safeParse({ id, name: "Loren", email: "loren@example.test", roles: ["admin", "gm"], worlds: [{ id, name: "Valdris", namingTheme: null }] }).success);
+  assert.ok(Me.safeParse({ id, name: "Loren", email: "loren@example.test", roles: ["admin", "gm"], worlds: [{ id, name: "Valdris", namingTheme: null }], watching: [{ worldId: id, campaignId: id, runId: id, runName: "Night at the inn", worldName: "Valdris", status: "in-session", session: 2 }] }).success);
   assert.ok(Users.safeParse({ users: [{ id, name: null, email: "loren@example.test", roles: ["admin"], removed: false }], suggestSecondAdmin: true }).success);
   assert.ok(!Me.safeParse({ id: "1", name: null, email: "loren@example.test", roles: [], worlds: [] }).success, "ids are UUIDs");
 });
