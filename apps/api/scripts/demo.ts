@@ -199,6 +199,15 @@ try {
   const proneHere = (await t.call(`${cw}/effects/${prone.id}`, loren)).body;
   const tuned = (await t.call(`${cw}/effects/${prone.id}`, loren, { method: "PATCH", json: { fields: { description: "Knocked flat in the mud." } }, ifMatch: proneHere.revision })).body;
   say(`  world version ${w3.number} published and the campaign updated to it; there, Prone is described "${tuned.fields.description}" (${tuned.origin})`);
+
+  say("\nF2b: actions, built by interview and read as a player's card");
+  const boltFields = { name: "Fire bolt", description: "A mote of flame.", kind: "action", seconds: 2, roll: "normal", attack: "+4", damage: "1d10", damageType: "fire",
+    boosts: [], rollGrants: [], durationAmount: 1, durationUnit: "minute", rangeFt: 120, areaShape: "", areaFt: 0, saveDc: 99, saveAttr: "agility", saveHalf: true,
+    areaLasts: false, areaAt: "", areaFires: "", targetWho: "enemy", targetCount: "one", targetN: 1, targets: "others", effects: [{ name: "Withering", on: "target" }] };
+  const boltMade = (await t.call(`${w}/actions`, loren, { method: "POST", json: { fields: boltFields } })).body;
+  say(`  written: ${boltMade.fields.name}: ${boltMade.card}`);
+  const wrong = await t.call(`${w}/actions`, loren, { method: "POST", json: { fields: { ...boltFields, name: "Bad bolt", damage: "lots" } } });
+  say(`  dice that aren't dice are refused (${wrong.status}): ${wrong.body.message}`);
 } finally {
   await t.app.close();
   await db.drop();
