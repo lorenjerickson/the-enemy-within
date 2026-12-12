@@ -1,0 +1,24 @@
+# Staging's PostgreSQL on Fly (G7). Private only: no public address; the API reaches it at
+# wanderlust-staging-db.internal:5432, and a Mac through `fly proxy 15432:5432 -a wanderlust-staging-db`.
+# Deployed once by hand (docs/deploying.md), from this folder: fly deploy --config packages/db/fly/fly.toml packages/db/fly
+# Secrets: POSTGRES_PASSWORD (the superuser), OWNER_PASSWORD and APP_PASSWORD (01-roles.sh).
+app = "wanderlust-staging-db"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  POSTGRES_USER = "postgres"
+  POSTGRES_DB = "wanderlust"
+  # A folder inside the volume, so the volume's own lost+found doesn't stop initdb.
+  PGDATA = "/var/lib/postgresql/data/pgdata"
+
+[mounts]
+  source = "wanderlust_staging_pg"
+  destination = "/var/lib/postgresql/data"
+  # Fly snapshots the volume daily; kept 5 days by default.
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
