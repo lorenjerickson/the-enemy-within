@@ -1,4 +1,4 @@
-# Local PostgreSQL for the new solution (G1; G0d D1, D23). `pnpm db:up`, `pnpm db:down`, `pnpm db:reset`.
+# Local PostgreSQL (G1; G0d D1, D23) and object storage (G6) for the new solution. `pnpm db:up`, `pnpm db:down`, `pnpm db:reset`.
 # Development only: the passwords here are not secrets. Production's database is configured by the deployment (G7).
 services:
   postgres:
@@ -18,5 +18,21 @@ services:
       timeout: 3s
       retries: 30
 
+  # Object storage for media (G6): RustFS speaks S3 like Tigris does in production. MinIO no longer publishes images.
+  # The API makes the bucket and its CORS rule on start. Development keys only, not secrets.
+  storage:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: wanderlust-dev
+      RUSTFS_SECRET_KEY: wanderlust-dev-secret
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+    ports:
+      - "9100:9000"
+      - "9101:9001"
+    volumes:
+      - wanderlust-media:/data
+
 volumes:
   wanderlust-pg:
+  wanderlust-media:

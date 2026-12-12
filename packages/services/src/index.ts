@@ -8,3 +8,4 @@ export * from "./memory.ts";
 export * from "./access.ts";
 export * from "./signin.ts";
 export * from "./runs.ts";
+export * from "./objects.ts";
