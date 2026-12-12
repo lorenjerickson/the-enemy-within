@@ -183,6 +183,22 @@ try {
   const d = (await t.call("/dashboard", loren)).body;
   for (const dw of d.worlds) say(`  dashboard: ${dw.name}${dw.lastOpened ? " (last opened)" : ""}: ${dw.campaigns.map((dc: { name: string; lastOpened: boolean; runs: { name: string; pinnedVersion: number | null }[] }) =>
     `${dc.name}${dc.lastOpened ? " (last opened)" : ""} [${dc.runs.map((r) => `${r.name} v${r.pinnedVersion}`).join(", ")}]`).join("; ")}`);
+
+  say("\nF2a: effects, the starter library and rules as sentences");
+  const effects = (await t.call(`${w}/effects`, loren)).body as { id: string; fields: { name: string }; sentences: string[]; revision: number }[];
+  say(`  the world's first look gives it the starter library: ${effects.length} conditions (${effects.slice(0, 4).map((e) => e.fields.name).join(", ")}…)`);
+  const prone = effects.find((e) => e.fields.name === "Prone")!;
+  say(`  Prone reads: ${prone.sentences.join(" ")}`);
+  const life = { applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveAttr: "fortitude", saveDc: 13, saveWhen: "end", saveAction: false, endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0 };
+  const withering = (await t.call(`${w}/effects`, loren, { method: "POST", json: { fields: { name: "Withering", description: "A creeping rot.", duration: { n: 3, unit: "rounds" }, ...life, rules: [{ when: "hit_by_source", outcome: "add", dice: "1d6", type: "necrotic" }] } } })).body;
+  say(`  written: ${withering.fields.name}: ${withering.sentences.join(" ")}`);
+  const refused = await t.call(`${w}/effects`, loren, { method: "POST", json: { fields: { ...withering.fields, name: "Rot aura", rules: [{ when: "aura", radius: 10, who: "enemy", effect: "Nowhere" }] } } });
+  say(`  a rule naming an effect that isn't there is refused (${refused.status}): ${refused.body.message}`);
+  const w3 = (await t.call(`${w}/versions`, loren, { method: "POST", json: { note: "Effects" } })).body;
+  await t.call(`${cw}/rebase`, loren, { method: "POST", json: { to: w3.number } });
+  const proneHere = (await t.call(`${cw}/effects/${prone.id}`, loren)).body;
+  const tuned = (await t.call(`${cw}/effects/${prone.id}`, loren, { method: "PATCH", json: { fields: { description: "Knocked flat in the mud." } }, ifMatch: proneHere.revision })).body;
+  say(`  world version ${w3.number} published and the campaign updated to it; there, Prone is described "${tuned.fields.description}" (${tuned.origin})`);
 } finally {
   await t.app.close();
   await db.drop();
