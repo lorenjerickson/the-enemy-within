@@ -26,8 +26,8 @@ export const ItemFields = z.object({
   name: z.string().trim().min(1).max(120),
   type: ItemType,
   description: z.string().max(4000),
-  /** A path or URL until uploads arrive (G6). */
-  image: z.string().max(2000).nullable(),
+  /** A media asset of the world's (G6), or none. */
+  image: Id.nullable(),
   weight: z.number().nonnegative().optional(),
   /** In the campaign's currency, smallest unit. */
   value: z.number().int().nonnegative(),

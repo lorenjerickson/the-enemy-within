@@ -5,7 +5,7 @@ audio and video in object storage, an asset library in the API, existing media m
 The signed-off spec: G0b M26 (a media asset, referenced by artifacts), G0d D22b (`media_asset` as an artifact, the
 bytes in object storage, the row what everything references) and D22a (usage: media bytes per world per day), G0e
 API-21 (a signed upload URL, the browser uploads directly, then the asset is registered; downloads are signed URLs
-too). **This list is G6's scope: anything not on it goes to BACKLOG.md.** Drafted 2026-12-12, for Loren's review.
+too). **This list is G6's scope: anything not on it goes to BACKLOG.md.** Drafted 2026-12-12, approved by Loren 2026-12-12 (Tigris).
 
 Today the frozen app keeps its media as files on the server's disk (`/data/images` on the Fly volume, 254 files,
 about 360 MB locally: portraits, tokens, backgrounds, map images, tiles and ambient audio), served by the app itself.
