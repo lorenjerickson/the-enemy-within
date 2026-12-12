@@ -22,8 +22,8 @@ test("ranks are cumulative: a Private eye keeps what Beat cop and Detective gave
   assert.deepEqual(a.modifiers.map((m) => `${m.value} ${m.target} from ${sourceName(m.from)}`), [
     "+1 skill:intimidation from Beat cop (Private eye)",
     "+2 skill:investigation from Detective (Private eye)",
-    "+1 attribute:wisdom from Private eye (Private eye)",
-    "+5 movement:walking from Private eye (Private eye)",
+    "+1 attribute:wisdom from Private eye",
+    "+5 movement:walking from Private eye",
   ]);
   assert.equal(a.attributes.wisdom.value, 14, "13 and the Private eye's +1");
   assert.equal(a.speeds.walking.value, 35, "30 and the Private eye's +5 ft");

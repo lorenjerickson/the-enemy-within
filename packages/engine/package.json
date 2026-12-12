@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --no-warnings --test \"tests/**/*.test.ts\""
+    "test": "node --experimental-transform-types --no-warnings --test \"tests/**/*.test.ts\"",
+    "demo": "node --experimental-transform-types --no-warnings scripts/demo.ts"
   },
   "dependencies": {
     "@wanderlust/domain": "workspace:*"

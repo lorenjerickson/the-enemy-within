@@ -117,5 +117,5 @@ export function assemble(s: ActorSources): AssembledActor {
 
 /** A source as words for the sheet: "Detective (Private eye)", "Revolver (main hand)", "Curse of the Pharaoh". */
 export function sourceName(r: SourceRef): string {
-  return r.kind === "rank" ? `${r.name} (${r.profession})` : r.kind === "item" ? `${r.name} (${r.slot})` : r.name;
+  return r.kind === "rank" ? (r.name === r.profession ? r.name : `${r.name} (${r.profession})`) : r.kind === "item" ? `${r.name} (${r.slot})` : r.name;
 }

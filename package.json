@@ -18,7 +18,8 @@
     "timing-report": "pnpm --filter @tew/web timing-report --",
     "deps": "depcruise apps packages legacy --config .dependency-cruiser.cjs --output-type err",
     "auth:check": "node --env-file-if-exists=.env.local apps/api/scripts/auth-check.mjs",
-    "api:demo": "pnpm --filter @wanderlust/api demo"
+    "api:demo": "pnpm --filter @wanderlust/api demo",
+    "engine:demo": "pnpm --filter @wanderlust/engine demo"
   },
   "devDependencies": {
     "dependency-cruiser": "^18.9.0",
