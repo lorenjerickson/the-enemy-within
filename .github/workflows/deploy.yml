@@ -25,6 +25,13 @@ jobs:
         ports: ["5433:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres -d wanderlust" --health-interval 2s --health-timeout 5s --health-retries 30
+      # The media tests (G6) use object storage, as locally (docker-compose.yml's storage: RustFS, development keys).
+      storage:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: wanderlust-dev
+          RUSTFS_SECRET_KEY: wanderlust-dev-secret
+        ports: ["9100:9000"]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
@@ -35,6 +42,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Database roles
         run: psql "postgres://postgres:postgres@localhost:5433/wanderlust" -v ON_ERROR_STOP=1 -f packages/db/docker/01-roles.sql
+      - name: Object storage ready
+        run: for i in $(seq 60); do curl -s -o /dev/null localhost:9100 && exit 0; sleep 1; done; exit 1
       - run: pnpm typecheck
       - run: pnpm deps # coupling rules (.dependency-cruiser.cjs)
       - run: pnpm test
