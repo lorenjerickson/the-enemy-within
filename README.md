@@ -1,33 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Wanderlust
 
-## Getting Started
+A bespoke virtual tabletop for one campaign. A pnpm + Turborepo monorepo: the new apps are in `apps/` (`api`, NestJS on
+port 3001; `web`, Next.js on port 3100), their packages in `packages/`, and the frozen old app in `legacy/` (see
+`AGENTS.md` and `BACKLOG.md`).
 
-First, run the development server:
+## Starting from a clean slate
+
+You need:
+
+- **Node 22.9 or newer** (`.nvmrc` says 22; `nvm install && nvm use`). Older Node fails with
+  `bad option: --experimental-transform-types` or `--env-file-if-exists`, and `pnpm install` refuses it.
+- **pnpm 10.12.4** (`corepack enable` picks up the version in `package.json`).
+- **Docker** with Compose, for the local PostgreSQL 18 (port 5433).
+- An **Auth0 development tenant** for sign-in (see `docs/spec/g2-tasks.md`), and optionally a Resend key for mail.
+
+Then:
 
 ```bash
+git clone <repository> wanderlust && cd wanderlust
+nvm install && nvm use
+corepack enable
 pnpm install
-pnpm dev
+cp .env.example .env.local     # then fill in the Auth0 values, FIRST_ADMIN_EMAIL and APP_BASE_URL
+pnpm dev                       # starts the database, runs the migrations, then the API and the web app
 ```
 
-The project uses pnpm (the version pinned in `package.json`'s `packageManager`) and Turborepo: the app is in `apps/web`, shared packages will live in `packages/`. Local data (the database, media, timing logs) stays in `data/` at the root.
+`pnpm dev` runs `pnpm db:up` (Docker; the first start creates the database roles from `packages/db/docker`),
+`pnpm db:migrate`, then both apps. Open http://localhost:3100 and sign in with `FIRST_ADMIN_EMAIL`: that account
+becomes the first admin and GM, and invites everyone else. There is no seed data; make a world from the home page.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local` at the root is the only settings file; it is git-ignored, so never commit it. The database values in
+`.env.example` match `docker-compose.yml` and are for development only.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Everyday commands
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Database, migrations, API and web app |
+| `pnpm test` / `pnpm typecheck` / `pnpm build` | Every package (the database tests need `pnpm db:up`) |
+| `pnpm db:migrate` | Apply new migrations |
+| `pnpm db:reset` | Throw the local database away and start it empty (then `pnpm db:migrate`) |
+| `pnpm api:demo` | The API's story on a fresh throwaway database, in the terminal |
+| `pnpm dev:legacy` | The frozen old app |
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+On Windows, use WSL 2 (Ubuntu) with Docker Desktop's WSL integration, and clone inside WSL's file system.

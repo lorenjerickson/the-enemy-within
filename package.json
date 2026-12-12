@@ -31,5 +31,8 @@
       "@3d-dice/dice-box",
       "better-sqlite3"
     ]
+  },
+  "engines": {
+    "node": ">=22.9"
   }
 }

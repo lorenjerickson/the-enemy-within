@@ -109,7 +109,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [P2-D1](#item-p2-d1) | A character's containers and stacks move to the tokens area | Productization | 2026-12-01 | 2026-12-04 | Containers and stacks are the characters service's (P2-6a-3, 6a-6c). |
 | [P2-D3](#item-p2-d3) | A character's rank and the catalogue's types out of `lib/db/catalog` | Productization | 2026-12-01 | 2026-12-04 | Types in `lib/catalog.ts` (P2-6a-5); rank through the characters service (6a-6a). |
 | [P2-HS](#item-p2-hs) | Hazard save: "area save" → "hazard save"; the script editor's hints | Productization | 2026-12-03 | 2026-12-03 | One save against a hazard (`hazardSave` with `when`); the script editor offers a door's `locked` and says `activate()` in the activate words. |
-| [P0](#item-p0) | Phase 0: preparation | Productization |  | 2026-11-28 | Pushed; timing baseline (`docs/baseline-2026-11-28T06:12:30.293Z.json`); Turborepo monorepo on pnpm; CI. |
+| [P0](#item-p0) | Phase 0: preparation | Productization |  | 2026-11-28 | Pushed; timing baseline (`docs/baseline-2026-11-28T06-12-30.293Z.json`); Turborepo monorepo on pnpm; CI. |
 | [P1](#item-p1) | Phase 1: domain model and engine | Productization |  | 2026-11-29 | `packages/domain`, `packages/engine`, import cycles 8 → 0, `docs/schema-draft.prisma`. [Log](docs/productization-log.md#phase-1-domain-model-and-engine-done-2026-11-29). |
 | [P2-1](#item-p2-1) | Phase 2: calendar (the pilot) | Productization | 2026-11-29 | 2026-11-29 | Service, repository and contract; the recipe in `packages/services/README.md`. |
 | [P2-2](#item-p2-2) | Phase 2: users and game sessions | Productization | 2026-11-29 | 2026-11-29 | Users with roles and access rules; logins; game nights, presence, members, the log. |
@@ -638,7 +638,7 @@ Effects' deferred item 11.
 <a id="item-p0"></a>
 ### P0. Phase 0: preparation
 
-Pushed; timing baseline (`docs/baseline-2026-11-28T06:12:30.293Z.json`); Turborepo monorepo on pnpm; CI.
+Pushed; timing baseline (`docs/baseline-2026-11-28T06-12-30.293Z.json`); Turborepo monorepo on pnpm; CI.
 
 <a id="item-p1"></a>
 ### P1. Phase 1: domain model and engine
