@@ -204,7 +204,7 @@ The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G4.
 <a id="item-g5"></a>
 ### G5. The actor
 
-The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G5.
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G5. Task list drafted 2026-12-12 for Loren's review: [docs/spec/g5-tasks.md](docs/spec/g5-tasks.md); branch `m/g5`. Usage baseline weekly 19% (stop at 24%).
 
 <a id="item-g6"></a>
 ### G6. Media in object storage
