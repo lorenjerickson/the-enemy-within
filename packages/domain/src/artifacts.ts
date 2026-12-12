@@ -110,7 +110,8 @@ export type ShapeVersion = z.infer<typeof ShapeVersion>;
  * An item's fields (the worked example of a kind's own shape): a name, and a weight if it has one. Its other fields
  * pass through until the catalogue moves over and gives them shapes.
  */
-/** G3 adds type, description and picture (a path or URL until uploads, G6); optional, so earlier drafts still read. */
+/** G3 adds type and description; optional, so earlier drafts still read. `image` was G3's picture path: from G6 a
+ *  picture is a link of kind "image" to a media asset (D14a), and this field is no longer written. */
 export const ItemFields = z.object({
   name: z.string().min(1),
   type: ItemType.optional(),
@@ -123,6 +124,16 @@ export const ItemFields = z.object({
 }).catchall(JsonValue);
 export type ItemFields = z.infer<typeof ItemFields>;
 
+/** A media asset's fields (G6, D22b): what it is; its bytes are in object storage and never change. */
+export const MediaFields = z.object({
+  name: z.string().min(1),
+  kind: z.enum(["image", "audio", "video"]),
+  use: z.enum(["portrait", "token", "background", "map", "tile", "ambient", "other"]),
+  contentType: z.string().min(1),
+  bytes: z.number().int().positive(),
+});
+export type MediaFields = z.infer<typeof MediaFields>;
+
 /**
  * Each kind's fields (G1): what the authoring contract is typed by, and what the repositories check. A kind without a
  * shape of its own yet takes the shared one (ArtifactFields); each area gives its kinds theirs as it moves over.
@@ -130,6 +141,7 @@ export type ItemFields = z.infer<typeof ItemFields>;
 export const ARTIFACT_SHAPES = {
   ...(Object.fromEntries(ARTIFACT_KINDS.map((k) => [k, ArtifactFields])) as { [K in ArtifactKind]: typeof ArtifactFields }),
   item: ItemFields,
+  media: MediaFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */

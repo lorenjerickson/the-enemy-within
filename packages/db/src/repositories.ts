@@ -55,6 +55,8 @@ import {
   type AppendRequest,
   type Recorded,
   type RunsRepository,
+  type MediaRepository,
+  type MediaState,
 } from "@wanderlust/services";
 import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
 import { inScope, withContext, type Context } from "./tx.ts";
@@ -595,5 +597,33 @@ export function postgresRepositories(pool: pg.Pool) {
     }),
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring), runs };
+  // G6: each media asset's upload state, beside its artifact (the media_upload table).
+  const uploadOf = (r: { artifact_id: string; ready: boolean; created_by: string; created_at: Date; who?: string | null }): MediaState => ({
+    id: r.artifact_id as ArtifactId, status: r.ready ? "ready" : "pending", createdBy: r.created_by as UserId,
+    createdByName: r.who ?? null, createdAt: r.created_at.toISOString(),
+  });
+  const UPLOADS_GM = "SELECT m.*, coalesce(u.name, u.email) AS who FROM media_upload m LEFT JOIN app_user u ON u.id = m.created_by";
+  const media: MediaRepository = {
+    pending: (s, id) => scoped(s, async (c) => {
+      await asGm(c, s);
+      await c.query("INSERT INTO media_upload (world_id, artifact_id, created_by) VALUES ($1, $2, $3)", [s.worldId, id, s.userId]);
+      return uploadOf((await c.query(`${UPLOADS_GM} WHERE m.artifact_id = $1`, [id])).rows[0]);
+    }),
+    ready: (s, id) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const { rowCount } = await c.query("UPDATE media_upload SET ready = true WHERE artifact_id = $1", [id]);
+      if (!rowCount) throw notFound();
+      return uploadOf((await c.query(`${UPLOADS_GM} WHERE m.artifact_id = $1`, [id])).rows[0]);
+    }),
+    states: (s) => scoped(s, async (c) => {
+      const sql = s.as === "gm" ? UPLOADS_GM : "SELECT m.* FROM media_upload m";
+      return new Map((await c.query(sql)).rows.map((r) => { const u = uploadOf(r); return [u.id, u] as const; }));
+    }),
+    forget: (s, id) => scoped(s, async (c) => {
+      await asGm(c, s);
+      await c.query("DELETE FROM media_upload WHERE artifact_id = $1", [id]);
+    }),
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs, media };
 }

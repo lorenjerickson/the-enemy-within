@@ -412,6 +412,23 @@ export const runState = pgTable(
   ],
 );
 
+/** A media asset's upload (G6, D22b): the asset is an artifact of kind media; this is whether its bytes have
+ * arrived (pending until checked, then ready) and who began it. Its bytes are at worlds/{world}/{artifact}. */
+export const mediaUpload = pgTable(
+  "media_upload",
+  {
+    worldId: uuid("world_id").notNull(),
+    artifactId: uuid("artifact_id").notNull(),
+    ready: boolean("ready").notNull().default(false),
+    createdBy: uuid("created_by").notNull().references(() => appUser.id),
+    createdAt: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.artifactId] }),
+    foreignKey({ columns: [t.worldId, t.artifactId], foreignColumns: [artifact.worldId, artifact.id] }),
+  ],
+);
+
 /** Every table holding a world's data (D4): each gets the world policy (D23). */
 export const WORLD_TABLES = [
   "layer",
@@ -431,4 +448,5 @@ export const WORLD_TABLES = [
   "event_witness",
   "snapshot",
   "run_state",
+  "media_upload",
 ] as const;

@@ -4,7 +4,7 @@
  * unique names, the world in every lookup), so a test that passes here means the same there.
  */
 import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
-import type { MediaRecord, MediaRepository } from "./media.ts";
+import type { MediaRepository, MediaState } from "./media.ts";
 import { digest, runStatusOf, type Appended, type AppendRequest, type Recorded, type RunsRepository, type Snapshot } from "./runs.ts";
 import {
   ArtifactFields,
@@ -523,49 +523,32 @@ export function inMemoryRepositories() {
     },
   };
 
-  // G6: the world's media library (one record per asset; its artifact row is implied here).
-  const assets = new Map<string, MediaRecord>();
-  const mediaIn = (s: Scope, id: string) => { const m = assets.get(id); return m && m.worldId === s.worldId ? m : undefined; };
+  // G6: each media asset's upload state, beside its artifact.
+  const uploads = new Map<string, MediaState & { worldId: WorldId }>();
   const media: MediaRepository = {
-    async begin(s, n) {
+    async pending(s, id) {
       asGm(s);
-      const m: MediaRecord = { ...n, id: newId<ArtifactId>(), worldId: s.worldId, status: "pending", createdBy: s.userId, createdByName: users.get(s.userId)?.name ?? null, createdAt: new Date().toISOString() };
-      assets.set(m.id, m);
-      return { ...m };
+      const st = { id, status: "pending" as const, createdBy: s.userId, createdByName: users.get(s.userId)?.name ?? users.get(s.userId)?.email ?? null, createdAt: new Date().toISOString(), worldId: s.worldId };
+      uploads.set(id, st);
+      const { worldId: _, ...out } = st;
+      return out;
     },
     async ready(s, id) {
       asGm(s);
-      const m = mediaIn(s, id);
-      if (!m) throw notFound();
-      m.status = "ready";
-      return { ...m };
+      const st = uploads.get(id);
+      if (!st || st.worldId !== s.worldId) throw notFound();
+      st.status = "ready";
+      const { worldId: _, ...out } = st;
+      return out;
     },
-    async get(s, id) {
+    async states(s) {
       worldOf(s.worldId);
-      const m = mediaIn(s, id);
-      return m && (m.status === "ready" || (s.as === "gm" && worldOf(s.worldId).gmUserId === s.userId)) ? { ...m } : undefined;
+      return new Map([...uploads.values()].filter((u) => u.worldId === s.worldId).map(({ worldId: _, ...u }) => [u.id, u]));
     },
-    async list(s, f = {}) {
-      worldOf(s.worldId);
-      return [...assets.values()].filter((m) => m.worldId === s.worldId && m.status === "ready" && (!f.kind || m.kind === f.kind) && (!f.use || m.use === f.use))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)).map((m) => ({ ...m }));
-    },
-    async change(s, id, c) {
+    async forget(s, id) {
       asGm(s);
-      const m = mediaIn(s, id);
-      if (!m || m.status !== "ready") throw notFound();
-      if (c.name !== undefined) m.name = c.name;
-      if (c.use !== undefined) m.use = c.use;
-      return { ...m };
-    },
-    async remove(s, id) {
-      asGm(s);
-      if (!mediaIn(s, id)) throw notFound();
-      assets.delete(id);
-    },
-    async stale(s, before) {
-      asGm(s);
-      return [...assets.values()].filter((m) => m.worldId === s.worldId && m.status === "pending" && m.createdAt < before).map((m) => ({ ...m }));
+      const st = uploads.get(id);
+      if (st?.worldId === s.worldId) uploads.delete(id);
     },
   };
 
