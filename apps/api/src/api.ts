@@ -15,6 +15,7 @@ import { G4_CONTROLLERS, IssueRunCommandHandler } from "./runs.routes.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { G6_CONTROLLERS } from "./media.routes.ts";
 import { F1_CONTROLLERS } from "./f1.routes.ts";
+import { F2A_CONTROLLERS } from "./f2a.routes.ts";
 import type { ObjectStore } from "@wanderlust/services";
 import { QUEUE_DEFAULTS, RUN_QUEUE, RunQueue, type QueueSettings } from "./runs.queue.ts";
 
@@ -33,7 +34,7 @@ export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
   @Module({
     imports: [CqrsModule.forRoot()],
-    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...controllers],
+    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...F2A_CONTROLLERS, ...controllers],
     providers: [
       DraftsGateway,
       RunsGateway,
