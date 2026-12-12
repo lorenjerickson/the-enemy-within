@@ -3,9 +3,11 @@ import { createApi } from "./api.ts";
 import { auth0Verifier } from "./auth/tokens.ts";
 import { Outbox, ResendMailer } from "./mail/mailer.ts";
 import { s3Objects, s3SettingsFromEnv } from "./media/s3.ts";
+import { checkSettings } from "./settings.ts";
 
 /** The new API (G2): PostgreSQL, Auth0 sign-in, on API_PORT (3001). Settings come from .env.local. */
 async function main() {
+  checkSettings(process.env);
   const need = (k: string) => {
     const v = process.env[k]?.trim();
     if (!v) throw new Error(`${k} is not set (see .env.example and docs/auth-and-mail.md).`);
@@ -26,4 +28,7 @@ async function main() {
   await app.listen(port);
   console.log(`API listening on port ${port}`);
 }
-void main();
+main().catch((e: unknown) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});
