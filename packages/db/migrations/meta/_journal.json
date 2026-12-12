@@ -85,6 +85,13 @@
       "when": 1797094435510,
       "tag": "0011_f1_versions_opened",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797098250207,
+      "tag": "0012_f2a_starter_effects",
+      "breakpoints": true
     }
   ]
 }

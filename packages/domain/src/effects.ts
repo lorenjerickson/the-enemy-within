@@ -78,8 +78,8 @@ export const Modifier = z.discriminatedUnion("kind", [
 ]);
 export type Modifier = z.infer<typeof Modifier>;
 
-/** An effect's rules: a name and the modifiers it applies. `builtin`: a built-in effect's key (its rules are fixed). */
-export const EffectRules = z.object({ id: EffectId, name: z.string(), description: z.string(), modifiers: z.array(Modifier), builtin: z.string().optional() });
+/** An effect's rules: a name and the modifiers it applies. */
+export const EffectRules = z.object({ id: EffectId, name: z.string(), description: z.string(), modifiers: z.array(Modifier) });
 export type EffectRules = z.infer<typeof EffectRules>;
 
 /**

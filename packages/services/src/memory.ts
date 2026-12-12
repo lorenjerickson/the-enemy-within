@@ -53,6 +53,7 @@ export function inMemoryRepositories() {
   const users = new Map<UserId, User>();
   const invitations = new Map<InvitationId, Invitation>();
   const worlds = new Map<WorldId, World>();
+  const starterClaimed = new Set<WorldId>(); // F2a: worlds given the starter library
   const campaigns = new Map<CampaignId, Campaign>();
   const runs = new Map<RunId, Run>();
   const watchers = new Map<RunId, Set<UserId>>(); // run_spectator
@@ -247,6 +248,12 @@ export function inMemoryRepositories() {
     },
     async openedLast(user) {
       return opened.get(user) ?? { worldId: null, campaignId: null, runId: null };
+    },
+    async claimStarterEffects(scope) {
+      asGm(scope);
+      if (starterClaimed.has(scope.worldId)) return false;
+      starterClaimed.add(scope.worldId);
+      return true;
     },
     async runs(scope) {
       return [...runs.values()].filter((r) => r.worldId === scope.worldId && r.campaignId === scope.campaignId).map(runSummary).sort((a, b) => a.name.localeCompare(b.name));

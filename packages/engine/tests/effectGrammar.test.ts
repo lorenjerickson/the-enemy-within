@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import {
   LIFECYCLE_SENTENCE, EFFECT_SENTENCE, MADE_EFFECT, checkRule, compile, compileLifecycle, effectSentences, effectText, idsUnder, lifecycleSentences, readRule, render, sentencesOf,
 } from "../src/effectGrammar.ts";
-import { BUILTIN_EFFECTS, BUILTIN_PIECES } from "../src/builtinEffects.ts";
+import { CONDITIONS, CONDITION_PIECES, STARTER_EFFECTS } from "../src/starterEffects.ts";
 import type { Modifier, Trigger } from "../src/effects.ts";
 import { NEW_EFFECT_LIFECYCLE } from "../src/effects.ts";
 
 // The catalog the sentences name effects from.
-const CONDITIONS: Record<number, string> = { 5: "Burning", 6: "Shielded", 7: "Frightened" };
-const nameOf = (id: number) => CONDITIONS[id] ?? `#${id}`;
-const idOf = (name: string) => Number(Object.entries(CONDITIONS).find(([, n]) => n === name)?.[0] ?? -1);
-const names = Object.values(CONDITIONS);
+const CATALOG: Record<number, string> = { 5: "Burning", 6: "Shielded", 7: "Frightened" };
+const nameOf = (id: number) => CATALOG[id] ?? `#${id}`;
+const idOf = (name: string) => Number(Object.entries(CATALOG).find(([, n]) => n === name)?.[0] ?? -1);
+const names = Object.values(CATALOG);
 
 const trig = (t: Partial<Trigger>): Trigger => ({ kind: "trigger", on: "hit", reach: "any", damage: "", damageType: "", saveAttr: "", saveDc: 12, saveHalves: true, effect: 0, effectOn: "other", ...t });
 
@@ -105,8 +105,8 @@ for (const [m, todo] of [...SAMPLES.map((m) => [m, undefined] as const), ...GAPS
   });
 }
 
-test("every built-in effect reads and compiles back to the same rules", () => {
-  for (const e of BUILTIN_EFFECTS) {
+test("every starter condition reads and compiles back to the same rules", () => {
+  for (const e of CONDITIONS) {
     const texts = effectSentences(e.modifiers);
     const back = texts.flatMap((t) => {
       const read = readRule(t, names);
@@ -119,9 +119,9 @@ test("every built-in effect reads and compiles back to the same rules", () => {
 });
 
 test("groups are said once: resistance to every type, disadvantage on every check", () => {
-  const rigid = BUILTIN_PIECES.find((e) => e.key === "rigid")!;
+  const rigid = CONDITION_PIECES.find((e) => e.key === "rigid")!;
   assert.deepEqual(effectSentences(rigid.modifiers), ["You are resistant to all damage."]);
-  const fear = BUILTIN_PIECES.find((e) => e.key === "fear")!;
+  const fear = CONDITION_PIECES.find((e) => e.key === "fear")!;
   assert.equal(effectSentences(fear.modifiers).length, 2);
   assert.equal(effectText({ modifiers: [{ kind: "forbid", what: "actions" }, { kind: "forbid", what: "movement" }] }), "You can't take actions. You can't move.");
 });
@@ -234,4 +234,14 @@ test("a speed change reads with its units", () => {
 test("an aura whose effect lasts its own duration after they leave says so (E6-6)", () => {
   const [text] = effectSentences([{ kind: "aura", effect: 7, radius: 10, who: "enemy", self: false, whenEnds: "runs" }], (id) => (id === 7 ? "Sickened" : "?"));
   assert.equal(text, "Within 10 feet of you, enemies gain the Sickened effect, which lasts its own duration after they leave.");
+});
+
+test("the starter library: every condition as sentences that compile back to its rules", () => {
+  assert.equal(STARTER_EFFECTS.length, CONDITIONS.length);
+  for (const [i, s] of STARTER_EFFECTS.entries()) {
+    const back = s.rules.flatMap((f) => compile(f, idOf).modifiers);
+    const key = (m: Modifier) => JSON.stringify(m);
+    assert.deepEqual(back.map(key).sort(), CONDITIONS[i].modifiers.map(key).sort(), s.name);
+    assert.ok(s.rules.every((f) => checkRule(f) === null), s.name);
+  }
 });

@@ -293,6 +293,10 @@ export function postgresRepositories(pool: pg.Pool) {
       const r = (await c.query("SELECT world_id, campaign_id, run_id FROM user_opened WHERE user_id = $1", [user])).rows[0];
       return { worldId: r?.world_id ?? null, campaignId: r?.campaign_id ?? null, runId: r?.run_id ?? null };
     }),
+    claimStarterEffects: (s: WorldScope) => scoped(s, async (c) => {
+      await asGm(c, s);
+      return !!(await c.query("UPDATE world SET starter_effects_at = now() WHERE id = $1 AND starter_effects_at IS NULL", [s.worldId])).rowCount;
+    }),
     admitSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
       await asGm(c, s);
       const who = await byIdIn(c, userId);

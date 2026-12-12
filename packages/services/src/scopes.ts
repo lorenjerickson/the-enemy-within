@@ -41,6 +41,11 @@ export interface ScopesRepository {
   open(user: UserId, opened: Partial<OpenedLast> & { worldId: WorldId }): Promise<void>;
   /** What the user opened last, each level; all null if nothing yet. */
   openedLast(user: UserId): Promise<OpenedLast>;
+  /**
+   * F2a: claims the world's one copy of the starter library (Loren, 2026-12-12): true for the one call that gets it
+   * (the world never had it), false ever after, so the GM's deletions stay deleted. GM only.
+   */
+  claimStarterEffects(scope: WorldScope): Promise<boolean>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */
   removeSpectator(scope: RunScope, user: UserId): Promise<void>;
   /** Who is admitted to watch the run, for its GM. */

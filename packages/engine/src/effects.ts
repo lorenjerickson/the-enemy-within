@@ -157,7 +157,6 @@ export interface EffectDef {
   name: string;
   description: string;
   modifiers: Modifier[];
-  builtin?: string; // a built-in effect's key: its rules are fixed
 }
 
 /** The domain's duration (E6): instant, permanent, or n of a unit (rounds, then clock units). */

@@ -77,6 +77,8 @@ export const world = pgTable("world", {
   gmUserId: uuid("gm_user_id").notNull().references(() => appUser.id),
   name: text("name").notNull(),
   namingTheme: text("naming_theme"),
+  /** F2a: when the world was given the starter library of effects (null: not yet). */
+  starterEffectsAt: timestamp("starter_effects_at", { withTimezone: true }),
   createdAt: created(),
 });
 

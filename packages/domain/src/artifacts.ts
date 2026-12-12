@@ -124,6 +124,17 @@ export const ItemFields = z.object({
 }).catchall(JsonValue);
 export type ItemFields = z.infer<typeof ItemFields>;
 
+/**
+ * An effect's fields (F2a): a name, its rules as the sentences they were written as (each sentence's filled blanks, the
+ * engine's grammar), its duration and lifecycle. Another effect a rule names is a link of kind "effect" (D14a), never
+ * an id in the rules. Checked in full by the API's contract; here the name and the rules' shape.
+ */
+export const EffectFields = z.object({
+  name: z.string().min(1),
+  rules: z.array(z.record(z.string(), z.union([z.string(), z.number()]))).optional(),
+}).catchall(JsonValue);
+export type EffectFields = z.infer<typeof EffectFields>;
+
 /** A media asset's fields (G6, D22b): what it is; its bytes are in object storage and never change. */
 export const MediaFields = z.object({
   name: z.string().min(1),
@@ -141,6 +152,7 @@ export type MediaFields = z.infer<typeof MediaFields>;
 export const ARTIFACT_SHAPES = {
   ...(Object.fromEntries(ARTIFACT_KINDS.map((k) => [k, ArtifactFields])) as { [K in ArtifactKind]: typeof ArtifactFields }),
   item: ItemFields,
+  effect: EffectFields,
   media: MediaFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
