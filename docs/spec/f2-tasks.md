@@ -134,6 +134,60 @@ Drafted 2026-12-12, after F2a merged. Approved by Loren 2026-12-12 ("F2b is appr
 8. **Journeys in a browser,** locally and on staging (after Loren's push).
 9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
 
+## F2c. Items, complete: tasks
+
+Items have had their basics since G3 (name, type, description, image, weight, value, rarity, quality). F2c adds the
+rest of the frozen app's item, the effects it grants while it's equipped, and its actions.
+
+### What Loren can try at the end
+
+- On an item's page, below its basics: **durability** (1–100), and the parts that fit its type, as in the frozen app:
+  - armour's **defense dice**;
+  - a weapon's **damage dice**, **to-hit**, and **range in feet** (5 = melee reach);
+  - **stackable**, with a **max stack**;
+  - a container's **capacity**;
+  - **held in** (no hands, one, two) and the **equipment slots** it can go in (none means it can't be equipped).
+- **Effects while equipped:** pick effects from the world's or campaign's effects. Each one is added as the item's own
+  copy, with its card. "Tune" changes only what a copy may change (its name, rounds, save DCs and the numbers in its
+  rules), shows whether it differs from the effect it came from, and can put it back. Each also says what happens
+  when the item is taken off: it **ends**, or it **runs out its time**.
+- **Actions:** add an action from the Actions tab's library, or write a new one with the interview. Either way it
+  becomes the item's own copy, edited in place. Its range can be "as far as the item reaches" (the weapon's range).
+- The item card in the grid adds a line for what it does (its weapon dice or defense, its effects, its actions).
+- Changing an item in a campaign, reverting, conflicts and the update preview work as they do now.
+
+### Decisions I've taken (say if you want any changed)
+
+1. **What an item holds is a copy, not a link** (the frozen app's "copies in each use"). Its effects and its actions
+   are stored inside the item, so renaming or changing the library's effect or action doesn't touch items that already
+   have it. Each copy remembers the name it came from, only to say "tuned" and to put it back.
+2. **An action copied onto an item brings copies of the effects it names**, so the item stands on its own. Actions
+   in the library keep naming effects, as F2b decided. The rename caveat stays for library actions only, and stays
+   listed in BACKLOG.
+3. **Tuning follows the frozen app's rules** (`effectCopy.ts` moves into the engine): a copy may change its name,
+   rounds, save DCs and the numbers in its rules, never which save, damage types, what ends it, stacking or wording.
+4. **Fields by type, as the frozen app:** defense dice for armour, weapon fields for weapons, capacity for containers.
+   A field that doesn't fit the type is dropped on save, not kept.
+5. **Items saved before F2c** read as durability 100, no dice, held in no hands, no slots, not stackable, no effects
+   and no actions, so nothing needs migrating (fields are JSON).
+
+### Tasks (one commit each, on `m/f2c`)
+
+1. **Contracts:** the item's new fields; `ItemEffect` (an effect's fields as a copy, the name it came from, and what
+   happens when unequipped) and `ItemAction` (an action's fields, with its effect copies); the item card in answers.
+2. **The engine:** port `effectCopy.ts` (tunables, tune, tuned, put back) with its tests; an item's card line; an
+   item action's card read from its own copies and the item's range.
+3. **The store:** the domain shape for items grows; a contract test that an item with tuned copies survives draft,
+   campaign change, publish and update, on memory and PostgreSQL, and that renaming the library's effect leaves it.
+4. **The API:** items accept and check the new fields (dice, slots, a tuned copy only changing what it may), say
+   which and why; "copy this effect / action onto this item" fills the copy from the scope's library.
+5. **The typed client:** items' new fields and copy calls.
+6. **Screens:** the item page's new fields by type; effects while equipped with Tune; actions added from the library
+   or written with the interview; the card line in the grid; wording shown to Loren.
+7. **End to end and the demo.**
+8. **Journeys in a browser,** locally and on staging (after Loren's push).
+9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
+
 ## Later slices
 
 F2b–F2f each get their own task list like F2a's, drafted when the slice before is merged, so each starts from what
