@@ -29,7 +29,7 @@ import {
 } from "@wanderlust/domain";
 import { actingRefusal } from "./access.ts";
 import type { Account, AccountsRepository, Invitation } from "./accounts.ts";
-import { typedByKind, type FoldedArtifact, type FoldedLink, type LinkInput, type UntypedAuthoring } from "./authoring.ts";
+import { typedByKind, type FoldedArtifact, type FoldedLink, type LayerEntry, type LinkInput, type PublishedVersion, type UntypedAuthoring } from "./authoring.ts";
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
@@ -43,7 +43,7 @@ type Run = { worldId: WorldId; id: RunId; campaignId: CampaignId; name: string; 
 type Artifact = { worldId: WorldId; id: ArtifactId; kind: ArtifactKind; origin: LayerId; author: UserId; authorRole: AuthorRole };
 type Revision = { worldId: WorldId; artifactId: ArtifactId; layer: LayerId; number: number; fields: ArtifactFields; gmFields: ArtifactFields | null; tombstone: boolean };
 type Link = { worldId: WorldId; layer: LayerId; id: LinkId; from: ArtifactId; kind: string; to: ArtifactId; attrs: Json | null; gmOnly: boolean; tombstone: boolean; number: number };
-type Version = { worldId: WorldId; id: VersionId; layer: LayerId; number: number; publishedAt: Date; base: VersionId | null; revisions: Map<ArtifactId, Revision>; links: Link[] };
+type Version = { worldId: WorldId; id: VersionId; layer: LayerId; number: number; publishedAt: Date; base: VersionId | null; note: string | null; revisions: Map<ArtifactId, Revision>; links: Link[] };
 
 const sortedRoles = (roles: Iterable<AccountRole>) => [...new Set(roles)].sort();
 const nameOf = (f: ArtifactFields | undefined) => (typeof f?.name === "string" ? f.name : "");
@@ -294,6 +294,8 @@ export function inMemoryRepositories() {
     revision: (a) => v.revisions.get(a),
     links: (a) => v.links.filter((l) => l.from === a),
   });
+  const versionView = (v: Version): PublishedVersion =>
+    ({ id: v.id, number: v.number, publishedAt: v.publishedAt, note: v.note, base: v.base ? versions.get(v.base)!.number : null });
   const layerOf = (scope: AuthoringScope) => (scope.level === "world" ? layers.get(worldOf(scope.worldId).layer)! : layers.get(campaignOf(scope).layer)!);
   const sources = (scope: AuthoringScope): Source[] => {
     if (scope.level === "world") return [draft(layerOf(scope))];
@@ -418,7 +420,7 @@ export function inMemoryRepositories() {
         .flatMap((a) => fold(scope, a) ?? [])
         .sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id));
     },
-    async publish(scope) {
+    async publish(scope, note = null) {
       asGm(scope);
       const layer = layerOf(scope);
       const v: Version = {
@@ -428,12 +430,27 @@ export function inMemoryRepositories() {
         number: (latestVersion(layer.id)?.number ?? 0) + 1,
         publishedAt: new Date(),
         base: scope.level === "campaign" ? campaignOf(scope).pin : null,
+        note: note || null,
         revisions: new Map(),
         links: latestLinks(links.filter((l) => l.layer === layer.id)),
       };
       for (const r of revisions) if (r.layer === layer.id && (v.revisions.get(r.artifactId)?.number ?? 0) < r.number) v.revisions.set(r.artifactId, r);
       versions.set(v.id, v);
-      return { id: v.id, number: v.number, publishedAt: v.publishedAt };
+      return versionView(v);
+    },
+    async contents(scope, version) {
+      asGm(scope);
+      const entry = (r: Revision): LayerEntry => ({ kind: artifacts.get(r.artifactId)!.kind, fields: r.fields, gmFields: r.gmFields, removed: r.tombstone });
+      const out = new Map<ArtifactId, LayerEntry>();
+      if (version === null) {
+        const layer = layerOf(scope).id;
+        for (const r of revisions) if (r.layer === layer && (latestIn(layer, r.artifactId) === r)) out.set(r.artifactId, entry(r));
+        return out;
+      }
+      const v = versions.get(version);
+      if (!v || v.worldId !== scope.worldId) throw notFound();
+      for (const [a, r] of v.revisions) out.set(a, entry(r));
+      return out;
     },
     async pin(scope, worldVersion) {
       asGm(scope);
@@ -444,8 +461,7 @@ export function inMemoryRepositories() {
     },
     async versions(scope) {
       const layer = layerOf(scope).id;
-      return [...versions.values()].filter((v) => v.layer === layer).sort((x, y) => y.number - x.number)
-        .map((v) => ({ id: v.id, number: v.number, publishedAt: v.publishedAt }));
+      return [...versions.values()].filter((v) => v.layer === layer).sort((x, y) => y.number - x.number).map(versionView);
     },
     async revert(scope, kind, id, base) {
       asGm(scope);

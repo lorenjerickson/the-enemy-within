@@ -106,6 +106,7 @@ export const version = pgTable(
     baseVersionId: uuid("base_version_id"), // a campaign version's world pin
     publishedBy: uuid("published_by").notNull().references(() => appUser.id),
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+    note: text("note"), // F1: the publisher's note, optional
   },
   (t) => [
     primaryKey({ columns: [t.worldId, t.id] }),
@@ -468,3 +469,15 @@ export const WORLD_TABLES = [
   "media_upload",
   "usage",
 ] as const;
+
+/**
+ * What a user opened last (F1, A6): the world, campaign and run, each kept until another of its level is opened, so the
+ * dashboard can mark and list them first. One row per user, only theirs (row security on app_user_id()).
+ */
+export const userOpened = pgTable("user_opened", {
+  userId: uuid("user_id").primaryKey().references(() => appUser.id),
+  worldId: uuid("world_id"),
+  campaignId: uuid("campaign_id"),
+  runId: uuid("run_id"),
+  openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+});

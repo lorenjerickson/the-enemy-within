@@ -11,3 +11,4 @@ export * from "./runs.ts";
 export * from "./objects.ts";
 export * from "./media.ts";
 export * from "./usage.ts";
+export * from "./rebase.ts";

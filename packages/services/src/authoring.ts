@@ -44,7 +44,11 @@ export type ArtifactChange<K extends ArtifactKind = ArtifactKind> = {
   links?: LinkInput[];
 };
 
-export type PublishedVersion = { id: VersionId; number: number; publishedAt: Date };
+/** A published version (G3); F1 adds its note and, for a campaign's, the number of the world version it pinned. */
+export type PublishedVersion = { id: VersionId; number: number; publishedAt: Date; note: string | null; base: number | null };
+
+/** One artifact's contribution in one layer, at a version or in the draft (F1's rebase preview compares these). */
+export type LayerEntry = { kind: ArtifactKind; fields: ArtifactFields; gmFields: ArtifactFields | null; removed: boolean };
 
 /**
  * Typed by kind (G1): each call names the kind, so fields are that kind's shape (FieldsOf, the domain's registry), and
@@ -66,7 +70,12 @@ export interface AuthoringRepository {
   /** Every artifact of a kind the scope sees in its draft, by name. */
   list<K extends ArtifactKind>(scope: AuthoringScope, kind: K): Promise<FoldedArtifact<K>[]>;
   /** Publishes the scope's layer as its next version: every artifact and link it holds, at its latest revision. */
-  publish(scope: AuthoringScope): Promise<PublishedVersion>;
+  publish(scope: AuthoringScope, note?: string | null): Promise<PublishedVersion>;
+  /**
+   * A layer's own contributions (F1): with a version, what that version holds (any version in the scope's world, of
+   * the world's layer or one of its campaigns'); with null, the scope's own layer's draft. The world's GM only.
+   */
+  contents(scope: AuthoringScope, version: VersionId | null): Promise<Map<ArtifactId, LayerEntry>>;
   /** Pins a campaign to one of its world's versions; not found if it isn't one. */
   pin(scope: CampaignScope, worldVersion: VersionId): Promise<void>;
   /** The scope's layer's versions, newest first (G3). */
@@ -88,7 +97,8 @@ export type UntypedAuthoring = {
   remove(scope: AuthoringScope, kind: ArtifactKind, id: ArtifactId, base: number): Promise<void>;
   get(scope: AuthoringScope, kind: ArtifactKind, id: ArtifactId): Promise<FoldedArtifact | undefined>;
   list(scope: AuthoringScope, kind: ArtifactKind): Promise<FoldedArtifact[]>;
-  publish(scope: AuthoringScope): Promise<PublishedVersion>;
+  publish(scope: AuthoringScope, note?: string | null): Promise<PublishedVersion>;
+  contents(scope: AuthoringScope, version: VersionId | null): Promise<Map<ArtifactId, LayerEntry>>;
   pin(scope: CampaignScope, worldVersion: VersionId): Promise<void>;
   versions(scope: AuthoringScope): Promise<PublishedVersion[]>;
   revert(scope: CampaignScope, kind: ArtifactKind, id: ArtifactId, base: number): Promise<FoldedArtifact>;

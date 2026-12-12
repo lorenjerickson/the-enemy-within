@@ -36,6 +36,8 @@ import {
   type Address,
   typedByKind,
   type UntypedAuthoring,
+  type LayerEntry,
+  type PublishedVersion,
   type AuthoringScope,
   type CampaignScope,
   type CampaignSummary,
@@ -210,6 +212,9 @@ export function postgresRepositories(pool: pg.Pool) {
     if (!rows[0]) throw notFound();
     if (s.as !== "gm" || rows[0].gm_user_id !== s.userId) throw forbidden("Only the world's GM can do that.");
   };
+  const VERSIONS = "SELECT v.id, v.number, v.published_at, v.note, b.number AS base_number FROM version v LEFT JOIN version b ON b.id = v.base_version_id";
+  const versionView = (r: { id: VersionId; number: number; published_at: Date; note: string | null; base_number: number | null }): PublishedVersion =>
+    ({ id: r.id, number: r.number, publishedAt: r.published_at, note: r.note, base: r.base_number });
   const CAMPAIGNS = "SELECT c.*, v.number AS pinned_number FROM campaign c LEFT JOIN version v ON v.id = c.pinned_world_version_id";
   /** Makes a run with its run layer, pinned to the campaign's latest published version (or none), in c's transaction. */
   const makeRun = async (c: Client, s: CampaignScope, name: string) => {
@@ -458,13 +463,13 @@ export function postgresRepositories(pool: pg.Pool) {
     get: (s, kind, id) => scoped(s, (c) => getIn(c, s, id, kind)),
     list: (s, kind: ArtifactKind) => scoped(s, async (c) =>
       (await folded(c, s, "AND a.kind = $3", [kind])).sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id))),
-    publish: (s) => scoped(s, async (c) => {
+    publish: (s, note = null) => scoped(s, async (c) => {
       await asGm(c, s);
       const { layer, pin } = await stackOf(c, s);
       const number = (await c.query("SELECT COALESCE(max(number), 0) + 1 AS n FROM version WHERE layer_id = $1", [layer])).rows[0].n;
       const id = newId<VersionId>();
-      await c.query("INSERT INTO version (world_id, id, layer_id, number, base_version_id, published_by) VALUES ($1, $2, $3, $4, $5, $6)",
-        [s.worldId, id, layer, number, s.level === "campaign" ? pin : null, s.userId]);
+      await c.query("INSERT INTO version (world_id, id, layer_id, number, base_version_id, published_by, note) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [s.worldId, id, layer, number, s.level === "campaign" ? pin : null, s.userId, note || null]);
       await c.query(
         `INSERT INTO manifest_entry (world_id, version_id, artifact_id, revision_layer_id, revision_number)
          SELECT DISTINCT ON (artifact_id) world_id, $1::uuid, artifact_id, layer_id, number FROM revision WHERE layer_id = $2
@@ -473,7 +478,27 @@ export function postgresRepositories(pool: pg.Pool) {
         `INSERT INTO manifest_link (world_id, version_id, link_id)
          SELECT world_id, $1::uuid, id FROM (SELECT DISTINCT ON (from_artifact_id, kind, to_artifact_id) * FROM link WHERE layer_id = $2
            ORDER BY from_artifact_id, kind, to_artifact_id, created_at DESC, number DESC) latest`, [id, layer]);
-      return { id, number, publishedAt: (await c.query("SELECT published_at FROM version WHERE id = $1", [id])).rows[0].published_at };
+      return versionView((await c.query(`${VERSIONS} WHERE v.id = $1`, [id])).rows[0]);
+    }),
+    contents: (s, version) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const out = new Map<ArtifactId, LayerEntry>();
+      const add = (rows: { artifact_id: ArtifactId; kind: ArtifactKind; fields: ArtifactFields; gm_fields: ArtifactFields | null; tombstone: boolean }[]) => {
+        for (const r of rows) out.set(r.artifact_id, { kind: r.kind, fields: r.fields, gmFields: r.gm_fields, removed: r.tombstone });
+        return out;
+      };
+      if (version === null) {
+        const { layer } = await stackOf(c, s);
+        return add((await c.query(
+          `SELECT DISTINCT ON (r.artifact_id) r.artifact_id, a.kind, r.fields, r.gm_fields, r.tombstone FROM revision r
+           JOIN artifact a ON a.id = r.artifact_id WHERE r.layer_id = $1 ORDER BY r.artifact_id, r.number DESC`, [layer])).rows);
+      }
+      if (!isId(version) || !(await c.query("SELECT 1 FROM version WHERE id = $1", [version])).rowCount) throw notFound();
+      return add((await c.query(
+        `SELECT m.artifact_id, a.kind, r.fields, r.gm_fields, r.tombstone FROM manifest_entry m
+         JOIN artifact a ON a.id = m.artifact_id
+         JOIN revision r ON r.artifact_id = m.artifact_id AND r.layer_id = m.revision_layer_id AND r.number = m.revision_number
+         WHERE m.version_id = $1`, [version])).rows);
     }),
     pin: (s, worldVersion) => scoped(s, async (c) => {
       await asGm(c, s);
@@ -485,8 +510,7 @@ export function postgresRepositories(pool: pg.Pool) {
     }),
     versions: (s) => scoped(s, async (c) => {
       const { layer } = await stackOf(c, s);
-      return (await c.query("SELECT id, number, published_at FROM version WHERE layer_id = $1 ORDER BY number DESC", [layer])).rows
-        .map((r) => ({ id: r.id, number: r.number, publishedAt: r.published_at }));
+      return (await c.query(`${VERSIONS} WHERE v.layer_id = $1 ORDER BY v.number DESC`, [layer])).rows.map(versionView);
     }),
     revert: (s, kind, id, base) => scoped(s, async (c) => {
       await asGm(c, s);
