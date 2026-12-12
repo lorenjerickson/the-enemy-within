@@ -11,7 +11,7 @@ import { SPEED_CHANGE_UNITS } from "./speed.ts";
  */
 import { DAMAGE_TYPES, type RollKind } from "./actions.ts";
 import { ATTRIBUTES, type Attribute } from "./attributes.ts";
-import { landingRounds, modifiersOf, type Duration, type Lifecycle, type Modifier, forRounds, type TimeUnit } from "./effects.ts";
+import { landingRounds, modifiersOf, NEW_EFFECT_LIFECYCLE, type Duration, type Effect, type Lifecycle, type Modifier, forRounds, type TimeUnit } from "./effects.ts";
 import { MODIFIER_TARGET_GROUPS, SKILLS, type ModifierTarget } from "./modifiers.ts";
 import { isDiceFormula } from "./itemTypes.ts";
 import { VFX_KINDS, LOOK_LABELS as EFFECT_LABELS, type VfxKind } from "./looks.ts";
@@ -593,4 +593,18 @@ export function lifecycleSentences(c: Lifecycle & { duration: Duration }): Fille
   for (const [flag, v] of [[c.endsOnDamage, "damage"], [c.endsOnAttack, "attack"], [c.endsOnTrigger, "trigger"], [c.concentration, "concentration"]] as const) if (flag) out.push({ rule: "ends", ends: v });
   if (c.reapply && c.reapply !== "refresh") out.push({ rule: "again", again: c.reapply, ...(c.reapply === "stack" && c.stackLimit ? { limit: 1, stack_limit: c.stackLimit } : {}) });
   return out;
+}
+
+/**
+ * An authored effect (F2a's fields) as the engine runs it: its rules compiled (another effect a rule names found by
+ * `idOf`), its lifecycle as written. A rule that no longer compiles is left out. Used to read an action's card (F2b).
+ */
+export function effectFromFields(
+  f: { name: string; description?: string; rules?: Filled[]; duration?: Duration } & Partial<Lifecycle>,
+  id = 0,
+  idOf: (name: string) => number = () => -1,
+): Effect {
+  const { name, description = "", rules = [], duration = "instant", ...lifecycle } = f;
+  const modifiers = rules.flatMap((r) => { try { return compile(r, idOf).modifiers; } catch { return []; } });
+  return { ...NEW_EFFECT_LIFECYCLE, ...lifecycle, id, name, description, modifiers, duration };
 }
