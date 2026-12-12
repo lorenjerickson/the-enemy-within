@@ -195,4 +195,4 @@ export function actionSentence(g: UsableAction): string {
 }
 
 /** An action's card from its fields, its effects found by name (an effect that isn't there is left out). */
-export const actionCard = (a: ActionFields, effectOf: (name: string) => Effect | undefined) => actionSentence(usableOf(a, effectOf));
+export const actionCard = (a: ActionFields, effectOf: (name: string) => Effect | undefined, itemRange = 5) => actionSentence(usableOf(a, effectOf, itemRange));
