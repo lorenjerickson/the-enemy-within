@@ -121,6 +121,13 @@ export const ItemFields = z.object({
   value: z.number().int().nonnegative().optional(),
   rarity: z.enum(["mundane", "uncommon", "rare", "legendary", "unique"]).optional(),
   quality: z.enum(["crude", "common", "fine", "exquisite", "masterwork"]).optional(),
+  /** F2c: what it holds are its own copies (a name each, and the library name they came from), never identities. */
+  effects: z.array(z.object({ from: z.string(), effect: z.object({ name: z.string().min(1) }).catchall(JsonValue), whenUnequipped: z.enum(["ends", "runs"]) })).optional(),
+  actions: z.array(z.object({
+    from: z.string(),
+    action: z.object({ name: z.string().min(1) }).catchall(JsonValue),
+    effects: z.array(z.object({ from: z.string(), effect: z.object({ name: z.string().min(1) }).catchall(JsonValue) })),
+  })).optional(),
 }).catchall(JsonValue);
 export type ItemFields = z.infer<typeof ItemFields>;
 
