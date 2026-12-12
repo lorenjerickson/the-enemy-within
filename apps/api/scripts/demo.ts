@@ -208,6 +208,17 @@ try {
   say(`  written: ${boltMade.fields.name}: ${boltMade.card}`);
   const wrong = await t.call(`${w}/actions`, loren, { method: "POST", json: { fields: { ...boltFields, name: "Bad bolt", damage: "lots" } } });
   say(`  dice that aren't dice are refused (${wrong.status}): ${wrong.body.message}`);
+
+  say("\nF2c: an item, complete: gear, and its own copies of effects and actions");
+  const proneNow = ((await t.call(`${w}/effects`, loren)).body as { fields: { name: string } & Record<string, unknown> }[]).find((e) => e.fields.name === "Prone")!.fields;
+  const ember = (await t.call(`${w}/items`, loren, { method: "POST", json: { fields: {
+    name: "Ember sword", type: "weapon", description: "", image: null, value: 50, rarity: "uncommon", quality: "fine",
+    damage: "1d8", attack: "+1", rangeFt: 5, hands: 1, slots: ["main hand"], durability: 90,
+    effects: [{ from: "Prone", effect: { ...proneNow, name: "Knocked flat", saveAttr: "might" }, whenUnequipped: "ends" }],
+    actions: [{ from: "", action: { ...boltFields, name: "Ember lash", rangeFt: 0, effects: [{ name: "Prone", on: "target" }] }, effects: [{ from: "Prone", effect: proneNow }] }],
+  } } })).body;
+  say(`  written: ${ember.fields.name}: ${ember.card}`);
+  say(`  the copy was renamed, but which save it uses can't change: "${ember.fields.effects[0].effect.name}", save "${ember.fields.effects[0].effect.saveAttr || "none"}"`);
 } finally {
   await t.app.close();
   await db.drop();
