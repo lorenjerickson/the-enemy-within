@@ -209,7 +209,7 @@ The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G5. Ta
 <a id="item-g6"></a>
 ### G6. Media in object storage
 
-The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G6.
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G6. Task list drafted 2026-12-12 for Loren's review: [docs/spec/g6-tasks.md](docs/spec/g6-tasks.md); branch `m/g6`. Usage baseline weekly 20% (stop at 25%).
 
 <a id="item-g7"></a>
 ### G7. Deployment
