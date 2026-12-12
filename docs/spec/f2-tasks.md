@@ -84,6 +84,56 @@ authoring them. The handbook-sentence grammar exists only in the frozen app (`le
 9. **Journeys in a browser,** locally and on staging (after Loren's push).
 10. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
 
+## F2b. Actions: tasks
+
+Drafted 2026-12-12, after F2a merged. Waiting for Loren's go-ahead.
+
+### What Loren can try at the end
+
+1. A world (and a campaign) has an **Actions** tab: the actions as cards, each read the way a player will see it
+   ("Action, 2 seconds. One enemy within 30 feet: attack +4, 1d8 fire damage; on a hit, Burning.").
+2. **New action** and editing one is the frozen app's **interview**, one question at a time, where each answer decides
+   what's asked next: name; type (action, bonus, reaction, free) and seconds; who it applies to (yourself, one
+   creature, several, an area) and who can be picked; range; area shape, placement, size and whether it stays on the
+   map; what it does (attack, defend, heal, aid, apply effects); damage and its type, bonus to hit or a save against
+   it; defense, healing, aid; how long it lasts; which effects. The answers so far are listed beside it, and clicking
+   one goes back to that question. The card is read back live as you answer.
+3. Saving works like items and effects: drafts, the other-device conflict dialog, a campaign's change shown as changed
+   here, revert; versions carry actions and an update's preview lists them.
+4. `pnpm test`, `pnpm typecheck`, `pnpm build` pass; the demo gains an actions chapter; journeys in a browser, locally
+   and on staging.
+
+### Decisions I've taken (say if you want any changed)
+
+1. **Actions are a library of their own**, an Actions tab beside Effects, rather than existing only inside an item,
+   creature or rank as in the frozen app. That makes this slice usable on its own and matches effects; items,
+   creatures and ranks take actions from the library in F2c to F2e.
+2. **An action names the effects it puts on its user or target**, as an effect's rules name other effects (F2a). A
+   name that isn't there is refused on save. Renaming an effect breaks it, the known F2a caveat; copies of effects
+   (tunable in place) still arrive with F2c, as decided for F2a.
+3. **The interview and the card reading move into the engine package** (from the frozen app's `actionWizard.ts`,
+   `actionCard.ts` and `actionSummary.ts`), so the API and the screen read an action the same way. The interview's
+   questions and wording stay as they are.
+4. **The frozen app's older fields that the interview doesn't ask** (roll mode, extra bonuses, when a lasting area
+   catches someone) stay in the fields, so importing old actions (F8) loses nothing, but they have no screen yet.
+
+### Tasks (one commit each, on `m/f2b`)
+
+1. **Contracts:** `action` joins the authored kinds; `ActionFields` from the frozen app's action (effects named, no
+   ids); the calls `/actions` like `/effects`.
+2. **The interview and the card in the engine:** port the three files and add tests for questions, answers ⇄ fields
+   and the card's wording.
+3. **The store:** actions in both stores; a contract test that an action survives draft, campaign change, publish and
+   update, on memory and PostgreSQL.
+4. **The API:** actions routes (list, get, create, change with If-Match, delete, revert in a campaign), refusing bad
+   dice and effects that aren't there, saying which and why.
+5. **The typed client:** `actions` beside `effects`.
+6. **Screens:** the Actions tab (card grid) and the interview with its answers list and live card; conflict and
+   revert as for effects; wording shown to Loren.
+7. **End to end and the demo.**
+8. **Journeys in a browser,** locally and on staging (after Loren's push).
+9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
+
 ## Later slices
 
 F2b–F2f each get their own task list like F2a's, drafted when the slice before is merged, so each starts from what
