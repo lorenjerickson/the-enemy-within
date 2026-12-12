@@ -209,7 +209,7 @@ The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G5. Ta
 <a id="item-g6"></a>
 ### G6. Media in object storage
 
-The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G6. Task list drafted 2026-12-12 for Loren's review: [docs/spec/g6-tasks.md](docs/spec/g6-tasks.md); branch `m/g6`. Usage baseline weekly 20% (stop at 25%).
+The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), G6. Task list approved by Loren 2026-12-12 (Tigris in production): [docs/spec/g6-tasks.md](docs/spec/g6-tasks.md); branch `m/g6`. Usage baseline weekly 20% (stop at 25%). Done: 1 contracts (`contracts/src/g6.ts`; an item's image is now a media asset id), 2 object storage (RustFS in docker-compose on ports 9100/9101 because MinIO stopped publishing images in Oct 2025; `services/src/objects.ts` ObjectStore + memoryObjects; `apps/api/src/media/s3.ts` with bucket and CORS made on start, reading S3_* or Tigris's AWS_*/BUCKET_NAME). Next: 3 the store (media_asset as an artifact, RLS), then 4–11. Tests need Node 22+ (`PATH=~/.nvm/versions/node/v24.18.0/bin:$PATH`; this Mac's default node is 18).
 
 <a id="item-g7"></a>
 ### G7. Deployment
