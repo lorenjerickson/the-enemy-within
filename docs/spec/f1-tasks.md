@@ -3,7 +3,7 @@
 Tier 2's first slice ([greenfield-plan.md](../greenfield-plan.md) F1): G0a A6 (worlds, campaigns, runs; the dashboard,
 last opened first) and A7 (versions and pins), the model in [work-areas.md](../work-areas.md) ("Versions and pins",
 "Rules", "The GM's places") and G0e API-10 (publish, rebase, rebase preview). **This list is F1's scope: anything not
-on it goes to BACKLOG.md.** Drafted 2026-12-12 for Loren's review.
+on it goes to BACKLOG.md.** Drafted 2026-12-12, approved by Loren 2026-12-12 ("approved, continue").
 
 ## Where the new app is today
 
