@@ -4,13 +4,18 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { campaignPreview, runPreview } from "../rebase.ts";
-import type { Make, Repositories } from "./g1.ts";
+import { campaignPreview, rebaseCampaign, rebaseRun, runPreview } from "../rebase.ts";
+import { createRun, rebuildCheck, type RunsRepository } from "../runs.ts";
+import { isServiceError } from "../errors.ts";
+import type { Repositories } from "./g1.ts";
+
+/** F1's contract needs the runs store too (a run's update is an event in its history). */
+export type MakeVersions = () => Promise<Repositories & { runs: RunsRepository; close(): Promise<void> }>;
 
 const unique = () => Math.random().toString(36).slice(2, 10);
 
-export function versionsAndPinsContract(make: Make) {
-  let repos: (Repositories & { close(): Promise<void> }) | undefined;
+export function versionsAndPinsContract(make: MakeVersions) {
+  let repos: Awaited<ReturnType<MakeVersions>> | undefined;
   test.after(async () => repos?.close());
   const setUp = async () => {
     const r = (repos ??= await make());
@@ -117,5 +122,39 @@ export function versionsAndPinsContract(make: Make) {
     await scopes.open(wa.userId, { worldId: wa.worldId, campaignId: ca.campaignId, runId: ra.runId });
     await scopes.open(wa.userId, { worldId: wa.worldId });
     assert.deepEqual(await scopes.openedLast(wa.userId), { worldId: wa.worldId, campaignId: ca.campaignId, runId: ra.runId });
+  });
+
+  test("updating a campaign: the pin moves to a newer world version, the campaign's own changes kept", async () => {
+    const { authoring, scopes, wa } = await setUp();
+    const a = await authoring.create(wa, { kind: "item", fields: lamp });
+    await authoring.publish(wa);
+    const ca = await scopes.createCampaign(wa, "C");
+    await authoring.revise(ca, "item", a.id, 0, { fields: { value: 99 } });
+    await authoring.revise(wa, "item", a.id, a.base, { fields: { value: 20, weight: 2 } });
+    await authoring.publish(wa);
+    const done = await rebaseCampaign({ authoring, scopes }, ca, wa, 2);
+    assert.deepEqual(done.comparison.conflicts.map((c) => c.fields), [["value"]]);
+    assert.equal((await scopes.campaign(ca)).pinnedWorldVersionNumber, 2);
+    const seen = (await authoring.get(ca, "item", a.id))!;
+    assert.deepEqual([seen.fields.value, seen.fields.weight], [99, 2], "own value kept; the world's other change came in");
+    await assert.rejects(rebaseCampaign({ authoring, scopes }, ca, wa, 2), (e) => isServiceError(e, "refused"));
+  });
+
+  test("updating a run: a RunRebased event in its history, the pin moved, and a rebuild agrees", async () => {
+    const { authoring, scopes, runs, wa } = await setUp();
+    await authoring.publish(wa);
+    const ca = await scopes.createCampaign(wa, "C");
+    await authoring.publish(ca);
+    const { scope: ra } = await createRun(runs, ca, "R");
+    await authoring.create(ca, { kind: "item", fields: { ...lamp, name: "Map of the keep" } });
+    const c2 = await authoring.publish(ca);
+    const done = await rebaseRun({ authoring, scopes, runs }, ra, ca, wa, 2, "rebase-1");
+    assert.deepEqual(done.comparison.changes.map((c) => [c.name, c.change]), [["Map of the keep", "added"]]);
+    const last = (await runs.read(ra)).at(-1)!;
+    assert.deepEqual(last.event, { type: "RunRebased", from: 1, to: 2, conflicts: [], choices: [] });
+    assert.equal(last.gmOnly, true);
+    assert.equal((await scopes.runs(ca))[0]!.pinnedCampaignVersionId, c2.id);
+    assert.equal((await rebuildCheck(runs, ra)).same, true);
+    await assert.rejects(rebaseRun({ authoring, scopes, runs }, ra, ca, wa, 1, "rebase-2"), (e) => isServiceError(e, "refused"));
   });
 }

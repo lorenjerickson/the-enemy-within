@@ -93,6 +93,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("corrected"), note: z.string() }),
     z.object({ type: z.literal("session-ended"), session: z.number().int().min(1), summary: z.string() }),
     z.object({ type: z.literal("run-ended") }),
+    /** F1: the run's campaign pin moved (GM only), with how many conflicts kept the run's own value. */
+    z.object({ type: z.literal("rebased"), from: z.number().int().positive().nullable(), to: z.number().int().positive(), conflicts: z.number().int().nonnegative() }),
   ]),
 });
 export type LogEntry = z.infer<typeof LogEntry>;

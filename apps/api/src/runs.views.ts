@@ -17,6 +17,7 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "Corrected": return { type: "corrected", note: e.note };
     case "SessionEnded": return { type: "session-ended", session: e.session, summary: e.summary };
     case "RunEnded": return { type: "run-ended" };
+    case "RunRebased": return { type: "rebased", from: e.from, to: e.to, conflicts: e.conflicts.length };
   }
 };
 

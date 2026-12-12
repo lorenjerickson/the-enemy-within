@@ -22,7 +22,15 @@ export type RunEvent =
   | { type: "RollMade"; expression: string; dice: RolledDie[]; modifier: number; total: number; visibility: Visibility }
   | { type: "Corrected"; note: string; visibility: Visibility }
   | { type: "SessionEnded"; session: number; summary: string }
-  | { type: "RunEnded" };
+  | { type: "RunEnded" }
+  /**
+   * F1 (G0c EV37): the run's campaign pin moved, from which version to which, with what conflicted. Each conflict
+   * kept the run's own value (choices come with the conflicts view, G0b question 9); `choices` records them then.
+   */
+  | { type: "RunRebased"; from: number | null; to: number; conflicts: RebasedConflict[]; choices: [] };
+
+/** A conflict as a rebase records it (the API's RebaseConflict). */
+export type RebasedConflict = { kind: string; id: string; name: string; reason: "changed-both" | "removed-upstream"; fields: string[] };
 
 export type RunCommand =
   | { type: "begin-session" }
@@ -30,7 +38,9 @@ export type RunCommand =
   | { type: "roll"; expression: string; visibility: Visibility }
   | { type: "correct"; note: string; visibility: Visibility }
   | { type: "end-session"; summary: string }
-  | { type: "end-run" };
+  | { type: "end-run" }
+  /** Given by the API's update route, never by a client: it works out the conflicts from the versions first. */
+  | { type: "rebase"; from: number | null; to: number; conflicts: RebasedConflict[] };
 
 export type Refusal = "not-dice" | "session-in-progress" | "no-session" | "run-ended";
 export type Decision = { ok: true; events: RunEvent[] } | { ok: false; reason: Refusal; message: string };
@@ -52,7 +62,8 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "SessionEnded": return { ...s, status: "between-sessions" };
     case "RunEnded": return { ...s, status: "ended" };
     case "RollMade":
-    case "Corrected": return s;
+    case "Corrected":
+    case "RunRebased": return s;
   }
 }
 
@@ -63,7 +74,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => (e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm";
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */
 export const snapshotAfter = (e: RunEvent) => e.type === "SessionEnded" || e.type === "RunEnded";
@@ -118,6 +129,8 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
     }
     case "correct":
       return { ok: true, events: [{ type: "Corrected", note: c.note.trim(), visibility: c.visibility }] };
+    case "rebase":
+      return { ok: true, events: [{ type: "RunRebased", from: c.from, to: c.to, conflicts: c.conflicts, choices: [] }] };
     case "end-run":
       return { ok: true, events: [...(s.status === "in-session" ? [{ type: "SessionEnded", session: s.session, summary: "" } as const] : []), { type: "RunEnded" }] };
   }

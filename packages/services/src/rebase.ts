@@ -6,7 +6,10 @@
  */
 import type { ArtifactId, VersionId } from "@wanderlust/domain";
 import type { AuthoringRepository, LayerEntry, PublishedVersion } from "./authoring.ts";
-import type { CampaignScope } from "./scope.ts";
+import type { CampaignScope, RunScope, WorldScope } from "./scope.ts";
+import type { ScopesRepository } from "./scopes.ts";
+import { command, type RunsRepository } from "./runs.ts";
+import { notFound, refused } from "./errors.ts";
 
 export type Contents = Map<ArtifactId, LayerEntry>;
 export type RebaseChange = { kind: string; id: ArtifactId; name: string; change: "added" | "changed" | "removed"; fields: string[] };
@@ -90,4 +93,48 @@ export async function runPreview(authoring: AuthoringRepository, campaign: Campa
     return stack(world ? await authoring.contents(campaign, world.id) : EMPTY, await authoring.contents(campaign, v.id));
   };
   return compare(await folded(from), await folded(to), EMPTY);
+}
+
+// ── the updates themselves (F1): the preview, then the move, all or nothing ──
+
+type Deps = { authoring: AuthoringRepository; scopes: ScopesRepository; runs: RunsRepository };
+const notNewer = () => refused("not-newer", "Pick a newer version than the one in use.");
+
+/** What updating a campaign's world pin to world version `to` would do (from its pin now). */
+export async function planCampaignRebase(d: Pick<Deps, "authoring" | "scopes">, campaign: CampaignScope, world: WorldScope, to: number) {
+  const versions = await d.authoring.versions(world);
+  const target = versions.find((v) => v.number === to);
+  if (!target) throw notFound();
+  const pinned = (await d.scopes.campaign(campaign)).pinnedWorldVersionId;
+  const from = versions.find((v) => v.id === pinned) ?? null;
+  const comparison = await campaignPreview(d.authoring, campaign, from?.id ?? null, target.id);
+  return { from, target, comparison, newer: !from || target.number > from.number };
+}
+
+/** Moves the campaign's world pin to `to`, all or nothing; the campaign's own changes win every conflict. */
+export async function rebaseCampaign(d: Pick<Deps, "authoring" | "scopes">, campaign: CampaignScope, world: WorldScope, to: number) {
+  const plan = await planCampaignRebase(d, campaign, world, to);
+  if (!plan.newer) throw notNewer();
+  await d.authoring.pin(campaign, plan.target.id);
+  return plan;
+}
+
+/** What updating a run's campaign pin to campaign version `to` would do (from its pin now). */
+export async function planRunRebase(d: Pick<Deps, "authoring" | "scopes">, run: RunScope, campaign: CampaignScope, world: WorldScope, to: number) {
+  const versions = await d.authoring.versions(campaign);
+  const target = versions.find((v) => v.number === to);
+  if (!target) throw notFound();
+  const pinned = (await d.scopes.runs(campaign)).find((r) => r.id === run.runId)?.pinnedCampaignVersionId ?? null;
+  const from = versions.find((v) => v.id === pinned) ?? null;
+  const comparison = await runPreview(d.authoring, campaign, await d.authoring.versions(world), from, target);
+  return { from, target, comparison, newer: !from || target.number > from.number };
+}
+
+/** Moves the run's campaign pin to `to`: a RunRebased event in its history (EV37), then the pin itself. */
+export async function rebaseRun(d: Deps, run: RunScope, campaign: CampaignScope, world: WorldScope, to: number, key: string) {
+  const plan = await planRunRebase(d, run, campaign, world, to);
+  if (!plan.newer) throw notNewer();
+  const appended = await command(d.runs, run, key, { type: "rebase", from: plan.from?.number ?? null, to, conflicts: plan.comparison.conflicts });
+  await d.scopes.repin(run, plan.target.id);
+  return { ...plan, appended };
 }
