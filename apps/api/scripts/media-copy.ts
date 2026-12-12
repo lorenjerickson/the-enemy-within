@@ -29,10 +29,14 @@ const ASSET_COLUMNS: [string, string][] = [["map_tiles", "asset_id"], ["ambient_
 
 function oldReferences(db: DatabaseSync, assets: OldAsset[]): OldReference[] {
   const tables = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name));
+  // Only the columns a table has: the live database can be older than the local one (2026-12-12: its locations had no
+  // background yet).
+  const has = (table: string, column: string) =>
+    (db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`).all(column) as unknown[]).length > 0;
   const refs: OldReference[] = [];
   for (const [base, columns] of PATH_COLUMNS) {
     for (const table of [base, `${base}_v`].filter((t) => tables.has(t))) {
-      for (const column of columns) {
+      for (const column of columns.filter((col) => has(table, col))) {
         for (const r of db.prepare(`SELECT rowid AS row, CAST("${column}" AS TEXT) AS v FROM "${table}" WHERE "${column}" LIKE '%/images/%'`).all() as { row: number; v: string }[]) {
           for (const m of r.v.matchAll(/\/images\/([^"'\s)\\]+)/g)) refs.push({ table, column, row: String(r.row), file: m[1]! });
         }
@@ -41,7 +45,7 @@ function oldReferences(db: DatabaseSync, assets: OldAsset[]): OldReference[] {
   }
   const byId = new Map(assets.map((a) => [a.id, fileOf(a.url)]));
   for (const [base, column] of ASSET_COLUMNS) {
-    for (const table of [base, `${base}_v`].filter((t) => tables.has(t))) {
+    for (const table of [base, `${base}_v`].filter((t) => tables.has(t) && has(t, column))) {
       for (const r of db.prepare(`SELECT rowid AS row, "${column}" AS v FROM "${table}" WHERE "${column}" IS NOT NULL`).all() as { row: number; v: number }[]) {
         refs.push({ table, column, row: String(r.row), file: byId.get(r.v) ?? `(old asset ${r.v}, not in the assets table)` });
       }
