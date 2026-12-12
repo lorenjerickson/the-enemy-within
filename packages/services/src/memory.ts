@@ -4,6 +4,7 @@
  * unique names, the world in every lookup), so a test that passes here means the same there.
  */
 import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
+import type { MediaRecord, MediaRepository } from "./media.ts";
 import { digest, runStatusOf, type Appended, type AppendRequest, type Recorded, type RunsRepository, type Snapshot } from "./runs.ts";
 import {
   ArtifactFields,
@@ -522,5 +523,51 @@ export function inMemoryRepositories() {
     },
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring), runs: runsRepo };
+  // G6: the world's media library (one record per asset; its artifact row is implied here).
+  const assets = new Map<string, MediaRecord>();
+  const mediaIn = (s: Scope, id: string) => { const m = assets.get(id); return m && m.worldId === s.worldId ? m : undefined; };
+  const media: MediaRepository = {
+    async begin(s, n) {
+      asGm(s);
+      const m: MediaRecord = { ...n, id: newId<ArtifactId>(), worldId: s.worldId, status: "pending", createdBy: s.userId, createdByName: users.get(s.userId)?.name ?? null, createdAt: new Date().toISOString() };
+      assets.set(m.id, m);
+      return { ...m };
+    },
+    async ready(s, id) {
+      asGm(s);
+      const m = mediaIn(s, id);
+      if (!m) throw notFound();
+      m.status = "ready";
+      return { ...m };
+    },
+    async get(s, id) {
+      worldOf(s.worldId);
+      const m = mediaIn(s, id);
+      return m && (m.status === "ready" || (s.as === "gm" && worldOf(s.worldId).gmUserId === s.userId)) ? { ...m } : undefined;
+    },
+    async list(s, f = {}) {
+      worldOf(s.worldId);
+      return [...assets.values()].filter((m) => m.worldId === s.worldId && m.status === "ready" && (!f.kind || m.kind === f.kind) && (!f.use || m.use === f.use))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)).map((m) => ({ ...m }));
+    },
+    async change(s, id, c) {
+      asGm(s);
+      const m = mediaIn(s, id);
+      if (!m || m.status !== "ready") throw notFound();
+      if (c.name !== undefined) m.name = c.name;
+      if (c.use !== undefined) m.use = c.use;
+      return { ...m };
+    },
+    async remove(s, id) {
+      asGm(s);
+      if (!mediaIn(s, id)) throw notFound();
+      assets.delete(id);
+    },
+    async stale(s, before) {
+      asGm(s);
+      return [...assets.values()].filter((m) => m.worldId === s.worldId && m.status === "pending" && m.createdAt < before).map((m) => ({ ...m }));
+    },
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs: runsRepo, media };
 }
