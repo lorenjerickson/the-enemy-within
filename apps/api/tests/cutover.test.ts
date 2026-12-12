@@ -54,3 +54,11 @@ test("production can't switch before F8", async () => {
   const report = await cutover(ctx({ target: "production", apps: APPS.production }, f.exec), { dryRun: true });
   assert.match(report[5].detail!, /comes with F8/);
 });
+
+test("a world that isn't on the target is named before anything runs", async () => {
+  const f = fake();
+  const report = await cutover({ ...ctx({}, f.exec), worldExists: async () => false }, { dryRun: false });
+  assert.equal(report.at(-1)!.status, "blocked");
+  assert.match(report.at(-1)!.detail!, /No world w1 on staging/);
+  assert.ok(!f.ran.some((l) => l.includes("sftp")), "nothing was backed up");
+});

@@ -24,6 +24,8 @@ export type Context = {
   worldId?: string;
   env: Record<string, string | undefined>;
   exec: Exec;
+  /** Whether the world is on the target's database (asked once its settings are there). */
+  worldExists?: (worldId: string) => Promise<boolean>;
 };
 
 export type Step = {
@@ -50,11 +52,15 @@ export const STEPS: Step[] = [
     run: async () => {},
   },
   {
-    name: "The apps exist",
+    name: "The apps and the world exist",
     check: async (c) => {
       const missing: string[] = [];
       for (const app of [c.apps.frozen, c.apps.api, c.apps.web]) if (!(await ok(c, ["flyctl", "status", "-a", app]))) missing.push(app);
-      return missing.length ? `Not found on Fly: ${missing.join(", ")} (docs/deploying.md, one-time steps).` : null;
+      if (missing.length) return `Not found on Fly: ${missing.join(", ")} (docs/deploying.md, one-time steps).`;
+      // The world, before anything is backed up, once the target's database is reachable.
+      if (c.worldId && c.worldExists && c.env.DATABASE_OWNER_URL?.trim() && !(await c.worldExists(c.worldId)))
+        return `No world ${c.worldId} on ${c.target}: make it there (in the app, as its GM) and pass its id.`;
+      return null;
     },
     run: async () => {},
   },

@@ -8,6 +8,7 @@
  */
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
+import pg from "pg";
 import { APPS, cutover, type Exec, type Target } from "../src/cutover.ts";
 
 const args = process.argv.slice(2);
@@ -31,7 +32,18 @@ const exec: Exec = (cmd) =>
     child.on("close", (code) => done({ code: code ?? 1, out: "" }));
   });
 
-const report = await cutover({ target, apps: APPS[target], backupDir, worldId: arg("world"), env: process.env, exec }, { dryRun });
+/** Asks the target's database (as its owner, from this shell's DATABASE_OWNER_URL) whether the world is there. */
+const worldExists = async (id: string) => {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_OWNER_URL });
+  await client.connect();
+  try {
+    return (await client.query("SELECT 1 FROM world WHERE id = $1", [id])).rowCount === 1;
+  } finally {
+    await client.end();
+  }
+};
+
+const report = await cutover({ target, apps: APPS[target], backupDir, worldId: arg("world"), env: process.env, exec, worldExists }, { dryRun });
 const mark = { ready: "✓", done: "✓", blocked: "✗", failed: "✗" } as const;
 console.log(`\nCut-over to ${target}${dryRun ? " (dry run: nothing changed)" : ""}:`);
 for (const r of report) console.log(`  ${mark[r.status]} ${r.step}${r.status === "ready" ? "" : `: ${r.status}`}${r.detail ? `. ${r.detail}` : ""}`);
