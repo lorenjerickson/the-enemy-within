@@ -171,6 +171,8 @@ rest of the frozen app's item, the effects it grants while it's equipped, and it
 5. **Items saved before F2c** read as durability 100, no dice, held in no hands, no slots, not stackable, no effects
    and no actions, so nothing needs migrating (fields are JSON).
 
+Approved by Loren, 2026-12-12 ("approved, continue with F2c").
+
 ### Tasks (one commit each, on `m/f2c`)
 
 1. **Contracts:** the item's new fields; `ItemEffect` (an effect's fields as a copy, the name it came from, and what
