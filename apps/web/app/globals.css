@@ -115,3 +115,25 @@ button.small, .button.small { padding: .15rem .5rem; }
 .item-form .builder input.number { width: 4.5rem; }
 .item-form .builder button.small { width: auto; }
 .item-form .builder > button.small { justify-self: start; }
+
+/* F2b: the action interview */
+.item-form.action-form { max-width: 60rem; }
+.card-reads { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: .6rem .8rem; display: grid; gap: .2rem; margin-bottom: .8rem; }
+.card-reads p { margin: 0; }
+.interview { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 720px) { .interview { grid-template-columns: 1fr; } }
+.interview .answers { list-style: none; padding: 0; margin: 0; display: grid; gap: .15rem; }
+.interview .answer { display: grid; grid-template-columns: 8rem 1fr; gap: .4rem; width: 100%; text-align: left; background: none; color: inherit; border: 0; padding: .2rem .4rem; border-radius: 4px; font-size: .9rem; }
+.interview .answer:hover, .interview .answer.at { background: var(--soft, #f4f2ee); }
+.interview .answer.at { font-weight: 600; }
+.interview .question { border: 0; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.interview .ask { font-weight: 600; margin: 0; }
+.interview .inline { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; }
+.item-form .interview select, .item-form .interview input.number, .item-form .interview input.dice { width: auto; display: inline-block; margin: 0; }
+.item-form .interview input.number { width: 5rem; }
+.item-form .interview input.dice { width: 9rem; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .4rem; }
+.choice { display: flex; gap: .5rem; align-items: flex-start; border: 1px solid var(--line, #ddd); border-radius: 6px; padding: .4rem .6rem; cursor: pointer; font-weight: normal; }
+.item-form .choice input { width: auto; margin-top: .2rem; }
+.choice.picked { border-color: var(--accent, #2b4c7e); }
+.choice > span { display: grid; gap: .1rem; }

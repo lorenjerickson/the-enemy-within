@@ -15,6 +15,7 @@ export default async function CampaignLayout({ children, params }: { children: R
       <nav className="tabs">
         <Link href={`/worlds/${w}/campaigns/${c}/items`}>Items</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/effects`}>Effects</Link>
+        <Link href={`/worlds/${w}/campaigns/${c}/actions`}>Actions</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/versions`}>Versions</Link>
       </nav>
