@@ -1,6 +1,6 @@
 # Staging's PostgreSQL on Fly (G7). Private only: no public address; the API reaches it at
 # wanderlust-staging-db.internal:5432, and a Mac through `fly proxy 15432:5432 -a wanderlust-staging-db`.
-# Deployed once by hand (docs/deploying.md), from this folder: fly deploy --config packages/db/fly/fly.toml packages/db/fly
+# Deployed once by hand (docs/deploying.md), from this folder: cd packages/db/fly && fly deploy
 # Secrets: POSTGRES_PASSWORD (the superuser), OWNER_PASSWORD and APP_PASSWORD (01-roles.sh).
 app = "wanderlust-staging-db"
 primary_region = "sjc"

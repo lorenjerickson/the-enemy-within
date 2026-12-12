@@ -56,7 +56,7 @@ every password and key they print in your password manager: Fly doesn't show sec
    fly apps create wanderlust-staging-db
    fly volumes create wanderlust_staging_pg -a wanderlust-staging-db -r sjc -s 1
    fly secrets set -a wanderlust-staging-db --stage POSTGRES_PASSWORD=<new> OWNER_PASSWORD=<new> APP_PASSWORD=<new>
-   fly deploy --config packages/db/fly/fly.toml packages/db/fly
+   (cd packages/db/fly && fly deploy)
    ```
    Make each password with `openssl rand -hex 24`. The roles are made on its first start.
 2. **The two apps, their addresses, and the bucket.**
