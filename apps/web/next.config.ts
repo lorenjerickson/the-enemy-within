@@ -8,6 +8,7 @@ const rootEnv = path.join(__dirname, "../../.env.local");
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
+  output: "standalone", // a self-contained server for its Docker image (apps/web/Dockerfile, G7)
   outputFileTracingRoot: path.join(__dirname, "../.."),
   transpilePackages: ["@wanderlust/client", "@wanderlust/contracts"], // the workspace's packages are TypeScript source
 };

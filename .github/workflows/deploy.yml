@@ -55,6 +55,11 @@ jobs:
       # zod, which only the deploy showed). Not pushed anywhere.
       - name: Docker build
         run: docker build --tag tew-check .
+      # The new apps' images (G7), built as Fly builds them for staging. Not pushed anywhere.
+      - name: Docker build (new API)
+        run: docker build --file apps/api/Dockerfile --tag wanderlust-api-check .
+      - name: Docker build (new web app)
+        run: docker build --file apps/web/Dockerfile --tag wanderlust-web-check .
 
   deploy:
     needs: check
