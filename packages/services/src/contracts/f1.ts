@@ -80,4 +80,42 @@ export function versionsAndPinsContract(make: Make) {
     assert.deepEqual(p.changes.map((c) => [c.name, c.change, c.fields]), [["Lamp", "changed", ["value"]], ["Map of the keep", "added", []]]);
     assert.deepEqual(p.conflicts, []);
   });
+
+  test("renaming: the world's GM renames a world, a campaign and a run; nobody else can", async () => {
+    const { accounts, scopes, wa } = await setUp();
+    const ca = await scopes.createCampaign(wa, "C");
+    const ra = await scopes.createRun(ca, "R");
+    await scopes.rename(wa, "Valdris");
+    await scopes.rename(ca, "The Enemy Within");
+    await scopes.rename(ra, "Tuesday group");
+    assert.equal((await scopes.world(wa)).name, "Valdris");
+    assert.equal((await scopes.campaign(ca)).name, "The Enemy Within");
+    assert.deepEqual((await scopes.runs(ca)).map((r) => r.name), ["Tuesday group"]);
+    const other = (await accounts.create(`gm-${unique()}@example.test`, ["gm"])).id;
+    await assert.rejects(scopes.rename({ ...wa, userId: other } as typeof wa, "Mine"));
+  });
+
+  test("a run's pin moves to another of its campaign's versions, and to nothing else", async () => {
+    const { authoring, scopes, wa } = await setUp();
+    await authoring.publish(wa);
+    const ca = await scopes.createCampaign(wa, "C");
+    const c1 = await authoring.publish(ca);
+    const ra = await scopes.createRun(ca, "R");
+    assert.equal((await scopes.runs(ca))[0]!.pinnedCampaignVersionId, c1.id);
+    const c2 = await authoring.publish(ca);
+    await scopes.repin(ra, c2.id);
+    assert.equal((await scopes.runs(ca))[0]!.pinnedCampaignVersionId, c2.id);
+    const w = (await authoring.versions(wa))[0]!;
+    await assert.rejects(scopes.repin(ra, w.id), "a world version isn't the campaign's");
+  });
+
+  test("last opened: each level is kept until another of its level is opened", async () => {
+    const { scopes, wa } = await setUp();
+    const ca = await scopes.createCampaign(wa, "C");
+    const ra = await scopes.createRun(ca, "R");
+    assert.deepEqual(await scopes.openedLast(wa.userId), { worldId: null, campaignId: null, runId: null });
+    await scopes.open(wa.userId, { worldId: wa.worldId, campaignId: ca.campaignId, runId: ra.runId });
+    await scopes.open(wa.userId, { worldId: wa.worldId });
+    assert.deepEqual(await scopes.openedLast(wa.userId), { worldId: wa.worldId, campaignId: ca.campaignId, runId: ra.runId });
+  });
 }

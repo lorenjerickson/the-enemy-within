@@ -49,6 +49,7 @@ import {
   type RunSummary,
   type Scope,
   type ScopesRepository,
+  type OpenedLast,
   type WorldScope,
   type WorldSummary,
   digest,
@@ -269,6 +270,29 @@ export function postgresRepositories(pool: pg.Pool) {
     createRun: (s: CampaignScope, name: string) => scoped(s, (c) => makeRun(c, s, name)),
     runs: (s: CampaignScope) => scoped(s, async (c) =>
       byName((await c.query("SELECT * FROM run WHERE campaign_id = $1", [s.campaignId])).rows.map(runSummary))),
+    rename: (s: WorldScope | CampaignScope | RunScope, name: string) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const [table, id] = s.level === "run" ? ["run", s.runId] : s.level === "campaign" ? ["campaign", s.campaignId] : ["world", s.worldId];
+      if (!isId(id) || !(await c.query(`UPDATE ${table} SET name = $1 WHERE id = $2`, [name, id])).rowCount) throw notFound();
+    }),
+    repin: (s: RunScope, version: VersionId) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const campaignLayer = await layerId(c, "campaign", s.campaignId);
+      const ok = isId(version) && (await c.query("SELECT 1 FROM version WHERE id = $1 AND layer_id = $2", [version, campaignLayer])).rowCount;
+      if (!ok) throw notFound();
+      if (!(await c.query("UPDATE run SET pinned_campaign_version_id = $1 WHERE id = $2 AND campaign_id = $3", [version, s.runId, s.campaignId])).rowCount) throw notFound();
+    }),
+    open: (user: UserId, o: Partial<OpenedLast> & { worldId: WorldId }) => ctx({ userId: user }, async (c) => {
+      await c.query(
+        `INSERT INTO user_opened (user_id, world_id, campaign_id, run_id) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id) DO UPDATE SET world_id = EXCLUDED.world_id, campaign_id = COALESCE(EXCLUDED.campaign_id, user_opened.campaign_id),
+           run_id = COALESCE(EXCLUDED.run_id, user_opened.run_id), opened_at = now()`,
+        [user, o.worldId, o.campaignId ?? null, o.runId ?? null]);
+    }),
+    openedLast: (user: UserId) => ctx({ userId: user }, async (c) => {
+      const r = (await c.query("SELECT world_id, campaign_id, run_id FROM user_opened WHERE user_id = $1", [user])).rows[0];
+      return { worldId: r?.world_id ?? null, campaignId: r?.campaign_id ?? null, runId: r?.run_id ?? null };
+    }),
     admitSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
       await asGm(c, s);
       const who = await byIdIn(c, userId);

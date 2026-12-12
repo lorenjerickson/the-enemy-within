@@ -7,6 +7,9 @@ export type CampaignSummary = { id: CampaignId; name: string; pinnedWorldVersion
 export type WatchedRun = { worldId: WorldId; campaignId: CampaignId; runId: RunId; runName: string; worldName: string; status: "not-started" | "in-session" | "between-sessions" | "ended"; session: number };
 export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pinnedCampaignVersionId: VersionId | null };
 
+/** What a user opened last (F1): each level kept until another of that level is opened. */
+export type OpenedLast = { worldId: WorldId | null; campaignId: CampaignId | null; runId: RunId | null };
+
 export interface ScopesRepository {
   /** A GM makes a world, with its world layer; the answer is the new world's scope, as its GM. */
   createWorld(gm: UserId, name: string, namingTheme?: string | null): Promise<WorldScope>;
@@ -30,6 +33,14 @@ export interface ScopesRepository {
    * for anyone but the world's GM; refused ("not-a-spectator") for an account without the role; not found for no account.
    */
   admitSpectator(scope: RunScope, user: UserId): Promise<void>;
+  /** The world's GM renames the world, campaign or run the scope names (F1). */
+  rename(scope: WorldScope | CampaignScope | RunScope, name: string): Promise<void>;
+  /** Moves a run's pin to one of its campaign's published versions (F1: through a run event, runs.ts); not found otherwise. */
+  repin(scope: RunScope, campaignVersion: VersionId): Promise<void>;
+  /** Records what the user opened (F1, A6): the levels given replace the ones kept; the others stay. */
+  open(user: UserId, opened: Partial<OpenedLast> & { worldId: WorldId }): Promise<void>;
+  /** What the user opened last, each level; all null if nothing yet. */
+  openedLast(user: UserId): Promise<OpenedLast>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */
   removeSpectator(scope: RunScope, user: UserId): Promise<void>;
   /** Who is admitted to watch the run, for its GM. */

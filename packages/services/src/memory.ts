@@ -33,7 +33,7 @@ import { typedByKind, type FoldedArtifact, type FoldedLink, type LayerEntry, typ
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
-import type { CampaignSummary, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
+import type { CampaignSummary, OpenedLast, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
 
 type User = { id: UserId; email: string; name: string | null; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
 type Layer = { worldId: WorldId; id: LayerId; kind: LayerKind; scopeId: string; parent: LayerId | null };
@@ -183,6 +183,13 @@ export function inMemoryRepositories() {
     return c;
   };
 
+  const runOf = (scope: { worldId: WorldId; campaignId: CampaignId; runId: RunId }) => {
+    const r = runs.get(scope.runId);
+    if (!r || r.worldId !== scope.worldId || r.campaignId !== scope.campaignId) throw notFound();
+    return r;
+  };
+  const opened = new Map<UserId, OpenedLast>();
+
   const scopes: ScopesRepository = {
     async createWorld(gm, name, namingTheme = null) {
       user(gm);
@@ -220,6 +227,26 @@ export function inMemoryRepositories() {
       const id = newId<RunId>();
       runs.set(id, { worldId: c.worldId, id, campaignId: c.id, name, status: "set-up", pin: latestVersion(c.layer)?.id ?? null, layer: makeLayer(c.worldId, "run", id, c.layer) });
       return stampProved<RunScope>({ level: "run", worldId: c.worldId, campaignId: c.id, runId: id, userId: scope.userId, as: scope.as });
+    },
+    async rename(scope, name) {
+      asGm(scope);
+      if (scope.level === "run") runOf(scope).name = name;
+      else if (scope.level === "campaign") campaignOf(scope).name = name;
+      else worldOf(scope.worldId).name = name;
+    },
+    async repin(scope, version) {
+      asGm(scope);
+      const r = runOf(scope);
+      const v = versions.get(version);
+      if (!v || v.layer !== campaignOf(scope).layer) throw notFound();
+      r.pin = v.id;
+    },
+    async open(user, o) {
+      const was = opened.get(user) ?? { worldId: null, campaignId: null, runId: null };
+      opened.set(user, { worldId: o.worldId, campaignId: o.campaignId ?? was.campaignId, runId: o.runId ?? was.runId });
+    },
+    async openedLast(user) {
+      return opened.get(user) ?? { worldId: null, campaignId: null, runId: null };
     },
     async runs(scope) {
       return [...runs.values()].filter((r) => r.worldId === scope.worldId && r.campaignId === scope.campaignId).map(runSummary).sort((a, b) => a.name.localeCompare(b.name));

@@ -88,3 +88,14 @@ test("a player's role reads the views without GM-only parts, never the tables th
     assert.deepEqual((await c.query("SELECT artifact_id FROM player_revision")).rows.map((r) => r.artifact_id), [itemB], "views keep the world policy");
   });
 });
+
+test("what a user opened last is theirs alone: another user's context neither reads nor writes it (F1)", async () => {
+  const other = newId<UserId>();
+  await withContext(db.pool, {}, (_, c) => c.query("INSERT INTO app_user (id, email) VALUES ($1, $2)", [other, "other@example.test"]));
+  await withContext(db.pool, { userId: gm }, (_, c) => c.query("INSERT INTO user_opened (user_id, world_id) VALUES ($1, $2)", [gm, wa]));
+  const seen = await withContext(db.pool, { userId: other }, async (_, c) => (await c.query("SELECT * FROM user_opened")).rowCount);
+  assert.equal(seen, 0);
+  const changed = await withContext(db.pool, { userId: other }, async (_, c) => (await c.query("UPDATE user_opened SET world_id = $1", [wb])).rowCount);
+  assert.equal(changed, 0);
+  await assert.rejects(withContext(db.pool, { userId: other }, (_, c) => c.query("INSERT INTO user_opened (user_id, world_id) VALUES ($1, $2)", [gm, wb])));
+});
