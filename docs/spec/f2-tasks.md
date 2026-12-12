@@ -36,7 +36,10 @@ authoring them. The handbook-sentence grammar exists only in the frozen app (`le
 ### What Loren can try at the end
 
 1. A world (and a campaign) has an **Effects** tab: the effects as cards, each with its name and its rules read as
-   sentences. The **built-in** effects are listed too, marked as built in, and can't be edited.
+   sentences. The **built-in** effects (the conditions: Prone, Restrained, Grappled, Stunned, Paralyzed,
+   Unconscious, Frightened, Blinded, Deafened, Invisible, Poisoned, Hypnotized, Catatonic, Incapacitated) are there in
+   every world, marked as built in: as in the frozen app, you can rename one and change its description, how long it
+   lasts and its saves, but its rules are the game's own and can't be changed.
 2. **New effect** and editing one: a name, a description, and its **rules** written sentence by sentence, each built
    blank by blank as the frozen app does ("When the source hits you, add 1d6 necrotic damage."; "You can't take
    reactions."). Under them, **what the game will do**, read back; a rule the game can't run is refused with why.
@@ -53,7 +56,8 @@ authoring them. The handbook-sentence grammar exists only in the frozen app (`le
    unrunnable rule on save and the screen checks as you type, with one source of truth. Its 17 tests come with it.
 2. **The sentence builder keeps the frozen app's shape** (blank by blank, each choice deciding the next blanks). No
    free-text rule parsing.
-3. **Built-ins aren't stored per world:** they come from the engine, listed read-only.
+3. **Built-ins are in every world from the start;** their rules come from the engine, so a fix to a condition's rules
+   reaches every world, while your name, description, duration and saves for it are kept per world (and per campaign).
 4. **Copies of effects (B4)** come with their first users, items (F2c) and creatures (F2d), not here.
 5. **An effect still used elsewhere can be deleted** as items can today; what its users do about it comes with them
    (F2c onward), like F1's "removed upstream" conflicts.
@@ -61,13 +65,13 @@ authoring them. The handbook-sentence grammar exists only in the frozen app (`le
 ### Tasks (one commit each, on `m/f2a`)
 
 1. **Contracts:** `effect` joins the authored kinds; `EffectFields` (name, description, rules as sentences, lifecycle)
-   from the domain's `Effect`; the calls `/effects` like `/items`; the built-ins list.
+   from the domain's `Effect`; the calls `/effects` like `/items`; the built-ins with what can be changed on them.
 2. **The grammar in the engine:** port `effectGrammar.ts` (sentences ⇄ modifiers, read-back, refusals) and its tests;
    the domain's `Effect` gains the sentences it was written as.
 3. **The store:** effects in both stores through the existing kind-agnostic layer; a contract test that an effect
    survives draft, campaign change, publish and update, on memory and PostgreSQL.
 4. **The API:** effects routes (list, get, create, change with If-Match, delete, revert in a campaign), refusing a
-   rule the engine can't run; the built-ins route.
+   rule the engine can't run, and a change to a built-in's rules.
 5. **The typed client:** `world.effects…` and `campaign.effects…`, like items.
 6. **Screens:** the Effects tab (card grid, built-ins marked), the effect editor (sentence builder, read-back,
    lifecycle), the conflict dialog reused from items; wording shown to Loren before it lands.
