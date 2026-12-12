@@ -1,5 +1,5 @@
 /**
- * `pnpm api:demo` (G2 task 13; G3 task 10 adds authoring; G4 task 10 a run): the API on a fresh PostgreSQL database, called over HTTP with signed tokens (a key
+ * `pnpm api:demo` (G2 task 13; G3 task 10 adds authoring; G4 task 10 a run; G6 task 9 media): the API on a fresh PostgreSQL database, called over HTTP with signed tokens (a key
  * made here stands in for Auth0's, so no one has to type a code), showing who gets in and what each is refused.
  * Needs `pnpm db:up`.
  */
@@ -9,12 +9,16 @@ import { io } from "socket.io-client";
 import { gameClock, type DraftsChanged, type PlaybackFrame, type RunUpdate } from "@wanderlust/contracts";
 import { rebuildCheck, type RunScope } from "@wanderlust/services";
 import { Outbox } from "../src/mail/mailer.ts";
+import { s3Objects, s3SettingsFromEnv } from "../src/media/s3.ts";
+import { formatBytes } from "@wanderlust/contracts";
 import { setUp } from "../tests/helpers.ts";
 
 const db = await freshDatabase();
 const repos = postgresRepositories(db.pool);
 const outbox = new Outbox();
-const t = await setUp([], outbox, repos);
+const storage = { ...(s3SettingsFromEnv() ?? { endpoint: "http://localhost:9100", region: "us-east-1", accessKeyId: "wanderlust-dev", secretAccessKey: "wanderlust-dev-secret" }), bucket: "wanderlust-media-demo" };
+const objects = await s3Objects(storage, []);
+const t = await setUp([], outbox, repos, undefined, undefined, objects);
 const say = (s: string) => console.log(s);
 const show = (what: string, r: { status: number; body: any }) =>
   say(`  ${what}: ${r.status}${r.body?.error ? ` ${r.body.error}${r.body.reason ? ` (${r.body.reason})` : ""}: ${r.body.message}` : ""}`);
@@ -128,6 +132,26 @@ try {
   await done;
   room.close();
   samRoom.close();
+
+  say("\nG6, media: Loren uploads a portrait to Valdris's library (the bytes go straight to object storage on a signed link):");
+  const media = `/worlds/${valdris.id}/media`;
+  const portrait = new Uint8Array(2048).fill(42);
+  const ticket = (await t.call(`${media}/uploads`, loren, { method: "POST", json: { name: "Ada Lovelace.png", contentType: "image/png", bytes: portrait.byteLength, use: "portrait" } })).body;
+  say(`  ticket for ${ticket.assetId}, valid until ${ticket.expiresAt}`);
+  show("register before sending", await t.call(media, loren, { method: "POST", json: { assetId: ticket.assetId } }));
+  say(`  PUT the bytes: ${(await fetch(ticket.url, { method: "PUT", headers: ticket.headers, body: portrait })).status}`);
+  const ada = (await t.call(media, loren, { method: "POST", json: { assetId: ticket.assetId } })).body;
+  say(`  registered: ${ada.name}, ${ada.kind}, ${formatBytes(ada.bytes)}, added by ${ada.createdBy}`);
+  say(`  its viewing link gives the bytes: ${(await fetch(ada.url)).status}; the same address unsigned: ${(await fetch(ada.url.split("?")[0])).status}`);
+  show("a 25 MB image", await t.call(`${media}/uploads`, loren, { method: "POST", json: { name: "Huge.png", contentType: "image/png", bytes: 25 * 2 ** 20, use: "map" } }));
+  const locket = (await t.call(`/worlds/${valdris.id}/items`, loren, { method: "POST", json: { fields: { name: "Locket", type: "utility", description: "A portrait inside.", image: ada.id, value: 30, rarity: "uncommon", quality: "fine" } } })).body;
+  say(`  the item ${locket.fields.name} takes it as its picture: ${locket.fields.image === ada.id}`);
+  show("Ash asks for Valdris's media", await t.call(media, ash));
+  const kept = await t.call(`${media}/${ada.id}`, loren, { method: "DELETE" });
+  show("Loren removes the portrait", kept);
+  say(`    used by: ${kept.body.details.usedBy.map((u: { name: string }) => u.name).join(", ")}`);
+  const lorenScope = await repos.scopes.prove(lorenId, { worldId: valdris.id } as never, "gm");
+  say(`  usage today: ${(await repos.usage.days(lorenScope)).map((d) => `${d.kind} ${d.count} (${formatBytes(d.bytes)})`).join(", ")}`);
 } finally {
   await t.app.close();
   await db.drop();
