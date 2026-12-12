@@ -233,6 +233,8 @@ and the run_pin trigger, unused by services/runs.ts); home lists worlds only; no
 
 The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F2.
 
+Split into six slices in [docs/spec/f2-tasks.md](docs/spec/f2-tasks.md): F2a effects, F2b actions, F2c items complete (with effect copies), F2d creatures, F2e professions and ranks, F2f scripts library. F2a's task list drafted 2026-12-12 on `m/f2a`, waiting for Loren's approval.
+
 <a id="item-f3"></a>
 ### F3. Characters as instances; inventory
 
