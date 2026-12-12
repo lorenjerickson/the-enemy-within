@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -12,6 +12,7 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: Failure };
 export type Saved = Result<Item> | { ok: false; error: Failure; saved: Item };
 /** F2a: an effect's save, the same way. */
 export type SavedEffect = Result<Effect> | { ok: false; error: Failure; saved: Effect };
+export type SavedAction = Result<Action> | { ok: false; error: Failure; saved: Action };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
  *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
@@ -126,6 +127,22 @@ export function wanderlustClient(o: ClientOptions) {
         remove: (loaded: Effect) => call("DELETE", `${base}/effects/${id(loaded.id)}`, null, undefined, loaded.revision),
         /** In a campaign: back to the world's effect. */
         revert: (loaded: Effect) => call("DELETE", `${base}/effects/${id(loaded.id)}/overlay`, Effect, undefined, loaded.revision),
+      },
+      /** F2b: actions, each with its card (what it does, as a player reads it). */
+      actions: {
+        list: () => call("GET", `${base}/actions`, z.array(Action)),
+        get: (actionId: string) => call("GET", `${base}/actions/${id(actionId)}`, Action),
+        add: (fields: ActionFields) => call("POST", `${base}/actions`, Action, { fields }),
+        async save(loaded: Action, changes: Partial<ActionFields>): Promise<SavedAction> {
+          const at = `${base}/actions/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Action, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Action);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Action) => call("DELETE", `${base}/actions/${id(loaded.id)}`, null, undefined, loaded.revision),
+        /** In a campaign: back to the world's action. */
+        revert: (loaded: Action) => call("DELETE", `${base}/actions/${id(loaded.id)}/overlay`, Action, undefined, loaded.revision),
       },
     };
   }
