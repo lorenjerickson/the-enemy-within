@@ -80,3 +80,18 @@ test("presence: at most one token, carried as given", () => {
   assert.equal(assemble(ada()).token, null);
   assert.deepEqual(assemble(ada({ token: { id: 7 } })).token, { id: 7 });
 });
+
+test("a round plays on assembled actors: Ada shoots a thug beside her, with her revolver's dice", async () => {
+  const { resolveMovement } = await import("../src/resolveRound.ts");
+  const thug = assemble(ada({ characterId: "thug", name: "Thug", ranks: [], state: { ...ada().state, health: { current: 8, maximum: 8, temporary: 0 }, allegiance: "hostile" } }));
+  const her = assemble(ada({ worn: [WORN_REVOLVER] }));
+  const plans = [
+    { tokenId: 1, name: "Ada Marsh", initiative: 2, start: { col: 0, row: 0 }, fps: 5, plan: [{ kind: "action" as const, action: "attack" as const, target: { id: 2, name: "Thug" } }] },
+    { tokenId: 2, name: "Thug", initiative: 1, start: { col: 1, row: 0 }, fps: 5, plan: [] },
+  ];
+  // Her attack is rolled with her assembled rules: might +1 and the revolver's +2, against the thug's 10 + 2 agility.
+  const r = resolveMovement(plans, [], [], false, new Map([[1, her], [2, thug]]));
+  const line = r.log.find((l) => l.includes("Ada Marsh attacks Thug")) ?? "";
+  assert.match(line, /\+1 \+2 Revolver\) vs defense 12/, r.log.join("\n"));
+  assert.equal(r.hp.get(2)! < 8, /: hit|critical/.test(line), "a hit hurts the thug; a miss doesn't");
+});

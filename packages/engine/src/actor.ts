@@ -20,7 +20,6 @@ import type { SourceRef, Sourced } from "./sources.ts";
  *   extra damage, restrictions, auras, triggers, senses), combined from its capability sources (professions, gear, its
  *   kind, the effects on it); built by `assemble` (G5) from its sources;
  * - ActorPlan: its plan for a round (where it starts, its steps, its speed).
- * (Today's Fighter, Combatant and Mover were three overlapping versions of these: they're now aliases, gone in Phase 2.)
  */
 
 /** A d20 attack roll: its total, how it went for the log, the natural roll, a critical, a natural 1. */
@@ -55,7 +54,7 @@ export interface Capabilities {
 /** An actor: its state and its capabilities. */
 export type Actor = ActorState & Capabilities;
 
-/** An actor built from an individual (`fighterOf`): everything a full sheet gives it. */
+/** An actor built from an individual (`assemble`, through `rulesOf`): everything a full sheet gives it. */
 export type FullActor = Actor & Required<Pick<Actor, "statuses" | "save" | "saveMod" | "attrMod" | "wear">>;
 
 /**

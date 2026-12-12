@@ -10,11 +10,8 @@ import type { ModifierTarget } from "./modifiers.ts";
 import { rollDice } from "./dice.ts";
 
 /** An attack roll: its total, how it was rolled, and the natural d20 (crit: a critical hit; fumble: a natural 1, a miss). */
-// The actor's types (actor.ts); Fighter is the name this module has used for a built actor (an alias, gone in Phase 2).
 export type { AttackRoll } from "./actor.ts";
 import type { FullActor } from "./actor.ts";
-/** @deprecated Phase 2: FullActor (actor.ts). */
-export type Fighter = FullActor;
 
 const roll = (f: string | null | undefined) => (f && f.trim() ? rollDice(f.replace(/^\+/, "")) : 0);
 /**
@@ -41,8 +38,8 @@ function d20(mode: RollMode, t: { reroll: number; min: number } = { reroll: 0, m
 const boosted = (statuses: Status[], target: ModifierTarget) => boostsOn(statuses, target).reduce((sum, v) => sum + roll(v), 0);
 const plus = (n: number, what: string) => (n ? ` ${formatModifier(n)} ${what}` : "");
 
-/** A fighter (the rules above), its gear looked up with `itemOf` (the catalog, or a test's items). */
-export function fighterOf(who: Pick<Creature, "attributes" | "equipment">, hp: number, statuses: Status[] = [], itemOf: (id: number) => Item | undefined): Fighter {
+/** The rules an actor rolls by (G5: called by `assemble`, which gathers what goes in), its gear looked up with `itemOf`. */
+export function rulesOf(who: Pick<Creature, "attributes" | "equipment">, hp: number, statuses: Status[] = [], itemOf: (id: number) => Item | undefined): FullActor {
   let items: Item[] = [], weapon: Item | undefined;
   const wear = (equipment: Equipment) => {
     items = Object.values(equipment ?? {}).flatMap((id) => (id ? [itemOf(id)].filter((x): x is Item => !!x) : []));
@@ -51,7 +48,7 @@ export function fighterOf(who: Pick<Creature, "attributes" | "equipment">, hp: n
   wear(who.equipment);
   // Attribute modifiers, with statuses' attribute boosts, settings and multipliers (read when rolled, so new statuses count).
   const mod = (a: Attribute) => modifier(settled((who.attributes[a] ?? 10) + boosted(f.statuses, `attribute:${a}`), f.statuses, `attribute:${a}`).value);
-  const f: Fighter = {
+  const f: FullActor = {
     hp,
     attrMod: (a) => mod(a),
     statuses: [...statuses],

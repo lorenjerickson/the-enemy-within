@@ -9,7 +9,7 @@ import type { AssembledActor } from "./actor.ts";
 import type { Equipment, Item } from "./catalog.ts";
 import { MOVEMENT_TYPES, type MovementType } from "./creatureTypes.ts";
 import { extrasOf, resistsOf, restrictionsOf, rollChanges, sensesFrom, noRestrictions, type Effect, type Extra, type Modifier } from "./effects.ts";
-import { fighterOf } from "./fighter.ts";
+import { rulesOf } from "./rules.ts";
 import type { AuraModifier } from "./auras.ts";
 import type { ModifierTarget } from "./modifiers.ts";
 import type { UsableAction } from "./roundPlan.ts";
@@ -63,7 +63,7 @@ export function assemble(s: ActorSources): AssembledActor {
   const items = new Map<number, Item>(s.worn.map((w) => [w.item.id, w.item]));
   const equipment: Equipment = Object.fromEntries(s.worn.map((w) => [w.slot, w.item.id]));
   const h = s.state.health;
-  const rules = fighterOf({ attributes: base, equipment }, Math.min(h.current, h.maximum) + h.temporary, tagged.map((t) => t.status), (id) => items.get(id));
+  const rules = rulesOf({ attributes: base, equipment }, Math.min(h.current, h.maximum) + h.temporary, tagged.map((t) => t.status), (id) => items.get(id));
 
   // The sheet: flat changes to attributes and speeds, each with its source.
   const changes = (target: ModifierTarget) => tagged.flatMap((t) => (t.status.boosts ?? []).filter((b) => b.target === target)

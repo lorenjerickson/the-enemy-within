@@ -16,7 +16,7 @@ import { DODGE_DC, ROUND_SECONDS, stepKind, timeline, type UsableAction, type Pl
 
 /** How close a planned action needs its target: a gear action's own range, else the action's (attack = within reach). */
 /** How far an action reaches (squares): a gear action's own range, a plain Attack the mover's weapon's. */
-const rangeOf = (step: Extract<PlanStep, { kind: "action" }>, m?: Mover) =>
+const rangeOf = (step: Extract<PlanStep, { kind: "action" }>, m?: ActorPlan) =>
   step.use?.range ?? (step.action === "attack" && m?.attackRange ? m.attackRange : ACTION_RANGE[step.action]);
 import type { Segment } from "./visibility.ts";
 import type { EquipSlot } from "./itemTypes.ts";
@@ -64,11 +64,9 @@ export class ContestedMove extends Error {
   }
 }
 
-/** @deprecated Phase 2: ActorPlan (actor.ts). */
-export type Mover = ActorPlan;
 
 /** Where a plan puts a mover at time t (seconds into the round), ignoring everyone else. */
-function planner(m: Mover, walls: Segment[], gridless: boolean): (t: number) => Pos {
+function planner(m: ActorPlan, walls: Segment[], gridless: boolean): (t: number) => Pos {
   const legs: { start: number; end: number; points: Pos[] }[] = [];
   let at = m.start;
   for (const s of timeline(m.plan, m.fps).steps) {
@@ -120,8 +118,6 @@ export interface Replay {
 }
 
 /** What resolving needs to settle an attack (see lib/combat.ts for the rules). */
-/** @deprecated Phase 2: Actor (actor.ts). */
-export type Combatant = Actor;
 
 /**
  * Resolves a round second by second. Movement: evaluation (each mover's proposed spot at the end of the second),
@@ -132,11 +128,11 @@ export type Combatant = Actor;
  * Returns final spots, health and a log.
  */
 export function resolveMovement(
-  movers: Mover[],
+  movers: ActorPlan[],
   bystanders: { tokenId: number; name: string; at: Pos }[],
   walls: Segment[],
   gridless: boolean,
-  fighters: Map<number, Combatant> = new Map(),
+  fighters: Map<number, Actor> = new Map(),
   effectWalls: Segment[] = walls, // what stops an area (walls, closed doors; not windows)
   lasting: LastingArea[] = [], // areas already on the map: whoever is in one at the end of the round rolls its save
   decisions: Record<string, number> = {}, // the GM's calls on contested moves: "lowId:highId@col,row" → who gets the spot
@@ -761,7 +757,7 @@ export function resolveMovement(
    * after being pushed aside. Heads for `to` (where the plan has them by now), turning up to 120° either side for a
    * spot clear of bodies and walls that gets closest.
    */
-  function detourStep(m: Mover, from: Pos, to: Pos): Pos {
+  function detourStep(m: ActorPlan, from: Pos, to: Pos): Pos {
     const step = m.fps / FEET_PER_SQUARE, d = dist(from, to);
     if (d < 1e-6 || step <= 0) return from;
     const bodies = [...down].flatMap((id) => (id === m.tokenId ? [] : where(id) ?? []));
@@ -776,7 +772,7 @@ export function resolveMovement(
     return best ?? from;
   }
   /** One second of Evade / Pursue from `from` with the target at `them`: toward by the most direct route, or as far away as it can get. */
-  function chaseStep(m: Mover, from: Pos, them: Pos, pursue: boolean, cap = Infinity): Pos {
+  function chaseStep(m: ActorPlan, from: Pos, them: Pos, pursue: boolean, cap = Infinity): Pos {
     const perSecond = m.fps / FEET_PER_SQUARE; // 5 ft/s → 1 square a second
     const b = Math.min(budget.get(m.tokenId)! + perSecond, cap); // cap: Follow goes no further than its leader did
     // Spots someone else stands in now: a chaser goes around them rather than waiting behind them (anyone down is
@@ -854,7 +850,7 @@ export function resolveMovement(
   const movedYet = new Set<number>(); // who has moved of their own accord this round (for "when they move" triggers)
   const detoured = new Set<number>(); // told they went around a body this round
   const gaveWay = new Set<string>(); // contested moves already settled this round (told once)
-  const intentOf = (m: Mover, sec: number, closing: Set<number>): Intent => {
+  const intentOf = (m: ActorPlan, sec: number, closing: Set<number>): Intent => {
     const c = chases.get(m.tokenId), t = sec - lag.get(m.tokenId)!;
     if (closing.has(m.tokenId) && closingFor.has(m.tokenId)) return { doing: "close", ...closingFor.get(m.tokenId)! };
     if (c && t > c.start && !chaseOver.has(m.tokenId) && t - 1 < c.end) return { doing: c.action === "evade" ? "evade" : "chase", target: c.target.id };
@@ -1242,7 +1238,7 @@ export function resolveMovement(
           : step.picks!.map((x) => x.id);
         const me = fighters.get(m.tokenId);
         say(`${m.name} uses ${use.name} on ${list.length ? list.map(nameOf).join(", ") : "no one"}.`);
-        let a: ReturnType<Combatant["attack"]> | null = null, rolled: ReturnType<Combatant["attack"]> | null = null, dmg: { total: number; text: string } | null = null;
+        let a: ReturnType<Actor["attack"]> | null = null, rolled: ReturnType<Actor["attack"]> | null = null, dmg: { total: number; text: string } | null = null;
         for (const id of list) {
           const them = fighters.get(id), at = where(id);
           if (!me || !them || !at || down.has(id)) continue;
@@ -1510,7 +1506,7 @@ export type SaveRoll = (id: number, attr: Attribute, dc: number, what: string, s
  * A creature's save to end an effect: a success counts towards the saves it takes (one, unless it says more);
  * returns whether that ended it, and a line for the log. `roll`: who rolls it (default: the server).
  */
-export function saveToEnd(a: EffectInstance, f: Combatant | undefined, who: string, roll?: (attr: Attribute, dc: number) => { total: number; text: string }): { ended: boolean; line: string } {
+export function saveToEnd(a: EffectInstance, f: Actor | undefined, who: string, roll?: (attr: Attribute, dc: number) => { total: number; text: string }): { ended: boolean; line: string } {
   const c = a.effect;
   if (!c.saveAttr || !f?.save) return { ended: false, line: "" };
   const s = roll ? roll(c.saveAttr, c.saveDc) : f.save(c.saveAttr); // one success always ends it (Loren, 2026-11-26)
@@ -1524,7 +1520,7 @@ export function saveToEnd(a: EffectInstance, f: Combatant | undefined, who: stri
  */
 export function tickEffectInstances(
   effectsOn: Map<number, EffectInstance[]>,
-  { hp, fighters, down, nameOf, log, story, sec, hurt, roll, damageRoll }: { hp: Map<number, number>; fighters: Map<number, Combatant>; down: Set<number>; nameOf: (id: number) => string; log: string[]; story?: StoryEvent[]; sec: number; hurt: (id: number, dmg: number) => number; roll?: SaveRoll; damageRoll?: SaveRoll },
+  { hp, fighters, down, nameOf, log, story, sec, hurt, roll, damageRoll }: { hp: Map<number, number>; fighters: Map<number, Actor>; down: Set<number>; nameOf: (id: number) => string; log: string[]; story?: StoryEvent[]; sec: number; hurt: (id: number, dmg: number) => number; roll?: SaveRoll; damageRoll?: SaveRoll },
 ) {
   const at = (line: string) => log.push(story ? `${sec} s: ${line}` : line);
   for (const [id, list] of effectsOn) {
