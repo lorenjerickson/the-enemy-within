@@ -138,3 +138,19 @@ button.small, .button.small { padding: .15rem .5rem; }
 .choice.picked { border-color: var(--accent, #2b4c7e); }
 .choice > span { display: grid; gap: .1rem; }
 .interview .question[data-bad] input.dice { border-color: #b42318; outline-color: #b42318; }
+
+/* F2c: an item's gear and copies */
+.gear, .copies { display: grid; gap: .6rem; margin: 1rem 0; }
+.copies h3 { margin: 0; font-size: 1rem; }
+.gear .slots { border: 1px solid var(--line, #ddd); border-radius: 6px; padding: .4rem .6rem; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.item-form label.inline, .item-form p.inline { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-weight: normal; }
+.item-form input.tick { width: auto; margin: 0; }
+.item-form .inline select { width: auto; display: inline-block; margin: 0; }
+.copy-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.copy { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: .5rem .7rem; }
+.copy p { margin: .2rem 0; }
+.copy .mark { margin-left: .5rem; }
+.tune { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .4rem .8rem; }
+.tune label { display: grid; gap: .1rem; }
+.tune input[aria-invalid="true"] { border-color: #b42318; }
+.item-action { border: 1px dashed var(--line, #ccc); border-radius: 8px; padding: .6rem; }

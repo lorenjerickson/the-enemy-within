@@ -1,0 +1,184 @@
+"use client";
+import { useState } from "react";
+import { NO_GEAR, type Action, type ActionFields, type Effect, type EffectFields, type EquipSlot, type ItemAction, type ItemEffect, type ItemFields, type ScopeRef } from "@wanderlust/contracts";
+import { isTuned, tune, tunablesOf, type Tunable } from "@wanderlust/engine/effectCopy";
+import { render } from "@wanderlust/engine/effectGrammar";
+import { itemActionCard } from "@wanderlust/engine/itemCard";
+import { ActionInterview } from "./ActionInterview";
+
+/**
+ * F2c: the rest of an item's page. Its gear, by type as in the frozen app; the effects it grants while equipped, each
+ * its own copy, tuned in place (only what a copy may change); and its actions, each its own copy, taken from the
+ * Actions tab or written here with the interview.
+ */
+
+const SLOTS: EquipSlot[] = ["head", "neck", "shoulders", "back", "chest", "arms", "hands", "off hand", "main hand", "legs", "feet", "waist", "finger", "container"];
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+const sentences = (e: EffectFields) => e.rules.map((r) => { try { return render(r); } catch { return "(a rule that no longer reads)"; } }).join(" ");
+type Set = <K extends keyof ItemFields>(k: K, v: ItemFields[K]) => void;
+
+export function GearFields({ form, set }: { form: ItemFields; set: Set }) {
+  const g = { ...NO_GEAR, ...form };
+  const num = (v: string) => (v === "" ? null : Math.round(Number(v)));
+  return (
+    <section className="gear" aria-label="Gear">
+      <div className="row">
+        <label>Durability (1–100) <input type="number" min={1} max={100} value={g.durability} onChange={(e) => set("durability", num(e.target.value) ?? 100)} /></label>
+        <label>Held in
+          <select value={g.hands} onChange={(e) => set("hands", Number(e.target.value))}>
+            <option value={0}>No hands</option><option value={1}>One hand</option><option value={2}>Two hands</option>
+          </select>
+        </label>
+        {form.type === "armor" && <label>Defense dice <input className="dice" value={g.defense} onChange={(e) => set("defense", e.target.value.trim())} placeholder="e.g. 1d4" /></label>}
+        {form.type === "container" && <label>Capacity (items or stacks) <input type="number" min={1} value={g.capacity ?? ""} onChange={(e) => set("capacity", num(e.target.value))} /></label>}
+      </div>
+      {form.type === "weapon" && (
+        <div className="row">
+          <label>Damage dice <input className="dice" value={g.damage} onChange={(e) => set("damage", e.target.value.trim())} placeholder="e.g. 2d6" /></label>
+          <label>To-hit <input className="dice" value={g.attack} onChange={(e) => set("attack", e.target.value.trim())} placeholder="e.g. +1 or 1d4" /></label>
+          <label>Range in feet (5 = melee reach) <input type="number" min={5} step={5} value={g.rangeFt} onChange={(e) => set("rangeFt", num(e.target.value) ?? 5)} /></label>
+        </div>
+      )}
+      <div className="row">
+        <label className="inline"><input type="checkbox" className="tick" checked={g.stackable} onChange={(e) => set("stackable", e.target.checked)} /> Stackable</label>
+        {g.stackable && <label>Max stack <input type="number" min={2} value={g.maxStack ?? ""} onChange={(e) => set("maxStack", num(e.target.value))} /></label>}
+      </div>
+      <fieldset className="slots">
+        <legend>Equipment slots (none: it can&apos;t be equipped)</legend>
+        {SLOTS.map((s) => (
+          <label key={s} className="inline"><input type="checkbox" className="tick" checked={g.slots.includes(s)}
+            onChange={(e) => set("slots", e.target.checked ? [...g.slots, s] : g.slots.filter((x) => x !== s))} /> {cap(s)}</label>
+        ))}
+      </fieldset>
+    </section>
+  );
+}
+
+/** The tunables of one copy, filled in from it, each checked as it's typed. */
+function Tune({ copy, onChange }: { copy: EffectFields; onChange: (next: EffectFields) => void }) {
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState<Record<string, string>>({});
+  const change = (t: Tunable, raw: string) => {
+    setDraft((d) => ({ ...d, [t.path]: raw }));
+    try {
+      onChange(tune(copy, { [t.path]: t.kind === "number" ? Number(raw) : raw }));
+      setProblem(({ [t.path]: _, ...rest }) => rest);
+    } catch (e) {
+      setProblem((p) => ({ ...p, [t.path]: (e as Error).message }));
+    }
+  };
+  return (
+    <div className="tune">
+      {tunablesOf(copy).map((t) => (
+        <label key={t.path}>
+          <span className="muted small">{t.label}</span>
+          <input value={draft[t.path] ?? String(t.value)} onChange={(e) => change(t, e.target.value)} type={t.kind === "number" ? "number" : "text"} min={t.min} max={t.max}
+            aria-invalid={!!problem[t.path]} />
+          {problem[t.path] && <span className="error small">{problem[t.path]}</span>}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+export function EffectsWhileEquipped({ form, set, effects }: { form: ItemFields; set: Set; effects: Effect[] }) {
+  const list = form.effects ?? [];
+  const library = new Map(effects.map((e) => [e.fields.name, e.fields]));
+  const [open, setOpen] = useState<number | null>(null);
+  const put = (i: number, next: ItemEffect | null) => set("effects", next ? list.map((x, j) => (j === i ? next : x)) : list.filter((_, j) => j !== i));
+  return (
+    <section className="copies" aria-label="Effects while equipped">
+      <h3>Effects while equipped</h3>
+      {list.length ? (
+        <ul className="copy-list">
+          {list.map((ie, i) => {
+            const from = library.get(ie.from);
+            const tuned = from ? isTuned(ie.effect, from) : false;
+            return (
+              <li key={i} className="copy">
+                <p><strong>{ie.effect.name}</strong>{tuned && <span className="mark">Tuned</span>}{ie.from && ie.from !== ie.effect.name && <span className="muted small"> from {ie.from}</span>}</p>
+                <p className="small">{sentences(ie.effect) || ie.effect.description || "No rules."}</p>
+                <p className="inline small">When the item is taken off, it
+                  <select aria-label="When the item is taken off" value={ie.whenUnequipped} onChange={(e) => put(i, { ...ie, whenUnequipped: e.target.value as ItemEffect["whenUnequipped"] })}>
+                    <option value="ends">ends</option><option value="runs">runs out its time</option>
+                  </select>
+                </p>
+                {open === i && <Tune copy={ie.effect} onChange={(effect) => put(i, { ...ie, effect })} />}
+                <p className="actions">
+                  <button type="button" className="secondary small" onClick={() => setOpen(open === i ? null : i)}>{open === i ? "Done tuning" : "Tune"}</button>
+                  {tuned && from && <button type="button" className="secondary small" onClick={() => put(i, { ...ie, effect: from })}>Put back</button>}
+                  <button type="button" className="secondary small" onClick={() => put(i, null)}>Take off the item</button>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="muted">None.</p>}
+      <label>Add an effect
+        <select value="" onChange={(e) => { const f = library.get(e.target.value); if (f) set("effects", [...list, { from: f.name, effect: f, whenUnequipped: "ends" }]); }}>
+          <option value="">Pick one…</option>
+          {effects.map((e) => <option key={e.id} value={e.fields.name}>{e.fields.name}</option>)}
+        </select>
+      </label>
+    </section>
+  );
+}
+
+export function ItemActions({ form, set, effects, actions, scope, base }: { form: ItemFields; set: Set; effects: Effect[]; actions: Action[]; scope: ScopeRef; base: string }) {
+  const list = form.actions ?? [];
+  const library = new Map(effects.map((e) => [e.fields.name, e.fields]));
+  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const reach = form.type === "weapon" ? form.rangeFt ?? 5 : 5;
+  /** Copies of the effects an action names: the ones it already carries, else the library's now. */
+  const copiesFor = (a: ActionFields, had: ItemAction["effects"] = []) =>
+    a.effects.flatMap((n) => { const kept = had.find((c) => c.effect.name === n.name); const f = library.get(n.name); return kept ? [kept] : f ? [{ from: f.name, effect: f }] : []; });
+  const done = (fields: ActionFields) => {
+    const i = editing;
+    const next = { from: i === "new" || i === null ? "" : list[i]!.from, action: fields, effects: copiesFor(fields, i === "new" || i === null ? [] : list[i]!.effects) };
+    set("actions", i === "new" || i === null ? [...list, next] : list.map((x, j) => (j === i ? next : x)));
+    setEditing(null);
+  };
+  /** The interview's effects to pick: the action's own copies, then the library's not shadowed by them. */
+  const choices = (ia?: ItemAction): Effect[] => {
+    const own = (ia?.effects ?? []).map((c, k) => ({ id: `copy-${k}`, fields: c.effect, revision: 0, origin: "world" as const, sentences: [sentences(c.effect)] }));
+    return [...own, ...effects.filter((e) => !own.some((o) => o.fields.name === e.fields.name))];
+  };
+  const card = (ia: ItemAction) => { try { return itemActionCard(ia as never, reach); } catch { return "(this action no longer reads)"; } };
+  const editingAction = editing === null ? null : editing === "new" ? undefined : list[editing];
+  return (
+    <section className="copies" aria-label="Actions">
+      <h3>Actions</h3>
+      {list.length ? (
+        <ul className="copy-list">
+          {list.map((ia, i) => (
+            <li key={i} className="copy">
+              <p><strong>{ia.action.name}</strong>{ia.from && ia.from !== ia.action.name && <span className="muted small"> from {ia.from}</span>}</p>
+              <p className="small">{card(ia)}</p>
+              <p className="actions">
+                <button type="button" className="secondary small" onClick={() => setEditing(i)}>Edit</button>
+                <button type="button" className="secondary small" onClick={() => set("actions", list.filter((_, j) => j !== i))}>Take off the item</button>
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted">None.</p>}
+      {editing === null ? (
+        <p className="inline">
+          <label>Add from the Actions tab
+            <select value="" onChange={(e) => { const a = actions.find((x) => x.id === e.target.value); if (a) set("actions", [...list, { from: a.fields.name, action: a.fields, effects: copiesFor(a.fields) }]); }}>
+              <option value="">Pick one…</option>
+              {actions.map((a) => <option key={a.id} value={a.id}>{a.fields.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="secondary small" onClick={() => setEditing("new")}>Write a new action</button>
+        </p>
+      ) : (
+        <div className="item-action">
+          <ActionInterview key={String(editing)} scope={scope} base={base} effects={choices(editingAction ?? undefined)} itemRangeFt={reach} onSave={done}
+            initial={editingAction ? { id: "00000000-0000-7000-8000-000000000000", fields: editingAction.action, revision: 0, origin: "world", card: "" } : null} />
+          <p className="actions"><button type="button" className="secondary small" onClick={() => setEditing(null)}>Cancel</button></p>
+        </div>
+      )}
+    </section>
+  );
+}

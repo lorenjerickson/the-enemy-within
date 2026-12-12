@@ -17,7 +17,7 @@ export function ItemCards({ items, base, campaign, pictures }: { items: Item[]; 
             <span className="card-body">
               <strong>{i.fields.name}</strong>
               <span className="muted">{TYPES[i.fields.type]}</span>
-              {i.fields.description && <span className="clamp">{i.fields.description}</span>}
+              {i.card ? <span className="clamp">{i.card}</span> : i.fields.description && <span className="clamp">{i.fields.description}</span>}
               {campaign && i.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
             </span>
           </Link>

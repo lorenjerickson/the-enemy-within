@@ -1,27 +1,40 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Item, ItemFields, MediaAsset, ScopeRef } from "@wanderlust/contracts";
+import type { Action, Effect, Item, ItemFields, MediaAsset, ScopeRef } from "@wanderlust/contracts";
 import { addItem, getItem, removeItem, revertItem, saveItem } from "../app/drafts-actions";
 import { BLANK_ITEM, FIELD_LABELS, QUALITIES, RARITIES, TYPES } from "../lib/labels";
 import { useLive } from "./useLive";
 import { useConfirm } from "./Confirm";
 import { uploadFile } from "../lib/upload";
+import { EffectsWhileEquipped, GearFields, ItemActions } from "./ItemGear";
 
 type Key = keyof ItemFields;
-const KEYS: Key[] = ["name", "type", "description", "image", "weight", "value", "rarity", "quality"];
-const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
+const KEYS: Key[] = [
+  "name", "type", "description", "image", "weight", "value", "rarity", "quality",
+  "durability", "defense", "damage", "attack", "rangeFt", "hands", "slots", "stackable", "maxStack", "capacity", "effects", "actions",
+];
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const shown = (k: Key, v: unknown) =>
   v === undefined || v === null || v === "" ? "(none)"
   : k === "type" ? TYPES[v as ItemFields["type"]] : k === "rarity" ? RARITIES[v as ItemFields["rarity"]]
-  : k === "quality" ? QUALITIES[v as ItemFields["quality"]] : String(v);
+  : k === "quality" ? QUALITIES[v as ItemFields["quality"]]
+  : k === "effects" ? (v as { effect: { name: string } }[]).map((e) => e.effect.name).join(", ") || "(none)"
+  : k === "actions" ? (v as { action: { name: string } }[]).map((a) => a.action.name).join(", ") || "(none)"
+  : k === "hands" ? ["No hands", "One hand", "Two hands"][v as number]!
+  : typeof v === "boolean" ? (v ? "Yes" : "No")
+  : Array.isArray(v) ? v.join(", ") || "(none)" : String(v);
 
 /**
  * An item's page (G3): its fields, saved with the revision it was loaded at. If someone saved meanwhile, the page
  * shows both values of each field that differs and lets the person choose. Live: another tab's save updates the page,
  * or, with unsaved changes here, says so and keeps them.
  */
-export function ItemEditor({ scope, base, url, initial, images: given }: { scope: ScopeRef; base: string; url: string; initial: Item | null; images: MediaAsset[] }) {
+export function ItemEditor({ scope, base, url, initial, images: given, effects = [], actions = [] }: {
+  scope: ScopeRef; base: string; url: string; initial: Item | null; images: MediaAsset[];
+  /** F2c: the scope's library, to copy effects and actions onto the item from. */
+  effects?: Effect[]; actions?: Action[];
+}) {
   const router = useRouter();
   /** The world's images, for the picture and the picker (G6); an upload from here joins them. */
   const [images, setImages] = useState(given);
@@ -175,6 +188,9 @@ export function ItemEditor({ scope, base, url, initial, images: given }: { scope
             </select>
           </label>
         </div>
+        <GearFields form={form} set={set} />
+        <EffectsWhileEquipped form={form} set={set} effects={effects} />
+        <ItemActions form={form} set={set} effects={effects} actions={actions} scope={scope} base={base} />
         {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
         <p className="actions">
           <button type="submit" disabled={!dirty}>Save</button>

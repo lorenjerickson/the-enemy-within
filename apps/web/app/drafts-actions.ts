@@ -8,7 +8,8 @@ import type { Outcome } from "./actions";
 
 /** The item screens' server actions: each goes through the typed client with the person's token (G3). */
 const path = (s: ScopeRef) => (s.campaignId ? `/worlds/${s.worldId}/campaigns/${s.campaignId}` : `/worlds/${s.worldId}`);
-const message = (e: { error: string; message: string }) => (e.error === "invalid" ? "Please check what you entered." : e.message);
+/** F2c: a refusal that says what and why ("The damage … isn't dice", "The effect … : there's no effect called …") is for the person. */
+const message = (e: { error: string; message: string }) => (e.error === "invalid" && !/^The /.test(e.message) ? "Please check what you entered." : e.message);
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; message: string; saved?: Item };
 

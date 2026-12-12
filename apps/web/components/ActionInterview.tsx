@@ -50,7 +50,11 @@ const Num = ({ value, onChange, min = 0, step = 1, label }: { value: number; onC
  * the answers so far beside it (click one to go back); the card read back live, as a player will see it. Saved with the
  * revision it was loaded at; if someone saved meanwhile, both cards are shown to choose between.
  */
-export function ActionInterview({ scope, base, initial, effects }: { scope: ScopeRef; base: string; initial: Action | null; effects: SavedEffect[] }) {
+export function ActionInterview({ scope, base, initial, effects, onSave, itemRangeFt }: {
+  scope: ScopeRef; base: string; initial: Action | null; effects: SavedEffect[];
+  /** F2c, an item's own action: the answers go back to the item's page instead of the library, read at the item's reach. */
+  onSave?: (fields: ActionFields) => void; itemRangeFt?: number;
+}) {
   const router = useRouter();
   const confirm = useConfirm();
   const [loaded, setLoaded] = useState<Action | null>(initial);
@@ -66,7 +70,7 @@ export function ActionInterview({ scope, base, initial, effects }: { scope: Scop
     const ids = new Map(effects.map((e, i) => [e.fields.name, i + 1]));
     return new Map(effects.map((e, i) => [e.fields.name, effectFromFields(e.fields as never, i + 1, (n) => ids.get(n) ?? -1)]));
   }, [effects]);
-  const read = (f: ActionFields) => { try { return actionCard(f as never, (n) => byName.get(n)); } catch { return "…"; } };
+  const read = (f: ActionFields) => { try { return actionCard(f as never, (n) => byName.get(n), itemRangeFt); } catch { return "…"; } };
   const qs = questions(a);
   const i = Math.max(0, qs.indexOf(at));
   const fields = fieldsFromAnswers(a) as ActionFields;
@@ -87,7 +91,7 @@ export function ActionInterview({ scope, base, initial, effects }: { scope: Scop
   const dirty = !loaded || !same(loaded.fields, fields);
 
   const save = (over: Action | null = loaded, mine: ActionFields = fields) =>
-    start(async () => {
+    onSave ? onSave(mine) : start(async () => {
       setNote(null);
       const changes = over ? Object.fromEntries(Object.entries(mine).filter(([k, v]) => !same(v, (over.fields as Record<string, unknown>)[k]))) as Partial<ActionFields> : mine;
       const r = over ? await saveAction(scope, over, changes) : await addAction(scope, mine);
@@ -115,9 +119,10 @@ export function ActionInterview({ scope, base, initial, effects }: { scope: Scop
   });
 
   const you = a.who === "self" || a.type === "reaction";
+  const Shell = (onSave ? "div" : "form") as "form";
   return (
-    <form className="item-form action-form" aria-busy={busy} onSubmit={(e) => { e.preventDefault(); if (allOk) save(); }}
-      onKeyDown={(e) => {
+    <Shell className="item-form action-form" aria-busy={busy} {...(onSave ? { role: "group", "aria-label": "Action" } : {})} onSubmit={(e: React.FormEvent) => { e.preventDefault(); if (allOk) save(); }}
+      onKeyDown={(e: React.KeyboardEvent) => {
         const tag = (e.target as HTMLElement).tagName;
         if (e.key !== "Enter" || tag === "TEXTAREA" || tag === "BUTTON") return;
         e.preventDefault();
@@ -169,7 +174,8 @@ export function ActionInterview({ scope, base, initial, effects }: { scope: Scop
             <p className="inline"><select value={a.count} onChange={(e) => set({ count: e.target.value as Answers["count"] })}><option value="exactly">Exactly</option><option value="upto">Up to</option></select>
               <Num label="How many" min={2} value={a.n} onChange={(n) => set({ n: Math.round(n) })} /> creatures</p></>)}
           {at === "range" && (<><p className="ask">How far away can they be?</p>
-            <p className="inline"><Num label="Feet" min={5} step={5} value={a.rangeFt || 5} onChange={(rangeFt) => set({ rangeFt })} /> feet <span className="muted small">(5 = within reach)</span></p></>)}
+            {itemRangeFt !== undefined && <label className="inline"><input type="checkbox" className="tick" checked={a.rangeFt === 0} onChange={(e) => set({ rangeFt: e.target.checked ? 0 : 5 })} /> As far as the item reaches ({itemRangeFt} feet)</label>}
+            {!(itemRangeFt !== undefined && a.rangeFt === 0) && <p className="inline"><Num label="Feet" min={5} step={5} value={a.rangeFt || 5} onChange={(rangeFt) => set({ rangeFt })} /> feet <span className="muted small">(5 = within reach)</span></p>}</>)}
           {at === "shape" && (<><p className="ask">What shape is the area?</p>
             <Choices value={a.shape} options={[["circle", "Circle", "Aimed at a spot"], ["cone", "Cone", "Spreading out from you"], ["line", "Line", "Straight out from you"]]} onPick={(shape) => set({ shape })} /></>)}
           {at === "place" && (<><p className="ask">Where does it go?</p>
@@ -223,16 +229,16 @@ export function ActionInterview({ scope, base, initial, effects }: { scope: Scop
           <p className="actions">
             <button type="button" className="secondary" disabled={i === 0} onClick={() => setAt(qs[i - 1]!)}>Back</button>
             {!last && <button type="button" disabled={!ok} onClick={next}>Next</button>}
-            <button type="submit" className={last ? "" : "secondary"} disabled={!allOk || !dirty} title={allOk ? undefined : "Some answers still need filling in"}>Save action</button>
+            <button type={onSave ? "button" : "submit"} onClick={onSave ? () => allOk && save() : undefined} className={last ? "" : "secondary"} disabled={!allOk || (!onSave && !dirty)} title={allOk ? undefined : "Some answers still need filling in"}>{onSave ? "Done" : "Save action"}</button>
           </p>
         </fieldset>
       </div>
-      {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-      <p className="actions">
+      {!onSave && loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
+      {!onSave && <p className="actions">
         {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert} disabled={busy}>Revert to the world&apos;s</button>}
         {loaded && <button type="button" className="danger" onClick={remove} disabled={busy}>Remove</button>}
-      </p>
+      </p>}
       {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
-    </form>
+    </Shell>
   );
 }
