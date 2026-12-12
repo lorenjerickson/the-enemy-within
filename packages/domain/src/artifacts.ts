@@ -135,6 +135,17 @@ export const EffectFields = z.object({
 }).catchall(JsonValue);
 export type EffectFields = z.infer<typeof EffectFields>;
 
+/**
+ * An action's fields (F2b): the frozen app's action, naming the effects it puts on its user or its target (a name, as an
+ * effect's rules name effects; links come with copies, F2c). Checked in full by the API's contract; here the name and
+ * the effects' shape.
+ */
+export const ActionFields = z.object({
+  name: z.string().min(1),
+  effects: z.array(z.object({ name: z.string().min(1), on: z.enum(["self", "target"]) })).optional(),
+}).catchall(JsonValue);
+export type ActionFields = z.infer<typeof ActionFields>;
+
 /** A media asset's fields (G6, D22b): what it is; its bytes are in object storage and never change. */
 export const MediaFields = z.object({
   name: z.string().min(1),
@@ -153,6 +164,7 @@ export const ARTIFACT_SHAPES = {
   ...(Object.fromEntries(ARTIFACT_KINDS.map((k) => [k, ArtifactFields])) as { [K in ArtifactKind]: typeof ArtifactFields }),
   item: ItemFields,
   effect: EffectFields,
+  action: ActionFields,
   media: MediaFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
