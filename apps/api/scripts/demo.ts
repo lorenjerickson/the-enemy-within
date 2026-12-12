@@ -154,6 +154,35 @@ try {
   say(`    used by: ${kept.body.details.usedBy.map((u: { name: string }) => u.name).join(", ")}`);
   const lorenScope = await repos.scopes.prove(lorenId, { worldId: valdris.id } as never, "gm");
   say(`  usage today: ${(await repos.usage.days(lorenScope)).map((d) => `${d.kind} ${d.count} (${formatBytes(d.bytes)})`).join(", ")}`);
+
+  say("\nF1, versions and pins: Loren changes the world, publishes, and brings the change down to the campaign and its run:");
+  const w = `/worlds/${valdris.id}`, cw = `${w}/campaigns/${camp.id}`;
+  const lampNow = (await t.call(`${w}/items/${made.id}`, loren)).body;
+  const inCampaign = (await t.call(`${cw}/items/${made.id}`, loren)).body;
+  const own = await t.call(`${cw}/items/${made.id}`, loren, { method: "PATCH", json: { fields: { value: 40 } }, ifMatch: inCampaign.revision });
+  say(`  first the campaign sets the lamp's value to ${own.body.fields.value}; then the world changes its value and description`);
+  await t.call(`${w}/items/${made.id}`, loren, { method: "PATCH", json: { fields: { value: 20, description: "Burns for eight hours." } }, ifMatch: lampNow.revision });
+  const w2 = (await t.call(`${w}/versions`, loren, { method: "POST", json: { note: "Better lamps" } })).body;
+  say(`  world version ${w2.number} published ("${w2.note}")`);
+  const cp = (await t.call(`${cw}/rebase-preview?to=${w2.number}`, loren)).body;
+  say(`  the campaign's preview, ${cp.from} to ${cp.to}: ${cp.changes.map((c: { name: string; change: string; fields: string[] }) => `${c.change} ${c.name}${c.fields.length ? ` (${c.fields.join(", ")})` : ""}`).join("; ")}`);
+  say(`    conflicts, the campaign's own kept: ${cp.conflicts.map((c: { name: string; fields: string[] }) => `${c.name} (${c.fields.join(", ")})`).join("; ")}`);
+  await t.call(`${cw}/rebase`, loren, { method: "POST", json: { to: w2.number } });
+  const seen = (await t.call(`${cw}/items/${made.id}`, loren)).body;
+  say(`  updated: in the campaign the lamp is worth ${seen.fields.value} and "${seen.fields.description}"`);
+  const c2 = (await t.call(`${cw}/versions`, loren, { method: "POST", json: { note: "On the new world version" } })).body;
+  say(`  campaign version ${c2.number} published, on world version ${c2.worldVersion}`);
+  const rp = (await t.call(`${runs}/${night.id}/rebase-preview?to=${c2.number}`, loren)).body;
+  say(`  "${night.name}" plays version ${rp.from}; its preview to ${rp.to}: ${rp.changes.length} change(s), ${rp.conflicts.length} conflict(s)`);
+  await t.call(`${runs}/${night.id}/rebase`, loren, { method: "POST", json: { to: c2.number } });
+  const pin = (await t.call(`${runs}/${night.id}/pin`, loren)).body;
+  const line = (await t.call(`${runs}/${night.id}`, loren)).body.log[0];
+  say(`  updated: plays version ${pin.pinnedVersion}; its log's newest line, GM only: ${JSON.stringify(line.what)}`);
+  await t.call(`${cw}/name`, loren, { method: "PUT", json: { name: "The Enemy Within (revised)" } });
+  await t.call("/me/opened", loren, { method: "PUT", json: { worldId: valdris.id, campaignId: camp.id, runId: night.id } });
+  const d = (await t.call("/dashboard", loren)).body;
+  for (const dw of d.worlds) say(`  dashboard: ${dw.name}${dw.lastOpened ? " (last opened)" : ""}: ${dw.campaigns.map((dc: { name: string; lastOpened: boolean; runs: { name: string; pinnedVersion: number | null }[] }) =>
+    `${dc.name}${dc.lastOpened ? " (last opened)" : ""} [${dc.runs.map((r) => `${r.name} v${r.pinnedVersion}`).join(", ")}]`).join("; ")}`);
 } finally {
   await t.app.close();
   await db.drop();

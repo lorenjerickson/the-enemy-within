@@ -1,13 +1,28 @@
-/** F1's API on in-memory stores: campaign versions, runs that play one, updating pins with a preview, renaming, the dashboard. */
+/**
+ * F1's API: campaign versions, runs that play one, updating pins with a preview, renaming, the dashboard. The same
+ * journeys run on in-memory stores and, end to end, on a fresh PostgreSQL database (task 7).
+ */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { F1_ROUTES, type Dashboard, type RunView } from "@wanderlust/contracts";
+import { freshDatabase } from "@wanderlust/db/fresh";
+import { postgresRepositories } from "@wanderlust/db";
 import { setUp } from "./helpers.ts";
+
+type Stores = () => Promise<{ repos?: Parameters<typeof setUp>[2]; drop: () => Promise<void> }>;
+const inMemory: Stores = async () => ({ drop: async () => {} });
+const onPostgres: Stores = async () => {
+  const db = await freshDatabase();
+  return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() };
+};
 
 const lamp = { name: "Lamp", type: "utility", description: "Burns for six hours.", image: null, weight: 1, value: 10, rarity: "mundane", quality: "common" };
 
+for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
 async function world() {
-  const t = await setUp();
+  const stores_ = await stores();
+  const t0 = await setUp([], undefined, stores_.repos);
+  const t = { ...t0, app: { close: async () => { await t0.app.close(); await stores_.drop(); } } };
   const loren = await t.token("email|loren", "loren@example.test");
   await t.call("/me", loren);
   const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id as string;
@@ -17,7 +32,7 @@ async function world() {
   return { ...t, loren, w, c, item, w1 };
 }
 
-test("a run needs a published campaign version; then it plays it, and can be updated to a newer one", async () => {
+test(`${where}: a run needs a published campaign version; then it plays it, and can be updated to a newer one`, async () => {
   const t = await world();
   try {
     assert.equal(t.w1.note, "First light");
@@ -47,7 +62,7 @@ test("a run needs a published campaign version; then it plays it, and can be upd
   }
 });
 
-test("a campaign's update: the preview names the conflict, the update keeps the campaign's value", async () => {
+test(`${where}: a campaign's update: the preview names the conflict, the update keeps the campaign's value`, async () => {
   const t = await world();
   try {
     const items = `/worlds/${t.w}/campaigns/${t.c}/items/${t.item.id}`;
@@ -66,7 +81,7 @@ test("a campaign's update: the preview names the conflict, the update keeps the 
   }
 });
 
-test("renaming and the dashboard: worlds, campaigns and runs, the last opened first and marked", async () => {
+test(`${where}: renaming and the dashboard: worlds, campaigns and runs, the last opened first and marked`, async () => {
   const t = await world();
   try {
     const second = (await t.call(`/worlds/${t.w}/campaigns`, t.loren, { method: "POST", json: { name: "Another story" } })).body.id as string;
@@ -92,3 +107,4 @@ test("renaming and the dashboard: worlds, campaigns and runs, the last opened fi
     await t.app.close();
   }
 });
+}
