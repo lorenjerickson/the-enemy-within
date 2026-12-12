@@ -12,7 +12,7 @@ import type { Attribute } from "./attributes.ts";
 import type { RollMode } from "./actions.ts";
 import { FEET_PER_SQUARE, clearPath, crosses, reachableSquares, routeTo, shortestPath, squareKey } from "./movement.ts";
 import { ACTION_RANGE, CHASE_ACTIONS } from "./playerActions.ts";
-import { DODGE_DC, ROUND_SECONDS, stepKind, timeline, type GearAction, type PlanStep, type Put, type Refit } from "./roundPlan.ts";
+import { DODGE_DC, ROUND_SECONDS, stepKind, timeline, type UsableAction, type PlanStep, type Put, type Refit } from "./roundPlan.ts";
 
 /** How close a planned action needs its target: a gear action's own range, else the action's (attack = within reach). */
 /** How far an action reaches (squares): a gear action's own range, a plain Attack the mover's weapon's. */
@@ -178,7 +178,7 @@ export function resolveMovement(
   const searches: { tokenId: number; at: Pos; sec: number; helpedBy?: string }[] = []; // Searches done (each player rolls after the round)
   const thingsWorked: { tokenId: number; triggerId: number; sec: number }[] = []; // levers / objects worked (their triggers fire after the round)
   const doorsWorked: { tokenId: number; doorId: number; sec: number }[] = []; // doors opened or closed (done after the round)
-  const itemsUsed: { tokenId: number; item: NonNullable<GearAction["item"]> }[] = []; // items whose actions were done (consumables are used up)
+  const itemsUsed: { tokenId: number; item: NonNullable<UsableAction["item"]> }[] = []; // items whose actions were done (consumables are used up)
   const refits: { tokenId: number; equipment: Partial<Record<EquipSlot, number | null>>; before: Partial<Record<EquipSlot, number | null>>; swap?: Refit; put?: Put }[] = []; // refits done, to keep
   const created: (Omit<LastingArea, "id" | "ends"> & { minutes: number; sec?: number })[] = []; // lasting areas this round's actions leave behind (sec: when, for the replay)
   const statuses: { tokenId: number; status: Status; minutes: number }[] = []; // statuses this round's actions leave

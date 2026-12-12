@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ROUND_SECONDS, afterRefits, cannotAdd, planEnd, stepKind, stepSeconds, timeline, unavailable, type GearAction, type PlanStep } from "../src/roundPlan.ts";
+import { ROUND_SECONDS, afterRefits, cannotAdd, planEnd, stepKind, stepSeconds, timeline, unavailable, type UsableAction, type PlanStep } from "../src/roundPlan.ts";
 import type { PlayerActionId } from "../src/playerActions.ts";
 
 type ActionStep = Extract<PlanStep, { kind: "action" }>;
 const move = (col: number, row: number, feet: number): PlanStep => ({ kind: "move", to: { col, row }, feet });
 const act = (action: PlayerActionId, extra: Partial<ActionStep> = {}): PlanStep => ({ kind: "action", action, ...extra });
 const rat = { id: 2, name: "Rat" };
-const gear = (g: Partial<GearAction> = {}): GearAction => ({ id: 1, name: "Bite", seconds: 2, range: 1, attack: "+3", damage: "1d6", roll: "normal", ...g });
+const gear = (g: Partial<UsableAction> = {}): UsableAction => ({ id: 1, name: "Bite", seconds: 2, range: 1, attack: "+3", damage: "1d6", roll: "normal", ...g });
 
 test("moving at walking speed: 5 ft a second (30 ft a round)", () => {
   assert.equal(stepSeconds(move(1, 0, 5), 5), 1);

@@ -6,7 +6,7 @@ It brings along P2-6e (the rename and the assembly), P2-D4 (an action says who g
 P2-D5 (the round engine reads actions and ranks through the model). The signed-off spec: G0b M27 to M33 (section 6)
 and the domain types already in `@wanderlust/domain` (creatures, professions and ranks, items and equipment, actions
 with their grantor, effects and their instances, health). **This list is G5's scope: anything not on it goes to
-BACKLOG.md.** Drafted 2026-12-12, for Loren's review.
+BACKLOG.md.** Drafted 2026-12-12, approved by Loren 2026-12-12.
 
 G5 makes the rules engine's idea of "someone in play" one thing, assembled the same way every time from what the
 character is made of. Nothing stores an actor: damage, an effect landing, an item equipped or a rank gained change

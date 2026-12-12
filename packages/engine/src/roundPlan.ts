@@ -15,7 +15,7 @@ export const ACTION_SECONDS: Partial<Record<PlayerActionId, number>> = {
 
 /** One step of a round plan, in the order declared. */
 /** An action from someone's gear (an item's or a creature's own, e.g. Aimed shot or Bite), as a plan needs it. */
-export interface GearAction {
+export interface UsableAction {
   item?: { id: number; where: "hand" | "worn" | "belt" | "pack"; container?: number }; // an item's action: which item, and where it is (Use: in hand or on a belt; consumables are used up)
   id: number;
   name: string;
@@ -35,13 +35,13 @@ export interface GearAction {
 }
 
 /** A gear action that does damage (an attack roll and a damage roll); one that doesn't just takes effect. */
-export const dealsDamage = (g: GearAction | undefined) => !!g?.damage;
+export const dealsDamage = (g: UsableAction | undefined) => !!g?.damage;
 
 export type PlanStep =
   | { kind: "move"; to: { col: number; row: number }; feet: number; run?: number } // run: a Dash, at this running speed (feet per second); it uses the round's action
   // Attacks, evasion and pursuit have a target; a gear attack (Aimed shot…) carries its action in `use`.
   // An area attack is aimed at a spot (map position) instead of at someone.
-  | { kind: "action"; action: PlayerActionId; target?: { id: number; name: string }; use?: GearAction; aim?: { col: number; row: number }; seconds?: number; swap?: Refit; put?: Put; improv?: { id: number; name: string; seconds: number; cost: "action" | "bonus" | "free" }; dice?: StepDice; picks?: { id: number; name: string }[]; door?: { id: number; name: string; open: boolean }; thing?: { id: number; name: string }; hurried?: boolean };
+  | { kind: "action"; action: PlayerActionId; target?: { id: number; name: string }; use?: UsableAction; aim?: { col: number; row: number }; seconds?: number; swap?: Refit; put?: Put; improv?: { id: number; name: string; seconds: number; cost: "action" | "bonus" | "free" }; dice?: StepDice; picks?: { id: number; name: string }[]; door?: { id: number; name: string; open: boolean }; thing?: { id: number; name: string }; hurried?: boolean };
 // hurried: a Hide after slipping into a blind spot while seen (its Stealth roll has disadvantage)
 // thing: Interact with a lever / switch / object (an interactable map trigger): it fires after the round
 // door: Interact with a door (opened or closed after the round; open: how it was when planned)
