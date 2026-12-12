@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { api, must } from "../../../../lib/api";
 import { ActionForm } from "../../../../components/ActionForm";
-import { newCampaign, updateToLatest } from "../../../drafts-actions";
+import { newCampaign } from "../../../drafts-actions";
+import { UpdatePanel } from "../../../../components/F1Controls";
 
 /**
  * A world's campaigns as larger cards (Loren, 2026-12-11). The image is a crop of the level where play begins, else
@@ -20,11 +21,7 @@ export default async function Campaigns({ params }: { params: Promise<{ w: strin
             <span className="card-body">
               <Link href={`/worlds/${w}/campaigns/${c.id}/items`} className="stretched"><strong>{c.name}</strong></Link>
               <span className="muted">{c.pinnedVersion ? `Pinned to version ${c.pinnedVersion}` : "Not pinned yet"}</span>
-              {c.latestVersion !== null && c.latestVersion !== c.pinnedVersion && (
-                <ActionForm action={updateToLatest.bind(null, w, c.id)} className="above">
-                  <button type="submit">Update to latest</button>
-                </ActionForm>
-              )}
+              <UpdatePanel level={{ worldId: w, campaignId: c.id }} pinned={c.pinnedVersion} latest={c.latestVersion} />
             </span>
           </li>
         ))}

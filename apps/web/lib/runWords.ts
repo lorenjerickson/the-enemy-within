@@ -40,3 +40,7 @@ export function logLine(e: LogEntry): string {
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
   }
 }
+
+/** "Plays version 3", and "Version 4 is available" when there's a newer one (F1 wording). */
+export const pinWords = (pinned: number | null, latest: number | null) =>
+  [pinned ? `Plays version ${pinned}` : "Plays no published version", latest && latest !== pinned ? `Version ${latest} is available` : ""].filter(Boolean).join(" · ");

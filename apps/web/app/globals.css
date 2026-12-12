@@ -75,3 +75,16 @@ button.small { font-size: .82rem; padding: .2rem .6rem; }
 .picker button[aria-pressed="true"] { border-color: #2f5d8a; }
 .picker .name { display: block; font-size: .8rem; padding: .2rem .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 dialog.media-picker { width: min(40rem, 92vw); }
+
+/* F1: the dashboard, Rename, and updating a pin */
+.dashboard .world-block { margin: 1rem 0 1.5rem; }
+.dashboard .world-block h3 { display: flex; align-items: center; gap: .5rem; }
+.dashboard .chip { margin-left: .4rem; }
+.dashboard .runs li { margin: .35rem 0; }
+.rename-control { font-size: .85rem; font-weight: normal; }
+button.quiet { background: none; border: none; color: #2f5d8a; padding: 0 .25rem; cursor: pointer; text-decoration: underline; }
+.update-panel { display: block; margin-top: .5rem; padding: .75rem; border: 1px solid #c9c7c2; border-radius: .5rem; background: #fafaf8; }
+.update-panel h4 { margin: .6rem 0 .3rem; }
+.update-panel ul { margin: .2rem 0 .5rem; padding-left: 1.2rem; }
+.update-panel .conflicts strong { color: #8a5a00; }
+.update-panel .actions { display: flex; gap: .5rem; margin: .5rem 0 0; }

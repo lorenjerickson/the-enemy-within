@@ -48,8 +48,8 @@ export async function revertItem(scope: ScopeRef, loaded: Item): Promise<Answer<
   return r;
 }
 
-export async function publish(worldId: string, _: Outcome, _f: FormData): Promise<Outcome> {
-  const r = await (await api()).world(worldId).publish();
+export async function publish(worldId: string, _: Outcome, f: FormData): Promise<Outcome> {
+  const r = await (await api()).world(worldId).publish(String(f.get("note") ?? "").trim() || null);
   if (!r.ok) return { error: message(r.error) };
   revalidatePath(`/worlds/${worldId}`, "layout");
   return { done: `Published version ${r.value.number}.` };

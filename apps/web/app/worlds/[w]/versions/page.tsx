@@ -11,12 +11,13 @@ export default async function Versions({ params }: { params: Promise<{ w: string
   return (
     <section>
       <ActionForm action={publish.bind(null, w)} className="inline">
+        <input name="note" placeholder="A note for this version (optional)" aria-label="A note for this version (optional)" maxLength={500} />
         <PublishButton />
       </ActionForm>
       {versions.length === 0 ? <p className="muted">Nothing published yet.</p> : (
         <table>
           <tbody>
-            {versions.map((v) => <tr key={v.id}><td>Version {v.number}</td><td className="muted">{day(v.publishedAt)}</td></tr>)}
+            {versions.map((v) => <tr key={v.id}><td>Version {v.number}</td><td>{v.note}</td><td className="muted">{day(v.publishedAt)}</td></tr>)}
           </tbody>
         </table>
       )}

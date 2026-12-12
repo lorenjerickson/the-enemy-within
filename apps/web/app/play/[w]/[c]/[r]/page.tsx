@@ -5,6 +5,21 @@ import { liveUrl } from "../../../../../lib/scope";
 import { RunPage } from "../../../../../components/RunPage";
 import { ActionForm } from "../../../../../components/ActionForm";
 import { admitSpectator, dismissSpectator } from "../../../../run-actions";
+import { noteOpened } from "../../../../f1-actions";
+import { UpdatePanel } from "../../../../../components/F1Controls";
+import { pinWords } from "../../../../../lib/runWords";
+
+/** The campaign version the run plays, and Update (F1), for its GM. */
+async function Pin({ w, c, r }: { w: string; c: string; r: string }) {
+  const pin = await must(await (await api()).world(w).campaign(c).run(r).pin());
+  return (
+    <section className="pin">
+      <h2>Campaign version</h2>
+      <p className="muted">{pinWords(pin.pinnedVersion, pin.latestVersion)}</p>
+      <UpdatePanel level={{ worldId: w, campaignId: c, runId: r }} pinned={pin.pinnedVersion} latest={pin.latestVersion} />
+    </section>
+  );
+}
 
 /** Who may watch the run (G2's admissions, on the run page for its GM): accounts with the spectator role. */
 async function Watchers({ w, c, r }: { w: string; c: string; r: string }) {
@@ -45,6 +60,7 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
   const got = await (await api()).world(w).campaign(c).run(r).view();
   if (!got.ok && (got.error.error === "not-found" || got.error.error === "forbidden")) notFound();
   const view = await must(got);
+  if (view.viewer === "gm") await noteOpened({ worldId: w, campaignId: c, runId: r });
   return (
     <main className="wide">
       <p className="crumbs">
@@ -52,6 +68,7 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
       </p>
       <RunPage initial={view} liveUrl={liveUrl()} />
+      {view.viewer === "gm" && <Pin w={w} c={c} r={r} />}
       {view.viewer === "gm" && <Watchers w={w} c={c} r={r} />}
     </main>
   );

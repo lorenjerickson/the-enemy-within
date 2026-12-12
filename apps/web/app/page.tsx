@@ -2,11 +2,11 @@ import Link from "next/link";
 import { api, must } from "../lib/api";
 import { ActionForm } from "../components/ActionForm";
 import { createWorld, setName } from "./actions";
-import { STATUS } from "../lib/runWords";
+import { STATUS, pinWords } from "../lib/runWords";
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", gm: "GM", player: "Player", spectator: "Spectator" };
 
-/** Home (G2; wording reviewed with the G2 list): who you are, your roles, your worlds. */
+/** Home (G2; F1's dashboard): who you are, your roles, your worlds with their campaigns and runs, the last opened first. */
 export default async function Home() {
   const client = await api();
   const me = await must(await client.me());
@@ -24,7 +24,7 @@ export default async function Home() {
   }
 
   const isGm = me.roles.includes("gm"), manages = isGm || me.roles.includes("admin");
-  const worlds = await Promise.all(me.worlds.map(async (w) => ({ ...w, campaigns: await must(await client.campaigns(w.id)) })));
+  const dashboard = isGm ? await must(await client.dashboard()) : null;
   return (
     <main>
       <header className="bar">
@@ -39,18 +39,43 @@ export default async function Home() {
         </nav>
       </header>
 
-      {isGm && (
-        <section>
+      {isGm && dashboard && (
+        <section className="dashboard">
           <h2>Your worlds</h2>
-          {worlds.length === 0 && <p className="muted">No worlds yet.</p>}
-          <ul className="worlds">
-            {worlds.map((w) => (
-              <li key={w.id}>
-                <Link href={`/worlds/${w.id}/items`}><strong>{w.name}</strong></Link>
-                {w.campaigns.length > 0 && <ul>{w.campaigns.map((c) => <li key={c.id}><Link href={`/worlds/${w.id}/campaigns/${c.id}/items`}>{c.name}</Link></li>)}</ul>}
-              </li>
-            ))}
-          </ul>
+          {dashboard.worlds.length === 0 && <p className="muted">No worlds yet.</p>}
+          {dashboard.worlds.map((w) => (
+            <article key={w.id} className="world-block">
+              <h3>
+                <Link href={`/worlds/${w.id}/items`}>{w.name}</Link>
+                {w.lastOpened && <span className="chip">Last opened</span>}
+              </h3>
+              {w.campaigns.length === 0 ? <p className="muted">No campaigns yet.</p> : (
+                <ul className="cards">
+                  {w.campaigns.map((c) => (
+                    <li key={c.id} className="card campaign">
+                      <span className="card-body">
+                        <span>
+                          <Link href={`/worlds/${w.id}/campaigns/${c.id}/items`}><strong>{c.name}</strong></Link>
+                          {c.lastOpened && <span className="chip">Last opened</span>}
+                        </span>
+                        {c.runs.length === 0 ? <span className="muted">No runs yet.</span> : (
+                          <ul className="plain runs">
+                            {c.runs.map((r) => (
+                              <li key={r.id}>
+                                <Link href={`/play/${w.id}/${c.id}/${r.id}`}>{r.name}</Link>
+                                {r.lastOpened && <span className="chip">Last opened</span>}
+                                <br /><span className="muted">{STATUS[r.status]} · {pinWords(r.pinnedVersion, r.latestVersion)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))}
           <ActionForm action={createWorld} className="inline">
             <input name="name" placeholder="World name" aria-label="World name" required maxLength={120} />
             <button type="submit">New world</button>
