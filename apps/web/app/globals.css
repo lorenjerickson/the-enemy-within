@@ -88,3 +88,6 @@ button.quiet { background: none; border: none; color: #2f5d8a; padding: 0 .25rem
 .update-panel ul { margin: .2rem 0 .5rem; padding-left: 1.2rem; }
 .update-panel .conflicts strong { color: #8a5a00; }
 .update-panel .actions { display: flex; gap: .5rem; margin: .5rem 0 0; }
+.dashboard .cards { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.dashboard .card-body { padding: .8rem 1rem; gap: .4rem; }
+.chip { white-space: nowrap; }

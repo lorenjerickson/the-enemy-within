@@ -10,13 +10,13 @@ import { UpdatePanel } from "../../../../../components/F1Controls";
 import { pinWords } from "../../../../../lib/runWords";
 
 /** The campaign version the run plays, and Update (F1), for its GM. */
-async function Pin({ w, c, r }: { w: string; c: string; r: string }) {
+async function Pin({ w, c, r, ended }: { w: string; c: string; r: string; ended: boolean }) {
   const pin = await must(await (await api()).world(w).campaign(c).run(r).pin());
   return (
     <section className="pin">
       <h2>Campaign version</h2>
       <p className="muted">{pinWords(pin.pinnedVersion, pin.latestVersion)}</p>
-      <UpdatePanel level={{ worldId: w, campaignId: c, runId: r }} pinned={pin.pinnedVersion} latest={pin.latestVersion} />
+      {!ended && <UpdatePanel level={{ worldId: w, campaignId: c, runId: r }} pinned={pin.pinnedVersion} latest={pin.latestVersion} />}
     </section>
   );
 }
@@ -68,7 +68,7 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
       </p>
       <RunPage initial={view} liveUrl={liveUrl()} />
-      {view.viewer === "gm" && <Pin w={w} c={c} r={r} />}
+      {view.viewer === "gm" && <Pin w={w} c={c} r={r} ended={view.state.status === "ended"} />}
       {view.viewer === "gm" && <Watchers w={w} c={c} r={r} />}
     </main>
   );
