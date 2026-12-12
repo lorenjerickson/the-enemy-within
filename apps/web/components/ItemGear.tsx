@@ -72,7 +72,7 @@ function Tune({ copy, onChange }: { copy: EffectFields; onChange: (next: EffectF
       {tunablesOf(copy).map((t) => (
         <label key={t.path}>
           <span className="muted small">{t.label}</span>
-          <input value={draft[t.path] ?? String(t.value)} onChange={(e) => change(t, e.target.value)} type={t.kind === "number" ? "number" : "text"} min={t.min} max={t.max}
+          <input value={problem[t.path] ? draft[t.path] ?? "" : String(t.value)} onChange={(e) => change(t, e.target.value)} type={t.kind === "number" ? "number" : "text"} min={t.min} max={t.max}
             aria-invalid={!!problem[t.path]} />
           {problem[t.path] && <span className="error small">{problem[t.path]}</span>}
         </label>
