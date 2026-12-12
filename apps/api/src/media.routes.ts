@@ -46,7 +46,7 @@ export class MediaController {
     const u = UploadRequest.parse(body);
     const s = this.scope(req), objects = this.objects();
     await clearStale(this.repos.authoring, this.repos.media, objects, s);
-    const m = await beginUpload(this.repos.authoring, this.repos.media, s, { name: u.name, kind: kindOfType(u.contentType)!, use: u.use, contentType: u.contentType, bytes: u.bytes });
+    const m = await beginUpload(this.repos.authoring, this.repos.media, s, { name: u.name, kind: kindOfType(u.contentType)!, use: u.use, contentType: u.contentType, bytes: u.bytes }, u.name);
     const { url, headers } = await objects.uploadUrl(mediaKey(s.worldId, m.id), u.contentType, u.bytes, UPLOAD_SECONDS);
     return { assetId: m.id, url, headers, expiresAt: new Date(Date.now() + UPLOAD_SECONDS * 1000).toISOString() };
   }

@@ -111,3 +111,18 @@ test("with no object storage set up, the library refuses plainly", async () => {
     await app.close();
   }
 });
+
+test("a file named by a UUID uploads, shown by its short name; its exact name is kept", async () => {
+  const { app, call, loren, w, objects, repos } = await world();
+  try {
+    const name = "3e574063-60b3-4607-8140-83244460357d.png";
+    const ticket = (await call(`/worlds/${w}/media/uploads`, loren, { method: "POST", json: { ...ada, name } })).body;
+    objects!.upload(ticket.url, new Uint8Array(4), "image/png");
+    const made = await call(`/worlds/${w}/media`, loren, { method: "POST", json: { assetId: ticket.assetId } });
+    assert.deepEqual([made.status, made.body.name], [201, "3e574063.png"]);
+    const s = await repos.scopes.prove((await repos.accounts.byEmail("loren@example.test"))!.id, { worldId: w } as never, "gm");
+    assert.equal((await repos.media.states(s)).get(ticket.assetId)?.originalName, name);
+  } finally {
+    await app.close();
+  }
+});

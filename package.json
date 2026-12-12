@@ -19,7 +19,8 @@
     "deps": "depcruise apps packages legacy --config .dependency-cruiser.cjs --output-type err",
     "auth:check": "node --env-file-if-exists=.env.local apps/api/scripts/auth-check.mjs",
     "api:demo": "pnpm --filter @wanderlust/api demo",
-    "engine:demo": "pnpm --filter @wanderlust/engine demo"
+    "engine:demo": "pnpm --filter @wanderlust/engine demo",
+    "media:copy": "pnpm --filter @wanderlust/api media:copy"
   },
   "devDependencies": {
     "dependency-cruiser": "^18.9.0",

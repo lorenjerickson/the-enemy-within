@@ -1,0 +1,1 @@
+ALTER TABLE "media_upload" ADD COLUMN "original_name" text;

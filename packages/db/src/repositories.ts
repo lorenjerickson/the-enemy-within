@@ -599,15 +599,15 @@ export function postgresRepositories(pool: pg.Pool) {
   };
 
   // G6: each media asset's upload state, beside its artifact (the media_upload table).
-  const uploadOf = (r: { artifact_id: string; ready: boolean; created_by: string; created_at: Date; who?: string | null }): MediaState => ({
+  const uploadOf = (r: { artifact_id: string; ready: boolean; created_by: string; created_at: Date; original_name: string | null; who?: string | null }): MediaState => ({
     id: r.artifact_id as ArtifactId, status: r.ready ? "ready" : "pending", createdBy: r.created_by as UserId,
-    createdByName: r.who ?? null, createdAt: r.created_at.toISOString(),
+    createdByName: r.who ?? null, createdAt: r.created_at.toISOString(), originalName: r.original_name,
   });
   const UPLOADS_GM = "SELECT m.*, coalesce(u.name, u.email) AS who FROM media_upload m LEFT JOIN app_user u ON u.id = m.created_by";
   const media: MediaRepository = {
-    pending: (s, id) => scoped(s, async (c) => {
+    pending: (s, id, originalName) => scoped(s, async (c) => {
       await asGm(c, s);
-      await c.query("INSERT INTO media_upload (world_id, artifact_id, created_by) VALUES ($1, $2, $3)", [s.worldId, id, s.userId]);
+      await c.query("INSERT INTO media_upload (world_id, artifact_id, created_by, original_name) VALUES ($1, $2, $3, $4)", [s.worldId, id, s.userId, originalName]);
       return uploadOf((await c.query(`${UPLOADS_GM} WHERE m.artifact_id = $1`, [id])).rows[0]);
     }),
     ready: (s, id) => scoped(s, async (c) => {

@@ -527,9 +527,9 @@ export function inMemoryRepositories() {
   // G6: each media asset's upload state, beside its artifact.
   const uploads = new Map<string, MediaState & { worldId: WorldId }>();
   const media: MediaRepository = {
-    async pending(s, id) {
+    async pending(s, id, originalName) {
       asGm(s);
-      const st = { id, status: "pending" as const, createdBy: s.userId, createdByName: users.get(s.userId)?.name ?? users.get(s.userId)?.email ?? null, createdAt: new Date().toISOString(), worldId: s.worldId };
+      const st = { id, status: "pending" as const, createdBy: s.userId, createdByName: users.get(s.userId)?.name ?? users.get(s.userId)?.email ?? null, createdAt: new Date().toISOString(), originalName, worldId: s.worldId };
       uploads.set(id, st);
       const { worldId: _, ...out } = st;
       return out;

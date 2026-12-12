@@ -422,6 +422,7 @@ export const mediaUpload = pgTable(
     worldId: uuid("world_id").notNull(),
     artifactId: uuid("artifact_id").notNull(),
     ready: boolean("ready").notNull().default(false),
+    originalName: text("original_name"), // the file's exact name when it came in (G6 decision 7)
     createdBy: uuid("created_by").notNull().references(() => appUser.id),
     createdAt: created(),
   },

@@ -15,11 +15,16 @@ export type MediaKind = MediaFields["kind"];
 export type MediaUse = MediaFields["use"];
 
 /** An upload's state, kept beside the artifact. */
-export type MediaState = { id: ArtifactId; status: "pending" | "ready"; createdBy: UserId; createdByName: string | null; createdAt: string };
+export type MediaState = {
+  id: ArtifactId; status: "pending" | "ready"; createdBy: UserId; createdByName: string | null; createdAt: string;
+  /** The file's exact name when it came in (an upload's, or the frozen app's file: G6 decision 7); kept here, since a
+   *  file name may hold a UUID and fields never do (D14a). */
+  originalName: string | null;
+};
 
 export interface MediaRepository {
   /** Records a pending upload for an asset just made (the world's GM). */
-  pending(scope: WorldScope, id: ArtifactId): Promise<MediaState>;
+  pending(scope: WorldScope, id: ArtifactId, originalName: string | null): Promise<MediaState>;
   /** Marks it ready (the world's GM). */
   ready(scope: WorldScope, id: ArtifactId): Promise<MediaState>;
   /** The states of the world's assets, by id (any scope that sees the world). */
@@ -40,10 +45,15 @@ export const VIEW_SECONDS = 3600;
 export const STALE_UPLOAD_MS = 24 * 3600 * 1000;
 
 /** Makes a pending asset for an upload about to happen. */
-export async function beginUpload(authoring: Authoring, media: MediaRepository, scope: WorldScope, fields: MediaFields): Promise<MediaRecord> {
-  const a = await authoring.create(scope, { kind: "media", fields });
-  return record(scope, a, await media.pending(scope, a.id));
+export async function beginUpload(authoring: Authoring, media: MediaRepository, scope: WorldScope, fields: MediaFields, originalName: string | null = null): Promise<MediaRecord> {
+  const a = await authoring.create(scope, { kind: "media", fields: { ...fields, name: displayName(fields.name) } });
+  return record(scope, a, await media.pending(scope, a.id, originalName));
 }
+
+const UUIDS = /([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+/** An asset's name as shown: a file name's UUIDs shortened to their first part ("017c2de6.png"), since fields never
+ *  hold an identity (D14a) and a UUID in a name reads as noise anyway. */
+export const displayName = (name: string) => name.replace(UUIDS, "$1");
 
 /** The world's ready assets, newest first, filtered by kind and use. */
 export async function listMedia(authoring: Authoring, media: MediaRepository, scope: Scope, f: { kind?: MediaKind; use?: MediaUse } = {}): Promise<MediaRecord[]> {
@@ -78,7 +88,7 @@ export async function registerUpload(authoring: Authoring, media: MediaRepositor
 export async function changeMedia(authoring: Authoring, media: MediaRepository, scope: WorldScope, id: ArtifactId, change: { name?: string; use?: MediaUse }) {
   const a = await authoring.get(scope, "media", id);
   if (!a || !(await getMedia(authoring, media, scope, id))) throw notFound();
-  const fields = Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined));
+  const fields = Object.fromEntries(Object.entries({ ...change, name: change.name === undefined ? undefined : displayName(change.name) }).filter(([, v]) => v !== undefined));
   const changed = await authoring.revise(scope, "media", id, a.base, { fields });
   return record(scope, changed, (await media.states(scope)).get(id)!);
 }

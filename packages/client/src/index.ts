@@ -17,8 +17,14 @@ export type PutFile = (ticket: UploadTicket, file: Blob, progress: (fraction: nu
 /** Why an upload didn't happen, in the approved wording's terms. */
 export type UploadFailure = { error: "too-large"; message: string } | { error: "not-a-media-type"; message: string } | { error: "send-failed"; message: string } | Failure;
 
+/** The little of XMLHttpRequest an upload needs (typed here: the client also builds where there's no DOM). */
+type Xhr = {
+  open(method: string, url: string): void; setRequestHeader(k: string, v: string): void; send(body: Blob): void; status: number;
+  onload: (() => void) | null; onerror: (() => void) | null; upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null };
+};
+const XHR = () => (globalThis as unknown as { XMLHttpRequest?: new () => Xhr }).XMLHttpRequest;
 export const xhrPut: PutFile = (ticket, file, progress) => new Promise((done) => {
-  const x = new XMLHttpRequest();
+  const x = new (XHR()!)();
   x.open("PUT", ticket.url);
   for (const [k, v] of Object.entries(ticket.headers)) x.setRequestHeader(k, v);
   x.upload.onprogress = (e) => e.lengthComputable && progress(e.loaded / e.total);
@@ -148,7 +154,7 @@ export function wanderlustClient(o: ClientOptions) {
       if (bad) return { ok: false, error: bad };
       const ticket = await this.ticket({ name: file.name, contentType: file.type, bytes: file.size, use });
       if (!ticket.ok) return ticket;
-      const put = o.putFile ?? (typeof XMLHttpRequest === "undefined" ? fetchPut(doFetch) : xhrPut);
+      const put = o.putFile ?? (!XHR() ? fetchPut(doFetch) : xhrPut);
       if (!(await put(ticket.value, file.blob, progress))) return { ok: false, error: { error: "send-failed", message: `${file.name} couldn't be sent. Try again.` } };
       return this.register(ticket.value.assetId);
     },
