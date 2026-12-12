@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Origin, Revision } from "./g3.ts";
+import { Origin, Revision } from "./base.ts";
 
 /**
  * F2b's API contracts: actions authored in a world or a campaign, like effects (F2a), at `…/actions`. The fields are

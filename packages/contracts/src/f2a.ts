@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Origin, Revision } from "./g3.ts";
+import { Origin, Revision } from "./base.ts";
 
 /**
  * F2a's API contracts: effects authored in a world or a campaign, like items (G3), at `…/effects`. An effect's rules are

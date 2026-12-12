@@ -8,6 +8,8 @@ export const RARITIES: Record<ItemFields["rarity"], string> = { mundane: "Mundan
 export const QUALITIES: Record<ItemFields["quality"], string> = { crude: "Crude", common: "Common", fine: "Fine", exquisite: "Exquisite", masterwork: "Masterwork" };
 export const FIELD_LABELS: Record<keyof ItemFields, string> = {
   name: "Name", type: "Type", description: "Description", image: "Image", weight: "Weight", value: "Value", rarity: "Rarity", quality: "Quality",
+  durability: "Durability", defense: "Defense dice", damage: "Damage dice", attack: "To-hit", rangeFt: "Range", hands: "Held in", slots: "Equipment slots",
+  stackable: "Stackable", maxStack: "Max stack", capacity: "Capacity", effects: "Effects while equipped", actions: "Actions",
 };
 export const BLANK_ITEM: ItemFields = { name: "", type: "utility", description: "", image: null, value: 0, rarity: "mundane", quality: "common" };
 

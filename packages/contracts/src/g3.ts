@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { Origin, Revision } from "./base.ts";
+import { ItemGear } from "./f2c.ts";
+
+export { Origin, Revision };
 
 /**
  * G3's API contracts (G0e API-9, API-10, API-15's authoring views, API-17's drafts rooms), proved on items. Each kind
@@ -7,8 +11,6 @@ import { z } from "zod";
  */
 const Id = z.uuid();
 const When = z.iso.datetime();
-/** The revision an artifact was folded from, sent back as `If-Match` when changing it (API-9). */
-export const Revision = z.number().int().nonnegative();
 export const IF_MATCH = "if-match";
 
 /** Today's item types (the frozen app's catalogue). */
@@ -33,15 +35,14 @@ export const ItemFields = z.object({
   value: z.number().int().nonnegative(),
   rarity: Rarity,
   quality: Quality,
+  /** F2c: the rest of the item, and its effect and action copies; absent on items saved before. */
+  ...ItemGear.partial().shape,
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 
-/** Where a campaign's artifact comes from: the world (through the pin), the campaign, or the world changed here. */
-export const Origin = z.enum(["world", "campaign", "changed-here"]);
-export type Origin = z.infer<typeof Origin>;
 
 /** An item as a screen shows it, folded through the scope's layers (API-15). */
-export const Item = z.object({ id: Id, fields: ItemFields, revision: Revision, origin: Origin });
+export const Item = z.object({ id: Id, fields: ItemFields, revision: Revision, origin: Origin, /** F2c: what it does, one line */ card: z.string().optional() });
 export type Item = z.infer<typeof Item>;
 
 /** POST …/items. */

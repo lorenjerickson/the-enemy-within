@@ -6,3 +6,4 @@ export * from "./g6.ts";
 export * from "./f1.ts";
 export * from "./f2a.ts";
 export * from "./f2b.ts";
+export * from "./f2c.ts";
