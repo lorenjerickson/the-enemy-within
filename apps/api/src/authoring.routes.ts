@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
-  ChangeItem, CreateCampaign, CreateItem, IF_MATCH,
+  ChangeItem, CreateCampaign, CreateItem, IF_MATCH, PublishVersion,
   type CampaignCard, type Item, type ItemFields, type ScopeRef, type Version,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
@@ -34,7 +34,7 @@ export const itemView = (f: FoldedArtifact<"item">): Item => ({
   revision: f.base,
   origin: f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world",
 });
-const versionView = (v: PublishedVersion): Version => ({ id: v.id, number: v.number, publishedAt: v.publishedAt.toISOString() });
+const versionView = (v: PublishedVersion): Version => ({ id: v.id, number: v.number, publishedAt: v.publishedAt.toISOString(), note: v.note });
 
 /** `If-Match: 3` (or `"3"`): the revision a change was based on (API-9). */
 const ifMatch = (req: unknown): number => {
@@ -119,8 +119,9 @@ export class WorldItemsController extends ItemsRoutes {
 
   @Post("versions")
   @Needs({ changes: true })
-  async publish(@Req() req: unknown) {
-    return versionView(await this.repos.authoring.publish(signed(req).scope as WorldScope));
+  async publish(@Req() req: unknown, @Body() body: unknown) {
+    const { note } = PublishVersion.parse(body ?? {});
+    return versionView(await this.repos.authoring.publish(signed(req).scope as WorldScope, note ?? null));
   }
 
   @Get("versions")

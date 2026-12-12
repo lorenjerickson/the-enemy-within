@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import { CommandBus, CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { CommandRequest, CreateRun, type Accepted, type RunCard, type RunView } from "@wanderlust/contracts";
-import { command, createRun, type Appended, type CampaignScope, type RunScope } from "@wanderlust/services";
+import { command, createRun, refused, type Appended, type CampaignScope, type RunScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
@@ -52,7 +52,11 @@ export class RunsController {
   @Needs({ changes: true })
   async create(@Req() req: unknown, @Body() body: unknown): Promise<RunView> {
     const { name } = CreateRun.parse(body);
-    const { scope } = await createRun(this.repos.runs, signed(req).scope as CampaignScope, name);
+    const campaign = signed(req).scope as CampaignScope;
+    // F1: a run plays a published version of its campaign (work-areas.md), so one must exist first.
+    if (!(await this.repos.authoring.versions(campaign)).length)
+      throw refused("no-version", "Publish a version of this campaign first: runs play a published version.");
+    const { scope } = await createRun(this.repos.runs, campaign, name);
     return runView(this.repos, scope);
   }
 

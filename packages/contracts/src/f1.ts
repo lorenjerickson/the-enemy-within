@@ -13,7 +13,7 @@ const Number_ = z.number().int().positive();
 export const PublishVersion = z.object({ note: z.string().trim().max(500).nullable().optional() });
 export type PublishVersion = z.infer<typeof PublishVersion>;
 /** A published version of a campaign: numbered like a world's, with its note and the world version it pins. */
-export const CampaignVersion = Version.extend({ note: z.string().nullable(), worldVersion: Number_.nullable() });
+export const CampaignVersion = Version.extend({ worldVersion: Number_.nullable() });
 export type CampaignVersion = z.infer<typeof CampaignVersion>;
 
 /** PUT …/name: renaming a world, a campaign or a run. */
@@ -59,8 +59,11 @@ export type RebasePreview = z.infer<typeof RebasePreview>;
 
 // ── runs pinned to campaign versions ──
 
-/** A run's pin: the campaign version it plays, and the latest published (newer is offered as an update). */
-export const RunPin = z.object({ pinnedVersion: Number_, latestVersion: Number_ });
+/**
+ * A run's pin: the campaign version it plays, and the latest published (newer is offered as an update). Null only for
+ * a run made before F1, when runs could start without a published version.
+ */
+export const RunPin = z.object({ pinnedVersion: Number_.nullable(), latestVersion: Number_.nullable() });
 export type RunPin = z.infer<typeof RunPin>;
 
 // ── the dashboard (A6): worlds, their campaigns, their runs, the last opened first ──

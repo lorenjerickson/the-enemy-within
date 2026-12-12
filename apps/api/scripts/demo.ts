@@ -92,6 +92,8 @@ try {
 
   say("\nG4, an event-sourced run: Loren starts a run in the campaign and watches its room on the socket:");
   const runs = `/worlds/${valdris.id}/campaigns/${camp.id}/runs`;
+  const c1 = (await t.call(`/worlds/${valdris.id}/campaigns/${camp.id}/versions`, loren, { method: "POST", json: { note: "Ready for session zero" } })).body;
+  say(`  first, campaign version ${c1.number} published ("${c1.note}"), on world version ${c1.worldVersion}: a run plays a published version`);
   const night = (await t.call(runs, loren, { method: "POST", json: { name: "Night at the inn" } })).body;
   say(`  made "${night.name}": ${night.state.status}, ${gameClock(night.state.gameTime)}, position ${night.position}`);
   const room = io(base, { auth: { token: loren }, transports: ["websocket"], reconnection: false });

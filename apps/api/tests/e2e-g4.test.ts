@@ -37,6 +37,7 @@ test("G4 on PostgreSQL: the run's GM plays; others watch only as allowed", async
 
     const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id;
     const c = (await t.call(`/worlds/${w}/campaigns`, loren, { method: "POST", json: { name: "C" } })).body.id;
+    await t.call(`/worlds/${w}/campaigns/${c}/versions`, loren, { method: "POST", json: {} });
     const runs = `/worlds/${w}/campaigns/${c}/runs`;
     const run: RunView = (await t.call(runs, loren, { method: "POST", json: { name: "Night at the inn" } })).body;
     const at = `${runs}/${run.id}`;

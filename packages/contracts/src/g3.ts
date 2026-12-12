@@ -52,7 +52,7 @@ export const ChangeItem = z.object({ fields: ItemFields.partial() });
 export type ChangeItem = z.infer<typeof ChangeItem>;
 
 /** A published version of a world (API-10). */
-export const Version = z.object({ id: Id, number: z.number().int().positive(), publishedAt: When });
+export const Version = z.object({ id: Id, number: z.number().int().positive(), publishedAt: When, /** F1 */ note: z.string().nullable() });
 export type Version = z.infer<typeof Version>;
 
 /** A campaign's card (Loren, 2026-12-11): its pin and whether a newer version exists. The image comes with F4. */
