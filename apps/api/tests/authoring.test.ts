@@ -1,7 +1,7 @@
 /** The G3 calls over HTTP on in-memory stores: items in a world and a campaign, versions, pins, and who may. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { DraftsChanged } from "@wanderlust/contracts";
+import { NO_GEAR, type DraftsChanged } from "@wanderlust/contracts";
 import { Outbox } from "../src/mail/mailer.ts";
 import { setUp } from "./helpers.ts";
 
@@ -21,7 +21,7 @@ test("items: made, read, changed with the revision it was based on, removed; eac
   try {
     const made = await call(`/worlds/${w}/items`, loren, { method: "POST", json: { fields: lamp } });
     assert.equal(made.status, 201);
-    assert.deepEqual([made.body.fields, made.body.revision, made.body.origin], [lamp, 1, "world"]);
+    assert.deepEqual([made.body.fields, made.body.revision, made.body.origin], [{ ...lamp, ...NO_GEAR }, 1, "world"]);
     const id = made.body.id;
     assert.deepEqual((await call(`/worlds/${w}/items`, loren)).body.map((i: { id: string }) => i.id), [id]);
     assert.equal((await call(`/worlds/${w}/items/${id}`, loren)).body.fields.name, "Lamp");

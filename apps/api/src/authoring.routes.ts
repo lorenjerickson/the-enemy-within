@@ -11,6 +11,7 @@ import {
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
+import { cardOf, gearChanges, gearOf, settleGear } from "./f2c.items.ts";
 
 /**
  * The G3 calls (packages/contracts/src/g3.ts): items in a world's or a campaign's draft, versions and campaign pins.
@@ -27,12 +28,14 @@ const itemFields = (f: Record<string, unknown>): Omit<ItemFields, "image"> => ({
   value: (f.value as number) ?? 0,
   rarity: (f.rarity as ItemFields["rarity"]) ?? "mundane",
   quality: (f.quality as ItemFields["quality"]) ?? "common",
+  ...gearOf(f),
 });
 export const itemView = (f: FoldedArtifact<"item">): Item => ({
   id: f.id,
   fields: { ...itemFields(f.fields), image: f.links.find((l) => l.kind === "image")?.to ?? null },
   revision: f.base,
   origin: f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world",
+  card: cardOf(f.fields),
 });
 const versionView = (v: PublishedVersion): Version => ({ id: v.id, number: v.number, publishedAt: v.publishedAt.toISOString(), note: v.note });
 
@@ -83,7 +86,8 @@ class ItemsRoutes {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const { fields } = CreateItem.parse(body);
     const s = this.scope(req);
-    const p = await pictureOf(this.repos, s, fields);
+    const gear = await settleGear(this.repos, s, fields, null);
+    const p = await pictureOf(this.repos, s, { ...fields, ...gear });
     const made = itemView(await this.repos.authoring.create(s, { kind: "item", fields: p.fields as ItemFields, links: p.links }));
     this.announce(s, made.id, made.revision);
     return made;
@@ -94,7 +98,10 @@ class ItemsRoutes {
   async change(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
     const { fields } = ChangeItem.parse(body);
     const s = this.scope(req);
-    const p = await pictureOf(this.repos, s, fields, await this.repos.authoring.get(s, "item", id as ArtifactId));
+    const current = await this.repos.authoring.get(s, "item", id as ArtifactId);
+    if (!current) throw notFound();
+    const gear = await gearChanges(this.repos, s, current.fields, fields);
+    const p = await pictureOf(this.repos, s, { ...fields, ...gear }, current);
     const changed = itemView(await this.repos.authoring.revise(s, "item", id as ArtifactId, ifMatch(req), { fields: p.fields, ...(p.links ? { links: p.links } : {}) }));
     this.announce(s, changed.id, changed.revision);
     return changed;
