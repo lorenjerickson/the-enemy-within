@@ -319,8 +319,11 @@ the library and its checks, and `run('…')` is checked against it, not executed
 1. **Names are unique case aside across the whole world**, the world's and every campaign's own together: that's what
    the database already enforces (G0d D14, B7). So two campaigns can't each have their own "Open the vault". A
    campaign renaming a world script is checked by the service, as D14 says.
-2. **A script is checked, never run, on save:** it must parse as JavaScript; nothing in it is executed. Calls to
-   unknown names (`game.…`) aren't checked until play's model exists (F3).
+2. **A script is checked, never run, on save:** it must parse in the frozen app's own script language (not
+   JavaScript: legacy/apps/web/lib/script.ts, its tokenizer and parser), which F2f moves into the engine as it is;
+   nothing in it is executed, and the runner moves with play (F3/F4). Calls to unknown names (`game.…`) aren't
+   checked until play's model exists. (Corrected 2026-12-13 after approval: the plan first said "parse as
+   JavaScript", which the frozen scripts aren't.)
 3. **`run('…')` to a script not in the library is allowed but shown** (underlined in the editor, and listed on the card
    as "Runs: Open the vault (not in the library)"), as the frozen app does, so scripts can be written in any order.
 4. **Only the library's names are offered** in the editor for now; the frozen app's `game.…` completions wait for play.
@@ -329,8 +332,8 @@ the library and its checks, and `run('…')` is checked against it, not executed
 ### Tasks (one commit each, on `m/f2f`)
 
 1. **Contracts:** script fields (name, description, source) and the `/scripts` calls.
-2. **The engine:** `runsOf(source)` (the names a script runs), `scriptProblems(source)` (parse errors with the line),
-   a script's line for its card.
+2. **The engine:** the frozen script language's tokenizer and parser moved into packages/engine as they are
+   (`checkScript`: "Line 3: …"), `runsOf(source)` (the names a script runs), and a script's line for its card.
 3. **The store:** script shapes on memory and PostgreSQL; names unique case aside across the world, including a
    campaign's rename of a world script.
 4. **The API:** scripts (list, get, create, change, remove, revert), with the name and parse checks and the removal's
