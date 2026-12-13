@@ -82,7 +82,7 @@ export interface AuthoringRepository {
   versions(scope: AuthoringScope): Promise<PublishedVersion[]>;
   /**
    * Removes a campaign's overlay of a world artifact's fields: it reads as the world's again (G3). `base` as for
-   * revise. Refused ("not-overlaid") for an artifact made in the campaign. Links overlaid stay (no kind in G3 has them).
+   * revise. Refused ("not-overlaid") for an artifact made in the campaign. The links it changed go back too (F2d: a creature's equipment and pictures are links).
    */
   revert<K extends ArtifactKind>(scope: CampaignScope, kind: K, id: ArtifactId, base: number): Promise<FoldedArtifact<K>>;
 }

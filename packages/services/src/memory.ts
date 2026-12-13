@@ -312,6 +312,8 @@ export function inMemoryRepositories() {
   type Source = { layer: Layer; revision(a: ArtifactId): Revision | undefined; links(a: ArtifactId): Link[] };
   const latestIn = (layer: LayerId, a: ArtifactId) =>
     revisions.filter((r) => r.layer === layer && r.artifactId === a).reduce<Revision | undefined>((m, r) => (!m || r.number > m.number ? r : m), undefined);
+  /** A revert's row: the layer stops changing that link, and what's below shows again (F2d). */
+  const isUndo = (l: Link) => l.tombstone && !!l.attrs && typeof l.attrs === "object" && !Array.isArray(l.attrs) && l.attrs.undo === true;
   /** The latest row per link identity in a set of rows. */
   const latestLinks = (rows: Link[]) => {
     const byKey = new Map<string, Link>();
@@ -356,6 +358,7 @@ export function inMemoryRepositories() {
         if (r.gmFields) gmFields = { ...(gmFields ?? {}), ...r.gmFields };
       }
       for (const l of s.links(a.id)) {
+        if (isUndo(l)) continue;
         if (l.tombstone) folded.delete(linkKey(l));
         else folded.set(linkKey(l), { id: l.id, kind: l.kind, to: l.to, attrs: l.attrs, gmOnly: l.gmOnly, layer: s.layer.kind, number: l.number });
       }
@@ -364,7 +367,8 @@ export function inMemoryRepositories() {
     const own = latestIn(layerOf(scope).id, a.id);
     const origin = layers.get(a.origin)!.kind;
     const ordered = [...folded.values()].sort((x, y) => x.number - y.number).map(({ number: _n, ...l }) => l);
-    const overlaid = a.origin !== layerOf(scope).id && !!own && !own.tombstone && (Object.keys(own.fields).length > 0 || own.gmFields !== null);
+    const ownLinks = draft(layerOf(scope)).links(a.id).filter((l) => !isUndo(l));
+    const overlaid = a.origin !== layerOf(scope).id && !!own && !own.tombstone && (Object.keys(own.fields).length > 0 || own.gmFields !== null || ownLinks.length > 0);
     return { id: a.id, kind: a.kind, origin, fields, gmFields, links: ordered, base: own?.number ?? 0, overlaid };
   };
 
@@ -503,6 +507,8 @@ export function inMemoryRepositories() {
       if (a.origin === layerOf(scope).id) throw refused("not-overlaid", "It was made in this campaign; there's no world's version to go back to.");
       if (base !== f.base) throw conflict();
       revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layerOf(scope).id, number: base + 1, fields: {}, gmFields: null, tombstone: false });
+      for (const l of draft(layerOf(scope)).links(a.id).filter((l) => !isUndo(l)))
+        links.push({ ...l, id: newId<LinkId>(), attrs: { undo: true }, tombstone: true, number: 0 });
       return fold(scope, a)!;
     },
   };

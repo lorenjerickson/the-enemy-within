@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ItemType } from "./catalog.ts";
+import { EquipSlot, ItemType } from "./catalog.ts";
 
 /**
  * What an artifact can be (G0d D9, D14: the database keeps the kind as an enum). Every authored thing is an artifact
@@ -153,6 +153,27 @@ export const ActionFields = z.object({
 }).catchall(JsonValue);
 export type ActionFields = z.infer<typeof ActionFields>;
 
+const Copies = {
+  effects: z.array(z.object({ from: z.string(), effect: z.object({ name: z.string().min(1) }).catchall(JsonValue) })).optional(),
+  actions: z.array(z.object({
+    from: z.string(),
+    action: z.object({ name: z.string().min(1) }).catchall(JsonValue),
+    effects: z.array(z.object({ from: z.string(), effect: z.object({ name: z.string().min(1) }).catchall(JsonValue) })),
+  })).optional(),
+};
+
+/**
+ * A creature's fields (F2d): its stat block, the slots it has, and its own copies of effects and actions (as an item's).
+ * Its portrait, tokens and the items in its slots are links (kinds "image", "token-overhead", "token-side" and
+ * "equip:<slot>"), never fields (D14a). Checked in full by the API's contract; here the name and the copies' shape.
+ */
+export const CreatureFields = z.object({
+  name: z.string().min(1),
+  slots: z.array(EquipSlot).optional(),
+  ...Copies,
+}).catchall(JsonValue);
+export type CreatureFields = z.infer<typeof CreatureFields>;
+
 /** A media asset's fields (G6, D22b): what it is; its bytes are in object storage and never change. */
 export const MediaFields = z.object({
   name: z.string().min(1),
@@ -172,6 +193,7 @@ export const ARTIFACT_SHAPES = {
   item: ItemFields,
   effect: EffectFields,
   action: ActionFields,
+  creature: CreatureFields,
   media: MediaFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };

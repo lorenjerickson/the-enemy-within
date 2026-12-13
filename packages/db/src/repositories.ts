@@ -370,7 +370,9 @@ export function postgresRepositories(pool: pg.Pool) {
            ELSE COALESCE(lo.gm_fields, '{}') || COALESCE(up.gm_fields, '{}') END AS gm_fields,
       COALESCE(up.number, 0) AS base,
       (a.origin_layer_id <> $1 AND up.artifact_id IS NOT NULL AND NOT up.tombstone
-        AND (up.fields <> '{}'::jsonb OR up.gm_fields IS NOT NULL)) AS overlaid
+        AND (up.fields <> '{}'::jsonb OR up.gm_fields IS NOT NULL OR EXISTS (
+          SELECT 1 FROM (SELECT DISTINCT ON (kind, to_artifact_id) tombstone, attrs FROM link WHERE layer_id = $1 AND from_artifact_id = a.id
+            ORDER BY kind, to_artifact_id, created_at DESC, number DESC) own WHERE NOT (tombstone AND COALESCE(attrs @> '{"undo":true}'::jsonb, false))))) AS overlaid
     FROM artifact a
     JOIN layer ol ON ol.world_id = a.world_id AND ol.id = a.origin_layer_id
     LEFT JOIN lower lo ON lo.artifact_id = a.id
@@ -382,11 +384,12 @@ export function postgresRepositories(pool: pg.Pool) {
   const LINKS = `
     WITH lower AS (
       SELECT l.* FROM manifest_link ml JOIN link l ON l.world_id = ml.world_id AND l.id = ml.link_id
-      WHERE ml.version_id = $2 AND l.from_artifact_id = ANY($3)
+      WHERE ml.version_id = $2 AND l.from_artifact_id = ANY($3) AND NOT (l.tombstone AND COALESCE(l.attrs @> '{"undo":true}'::jsonb, false))
     ), upper AS (
-      SELECT DISTINCT ON (from_artifact_id, kind, to_artifact_id) * FROM link
-      WHERE layer_id = $1 AND from_artifact_id = ANY($3)
-      ORDER BY from_artifact_id, kind, to_artifact_id, created_at DESC, number DESC
+      SELECT * FROM (SELECT DISTINCT ON (from_artifact_id, kind, to_artifact_id) * FROM link
+        WHERE layer_id = $1 AND from_artifact_id = ANY($3)
+        ORDER BY from_artifact_id, kind, to_artifact_id, created_at DESC, number DESC) latest
+      WHERE NOT (tombstone AND COALESCE(attrs @> '{"undo":true}'::jsonb, false))
     ), folded AS (
       SELECT COALESCE(u.id, lo.id) AS id, COALESCE(u.from_artifact_id, lo.from_artifact_id) AS from_id,
         COALESCE(u.kind, lo.kind) AS kind, COALESCE(u.to_artifact_id, lo.to_artifact_id) AS to_id,
@@ -548,6 +551,15 @@ export function postgresRepositories(pool: pg.Pool) {
       if (origin === layer) throw refused("not-overlaid", "It was made in this campaign; there's no world's version to go back to.");
       if (base !== f.base) throw conflict();
       await writeRevision(c, s, id, layer, base + 1, {}, null);
+      // Its link changes go back too: a row per link the campaign changed says it no longer does (F2d).
+      const own = (await c.query(
+        `SELECT kind, to_artifact_id, gm_only FROM (SELECT DISTINCT ON (kind, to_artifact_id) * FROM link WHERE layer_id = $1 AND from_artifact_id = $2
+           ORDER BY kind, to_artifact_id, created_at DESC, number DESC) own WHERE NOT (tombstone AND COALESCE(attrs @> '{"undo":true}'::jsonb, false))`, [layer, id])).rows;
+      for (const l of own)
+        await c.query(
+          `INSERT INTO link (world_id, layer_id, id, from_artifact_id, kind, to_artifact_id, attrs, gm_only, tombstone, number)
+           VALUES ($1, $2, $3, $4, $5, $6, '{"undo":true}'::jsonb, $7, true, 0)`,
+          [s.worldId, layer, newId<LinkId>(), id, l.kind, l.to_artifact_id, l.gm_only]);
       return (await getIn(c, s, id))!;
     }),
   };
