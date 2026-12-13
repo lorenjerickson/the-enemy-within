@@ -295,6 +295,52 @@ in a world and in a campaign like every F2 kind.
 8. **Journeys in a browser,** locally and on staging (after Loren's push).
 9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
 
+## F2f. The scripts library: tasks
+
+The frozen app's library (Campaign › Scripts): a script with a name, what it's for, and its source, written once and
+run from any other script with `run('name')`. Names are unique case aside. F2f brings that over, in a world and in a
+campaign like every F2 kind. Running scripts belongs to play (F3/F4): the new app doesn't run scripts yet, so F2f is
+the library and its checks, and `run('…')` is checked against it, not executed.
+
+### What Loren can try at the end
+
+- A **Scripts** tab: a card grid of scripts, each with its name, what it does, and the scripts it runs.
+- A script's page: name, "What it does (shown when picking it)", and the script in a code editor (the frozen app's
+  CodeMirror editor: line numbers, brackets; `run('…')` naming a script that isn't in the library underlined, and the
+  library's names offered as you type inside `run('`), with the frozen hint "Run it from any other script with
+  run('its name'): it runs there, as part of that script."
+- Saving refuses a name another script already has, case aside ("There's already a script called Open the vault"), and
+  a script that doesn't parse, saying where ("Line 3: Unexpected token").
+- Removing a script that other scripts run warns first, naming them.
+- In a campaign, its own scripts ("This campaign's"), and changes to the world's that revert.
+
+### Decisions I've taken (say if you want any changed)
+
+1. **Names are unique case aside across the whole world**, the world's and every campaign's own together: that's what
+   the database already enforces (G0d D14, B7). So two campaigns can't each have their own "Open the vault". A
+   campaign renaming a world script is checked by the service, as D14 says.
+2. **A script is checked, never run, on save:** it must parse as JavaScript; nothing in it is executed. Calls to
+   unknown names (`game.…`) aren't checked until play's model exists (F3).
+3. **`run('…')` to a script not in the library is allowed but shown** (underlined in the editor, and listed on the card
+   as "Runs: Open the vault (not in the library)"), as the frozen app does, so scripts can be written in any order.
+4. **Only the library's names are offered** in the editor for now; the frozen app's `game.…` completions wait for play.
+5. **No starter scripts are seeded** (content, not code).
+
+### Tasks (one commit each, on `m/f2f`)
+
+1. **Contracts:** script fields (name, description, source) and the `/scripts` calls.
+2. **The engine:** `runsOf(source)` (the names a script runs), `scriptProblems(source)` (parse errors with the line),
+   a script's line for its card.
+3. **The store:** script shapes on memory and PostgreSQL; names unique case aside across the world, including a
+   campaign's rename of a world script.
+4. **The API:** scripts (list, get, create, change, remove, revert), with the name and parse checks and the removal's
+   list of scripts that run it.
+5. **The typed client.**
+6. **Screens:** the Scripts tab and page, with the code editor (CodeMirror joins apps/web).
+7. **The demo.**
+8. **Journeys in a browser,** locally and on staging (after Loren's push).
+9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
+
 ## Later slices
 
 F2b–F2f each get their own task list like F2a's, drafted when the slice before is merged, so each starts from what
