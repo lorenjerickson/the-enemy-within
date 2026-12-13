@@ -219,6 +219,21 @@ try {
   } } })).body;
   say(`  written: ${ember.fields.name}: ${ember.card}`);
   say(`  the copy was renamed, but which save it uses can't change: "${ember.fields.effects[0].effect.name}", save "${ember.fields.effects[0].effect.saveAttr || "none"}"`);
+
+  say("\nF2d: creatures, the world's and a campaign's own, their references resolved in the campaign");
+  const still = { value: 0, dist: "ft", per: "s" };
+  const ratFields = { name: "Rat", type: "beast", description: "", height: 0.3, health: "1d4",
+    attributes: { might: 3, intellect: 2, wisdom: 10, charisma: 2, fortitude: 8, sanity: 10, agility: 14 },
+    movement: { walking: { value: 5, dist: "ft", per: "s" }, running: still, swimming: { value: 2, dist: "ft", per: "s" }, climbing: still, crawling: still, jumping: still, flying: still },
+    image: null, tokenOverhead: null, tokenSide: null, equipment: { "main hand": ember.id }, effects: [{ from: "Prone", effect: { ...proneNow, name: "Low to the ground" } }], actions: [] };
+  const rat = (await t.call(`${w}/creatures`, loren, { method: "POST", json: { fields: ratFields } })).body;
+  say(`  the world's: ${rat.fields.name}: ${rat.card}`);
+  const club = (await t.call(`${cw}/items`, loren, { method: "POST", json: { fields: { name: "Sewer club", type: "weapon", description: "", image: null, value: 1, rarity: "mundane", quality: "crude", damage: "1d6", slots: ["main hand"] } } })).body;
+  const king = (await t.call(`${cw}/creatures`, loren, { method: "POST", json: { fields: { ...ratFields, name: "Sewer king", equipment: { "main hand": club.id } } } })).body;
+  say(`  the campaign's own: ${king.fields.name} (${king.origin}), holding its own ${club.fields.name}`);
+  const misfit = await t.call(`${w}/creatures/${rat.id}`, loren, { method: "PATCH", ifMatch: rat.revision, json: { fields: { equipment: { head: ember.id } } } });
+  say(`  refused: ${misfit.body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();
