@@ -1,4 +1,4 @@
-import { NO_GEAR, type EffectFields, type ItemFields, type ItemGear } from "@wanderlust/contracts";
+import { NO_GEAR, type EffectFields, type ItemAction, type ItemFields, type ItemGear } from "@wanderlust/contracts";
 import { retune } from "@wanderlust/engine/effectCopy";
 import { itemLine } from "@wanderlust/engine/itemCard";
 import { isDiceFormula, isModifierFormula } from "@wanderlust/engine/itemTypes";
@@ -34,7 +34,45 @@ function fitted(type: string | undefined, g: ItemGear): ItemGear {
   };
 }
 
-const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+export const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
+type Copy = { from: string; effect: EffectFields };
+type Copies<E extends Copy> = { effects: E[]; actions: ItemAction[] };
+
+/**
+ * An item's or a creature's copies as they may be kept, given the ones it had (`was`, none when new): each effect copy
+ * tuned onto the copy it had with the same name it came from, or onto the scope's library effect; problems in words.
+ * The library is the scope's, so a campaign's copies come from the campaign's effects.
+ */
+export async function settleCopies<E extends Copy>(repos: Repos, s: AuthoringScope, posted: Copies<E>, was: Copies<E> | null, owner: "item" | "creature") {
+  const problems: string[] = [];
+  const library = new Map((await repos.authoring.list(s, "effect")).map((e) => [String(e.fields.name), e.fields as unknown as EffectFields]));
+  const settle = (effect: EffectFields, from: string, had: Copy | undefined, where: string): EffectFields => {
+    const base = had && had.from === from ? had.effect : library.get(from);
+    if (!base) { problems.push(`${where}: there's no effect called "${from}" here`); return effect; }
+    try { return { ...base, ...retune({ ...base }, effect) }; } catch (e) { problems.push(`${where}: ${(e as Error).message}`); return effect; }
+  };
+  const names = new Set(library.keys());
+  const rulesOk = (e: EffectFields, where: string) => e.rules.forEach((r, i) => { const p = ruleProblem(r, new Set([...names, e.name])); if (p) problems.push(`${where}, rule ${i + 1}: ${p}`); });
+
+  const effects = posted.effects.map((ie, i) => {
+    const where = `the effect "${ie.effect.name}"`;
+    const effect = settle(ie.effect, ie.from, was?.effects[i], where);
+    rulesOk(effect, where);
+    return { ...ie, effect };
+  });
+  const actions = posted.actions.map((ia, i) => {
+    const copies = ia.effects.map((c, j) => {
+      const where = `the action "${ia.action.name}"'s effect "${c.effect.name}"`;
+      const effect = settle(c.effect, c.from, was?.actions[i]?.effects[j], where);
+      rulesOk(effect, where);
+      return { ...c, effect };
+    });
+    for (const p of actionProblems(ia.action, new Set(copies.map((c) => c.effect.name)))) problems.push(`the action "${ia.action.name}": ${p.replace("here", `on this ${owner}`)}`);
+    return { ...ia, effects: copies };
+  });
+  return { effects, actions, problems };
+}
 
 /**
  * The gear to keep for an item whose fields will be `merged`, given the gear it had (`was`, none when new). Throws
@@ -47,34 +85,10 @@ export async function settleGear(repos: Repos, s: AuthoringScope, merged: Record
   if (g.damage && !isDiceFormula(g.damage)) problems.push(`the damage "${g.damage}" isn't dice (like 1d8 or 2d6+3)`);
   if (g.attack && !isModifierFormula(g.attack)) problems.push(`the to-hit "${g.attack}" isn't a number or dice (like +1 or 1d4)`);
 
-  const library = new Map((await repos.authoring.list(s, "effect")).map((e) => [String(e.fields.name), e.fields as unknown as EffectFields]));
-  /** A copy as it may be kept: tuned onto the copy it had, or onto the library's; refused if neither is there. */
-  const settle = (posted: EffectFields, from: string, had: { from: string; effect: EffectFields } | undefined, where: string): EffectFields => {
-    const base = had && had.from === from ? had.effect : library.get(from);
-    if (!base) { problems.push(`${where}: there's no effect called "${from}" here`); return posted; }
-    try { return { ...base, ...retune({ ...base }, posted) }; } catch (e) { problems.push(`${where}: ${(e as Error).message}`); return posted; }
-  };
-  const names = new Set(library.keys());
-  const rulesOk = (e: EffectFields, where: string) => e.rules.forEach((r, i) => { const p = ruleProblem(r, new Set([...names, e.name])); if (p) problems.push(`${where}, rule ${i + 1}: ${p}`); });
-
-  const effects = g.effects.map((ie, i) => {
-    const where = `the effect "${ie.effect.name}"`;
-    const effect = settle(ie.effect, ie.from, was?.effects[i], where);
-    rulesOk(effect, where);
-    return { ...ie, effect };
-  });
-  const actions = g.actions.map((ia, i) => {
-    const copies = ia.effects.map((c, j) => {
-      const where = `the action "${ia.action.name}"'s effect "${c.effect.name}"`;
-      const effect = settle(c.effect, c.from, was?.actions[i]?.effects[j], where);
-      rulesOk(effect, where);
-      return { ...c, effect };
-    });
-    for (const p of actionProblems(ia.action, new Set(copies.map((c) => c.effect.name)))) problems.push(`the action "${ia.action.name}": ${p.replace("here", "on this item")}`);
-    return { ...ia, effects: copies };
-  });
+  const copies = await settleCopies(repos, s, g, was, "item");
+  problems.push(...copies.problems);
   if (problems.length) throw invalid(problems.map((p) => `${capital(p)}.`).join(" "));
-  return { ...g, effects, actions };
+  return { ...g, effects: copies.effects, actions: copies.actions };
 }
 
 /** For a change: the gear keys to write (only those that differ from what the item has), or none if gear isn't touched. */
