@@ -224,6 +224,10 @@ frozen app's creature, plus the effects it always has and its actions, as copies
    the campaign's view (the world's as pinned, changed here, plus the campaign's own). A world creature seen in a
    campaign and changed there resolves the same way. Media is the exception for now: campaigns share the world's
    media library (G6) and have none of their own, so portraits and tokens come from the world's media.
+   **The same holds for items** (Loren, 2026-12-13): a campaign can already have its own items (G3), and since F2c an
+   item's effect and action copies are taken from the scope it's saved in, so a campaign's item copies the campaign's
+   effects. F2d adds a journey proving it (a campaign-only effect copied onto a campaign-only item, and onto a world
+   item changed in the campaign), and marks a campaign's own items "This campaign's" in the grid as creatures will be.
 
 ### Tasks (one commit each, on `m/f2d`)
 
