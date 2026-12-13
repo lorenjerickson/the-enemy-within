@@ -7,3 +7,4 @@ export * from "./f1.ts";
 export * from "./f2a.ts";
 export * from "./f2b.ts";
 export * from "./f2c.ts";
+export * from "./f2d.ts";
