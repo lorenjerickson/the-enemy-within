@@ -192,6 +192,7 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
         <EffectsWhileEquipped form={form} set={set} effects={effects} />
         <ItemActions form={form} set={set} effects={effects} actions={actions} scope={scope} base={base} />
         {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
+        {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
         <p className="actions">
           <button type="submit" disabled={!dirty}>Save</button>
           {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world's</button>}

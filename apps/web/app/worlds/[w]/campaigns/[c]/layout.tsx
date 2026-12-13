@@ -14,6 +14,7 @@ export default async function CampaignLayout({ children, params }: { children: R
       <h2 className="campaign-title">{p.campaignName} <RenameButton level={{ worldId: w, campaignId: c }} name={p.campaignName ?? ""} /></h2>
       <nav className="tabs">
         <Link href={`/worlds/${w}/campaigns/${c}/items`}>Items</Link>
+        <Link href={`/worlds/${w}/campaigns/${c}/creatures`}>Creatures</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/effects`}>Effects</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/actions`}>Actions</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link>

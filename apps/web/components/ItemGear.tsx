@@ -82,13 +82,19 @@ function Tune({ copy, onChange }: { copy: EffectFields; onChange: (next: EffectF
 }
 
 export function EffectsWhileEquipped({ form, set, effects }: { form: ItemFields; set: Set; effects: Effect[] }) {
-  const list = form.effects ?? [];
+  return <CopiedEffects title="Effects while equipped" list={form.effects ?? []} onChange={(l) => set("effects", l as ItemEffect[])} effects={effects} owner="item" />;
+}
+
+type EffectCopyLike = { from: string; effect: EffectFields; whenUnequipped?: ItemEffect["whenUnequipped"] };
+
+/** Effects an item or a creature holds as its own copies (F2c, F2d): Tune, Put back, take it off; an item's say what happens when it's taken off. */
+export function CopiedEffects({ title, list, onChange, effects, owner }: { title: string; list: EffectCopyLike[]; onChange: (l: EffectCopyLike[]) => void; effects: Effect[]; owner: "item" | "creature" }) {
   const library = new Map(effects.map((e) => [e.fields.name, e.fields]));
   const [open, setOpen] = useState<number | null>(null);
-  const put = (i: number, next: ItemEffect | null) => set("effects", next ? list.map((x, j) => (j === i ? next : x)) : list.filter((_, j) => j !== i));
+  const put = (i: number, next: EffectCopyLike | null) => onChange(next ? list.map((x, j) => (j === i ? next : x)) : list.filter((_, j) => j !== i));
   return (
-    <section className="copies" aria-label="Effects while equipped">
-      <h3>Effects while equipped</h3>
+    <section className="copies" aria-label={title}>
+      <h3>{title}</h3>
       {list.length ? (
         <ul className="copy-list">
           {list.map((ie, i) => {
@@ -98,16 +104,16 @@ export function EffectsWhileEquipped({ form, set, effects }: { form: ItemFields;
               <li key={i} className="copy">
                 <p><strong>{ie.effect.name}</strong>{tuned && <span className="mark">Tuned</span>}{ie.from && ie.from !== ie.effect.name && <span className="muted small"> from {ie.from}</span>}</p>
                 <p className="small">{sentences(ie.effect) || ie.effect.description || "No rules."}</p>
-                <p className="inline small">When the item is taken off, it
+                {ie.whenUnequipped && <p className="inline small">When the item is taken off, it
                   <select aria-label="When the item is taken off" value={ie.whenUnequipped} onChange={(e) => put(i, { ...ie, whenUnequipped: e.target.value as ItemEffect["whenUnequipped"] })}>
                     <option value="ends">ends</option><option value="runs">runs out its time</option>
                   </select>
-                </p>
+                </p>}
                 {open === i && <Tune copy={ie.effect} onChange={(effect) => put(i, { ...ie, effect })} />}
                 <p className="actions">
                   <button type="button" className="secondary small" onClick={() => setOpen(open === i ? null : i)}>{open === i ? "Done tuning" : "Tune"}</button>
                   {tuned && from && <button type="button" className="secondary small" onClick={() => put(i, { ...ie, effect: from })}>Put back</button>}
-                  <button type="button" className="secondary small" onClick={() => put(i, null)}>Take off the item</button>
+                  <button type="button" className="secondary small" onClick={() => put(i, null)}>{owner === "item" ? "Take off the item" : "Take off the creature"}</button>
                 </p>
               </li>
             );
@@ -115,7 +121,7 @@ export function EffectsWhileEquipped({ form, set, effects }: { form: ItemFields;
         </ul>
       ) : <p className="muted">None.</p>}
       <label>Add an effect
-        <select value="" onChange={(e) => { const f = library.get(e.target.value); if (f) set("effects", [...list, { from: f.name, effect: f, whenUnequipped: "ends" }]); }}>
+        <select value="" onChange={(e) => { const f = library.get(e.target.value); if (f) onChange([...list, { from: f.name, effect: f, ...(owner === "item" ? { whenUnequipped: "ends" as const } : {}) }]); }}>
           <option value="">Pick one…</option>
           {effects.map((e) => <option key={e.id} value={e.fields.name}>{e.fields.name}</option>)}
         </select>
@@ -125,10 +131,18 @@ export function EffectsWhileEquipped({ form, set, effects }: { form: ItemFields;
 }
 
 export function ItemActions({ form, set, effects, actions, scope, base }: { form: ItemFields; set: Set; effects: Effect[]; actions: Action[]; scope: ScopeRef; base: string }) {
-  const list = form.actions ?? [];
+  return <CopiedActions list={form.actions ?? []} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base}
+    owner="item" reach={form.type === "weapon" ? form.rangeFt ?? 5 : 5} />;
+}
+
+/** Actions an item or a creature holds as its own copies (F2c, F2d): from the Actions tab, or written here with the interview. */
+export function CopiedActions({ list, onChange, effects, actions, scope, base, owner, reach }: {
+  list: ItemAction[]; onChange: (l: ItemAction[]) => void; effects: Effect[]; actions: Action[]; scope: ScopeRef; base: string;
+  owner: "item" | "creature"; /** An item's reach, offered to its actions ("as far as the item reaches"); a creature's actions have their own. */ reach?: number;
+}) {
+  const set = (_: "actions", l: ItemAction[]) => onChange(l);
   const library = new Map(effects.map((e) => [e.fields.name, e.fields]));
   const [editing, setEditing] = useState<number | "new" | null>(null);
-  const reach = form.type === "weapon" ? form.rangeFt ?? 5 : 5;
   /** Copies of the effects an action names: the ones it already carries, else the library's now. */
   const copiesFor = (a: ActionFields, had: ItemAction["effects"] = []) =>
     a.effects.flatMap((n) => { const kept = had.find((c) => c.effect.name === n.name); const f = library.get(n.name); return kept ? [kept] : f ? [{ from: f.name, effect: f }] : []; });
@@ -143,7 +157,7 @@ export function ItemActions({ form, set, effects, actions, scope, base }: { form
     const own = (ia?.effects ?? []).map((c, k) => ({ id: `copy-${k}`, fields: c.effect, revision: 0, origin: "world" as const, sentences: [sentences(c.effect)] }));
     return [...own, ...effects.filter((e) => !own.some((o) => o.fields.name === e.fields.name))];
   };
-  const card = (ia: ItemAction) => { try { return itemActionCard(ia as never, reach); } catch { return "(this action no longer reads)"; } };
+  const card = (ia: ItemAction) => { try { return itemActionCard(ia as never, reach ?? 5); } catch { return "(this action no longer reads)"; } };
   const editingAction = editing === null ? null : editing === "new" ? undefined : list[editing];
   return (
     <section className="copies" aria-label="Actions">
@@ -156,7 +170,7 @@ export function ItemActions({ form, set, effects, actions, scope, base }: { form
               <p className="small">{card(ia)}</p>
               <p className="actions">
                 <button type="button" className="secondary small" onClick={() => setEditing(i)}>Edit</button>
-                <button type="button" className="secondary small" onClick={() => set("actions", list.filter((_, j) => j !== i))}>Take off the item</button>
+                <button type="button" className="secondary small" onClick={() => set("actions", list.filter((_, j) => j !== i))}>{owner === "item" ? "Take off the item" : "Take off the creature"}</button>
               </p>
             </li>
           ))}
@@ -174,7 +188,7 @@ export function ItemActions({ form, set, effects, actions, scope, base }: { form
         </p>
       ) : (
         <div className="item-action">
-          <ActionInterview key={String(editing)} scope={scope} base={base} effects={choices(editingAction ?? undefined)} itemRangeFt={reach} onSave={done}
+          <ActionInterview key={String(editing)} scope={scope} base={base} effects={choices(editingAction ?? undefined)} itemRangeFt={owner === "item" ? reach : undefined} onSave={done}
             initial={editingAction ? { id: "00000000-0000-7000-8000-000000000000", fields: editingAction.action, revision: 0, origin: "world", card: "" } : null} />
           <p className="actions"><button type="button" className="secondary small" onClick={() => setEditing(null)}>Cancel</button></p>
         </div>
