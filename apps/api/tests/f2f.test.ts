@@ -41,7 +41,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.equal(((await t.call(`${t.at}/scripts/${vault.id}`, t.loren)).body as Script).card, "Runs: Sound the alarm.");
 
       const taken = await t.call(`${t.at}/scripts`, t.loren, { method: "POST", json: { fields: script("open the VAULT", "") } });
-      assert.deepEqual([taken.status, taken.body.message], [400, "There's already a script called open the VAULT."]);
+      assert.deepEqual([taken.status, taken.body.message], [400, "There's already a script called Open the vault."]);
       const broken = await t.call(`${t.at}/scripts/${vault.id}`, t.loren, { method: "PATCH", ifMatch: vault.revision, json: { fields: { source: "x = 1\nIF player.health < 5\n  run('Heal')" } } });
       assert.equal(broken.status, 400);
       assert.match(broken.body.message, /^The script has a mistake on line 2: expected THEN/);

@@ -50,7 +50,8 @@ class ScriptsRoutes {
   /** Throws `invalid` if the script doesn't parse, or another script here has its name. */
   protected check(f: ScriptFields, id: string | null, all: FoldedArtifact<"script">[]) {
     const problems: string[] = [];
-    if (all.some((o) => o.id !== id && o.fields.name.toLowerCase() === f.name.trim().toLowerCase())) problems.push(`There's already a script called ${f.name.trim()}.`);
+    const same = all.find((o) => o.id !== id && o.fields.name.toLowerCase() === f.name.trim().toLowerCase());
+    if (same) problems.push(`There's already a script called ${same.fields.name}.`);
     const wrong = checkScript(f.source);
     if (wrong) problems.push(`The script has a mistake on ${wrong.replace(/^Line /, "line ")}.`);
     if (problems.length) throw invalid(problems.join(" "));

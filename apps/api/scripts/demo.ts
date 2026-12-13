@@ -249,6 +249,17 @@ try {
   await t.call(`${w}/ranks/${det.id}`, loren, { method: "DELETE", ifMatch: det.revision });
   say(`  Detective removed: ${(await t.call(`${w}/professions/${law.id}`, loren)).body.card}`);
 
+  say("\nF2f: the scripts library: checked with the script language, never run; names unique case aside across the world");
+  const scriptOf = (name: string, source: string) => ({ name, description: "", source });
+  const vault = (await t.call(`${w}/scripts`, loren, { method: "POST", json: { fields: scriptOf("Open the vault", "game.doors['vault'].open = true\nrun('Sound the alarm')") } })).body;
+  say(`  ${vault.fields.name}: ${vault.card}`);
+  await t.call(`${w}/scripts`, loren, { method: "POST", json: { fields: scriptOf("Sound the alarm", "game.alarm = true") } });
+  say(`  once Sound the alarm is written: ${(await t.call(`${w}/scripts/${vault.id}`, loren)).body.card}`);
+  const twice = await t.call(`${w}/scripts`, loren, { method: "POST", json: { fields: scriptOf("open the VAULT", "") } });
+  say(`  refused: ${twice.body.message}`);
+  const broken = await t.call(`${w}/scripts/${vault.id}`, loren, { method: "PATCH", ifMatch: vault.revision, json: { fields: { source: "IF game.alarm\n  run('Sound the alarm')" } } });
+  say(`  refused: ${broken.body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();
