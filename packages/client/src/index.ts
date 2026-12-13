@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -15,6 +15,7 @@ export type SavedEffect = Result<Effect> | { ok: false; error: Failure; saved: E
 export type SavedAction = Result<Action> | { ok: false; error: Failure; saved: Action };
 export type SavedCreature = Result<Creature> | { ok: false; error: Failure; saved: Creature };
 export type SavedProfession = Result<Profession> | { ok: false; error: Failure; saved: Profession };
+export type SavedScript = Result<Script> | { ok: false; error: Failure; saved: Script };
 export type SavedRank = Result<Rank> | { ok: false; error: Failure; saved: Rank };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
@@ -196,6 +197,21 @@ export function wanderlustClient(o: ClientOptions) {
         },
         remove: (loaded: Rank) => call("DELETE", `${base}/ranks/${id(loaded.id)}`, null, undefined, loaded.revision),
         revert: (loaded: Rank) => call("DELETE", `${base}/ranks/${id(loaded.id)}/overlay`, Rank, undefined, loaded.revision),
+      },
+      /** F2f: the scripts library. Each lists the scripts it runs with run('…'), and which aren't in the library. */
+      scripts: {
+        list: () => call("GET", `${base}/scripts`, z.array(Script)),
+        get: (scriptId: string) => call("GET", `${base}/scripts/${id(scriptId)}`, Script),
+        add: (fields: ScriptFields) => call("POST", `${base}/scripts`, Script, { fields }),
+        async save(loaded: Script, changes: Partial<ScriptFields>): Promise<SavedScript> {
+          const at = `${base}/scripts/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Script, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Script);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Script) => call("DELETE", `${base}/scripts/${id(loaded.id)}`, null, undefined, loaded.revision),
+        revert: (loaded: Script) => call("DELETE", `${base}/scripts/${id(loaded.id)}/overlay`, Script, undefined, loaded.revision),
       },
     };
   }
