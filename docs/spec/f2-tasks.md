@@ -190,6 +190,50 @@ Approved by Loren, 2026-12-12 ("approved, continue with F2c").
 8. **Journeys in a browser,** locally and on staging (after Loren's push).
 9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
 
+## F2d. Creatures: tasks
+
+Creatures don't exist in the new app yet. F2d adds the bestiary: a Creatures tab in a world and a campaign, with the
+frozen app's creature, plus the effects it always has and its actions, as copies the way items hold them (F2c).
+
+### What Loren can try at the end
+
+- A **Creatures** tab beside Items, Effects and Actions: a card grid with each creature's portrait, name, type and a
+  line saying what it is ("Beast, 1.2 m. Health 2d8+2. Walks 9 m per 6 s. Always: Keen nose. Actions: Bite.").
+- A creature's page, as in the frozen app:
+  - name, description, **type** (humanoid, beast, aquatic, elemental), **height** in metres, **health dice**;
+  - the seven **attributes**;
+  - **speeds** for walking, running, swimming, climbing, crawling, jumping and flying (distance over time; 0 = can't);
+  - a **portrait** and the two **map tokens** (overhead and side-on), chosen from the world's media or uploaded;
+  - **equipment**: which slots it has, and the world's item in each.
+- **Effects it always has:** picked from the effects, each its own copy with Tune and Put back, as on an item (a
+  creature's never ends, so there's no "when taken off").
+- **Actions:** from the Actions tab or written with the interview, each its own copy, as on an item.
+- Changing a creature in a campaign, reverting, conflicts, versions and the update preview work as for items.
+
+### Decisions I've taken (say if you want any changed)
+
+1. **Creatures are a kind of their own**, with their own tab and typed calls, like items.
+2. **Its effects and actions are copies**, exactly as F2c decided for items, using the same Tune and the same checks.
+3. **Portrait and tokens are links to the world's media** (as an item's picture, G6), not file paths.
+4. **Equipment names the world's items by link** (D14a: fields hold no identities), one per slot it has. An item in a
+   slot must fit it (its equipment slots); a removed item leaves the slot empty, it doesn't break the creature.
+5. **Names stay "creatures"** (as the frozen app and docs/domain-language.md), and no starter creatures are seeded.
+
+### Tasks (one commit each, on `m/f2d`)
+
+1. **Contracts:** `creature` joins the authored kinds; `CreatureFields` (with copies from F2c); the `/creatures` calls.
+2. **The engine:** a creature's line; checks for health dice, attributes and speeds.
+3. **The store:** creatures in both stores, with their media and equipment links; a contract test through draft,
+   campaign change, publish and update, on memory and PostgreSQL.
+4. **The API:** creatures routes (list, get, create, change with If-Match, delete, revert), with the same copy checks as
+   items, media that must be images, and equipped items that must fit their slots.
+5. **The typed client:** `creatures` beside `items`.
+6. **Screens:** the Creatures tab and the creature page (attributes, speeds, portrait and tokens, equipment, effects it
+   always has, actions); wording shown to Loren.
+7. **End to end and the demo.**
+8. **Journeys in a browser,** locally and on staging (after Loren's push).
+9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
+
 ## Later slices
 
 F2b–F2f each get their own task list like F2a's, drafted when the slice before is merged, so each starts from what
