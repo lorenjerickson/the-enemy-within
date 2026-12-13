@@ -218,6 +218,12 @@ frozen app's creature, plus the effects it always has and its actions, as copies
 4. **Equipment names the world's items by link** (D14a: fields hold no identities), one per slot it has. An item in a
    slot must fit it (its equipment slots); a removed item leaves the slot empty, it doesn't break the creature.
 5. **Names stay "creatures"** (as the frozen app and docs/domain-language.md), and no starter creatures are seeded.
+6. **A creature can belong to the world or to one campaign** (Loren, 2026-12-13), as items, effects and actions can: a
+   campaign's own creature is made in its Creatures tab, marked "This campaign's", and never reaches the world. Its
+   references resolve **in the campaign**: the items it equips, and the effects and actions copied onto it, come from
+   the campaign's view (the world's as pinned, changed here, plus the campaign's own). A world creature seen in a
+   campaign and changed there resolves the same way. Media is the exception for now: campaigns share the world's
+   media library (G6) and have none of their own, so portraits and tokens come from the world's media.
 
 ### Tasks (one commit each, on `m/f2d`)
 
@@ -226,7 +232,8 @@ frozen app's creature, plus the effects it always has and its actions, as copies
 3. **The store:** creatures in both stores, with their media and equipment links; a contract test through draft,
    campaign change, publish and update, on memory and PostgreSQL.
 4. **The API:** creatures routes (list, get, create, change with If-Match, delete, revert), with the same copy checks as
-   items, media that must be images, and equipped items that must fit their slots.
+   items, media that must be images, and equipped items that must fit their slots; every reference checked against
+   the scope it's saved in (the campaign's view for a campaign), with a journey that equips a campaign-only item.
 5. **The typed client:** `creatures` beside `items`.
 6. **Screens:** the Creatures tab and the creature page (attributes, speeds, portrait and tokens, equipment, effects it
    always has, actions); wording shown to Loren.
