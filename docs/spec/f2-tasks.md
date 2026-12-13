@@ -245,6 +245,56 @@ frozen app's creature, plus the effects it always has and its actions, as copies
 8. **Journeys in a browser,** locally and on staging (after Loren's push).
 9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
 
+## F2e. Professions and ranks: tasks
+
+The frozen app's professions: a profession is a chain of ranks (Law Enforcement: Beat Cop, then Detective, then
+Inspector), and a rank gives whoever holds it modifiers, the items they start with, and actions. F2e brings that over,
+in a world and in a campaign like every F2 kind.
+
+### What Loren can try at the end
+
+- A **Professions** tab: a card grid of professions, each with its description and its ranks in order.
+- A profession's page: name, description, and its **ranks as a chain**: the starting rank(s), and under each rank the
+  ranks that come next. **Add next rank** under any rank; **Move** a rank to follow another rank (or to start the
+  profession), in this profession or another; **Remove** a rank, and its next ranks follow the rank before it (or start
+  the profession), as the frozen app does, with the same warning first.
+- A rank's page:
+  - name and description;
+  - **modifiers**: a target (an attribute, a skill, health, attack, damage, defense, saves, checks, a speed) and "+1"
+    or "1d4", as in the frozen app;
+  - **starting items**: items of the scope's, picked from a list;
+  - **actions**: copies, from the Actions tab or written with the interview, as on an item or a creature;
+  - "Also reached from": other ranks it follows, with **Unlink**.
+- A new profession asks for its starting rank's name, as the frozen app does.
+- In a campaign, its own professions and ranks ("This campaign's"), and changes to the world's that revert, as for
+  creatures.
+
+### Decisions I've taken (say if you want any changed)
+
+1. **Two kinds, profession and rank.** A rank's profession, the ranks it follows, and its starting items are links
+   (D14a), resolved in the scope; its modifiers and its action copies are fields.
+2. **A rank can follow more than one rank** (the frozen app's "also reached from"), and a profession can have more
+   than one starting rank. A rank can't follow itself or a rank that follows it (no loops).
+3. **Removing a profession that still has ranks is refused**, saying so; its ranks have to be removed or moved first.
+   Removing a rank keeps the chain, as above.
+4. **No characters hold ranks yet** (they come with F3), so the frozen app's "will drop back" part of the warning
+   isn't shown until then.
+5. **No starter professions are seeded** (content, not code).
+
+### Tasks (one commit each, on `m/f2e`)
+
+1. **Contracts:** `profession` and `rank` join the kinds; their fields; the `/professions` and `/ranks` calls.
+2. **The engine:** a rank's line ("+1 Might, +1d4 damage. Starts with: Badge. Actions: Arrest."), modifier checks,
+   and the chain's checks (no loops; what removing a rank does to its next ranks).
+3. **The store:** both kinds on memory and PostgreSQL, with their links, in a campaign too.
+4. **The API:** professions and ranks (list, get, create, change, remove, revert; move; add next rank), every link
+   checked in the scope; journeys including a campaign's own rank under a world profession.
+5. **The typed client.**
+6. **Screens:** the Professions tab, the profession's chain, the rank page; wording shown to Loren.
+7. **End to end and the demo.**
+8. **Journeys in a browser,** locally and on staging (after Loren's push).
+9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
+
 ## Later slices
 
 F2b–F2f each get their own task list like F2a's, drafted when the slice before is merged, so each starts from what
