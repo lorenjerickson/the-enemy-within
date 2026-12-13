@@ -189,6 +189,14 @@ export const RankFields = z.object({
 }).catchall(JsonValue);
 export type RankFields = z.infer<typeof RankFields>;
 
+/** A library script's fields (F2f): its name (unique case aside across the world, D14), what it's for, and its source. */
+export const ScriptFields = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  source: z.string().optional(),
+}).catchall(JsonValue);
+export type ScriptFields = z.infer<typeof ScriptFields>;
+
 /** A media asset's fields (G6, D22b): what it is; its bytes are in object storage and never change. */
 export const MediaFields = z.object({
   name: z.string().min(1),
@@ -211,6 +219,7 @@ export const ARTIFACT_SHAPES = {
   creature: CreatureFields,
   profession: ProfessionFields,
   rank: RankFields,
+  script: ScriptFields,
   media: MediaFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
