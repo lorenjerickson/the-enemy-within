@@ -174,6 +174,21 @@ export const CreatureFields = z.object({
 }).catchall(JsonValue);
 export type CreatureFields = z.infer<typeof CreatureFields>;
 
+/** A profession's fields (F2e): its ranks point at it (a rank's "profession" link). */
+export const ProfessionFields = z.object({ name: z.string().min(1) }).catchall(JsonValue);
+export type ProfessionFields = z.infer<typeof ProfessionFields>;
+
+/**
+ * A rank's fields (F2e): its modifiers and its own copies of actions. Its profession, the ranks it follows and its
+ * starting items are links ("profession", "follows", "starts-with").
+ */
+export const RankFields = z.object({
+  name: z.string().min(1),
+  modifiers: z.array(z.object({ target: z.string().min(1), value: z.string().min(1) })).optional(),
+  actions: Copies.actions,
+}).catchall(JsonValue);
+export type RankFields = z.infer<typeof RankFields>;
+
 /** A media asset's fields (G6, D22b): what it is; its bytes are in object storage and never change. */
 export const MediaFields = z.object({
   name: z.string().min(1),
@@ -194,6 +209,8 @@ export const ARTIFACT_SHAPES = {
   effect: EffectFields,
   action: ActionFields,
   creature: CreatureFields,
+  profession: ProfessionFields,
+  rank: RankFields,
   media: MediaFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
