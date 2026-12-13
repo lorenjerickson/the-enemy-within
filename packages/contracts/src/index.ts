@@ -9,3 +9,4 @@ export * from "./f2b.ts";
 export * from "./f2c.ts";
 export * from "./f2d.ts";
 export * from "./f2e.ts";
+export * from "./f2f.ts";
