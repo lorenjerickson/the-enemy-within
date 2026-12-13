@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -14,6 +14,8 @@ export type Saved = Result<Item> | { ok: false; error: Failure; saved: Item };
 export type SavedEffect = Result<Effect> | { ok: false; error: Failure; saved: Effect };
 export type SavedAction = Result<Action> | { ok: false; error: Failure; saved: Action };
 export type SavedCreature = Result<Creature> | { ok: false; error: Failure; saved: Creature };
+export type SavedProfession = Result<Profession> | { ok: false; error: Failure; saved: Profession };
+export type SavedRank = Result<Rank> | { ok: false; error: Failure; saved: Rank };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
  *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
@@ -160,6 +162,40 @@ export function wanderlustClient(o: ClientOptions) {
         remove: (loaded: Creature) => call("DELETE", `${base}/creatures/${id(loaded.id)}`, null, undefined, loaded.revision),
         /** In a campaign: back to the world's creature, its equipment and pictures too. */
         revert: (loaded: Creature) => call("DELETE", `${base}/creatures/${id(loaded.id)}/overlay`, Creature, undefined, loaded.revision),
+      },
+      /** F2e: professions, each with its ranks in chain order on its card; a new one comes with its first rank. */
+      professions: {
+        list: () => call("GET", `${base}/professions`, z.array(Profession)),
+        get: (professionId: string) => call("GET", `${base}/professions/${id(professionId)}`, Profession),
+        add: (fields: ProfessionFields, firstRank: string) => call("POST", `${base}/professions`, Profession, { fields, firstRank }),
+        async save(loaded: Profession, changes: Partial<ProfessionFields>): Promise<SavedProfession> {
+          const at = `${base}/professions/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Profession, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Profession);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        /** Refused while it still has ranks. */
+        remove: (loaded: Profession) => call("DELETE", `${base}/professions/${id(loaded.id)}`, null, undefined, loaded.revision),
+        revert: (loaded: Profession) => call("DELETE", `${base}/professions/${id(loaded.id)}/overlay`, Profession, undefined, loaded.revision),
+      },
+      /**
+       * F2e: ranks. Adding one that follows a rank adds that rank's next rank; saving `follows` or `profession` moves it;
+       * removing one keeps the chain (its next ranks follow what it followed).
+       */
+      ranks: {
+        list: () => call("GET", `${base}/ranks`, z.array(Rank)),
+        get: (rankId: string) => call("GET", `${base}/ranks/${id(rankId)}`, Rank),
+        add: (fields: RankFields) => call("POST", `${base}/ranks`, Rank, { fields }),
+        async save(loaded: Rank, changes: Partial<RankFields>): Promise<SavedRank> {
+          const at = `${base}/ranks/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Rank, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Rank);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Rank) => call("DELETE", `${base}/ranks/${id(loaded.id)}`, null, undefined, loaded.revision),
+        revert: (loaded: Rank) => call("DELETE", `${base}/ranks/${id(loaded.id)}/overlay`, Rank, undefined, loaded.revision),
       },
     };
   }
