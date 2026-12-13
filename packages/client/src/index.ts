@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -13,6 +13,7 @@ export type Saved = Result<Item> | { ok: false; error: Failure; saved: Item };
 /** F2a: an effect's save, the same way. */
 export type SavedEffect = Result<Effect> | { ok: false; error: Failure; saved: Effect };
 export type SavedAction = Result<Action> | { ok: false; error: Failure; saved: Action };
+export type SavedCreature = Result<Creature> | { ok: false; error: Failure; saved: Creature };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
  *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
@@ -143,6 +144,22 @@ export function wanderlustClient(o: ClientOptions) {
         remove: (loaded: Action) => call("DELETE", `${base}/actions/${id(loaded.id)}`, null, undefined, loaded.revision),
         /** In a campaign: back to the world's action. */
         revert: (loaded: Action) => call("DELETE", `${base}/actions/${id(loaded.id)}/overlay`, Action, undefined, loaded.revision),
+      },
+      /** F2d: creatures, each with its card; equipment and pictures are ids, resolved in this world or campaign. */
+      creatures: {
+        list: () => call("GET", `${base}/creatures`, z.array(Creature)),
+        get: (creatureId: string) => call("GET", `${base}/creatures/${id(creatureId)}`, Creature),
+        add: (fields: CreatureFields) => call("POST", `${base}/creatures`, Creature, { fields }),
+        async save(loaded: Creature, changes: Partial<CreatureFields>): Promise<SavedCreature> {
+          const at = `${base}/creatures/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Creature, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Creature);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Creature) => call("DELETE", `${base}/creatures/${id(loaded.id)}`, null, undefined, loaded.revision),
+        /** In a campaign: back to the world's creature, its equipment and pictures too. */
+        revert: (loaded: Creature) => call("DELETE", `${base}/creatures/${id(loaded.id)}/overlay`, Creature, undefined, loaded.revision),
       },
     };
   }
