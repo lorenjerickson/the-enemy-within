@@ -167,3 +167,12 @@ button.small, .button.small { padding: .15rem .5rem; }
 .speeds input { width: 6rem; }
 .equipment { display: grid; }
 input.dice[aria-invalid="true"] { border-color: #b3261e; }
+
+/* F2e: a profession's chain of ranks, each under the rank it comes after; a rank's modifiers and starting items. */
+.chain-tree { list-style: none; margin: 0.25rem 0 0.25rem 0; padding-left: 1.25rem; border-left: 2px solid var(--line, #ddd); }
+.ranks > .chain-tree { padding-left: 0; border-left: none; }
+.chain-tree > li > p { margin: 0.25rem 0; }
+.chain-tree .mark { margin-left: 0.5rem; }
+ul.plain { list-style: none; padding: 0; margin: 0.25rem 0; }
+ul.plain li { margin: 0.25rem 0; }
+.modifiers input.dice { width: 7rem; }

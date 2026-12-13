@@ -4,7 +4,7 @@ import { place } from "../../../lib/scope";
 import { noteOpened } from "../../f1-actions";
 import { RenameButton } from "../../../components/F1Controls";
 
-/** A world's pages (G3): its name as the heading, and tabs Items · Creatures (F2d) · Effects (F2a) · Actions (F2b) · Media (G6) · Campaigns · Versions. */
+/** A world's pages (G3): its name as the heading, and tabs Items · Creatures (F2d) · Professions (F2e) · Effects (F2a) · Actions (F2b) · Media (G6) · Campaigns · Versions. */
 export default async function WorldLayout({ children, params }: { children: ReactNode; params: Promise<{ w: string }> }) {
   const { w } = await params;
   const p = await place(w);
@@ -16,6 +16,7 @@ export default async function WorldLayout({ children, params }: { children: Reac
       <nav className="tabs">
         <Link href={`/worlds/${w}/items`}>Items</Link>
         <Link href={`/worlds/${w}/creatures`}>Creatures</Link>
+        <Link href={`/worlds/${w}/professions`}>Professions</Link>
         <Link href={`/worlds/${w}/effects`}>Effects</Link>
         <Link href={`/worlds/${w}/actions`}>Actions</Link>
         <Link href={`/worlds/${w}/media`}>Media</Link>

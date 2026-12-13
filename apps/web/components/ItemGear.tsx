@@ -113,7 +113,7 @@ export function CopiedEffects({ title, list, onChange, effects, owner }: { title
                 <p className="actions">
                   <button type="button" className="secondary small" onClick={() => setOpen(open === i ? null : i)}>{open === i ? "Done tuning" : "Tune"}</button>
                   {tuned && from && <button type="button" className="secondary small" onClick={() => put(i, { ...ie, effect: from })}>Put back</button>}
-                  <button type="button" className="secondary small" onClick={() => put(i, null)}>{owner === "item" ? "Take off the item" : "Take off the creature"}</button>
+                  <button type="button" className="secondary small" onClick={() => put(i, null)}>{`Take off the ${owner}`}</button>
                 </p>
               </li>
             );
@@ -138,7 +138,7 @@ export function ItemActions({ form, set, effects, actions, scope, base }: { form
 /** Actions an item or a creature holds as its own copies (F2c, F2d): from the Actions tab, or written here with the interview. */
 export function CopiedActions({ list, onChange, effects, actions, scope, base, owner, reach }: {
   list: ItemAction[]; onChange: (l: ItemAction[]) => void; effects: Effect[]; actions: Action[]; scope: ScopeRef; base: string;
-  owner: "item" | "creature"; /** An item's reach, offered to its actions ("as far as the item reaches"); a creature's actions have their own. */ reach?: number;
+  owner: "item" | "creature" | "rank"; /** An item's reach, offered to its actions ("as far as the item reaches"); a creature's actions have their own. */ reach?: number;
 }) {
   const set = (_: "actions", l: ItemAction[]) => onChange(l);
   const library = new Map(effects.map((e) => [e.fields.name, e.fields]));
@@ -170,7 +170,7 @@ export function CopiedActions({ list, onChange, effects, actions, scope, base, o
               <p className="small">{card(ia)}</p>
               <p className="actions">
                 <button type="button" className="secondary small" onClick={() => setEditing(i)}>Edit</button>
-                <button type="button" className="secondary small" onClick={() => set("actions", list.filter((_, j) => j !== i))}>{owner === "item" ? "Take off the item" : "Take off the creature"}</button>
+                <button type="button" className="secondary small" onClick={() => set("actions", list.filter((_, j) => j !== i))}>{`Take off the ${owner}`}</button>
               </p>
             </li>
           ))}
