@@ -234,6 +234,21 @@ try {
   const misfit = await t.call(`${w}/creatures/${rat.id}`, loren, { method: "PATCH", ifMatch: rat.revision, json: { fields: { equipment: { head: ember.id } } } });
   say(`  refused: ${misfit.body.message}`);
 
+
+  say("\nF2e: a profession as a chain of ranks; removing a rank keeps the chain");
+  const law = (await t.call(`${w}/professions`, loren, { method: "POST", json: { fields: { name: "Law Enforcement", description: "" }, firstRank: "Beat Cop" } })).body;
+  const cop = ((await t.call(`${w}/ranks`, loren)).body as { id: string; fields: { name: string } }[]).find((r) => r.fields.name === "Beat Cop")!;
+  const rankOf = (name: string, follows: string[], startsWith: string[] = []) =>
+    ({ name, description: "", profession: law.id, follows, modifiers: [{ target: "attribute:intellect", value: "+1" }, { target: "damage", value: "1d4" }], startsWith, actions: [] });
+  const det = (await t.call(`${w}/ranks`, loren, { method: "POST", json: { fields: rankOf("Detective", [cop.id], [ember.id]) } })).body;
+  await t.call(`${w}/ranks`, loren, { method: "POST", json: { fields: rankOf("Inspector", [det.id]) } });
+  say(`  ${law.fields.name}: ${(await t.call(`${w}/professions/${law.id}`, loren)).body.card}`);
+  say(`  Detective: ${det.card}`);
+  const loop = await t.call(`${w}/ranks/${cop.id}`, loren, { method: "PATCH", ifMatch: 1, json: { fields: { follows: [det.id] } } });
+  say(`  refused: ${loop.body.message}`);
+  await t.call(`${w}/ranks/${det.id}`, loren, { method: "DELETE", ifMatch: det.revision });
+  say(`  Detective removed: ${(await t.call(`${w}/professions/${law.id}`, loren)).body.card}`);
+
 } finally {
   await t.app.close();
   await db.drop();
