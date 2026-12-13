@@ -20,7 +20,7 @@ export function creaturesContract(make: MakeCreatures) {
     return { ...r, gm, wa: await r.scopes.createWorld(gm, `World ${unique()}`) };
   };
   const keen = { name: "Keen nose", description: "", rules: [], duration: "permanent" };
-  const rat = { name: "Rat", type: "beast", height: 0.3, health: "1d4", slots: ["main hand", "head"], effects: [{ from: "", effect: keen }], actions: [] };
+  const rat = { name: "Rat", type: "beast", height: 0.3, health: "1d4", slots: ["main hand" as const, "head" as const], effects: [{ from: "", effect: keen }], actions: [] as never[] };
   const equip = (l: { kind: string; to: string }[]) => l.filter((x) => x.kind.startsWith("equip:")).map((x) => [x.kind, x.to]);
 
   test("a world creature's equipment changed in a campaign marks it changed there, and revert puts the world's back", async () => {
