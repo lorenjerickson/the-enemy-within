@@ -176,3 +176,8 @@ input.dice[aria-invalid="true"] { border-color: #b3261e; }
 ul.plain { list-style: none; padding: 0; margin: 0.25rem 0; }
 ul.plain li { margin: 0.25rem 0; }
 .modifiers input.dice { width: 7rem; }
+
+/* F2f: the script editor */
+.field-block { display: grid; gap: .3rem; margin: .5rem 0; }
+.script-editor select { width: auto; display: inline-block; margin: 0 0 0 .75rem; }
+.both .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; font-size: .85em; }
