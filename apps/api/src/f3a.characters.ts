@@ -1,11 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
   ChangeCharacter, CreateCharacter, IF_MATCH,
-  type Character, type CharacterFields, type CreatureFields, type EquipSlot, type OwnFields, type OwnKey, type ScopeRef,
+  type Character, type CharacterFields, type Gear, type Stack, type CreatureFields, type EquipSlot, type OwnFields, type OwnKey, type ScopeRef,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
 import { abilitiesOf, characterLine, overlay, ranksHeld, sourcesOf } from "@wanderlust/engine/characterSheet";
 import { creatureProblems } from "@wanderlust/engine/creatureCard";
+import { fromEquipment, gearProblems, worn, type GearItem } from "@wanderlust/engine/gear";
 import {
   getMedia, invalid, notFound,
   type AuthoringScope, type FoldedArtifact, type WorldScope,
@@ -24,15 +25,38 @@ import { equipLink, fieldsOf as creatureFieldsOf, PICTURES, PICTURE_WORDS } from
  */
 
 /** Its own values that are fields (pictures and equipment are links). */
-const STORED = ["type", "description", "height", "health", "attributes", "movement", "effects", "actions"] as const;
+const STORED = ["type", "description", "height", "health", "attributes", "movement", "effects", "actions", "gear"] as const;
 type Folded = FoldedArtifact<"character">;
 type Link = { kind: string; to: ArtifactId };
 const linkTo = (f: Folded, kind: string) => f.links.find((l) => l.kind === kind)?.to ?? null;
+/** An item as the gear rules see it (F3b). */
+const gearItem = (i: { id: string; fields: Record<string, unknown> }): GearItem => {
+  const g = gearOf(i.fields);
+  return { id: i.id, name: String(i.fields.name), slots: g.slots, hands: g.hands, maxStack: g.stackable ? g.maxStack ?? null : null, capacity: g.capacity };
+};
+
+/**
+ * Gear as stored (D14a: fields hold no identities): each stack names its item by number, and a `gear:<n>` link goes
+ * from the character to that item.
+ */
+type StoredStack = { item: number; count: number; contents: StoredStack[] };
+function gearStored(gear: Gear): { stored: Record<string, StoredStack | null>; links: Link[] } {
+  const ids: string[] = [];
+  const n = (id: string) => (ids.includes(id) ? ids.indexOf(id) : ids.push(id) - 1);
+  const enc = (st: Stack): StoredStack => ({ item: n(st.item), count: st.count, contents: st.contents.map(enc) });
+  const stored = Object.fromEntries(Object.entries(gear).map(([slot, st]) => [slot, st ? enc(st) : null]));
+  return { stored, links: ids.map((to, i) => ({ kind: `gear:${i}`, to: to as ArtifactId })) };
+}
+function gearRead(f: Folded, stored: Record<string, StoredStack | null>): Gear {
+  const dec = (st: StoredStack): Stack => ({ item: linkTo(f, `gear:${st.item}`) ?? "", count: st.count, contents: st.contents.map(dec) });
+  return Object.fromEntries(Object.entries(stored).map(([slot, st]) => [slot, st ? dec(st) : null])) as Gear;
+}
 
 /** Its own values as the contract says them, from what's stored. */
 function ownOf(f: Folded, items: Set<string>): OwnFields {
   const raw = f.fields as Record<string, unknown>;
   const own: Record<string, unknown> = Object.fromEntries(STORED.filter((k) => raw[k] !== undefined && raw[k] !== null).map((k) => [k, raw[k]]));
+  if (own.gear) own.gear = gearRead(f, own.gear as Record<string, StoredStack | null>);
   for (const k of Object.keys(PICTURES) as (keyof typeof PICTURES)[]) {
     const to = linkTo(f, PICTURES[k]);
     if (to) own[k] = to;
@@ -47,13 +71,15 @@ const linksOf = (creature: string, rank: string | null, own: OwnFields): Link[] 
   ...(rank ? [{ kind: "rank", to: rank as ArtifactId }] : []),
   ...(Object.keys(PICTURES) as (keyof typeof PICTURES)[]).flatMap((k) => (own[k] ? [{ kind: PICTURES[k], to: own[k] as ArtifactId }] : [])),
   ...Object.entries(own.equipment ?? {}).flatMap(([slot, to]) => (to ? [{ kind: equipLink(slot), to: to as ArtifactId }] : [])),
+  ...(own.gear ? gearStored(own.gear).links : []),
 ];
 
 /** What's stored for these own values: each field, null where the creature's is used again. */
 function storedOf(own: Record<string, unknown>, keys: string[]) {
   const out: Record<string, unknown> = {};
   for (const k of keys) {
-    if ((STORED as readonly string[]).includes(k)) out[k] = own[k] ?? null;
+    if (k === "gear") out.gear = own.gear ? gearStored(own.gear as Gear).stored : null;
+    else if ((STORED as readonly string[]).includes(k)) out[k] = own[k] ?? null;
     if (k === "equipment") out.slots = own.equipment ? Object.keys(own.equipment as object) : null;
   }
   return out;
@@ -89,7 +115,9 @@ export class CampaignCharactersController {
     const c = w.creatures.find((x) => x.id === creatureId);
     const creature: CreatureFields = c ? creatureFieldsOf(c.fields, c.links, w.itemIds) : creatureFieldsOf({ name: "(removed)" }, [], w.itemIds);
     const own = ownOf(f, w.itemIds);
-    const sheet = overlay(creature as unknown as Record<string, unknown>, own as Record<string, unknown>, f.fields.name) as unknown as CreatureFields;
+    const gear = own.gear ?? fromEquipment(creature.equipment);
+    const { gear: _ownGear, ...ownSheet } = own;
+    const sheet = { ...(overlay(creature as unknown as Record<string, unknown>, ownSheet as Record<string, unknown>, f.fields.name) as unknown as CreatureFields), equipment: worn(gear) };
     const professionName = (id: string | null) => String(w.professions.find((p) => p.id === id)?.fields.name ?? "");
     const chain = w.ranks.map((r) => ({
       id: r.id as string, follows: r.links.filter((l) => l.kind === "follows").map((l) => l.to as string),
@@ -106,13 +134,20 @@ export class CampaignCharactersController {
       sheet, creatureName, rank,
       card: characterLine(sheet as never, creatureName, rank),
       abilities: abilitiesOf(sourcesOf(sheet as never, held, items), creatureName),
+      gear,
     };
   }
 
   /** Throws `invalid` naming each problem; returns its own values with their copies settled. */
   private async check(s: AuthoringScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
     const problems: string[] = [];
-    if (!(await this.repos.authoring.get(s, "creature", creature as ArtifactId))) problems.push("there's no such creature here");
+    const theCreature = await this.repos.authoring.get(s, "creature", creature as ArtifactId);
+    if (!theCreature) problems.push("there's no such creature here");
+    if (own.gear && theCreature) {
+      const items = (await this.repos.authoring.list(s, "item")).map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> }));
+      const slots = Object.keys(creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment) as EquipSlot[];
+      problems.push(...gearProblems(own.gear, slots, items).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
+    }
     if (rank && !(await this.repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");
     if (own.health !== undefined) problems.push(...creatureProblems({ health: own.health }));
     let settled = own;
