@@ -230,10 +230,15 @@ Decisions I've taken (say if you want any changed):
 10. **A GM's character's maximum health is rolled in the run** with a Roll button (the GM's dice, shown die by die),
     once per character per run, the same way a player rolls theirs.
 
+11. **A run's changes to characters are events** (G0d D22, EV19): the GM's commands record `RunCharacterWritten`
+    (made in the run, or changed there) and `RunCharacterGivenBack`, and the run layer's revisions and links are
+    their projection, written in the append's transaction, so a run's characters rebuild from its stream. Reading in
+    a run folds the world version its campaign version was built on, that campaign version, then the run layer (D12).
+
 F3d1 tasks:
 
-1. Store and access: authoring in a run's scope for characters (list, get, create, revise, give back to the
-   campaign's), with a character made in the run belonging to the run's layer; contract tests on both stores.
+1. Store: reading in a run's scope (the three-layer fold, both stores, row security for the run's layer); the run
+   events above and their projection into the run layer (both stores, in the append); contract tests.
 2. API: `/worlds/:w/campaigns/:c/runs/:r/characters` (the campaign characters' controller, run-scoped), skipping
    players' characters; tests on both stores.
 3. Client calls and tests. 4. Screens: the run's Characters tab (card grid; the editor with "Changed in this run" /
