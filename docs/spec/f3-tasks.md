@@ -160,3 +160,32 @@ F3c is two slices, each one you can try on its own:
 5. Screens: "Players can start as this" on a world creature; the campaign's Players tab; the Join page; the home
    page lists campaigns the player is invited to.
 6. Demo chapter; BACKLOG.
+
+### F3c2 tasks (started 2026-12-14, Loren: "on to F3c2")
+
+F3c2 is split in two so each part can be tried on its own:
+
+- **F3c2a. Making the character** (this part): once joined, the Join page becomes "Make your character": a name, a
+  creature from those marked "Players can start as this", a profession (its first rank, with that rank's starting
+  items in its gear), a description, a background, and a portrait and tokens from the world's media. The player
+  presses **Roll** for health once the creature is chosen; the dice are rolled by the server when they press it (so
+  nobody can pick their numbers), shown die by die, and kept: there's no reroll, and the roll is for that creature's
+  dice. Saving makes the character; the Join page then shows its sheet. The GM sees it on the Players tab and in the
+  campaign's Characters.
+- **F3c2b. The Tavern and history**: the player's own characters page across worlds, their sheet and Gear panel,
+  changing what's theirs to change, and the short history. Planned after F3c2a is seen.
+
+Decision 7 (changes decision 1's storage, not its meaning): for now a player's character is stored in the
+**campaign's** layer, authored by the player and marked theirs on their `campaign_player` row (with its health roll),
+because the world layer is read through the campaign's pinned world version and a player's character must be read as
+it is now. It still belongs to the player; moving it to the world (so it can go to another campaign) comes with
+"adding an existing character to another campaign", which Loren put after one campaign works.
+
+1. Access: a joined player proves the campaign as a player (Standing.joined). Authoring stays the GM's; the player's
+   only write is their own character, through the store's own calls.
+2. Store: `campaign_player` gains character_id, health_dice, health_rolls; `rollHealth` (once; refused "rolled"),
+   `createPlayerCharacter` (joined, none yet, a playable creature, health rolled for its dice); contract tests.
+3. API: `GET .../make` (the playable creatures, professions with their first rank and its starting items, the world's
+   images), `POST .../my-character/roll`, `POST .../my-character`, `GET .../my-character`; the Players tab shows each
+   player's character.
+4. Client. 5. Screens: Make your character on the Join page, with the Roll. 6. Demo, BACKLOG, checks.
