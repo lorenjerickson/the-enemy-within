@@ -44,7 +44,7 @@ type Copies<E extends Copy> = { effects: E[]; actions: ItemAction[] };
  * tuned onto the copy it had with the same name it came from, or onto the scope's library effect; problems in words.
  * The library is the scope's, so a campaign's copies come from the campaign's effects.
  */
-export async function settleCopies<E extends Copy>(repos: Repos, s: AuthoringScope, posted: Copies<E>, was: Copies<E> | null, owner: "item" | "creature" | "rank") {
+export async function settleCopies<E extends Copy>(repos: Repos, s: AuthoringScope, posted: Copies<E>, was: Copies<E> | null, owner: "item" | "creature" | "rank" | "character") {
   const problems: string[] = [];
   const library = new Map((await repos.authoring.list(s, "effect")).map((e) => [String(e.fields.name), e.fields as unknown as EffectFields]));
   const settle = (effect: EffectFields, from: string, had: Copy | undefined, where: string): EffectFields => {

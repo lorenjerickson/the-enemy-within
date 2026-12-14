@@ -20,6 +20,7 @@ import { F2B_CONTROLLERS } from "./f2b.routes.ts";
 import { F2D_CONTROLLERS } from "./f2d.creatures.ts";
 import { F2E_CONTROLLERS } from "./f2e.professions.ts";
 import { F2F_CONTROLLERS } from "./f2f.scripts.ts";
+import { F3A_CONTROLLERS } from "./f3a.characters.ts";
 import type { ObjectStore } from "@wanderlust/services";
 import { QUEUE_DEFAULTS, RUN_QUEUE, RunQueue, type QueueSettings } from "./runs.queue.ts";
 
@@ -38,7 +39,7 @@ export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
   @Module({
     imports: [CqrsModule.forRoot()],
-    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...F2A_CONTROLLERS, ...F2B_CONTROLLERS, ...F2D_CONTROLLERS, ...F2E_CONTROLLERS, ...F2F_CONTROLLERS, ...controllers],
+    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...F2A_CONTROLLERS, ...F2B_CONTROLLERS, ...F2D_CONTROLLERS, ...F2E_CONTROLLERS, ...F2F_CONTROLLERS, ...F3A_CONTROLLERS, ...controllers],
     providers: [
       DraftsGateway,
       RunsGateway,

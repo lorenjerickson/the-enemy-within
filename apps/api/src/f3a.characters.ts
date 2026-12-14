@@ -1,0 +1,200 @@
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
+import {
+  ChangeCharacter, CreateCharacter, IF_MATCH,
+  type Character, type CharacterFields, type CreatureFields, type EquipSlot, type OwnFields, type OwnKey, type ScopeRef,
+} from "@wanderlust/contracts";
+import type { ArtifactId } from "@wanderlust/domain";
+import { abilitiesOf, characterLine, overlay, ranksHeld, sourcesOf } from "@wanderlust/engine/characterSheet";
+import { creatureProblems } from "@wanderlust/engine/creatureCard";
+import {
+  getMedia, invalid, notFound,
+  type AuthoringScope, type FoldedArtifact, type WorldScope,
+} from "@wanderlust/services";
+import { signed } from "./auth/guard.ts";
+import { Needs } from "./auth/needs.ts";
+import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
+import { capital, gearOf, settleCopies } from "./f2c.items.ts";
+import { equipLink, fieldsOf as creatureFieldsOf, PICTURES, PICTURE_WORDS } from "./f2d.creatures.ts";
+
+/**
+ * F3a's calls: a campaign's characters (packages/contracts/src/f3a.ts; G0d D17). A character keeps its name and its
+ * own values under the creature's field names (null: the creature's); its creature, rank, own pictures and, when its
+ * equipment is its own, the items in its slots are links, every one checked in the campaign. Reading it lays its own
+ * values over its creature as the campaign sees it now, and assembles what it can do (G5).
+ */
+
+/** Its own values that are fields (pictures and equipment are links). */
+const STORED = ["type", "description", "height", "health", "attributes", "movement", "effects", "actions"] as const;
+type Folded = FoldedArtifact<"character">;
+type Link = { kind: string; to: ArtifactId };
+const linkTo = (f: Folded, kind: string) => f.links.find((l) => l.kind === kind)?.to ?? null;
+
+/** Its own values as the contract says them, from what's stored. */
+function ownOf(f: Folded, items: Set<string>): OwnFields {
+  const raw = f.fields as Record<string, unknown>;
+  const own: Record<string, unknown> = Object.fromEntries(STORED.filter((k) => raw[k] !== undefined && raw[k] !== null).map((k) => [k, raw[k]]));
+  for (const k of Object.keys(PICTURES) as (keyof typeof PICTURES)[]) {
+    const to = linkTo(f, PICTURES[k]);
+    if (to) own[k] = to;
+  }
+  const slots = raw.slots as EquipSlot[] | null | undefined;
+  if (slots) own.equipment = Object.fromEntries(slots.map((slot) => { const to = linkTo(f, equipLink(slot)); return [slot, to && items.has(to) ? to : null]; }));
+  return own as OwnFields;
+}
+
+const linksOf = (creature: string, rank: string | null, own: OwnFields): Link[] => [
+  { kind: "creature", to: creature as ArtifactId },
+  ...(rank ? [{ kind: "rank", to: rank as ArtifactId }] : []),
+  ...(Object.keys(PICTURES) as (keyof typeof PICTURES)[]).flatMap((k) => (own[k] ? [{ kind: PICTURES[k], to: own[k] as ArtifactId }] : [])),
+  ...Object.entries(own.equipment ?? {}).flatMap(([slot, to]) => (to ? [{ kind: equipLink(slot), to: to as ArtifactId }] : [])),
+];
+
+/** What's stored for these own values: each field, null where the creature's is used again. */
+function storedOf(own: Record<string, unknown>, keys: string[]) {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) {
+    if ((STORED as readonly string[]).includes(k)) out[k] = own[k] ?? null;
+    if (k === "equipment") out.slots = own.equipment ? Object.keys(own.equipment as object) : null;
+  }
+  return out;
+}
+
+const ifMatch = (req: unknown): number => {
+  const raw = ((req as { headers: Record<string, string | undefined> }).headers[IF_MATCH] ?? "").replace(/"/g, "").trim();
+  if (!/^\d+$/.test(raw)) throw invalid("Name the revision you changed in If-Match.");
+  return Number(raw);
+};
+const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: s.level === "campaign" ? s.campaignId : null });
+
+@Controller("worlds/:w/campaigns/:c")
+export class CampaignCharactersController {
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(DRAFTS) private readonly drafts: Drafts) {}
+  private scope = (req: unknown) => signed(req).scope as AuthoringScope;
+  private announce(s: AuthoringScope, id: string, revision: number, removed = false) {
+    this.drafts.changed({ ref: { scope: ref(s), kind: "character", id, revision }, removed });
+  }
+
+  /** Everything a character's reading needs from the campaign, read once. */
+  private async world(s: AuthoringScope) {
+    const [creatures, items, ranks, professions] = await Promise.all([
+      this.repos.authoring.list(s, "creature"), this.repos.authoring.list(s, "item"), this.repos.authoring.list(s, "rank"), this.repos.authoring.list(s, "profession"),
+    ]);
+    const itemIds = new Set(items.map((i) => i.id as string));
+    return { creatures, items, ranks, professions, itemIds };
+  }
+
+  private view(f: Folded, w: Awaited<ReturnType<CampaignCharactersController["world"]>>): Character {
+    const creatureId = linkTo(f, "creature")!;
+    const rankId = linkTo(f, "rank");
+    const c = w.creatures.find((x) => x.id === creatureId);
+    const creature: CreatureFields = c ? creatureFieldsOf(c.fields, c.links, w.itemIds) : creatureFieldsOf({ name: "(removed)" }, [], w.itemIds);
+    const own = ownOf(f, w.itemIds);
+    const sheet = overlay(creature as unknown as Record<string, unknown>, own as Record<string, unknown>, f.fields.name) as unknown as CreatureFields;
+    const professionName = (id: string | null) => String(w.professions.find((p) => p.id === id)?.fields.name ?? "");
+    const chain = w.ranks.map((r) => ({
+      id: r.id as string, follows: r.links.filter((l) => l.kind === "follows").map((l) => l.to as string),
+      name: String(r.fields.name), profession: professionName(r.links.find((l) => l.kind === "profession")?.to ?? null),
+      modifiers: (r.fields.modifiers ?? []) as { target: string; value: string }[], actions: (r.fields.actions ?? []) as never[],
+    }));
+    const held = ranksHeld(rankId, chain);
+    const rank = held.length ? { name: held[held.length - 1]!.name, profession: held[held.length - 1]!.profession } : null;
+    const creatureName = c ? String(c.fields.name) : "(a removed creature)";
+    const items = w.items.map((i) => ({ id: i.id as string, fields: i.fields as never }));
+    return {
+      id: f.id, revision: f.base, origin: f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world",
+      fields: { name: f.fields.name, creature: creatureId, rank: rankId, own } as CharacterFields,
+      sheet, creatureName, rank,
+      card: characterLine(sheet as never, creatureName, rank),
+      abilities: abilitiesOf(sourcesOf(sheet as never, held, items), creatureName),
+    };
+  }
+
+  /** Throws `invalid` naming each problem; returns its own values with their copies settled. */
+  private async check(s: AuthoringScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
+    const problems: string[] = [];
+    if (!(await this.repos.authoring.get(s, "creature", creature as ArtifactId))) problems.push("there's no such creature here");
+    if (rank && !(await this.repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");
+    if (own.health !== undefined) problems.push(...creatureProblems({ health: own.health }));
+    let settled = own;
+    if (own.effects || own.actions) {
+      const copies = await settleCopies(this.repos, s, { effects: own.effects ?? [], actions: own.actions ?? [] }, was ? { effects: was.effects ?? [], actions: was.actions ?? [] } : null, "character");
+      problems.push(...copies.problems);
+      settled = { ...own, ...(own.effects ? { effects: copies.effects } : {}), ...(own.actions ? { actions: copies.actions } : {}) };
+    }
+    for (const k of Object.keys(PICTURES) as (keyof typeof PICTURES)[]) {
+      const id = own[k];
+      if (!id) continue;
+      const m = await getMedia(this.repos.authoring, this.repos.media, s as WorldScope, id as ArtifactId);
+      if (!m || m.kind !== "image") problems.push(`the ${PICTURE_WORDS[k]} isn't an image in the world's media`);
+    }
+    for (const [slot, id] of Object.entries(own.equipment ?? {})) {
+      if (!id) continue;
+      const item = await this.repos.authoring.get(s, "item", id as ArtifactId);
+      if (!item) { problems.push(`there's no such item here for the ${slot} slot`); continue; }
+      const fits = gearOf(item.fields).slots;
+      if (!fits.includes(slot as EquipSlot)) problems.push(`${item.fields.name} can't go in the ${slot} slot (${fits.length ? `it goes in: ${fits.join(", ")}` : "it can't be equipped"})`);
+    }
+    if (problems.length) throw invalid(problems.map((p) => `${capital(p)}.`).join(" "));
+    return settled;
+  }
+
+  @Get("characters")
+  async list(@Req() req: unknown) {
+    const s = this.scope(req);
+    const w = await this.world(s);
+    return (await this.repos.authoring.list(s, "character")).map((f) => this.view(f, w));
+  }
+
+  @Get("characters/:id")
+  async get(@Req() req: unknown, @Param("id") id: string) {
+    const s = this.scope(req);
+    const f = await this.repos.authoring.get(s, "character", id as ArtifactId);
+    if (!f) throw notFound();
+    return this.view(f, await this.world(s));
+  }
+
+  @Post("characters")
+  @Needs({ changes: true })
+  async create(@Req() req: unknown, @Body() body: unknown) {
+    const s = this.scope(req);
+    const { name, creature, rank, own = {} } = CreateCharacter.parse(body).fields;
+    const settled = await this.check(s, creature, rank, own, null);
+    const made = await this.repos.authoring.create(s, {
+      kind: "character", fields: { name, ...storedOf(settled, Object.keys(settled)) } as never, links: linksOf(creature, rank, settled),
+    });
+    this.announce(s, made.id, made.base);
+    return this.view(made, await this.world(s));
+  }
+
+  @Patch("characters/:id")
+  @Needs({ changes: true })
+  async change(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
+    const { fields: changes } = ChangeCharacter.parse(body);
+    const s = this.scope(req);
+    const current = await this.repos.authoring.get(s, "character", id as ArtifactId);
+    if (!current) throw notFound();
+    const w = await this.world(s);
+    const was = this.view(current, w).fields;
+    const creature = changes.creature ?? was.creature;
+    const rank = changes.rank !== undefined ? changes.rank : was.rank;
+    const posted = (changes.own ?? {}) as Record<OwnKey, unknown>;
+    const own = Object.fromEntries(Object.entries({ ...was.own, ...posted }).filter(([, v]) => v !== null && v !== undefined)) as OwnFields;
+    const settled = await this.check(s, creature, rank, own, was.own);
+    const fields = { ...(changes.name ? { name: changes.name } : {}), ...storedOf(settled, Object.keys(posted)) };
+    const revised = await this.repos.authoring.revise(s, "character", id as ArtifactId, ifMatch(req), { fields: fields as never, links: linksOf(creature, rank, settled) });
+    this.announce(s, revised.id, revised.base);
+    return this.view(revised, await this.world(s));
+  }
+
+  @Delete("characters/:id")
+  @HttpCode(204)
+  @Needs({ changes: true })
+  async remove(@Req() req: unknown, @Param("id") id: string) {
+    const s = this.scope(req);
+    const base = ifMatch(req);
+    await this.repos.authoring.remove(s, "character", id as ArtifactId, base);
+    this.announce(s, id, base + 1, true);
+  }
+}
+
+export const F3A_CONTROLLERS = [CampaignCharactersController];

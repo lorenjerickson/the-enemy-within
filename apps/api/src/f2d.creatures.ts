@@ -23,13 +23,13 @@ import { capital, gearOf, settleCopies } from "./f2c.items.ts";
 
 /** The fields a creature keeps (its equipment's slots are `slots`; what's in them, links). */
 const STORED = ["name", "type", "description", "height", "health", "attributes", "movement", "effects", "actions"] as const;
-const PICTURES = { image: "image", tokenOverhead: "token-overhead", tokenSide: "token-side" } as const;
-const PICTURE_WORDS = { image: "portrait", tokenOverhead: "overhead token", tokenSide: "side-on token" } as const;
-const equipLink = (slot: string) => `equip:${slot}`;
+export const PICTURES = { image: "image", tokenOverhead: "token-overhead", tokenSide: "token-side" } as const;
+export const PICTURE_WORDS = { image: "portrait", tokenOverhead: "overhead token", tokenSide: "side-on token" } as const;
+export const equipLink = (slot: string) => `equip:${slot}`;
 
 type Link = { kind: string; to: ArtifactId };
 
-function fieldsOf(f: Record<string, unknown>, links: FoldedLink[], items: Set<string>): CreatureFields {
+export function fieldsOf(f: Record<string, unknown>, links: FoldedLink[], items: Set<string>): CreatureFields {
   const stored = Object.fromEntries(STORED.filter((k) => f[k] !== undefined).map((k) => [k, f[k]]));
   const link = (kind: string) => links.find((l) => l.kind === kind)?.to ?? null;
   const slots = (f.slots as EquipSlot[] | undefined) ?? [];
