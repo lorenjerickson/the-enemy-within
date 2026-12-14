@@ -85,7 +85,7 @@ export function storedOf(own: Record<string, unknown>, keys: string[]) {
   return out;
 }
 
-const ifMatch = (req: unknown): number => {
+export const ifMatch = (req: unknown): number => {
   const raw = ((req as { headers: Record<string, string | undefined> }).headers[IF_MATCH] ?? "").replace(/"/g, "").trim();
   if (!/^\d+$/.test(raw)) throw invalid("Name the revision you changed in If-Match.");
   return Number(raw);
@@ -146,39 +146,10 @@ export class CampaignCharactersController {
   private view(f: Folded, w: CampaignWorld): Character { return characterView(f, w); }
 
   /** Throws `invalid` naming each problem; returns its own values with their copies settled. */
-  private async check(s: AuthoringScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
-    const problems: string[] = [];
-    const theCreature = await this.repos.authoring.get(s, "creature", creature as ArtifactId);
-    if (!theCreature) problems.push("there's no such creature here");
-    if (own.gear && theCreature) {
-      const items = (await this.repos.authoring.list(s, "item")).map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> }));
-      const slots = Object.keys(creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment) as EquipSlot[];
-      problems.push(...gearProblems(own.gear, slots, items).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
-    }
-    if (rank && !(await this.repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");
-    if (own.health !== undefined) problems.push(...creatureProblems({ health: own.health }));
-    let settled = own;
-    if (own.effects || own.actions) {
-      const copies = await settleCopies(this.repos, s, { effects: own.effects ?? [], actions: own.actions ?? [] }, was ? { effects: was.effects ?? [], actions: was.actions ?? [] } : null, "character");
-      problems.push(...copies.problems);
-      settled = { ...own, ...(own.effects ? { effects: copies.effects } : {}), ...(own.actions ? { actions: copies.actions } : {}) };
-    }
-    for (const k of Object.keys(PICTURES) as (keyof typeof PICTURES)[]) {
-      const id = own[k];
-      if (!id) continue;
-      const m = await getMedia(this.repos.authoring, this.repos.media, s as WorldScope, id as ArtifactId);
-      if (!m || m.kind !== "image") problems.push(`the ${PICTURE_WORDS[k]} isn't an image in the world's media`);
-    }
-    for (const [slot, id] of Object.entries(own.equipment ?? {})) {
-      if (!id) continue;
-      const item = await this.repos.authoring.get(s, "item", id as ArtifactId);
-      if (!item) { problems.push(`there's no such item here for the ${slot} slot`); continue; }
-      const fits = gearOf(item.fields).slots;
-      if (!fits.includes(slot as EquipSlot)) problems.push(`${item.fields.name} can't go in the ${slot} slot (${fits.length ? `it goes in: ${fits.join(", ")}` : "it can't be equipped"})`);
-    }
-    if (problems.length) throw invalid(problems.map((p) => `${capital(p)}.`).join(" "));
-    return settled;
+  private check(s: AuthoringScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
+    return checkOwn(this.repos, s, creature, rank, own, was);
   }
+
 
   @Get("characters")
   async list(@Req() req: unknown) {
@@ -240,3 +211,38 @@ export class CampaignCharactersController {
 }
 
 export const F3A_CONTROLLERS = [CampaignCharactersController];
+
+/** A character's own values checked (and its copied effects and actions settled), refused saying why; F3c2b uses it for the player's changes too. */
+export async function checkOwn(repos: Repos, s: AuthoringScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
+  const problems: string[] = [];
+  const theCreature = await repos.authoring.get(s, "creature", creature as ArtifactId);
+  if (!theCreature) problems.push("there's no such creature here");
+  if (own.gear && theCreature) {
+    const items = (await repos.authoring.list(s, "item")).map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> }));
+    const slots = Object.keys(creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment) as EquipSlot[];
+    problems.push(...gearProblems(own.gear, slots, items).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
+  }
+  if (rank && !(await repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");
+  if (own.health !== undefined) problems.push(...creatureProblems({ health: own.health }));
+  let settled = own;
+  if (own.effects || own.actions) {
+    const copies = await settleCopies(repos, s, { effects: own.effects ?? [], actions: own.actions ?? [] }, was ? { effects: was.effects ?? [], actions: was.actions ?? [] } : null, "character");
+    problems.push(...copies.problems);
+    settled = { ...own, ...(own.effects ? { effects: copies.effects } : {}), ...(own.actions ? { actions: copies.actions } : {}) };
+  }
+  for (const k of Object.keys(PICTURES) as (keyof typeof PICTURES)[]) {
+    const id = own[k];
+    if (!id) continue;
+    const m = await getMedia(repos.authoring, repos.media, s as WorldScope, id as ArtifactId);
+    if (!m || m.kind !== "image") problems.push(`the ${PICTURE_WORDS[k]} isn't an image in the world's media`);
+  }
+  for (const [slot, id] of Object.entries(own.equipment ?? {})) {
+    if (!id) continue;
+    const item = await repos.authoring.get(s, "item", id as ArtifactId);
+    if (!item) { problems.push(`there's no such item here for the ${slot} slot`); continue; }
+    const fits = gearOf(item.fields).slots;
+    if (!fits.includes(slot as EquipSlot)) problems.push(`${item.fields.name} can't go in the ${slot} slot (${fits.length ? `it goes in: ${fits.join(", ")}` : "it can't be equipped"})`);
+  }
+  if (problems.length) throw invalid(problems.map((p) => `${capital(p)}.`).join(" "));
+  return settled;
+}

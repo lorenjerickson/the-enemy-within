@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { Character } from "./f3a.ts";
+import { Gear } from "./f3b.ts";
+import { Item } from "./g3.ts";
 
 /**
  * F3c1's contracts: a campaign's players (docs/spec/f3-tasks.md, F3c). The GM invites someone to a campaign by email
@@ -101,5 +103,29 @@ export const MakeCharacter = z.object({
 export type MakeCharacter = z.infer<typeof MakeCharacter>;
 
 /** The player's own place: their health roll once made, and their character once made (with its sheet). */
-export const MyCharacter = z.object({ health: HealthRoll.nullable(), character: Character.nullable() });
+/** F3c2b: a line of the character's short history ("Joined Undercity"), with when. */
+export const HistoryEntry = z.object({ at: z.string().datetime(), text: z.string() });
+export type HistoryEntry = z.infer<typeof HistoryEntry>;
+
+export const MyCharacter = z.object({
+  health: HealthRoll.nullable(), character: Character.nullable(),
+  /** F3c2b: the campaign's items, for the Gear panel. */
+  items: z.array(Item).default([]),
+  /** F3c2b: the short history, oldest first. */
+  history: z.array(HistoryEntry).default([]),
+});
 export type MyCharacter = z.infer<typeof MyCharacter>;
+
+/**
+ * F3c2b: what a player changes on their own character (PATCH with If-Match): its name, description, background,
+ * portrait and tokens (null gives back the creature's), and its gear (null gives back the creature's equipment).
+ * Creature, profession, rank and health stay as made: the GM changes those from the campaign.
+ */
+export const ChangeMyCharacter = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().max(4000).nullable().optional(),
+  background: z.string().max(4000).nullable().optional(),
+  image: Id.nullable().optional(), tokenOverhead: Id.nullable().optional(), tokenSide: Id.nullable().optional(),
+  gear: Gear.nullable().optional(),
+});
+export type ChangeMyCharacter = z.infer<typeof ChangeMyCharacter>;

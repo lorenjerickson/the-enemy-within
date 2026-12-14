@@ -93,7 +93,8 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const options = (await t0.call(`${mine}/options`, ada)).body;
       assert.deepEqual([options.campaignName, options.creatures.map((x: any) => [x.name, x.health])], ["Undercity", [["Cave rat", "2d6"]]]);
       assert.deepEqual(options.professions.map((p: any) => [p.name, p.firstRank?.name, p.firstRank?.startsWith]), [["The Watch", "Watchman", ["Lantern"]]]);
-      assert.deepEqual((await t0.call(mine, ada)).body, { health: null, character: null });
+      const fresh = (await t0.call(mine, ada)).body;
+      assert.deepEqual([fresh.health, fresh.character, fresh.history.map((h: any) => h.text)], [null, null, ["Invited to Undercity", "Joined Undercity"]]);
 
       const make = { name: "Wren", creature: rat.id, profession: watch.id, description: "Small and quick.", background: "Grew up in the sewers.", image: null, tokenOverhead: null, tokenSide: null };
       const early = await t0.call(mine, ada, { method: "POST", json: make });
@@ -116,9 +117,21 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.deepEqual(made.body.health, rolled.health);
       assert.equal((await t0.call(mine, ada, { method: "POST", json: make })).status, 422); // one character per campaign
 
+      // F3c2b: her character's short history, the items for its Gear panel, and changing what's hers.
+      const hers = (await t0.call(mine, ada)).body;
+      assert.deepEqual(hers.history.map((h: any) => h.text), ["Invited to Undercity", "Joined Undercity", `Rolled ${rolled.health.total} health on 2d6`, "Made for Undercity"]);
+      assert.deepEqual(hers.items.map((i: any) => i.fields.name), ["Lantern"]);
+      const changed = await t0.call(mine, ada, { method: "PATCH", ifMatch: ch.revision, json: { name: "Wren Ashby", background: "Ran away from the sewers.", gear: {}, creature: lantern.id } });
+      assert.equal(changed.status, 200, JSON.stringify(changed.body));
+      assert.deepEqual([changed.body.character.fields.name, changed.body.character.fields.own.background, changed.body.character.creatureName], ["Wren Ashby", "Ran away from the sewers.", "Cave rat"]);
+      assert.equal(changed.body.character.gear["main hand"] ?? null, null);
+      assert.equal((await t0.call(mine, ada, { method: "PATCH", ifMatch: ch.revision, json: { name: "Stale" } })).status, 409);
+      const overfull = await t0.call(mine, ada, { method: "PATCH", ifMatch: changed.body.character.revision, json: { gear: { "main hand": { item: lantern.id, count: 2, contents: [] } } } });
+      assert.equal(overfull.status, 400);
+
       // The GM sees it: on the Players tab, and among the campaign's characters.
-      assert.equal((await t0.call(`${c}/players`, loren)).body.players[0].characterName, "Wren");
-      assert.deepEqual((await t0.call(`${c}/characters`, loren)).body.map((x: any) => x.fields.name), ["Wren"]);
+      assert.equal((await t0.call(`${c}/players`, loren)).body.players[0].characterName, "Wren Ashby");
+      assert.deepEqual((await t0.call(`${c}/characters`, loren)).body.map((x: any) => x.fields.name), ["Wren Ashby"]);
       // A player can't use the GM's calls.
       assert.equal((await t0.call(`${c}/characters`, ada)).status, 403);
     } finally {

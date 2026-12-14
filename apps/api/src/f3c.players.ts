@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
-  InvitePlayer, MakeCharacter, RollHealth, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
+  ChangeMyCharacter, InvitePlayer, MakeCharacter, RollHealth, type HistoryEntry, type OwnFields, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
   type MakeOptions, type MyCampaigns, type MyCharacter,
 } from "@wanderlust/contracts";
 import type { ArtifactId, CampaignId, UserId } from "@wanderlust/domain";
@@ -10,7 +10,8 @@ import { fromEquipment, put, whyNot, type Gear } from "@wanderlust/engine/gear";
 import {
   invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace,
 } from "@wanderlust/services";
-import { campaignWorld, characterView, gearItem, linksOf, storedOf } from "./f3a.characters.ts";
+import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, storedOf } from "./f3a.characters.ts";
+import { itemView } from "./authoring.routes.ts";
 import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -180,9 +181,41 @@ export class MyCharacterController {
   }
 
   private async mine(s: CampaignScope): Promise<MyCharacter> {
+    const [place, campaign] = await Promise.all([this.repos.scopes.myPlace(s), this.repos.scopes.campaign(s)]);
+    const f = place.characterId ? await this.repos.authoring.get(s, "character", place.characterId) : undefined;
+    const health = healthOf(place);
+    const history: HistoryEntry[] = [
+      { at: place.invitedAt, text: `Invited to ${campaign.name}` },
+      ...(place.joinedAt ? [{ at: place.joinedAt, text: `Joined ${campaign.name}` }] : []),
+      ...(place.healthRolledAt && health ? [{ at: place.healthRolledAt, text: `Rolled ${health.total} health on ${health.dice}` }] : []),
+      ...(place.characterMadeAt && f ? [{ at: place.characterMadeAt, text: `Made for ${campaign.name}` }] : []),
+    ].map((e) => ({ at: new Date(e.at).toISOString(), text: e.text }));
+    return {
+      health, history,
+      character: f ? characterView(f, await campaignWorld(this.repos, s)) : null,
+      items: f ? (await this.repos.authoring.list(s, "item")).map(itemView) : [],
+    };
+  }
+
+  /** F3c2b: the player changes what's theirs on their character: name, description, background, artwork, gear. */
+  @Patch()
+  async change(@Req() req: unknown, @Body() body: unknown): Promise<MyCharacter> {
+    const s = this.scope(req);
+    const m = ChangeMyCharacter.parse(body);
     const place = await this.repos.scopes.myPlace(s);
     const f = place.characterId ? await this.repos.authoring.get(s, "character", place.characterId) : undefined;
-    return { health: healthOf(place), character: f ? characterView(f, await campaignWorld(this.repos, s)) : null };
+    if (!f) throw notFound("You haven't made your character in this campaign yet.");
+    const was = characterView(f, await campaignWorld(this.repos, s)).fields;
+    const posted: Partial<Record<keyof OwnFields, unknown>> = {};
+    for (const k of ["description", "background", "image", "tokenOverhead", "tokenSide", "gear"] as const) {
+      if (m[k] === undefined) continue;
+      posted[k] = typeof m[k] === "string" && k !== "image" && k !== "tokenOverhead" && k !== "tokenSide" ? (m[k] as string).trim() || null : m[k];
+    }
+    const own = Object.fromEntries(Object.entries({ ...was.own, ...posted }).filter(([, v]) => v !== null && v !== undefined)) as OwnFields;
+    const settled = await checkOwn(this.repos, s, was.creature, was.rank, own, was.own);
+    const fields = { ...(m.name ? { name: m.name } : {}), ...storedOf(settled, Object.keys(posted)) };
+    await this.repos.scopes.changePlayerCharacter(s, f.id, ifMatch(req), { fields: fields as never, links: linksOf(was.creature, was.rank, settled) as never });
+    return this.mine(s);
   }
 
   @Get()
