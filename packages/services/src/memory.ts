@@ -176,6 +176,10 @@ export function inMemoryRepositories() {
   };
   const latestVersion = (layer: LayerId) =>
     [...versions.values()].filter((v) => v.layer === layer).sort((a, b) => b.number - a.number)[0] ?? null;
+  /** F3d: a run's layer is written only by its events (decision 11); authoring there is refused. */
+  const notInRun = (scope: Scope) => {
+    if (scope.level === "run") throw refused("run-events", "A run's changes are made in the run, not by authoring.");
+  };
   const asGm = (scope: Scope) => {
     if (scope.as !== "gm" || worldOf(scope.worldId).gmUserId !== scope.userId) throw forbidden("Only the world's GM can do that.");
   };
@@ -522,6 +526,7 @@ export function inMemoryRepositories() {
 
   const authoring: UntypedAuthoring = {
     async create(scope, input) {
+      notInRun(scope);
       asGm(scope);
       checkFields(input.kind, input.fields);
       checkGmFields(input.gmFields);
@@ -535,6 +540,7 @@ export function inMemoryRepositories() {
       return fold(scope, a)!;
     },
     async revise(scope, kind, id, base, change) {
+      notInRun(scope);
       asGm(scope);
       const { a, f } = visible(scope, id, kind);
       const layer = layerOf(scope);
@@ -552,6 +558,7 @@ export function inMemoryRepositories() {
       return fold(scope, a)!;
     },
     async remove(scope, kind, id, base) {
+      notInRun(scope);
       asGm(scope);
       const { a, f } = visible(scope, id, kind);
       if (base !== f.base) throw conflict();
@@ -569,6 +576,7 @@ export function inMemoryRepositories() {
         .sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id));
     },
     async publish(scope, note = null) {
+      notInRun(scope);
       asGm(scope);
       const layer = layerOf(scope);
       const v: Version = {
@@ -612,6 +620,7 @@ export function inMemoryRepositories() {
       return [...versions.values()].filter((v) => v.layer === layer).sort((x, y) => y.number - x.number).map(versionView);
     },
     async revert(scope, kind, id, base) {
+      notInRun(scope);
       asGm(scope);
       const { a, f } = visible(scope, id, kind);
       if (a.origin === layerOf(scope).id) throw refused("not-overlaid", "It was made in this campaign; there's no world's version to go back to.");

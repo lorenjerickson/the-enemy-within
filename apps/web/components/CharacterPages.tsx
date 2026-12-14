@@ -11,6 +11,12 @@ export async function CharactersPage({ p }: { p: Place }) {
   const pictures = Object.fromEntries(images.map((a) => [a.id, a.url]));
   return (
     <section>
+      {p.scope.runId && (
+        <>
+          <h2>Characters in {p.campaignName}</h2>
+          <p className="muted">The campaign&apos;s characters as this run has them, and those made in it. What you change here is this run&apos;s only.</p>
+        </>
+      )}
       <p className="actions"><Link className="button" href={`${p.base}/characters/new`}>Add character</Link></p>
       {characters.length ? (
         <ul className="cards">
@@ -29,7 +35,7 @@ export async function CharactersPage({ p }: { p: Place }) {
             </li>
           ))}
         </ul>
-      ) : <p className="muted">No characters yet. A character is built on one of the campaign&apos;s creatures.</p>}
+      ) : <p className="muted">{p.scope.runId ? "No characters in this run yet. The campaign's come in with the campaign version the run plays (update the run on the Runs tab), or add one here." : "No characters yet. A character is built on one of the campaign's creatures."}</p>}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </section>
   );
@@ -52,6 +58,9 @@ export async function CharacterPage({ p, id }: { p: Place; id: string | null }) 
     <section>
       <p className="crumbs"><Link href={`${p.base}/characters`}>{p.campaignName}: characters</Link></p>
       <h2>{character ? character.fields.name : "New character"}</h2>
+      {p.scope.runId && character && (
+        <p className="muted">{character.origin === "run" ? "Made in this run." : character.origin === "changed-here" ? "Changed in this run; the campaign's is unchanged." : "As the campaign has it. Changes here are this run's only."}</p>
+      )}
       <CharacterEditor key={character?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={character} creatures={creatures} ranks={ranks} professions={professions} items={items} />
     </section>
   );

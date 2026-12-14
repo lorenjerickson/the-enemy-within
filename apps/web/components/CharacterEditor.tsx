@@ -5,7 +5,7 @@ import type { Character, Creature, CreatureFields, EquipSlot, Gear, Item, OwnFie
 import { fromEquipment } from "@wanderlust/engine/gear";
 import { isDiceFormula } from "@wanderlust/engine/itemTypes";
 import { formatSpeed } from "@wanderlust/engine/speed";
-import { addCharacter, getCharacter, removeCharacter, saveCharacter } from "../app/characters-actions";
+import { addCharacter, getCharacter, giveBackCharacter, removeCharacter, saveCharacter } from "../app/characters-actions";
 import { useConfirm } from "./Confirm";
 import { CREATURE_TYPES } from "./CreatureEditor";
 import { GearPanel } from "./GearPanel";
@@ -131,6 +131,18 @@ export function CharacterEditor({ scope, base, url, initial, creatures, ranks, p
     });
   };
 
+  /** F3d1: in a run, a campaign character's run changes given back. */
+  const giveBack = async () => {
+    if (!loaded || !(await confirm({ title: `Use the campaign's ${loaded.fields.name}?`, message: "What this run changed on it goes; it reads as the campaign's again.", confirm: "Use the campaign's" }))) return;
+    start(async () => {
+      const r = await giveBackCharacter(scope, loaded);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      setLoaded(r.value);
+      setForm(r.value.fields);
+      setNote({ text: "It's the campaign's again." });
+    });
+  };
+
   const professionName = (id: string) => professions.find((p) => p.id === id)?.fields.name ?? "A profession";
   const editor = (k: Ownable) => {
     const f = form.own;
@@ -168,7 +180,9 @@ export function CharacterEditor({ scope, base, url, initial, creatures, ranks, p
     );
   };
 
-  if (!creatures.length) return <p className="muted">A character is built on a creature. Add a creature to this campaign or its world first.</p>;
+  if (!creatures.length) return <p className="muted">{scope.runId
+    ? "A character is built on a creature, and the campaign version this run plays has none. Update the run (on the Runs tab) to a version that has them."
+    : "A character is built on a creature. Add a creature to this campaign or its world first."}</p>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!healthBad) save(); }}>
       {conflict && (
@@ -250,7 +264,8 @@ export function CharacterEditor({ scope, base, url, initial, creatures, ranks, p
         )}
         <p className="actions">
           <button type="submit" disabled={!dirty || healthBad}>Save</button>
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
+          {loaded && !scope.runId && <button type="button" className="danger" onClick={remove}>Remove</button>}
+          {loaded && scope.runId && loaded.origin === "changed-here" && <button type="button" className="secondary" onClick={giveBack}>Use the campaign&apos;s</button>}
         </p>
       </fieldset>
       {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}

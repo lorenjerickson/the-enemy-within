@@ -4,7 +4,7 @@ import type { ChangeCharacter, Character, CreateCharacter, ScopeRef } from "@wan
 import { draftsAt } from "../lib/scope";
 
 /** A campaign's characters' server actions (F3a), through the typed client with the person's token. */
-const path = (s: ScopeRef) => `/worlds/${s.worldId}/campaigns/${s.campaignId}`;
+const path = (s: ScopeRef) => `/worlds/${s.worldId}/campaigns/${s.campaignId}${s.runId ? `/runs/${s.runId}` : ""}`;
 /** A refusal naming what's wrong ("There's no such …", "The health …", "… can't go in the … slot") is for the person. */
 const message = (e: { error: string; message: string }) =>
   e.error === "invalid" && !/^(There's no such|The |.+ can't go in the )/.test(e.message) ? "Please check what you entered." : e.message;
@@ -35,4 +35,14 @@ export async function removeCharacter(scope: ScopeRef, loaded: Character): Promi
   if (!r.ok) return { ok: false, message: message(r.error) };
   fresh(scope);
   return { ok: true, value: null };
+}
+
+/** F3d1: a campaign character's changes in a run given back: it reads as the campaign's again. */
+export async function giveBackCharacter(scope: ScopeRef, loaded: Character): Promise<Answer<Character>> {
+  const d = await draftsAt(scope);
+  if (!("revert" in d.characters)) return { ok: false, message: "Only a run's characters can be given back." };
+  const r = await d.characters.revert(loaded);
+  if (!r.ok) return { ok: false, message: message(r.error) };
+  fresh(scope);
+  return r;
 }

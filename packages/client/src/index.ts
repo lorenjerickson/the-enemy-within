@@ -100,7 +100,7 @@ export function wanderlustClient(o: ClientOptions) {
    * choose ("Keep mine" saves their changes over the newer revision; "Take theirs" just uses it).
    */
   function drafts(scope: ScopeRef) {
-    const base = `/worlds/${id(scope.worldId)}${scope.campaignId ? `/campaigns/${id(scope.campaignId)}` : ""}`;
+    const base = `/worlds/${id(scope.worldId)}${scope.campaignId ? `/campaigns/${id(scope.campaignId)}` : ""}${scope.campaignId && scope.runId ? `/runs/${id(scope.runId)}` : ""}`;
     const items = `${base}/items`;
     const item = (i: string) => `${items}/${id(i)}`;
     return {
@@ -259,7 +259,8 @@ export function wanderlustClient(o: ClientOptions) {
   });
   const playing = (worldId: string, campaignId: string, runId: string) => ({
     view: () => call("GET", run(worldId, campaignId, runId), RunView),
-    /** F3d1: the run's characters, for its GM. */
+    /** F3d1: what its GM reads as the run sees it (creatures, ranks, items), and its characters. */
+    drafts: drafts({ worldId, campaignId, runId }),
     characters: charactersAt(run(worldId, campaignId, runId)),
     /** F1: the campaign version it plays, and the latest. */
     pin: () => call("GET", `${run(worldId, campaignId, runId)}/pin`, RunPin),

@@ -147,6 +147,9 @@ export function runCharactersContract(make: MakeVersions) {
     const names = async (s: Parameters<typeof r.authoring.list>[0]) => (await r.authoring.list(s, "character")).map((c) => c.fields.name);
     assert.deepEqual(await names(rs), ["Whiskers"]);
     assert.equal((await r.authoring.get(rs, "creature", rat.id))?.fields.name, "Cave rat"); // the world's, through both versions
+    // A run's layer is written only by its events: authoring there is refused.
+    await assert.rejects(r.authoring.create(rs as never, { kind: "character", fields: { name: "Sneaky" } as never }), /made in the run/);
+    await assert.rejects(r.authoring.revise(rs as never, "character", whiskers.id, 1, { fields: { name: "Sneaky" } as never }), /made in the run/);
     const inRun = (await r.authoring.get(rs, "character", whiskers.id))!;
     assert.deepEqual(inRun.links.map((l) => [l.kind, l.to]), [["creature", rat.id]]);
 

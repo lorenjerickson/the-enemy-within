@@ -212,6 +212,10 @@ export function postgresRepositories(pool: pg.Pool) {
     (await c.query("SELECT id FROM layer WHERE kind = $1 AND scope_id = $2", [kind, scopeId])).rows[0].id;
   const latestVersion = async (c: Client, layer: LayerId): Promise<VersionId | null> =>
     (await c.query("SELECT id FROM version WHERE layer_id = $1 ORDER BY number DESC LIMIT 1", [layer])).rows[0]?.id ?? null;
+  /** F3d: a run's layer is written only by its events (decision 11); authoring there is refused. */
+  const notInRun = (s: Scope) => {
+    if (s.level === "run") throw refused("run-events", "A run's changes are made in the run, not by authoring.");
+  };
   const asGm = async (c: Client, s: Scope) => {
     const { rows } = await c.query("SELECT gm_user_id FROM world WHERE id = $1", [s.worldId]);
     if (!rows[0]) throw notFound();
@@ -575,6 +579,7 @@ export function postgresRepositories(pool: pg.Pool) {
   });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
+      notInRun(s);
       await asGm(c, s);
       checkFields(input.kind, input.fields);
       checkGmFields(input.gmFields);
@@ -588,6 +593,7 @@ export function postgresRepositories(pool: pg.Pool) {
       return (await getIn(c, s, id))!;
     }),
     revise: (s, kind, id, base, change) => scoped(s, async (c) => {
+      notInRun(s);
       await asGm(c, s);
       const f = await visible(c, s, id, kind);
       const { layer } = await stackOf(c, s);
@@ -605,6 +611,7 @@ export function postgresRepositories(pool: pg.Pool) {
       return (await getIn(c, s, id))!;
     }),
     remove: (s, kind, id, base) => scoped(s, async (c) => {
+      notInRun(s);
       await asGm(c, s);
       const f = await visible(c, s, id, kind);
       if (base !== f.base) throw conflict();
@@ -614,6 +621,7 @@ export function postgresRepositories(pool: pg.Pool) {
     list: (s, kind: ArtifactKind) => readAs(s, async (c) =>
       (await folded(c, s, "AND a.kind = $3", [kind])).map((f) => forPlayer(s, f)).sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id))),
     publish: (s, note = null) => scoped(s, async (c) => {
+      notInRun(s);
       await asGm(c, s);
       const { layer, pin } = await stackOf(c, s);
       const number = (await c.query("SELECT COALESCE(max(number), 0) + 1 AS n FROM version WHERE layer_id = $1", [layer])).rows[0].n;
@@ -663,6 +671,7 @@ export function postgresRepositories(pool: pg.Pool) {
       return (await c.query(`${VERSIONS} WHERE v.layer_id = $1 ORDER BY v.number DESC`, [layer])).rows.map(versionView);
     }),
     revert: (s, kind, id, base) => scoped(s, async (c) => {
+      notInRun(s);
       await asGm(c, s);
       const f = await visible(c, s, id, kind);
       const { layer } = await stackOf(c, s);

@@ -257,4 +257,12 @@ export class CampaignProfessionsController extends ProfessionsRoutes {
   }
 }
 
-export const F2E_CONTROLLERS = [WorldProfessionsController, CampaignProfessionsController];
+/** F3d1: read as a run sees it (its pinned campaign version), for its characters; the store refuses writes here. */
+@Controller("worlds/:w/campaigns/:c/runs/:r")
+export class RunProfessionsController extends ProfessionsRoutes {
+  constructor(@Inject(REPOS) repos: Repos, @Inject(DRAFTS) drafts: Drafts) {
+    super(repos, drafts);
+  }
+}
+
+export const F2E_CONTROLLERS = [WorldProfessionsController, CampaignProfessionsController, RunProfessionsController];

@@ -163,6 +163,8 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
 
       const inRun = (await t0.call(`${r}/characters`, loren)).body;
       assert.deepEqual(inRun.map((x: any) => x.fields.name), ["Whiskers"]);
+      assert.deepEqual((await t0.call(`${r}/creatures`, loren)).body.map((x: any) => x.fields.name), ["Cave rat"]); // read as the run sees it
+      assert.notEqual((await t0.call(`${r}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Sneaky" } } })).status, 201);
       const changed = await t0.call(`${r}/characters/${whiskers.id}`, loren, { method: "PATCH", ifMatch: inRun[0].revision, json: { fields: { name: "Whiskers the Bold", own: { health: "3d6" } } } });
       assert.equal(changed.status, 200, JSON.stringify(changed.body));
       assert.deepEqual([changed.body.fields.name, changed.body.sheet.health, changed.body.origin], ["Whiskers the Bold", "3d6", "changed-here"]);

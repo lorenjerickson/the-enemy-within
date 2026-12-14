@@ -194,4 +194,12 @@ export class CampaignsController {
   }
 }
 
-export const G3_CONTROLLERS = [WorldItemsController, CampaignItemsController, CampaignsController];
+/** F3d1: read as a run sees it (its pinned campaign version), for its characters; the store refuses writes here. */
+@Controller("worlds/:w/campaigns/:c/runs/:r")
+export class RunItemsController extends ItemsRoutes {
+  constructor(@Inject(REPOS) repos: Repos, @Inject(DRAFTS) drafts: Drafts) {
+    super(repos, drafts);
+  }
+}
+
+export const G3_CONTROLLERS = [WorldItemsController, CampaignItemsController, RunItemsController, CampaignsController];

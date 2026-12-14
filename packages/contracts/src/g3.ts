@@ -73,7 +73,7 @@ export type CreateCampaign = z.infer<typeof CreateCampaign>;
 export const Kind = z.enum(["item", "effect", "action", "creature", "profession", "rank", "script", "character"]);
 export type Kind = z.infer<typeof Kind>;
 /** Where an artifact is seen from: a world's draft, or a campaign's (its layer over its pinned world version). */
-export const ScopeRef = z.object({ worldId: Id, campaignId: Id.nullable() });
+export const ScopeRef = z.object({ worldId: Id, campaignId: Id.nullable(), /** F3d1: a run of the campaign (its characters) */ runId: Id.nullable().optional() });
 export type ScopeRef = z.infer<typeof ScopeRef>;
 /**
  * An artifact's identity pinned to what was seen (Loren, 2026-12-11): which artifact, in which scope, at which

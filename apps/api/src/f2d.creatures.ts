@@ -178,4 +178,12 @@ export class CampaignCreaturesController extends CreaturesRoutes {
   }
 }
 
-export const F2D_CONTROLLERS = [WorldCreaturesController, CampaignCreaturesController];
+/** F3d1: read as a run sees it (its pinned campaign version), for its characters; the store refuses writes here. */
+@Controller("worlds/:w/campaigns/:c/runs/:r")
+export class RunCreaturesController extends CreaturesRoutes {
+  constructor(@Inject(REPOS) repos: Repos, @Inject(DRAFTS) drafts: Drafts) {
+    super(repos, drafts);
+  }
+}
+
+export const F2D_CONTROLLERS = [WorldCreaturesController, CampaignCreaturesController, RunCreaturesController];
