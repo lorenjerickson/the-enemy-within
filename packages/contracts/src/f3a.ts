@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Origin, Revision } from "./base.ts";
 import { CreatureFields } from "./f2d.ts";
+import { Gear } from "./f3b.ts";
 
 /**
  * F3a's contracts: the GM's named characters, a campaign's (G0b M27, M28; G0d D17). A character is an instance of a
@@ -10,8 +11,11 @@ import { CreatureFields } from "./f2d.ts";
 
 const Id = z.uuid();
 
-/** The creature's fields a character can have of its own (all but the name, which is always the character's). */
-export const OwnFields = CreatureFields.omit({ name: true }).partial();
+/**
+ * The creature's fields a character can have of its own (all but the name, which is always the character's), and its
+ * gear (F3b: what's in its slots and containers; when it's not its own, its gear is the creature's equipment).
+ */
+export const OwnFields = CreatureFields.omit({ name: true }).extend({ gear: Gear }).partial();
 export type OwnFields = z.infer<typeof OwnFields>;
 export type OwnKey = keyof OwnFields;
 
@@ -48,6 +52,8 @@ export const Character = z.object({
   sheet: CreatureFields, creatureName: z.string(),
   rank: z.object({ name: z.string(), profession: z.string() }).nullable(),
   abilities: Abilities,
+  /** Its gear: its own, or its creature's equipment (each slot's item, one of it, with nothing inside). */
+  gear: Gear,
 });
 export type Character = z.infer<typeof Character>;
 
@@ -63,8 +69,8 @@ export const ChangeCharacter = z.object({
     name: CharacterFields.shape.name.optional(),
     creature: Id.optional(),
     rank: Id.nullable().optional(),
-    own: z.object(Object.fromEntries(Object.entries(OwnFields.shape).map(([k, v]) => [k, v.unwrap().nullable().optional()])) as {
-      [K in OwnKey]: z.ZodOptional<z.ZodNullable<(typeof CreatureFields.shape)[K]>>
+    own: z.object(Object.fromEntries(Object.entries(OwnFields.shape).map(([k, v]) => [k, v.unwrap().nullable().optional()])) as unknown as {
+      [K in OwnKey]: z.ZodOptional<z.ZodNullable<z.ZodType<NonNullable<OwnFields[K]>>>>
     }).optional(),
   }),
 });
