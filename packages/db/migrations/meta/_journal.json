@@ -99,6 +99,13 @@
       "when": 1797219608895,
       "tag": "0013_f3c_campaign_players",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797231058807,
+      "tag": "0014_f3c2_player_character",
+      "breakpoints": true
     }
   ]
 }

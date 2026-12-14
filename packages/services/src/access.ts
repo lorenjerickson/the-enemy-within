@@ -54,6 +54,8 @@ export type Standing = {
   admitted: boolean;
   /** One of this user's characters is in this run (only at a run; characters arrive with the play slices). */
   playsHere: boolean;
+  /** F3c: they've joined this campaign by its GM's invitation (only at a campaign). */
+  joined?: boolean;
 };
 
 /**
@@ -66,6 +68,7 @@ export function actingRefusal(as: Acting, s: Standing): Refusal | undefined {
     case "gm":
       return has(s.account, "gm") && s.worldGm === s.account.id ? undefined : no("not-gm", "Only the world's GM can act as its GM.");
     case "player":
+      if (s.level === "campaign" && s.joined) return undefined; // F3c: making and reading their own character
       return s.level === "run" && s.playsHere ? undefined : no("no-character", "You have no character here.");
     case "spectator":
       return s.level === "run" && s.admitted && has(s.account, "spectator") ? undefined : no("not-admitted", "You haven't been admitted to watch this run.");

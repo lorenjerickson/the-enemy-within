@@ -1,4 +1,5 @@
-import type { CampaignId, RunId, RunStatus, UserId, VersionId, WorldId } from "@wanderlust/domain";
+import type { ArtifactFields, ArtifactId, CampaignId, RunId, RunStatus, UserId, VersionId, WorldId } from "@wanderlust/domain";
+import type { FoldedArtifact, LinkInput } from "./authoring.ts";
 import type { Acting, Address, CampaignScope, RunScope, Scope, WorldScope } from "./scope.ts";
 
 /** Worlds, campaigns and runs, and their layers (G0b M5, M7, M9, M13; G0d D7). */
@@ -8,8 +9,10 @@ export type WatchedRun = { worldId: WorldId; campaignId: CampaignId; runId: RunI
 export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pinnedCampaignVersionId: VersionId | null };
 
 /** F3c: one of a campaign's players (invited by its GM; joined once they accept; withdrawn if the GM took it back). */
-export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null };
+export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null; characterId?: ArtifactId | null };
 /** F3c: a campaign someone is invited to (or has joined), in any world; withdrawn invitations aren't listed. */
+/** F3c2: a joined player's place in a campaign: their character once made, and their health roll (once). */
+export type PlayerPlace = { characterId: ArtifactId | null; healthDice: string | null; healthRolls: number[] | null };
 export type InvitedCampaign = { worldId: WorldId; worldName: string; campaignId: CampaignId; campaignName: string; gmUserId: UserId; invitedAt: Date; joinedAt: Date | null };
 
 /** What a user opened last (F1): each level kept until another of that level is opened. */
@@ -64,6 +67,15 @@ export interface ScopesRepository {
   invitedTo(user: UserId): Promise<InvitedCampaign[]>;
   /** F3c: the user accepts an invitation to the campaign (joining again changes nothing); not found if not invited. */
   joinCampaign(user: UserId, campaign: CampaignId): Promise<void>;
+  /** F3c2: the player's own place in the campaign (scope proved as a joined player). */
+  myPlace(scope: CampaignScope): Promise<PlayerPlace>;
+  /** F3c2: records the player's health roll for their character: once only (refused "rolled" after). */
+  recordHealthRoll(scope: CampaignScope, dice: string, rolls: number[]): Promise<PlayerPlace>;
+  /**
+   * F3c2: the player makes their character in the campaign's layer, authored by them (decision 7): refused "made" if
+   * they have one, "not-rolled" before their health roll. The fields and links are the API's (checked as any artifact's).
+   */
+  createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */
   removeSpectator(scope: RunScope, user: UserId): Promise<void>;
   /** Who is admitted to watch the run, for its GM. */

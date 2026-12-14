@@ -317,11 +317,33 @@ export function postgresRepositories(pool: pg.Pool) {
     campaignPlayers: (s: CampaignScope) => scoped(s, async (c) => {
       await asGm(c, s);
       return (await c.query("SELECT * FROM campaign_player WHERE campaign_id = $1 ORDER BY invited_at, user_id", [s.campaignId])).rows
-        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at }));
+        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at, characterId: r.character_id }));
     }),
     invitedTo: (user: UserId) => ctx({ userId: user }, async (c) =>
       (await c.query("SELECT * FROM my_campaigns() ORDER BY campaign_name")).rows
         .map((r): InvitedCampaign => ({ worldId: r.world_id, worldName: r.world_name, campaignId: r.campaign_id, campaignName: r.campaign_name, gmUserId: r.gm_user_id, invitedAt: r.invited_at, joinedAt: r.joined_at }))),
+    myPlace: (s: CampaignScope) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => placeOf(await myRow(c, s))),
+    recordHealthRoll: (s: CampaignScope, dice: string, rolls: number[]) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+      const p = await myRow(c, s);
+      if (p.health_rolls) throw refused("rolled", "You've rolled your health already.");
+      await c.query("UPDATE campaign_player SET health_dice = $3, health_rolls = $4 WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, dice, rolls]);
+      return placeOf({ ...p, health_dice: dice, health_rolls: rolls });
+    }),
+    createPlayerCharacter: (s: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+      const p = await myRow(c, s);
+      if (p.character_id) throw refused("made", "You've made your character in this campaign already.");
+      if (!p.health_rolls) throw refused("not-rolled", "Roll your health first.");
+      checkFields("character", input.fields);
+      await checkLinks(c, s, input.links);
+      const { layer } = await stackOf(c, s);
+      const id = newId<ArtifactId>();
+      await c.query("INSERT INTO artifact (world_id, id, kind, origin_layer_id, author_user_id, author_role) VALUES ($1, $2, 'character', $3, $4, 'player')",
+        [s.worldId, id, layer, s.userId]);
+      await writeRevision(c, s, id, layer, 1, input.fields, null);
+      await writeLinks(c, s, layer, id, input.links ?? [], []);
+      await c.query("UPDATE campaign_player SET character_id = $3 WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, id]);
+      return forPlayer(s, (await getIn(c, s, id))!);
+    }),
     joinCampaign: (user: UserId, campaign: CampaignId) => ctx({ userId: user }, async (c) => {
       if (!isId(campaign) || !(await c.query("SELECT join_campaign($1) AS ok", [campaign])).rows[0].ok) throw notFound();
     }),
@@ -355,10 +377,12 @@ export function postgresRepositories(pool: pg.Pool) {
         const level = address.runId !== undefined ? "run" : address.campaignId !== undefined ? "campaign" : "world";
         const admitted = address.runId !== undefined && !!(await c.query(
           "SELECT 1 FROM run_spectator WHERE run_id = $1 AND user_id = $2", [address.runId, userId])).rowCount;
-        const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted, playsHere: false });
+        const joined = level === "campaign" && !!(await c.query(
+          "SELECT 1 FROM campaign_player WHERE campaign_id = $1 AND user_id = $2 AND joined_at IS NOT NULL AND withdrawn_at IS NULL", [address.campaignId, userId])).rowCount;
+        const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted, playsHere: false, joined });
         if (why) {
           // No standing anywhere in this world: it's as if it didn't exist (API-3: existence isn't leaked).
-          const standing = w.gm_user_id === userId
+          const standing = w.gm_user_id === userId || joined
             || !!(await c.query("SELECT 1 FROM run_spectator WHERE user_id = $1 LIMIT 1", [userId])).rowCount;
           throw standing ? forbidden(why.message) : notFound();
         }
@@ -482,6 +506,23 @@ export function postgresRepositories(pool: pg.Pool) {
     for (const [i, l] of want.entries()) await insert(l.kind, l.to, l.attrs, l.gmOnly ?? false, false, i + 1);
   };
 
+  /**
+   * F3c: a joined player's reads (making their character). The authoring queries read the tables, which their database
+   * role can't; so they run as the application in the world in scope, and every GM-only part is dropped before the
+   * answer leaves the store.
+   */
+  const readAs = <T>(s: AuthoringScope, fn: (c: Client) => Promise<T>) =>
+    s.as === "player" ? ctx({ worldId: s.worldId, userId: s.userId }, fn) : scoped(s, fn);
+  const forPlayer = (s: AuthoringScope, f: FoldedArtifact): FoldedArtifact =>
+    s.as === "player" ? { ...f, gmFields: null, links: f.links.filter((l) => !l.gmOnly) } : f;
+  /** F3c2: the scope's own joined row in its campaign (run as the application; the proof checked they've joined). */
+  const myRow = async (c: Client, s: CampaignScope) => {
+    const p = (await c.query("SELECT * FROM campaign_player WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId])).rows[0];
+    if (s.as !== "player" || !p?.joined_at || p.withdrawn_at) throw forbidden("You haven't joined this campaign.");
+    return p;
+  };
+  const placeOf = (p: { character_id: ArtifactId | null; health_dice: string | null; health_rolls: number[] | null }) =>
+    ({ characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
       await asGm(c, s);
@@ -519,9 +560,9 @@ export function postgresRepositories(pool: pg.Pool) {
       if (base !== f.base) throw conflict();
       await writeRevision(c, s, id, (await stackOf(c, s)).layer, base + 1, {}, null, true);
     }),
-    get: (s, kind, id) => scoped(s, (c) => getIn(c, s, id, kind)),
-    list: (s, kind: ArtifactKind) => scoped(s, async (c) =>
-      (await folded(c, s, "AND a.kind = $3", [kind])).sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id))),
+    get: (s, kind, id) => readAs(s, async (c) => { const f = await getIn(c, s, id, kind); return f && forPlayer(s, f); }),
+    list: (s, kind: ArtifactKind) => readAs(s, async (c) =>
+      (await folded(c, s, "AND a.kind = $3", [kind])).map((f) => forPlayer(s, f)).sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id))),
     publish: (s, note = null) => scoped(s, async (c) => {
       await asGm(c, s);
       const { layer, pin } = await stackOf(c, s);

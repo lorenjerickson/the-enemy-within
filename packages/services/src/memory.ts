@@ -192,6 +192,13 @@ export function inMemoryRepositories() {
   };
   const opened = new Map<UserId, OpenedLast>();
   const players = new Map<CampaignId, Map<UserId, CampaignPlayerRow>>(); // F3c
+  const rolls = new Map<string, { dice: string; rolls: number[] }>(); // F3c2: campaign:user → their health roll
+  /** F3c2: the scope's own joined place in its campaign (the proof already checked they've joined). */
+  const myRow = (scope: CampaignScope) => {
+    const p = players.get(scope.campaignId)?.get(scope.userId);
+    if (scope.as !== "player" || !p?.joinedAt || p.withdrawnAt) throw forbidden("You haven't joined this campaign.");
+    return p;
+  };
 
   const scopes: ScopesRepository = {
     async createWorld(gm, name, namingTheme = null) {
@@ -266,7 +273,7 @@ export function inMemoryRepositories() {
       if (!users.get(userId)) throw notFound("No such account.");
       const all = players.get(scope.campaignId) ?? new Map<UserId, CampaignPlayerRow>();
       const was = all.get(userId);
-      if (!was || was.withdrawnAt) all.set(userId, { userId, invitedBy: scope.userId, invitedAt: new Date(), joinedAt: null, withdrawnAt: null });
+      if (!was || was.withdrawnAt) all.set(userId, { userId, invitedBy: scope.userId, invitedAt: new Date(), joinedAt: null, withdrawnAt: null, characterId: null });
       players.set(scope.campaignId, all);
     },
     async withdrawPlayer(scope: CampaignScope, userId: UserId) {
@@ -292,6 +299,33 @@ export function inMemoryRepositories() {
         out.push({ worldId: w.id, worldName: w.name, campaignId: c.id, campaignName: c.name, gmUserId: w.gmUserId, invitedAt: p.invitedAt, joinedAt: p.joinedAt });
       }
       return out.sort((a, b) => a.campaignName.localeCompare(b.campaignName));
+    },
+    async myPlace(scope: CampaignScope) {
+      const p = myRow(scope);
+      const r = rolls.get(`${scope.campaignId}:${scope.userId}`);
+      return { characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null };
+    },
+    async recordHealthRoll(scope: CampaignScope, dice: string, got: number[]) {
+      myRow(scope);
+      const key = `${scope.campaignId}:${scope.userId}`;
+      if (rolls.has(key)) throw refused("rolled", "You've rolled your health already.");
+      rolls.set(key, { dice, rolls: [...got] });
+      return { characterId: null, healthDice: dice, healthRolls: [...got] };
+    },
+    async createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }) {
+      const p = myRow(scope);
+      if (p.characterId) throw refused("made", "You've made your character in this campaign already.");
+      if (!rolls.has(`${scope.campaignId}:${scope.userId}`)) throw refused("not-rolled", "Roll your health first.");
+      checkFields("character", input.fields);
+      checkLinks(scope, input.links);
+      const layer = layerOf(scope);
+      const a: Artifact = { worldId: scope.worldId, id: newId<ArtifactId>(), kind: "character", origin: layer.id, author: scope.userId, authorRole: "player" };
+      checkName(a, nameOf(input.fields));
+      artifacts.set(a.id, a);
+      revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: 1, fields: { ...input.fields }, gmFields: null, tombstone: false });
+      writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
+      p.characterId = a.id;
+      return fold(scope, a)!;
     },
     async joinCampaign(userId: UserId, campaignId: CampaignId) {
       const p = players.get(campaignId)?.get(userId);
@@ -323,10 +357,12 @@ export function inMemoryRepositories() {
       const u = users.get(userId);
       if (!u) throw forbidden("No such account.");
       const level = r ? "run" : c ? "campaign" : "world";
-      const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: !!r && !!watchers.get(r.id)?.has(userId), playsHere: false });
+      const p = c && !r ? players.get(c.id)?.get(userId) : undefined;
+      const joined = !!p?.joinedAt && !p.withdrawnAt;
+      const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: !!r && !!watchers.get(r.id)?.has(userId), playsHere: false, joined });
       if (why) {
         // No standing anywhere in this world: it's as if it didn't exist (API-3: existence isn't leaked).
-        const standing = w.gmUserId === userId || [...runs.values()].some((x) => x.worldId === w.id && watchers.get(x.id)?.has(userId));
+        const standing = w.gmUserId === userId || [...runs.values()].some((x) => x.worldId === w.id && watchers.get(x.id)?.has(userId)) || joined;
         throw standing ? forbidden(why.message) : notFound();
       }
       const base = { worldId: w.id, userId, as };
@@ -380,6 +416,9 @@ export function inMemoryRepositories() {
     return [...(pin ? [published(pin)] : []), draft(layers.get(c.layer)!)];
   };
 
+  /** F3c: a joined player reads as the GM does, less every GM-only part (D24's views, in memory). */
+  const forPlayer = (scope: AuthoringScope, f: FoldedArtifact): FoldedArtifact =>
+    scope.as === "player" ? { ...f, gmFields: null, links: f.links.filter((l) => !l.gmOnly) } : f;
   const fold = (scope: AuthoringScope, a: Artifact): FoldedArtifact | undefined => {
     if (a.worldId !== scope.worldId) return undefined;
     const stack = sources(scope);
@@ -490,12 +529,13 @@ export function inMemoryRepositories() {
     },
     async get(scope, kind, id) {
       const a = artifacts.get(id);
-      return a && a.kind === kind ? fold(scope, a) : undefined;
+      const f = a && a.kind === kind ? fold(scope, a) : undefined;
+      return f && forPlayer(scope, f);
     },
     async list(scope, kind) {
       return [...artifacts.values()]
         .filter((a) => a.kind === kind && a.worldId === scope.worldId)
-        .flatMap((a) => fold(scope, a) ?? [])
+        .flatMap((a) => { const f = fold(scope, a); return f ? [forPlayer(scope, f)] : []; })
         .sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id));
     },
     async publish(scope, note = null) {

@@ -63,3 +63,41 @@ export function campaignPlayersContract(make: Make) {
     await rejects(scopes.joinCampaign(ada, "01938a4e-7c1f-7a3b-9d2e-0000000000ff" as CampaignId), "not-found");
   });
 }
+
+/** F3c2: a joined player acts in the campaign as a player: reads without GM-only parts, rolls once, makes one character. */
+export function playerCharacterContract(make: Make) {
+  let repos: Awaited<ReturnType<Make>> | undefined;
+  test.after(async () => repos?.close());
+
+  test("a joined player reads without GM-only parts, rolls health once, and makes one character", async () => {
+    const r = (repos ??= await make());
+    const gm = (await r.accounts.create(`gm-${unique()}@example.test`, ["gm"])).id;
+    const wa = await r.scopes.createWorld(gm, `World ${unique()}`);
+    const ca = await r.scopes.createCampaign(wa, "Undercity");
+    const ada = (await r.accounts.create(`ada-${unique()}@example.test`, ["player"])).id;
+    const rat = await r.authoring.create(ca, { kind: "creature", fields: { name: "Cave rat", health: "1d6" }, gmFields: { secret: "fears light" } });
+    const address = { worldId: wa.worldId, campaignId: ca.campaignId };
+
+    await rejects(r.scopes.prove(ada, address, "player"), "not-found"); // not invited: as if it weren't there
+    await r.scopes.invitePlayer(ca, ada);
+    await rejects(r.scopes.prove(ada, address, "player"), "not-found"); // invited, not joined yet: still no standing
+    await r.scopes.joinCampaign(ada, ca.campaignId);
+    const pa = await r.scopes.prove(ada, address, "player");
+
+    const seen = await r.authoring.list(pa, "creature");
+    assert.deepEqual(seen.map((c) => [c.fields.name, c.gmFields]), [["Cave rat", null]]);
+    await rejects(r.authoring.create(pa, { kind: "item", fields: { name: "Coin" } } as never), "forbidden");
+
+    assert.deepEqual(await r.scopes.myPlace(pa), { characterId: null, healthDice: null, healthRolls: null });
+    await rejects(r.scopes.createPlayerCharacter(pa, { fields: { name: "Wren" }, links: [{ kind: "creature", to: rat.id }] }), "not-rolled");
+    assert.deepEqual(await r.scopes.recordHealthRoll(pa, "1d6", [4]), { characterId: null, healthDice: "1d6", healthRolls: [4] });
+    await rejects(r.scopes.recordHealthRoll(pa, "1d6", [6]), "rolled");
+    const wren = await r.scopes.createPlayerCharacter(pa, { fields: { name: "Wren" }, links: [{ kind: "creature", to: rat.id }] });
+    assert.equal(wren.fields.name, "Wren");
+    assert.deepEqual(await r.scopes.myPlace(pa), { characterId: wren.id, healthDice: "1d6", healthRolls: [4] });
+    await rejects(r.scopes.createPlayerCharacter(pa, { fields: { name: "Wren again" } }), "made");
+    // The GM sees it among the campaign's characters, and whose it is on the Players tab.
+    assert.deepEqual((await r.authoring.list(ca, "character")).map((c) => c.fields.name), ["Wren"]);
+    assert.equal((await r.scopes.campaignPlayers(ca))[0]!.characterId, wren.id);
+  });
+}

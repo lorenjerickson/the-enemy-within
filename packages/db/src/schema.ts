@@ -486,6 +486,11 @@ export const campaignPlayer = pgTable(
     invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
     joinedAt: timestamp("joined_at", { withTimezone: true }),
     withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+    /** F3c2: their character in this campaign once made (an artifact in the campaign's layer, authored by them). */
+    characterId: uuid("character_id"),
+    /** F3c2: their health roll, made once when they pressed Roll: the dice, and each die as it landed. */
+    healthDice: text("health_dice"),
+    healthRolls: integer("health_rolls").array(),
   },
   (t) => [
     primaryKey({ columns: [t.worldId, t.campaignId, t.userId] }),
