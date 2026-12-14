@@ -116,7 +116,7 @@ class CreaturesRoutes {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const s = this.scope(req);
     const f = await this.check(s, CreateCreature.parse(body).fields, null);
-    const stored = { ...Object.fromEntries(STORED.map((k) => [k, f[k]])), slots: Object.keys(f.equipment) };
+    const stored = { ...Object.fromEntries(STORED.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])), slots: Object.keys(f.equipment) };
     const made = view(await this.repos.authoring.create(s, { kind: "creature", fields: stored as never, links: linksOf(f) }), await this.items(s));
     this.announce(s, made.id, made.revision);
     return made;
