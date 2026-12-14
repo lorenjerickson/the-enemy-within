@@ -1,0 +1,38 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import type { ChangeCharacter, Character, CreateCharacter, ScopeRef } from "@wanderlust/contracts";
+import { draftsAt } from "../lib/scope";
+
+/** A campaign's characters' server actions (F3a), through the typed client with the person's token. */
+const path = (s: ScopeRef) => `/worlds/${s.worldId}/campaigns/${s.campaignId}`;
+/** A refusal naming what's wrong ("There's no such …", "The health …", "… can't go in the … slot") is for the person. */
+const message = (e: { error: string; message: string }) =>
+  e.error === "invalid" && !/^(There's no such|The |.+ can't go in the )/.test(e.message) ? "Please check what you entered." : e.message;
+const fresh = (s: ScopeRef) => revalidatePath(`${path(s)}/characters`, "layout");
+
+export type Answer<T, S = never> = { ok: true; value: T } | { ok: false; message: string; saved?: S };
+
+export async function getCharacter(scope: ScopeRef, id: string): Promise<Answer<Character>> {
+  const r = await (await draftsAt(scope)).characters.get(id);
+  return r.ok ? r : { ok: false, message: message(r.error) };
+}
+
+export async function addCharacter(scope: ScopeRef, fields: CreateCharacter["fields"]): Promise<Answer<Character>> {
+  const r = await (await draftsAt(scope)).characters.add(fields);
+  if (!r.ok) return { ok: false, message: message(r.error) };
+  fresh(scope);
+  return r;
+}
+
+export async function saveCharacter(scope: ScopeRef, loaded: Character, changes: ChangeCharacter["fields"]): Promise<Answer<Character, Character>> {
+  const r = await (await draftsAt(scope)).characters.save(loaded, changes);
+  if (r.ok) { fresh(scope); return r; }
+  return { ok: false, message: message(r.error), ...("saved" in r ? { saved: r.saved } : {}) };
+}
+
+export async function removeCharacter(scope: ScopeRef, loaded: Character): Promise<Answer<null>> {
+  const r = await (await draftsAt(scope)).characters.remove(loaded);
+  if (!r.ok) return { ok: false, message: message(r.error) };
+  fresh(scope);
+  return { ok: true, value: null };
+}
