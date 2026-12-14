@@ -4,7 +4,7 @@ Tier 2's third area ([greenfield-plan.md](../greenfield-plan.md) F3): G0a C1–C
 creature; whose it is; a player's character; health; inventory; ranks), with inventory and equipment redesigned
 simpler (BACKLOG 44). The model is settled in G0b section 6 (M27–M35) and G0d section 6 (D17: a character is an
 artifact over its creature; `player_character`, `character_state`, `item_instance`). Drafted 2026-12-14 after Loren's
-"plan F3"; **waiting for Loren's approval.**
+"plan F3"; **Loren answered its three questions 2026-12-14 (below); F3a's tasks are unchanged by them.**
 
 ## F3 is four slices
 
@@ -14,12 +14,12 @@ one uses the earlier ones:
 | Slice | What Loren can do at the end | Uses |
 |---|---|---|
 | **F3a. The GM's characters** (C1, C2, C6 ranks) | In a campaign, a Characters tab: make a named character from any creature; every field reads from the creature until the character has its own ("Its own" / "Use Cave rat's"); give it a profession's rank; see it as the engine assembles it (attributes, speeds, actions, with where each comes from) | F2, G5 |
-| **F3b. Inventory, redesigned** (C5, 44) | A character's gear on one panel: what it wears and holds, and each container with its contents; move anything by picking it and then where it goes, with places it can't go greyed out and saying why; stacks, two-handed items, capacity; the GM adds from the catalogue or takes out | F3a, F2c |
-| **F3c. Players' characters** (C2, C3, C4) | A player's own character in a world: made from a creature the GM lets players choose, at a profession's starting rank, with its starting items; its health rolled once and kept; its sheet; it sits in the Tavern (in no run) with its gear, and its history is recorded | F3a, F3b |
+| **F3b. Inventory, redesigned** (C5, 44) | A character's gear on one panel: what it wears and holds, and each container with its contents; move anything two ways: pick an item, then where it goes (places it can't go greyed out, saying why), or pick a slot or container, then one of the items that fit it from a list; stacks, two-handed items, capacity; the GM adds from the catalogue or takes out | F3a, F2c |
+| **F3c. Players' characters** (C2, C3, C4) | The GM invites a player to a campaign; on first joining by that invitation, the player makes their own character: from one of the world's creatures the GM has marked as a basis for player characters, at a profession's starting rank, with its starting items; its health rolled once and kept; its sheet; it sits in the Tavern (in no run) with its gear, and its history is recorded | F3a, F3b |
 | **F3d. Characters in a run** (C2, C4, C6) | A run's copy of each campaign character, keeping what the run changed when the campaign is updated; characters the GM adds in a run from a creature; the run's roster of living characters off the map; health set and restored by the GM | F3a–F3c, G4 |
 
-Joining and leaving runs (a player's character entering a run and folding back) is F7's, with the Tavern and
-membership. Tokens and placements are F4's. Using gear in play (Refit as a bonus action, what moving costs in a round)
+Joining a campaign by invitation comes forward into F3c (Loren, 2026-12-14). Joining and leaving runs (a player's
+character entering a run and folding back) stays F7's, with the Tavern. Tokens and placements are F4's. Using gear in play (Refit as a bonus action, what moving costs in a round)
 is F6's: F3b's panel is the one the GM and players will use there too, with play adding the cost.
 
 ## Decisions I've taken (say if you want any changed)
@@ -33,20 +33,16 @@ is F6's: F3b's panel is the one the GM and players will use there too, with play
    player's character when it's made (F3c), a campaign character when a run is built (F3d).
 4. **No starter characters or creatures are seeded** (content, not code).
 
-## Questions for Loren
+## Loren's answers (2026-12-14)
 
-1. **How should moving gear work?** (item 44; today: the GM fills containers on the character's page, players use
-   Move… menus out of combat and Refit in rounds.) Recommended: **pick, then place**: click an item, the places it
-   can go light up (a slot, a hand, a container with room) and those it can't are greyed out with the reason
-   ("Both hands are full", "The pack is full"); click a place to put it there. Works the same with a mouse or a touch
-   screen, and in the GM's editor, the Tavern and play. Alternatives: drag and drop (quicker with a mouse, poor on
-   touch, harder to make accessible), or one "Put it…" menu on each item listing every place it can go.
-2. **Which creatures can players start from?** C3 says Human, but there are no built-in creatures. Recommended: the
-   GM ticks "Players can choose this" on a creature (Human, say); a player chooses among those, and if there's only
-   one it's chosen for them.
-3. **Who makes a player's character in F3c?** Players joining a world comes with F7 (membership). Recommended: in
-   F3c the GM makes a character for a player (by their email) and the player sees it on their home page and opens its
-   sheet; a player making their own from the world's page arrives with F7.
+1. **Moving gear works two ways** (item 44): **pick, then place** (click an item; the places it can go light up, and
+   those it can't are greyed out with the reason, like "Both hands are full"), and **place, then pick** (touch a slot
+   or a container, and a list of the items that fit it comes up to choose from). The same panel serves the GM's
+   editor, the Tavern and play.
+2. **Which creatures players start from:** in the world, the GM chooses which of the world's creatures can be the
+   basis of a player's character (a campaign's own creatures can't).
+3. **Who makes a player's character:** the player, when they first join a campaign by the GM's invitation. So F3c
+   adds inviting a player to a campaign (the account invitation from G2 is for the whole app).
 
 ## F3a. The GM's characters: tasks
 
