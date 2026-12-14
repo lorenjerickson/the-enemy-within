@@ -22,7 +22,7 @@ import { capital, gearOf, settleCopies } from "./f2c.items.ts";
  */
 
 /** The fields a creature keeps (its equipment's slots are `slots`; what's in them, links). */
-const STORED = ["name", "type", "description", "height", "health", "attributes", "movement", "effects", "actions"] as const;
+const STORED = ["name", "type", "description", "height", "health", "attributes", "movement", "effects", "actions", "playable"] as const;
 export const PICTURES = { image: "image", tokenOverhead: "token-overhead", tokenSide: "token-side" } as const;
 export const PICTURE_WORDS = { image: "portrait", tokenOverhead: "overhead token", tokenSide: "side-on token" } as const;
 export const equipLink = (slot: string) => `equip:${slot}`;

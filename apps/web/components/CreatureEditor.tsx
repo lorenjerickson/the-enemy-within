@@ -18,11 +18,11 @@ import { useLive } from "./useLive";
  */
 
 type Key = keyof CreatureFields;
-const KEYS: Key[] = ["name", "type", "description", "height", "health", "attributes", "movement", "image", "tokenOverhead", "tokenSide", "equipment", "effects", "actions"];
+const KEYS: Key[] = ["name", "type", "description", "height", "health", "attributes", "movement", "image", "tokenOverhead", "tokenSide", "equipment", "effects", "actions", "playable"];
 export const CREATURE_TYPES: Record<CreatureFields["type"], string> = { humanoid: "Humanoid", beast: "Beast", aquatic: "Aquatic", elemental: "Elemental" };
 const LABELS: Record<Key, string> = {
   name: "Name", type: "Type", description: "Description", height: "Height", health: "Health dice", attributes: "Attributes", movement: "Speeds",
-  image: "Portrait", tokenOverhead: "Overhead token", tokenSide: "Side-on token", equipment: "Equipment", effects: "Effects it always has", actions: "Actions",
+  image: "Portrait", tokenOverhead: "Overhead token", tokenSide: "Side-on token", equipment: "Equipment", effects: "Effects it always has", actions: "Actions", playable: "Players can start as this",
 };
 const ATTRS = ["might", "intellect", "wisdom", "charisma", "fortitude", "sanity", "agility"] as const;
 const MOVES = ["walking", "running", "swimming", "climbing", "crawling", "jumping", "flying"] as const;
@@ -200,6 +200,9 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
             {healthBad && <span className="error small">Dice, like 2d8+4</span>}
           </label>
         </div>
+        {!scope.campaignId && (
+          <label className="inline"><input type="checkbox" className="tick" checked={!!form.playable} onChange={(e) => set("playable", e.target.checked)} /> Players can start as this</label>
+        )}
         <label>Description <textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={4000} /></label>
         <fieldset className="attributes">
           <legend>Attributes (1–20)</legend>

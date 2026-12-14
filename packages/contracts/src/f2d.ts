@@ -43,6 +43,8 @@ export const CreatureFields = z.object({
   /** Effects it always has: its own copies. */
   effects: z.array(EffectCopy).max(20),
   actions: z.array(ItemAction).max(20),
+  /** F3c: a world creature players can start their character as (absent: not). */
+  playable: z.boolean().optional(),
 });
 export type CreatureFields = z.infer<typeof CreatureFields>;
 

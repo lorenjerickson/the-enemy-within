@@ -146,3 +146,17 @@ F3c is two slices, each one you can try on its own:
    their account if they have none. Adding a player's existing character (in the world, in no campaign) to another
    campaign comes later, after one campaign works.
 5. **Gear stays the character's own `gear`** (F3b); item instances come with runs (F3d).
+
+### F3c1 tasks (approved by Loren, 2026-12-14)
+
+1. Contracts: a creature's `playable` mark (world creatures only; not a character's own value); a campaign's players
+   (who, invited by, when, joined, withdrawn); inviting by email and name; the campaigns a user is invited to.
+2. Store: `campaign_player` (world_id, campaign_id, user_id, invited_by, invited_at, joined_at, withdrawn_at), both
+   stores, with row-level security; the GM invites, lists and withdraws; the player lists their invitations across
+   worlds and joins (owner-run functions, like a spectator's watched runs). Contract tests on both stores.
+3. API: `/worlds/:w/campaigns/:c/players` (GM: list, invite by email, making the account as a player if it's new and
+   emailing the Join link; withdraw) and `/me/campaigns` (the player's invitations; join).
+4. Client calls and tests.
+5. Screens: "Players can start as this" on a world creature; the campaign's Players tab; the Join page; the home
+   page lists campaigns the player is invited to.
+6. Demo chapter; BACKLOG.

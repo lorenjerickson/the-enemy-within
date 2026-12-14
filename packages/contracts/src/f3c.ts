@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+/**
+ * F3c1's contracts: a campaign's players (docs/spec/f3-tasks.md, F3c). The GM invites someone to a campaign by email
+ * (their account is made as a player if they have none); the player sees the campaigns they're invited to, across
+ * worlds, and joins. Making their character comes with F3c2.
+ */
+
+const Id = z.uuid();
+const When = z.iso.datetime({ offset: true });
+
+/** Waiting: invited, not joined yet. Joined: they accepted. Withdrawn: the GM took the invitation back. */
+export const PlayerStatus = z.enum(["waiting", "joined", "withdrawn"]);
+export type PlayerStatus = z.infer<typeof PlayerStatus>;
+
+/** One of a campaign's players, as its GM sees them. */
+export const CampaignPlayer = z.object({
+  userId: Id,
+  email: z.string(),
+  name: z.string().nullable(),
+  status: PlayerStatus,
+  invitedAt: When,
+  joinedAt: When.nullable(),
+  /** Whether the invitation email went out (if not, the GM can share the Join link by hand). */
+  sent: z.boolean(),
+});
+export type CampaignPlayer = z.infer<typeof CampaignPlayer>;
+
+export const CampaignPlayers = z.object({ players: z.array(CampaignPlayer) });
+export type CampaignPlayers = z.infer<typeof CampaignPlayers>;
+
+/** The GM invites someone to the campaign by email, with their name if the account is new. */
+export const InvitePlayer = z.object({ email: z.email().max(320), name: z.string().trim().min(1).max(120).optional() });
+export type InvitePlayer = z.infer<typeof InvitePlayer>;
+
+/** A campaign the signed-in person is invited to or has joined (their home page and the Join page). */
+export const MyCampaign = z.object({
+  worldId: Id,
+  worldName: z.string(),
+  campaignId: Id,
+  campaignName: z.string(),
+  gmName: z.string().nullable(),
+  status: PlayerStatus.exclude(["withdrawn"]),
+  invitedAt: When,
+  joinedAt: When.nullable(),
+});
+export type MyCampaign = z.infer<typeof MyCampaign>;
+
+export const MyCampaigns = z.object({ campaigns: z.array(MyCampaign) });
+export type MyCampaigns = z.infer<typeof MyCampaigns>;
