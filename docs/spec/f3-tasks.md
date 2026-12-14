@@ -73,3 +73,43 @@ is F6's: F3b's panel is the one the GM and players will use there too, with play
 9. **Close-out:** tests, typecheck, build; BACKLOG; report; wait for "merge".
 
 F3b–F3d each get their own task list when the slice before is merged.
+
+## F3b. Inventory, redesigned: tasks
+
+### What Loren can try at the end
+
+On a campaign character's page, a **Gear** panel: each slot its creature has, with what's in it, and every container
+with its contents (stacks with their counts). Two ways to move anything:
+
+- **Pick, then place:** click an item (on the character, or "Add from the catalogue"); every slot and container
+  lights up if it can go there, or is greyed out saying why ("Both hands are full", "The Backpack is full",
+  "A Lantern doesn't go on the feet").
+- **Place, then pick:** click a slot or a container; a list of what fits comes up (the character's other gear and the
+  campaign's catalogue), anything that can't go there greyed out with the reason.
+
+Stacks fill to the item's most a stack, then take a new place in the container; a two-handed item takes both hands;
+a container holds as many stacks as its capacity; take anything out. Saved with the character, refused with the same
+reasons if anything doesn't fit. Until its gear is changed, a character's gear is its creature's equipment ("From
+Cave rat"); "Use Cave rat's" gives it back.
+
+### Decisions
+
+1. **A campaign character's gear is part of its definition** (F3 decision 3): one own value, `gear`, holding what's
+   in each slot and in each container, with counts. No item instances yet: they come when a character's gear changes
+   in play or in the Tavern (F3c, F3d), and the same panel then edits those.
+2. **Containers hold stacks** (a capacity of 3 is three stacks), and can hold containers, at most three deep.
+3. **The slots are the creature's** (the slots it has); a character's gear can't add slots.
+
+### Tasks (branch m/f3b)
+
+1. **Contracts:** `Gear` (each slot: the item in it, its count, and if a container, its contents, nested), the
+   character's own `gear`, and the character's gear as read.
+2. **Engine `gear.ts`:** where an item can go and why not (slot fits, hands, capacity, stack size, depth, not inside
+   itself), what fits a place, put, take out, move; the equipment a gear wears (for what it can do). Tests.
+3. **API:** a character's gear checked on save (every item in the campaign, every rule), refused naming the first
+   problem; read as its own or the creature's; what it can do from the gear it wears. Tests on both stores.
+4. **Client:** carried through; a test.
+5. **Screen:** the Gear panel on the character page, both ways of moving, add from the catalogue, take out.
+6. **Demo** chapter.
+7. **Journeys** in a browser, locally, then staging after Loren's push.
+8. **Close-out:** tests, typecheck, build, BACKLOG, report.
