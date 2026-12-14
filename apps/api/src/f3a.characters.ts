@@ -32,7 +32,7 @@ const linkTo = (f: Folded, kind: string) => f.links.find((l) => l.kind === kind)
 /** An item as the gear rules see it (F3b). */
 const gearItem = (i: { id: string; fields: Record<string, unknown> }): GearItem => {
   const g = gearOf(i.fields);
-  return { id: i.id, name: String(i.fields.name), slots: g.slots, hands: g.hands, maxStack: g.stackable ? g.maxStack ?? null : null, capacity: g.capacity };
+  return { id: i.id, name: String(i.fields.name), slots: g.slots, hands: g.hands, maxStack: g.stackable ? g.maxStack ?? null : null, capacity: g.capacity, size: g.size };
 };
 
 /**

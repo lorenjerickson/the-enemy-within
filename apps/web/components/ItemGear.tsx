@@ -31,6 +31,13 @@ export function GearFields({ form, set }: { form: ItemFields; set: Set }) {
         </label>
         {form.type === "armor" && <label>Defense dice <input className="dice" value={g.defense} onChange={(e) => set("defense", e.target.value.trim())} placeholder="e.g. 1d4" /></label>}
         {form.type === "container" && <label>Capacity (items or stacks) <input type="number" min={1} value={g.capacity ?? ""} onChange={(e) => set("capacity", num(e.target.value))} /></label>}
+        {form.type === "container" && (
+          <label>Size (holds only smaller containers)
+            <select value={g.size ?? "medium"} onChange={(e) => set("size", e.target.value as "small" | "medium" | "large")}>
+              <option value="small">Small, like a pouch</option><option value="medium">Medium, like a belt</option><option value="large">Large, like a backpack</option>
+            </select>
+          </label>
+        )}
       </div>
       {form.type === "weapon" && (
         <div className="row">

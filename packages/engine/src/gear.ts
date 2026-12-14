@@ -9,14 +9,15 @@ import type { EquipSlot } from "./itemTypes.ts";
 export type Stack = { item: string; count: number; contents: Stack[] };
 export type Gear = Partial<Record<EquipSlot, Stack | null>>;
 /** What the rules need of an item. */
-export type GearItem = { id: string; name: string; slots: EquipSlot[]; hands: number; maxStack: number | null; capacity: number | null };
+export type GearItem = { id: string; name: string; slots: EquipSlot[]; hands: number; maxStack: number | null; capacity: number | null; size?: "small" | "medium" | "large" | null };
 /** A stack in the gear: the slot, then the index at each level of containers ([] is the slot's own stack). */
 export type At = { slot: EquipSlot; path: number[] };
 /** Where something goes: into a slot (`into` absent), or into the container at `into` under that slot. */
 export type Target = { slot: EquipSlot; into?: number[] };
 
-/** How deep containers go: a slot's container, one in it, one in that. */
-export const MAX_DEPTH = 3;
+/** A container holds only containers smaller than itself (so nesting ends: a backpack, a belt in it, a pouch in that). */
+const SIZES = { small: 1, medium: 2, large: 3 } as const;
+const sizeOf = (i: GearItem) => SIZES[i.size ?? "medium"];
 const HANDS: EquipSlot[] = ["main hand", "off hand"];
 
 const most = (i: GearItem) => i.maxStack ?? 1;
@@ -99,7 +100,7 @@ export function whyNot(g: Gear, slots: EquipSlot[], list: GearItem[], itemId: st
   if (!box) return "That container isn't there.";
   const boxItem = items.get(box.item);
   if (!boxItem?.capacity) return `The ${nameOf(items, box.item)} isn't a container.`;
-  if (item.capacity && into.length + 1 >= MAX_DEPTH) return "Containers go only three deep.";
+  if (item.capacity && sizeOf(item) >= sizeOf(boxItem)) return `Only smaller containers go in the ${boxItem.name}.`;
   if (room(box, item, count, boxItem.capacity) < count) return `The ${boxItem.name} is full.`;
   return null;
 }

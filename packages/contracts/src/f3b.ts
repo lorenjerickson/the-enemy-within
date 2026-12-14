@@ -9,7 +9,7 @@ import { EquipSlot } from "./f2c.ts";
 
 const Id = z.uuid();
 
-/** Some of one item: how many, and if it's a container, what's in it (stacks again, at most three deep). */
+/** Some of one item: how many, and if it's a container, what's in it (stacks again; a container holds only smaller containers). */
 export type Stack = { item: string; count: number; contents: Stack[] };
 export const Stack: z.ZodType<Stack> = z.lazy(() => z.object({
   item: Id,

@@ -12,7 +12,7 @@ import { EffectsWhileEquipped, GearFields, ItemActions } from "./ItemGear";
 type Key = keyof ItemFields;
 const KEYS: Key[] = [
   "name", "type", "description", "image", "weight", "value", "rarity", "quality",
-  "durability", "defense", "damage", "attack", "rangeFt", "hands", "slots", "stackable", "maxStack", "capacity", "effects", "actions",
+  "durability", "defense", "damage", "attack", "rangeFt", "hands", "slots", "stackable", "maxStack", "capacity", "size", "effects", "actions",
 ];
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const shown = (k: Key, v: unknown) =>

@@ -17,6 +17,7 @@ export function gearItemOf(i: Item): GearItem {
     id: i.id, name: i.fields.name, slots: (f.slots as EquipSlot[] | undefined) ?? [], hands: (f.hands as number | undefined) ?? 0,
     maxStack: f.stackable ? ((f.maxStack as number | null | undefined) ?? null) : null,
     capacity: f.type === "container" ? ((f.capacity as number | null | undefined) ?? null) : null,
+    size: (f.size as GearItem["size"] | undefined) ?? null,
   };
 }
 const same = (a: Target, b: Target) => a.slot === b.slot && JSON.stringify(a.into ?? null) === JSON.stringify(b.into ?? null);

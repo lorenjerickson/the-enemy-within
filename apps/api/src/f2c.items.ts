@@ -29,7 +29,7 @@ function fitted(type: string | undefined, g: ItemGear): ItemGear {
     ...g,
     ...(type === "armor" ? {} : { defense: "" }),
     ...(type === "weapon" ? {} : { damage: "", attack: "", rangeFt: 5 }),
-    ...(type === "container" ? {} : { capacity: null }),
+    ...(type === "container" ? {} : { capacity: null, size: null }),
     ...(g.stackable ? {} : { maxStack: null }),
   };
 }

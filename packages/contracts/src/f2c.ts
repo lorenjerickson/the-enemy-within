@@ -44,6 +44,8 @@ export const ItemGear = z.object({
   maxStack: z.number().int().min(2).max(9999).nullable(),
   /** A container: how many items or stacks it holds. */
   capacity: z.number().int().min(1).max(9999).nullable(),
+  /** A container's size (F3b): a container holds only containers smaller than itself; none reads as medium. */
+  size: z.enum(["small", "medium", "large"]).nullable(),
   effects: z.array(ItemEffect).max(20),
   actions: z.array(ItemAction).max(20),
 });
@@ -52,5 +54,5 @@ export type ItemGear = z.infer<typeof ItemGear>;
 /** What an item saved before F2c reads as. */
 export const NO_GEAR: ItemGear = {
   durability: 100, defense: "", damage: "", attack: "", rangeFt: 5, hands: 0, slots: [], stackable: false, maxStack: null,
-  capacity: null, effects: [], actions: [],
+  capacity: null, size: null, effects: [], actions: [],
 };

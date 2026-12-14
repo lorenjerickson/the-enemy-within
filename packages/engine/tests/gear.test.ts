@@ -4,9 +4,10 @@ import { fromEquipment, gearProblems, move, put, stacks, take, targets, whyNot, 
 
 const item = (id: string, name: string, more: Partial<GearItem> = {}): GearItem => ({ id, name, slots: [], hands: 0, maxStack: null, capacity: null, ...more });
 const items = [
-  item("pack", "Backpack", { slots: ["back"], capacity: 2 }),
+  item("pack", "Backpack", { slots: ["back"], capacity: 2, size: "large" }),
   item("pouch", "Pouch", { slots: ["waist"], capacity: 1 }),
-  item("box", "Tinderbox", { capacity: 1 }),
+  item("sack", "Sack", { slots: ["back"], capacity: 4, size: "large" }),
+  item("box", "Tinderbox", { capacity: 1, size: "small" }),
   item("arrow", "Arrow", { maxStack: 20 }),
   item("club", "Club", { slots: ["main hand", "off hand"], hands: 1 }),
   item("bow", "Longbow", { slots: ["main hand"], hands: 2 }),
@@ -40,12 +41,13 @@ test("a container holds as many stacks as its capacity; stacks fill to their mos
   assert.equal(whyNot(g, S, items, "club", 1, { slot: "back", into: [0] }), "The Arrow isn't a container.");
 });
 
-test("containers go in containers, three deep at most, and nothing goes inside itself", () => {
+test("a container holds only smaller containers, and nothing goes inside itself", () => {
   let g: Gear = { back: one("pack") };
   g = put(g, items, one("pouch"), { slot: "back", into: [] });
   assert.equal(whyNot(g, S, items, "box", 1, { slot: "back", into: [0] }), null, "a third container");
+  assert.equal(whyNot(g, S, items, "sack", 1, { slot: "back", into: [] }), "Only smaller containers go in the Backpack.");
   const deep = put(g, items, one("box"), { slot: "back", into: [0] });
-  assert.equal(whyNot(deep, S, items, "box", 1, { slot: "back", into: [0, 0] }), "Containers go only three deep.");
+  assert.equal(whyNot(deep, S, items, "box", 1, { slot: "back", into: [0, 0] }), "Only smaller containers go in the Tinderbox.");
   assert.equal(whyNot(g, S, items, "pouch", 1, { slot: "back", into: [0] }, { slot: "back", path: [0] }), "The Pouch can't go inside itself.");
   assert.equal(whyNot(g, S, items, "arrow", 1, { slot: "back", into: [0] }), null);
   assert.deepEqual(targets(g, ["back"], items).map((t) => t.name), ["the back", "the Backpack on the back", "the Pouch in the Backpack"]);

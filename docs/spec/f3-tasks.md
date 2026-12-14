@@ -97,7 +97,7 @@ Cave rat"); "Use Cave rat's" gives it back.
 1. **A campaign character's gear is part of its definition** (F3 decision 3): one own value, `gear`, holding what's
    in each slot and in each container, with counts. No item instances yet: they come when a character's gear changes
    in play or in the Tavern (F3c, F3d), and the same panel then edits those.
-2. **Containers hold stacks** (a capacity of 3 is three stacks), and can hold containers, at most three deep.
+2. **Containers hold stacks** (a capacity of 3 is three stacks), and can hold containers smaller than themselves: each container is small (a pouch), medium (a belt) or large (a backpack); one with no size reads as medium (Loren, 2026-12-14, so containers can't nest without end).
 3. **The slots are the creature's** (the slots it has); a character's gear can't add slots.
 
 ### Tasks (branch m/f3b)
