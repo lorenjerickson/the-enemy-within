@@ -7,6 +7,11 @@ export type CampaignSummary = { id: CampaignId; name: string; pinnedWorldVersion
 export type WatchedRun = { worldId: WorldId; campaignId: CampaignId; runId: RunId; runName: string; worldName: string; status: "not-started" | "in-session" | "between-sessions" | "ended"; session: number };
 export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pinnedCampaignVersionId: VersionId | null };
 
+/** F3c: one of a campaign's players (invited by its GM; joined once they accept; withdrawn if the GM took it back). */
+export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null };
+/** F3c: a campaign someone is invited to (or has joined), in any world; withdrawn invitations aren't listed. */
+export type InvitedCampaign = { worldId: WorldId; worldName: string; campaignId: CampaignId; campaignName: string; gmUserId: UserId; invitedAt: Date; joinedAt: Date | null };
+
 /** What a user opened last (F1): each level kept until another of that level is opened. */
 export type OpenedLast = { worldId: WorldId | null; campaignId: CampaignId | null; runId: RunId | null };
 
@@ -46,6 +51,19 @@ export interface ScopesRepository {
    * (the world never had it), false ever after, so the GM's deletions stay deleted. GM only.
    */
   claimStarterEffects(scope: WorldScope): Promise<boolean>;
+  /**
+   * F3c: the campaign's GM invites an account to play in it. Inviting again changes nothing, unless it was withdrawn:
+   * then it's a new invitation. GM only; not found for no account.
+   */
+  invitePlayer(scope: CampaignScope, user: UserId): Promise<void>;
+  /** F3c: the GM takes back an invitation not yet accepted; refused ("joined") once they've joined. GM only. */
+  withdrawPlayer(scope: CampaignScope, user: UserId): Promise<void>;
+  /** F3c: the campaign's players, for its GM, oldest invitation first. */
+  campaignPlayers(scope: CampaignScope): Promise<CampaignPlayerRow[]>;
+  /** F3c: the campaigns this user is invited to or has joined, in any world (not withdrawn), by campaign name. */
+  invitedTo(user: UserId): Promise<InvitedCampaign[]>;
+  /** F3c: the user accepts an invitation to the campaign (joining again changes nothing); not found if not invited. */
+  joinCampaign(user: UserId, campaign: CampaignId): Promise<void>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */
   removeSpectator(scope: RunScope, user: UserId): Promise<void>;
   /** Who is admitted to watch the run, for its GM. */

@@ -92,6 +92,13 @@
       "when": 1797098250207,
       "tag": "0012_f2a_starter_effects",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797219608895,
+      "tag": "0013_f3c_campaign_players",
+      "breakpoints": true
     }
   ]
 }

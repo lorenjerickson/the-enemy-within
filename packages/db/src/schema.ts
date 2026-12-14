@@ -473,6 +473,27 @@ export const WORLD_TABLES = [
 ] as const;
 
 /**
+ * F3c: a campaign's players. The GM invites an account; it's joined once they accept, withdrawn if the GM takes it back.
+ * World data (row security by world), and each player reads their own rows across worlds through an owner-run function.
+ */
+export const campaignPlayer = pgTable(
+  "campaign_player",
+  {
+    worldId: uuid("world_id").notNull(),
+    campaignId: uuid("campaign_id").notNull(),
+    userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+    invitedBy: uuid("invited_by").notNull().references(() => appUser.id),
+    invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.campaignId, t.userId] }),
+    foreignKey({ columns: [t.worldId, t.campaignId], foreignColumns: [campaign.worldId, campaign.id] }),
+  ],
+);
+
+/**
  * What a user opened last (F1, A6): the world, campaign and run, each kept until another of its level is opened, so the
  * dashboard can mark and list them first. One row per user, only theirs (row security on app_user_id()).
  */

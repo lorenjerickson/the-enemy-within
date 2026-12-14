@@ -40,7 +40,9 @@ import {
   type PublishedVersion,
   type AuthoringScope,
   type CampaignScope,
+  type CampaignPlayerRow,
   type CampaignSummary,
+  type InvitedCampaign,
   type FoldedArtifact,
   type FoldedLink,
   type Invitation,
@@ -296,6 +298,32 @@ export function postgresRepositories(pool: pg.Pool) {
     claimStarterEffects: (s: WorldScope) => scoped(s, async (c) => {
       await asGm(c, s);
       return !!(await c.query("UPDATE world SET starter_effects_at = now() WHERE id = $1 AND starter_effects_at IS NULL", [s.worldId])).rowCount;
+    }),
+    invitePlayer: (s: CampaignScope, userId: UserId) => scoped(s, async (c) => {
+      await asGm(c, s);
+      if (!isId(userId) || !(await byIdIn(c, userId))) throw notFound("No such account.");
+      await c.query(`INSERT INTO campaign_player (world_id, campaign_id, user_id, invited_by) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (world_id, campaign_id, user_id) DO UPDATE SET invited_by = EXCLUDED.invited_by, invited_at = now(), joined_at = NULL, withdrawn_at = NULL
+        WHERE campaign_player.withdrawn_at IS NOT NULL`, [s.worldId, s.campaignId, userId, s.userId]);
+    }),
+    withdrawPlayer: (s: CampaignScope, userId: UserId) => scoped(s, async (c) => {
+      await asGm(c, s);
+      if (!isId(userId)) return;
+      const p = (await c.query("SELECT joined_at, withdrawn_at FROM campaign_player WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, userId])).rows[0];
+      if (!p || p.withdrawn_at) return;
+      if (p.joined_at) throw refused("joined", "They've already joined.");
+      await c.query("UPDATE campaign_player SET withdrawn_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, userId]);
+    }),
+    campaignPlayers: (s: CampaignScope) => scoped(s, async (c) => {
+      await asGm(c, s);
+      return (await c.query("SELECT * FROM campaign_player WHERE campaign_id = $1 ORDER BY invited_at, user_id", [s.campaignId])).rows
+        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at }));
+    }),
+    invitedTo: (user: UserId) => ctx({ userId: user }, async (c) =>
+      (await c.query("SELECT * FROM my_campaigns() ORDER BY campaign_name")).rows
+        .map((r): InvitedCampaign => ({ worldId: r.world_id, worldName: r.world_name, campaignId: r.campaign_id, campaignName: r.campaign_name, gmUserId: r.gm_user_id, invitedAt: r.invited_at, joinedAt: r.joined_at }))),
+    joinCampaign: (user: UserId, campaign: CampaignId) => ctx({ userId: user }, async (c) => {
+      if (!isId(campaign) || !(await c.query("SELECT join_campaign($1) AS ok", [campaign])).rows[0].ok) throw notFound();
     }),
     admitSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
       await asGm(c, s);

@@ -33,7 +33,7 @@ import { typedByKind, type FoldedArtifact, type FoldedLink, type LayerEntry, typ
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
-import type { CampaignSummary, OpenedLast, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
+import type { CampaignPlayerRow, CampaignSummary, InvitedCampaign, OpenedLast, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
 
 type User = { id: UserId; email: string; name: string | null; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
 type Layer = { worldId: WorldId; id: LayerId; kind: LayerKind; scopeId: string; parent: LayerId | null };
@@ -139,6 +139,7 @@ export function inMemoryRepositories() {
       const u = users.get(i.userId);
       if (i.acceptedAt || u?.auth0Subject) throw refused("accepted", "That invitation has been accepted; remove the account instead.");
       invitations.delete(id);
+      if (u) for (const all of players.values()) all.delete(u.id); // its campaign places go with it (F3c)
       if (u && ![...watchers.values()].some((s) => s.has(u.id))) users.delete(u.id);
       else if (u) u.removedAt ??= new Date();
     },
@@ -190,6 +191,7 @@ export function inMemoryRepositories() {
     return r;
   };
   const opened = new Map<UserId, OpenedLast>();
+  const players = new Map<CampaignId, Map<UserId, CampaignPlayerRow>>(); // F3c
 
   const scopes: ScopesRepository = {
     async createWorld(gm, name, namingTheme = null) {
@@ -257,6 +259,44 @@ export function inMemoryRepositories() {
     },
     async runs(scope) {
       return [...runs.values()].filter((r) => r.worldId === scope.worldId && r.campaignId === scope.campaignId).map(runSummary).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async invitePlayer(scope: CampaignScope, userId: UserId) {
+      asGm(scope);
+      campaignOf(scope);
+      if (!users.get(userId)) throw notFound("No such account.");
+      const all = players.get(scope.campaignId) ?? new Map<UserId, CampaignPlayerRow>();
+      const was = all.get(userId);
+      if (!was || was.withdrawnAt) all.set(userId, { userId, invitedBy: scope.userId, invitedAt: new Date(), joinedAt: null, withdrawnAt: null });
+      players.set(scope.campaignId, all);
+    },
+    async withdrawPlayer(scope: CampaignScope, userId: UserId) {
+      asGm(scope);
+      campaignOf(scope);
+      const p = players.get(scope.campaignId)?.get(userId);
+      if (!p || p.withdrawnAt) return;
+      if (p.joinedAt) throw refused("joined", "They've already joined.");
+      p.withdrawnAt = new Date();
+    },
+    async campaignPlayers(scope: CampaignScope) {
+      asGm(scope);
+      campaignOf(scope);
+      return [...(players.get(scope.campaignId)?.values() ?? [])].map((p) => ({ ...p })).sort((a, b) => +a.invitedAt - +b.invitedAt);
+    },
+    async invitedTo(userId: UserId) {
+      const out: InvitedCampaign[] = [];
+      for (const [cid, all] of players) {
+        const p = all.get(userId);
+        const c = campaigns.get(cid);
+        if (!p || p.withdrawnAt || !c) continue;
+        const w = worldOf(c.worldId);
+        out.push({ worldId: w.id, worldName: w.name, campaignId: c.id, campaignName: c.name, gmUserId: w.gmUserId, invitedAt: p.invitedAt, joinedAt: p.joinedAt });
+      }
+      return out.sort((a, b) => a.campaignName.localeCompare(b.campaignName));
+    },
+    async joinCampaign(userId: UserId, campaignId: CampaignId) {
+      const p = players.get(campaignId)?.get(userId);
+      if (!p || p.withdrawnAt) throw notFound();
+      p.joinedAt ??= new Date();
     },
     async admitSpectator(scope: RunScope, userId: UserId) {
       asGm(scope);
