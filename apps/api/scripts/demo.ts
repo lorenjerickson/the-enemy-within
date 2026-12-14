@@ -284,6 +284,19 @@ try {
   const tooMany = await t.call(`${cw}/characters/${pip.id}`, loren, { method: "PATCH", ifMatch: filled.revision, json: { fields: { own: { gear: gearOf(6) } } } });
   say(`  refused: ${tooMany.body.message}`);
 
+  say("\nF3c1: a campaign's players: the GM invites by email (the account is made if it's new), the email links to the Join page; they join");
+  const cplayers = `${cw}/players`;
+  const inviteAda = (await t.call(cplayers, loren, { method: "POST", json: { email: "ada@example.test", name: "Ada" } })).body;
+  say(`  invited ${inviteAda.player.name}: ${inviteAda.player.status}; the email: "${outbox.sent.at(-1)!.subject}", linking ${inviteAda.player.link.replace(/^https?:\/\/[^/]+/, "")}`);
+  const adaToken = await t.token("email|ada", "ada@example.test");
+  const adaSees = (await t.call("/me/campaigns", adaToken)).body.campaigns[0];
+  say(`  Ada's home page: ${adaSees.campaignName} in ${adaSees.worldName}, run by ${adaSees.gmName}: ${adaSees.status}`);
+  await t.call(`/me/campaigns/${adaSees.campaignId}/join`, adaToken, { method: "POST", json: {} });
+  const nowPlayers = (await t.call(cplayers, loren)).body.players;
+  say(`  the Players tab: ${nowPlayers.map((p: { name: string; status: string }) => `${p.name} ${p.status}`).join(", ")}`);
+  const cannotWithdraw = await t.call(`${cplayers}/${inviteAda.player.userId}`, loren, { method: "DELETE" });
+  say(`  withdrawing her now, refused: ${cannotWithdraw.body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();
