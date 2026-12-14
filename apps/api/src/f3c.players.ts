@@ -1,10 +1,20 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
-import { InvitePlayer, type CampaignPlayer, type CampaignPlayers, type InvitedPlayer, type MyCampaigns } from "@wanderlust/contracts";
-import type { CampaignId, UserId } from "@wanderlust/domain";
-import { notFound, refused, type Account, type CampaignPlayerRow, type CampaignScope } from "@wanderlust/services";
+import {
+  InvitePlayer, MakeCharacter, RollHealth, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
+  type MakeOptions, type MyCampaigns, type MyCharacter,
+} from "@wanderlust/contracts";
+import type { ArtifactId, CampaignId, UserId } from "@wanderlust/domain";
+import { creatureLine } from "@wanderlust/engine/creatureCard";
+import { rollEach, totalOf } from "@wanderlust/engine/dice";
+import { fromEquipment, put, whyNot, type Gear } from "@wanderlust/engine/gear";
+import {
+  invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace,
+} from "@wanderlust/services";
+import { campaignWorld, characterView, gearItem, linksOf, storedOf } from "./f3a.characters.ts";
+import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
-import { MAILER, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
+import { MAILER, OBJECTS, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
 import { campaignInvitationMail } from "./mail/invitation.ts";
 import type { Mailer } from "./mail/mailer.ts";
 
@@ -24,6 +34,7 @@ const playerView = (base: string, campaignId: string, p: CampaignPlayerRow, a: A
   invitedAt: p.invitedAt.toISOString(),
   joinedAt: p.joinedAt?.toISOString() ?? null,
   link: joinLink(base, campaignId),
+  characterName: null,
 });
 
 @Controller("worlds/:w/campaigns/:c/players")
@@ -37,7 +48,8 @@ export class CampaignPlayersController {
 
   private async view(s: CampaignScope, rows: CampaignPlayerRow[]) {
     const accounts = await Promise.all(rows.map((p) => this.repos.accounts.byId(p.userId)));
-    return rows.map((p, i) => playerView(this.settings.appBaseUrl, s.campaignId, p, accounts[i]));
+    const names = new Map((await this.repos.authoring.list(s, "character")).map((c) => [c.id as string, String(c.fields.name)]));
+    return rows.map((p, i) => ({ ...playerView(this.settings.appBaseUrl, s.campaignId, p, accounts[i]), characterName: p.characterId ? names.get(p.characterId) ?? null : null }));
   }
 
   @Get()
@@ -121,4 +133,128 @@ export class MyCampaignsController {
   }
 }
 
-export const F3C_CONTROLLERS = [CampaignPlayersController, MyCampaignsController];
+const healthOf = (p: PlayerPlace): HealthRoll | null =>
+  p.healthDice && p.healthRolls ? { dice: p.healthDice, rolls: p.healthRolls, total: totalOf(p.healthDice, p.healthRolls) } : null;
+
+/**
+ * F3c2a: a joined player making their character in the campaign (docs/spec/f3-tasks.md). They choose from the creatures
+ * the GM marked "Players can start as this", a profession (its first rank, whose starting items go in its gear), and
+ * the world's images; they press Roll for health (rolled here when pressed, kept, never rerolled); then they make it.
+ */
+@Controller("worlds/:w/campaigns/:c/my-character")
+@Needs({ as: "player" })
+export class MyCharacterController {
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(OBJECTS) private readonly objects: ObjectStore | null) {}
+  private scope = (req: unknown) => signed(req).scope as CampaignScope;
+
+  private async playable(s: CampaignScope) {
+    const items = new Set((await this.repos.authoring.list(s, "item")).map((i) => i.id as string));
+    return (await this.repos.authoring.list(s, "creature")).filter((c) => c.fields.playable === true)
+      .map((c) => ({ id: c.id, fields: creatureFieldsOf(c.fields, c.links, items) }));
+  }
+
+  @Get("options")
+  async options(@Req() req: unknown): Promise<MakeOptions> {
+    const s = this.scope(req);
+    const [campaign, creatures, professions, ranks, items, images] = await Promise.all([
+      this.repos.scopes.campaign(s), this.playable(s), this.repos.authoring.list(s, "profession"), this.repos.authoring.list(s, "rank"),
+      this.repos.authoring.list(s, "item"), listMedia(this.repos.authoring, this.repos.media, s, { kind: "image" }),
+    ]);
+    const itemName = new Map(items.map((i) => [i.id as string, String(i.fields.name)]));
+    const url = async (id: string) => (this.objects ? await this.objects.viewUrl(mediaKey(s.worldId, id), VIEW_SECONDS).catch(() => null) : null);
+    return {
+      campaignName: campaign.name,
+      creatures: creatures.map((c) => ({
+        id: c.id, name: c.fields.name, card: creatureLine(c.fields), description: c.fields.description, health: c.fields.health,
+        image: c.fields.image, tokenOverhead: c.fields.tokenOverhead, tokenSide: c.fields.tokenSide,
+      })),
+      professions: professions.map((p) => {
+        const first = ranks.find((r) => r.links.some((l) => l.kind === "profession" && l.to === p.id) && !r.links.some((l) => l.kind === "follows"));
+        return {
+          id: p.id, name: String(p.fields.name), description: String(p.fields.description ?? ""),
+          firstRank: first ? { id: first.id, name: String(first.fields.name), startsWith: first.links.filter((l) => l.kind === "starts-with").map((l) => itemName.get(l.to) ?? "").filter(Boolean) } : null,
+        };
+      }),
+      images: await Promise.all(images.map(async (m) => ({ id: m.id, name: m.name, url: await url(m.id) }))),
+    };
+  }
+
+  private async mine(s: CampaignScope): Promise<MyCharacter> {
+    const place = await this.repos.scopes.myPlace(s);
+    const f = place.characterId ? await this.repos.authoring.get(s, "character", place.characterId) : undefined;
+    return { health: healthOf(place), character: f ? characterView(f, await campaignWorld(this.repos, s)) : null };
+  }
+
+  @Get()
+  get(@Req() req: unknown) {
+    return this.mine(this.scope(req));
+  }
+
+  /** The player pressed Roll: the chosen creature's health dice, rolled now, once. */
+  @Post("roll")
+  async roll(@Req() req: unknown, @Body() body: unknown): Promise<MyCharacter> {
+    const s = this.scope(req);
+    const { creature } = RollHealth.parse(body);
+    const c = (await this.playable(s)).find((x) => x.id === creature);
+    if (!c) throw invalid("Choose one of the creatures you can start as.");
+    const rolled = rollEach(c.fields.health);
+    await this.repos.scopes.recordHealthRoll(s, c.fields.health, rolled.dice.map((d) => d.value));
+    return this.mine(s);
+  }
+
+  @Post()
+  async make(@Req() req: unknown, @Body() body: unknown): Promise<MyCharacter> {
+    const s = this.scope(req);
+    const m = MakeCharacter.parse(body);
+    const place = await this.repos.scopes.myPlace(s);
+    const c = (await this.playable(s)).find((x) => x.id === m.creature);
+    const problems: string[] = [];
+    if (!c) problems.push("Choose one of the creatures you can start as.");
+    if (!place.healthRolls) problems.push("Roll your health first.");
+    else if (c && place.healthDice !== c.fields.health) problems.push(`You rolled health for ${place.healthDice}; choose a creature with those dice.`);
+    const w = await campaignWorld(this.repos, s);
+    let rank: string | null = null;
+    let gear: Gear | null = null;
+    if (m.profession) {
+      if (!w.professions.some((p) => p.id === m.profession)) problems.push("There's no such profession here.");
+      const first = w.ranks.find((r) => r.links.some((l) => l.kind === "profession" && l.to === m.profession) && !r.links.some((l) => l.kind === "follows"));
+      rank = first?.id ?? null;
+      const starts = first?.links.filter((l) => l.kind === "starts-with").map((l) => l.to as string) ?? [];
+      if (c && starts.length) gear = startingGear(c.fields.equipment, w.items.map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> })), starts);
+    }
+    const images = new Set((await listMedia(this.repos.authoring, this.repos.media, s, { kind: "image" })).map((i) => i.id as string));
+    for (const [k, words] of [["image", "portrait"], ["tokenOverhead", "overhead token"], ["tokenSide", "side-on token"]] as const) {
+      if (m[k] && !images.has(m[k]!)) problems.push(`The ${words} isn't an image in the world's media.`);
+    }
+    if (problems.length || !c) throw invalid(problems.join(" "));
+    const own = {
+      ...(m.description.trim() ? { description: m.description.trim() } : {}),
+      ...(m.background.trim() ? { background: m.background.trim() } : {}),
+      ...(m.image ? { image: m.image } : {}), ...(m.tokenOverhead ? { tokenOverhead: m.tokenOverhead } : {}), ...(m.tokenSide ? { tokenSide: m.tokenSide } : {}),
+      ...(gear ? { gear } : {}),
+    };
+    await this.repos.scopes.createPlayerCharacter(s, {
+      fields: { name: m.name, ...storedOf(own, Object.keys(own)) } as never,
+      links: linksOf(c.id, rank, own as never) as never,
+    });
+    return this.mine(s);
+  }
+}
+
+/** The creature's equipment, with each starting item put where it fits: an empty slot first, else a container with room. */
+function startingGear(equipment: Partial<Record<EquipSlot, string | null>>, items: ReturnType<typeof gearItem>[], starts: string[]): Gear {
+  let g = fromEquipment(equipment);
+  const slots = Object.keys(equipment) as EquipSlot[];
+  for (const id of starts) {
+    const one = { item: id, count: 1, contents: [] };
+    const places = [
+      ...slots.map((slot) => ({ slot })),
+      ...slots.filter((slot) => g[slot]).map((slot) => ({ slot, into: [] as number[] })),
+    ];
+    const at = places.find((t) => !whyNot(g, slots, items, id, 1, t));
+    if (at) g = put(g, items, one, at);
+  }
+  return g;
+}
+
+export const F3C_CONTROLLERS = [CampaignPlayersController, MyCampaignsController, MyCharacterController];

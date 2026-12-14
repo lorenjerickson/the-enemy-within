@@ -80,3 +80,32 @@ export function rollDice(formula: string): number {
     return total + sign * sum;
   }, 0);
 }
+
+/**
+ * F3c2: rolls a dice formula die by die, for showing each die as it lands (a player's health roll): the dice in order
+ * with their sides, the number added (or taken), and the total (never below 1: a maximum is never zero or negative).
+ */
+export function rollEach(formula: string): { dice: { sides: number; value: number }[]; plus: number; total: number } {
+  const terms = formula.replace(/\s/g, "").match(/[+-]?[^+-]+/g);
+  if (!terms) throw new Error(`Not a dice formula: ${formula}`);
+  const dice: { sides: number; value: number }[] = [];
+  let total = 0, plus = 0;
+  for (const term of terms) {
+    const m = term.match(/^([+-]?)(?:(\d*)d(\d+)|(\d+))$/i);
+    if (!m) throw new Error(`Not a dice formula: ${formula}`);
+    const sign = m[1] === "-" ? -1 : 1;
+    if (m[4]) { plus += sign * Number(m[4]); total += sign * Number(m[4]); continue; }
+    for (let i = 0; i < Number(m[2] || 1); i++) {
+      const value = die(Number(m[3]));
+      dice.push({ sides: Number(m[3]), value: sign * value });
+      total += sign * value;
+    }
+  }
+  return { dice, plus, total: Math.max(1, total) };
+}
+
+/** F3c2: the total of dice already rolled for a formula (its number added on), never below 1. */
+export function totalOf(formula: string, rolled: number[]): number {
+  const plus = (formula.replace(/\s/g, "").match(/[+-]?[^+-]+/g) ?? []).filter((t) => /^[+-]?\d+$/.test(t)).reduce((a, t) => a + Number(t), 0);
+  return Math.max(1, rolled.reduce((a, v) => a + v, 0) + plus);
+}

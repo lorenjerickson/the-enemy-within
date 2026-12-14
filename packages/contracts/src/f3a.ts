@@ -15,7 +15,7 @@ const Id = z.uuid();
  * The creature's fields a character can have of its own (all but the name, which is always the character's), and its
  * gear (F3b: what's in its slots and containers; when it's not its own, its gear is the creature's equipment).
  */
-export const OwnFields = CreatureFields.omit({ name: true, playable: true }).extend({ gear: Gear }).partial();
+export const OwnFields = CreatureFields.omit({ name: true, playable: true }).extend({ gear: Gear, /** F3c2: a player's words on where their character comes from. */ background: z.string().max(4000) }).partial();
 export type OwnFields = z.infer<typeof OwnFields>;
 export type OwnKey = keyof OwnFields;
 

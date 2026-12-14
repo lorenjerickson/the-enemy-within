@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Character } from "./f3a.ts";
 
 /**
  * F3c1's contracts: a campaign's players (docs/spec/f3-tasks.md, F3c). The GM invites someone to a campaign by email
@@ -23,6 +24,8 @@ export const CampaignPlayer = z.object({
   joinedAt: When.nullable(),
   /** The campaign's Join page, for the GM to share by hand if the email didn't arrive. */
   link: z.string(),
+  /** F3c2: their character's name once they've made it. */
+  characterName: z.string().nullable().default(null),
 });
 export type CampaignPlayer = z.infer<typeof CampaignPlayer>;
 
@@ -52,3 +55,51 @@ export type MyCampaign = z.infer<typeof MyCampaign>;
 
 export const MyCampaigns = z.object({ campaigns: z.array(MyCampaign) });
 export type MyCampaigns = z.infer<typeof MyCampaigns>;
+
+// ── F3c2a: making a player's character ──
+
+/** A creature a player can start as (marked "Players can start as this" in the world). */
+export const PlayableCreature = z.object({
+  id: Id, name: z.string(), card: z.string(), description: z.string(), health: z.string(),
+  image: Id.nullable(), tokenOverhead: Id.nullable(), tokenSide: Id.nullable(),
+});
+export type PlayableCreature = z.infer<typeof PlayableCreature>;
+
+/** A profession, with the rank a new character starts at and the items that rank starts with. */
+export const StartingProfession = z.object({
+  id: Id, name: z.string(), description: z.string(),
+  firstRank: z.object({ id: Id, name: z.string(), startsWith: z.array(z.string()) }).nullable(),
+});
+export type StartingProfession = z.infer<typeof StartingProfession>;
+
+/** What a joined player chooses from: the playable creatures, the professions, and the world's images for artwork. */
+export const MakeOptions = z.object({
+  campaignName: z.string(),
+  creatures: z.array(PlayableCreature),
+  professions: z.array(StartingProfession),
+  images: z.array(z.object({ id: Id, name: z.string(), url: z.string().nullable() })),
+});
+export type MakeOptions = z.infer<typeof MakeOptions>;
+
+/** The player's health roll: the creature's dice, each die as it landed, and the total kept (never below 1). */
+export const HealthRoll = z.object({ dice: z.string(), rolls: z.array(z.number().int()), total: z.number().int().min(1) });
+export type HealthRoll = z.infer<typeof HealthRoll>;
+
+/** Pressing Roll: for the creature they've chosen. */
+export const RollHealth = z.object({ creature: Id });
+export type RollHealth = z.infer<typeof RollHealth>;
+
+/** Making the character: what the player chooses (everything else reads from the creature). */
+export const MakeCharacter = z.object({
+  name: z.string().trim().min(1).max(120),
+  creature: Id,
+  profession: Id.nullable(),
+  description: z.string().max(4000),
+  background: z.string().max(4000),
+  image: Id.nullable(), tokenOverhead: Id.nullable(), tokenSide: Id.nullable(),
+});
+export type MakeCharacter = z.infer<typeof MakeCharacter>;
+
+/** The player's own place: their health roll once made, and their character once made (with its sheet). */
+export const MyCharacter = z.object({ health: HealthRoll.nullable(), character: Character.nullable() });
+export type MyCharacter = z.infer<typeof MyCharacter>;

@@ -25,12 +25,12 @@ import { equipLink, fieldsOf as creatureFieldsOf, PICTURES, PICTURE_WORDS } from
  */
 
 /** Its own values that are fields (pictures and equipment are links). */
-const STORED = ["type", "description", "height", "health", "attributes", "movement", "effects", "actions", "gear"] as const;
+const STORED = ["type", "description", "height", "health", "attributes", "movement", "effects", "actions", "gear", "background"] as const;
 type Folded = FoldedArtifact<"character">;
 type Link = { kind: string; to: ArtifactId };
 const linkTo = (f: Folded, kind: string) => f.links.find((l) => l.kind === kind)?.to ?? null;
 /** An item as the gear rules see it (F3b). */
-const gearItem = (i: { id: string; fields: Record<string, unknown> }): GearItem => {
+export const gearItem = (i: { id: string; fields: Record<string, unknown> }): GearItem => {
   const g = gearOf(i.fields);
   return { id: i.id, name: String(i.fields.name), slots: g.slots, hands: g.hands, maxStack: g.stackable ? g.maxStack ?? null : null, capacity: g.capacity, size: g.size };
 };
@@ -66,7 +66,7 @@ function ownOf(f: Folded, items: Set<string>): OwnFields {
   return own as OwnFields;
 }
 
-const linksOf = (creature: string, rank: string | null, own: OwnFields): Link[] => [
+export const linksOf = (creature: string, rank: string | null, own: OwnFields): Link[] => [
   { kind: "creature", to: creature as ArtifactId },
   ...(rank ? [{ kind: "rank", to: rank as ArtifactId }] : []),
   ...(Object.keys(PICTURES) as (keyof typeof PICTURES)[]).flatMap((k) => (own[k] ? [{ kind: PICTURES[k], to: own[k] as ArtifactId }] : [])),
@@ -75,7 +75,7 @@ const linksOf = (creature: string, rank: string | null, own: OwnFields): Link[] 
 ];
 
 /** What's stored for these own values: each field, null where the creature's is used again. */
-function storedOf(own: Record<string, unknown>, keys: string[]) {
+export function storedOf(own: Record<string, unknown>, keys: string[]) {
   const out: Record<string, unknown> = {};
   for (const k of keys) {
     if (k === "gear") out.gear = own.gear ? gearStored(own.gear as Gear).stored : null;
@@ -92,24 +92,19 @@ const ifMatch = (req: unknown): number => {
 };
 const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: s.level === "campaign" ? s.campaignId : null });
 
-@Controller("worlds/:w/campaigns/:c")
-export class CampaignCharactersController {
-  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(DRAFTS) private readonly drafts: Drafts) {}
-  private scope = (req: unknown) => signed(req).scope as AuthoringScope;
-  private announce(s: AuthoringScope, id: string, revision: number, removed = false) {
-    this.drafts.changed({ ref: { scope: ref(s), kind: "character", id, revision }, removed });
-  }
-
-  /** Everything a character's reading needs from the campaign, read once. */
-  private async world(s: AuthoringScope) {
+/** Everything a character's reading needs from the campaign, read once (F3a; F3c2's player reads the same). */
+  export async function campaignWorld(repos: Repos, s: AuthoringScope) {
     const [creatures, items, ranks, professions] = await Promise.all([
-      this.repos.authoring.list(s, "creature"), this.repos.authoring.list(s, "item"), this.repos.authoring.list(s, "rank"), this.repos.authoring.list(s, "profession"),
+      repos.authoring.list(s, "creature"), repos.authoring.list(s, "item"), repos.authoring.list(s, "rank"), repos.authoring.list(s, "profession"),
     ]);
     const itemIds = new Set(items.map((i) => i.id as string));
     return { creatures, items, ranks, professions, itemIds };
   }
 
-  private view(f: Folded, w: Awaited<ReturnType<CampaignCharactersController["world"]>>): Character {
+export type CampaignWorld = Awaited<ReturnType<typeof campaignWorld>>;
+
+/** A character as the API answers it: its sheet over its creature, its rank, what it can do and its gear. */
+  export function characterView(f: Folded, w: CampaignWorld): Character {
     const creatureId = linkTo(f, "creature")!;
     const rankId = linkTo(f, "rank");
     const c = w.creatures.find((x) => x.id === creatureId);
@@ -137,6 +132,18 @@ export class CampaignCharactersController {
       gear,
     };
   }
+
+
+@Controller("worlds/:w/campaigns/:c")
+export class CampaignCharactersController {
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(DRAFTS) private readonly drafts: Drafts) {}
+  private scope = (req: unknown) => signed(req).scope as AuthoringScope;
+  private announce(s: AuthoringScope, id: string, revision: number, removed = false) {
+    this.drafts.changed({ ref: { scope: ref(s), kind: "character", id, revision }, removed });
+  }
+
+  private world(s: AuthoringScope) { return campaignWorld(this.repos, s); }
+  private view(f: Folded, w: CampaignWorld): Character { return characterView(f, w); }
 
   /** Throws `invalid` naming each problem; returns its own values with their copies settled. */
   private async check(s: AuthoringScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {

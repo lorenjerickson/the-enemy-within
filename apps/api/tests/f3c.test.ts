@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { freshDatabase } from "@wanderlust/db/fresh";
 import { postgresRepositories } from "@wanderlust/db";
+import { NEW_CREATURE } from "@wanderlust/contracts";
 import type { Outbox } from "../src/mail/mailer.ts";
 import { setUp } from "./helpers.ts";
 
@@ -54,8 +55,72 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.equal((await t0.call(`/me/campaigns/${cid}/join`, beaToken, { method: "POST", json: {} })).status, 404);
       assert.deepEqual((await t0.call(players, loren)).body.players.map((p: any) => p.status), ["joined", "withdrawn"]);
 
-      // Only the world's GM sees or changes the campaign's players.
-      assert.equal((await t0.call(players, ada)).status, 404);
+      // Only the world's GM sees or changes the campaign's players (Ada, having joined, is told so rather than "not found").
+      assert.equal((await t0.call(players, ada)).status, 403);
+    } finally {
+      await t0.app.close();
+      await s.drop();
+    }
+  });
+}
+
+for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
+  test(`${where}: a joined player rolls health once and makes their character from what the GM offers`, async () => {
+    const s = await stores();
+    const t0 = await setUp([], undefined, s.repos);
+    try {
+      const loren = await t0.token("email|loren", "loren@example.test");
+      await t0.call("/me", loren);
+      const wid = (await t0.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id;
+      const w = `/worlds/${wid}`;
+      const rat = (await t0.call(`${w}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Cave rat", health: "2d6", playable: true, equipment: { "main hand": null } } } })).body;
+      assert.ok(rat.id, JSON.stringify(rat));
+      await t0.call(`${w}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Ogre", health: "6d10" } } });
+      await t0.call(`${w}/versions`, loren, { method: "POST", json: {} });
+      const cid = (await t0.call(`${w}/campaigns`, loren, { method: "POST", json: { name: "Undercity" } })).body.id;
+      const c = `${w}/campaigns/${cid}`;
+      const lantern = (await t0.call(`${c}/items`, loren, { method: "POST", json: { fields: { name: "Lantern", type: "tool", description: "", image: null, value: 1, rarity: "mundane", quality: "common", slots: ["main hand"], hands: 1 } } })).body;
+      const watch = (await t0.call(`${c}/professions`, loren, { method: "POST", json: { fields: { name: "The Watch", description: "Keepers of the peace." }, firstRank: "Watchman" } })).body;
+      const watchman = ((await t0.call(`${c}/ranks`, loren)).body as any[]).find((r) => r.fields.profession === watch.id);
+      assert.equal((await t0.call(`${c}/ranks/${watchman.id}`, loren, { method: "PATCH", ifMatch: watchman.revision, json: { fields: { startsWith: [lantern.id] } } })).status, 200);
+
+      await t0.call(`${c}/players`, loren, { method: "POST", json: { email: "ada@example.test", name: "Ada" } });
+      const ada = await t0.token("email|ada", "ada@example.test");
+      const mine = `${c}/my-character`;
+      assert.equal((await t0.call(`${mine}/options`, ada)).status, 404); // invited, not joined: nothing here yet
+      await t0.call(`/me/campaigns/${cid}/join`, ada, { method: "POST", json: {} });
+
+      const options = (await t0.call(`${mine}/options`, ada)).body;
+      assert.deepEqual([options.campaignName, options.creatures.map((x: any) => [x.name, x.health])], ["Undercity", [["Cave rat", "2d6"]]]);
+      assert.deepEqual(options.professions.map((p: any) => [p.name, p.firstRank?.name, p.firstRank?.startsWith]), [["The Watch", "Watchman", ["Lantern"]]]);
+      assert.deepEqual((await t0.call(mine, ada)).body, { health: null, character: null });
+
+      const make = { name: "Wren", creature: rat.id, profession: watch.id, description: "Small and quick.", background: "Grew up in the sewers.", image: null, tokenOverhead: null, tokenSide: null };
+      const early = await t0.call(mine, ada, { method: "POST", json: make });
+      assert.equal(early.status, 400);
+      assert.match(early.body.message, /Roll your health first/);
+
+      const rolled = (await t0.call(`${mine}/roll`, ada, { method: "POST", json: { creature: rat.id } })).body;
+      assert.equal(rolled.health.dice, "2d6");
+      assert.equal(rolled.health.rolls.length, 2);
+      assert.equal(rolled.health.total, rolled.health.rolls[0] + rolled.health.rolls[1]);
+      const again = await t0.call(`${mine}/roll`, ada, { method: "POST", json: { creature: rat.id } });
+      assert.equal(again.status, 422);
+      assert.match(again.body.message, /rolled your health already/);
+
+      const made = await t0.call(mine, ada, { method: "POST", json: make });
+      assert.equal(made.status, 201, JSON.stringify(made.body));
+      const ch = made.body.character;
+      assert.deepEqual([ch.fields.name, ch.creatureName, ch.rank?.name, ch.sheet.description, ch.fields.own.background], ["Wren", "Cave rat", "Watchman", "Small and quick.", "Grew up in the sewers."]);
+      assert.equal(ch.gear["main hand"].item, lantern.id);
+      assert.deepEqual(made.body.health, rolled.health);
+      assert.equal((await t0.call(mine, ada, { method: "POST", json: make })).status, 422); // one character per campaign
+
+      // The GM sees it: on the Players tab, and among the campaign's characters.
+      assert.equal((await t0.call(`${c}/players`, loren)).body.players[0].characterName, "Wren");
+      assert.deepEqual((await t0.call(`${c}/characters`, loren)).body.map((x: any) => x.fields.name), ["Wren"]);
+      // A player can't use the GM's calls.
+      assert.equal((await t0.call(`${c}/characters`, ada)).status, 403);
     } finally {
       await t0.app.close();
       await s.drop();
