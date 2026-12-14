@@ -21,10 +21,14 @@ export const CampaignPlayer = z.object({
   status: PlayerStatus,
   invitedAt: When,
   joinedAt: When.nullable(),
-  /** Whether the invitation email went out (if not, the GM can share the Join link by hand). */
-  sent: z.boolean(),
+  /** The campaign's Join page, for the GM to share by hand if the email didn't arrive. */
+  link: z.string(),
 });
 export type CampaignPlayer = z.infer<typeof CampaignPlayer>;
+
+/** What inviting answers: the player, and whether the invitation email went out. */
+export const InvitedPlayer = z.object({ player: CampaignPlayer, sent: z.boolean() });
+export type InvitedPlayer = z.infer<typeof InvitedPlayer>;
 
 export const CampaignPlayers = z.object({ players: z.array(CampaignPlayer) });
 export type CampaignPlayers = z.infer<typeof CampaignPlayers>;

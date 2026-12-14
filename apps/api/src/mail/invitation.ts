@@ -15,3 +15,14 @@ export function invitationMail(o: { to: string; gmName: string; roles: string[];
     + `<p>No password needed: we'll email you a code each time.</p>`;
   return { to: o.to, subject, text, html };
 }
+
+/** F3c: an invitation to play in a campaign, with its Join page (the account is made first if it's new). */
+export function campaignInvitationMail(o: { to: string; gmName: string; campaignName: string; worldName: string; link: string }): Mail {
+  const subject = `${o.gmName} invited you to play in ${o.campaignName}`;
+  const text = `${o.gmName} has invited you to play in ${o.campaignName}, a campaign in ${o.worldName}, on Wanderlust.\n\n`
+    + `Join here, signing in with this email address: ${o.link}\n\nNo password needed: we'll email you a code each time.\n`;
+  const html = `<p>${escape(o.gmName)} has invited you to play in ${escape(o.campaignName)}, a campaign in ${escape(o.worldName)}, on Wanderlust.</p>`
+    + `<p>Join here, signing in with this email address: <a href="${escape(o.link)}">${escape(o.link)}</a></p>`
+    + `<p>No password needed: we'll email you a code each time.</p>`;
+  return { to: o.to, subject, text, html };
+}
