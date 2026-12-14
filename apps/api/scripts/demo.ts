@@ -319,6 +319,19 @@ try {
   const adding = await t.call(adaMine, adaToken, { method: "PATCH", ifMatch: renamed.revision, json: { gear: { "main hand": { item: club.id, count: 1, contents: [] } } } });
   say(`  adding a ${club.fields.name}, refused: ${adding.body.message}`);
 
+  say("\nF3d1: a run's characters: the campaign's as the run has them (players' left out), changed or made in the run only, given back");
+  await t.call(`${cw}/versions`, loren, { method: "POST", json: {} });
+  const r3 = `${cw}/runs/${(await t.call(`${cw}/runs`, loren, { method: "POST", json: { name: "Harbour night" } })).body.id}`;
+  const inRun3 = (await t.call(`${r3}/characters`, loren)).body as { id: string; revision: number; fields: { name: string } }[];
+  say(`  in the run: ${inRun3.map((x) => x.fields.name).join(", ")} (Marlow is Ada's: not here until F7)`);
+  const first3 = inRun3[0]!;
+  const hurt3 = (await t.call(`${r3}/characters/${first3.id}`, loren, { method: "PATCH", ifMatch: first3.revision, json: { fields: { name: `${first3.fields.name}, limping` } } })).body;
+  say(`  changed in the run: ${hurt3.fields.name} (${hurt3.origin}); the campaign's still reads ${(await t.call(`${cw}/characters/${first3.id}`, loren)).body.fields.name}`);
+  const guard3 = (await t.call(`${r3}/characters`, loren, { method: "POST", json: { fields: { name: "Dock guard", creature: king.id, rank: null } } })).body;
+  say(`  made in the run: ${guard3.fields.name} (${guard3.origin}); the campaign's characters: ${(await t.call(`${cw}/characters`, loren)).body.map((x: { fields: { name: string } }) => x.fields.name).join(", ")}`);
+  const back3 = (await t.call(`${r3}/characters/${first3.id}/revert`, loren, { method: "POST", ifMatch: hurt3.revision, json: {} })).body;
+  say(`  given back: ${back3.fields.name} (${back3.origin})`);
+
 } finally {
   await t.app.close();
   await db.drop();
