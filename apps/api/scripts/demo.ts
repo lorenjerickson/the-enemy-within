@@ -260,6 +260,18 @@ try {
   const broken = await t.call(`${w}/scripts/${vault.id}`, loren, { method: "PATCH", ifMatch: vault.revision, json: { fields: { source: "IF game.alarm\n  run('Sound the alarm')" } } });
   say(`  refused: ${broken.body.message}`);
 
+  say("\nF3a: a campaign's characters: each over a creature, its own values on top, given back with null; what it can do, with where from");
+  const gull = (await t.call(`${cw}/creatures`, loren, { method: "POST", json: { fields: { ...ratFields, name: "Dock gull", health: "1d4", equipment: { "main hand": club.id } } } })).body;
+  const watch = (await t.call(`${cw}/professions`, loren, { method: "POST", json: { fields: { name: "The Watch", description: "" }, firstRank: "Watchman" } })).body;
+  const watchman = ((await t.call(`${cw}/ranks`, loren)).body as { id: string; fields: { name: string; profession: string } }[]).find((r) => r.fields.profession === watch.id)!;
+  await t.call(`${cw}/ranks/${watchman.id}`, loren, { method: "PATCH", ifMatch: 1, json: { fields: { modifiers: [{ target: "attribute:wisdom", value: "+2" }] } } });
+  const pip = (await t.call(`${cw}/characters`, loren, { method: "POST", json: { fields: { name: "Pip", creature: gull.id, rank: watchman.id, own: { health: "2d4" } } } })).body;
+  say(`  ${pip.fields.name}: ${pip.card}`);
+  say(`  its wisdom: ${pip.abilities.attributes.find((a: { name: string }) => a.name === "Wisdom").value} (${pip.abilities.attributes.find((a: { name: string }) => a.name === "Wisdom").from.join("; ")})`);
+  const given = (await t.call(`${cw}/characters/${pip.id}`, loren, { method: "PATCH", ifMatch: pip.revision, json: { fields: { own: { health: null } } } })).body;
+  say(`  health given back to the ${gull.fields.name}: ${given.card}`);
+  say(`  the world's characters: ${(await t.call(`${w}/characters`, loren)).status} (characters are a campaign's)`);
+
 } finally {
   await t.app.close();
   await db.drop();
