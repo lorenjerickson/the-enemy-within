@@ -526,8 +526,8 @@ export function inMemoryRepositories() {
 
   const authoring: UntypedAuthoring = {
     async create(scope, input) {
-      notInRun(scope);
       asGm(scope);
+      notInRun(scope);
       checkFields(input.kind, input.fields);
       checkGmFields(input.gmFields);
       checkLinks(scope, input.links);
@@ -540,8 +540,8 @@ export function inMemoryRepositories() {
       return fold(scope, a)!;
     },
     async revise(scope, kind, id, base, change) {
-      notInRun(scope);
       asGm(scope);
+      notInRun(scope);
       const { a, f } = visible(scope, id, kind);
       const layer = layerOf(scope);
       if (layer.id !== a.origin && NOT_OVERLAID.includes(a.kind)) throw refused("not-overlaid", `A ${a.kind} can't be changed outside the layer that made it.`);
@@ -558,8 +558,8 @@ export function inMemoryRepositories() {
       return fold(scope, a)!;
     },
     async remove(scope, kind, id, base) {
-      notInRun(scope);
       asGm(scope);
+      notInRun(scope);
       const { a, f } = visible(scope, id, kind);
       if (base !== f.base) throw conflict();
       revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layerOf(scope).id, number: base + 1, fields: {}, gmFields: null, tombstone: true });
@@ -576,8 +576,8 @@ export function inMemoryRepositories() {
         .sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id));
     },
     async publish(scope, note = null) {
-      notInRun(scope);
       asGm(scope);
+      notInRun(scope);
       const layer = layerOf(scope);
       const v: Version = {
         worldId: scope.worldId,
@@ -620,8 +620,8 @@ export function inMemoryRepositories() {
       return [...versions.values()].filter((v) => v.layer === layer).sort((x, y) => y.number - x.number).map(versionView);
     },
     async revert(scope, kind, id, base) {
-      notInRun(scope);
       asGm(scope);
+      notInRun(scope);
       const { a, f } = visible(scope, id, kind);
       if (a.origin === layerOf(scope).id) throw refused("not-overlaid", "It was made in this campaign; there's no world's version to go back to.");
       if (base !== f.base) throw conflict();

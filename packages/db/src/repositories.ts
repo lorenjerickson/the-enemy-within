@@ -579,8 +579,8 @@ export function postgresRepositories(pool: pg.Pool) {
   });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
-      notInRun(s);
       await asGm(c, s);
+      notInRun(s);
       checkFields(input.kind, input.fields);
       checkGmFields(input.gmFields);
       await checkLinks(c, s, input.links);
@@ -593,8 +593,8 @@ export function postgresRepositories(pool: pg.Pool) {
       return (await getIn(c, s, id))!;
     }),
     revise: (s, kind, id, base, change) => scoped(s, async (c) => {
-      notInRun(s);
       await asGm(c, s);
+      notInRun(s);
       const f = await visible(c, s, id, kind);
       const { layer } = await stackOf(c, s);
       const origin = (await c.query("SELECT origin_layer_id FROM artifact WHERE id = $1", [id])).rows[0].origin_layer_id;
@@ -611,8 +611,8 @@ export function postgresRepositories(pool: pg.Pool) {
       return (await getIn(c, s, id))!;
     }),
     remove: (s, kind, id, base) => scoped(s, async (c) => {
-      notInRun(s);
       await asGm(c, s);
+      notInRun(s);
       const f = await visible(c, s, id, kind);
       if (base !== f.base) throw conflict();
       await writeRevision(c, s, id, (await stackOf(c, s)).layer, base + 1, {}, null, true);
@@ -621,8 +621,8 @@ export function postgresRepositories(pool: pg.Pool) {
     list: (s, kind: ArtifactKind) => readAs(s, async (c) =>
       (await folded(c, s, "AND a.kind = $3", [kind])).map((f) => forPlayer(s, f)).sort((x, y) => nameOf(x.fields).localeCompare(nameOf(y.fields)) || x.id.localeCompare(y.id))),
     publish: (s, note = null) => scoped(s, async (c) => {
-      notInRun(s);
       await asGm(c, s);
+      notInRun(s);
       const { layer, pin } = await stackOf(c, s);
       const number = (await c.query("SELECT COALESCE(max(number), 0) + 1 AS n FROM version WHERE layer_id = $1", [layer])).rows[0].n;
       const id = newId<VersionId>();
@@ -671,8 +671,8 @@ export function postgresRepositories(pool: pg.Pool) {
       return (await c.query(`${VERSIONS} WHERE v.layer_id = $1 ORDER BY v.number DESC`, [layer])).rows.map(versionView);
     }),
     revert: (s, kind, id, base) => scoped(s, async (c) => {
-      notInRun(s);
       await asGm(c, s);
+      notInRun(s);
       const f = await visible(c, s, id, kind);
       const { layer } = await stackOf(c, s);
       const origin = (await c.query("SELECT origin_layer_id FROM artifact WHERE id = $1", [id])).rows[0].origin_layer_id;
