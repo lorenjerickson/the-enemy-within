@@ -172,8 +172,8 @@ F3c2 is split in two so each part can be tried on its own:
   nobody can pick their numbers), shown die by die, and kept: there's no reroll, and the roll is for that creature's
   dice. Saving makes the character; the Join page then shows its sheet. The GM sees it on the Players tab and in the
   campaign's Characters.
-- **F3c2b. The Tavern and history**: the player's own characters page across worlds, their sheet and Gear panel,
-  changing what's theirs to change, and the short history. Planned after F3c2a is seen.
+- **F3c2b. The Tavern and history** (started 2026-12-14, Loren: "F3c2b next"; F3c2a merged): the player's own
+  characters page across worlds, their sheet and Gear panel, changing what's theirs to change, and the short history.
 
 Decision 7 (changes decision 1's storage, not its meaning): for now a player's character is stored in the
 **campaign's** layer, authored by the player and marked theirs on their `campaign_player` row (with its health roll),
@@ -189,3 +189,19 @@ it is now. It still belongs to the player; moving it to the world (so it can go 
    images), `POST .../my-character/roll`, `POST .../my-character`, `GET .../my-character`; the Players tab shows each
    player's character.
 4. Client. 5. Screens: Make your character on the Join page, with the Roll. 6. Demo, BACKLOG, checks.
+
+F3c2b tasks:
+
+1. Store: `campaign_player` gains `health_rolled_at` and `character_made_at` (migration 0015), set by the roll and
+   the make; `changePlayerCharacter` (the player's own character only, with `If-Match`, authored by the player), both
+   stores, contract tests.
+2. API: `GET .../my-character` adds the campaign's items (for the Gear panel) and the short history (invited, joined,
+   health rolled, made, from the recorded times); `PATCH .../my-character` changes what's the player's to change:
+   name, description, background, portrait and tokens, and gear (checked as the GM's editor checks it). Creature,
+   profession, rank and health stay as made: the GM changes those from the campaign.
+3. Client calls and tests.
+4. Screens: **Tavern** (`/tavern`, linked from home): a card per character the player has, across worlds, with its
+   campaign and world, each in no run until F3d. A character's page (`/tavern/<campaign>`): its sheet and abilities,
+   the Gear panel, a form for what's theirs, and its history ("Joined Undercity on 14 Dec", "Rolled 5 health on
+   2d4", "Made on 14 Dec for Undercity"). The Join page links to it once the character is made.
+5. Demo chapter, BACKLOG, checks, browser check.
