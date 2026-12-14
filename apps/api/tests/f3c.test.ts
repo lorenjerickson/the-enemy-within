@@ -128,6 +128,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.equal((await t0.call(mine, ada, { method: "PATCH", ifMatch: ch.revision, json: { name: "Stale" } })).status, 409);
       const overfull = await t0.call(mine, ada, { method: "PATCH", ifMatch: changed.body.character.revision, json: { gear: { "main hand": { item: lantern.id, count: 2, contents: [] } } } });
       assert.equal(overfull.status, 400);
+      assert.match(overfull.body.message, /only carry what it has/); // a player adds nothing: the GM does
 
       // The GM sees it: on the Players tab, and among the campaign's characters.
       assert.equal((await t0.call(`${c}/players`, loren)).body.players[0].characterName, "Wren Ashby");

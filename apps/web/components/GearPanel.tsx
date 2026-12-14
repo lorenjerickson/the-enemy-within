@@ -24,8 +24,10 @@ const same = (a: Target, b: Target) => a.slot === b.slot && JSON.stringify(a.int
 /** What's picked: an item from the catalogue (no `from`), or a stack on the character. */
 type Picked = { item: string; count: number; from?: At };
 
-export function GearPanel({ gear, own, creatureName, slots, items, onChange }: {
+export function GearPanel({ gear, own, creatureName, slots, items, onChange, catalogue = true }: {
   gear: Gear; own: boolean; creatureName: string;
+  /** F3c2b: false for a player, who moves and takes out what their character has, but adds nothing from the catalogue. */
+  catalogue?: boolean;
   /** The slots its creature has. */
   slots: EquipSlot[];
   /** The campaign's items: the catalogue, and the names of what's in the gear. */
@@ -86,7 +88,7 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange }: {
                 <li key={at.path.join(".")} style={{ marginLeft: `${depth * 1.5}rem` }} className={isPicked ? "picked" : undefined}>
                   <strong>{name(stack.item)}</strong>
                   {stackable
-                    ? <input type="number" min={1} aria-label={`How many ${name(stack.item)}`} value={stack.count} onChange={(e) => setCount(at, Number(e.target.value || 1))} />
+                    ? <input type="number" min={1} max={catalogue ? undefined : stack.count} aria-label={`How many ${name(stack.item)}`} value={stack.count} onChange={(e) => setCount(at, Number(e.target.value || 1))} />
                     : stack.count > 1 && <span> ×{stack.count}</span>}
                   {!picked && <button type="button" className="secondary" onClick={() => setPicked({ item: stack.item, count: stack.count, from: at })}>Move</button>}
                   {!picked && <button type="button" className="secondary" onClick={() => onChange(take(gear, at).gear)}>Take out</button>}
@@ -104,7 +106,7 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange }: {
   const candidates = choosing ? [
     ...all.filter((s) => !(choosing.target.into && s.at.slot === choosing.target.slot && JSON.stringify(s.at.path) === JSON.stringify(choosing.target.into)))
       .map((s) => ({ key: `on-${s.at.slot}-${s.at.path.join(".")}`, label: `${name(s.stack.item)}${s.stack.count > 1 ? ` ×${s.stack.count}` : ""}`, where: `now in the ${s.at.slot}`, p: { item: s.stack.item, count: s.stack.count, from: s.at } as Picked })),
-    ...list.map((i) => ({ key: `new-${i.id}`, label: i.name, where: "from the catalogue", p: { item: i.id, count: 1 } as Picked })),
+    ...(catalogue ? list : []).map((i) => ({ key: `new-${i.id}`, label: i.name, where: "from the catalogue", p: { item: i.id, count: 1 } as Picked })),
   ].map((c) => ({ ...c, why: whyNot(gear, slots, list, c.p.item, c.p.count, choosing.target, c.p.from) })) : [];
 
   return (
@@ -112,7 +114,7 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange }: {
       <legend>Gear</legend>
       <p>
         {own ? <span className="mark">Its own</span> : <span className="muted">From {creatureName}</span>}
-        {own && <button type="button" className="secondary" onClick={() => { setPicked(null); onChange(undefined); }}>Use {creatureName}&apos;s</button>}
+        {own && catalogue && <button type="button" className="secondary" onClick={() => { setPicked(null); onChange(undefined); }}>Use {creatureName}&apos;s</button>}
       </p>
       {picked && (
         <p className="picking" role="status">
@@ -122,14 +124,14 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange }: {
       )}
       {slots.length ? <ul className="slots-list">{slots.map(row)}</ul> : <p className="muted">{creatureName} has no slots, so it carries nothing.</p>}
       {problems.length > 0 && <p className="error" role="alert">{problems.join(" ")}</p>}
-      <details className="catalogue">
+      {catalogue && <details className="catalogue">
         <summary>Add from the catalogue</summary>
         <ul className="picker-list">
           {list.map((i) => (
             <li key={i.id}><button type="button" className="secondary" aria-pressed={picked?.item === i.id && !picked.from} onClick={() => setPicked({ item: i.id, count: 1 })}>{i.name}</button></li>
           ))}
         </ul>
-      </details>
+      </details>}
       <dialog ref={chooser} className="confirm" aria-labelledby="gear-choose-title" onClose={() => setChoosing(null)}>
         <h2 id="gear-choose-title">What goes in {choosing?.name}?</h2>
         <ul className="picker-list">

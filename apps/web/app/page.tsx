@@ -87,6 +87,7 @@ export default async function Home() {
       {mine.ok && mine.value.campaigns.length > 0 && (
         <section>
           <h2>Campaigns you play in</h2>
+          <p><Link href="/tavern">Your characters are in the Tavern</Link></p>
           <ul className="worlds">
             {mine.value.campaigns.map((m) => (
               <li key={m.campaignId}>

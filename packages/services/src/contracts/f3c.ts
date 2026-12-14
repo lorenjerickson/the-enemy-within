@@ -113,7 +113,7 @@ export function playerCharacterContract(make: Make) {
     const mine = (await r.authoring.get(pa, "character", wren.id))!;
     assert.equal(mine.links.some((l) => l.gmOnly), false);
     const changed = await r.scopes.changePlayerCharacter(pa, wren.id, mine.base, { fields: { name: "Wren Ashby", background: "Docks." }, links: mine.links.map(({ kind, to }) => ({ kind, to })) });
-    assert.deepEqual([changed.fields.name, changed.fields.background], ["Wren Ashby", "Docks."]);
+    assert.deepEqual([changed.fields.name, (changed.fields as Record<string, unknown>).background], ["Wren Ashby", "Docks."]);
     assert.equal((await r.authoring.get(ca, "character", wren.id))!.links.filter((l) => l.gmOnly).length, 1); // the GM's link stayed
     assert.equal(noted.base + 1, changed.base);
     await rejects(r.scopes.changePlayerCharacter(pa, wren.id, mine.base, { fields: { name: "Stale" } }), "conflict");

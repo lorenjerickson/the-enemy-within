@@ -205,13 +205,20 @@ export class MyCharacterController {
     const place = await this.repos.scopes.myPlace(s);
     const f = place.characterId ? await this.repos.authoring.get(s, "character", place.characterId) : undefined;
     if (!f) throw notFound("You haven't made your character in this campaign yet.");
-    const was = characterView(f, await campaignWorld(this.repos, s)).fields;
+    const view = characterView(f, await campaignWorld(this.repos, s));
+    const was = view.fields;
     const posted: Partial<Record<keyof OwnFields, unknown>> = {};
     for (const k of ["description", "background", "image", "tokenOverhead", "tokenSide", "gear"] as const) {
       if (m[k] === undefined) continue;
       posted[k] = typeof m[k] === "string" && k !== "image" && k !== "tokenOverhead" && k !== "tokenSide" ? (m[k] as string).trim() || null : m[k];
     }
     const own = Object.fromEntries(Object.entries({ ...was.own, ...posted }).filter(([, v]) => v !== null && v !== undefined)) as OwnFields;
+    // A player moves, splits and takes out what their character has; they don't add to it (the GM does that).
+    if (posted.gear !== undefined) {
+      const now = view.gear, next = (own.gear ?? fromEquipment(view.sheet.equipment)) as Gear;
+      const more = [...counts(next)].filter(([item, n]) => n > (counts(now).get(item) ?? 0));
+      if (more.length) throw invalid("Your character can only carry what it has: ask your GM for anything new.");
+    }
     const settled = await checkOwn(this.repos, s, was.creature, was.rank, own, was.own);
     const fields = { ...(m.name ? { name: m.name } : {}), ...storedOf(settled, Object.keys(posted)) };
     await this.repos.scopes.changePlayerCharacter(s, f.id, ifMatch(req), { fields: fields as never, links: linksOf(was.creature, was.rank, settled) as never });
@@ -272,6 +279,18 @@ export class MyCharacterController {
     });
     return this.mine(s);
   }
+}
+
+/** How many of each item a gear holds, inside containers too. */
+function counts(g: Gear): Map<string, number> {
+  const out = new Map<string, number>();
+  const add = (st: { item: string; count: number; contents: unknown[] } | null | undefined) => {
+    if (!st) return;
+    out.set(st.item, (out.get(st.item) ?? 0) + st.count);
+    for (const c of st.contents as (typeof st)[]) add(c);
+  };
+  for (const st of Object.values(g)) add(st as never);
+  return out;
 }
 
 /** The creature's equipment, with each starting item put where it fits: an empty slot first, else a container with room. */

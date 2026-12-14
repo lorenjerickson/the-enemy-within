@@ -48,7 +48,7 @@ export default async function Join({ params }: { params: Promise<{ c: string }> 
               {mine.health && <p>Health {mine.health.total} <span className="muted">(you rolled {mine.health.rolls.join(" + ")} on {mine.health.dice})</span></p>}
               {mine.character.sheet.description && <p>{mine.character.sheet.description}</p>}
               {mine.character.fields.own.background && <p><strong>Background.</strong> {mine.character.fields.own.background}</p>}
-              <p className="muted">Your Tavern, where you&apos;ll see and change your characters, comes next.</p>
+              <p><Link href={`/tavern/${c}`}>Open {mine.character.fields.name} in the Tavern</Link>: their sheet, gear and history, and what you can change.</p>
             </article>
           )}
           {!mine?.character && options && mine && (

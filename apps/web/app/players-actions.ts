@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "../lib/api";
-import type { MakeCharacter, MyCharacter } from "@wanderlust/contracts";
+import type { ChangeMyCharacter, MakeCharacter, MyCharacter } from "@wanderlust/contracts";
 import type { Outcome } from "./actions";
 
 /** F3c1's server actions: the GM invites and withdraws a campaign's players; a player joins a campaign. */
@@ -43,5 +43,14 @@ export async function makeCharacter(w: string, c: string, choices: MakeCharacter
   const r = await (await api()).world(w).campaign(c).myCharacter.make(choices);
   if (!r.ok) return { ok: false, message: r.error.message };
   revalidatePath(`/join/${c}`);
+  return r;
+}
+
+/** F3c2b: the player changes what's theirs on their character (the answer, or the API's message for the screen). */
+export async function changeMyCharacter(w: string, c: string, revision: number, change: ChangeMyCharacter): Promise<Made<MyCharacter>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.change(revision, change);
+  if (!r.ok) return { ok: false, message: r.error.error === "conflict" ? "It changed since you opened it (perhaps your GM changed it). Reload to see it, then make your changes again." : r.error.message };
+  revalidatePath(`/tavern/${c}`);
+  revalidatePath("/tavern");
   return r;
 }

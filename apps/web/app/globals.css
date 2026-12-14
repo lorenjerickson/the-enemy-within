@@ -214,3 +214,10 @@ table.players .chip-form { display: inline-block; }
 .health-roll .die { display: inline-block; min-width: 1.8em; padding: 0.15em 0.4em; margin: 0 0.15em; border: 1px solid currentColor; border-radius: 0.3em; text-align: center; font-weight: 600; }
 .make-character img.thumb { display: block; max-width: 6rem; margin-top: 0.3rem; }
 .made-character { margin-top: 1rem; }
+
+/* F3c2b: the Tavern */
+.player-character { display: grid; gap: 1rem; max-width: 50rem; }
+.player-character .sheet-head { display: flex; gap: 1rem; align-items: flex-start; }
+.player-character .sheet-head .portrait { width: 8rem; height: 8rem; object-fit: cover; border-radius: 0.4rem; }
+.player-character img.thumb { display: block; max-width: 6rem; margin-top: 0.3rem; }
+.player-character .history ul { list-style: none; padding: 0; }
