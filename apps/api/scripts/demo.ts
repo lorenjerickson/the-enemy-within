@@ -311,6 +311,14 @@ try {
   say(`  made: ${adaMade.fields.name}, ${adaMade.card}`);
   say(`  the GM's Players tab: ${(await t.call(cplayers, loren)).body.players.map((p: { name: string; characterName: string | null }) => `${p.name} plays ${p.characterName}`).join(", ")}`);
 
+  say("\nF3c2b: the Tavern: Marlow's short history; Ada changes what's hers, and can't add gear (the GM does)");
+  const marlowNow = (await t.call(adaMine, adaToken)).body;
+  say(`  history: ${marlowNow.history.map((h: { text: string }) => h.text).join("; ")}`);
+  const renamed = (await t.call(adaMine, adaToken, { method: "PATCH", ifMatch: marlowNow.character.revision, json: { name: "Marlow Quayside", background: "Ran messages along the quays; now runs them for the Watch." } })).body.character;
+  say(`  renamed ${renamed.fields.name}; background: "${renamed.fields.own.background}"`);
+  const adding = await t.call(adaMine, adaToken, { method: "PATCH", ifMatch: renamed.revision, json: { gear: { "main hand": { item: club.id, count: 1, contents: [] } } } });
+  say(`  adding a ${club.fields.name}, refused: ${adding.body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();
