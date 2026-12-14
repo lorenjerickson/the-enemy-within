@@ -27,7 +27,18 @@ export type RunEvent =
    * F1 (G0c EV37): the run's campaign pin moved, from which version to which, with what conflicted. Each conflict
    * kept the run's own value (choices come with the conflicts view, G0b question 9); `choices` records them then.
    */
-  | { type: "RunRebased"; from: number | null; to: number; conflicts: RebasedConflict[]; choices: [] };
+  | { type: "RunRebased"; from: number | null; to: number; conflicts: RebasedConflict[]; choices: [] }
+  /**
+   * F3d (G0d D22): a character written in the run's layer, made there (`made`) or changed there over the campaign's:
+   * `fields` are the run layer's whole contribution after the change, and `links` the character's whole set of links
+   * as the run sees it, so projecting it is a plain write.
+   */
+  | { type: "RunCharacterWritten"; id: string; made: boolean; fields: Record<string, unknown>; links: RunLink[] }
+  /** F3d: a campaign character's changes in the run are given back: it reads as the campaign's again. */
+  | { type: "RunCharacterGivenBack"; id: string };
+
+/** A link as a run's character event carries it. */
+export type RunLink = { kind: string; to: string; gmOnly?: boolean };
 
 /** A conflict as a rebase records it (the API's RebaseConflict). */
 export type RebasedConflict = { kind: string; id: string; name: string; reason: "changed-both" | "removed-upstream"; fields: string[] };
@@ -63,7 +74,9 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "RunEnded": return { ...s, status: "ended" };
     case "RollMade":
     case "Corrected":
-    case "RunRebased": return s;
+    case "RunRebased":
+    case "RunCharacterWritten":
+    case "RunCharacterGivenBack": return s;
   }
 }
 
@@ -74,7 +87,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */
 export const snapshotAfter = (e: RunEvent) => e.type === "SessionEnded" || e.type === "RunEnded";

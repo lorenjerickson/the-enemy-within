@@ -95,6 +95,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("run-ended") }),
     /** F1: the run's campaign pin moved (GM only), with how many conflicts kept the run's own value. */
     z.object({ type: z.literal("rebased"), from: z.number().int().positive().nullable(), to: z.number().int().positive(), conflicts: z.number().int().nonnegative() }),
+    /** F3d: a character made or changed in the run, or given back to the campaign's (GM only). */
+    z.object({ type: z.literal("character"), how: z.enum(["made", "changed", "given-back"]), name: z.string().nullable() }),
   ]),
 });
 export type LogEntry = z.infer<typeof LogEntry>;

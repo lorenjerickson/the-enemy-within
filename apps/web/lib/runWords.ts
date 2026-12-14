@@ -38,6 +38,7 @@ export function logLine(e: LogEntry): string {
     case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
     case "run-ended": return "The run ended";
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
+    case "character": return w.how === "made" ? `Made ${w.name ?? "a character"} in this run` : w.how === "changed" ? `Changed ${w.name ?? "a character"} in this run` : "Gave a character back to the campaign's";
   }
 }
 

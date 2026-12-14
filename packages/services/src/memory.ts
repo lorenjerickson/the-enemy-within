@@ -3,7 +3,7 @@
  * tests (g0-proofs section 2). It keeps the same rules the database enforces (append-only revisions, tombstones,
  * unique names, the world in every lookup), so a test that passes here means the same there.
  */
-import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
+import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunEvent, type RunState } from "@wanderlust/engine/run";
 import type { MediaRepository, MediaState } from "./media.ts";
 import { today, type UsageDay, type UsageRepository } from "./usage.ts";
 import { digest, runStatusOf, type Appended, type AppendRequest, type Recorded, type RunsRepository, type Snapshot } from "./runs.ts";
@@ -32,7 +32,7 @@ import type { Account, AccountsRepository, Invitation } from "./accounts.ts";
 import { typedByKind, type FoldedArtifact, type FoldedLink, type LayerEntry, type LinkInput, type PublishedVersion, type UntypedAuthoring } from "./authoring.ts";
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
 import { newId } from "./ids.ts";
-import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
+import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type ReadScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
 import type { CampaignPlayerRow, CampaignSummary, InvitedCampaign, OpenedLast, PlayerPlace, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
 
 type User = { id: UserId; email: string; name: string | null; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
@@ -431,18 +431,25 @@ export function inMemoryRepositories() {
   });
   const versionView = (v: Version): PublishedVersion =>
     ({ id: v.id, number: v.number, publishedAt: v.publishedAt, note: v.note, base: v.base ? versions.get(v.base)!.number : null });
-  const layerOf = (scope: AuthoringScope) => (scope.level === "world" ? layers.get(worldOf(scope.worldId).layer)! : layers.get(campaignOf(scope).layer)!);
-  const sources = (scope: AuthoringScope): Source[] => {
+  const layerOf = (scope: ReadScope) =>
+    scope.level === "world" ? layers.get(worldOf(scope.worldId).layer)! : scope.level === "run" ? layers.get(runOf(scope).layer)! : layers.get(campaignOf(scope).layer)!;
+  const sources = (scope: ReadScope): Source[] => {
     if (scope.level === "world") return [draft(layerOf(scope))];
+    if (scope.level === "run") {
+      // F3d (D12): the world version the campaign version was built on, that campaign version, then the run's layer.
+      const cv = runOf(scope).pin ? versions.get(runOf(scope).pin!) : undefined;
+      const wv = cv?.base ? versions.get(cv.base) : undefined;
+      return [...(wv ? [published(wv)] : []), ...(cv ? [published(cv)] : []), draft(layerOf(scope))];
+    }
     const c = campaignOf(scope);
     const pin = c.pin ? versions.get(c.pin) : undefined;
     return [...(pin ? [published(pin)] : []), draft(layers.get(c.layer)!)];
   };
 
   /** F3c: a joined player reads as the GM does, less every GM-only part (D24's views, in memory). */
-  const forPlayer = (scope: AuthoringScope, f: FoldedArtifact): FoldedArtifact =>
+  const forPlayer = (scope: ReadScope, f: FoldedArtifact): FoldedArtifact =>
     scope.as === "player" ? { ...f, gmFields: null, links: f.links.filter((l) => !l.gmOnly) } : f;
-  const fold = (scope: AuthoringScope, a: Artifact): FoldedArtifact | undefined => {
+  const fold = (scope: ReadScope, a: Artifact): FoldedArtifact | undefined => {
     if (a.worldId !== scope.worldId) return undefined;
     const stack = sources(scope);
     const originAt = stack.findIndex((s) => s.layer.id === a.origin);
@@ -625,6 +632,25 @@ export function inMemoryRepositories() {
     if (!r || r.worldId !== scope.worldId || r.campaignId !== scope.campaignId || !st) throw notFound();
     return { r, st };
   };
+  /** F3d (D22): what a run's character events write in the run's layer, the projection a rebuild repeats. */
+  const project = (scope: RunScope, e: RunEvent) => {
+    if (e.type !== "RunCharacterWritten" && e.type !== "RunCharacterGivenBack") return;
+    const layer = layerOf(scope);
+    const id = e.id as ArtifactId;
+    if (e.type === "RunCharacterWritten" && e.made && !artifacts.has(id))
+      artifacts.set(id, { worldId: scope.worldId, id, kind: "character", origin: layer.id, author: scope.userId, authorRole: "gm" });
+    const a = artifacts.get(id);
+    if (!a) return;
+    const before = fold(scope, a)?.links ?? [];
+    const number = (latestIn(layer.id, id)?.number ?? 0) + 1;
+    if (e.type === "RunCharacterWritten") {
+      revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: { ...e.fields } as ArtifactFields, gmFields: null, tombstone: false });
+      writeLinks(a.worldId, layer.id, id, e.links.map((l) => ({ kind: l.kind, to: l.to as ArtifactId, gmOnly: l.gmOnly ?? false })), before);
+    } else {
+      revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: {}, gmFields: null, tombstone: false });
+      for (const l of draft(layer).links(id).filter((l) => !isUndo(l))) links.push({ ...l, id: newId<LinkId>(), attrs: { undo: true }, tombstone: true, number: 0 });
+    }
+  };
   const appendTo = (scope: RunScope, req: AppendRequest): Appended => {
     const { r, st } = streamOf(scope);
     const position = () => st.events.length;
@@ -645,6 +671,7 @@ export function inMemoryRepositories() {
       };
       st.events.push(rec);
       added.push(rec);
+      project(scope, event);
       if (snapshotAfter(event)) st.snapshots.push({ position: rec.position, rulesVersion: RULES_VERSION, state: st.state, digest: digest(st.state), createdAt: rec.recordedAt });
       if (closes(event)) st.closed = true;
     }

@@ -19,6 +19,8 @@ export type RunScope = Proved<{ level: "run"; worldId: WorldId; campaignId: Camp
 export type Scope = WorldScope | CampaignScope | RunScope;
 /** Where authoring writes: a world's layer or a campaign's (G0e API-9). A run's changes are events (G4). */
 export type AuthoringScope = WorldScope | CampaignScope;
+/** F3d: where artifacts can be read: an authoring scope, or a run (its pins and its own layer, D12). */
+export type ReadScope = AuthoringScope | RunScope;
 
 /** What a caller asks for before it's proved: ids from a URL (G0e API-5). */
 export type Address = { worldId: WorldId; campaignId?: CampaignId; runId?: RunId };

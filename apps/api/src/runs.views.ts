@@ -18,6 +18,8 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "SessionEnded": return { type: "session-ended", session: e.session, summary: e.summary };
     case "RunEnded": return { type: "run-ended" };
     case "RunRebased": return { type: "rebased", from: e.from, to: e.to, conflicts: e.conflicts.length };
+    case "RunCharacterWritten": return { type: "character", how: e.made ? "made" : "changed", name: typeof e.fields.name === "string" ? e.fields.name : null };
+    case "RunCharacterGivenBack": return { type: "character", how: "given-back", name: null };
   }
 };
 

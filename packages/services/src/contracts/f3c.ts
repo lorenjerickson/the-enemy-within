@@ -6,7 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CampaignId } from "@wanderlust/domain";
 import { isServiceError } from "../errors.ts";
+import { newId } from "../ids.ts";
+import type { RunEvent } from "@wanderlust/engine/run";
 import type { Make } from "./g1.ts";
+import type { MakeVersions } from "./f1.ts";
 
 const unique = () => Math.random().toString(36).slice(2, 10);
 
@@ -119,5 +122,49 @@ export function playerCharacterContract(make: Make) {
     await rejects(r.scopes.changePlayerCharacter(pa, wren.id, mine.base, { fields: { name: "Stale" } }), "conflict");
     const other = await r.authoring.create(ca, { kind: "character", fields: { name: "Old Whiskers" }, links: [{ kind: "creature", to: rat.id }] });
     await rejects(r.scopes.changePlayerCharacter(pa, other.id, other.base, { fields: { name: "Mine now" } }), "forbidden");
+  });
+}
+
+/**
+ * F3d1: a run's characters. Reading in a run folds the world version its campaign version was built on, that campaign
+ * version, then the run's layer (D12); the GM's character changes in a run are events, projected into the run's layer.
+ */
+export function runCharactersContract(make: MakeVersions) {
+  let repos: Awaited<ReturnType<MakeVersions>> | undefined;
+  test.after(async () => repos?.close());
+
+  test("a run reads its campaign version's characters; its own changes and characters are events in its layer", async () => {
+    const r = (repos ??= await make());
+    const gm = (await r.accounts.create(`gm-${unique()}@example.test`, ["gm"])).id;
+    const wa = await r.scopes.createWorld(gm, `World ${unique()}`);
+    const rat = await r.authoring.create(wa, { kind: "creature", fields: { name: "Cave rat", health: "1d6" } });
+    await r.authoring.publish(wa);
+    const ca = await r.scopes.createCampaign(wa, "Undercity");
+    const whiskers = await r.authoring.create(ca, { kind: "character", fields: { name: "Whiskers" }, links: [{ kind: "creature", to: rat.id }] });
+    await r.authoring.publish(ca);
+    const { scope: rs } = await r.runs.create(ca, "Night one");
+
+    const names = async (s: Parameters<typeof r.authoring.list>[0]) => (await r.authoring.list(s, "character")).map((c) => c.fields.name);
+    assert.deepEqual(await names(rs), ["Whiskers"]);
+    assert.equal((await r.authoring.get(rs, "creature", rat.id))?.fields.name, "Cave rat"); // the world's, through both versions
+    const inRun = (await r.authoring.get(rs, "character", whiskers.id))!;
+    assert.deepEqual(inRun.links.map((l) => [l.kind, l.to]), [["creature", rat.id]]);
+
+    const write = (key: string, event: RunEvent) =>
+      r.runs.append(rs, { idempotencyKey: key, decide: () => ({ ok: true, events: [event] }) });
+    await write("bold", { type: "RunCharacterWritten", id: whiskers.id, made: false, fields: { name: "Whiskers the Bold" }, links: [{ kind: "creature", to: rat.id }] });
+    const bold = (await r.authoring.get(rs, "character", whiskers.id))!;
+    assert.deepEqual([bold.fields.name, bold.overlaid], ["Whiskers the Bold", true]);
+    assert.equal((await r.authoring.get(ca, "character", whiskers.id))!.fields.name, "Whiskers"); // the campaign's is untouched
+
+    const madeId = newId();
+    await write("made", { type: "RunCharacterWritten", id: madeId, made: true, fields: { name: "Sewer guard" }, links: [{ kind: "creature", to: rat.id }] });
+    assert.deepEqual(await names(rs), ["Sewer guard", "Whiskers the Bold"]);
+    assert.deepEqual(await names(ca), ["Whiskers"]); // made in the run, it's the run's only
+    assert.equal((await r.authoring.get(rs, "character", madeId as never))!.origin, "run");
+
+    await write("back", { type: "RunCharacterGivenBack", id: whiskers.id });
+    const back = (await r.authoring.get(rs, "character", whiskers.id))!;
+    assert.deepEqual([back.fields.name, back.overlaid, back.links.length], ["Whiskers", false, 1]);
   });
 }

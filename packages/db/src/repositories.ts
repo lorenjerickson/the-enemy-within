@@ -42,6 +42,7 @@ import {
   type CampaignScope,
   type CampaignPlayerRow,
   type PlayerPlace,
+  type ReadScope,
   type CampaignSummary,
   type InvitedCampaign,
   type FoldedArtifact,
@@ -65,7 +66,7 @@ import {
   type MediaState,
   type UsageRepository,
 } from "@wanderlust/services";
-import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunState } from "@wanderlust/engine/run";
+import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunEvent, type RunState } from "@wanderlust/engine/run";
 import { inScope, withContext, type Context } from "./tx.ts";
 
 type Client = pg.PoolClient;
@@ -207,7 +208,7 @@ export function postgresRepositories(pool: pg.Pool) {
     id: r.id, campaignId: r.campaign_id, name: r.name, status: r.status, pinnedCampaignVersionId: r.pinned_campaign_version_id,
   });
   const byName = <T extends { name: string }>(xs: T[]) => xs.sort((a, b) => a.name.localeCompare(b.name));
-  const layerId = async (c: Client, kind: "world" | "campaign", scopeId: string): Promise<LayerId> =>
+  const layerId = async (c: Client, kind: "world" | "campaign" | "run", scopeId: string): Promise<LayerId> =>
     (await c.query("SELECT id FROM layer WHERE kind = $1 AND scope_id = $2", [kind, scopeId])).rows[0].id;
   const latestVersion = async (c: Client, layer: LayerId): Promise<VersionId | null> =>
     (await c.query("SELECT id FROM version WHERE layer_id = $1 ORDER BY number DESC LIMIT 1", [layer])).rows[0]?.id ?? null;
@@ -416,6 +417,17 @@ export function postgresRepositories(pool: pg.Pool) {
     const row = await campaignRow(c, s);
     return { layer: await layerId(c, "campaign", s.campaignId), pin: row.pinned_world_version_id };
   };
+  /**
+   * F3d: the versions folded beneath a scope's layer, lowest first: none for a world, its pinned world version for a
+   * campaign, and for a run the world version its campaign version was built on, then that campaign version (D12).
+   */
+  const lowerOf = async (c: Client, s: ReadScope): Promise<{ layer: LayerId; lower: (VersionId | null)[] }> => {
+    if (s.level !== "run") { const { layer, pin } = await stackOf(c, s); return { layer, lower: [pin, null] }; }
+    const r = (await c.query("SELECT pinned_campaign_version_id AS cv FROM run WHERE id = $1 AND campaign_id = $2", [s.runId, s.campaignId])).rows[0];
+    if (!r) throw notFound();
+    const wv = r.cv ? (await c.query("SELECT base_version_id FROM version WHERE id = $1", [r.cv])).rows[0]?.base_version_id ?? null : null;
+    return { layer: await layerId(c, "run", s.runId), lower: [wv, r.cv ?? null] };
+  };
 
   /**
    * The fold (D12), for one artifact or every artifact of a kind: the pinned version's revision (lower) with the
@@ -423,10 +435,20 @@ export function postgresRepositories(pool: pg.Pool) {
    * seen only if its origin layer is in the stack.
    */
   const FOLD = `
-    WITH lower AS (
+    WITH l1 AS (
       SELECT r.* FROM manifest_entry m
       JOIN revision r ON r.world_id = m.world_id AND r.artifact_id = m.artifact_id AND r.layer_id = m.revision_layer_id AND r.number = m.revision_number
-      WHERE m.version_id = $2
+      WHERE m.version_id = ($2::uuid[])[1]
+    ), l2 AS (
+      SELECT r.* FROM manifest_entry m
+      JOIN revision r ON r.world_id = m.world_id AND r.artifact_id = m.artifact_id AND r.layer_id = m.revision_layer_id AND r.number = m.revision_number
+      WHERE m.version_id = ($2::uuid[])[2]
+    ), lower AS (
+      SELECT COALESCE(l2.artifact_id, l1.artifact_id) AS artifact_id,
+        COALESCE(l1.fields, '{}') || COALESCE(l2.fields, '{}') AS fields,
+        CASE WHEN l1.gm_fields IS NULL AND l2.gm_fields IS NULL THEN NULL ELSE COALESCE(l1.gm_fields, '{}') || COALESCE(l2.gm_fields, '{}') END AS gm_fields,
+        COALESCE(l1.tombstone, false) OR COALESCE(l2.tombstone, false) AS tombstone, l1.layer_id AS layer1, l2.layer_id AS layer2
+      FROM l1 FULL JOIN l2 ON l2.artifact_id = l1.artifact_id
     ), upper AS (
       SELECT DISTINCT ON (artifact_id) * FROM revision WHERE layer_id = $1 ORDER BY artifact_id, number DESC
     )
@@ -444,13 +466,14 @@ export function postgresRepositories(pool: pg.Pool) {
     LEFT JOIN lower lo ON lo.artifact_id = a.id
     LEFT JOIN upper up ON up.artifact_id = a.id
     WHERE NOT COALESCE(lo.tombstone, false) AND NOT COALESCE(up.tombstone, false)
-      AND ((a.origin_layer_id = $1 AND up.artifact_id IS NOT NULL) OR lo.layer_id = a.origin_layer_id)`;
+      AND ((a.origin_layer_id = $1 AND up.artifact_id IS NOT NULL) OR lo.layer1 = a.origin_layer_id OR lo.layer2 = a.origin_layer_id)`;
 
   /** Links folded the same way: per (from, kind, to), the layer's latest row over the pinned version's; order by number. */
   const LINKS = `
     WITH lower AS (
-      SELECT l.* FROM manifest_link ml JOIN link l ON l.world_id = ml.world_id AND l.id = ml.link_id
-      WHERE ml.version_id = $2 AND l.from_artifact_id = ANY($3) AND NOT (l.tombstone AND COALESCE(l.attrs @> '{"undo":true}'::jsonb, false))
+      SELECT DISTINCT ON (l.from_artifact_id, l.kind, l.to_artifact_id) l.* FROM manifest_link ml JOIN link l ON l.world_id = ml.world_id AND l.id = ml.link_id
+      WHERE ml.version_id = ANY($2::uuid[]) AND l.from_artifact_id = ANY($3) AND NOT (l.tombstone AND COALESCE(l.attrs @> '{"undo":true}'::jsonb, false))
+      ORDER BY l.from_artifact_id, l.kind, l.to_artifact_id, array_position($2::uuid[], ml.version_id) DESC, l.created_at DESC, l.number DESC
     ), upper AS (
       SELECT * FROM (SELECT DISTINCT ON (from_artifact_id, kind, to_artifact_id) * FROM link
         WHERE layer_id = $1 AND from_artifact_id = ANY($3)
@@ -468,12 +491,12 @@ export function postgresRepositories(pool: pg.Pool) {
     SELECT f.*, l.kind AS layer_kind FROM folded f JOIN layer l ON l.id = f.layer_id
     WHERE NOT f.tombstone ORDER BY f.from_id, f.number`;
 
-  const folded = async (c: Client, s: AuthoringScope, where: string, params: unknown[]): Promise<FoldedArtifact[]> => {
-    const { layer, pin } = await stackOf(c, s);
-    const { rows } = await c.query(`${FOLD} ${where}`, [layer, pin, ...params]);
+  const folded = async (c: Client, s: ReadScope, where: string, params: unknown[]): Promise<FoldedArtifact[]> => {
+    const { layer, lower } = await lowerOf(c, s);
+    const { rows } = await c.query(`${FOLD} ${where}`, [layer, lower, ...params]);
     if (!rows.length) return [];
     const links = new Map<string, FoldedLink[]>();
-    for (const l of (await c.query(LINKS, [layer, pin, rows.map((r) => r.id)])).rows) {
+    for (const l of (await c.query(LINKS, [layer, lower.filter(Boolean), rows.map((r) => r.id)])).rows) {
       const list = links.get(l.from_id) ?? [];
       list.push({ id: l.id, kind: l.kind, to: l.to_id, attrs: l.attrs, gmOnly: l.gm_only, layer: l.layer_kind });
       links.set(l.from_id, list);
@@ -483,7 +506,7 @@ export function postgresRepositories(pool: pg.Pool) {
       overlaid: r.overlaid,
     }));
   };
-  const getIn = async (c: Client, s: AuthoringScope, id: ArtifactId, kind?: ArtifactKind) =>
+  const getIn = async (c: Client, s: ReadScope, id: ArtifactId, kind?: ArtifactKind) =>
     isId(id) ? (await folded(c, s, "AND a.id = $3 AND ($4::artifact_kind IS NULL OR a.kind = $4)", [id, kind ?? null]))[0] : undefined;
   const visible = async (c: Client, s: AuthoringScope, id: ArtifactId, kind?: ArtifactKind) => {
     const f = await getIn(c, s, id, kind);
@@ -503,12 +526,23 @@ export function postgresRepositories(pool: pg.Pool) {
   const checkLinks = async (c: Client, s: AuthoringScope, ls: LinkInput[] | undefined) => {
     for (const l of ls ?? []) await visible(c, s, l.to);
   };
-  const writeRevision = (c: Client, s: AuthoringScope, a: ArtifactId, layer: LayerId, n: number, fields: object, gm: object | null, tombstone = false) =>
+  /** A row per link the layer changed on the artifact, saying it no longer does (giving back, F2d and F3d). */
+  const undoLinks = async (c: Client, s: Scope, layer: LayerId, id: ArtifactId) => {
+    const own = (await c.query(
+      `SELECT kind, to_artifact_id, gm_only FROM (SELECT DISTINCT ON (kind, to_artifact_id) * FROM link WHERE layer_id = $1 AND from_artifact_id = $2
+         ORDER BY kind, to_artifact_id, created_at DESC, number DESC) own WHERE NOT (tombstone AND COALESCE(attrs @> '{"undo":true}'::jsonb, false))`, [layer, id])).rows;
+    for (const l of own)
+      await c.query(
+        `INSERT INTO link (world_id, layer_id, id, from_artifact_id, kind, to_artifact_id, attrs, gm_only, tombstone, number)
+         VALUES ($1, $2, $3, $4, $5, $6, '{"undo":true}'::jsonb, $7, true, 0)`,
+        [s.worldId, layer, newId<LinkId>(), id, l.kind, l.to_artifact_id, l.gm_only]);
+  };
+  const writeRevision = (c: Client, s: Scope, a: ArtifactId, layer: LayerId, n: number, fields: object, gm: object | null, tombstone = false) =>
     c.query(
       `INSERT INTO revision (world_id, artifact_id, layer_id, number, fields, gm_fields, shape_version, tombstone, author_user_id)
        VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8)`,
       [s.worldId, a, layer, n, fields, gm, tombstone, s.userId]);
-  const writeLinks = async (c: Client, s: AuthoringScope, layer: LayerId, from: ArtifactId, want: LinkInput[], current: FoldedLink[]) => {
+  const writeLinks = async (c: Client, s: Scope, layer: LayerId, from: ArtifactId, want: LinkInput[], current: FoldedLink[]) => {
     const key = (kind: string, to: string) => `${kind}|${to}`;
     const wanted = new Set(want.map((l) => key(l.kind, l.to)));
     const insert = (kind: string, to: string, attrs: unknown, gmOnly: boolean, tombstone: boolean, n: number) =>
@@ -525,9 +559,9 @@ export function postgresRepositories(pool: pg.Pool) {
    * role can't; so they run as the application in the world in scope, and every GM-only part is dropped before the
    * answer leaves the store.
    */
-  const readAs = <T>(s: AuthoringScope, fn: (c: Client) => Promise<T>) =>
+  const readAs = <T>(s: ReadScope, fn: (c: Client) => Promise<T>) =>
     s.as === "player" ? ctx({ worldId: s.worldId, userId: s.userId }, fn) : scoped(s, fn);
-  const forPlayer = (s: AuthoringScope, f: FoldedArtifact): FoldedArtifact =>
+  const forPlayer = (s: ReadScope, f: FoldedArtifact): FoldedArtifact =>
     s.as === "player" ? { ...f, gmFields: null, links: f.links.filter((l) => !l.gmOnly) } : f;
   /** F3c2: the scope's own joined row in its campaign (run as the application; the proof checked they've joined). */
   const myRow = async (c: Client, s: CampaignScope) => {
@@ -637,14 +671,7 @@ export function postgresRepositories(pool: pg.Pool) {
       if (base !== f.base) throw conflict();
       await writeRevision(c, s, id, layer, base + 1, {}, null);
       // Its link changes go back too: a row per link the campaign changed says it no longer does (F2d).
-      const own = (await c.query(
-        `SELECT kind, to_artifact_id, gm_only FROM (SELECT DISTINCT ON (kind, to_artifact_id) * FROM link WHERE layer_id = $1 AND from_artifact_id = $2
-           ORDER BY kind, to_artifact_id, created_at DESC, number DESC) own WHERE NOT (tombstone AND COALESCE(attrs @> '{"undo":true}'::jsonb, false))`, [layer, id])).rows;
-      for (const l of own)
-        await c.query(
-          `INSERT INTO link (world_id, layer_id, id, from_artifact_id, kind, to_artifact_id, attrs, gm_only, tombstone, number)
-           VALUES ($1, $2, $3, $4, $5, $6, '{"undo":true}'::jsonb, $7, true, 0)`,
-          [s.worldId, layer, newId<LinkId>(), id, l.kind, l.to_artifact_id, l.gm_only]);
+      await undoLinks(c, s, layer, id);
       return (await getIn(c, s, id))!;
     }),
   };
@@ -688,6 +715,7 @@ export function postgresRepositories(pool: pg.Pool) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
         [s.worldId, st.id, position, event.type, state.gameTime, session, s.userId, req.idempotencyKey, i, correlation, JSON.stringify(event), gmOnly(event)]);
       added.push(recorded(rows[0]));
+      await projectIn(c, s, event);
       if (snapshotAfter(event)) {
         const started = Date.now();
         const json = JSON.stringify(state);
@@ -705,6 +733,24 @@ export function postgresRepositories(pool: pg.Pool) {
       [s.worldId, s.runId, position, RULES_VERSION, JSON.stringify(state)]);
     await c.query("UPDATE run SET status = $1, game_time = $2 WHERE id = $3", [runStatusOf(state), state.gameTime, s.runId]);
     return { position, events: added, repeated: false, state };
+  };
+  /** F3d (D22): what a run's character events write in the run's layer, in the append's transaction. */
+  const projectIn = async (c: Client, s: RunScope, e: RunEvent) => {
+    if (e.type !== "RunCharacterWritten" && e.type !== "RunCharacterGivenBack") return;
+    const layer = await layerId(c, "run", s.runId);
+    const id = e.id as ArtifactId;
+    if (e.type === "RunCharacterWritten" && e.made)
+      await c.query("INSERT INTO artifact (world_id, id, kind, origin_layer_id, author_user_id, author_role) VALUES ($1, $2, 'character', $3, $4, 'gm') ON CONFLICT DO NOTHING",
+        [s.worldId, id, layer, s.userId]);
+    const before = (await getIn(c, s, id))?.links ?? [];
+    const number = ((await c.query("SELECT max(number) AS n FROM revision WHERE layer_id = $1 AND artifact_id = $2", [layer, id])).rows[0]?.n ?? 0) + 1;
+    if (e.type === "RunCharacterWritten") {
+      await writeRevision(c, s, id, layer, number, e.fields, null);
+      await writeLinks(c, s, layer, id, e.links.map((l) => ({ kind: l.kind, to: l.to as ArtifactId, gmOnly: l.gmOnly ?? false })), before);
+    } else {
+      await writeRevision(c, s, id, layer, number, {}, null);
+      await undoLinks(c, s, layer, id);
+    }
   };
   const runs: RunsRepository = {
     create: (s, name, startsAt = DEFAULT_START) => scoped(s, async (c) => {
