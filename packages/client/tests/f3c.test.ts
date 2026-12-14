@@ -8,9 +8,9 @@ const player = { userId: ada, email: "ada@example.test", name: "Ada", status: "w
 const mine = { worldId: w, worldName: "Valdris", campaignId: c, campaignName: "Undercity", gmName: "Loren", status: "joined", invitedAt: "2026-12-14T03:40:00.000Z", joinedAt: "2026-12-14T03:45:00.000Z" };
 
 function recording(answers: { status: number; body: unknown }[]) {
-  const seen: { url: string; method?: string; body?: string }[] = [];
+  const seen: { url: string; method?: string; body?: string; ifMatch?: string }[] = [];
   const api = wanderlustClient({ baseUrl: "http://api", token: () => "t", fetch: (async (url: string, init: RequestInit) => {
-    seen.push({ url: String(url).replace("http://api", ""), method: init.method, body: init.body as string | undefined });
+    seen.push({ url: String(url).replace("http://api", ""), method: init.method, body: init.body as string | undefined, ifMatch: (init.headers as Record<string, string>)["if-match"] });
     const x = answers.shift()!;
     return x.status === 204 ? new Response(null, { status: 204 }) : new Response(JSON.stringify(x.body), { status: x.status });
   }) as typeof fetch });
@@ -47,4 +47,11 @@ test("F3c2a: the player rolls health and makes their character in the campaign",
   const made = await api.world(w).campaign(c).myCharacter.make({ name: "Wren", creature: ada, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null });
   assert.ok(!made.ok && made.error.message.startsWith("Choose one"));
   assert.deepEqual(seen.map((x) => [x.method, x.url]), [["POST", `/worlds/${w}/campaigns/${c}/my-character/roll`], ["POST", `/worlds/${w}/campaigns/${c}/my-character`]]);
+});
+
+test("F3c2b: the player changes what's theirs on their character, over its revision", async () => {
+  const { api, seen } = recording([{ status: 200, body: { health: null, character: null, items: [], history: [{ at: "2026-12-14T07:00:00.000Z", text: "Joined Undercity" }] } }]);
+  const r = await api.world(w).campaign(c).myCharacter.change(3, { background: "Docks." });
+  assert.ok(r.ok && r.value.history[0]!.text === "Joined Undercity");
+  assert.deepEqual(seen.map((x) => [x.method, x.url, x.ifMatch]), [["PATCH", `/worlds/${w}/campaigns/${c}/my-character`, "3"]]);
 });
