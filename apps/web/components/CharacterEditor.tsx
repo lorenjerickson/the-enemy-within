@@ -1,12 +1,14 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Character, Creature, CreatureFields, OwnFields, OwnKey, Profession, Rank, ScopeRef } from "@wanderlust/contracts";
+import type { Character, Creature, CreatureFields, EquipSlot, Gear, Item, OwnFields, OwnKey, Profession, Rank, ScopeRef } from "@wanderlust/contracts";
+import { fromEquipment } from "@wanderlust/engine/gear";
 import { isDiceFormula } from "@wanderlust/engine/itemTypes";
 import { formatSpeed } from "@wanderlust/engine/speed";
 import { addCharacter, getCharacter, removeCharacter, saveCharacter } from "../app/characters-actions";
 import { useConfirm } from "./Confirm";
 import { CREATURE_TYPES } from "./CreatureEditor";
+import { GearPanel } from "./GearPanel";
 import { useLive } from "./useLive";
 
 /**
@@ -36,10 +38,12 @@ function shown(k: Ownable, f: Partial<CreatureFields>): string {
   return String(v);
 }
 
-export function CharacterEditor({ scope, base, url, initial, creatures, ranks, professions }: {
+export function CharacterEditor({ scope, base, url, initial, creatures, ranks, professions, items }: {
   scope: ScopeRef; base: string; url: string; initial: Character | null;
   /** The campaign's creatures (to build it on), ranks and professions (to place it). */
   creatures: Creature[]; ranks: Rank[]; professions: Profession[];
+  /** The campaign's items (F3b: the gear's catalogue). */
+  items: Item[];
 }) {
   const router = useRouter();
   const fresh: Form = { name: "", creature: creatures[0]?.id ?? "", rank: null, own: {} };
@@ -61,6 +65,9 @@ export function CharacterEditor({ scope, base, url, initial, creatures, ranks, p
   const has = (k: Ownable) => form.own[k] !== undefined && form.own[k] !== null;
   const own = <K extends Ownable>(k: K, v: CreatureFields[K] | undefined) =>
     setForm((f) => { const next = { ...f.own } as Record<string, unknown>; if (v === undefined) delete next[k]; else next[k] = v; return { ...f, own: next as OwnFields }; });
+
+  const setGear = (g: Gear | undefined) =>
+    setForm((f) => { const next = { ...f.own }; if (g === undefined) delete next.gear; else next.gear = g; return { ...f, own: next }; });
 
   /** What changed since it was loaded: a field given back to the creature is sent as null. */
   const changes = () => {
@@ -217,8 +224,10 @@ export function CharacterEditor({ scope, base, url, initial, creatures, ranks, p
               )}
             </div>
           ))}
-          <p className="muted small">Its portrait, tokens, equipment, effects and actions are {creatureName}&apos;s.</p>
+          <p className="muted small">Its portrait, tokens, effects and actions are {creatureName}&apos;s.</p>
         </fieldset>
+        <GearPanel gear={form.own.gear ?? fromEquipment(creature?.fields.equipment ?? {})} own={!!form.own.gear} creatureName={creatureName}
+          slots={Object.keys(creature?.fields.equipment ?? {}) as EquipSlot[]} items={items} onChange={setGear} />
         {loaded && (
           <section className="abilities">
             <h3>What it can do</h3>

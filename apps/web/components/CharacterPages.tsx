@@ -38,8 +38,9 @@ export async function CharactersPage({ p }: { p: Place }) {
 /** One character's page, or a new one's (id null), with the campaign's creatures, ranks and professions. */
 export async function CharacterPage({ p, id }: { p: Place; id: string | null }) {
   const drafts = await draftsAt(p.scope);
-  const [creatures, ranks, professions] = await Promise.all([
+  const [creatures, ranks, professions, items] = await Promise.all([
     (async () => must(await drafts.creatures.list()))(), (async () => must(await drafts.ranks.list()))(), (async () => must(await drafts.professions.list()))(),
+    (async () => must(await drafts.items()))(),
   ]);
   let character = null;
   if (id) {
@@ -51,7 +52,7 @@ export async function CharacterPage({ p, id }: { p: Place; id: string | null }) 
     <section>
       <p className="crumbs"><Link href={`${p.base}/characters`}>{p.campaignName}: characters</Link></p>
       <h2>{character ? character.fields.name : "New character"}</h2>
-      <CharacterEditor key={character?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={character} creatures={creatures} ranks={ranks} professions={professions} />
+      <CharacterEditor key={character?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={character} creatures={creatures} ranks={ranks} professions={professions} items={items} />
     </section>
   );
 }

@@ -190,3 +190,15 @@ ul.plain li { margin: 0.25rem 0; }
 .abilities dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .abilities dl > div { display: contents; }
 .abilities dt { font-weight: 600; }
+
+/* F3b: the Gear panel. */
+.gear .slots-list { list-style: none; padding: 0; margin: 0; }
+.gear .slots-list > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem .75rem; padding: .4rem 0; border-bottom: 1px solid var(--line, #ddd); }
+.gear .slots-list .speed-name { min-width: 7rem; font-weight: 600; }
+.gear .stacks { list-style: none; padding: 0; margin: 0; flex: 1 1 20rem; display: grid; gap: .3rem; }
+.gear .stacks li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.gear .stacks li.picked { outline: 2px solid var(--accent, #2a5d9f); border-radius: 4px; padding: .1rem .3rem; }
+.gear .stacks input[type=number] { width: 5rem; }
+.gear .place { display: inline-flex; align-items: center; gap: .4rem; }
+.gear .picking { background: var(--accent-soft, #eef3fa); padding: .4rem .6rem; border-radius: 6px; }
+.gear .picker-list, dialog .picker-list { list-style: none; padding: 0; display: grid; gap: .3rem; }
