@@ -218,19 +218,7 @@ export function wanderlustClient(o: ClientOptions) {
        * F3a: a campaign's characters (a world has none: these answer not-found there). Each reads over its creature;
        * in a save's `own`, null gives a field back to the creature.
        */
-      characters: {
-        list: () => call("GET", `${base}/characters`, z.array(Character)),
-        get: (characterId: string) => call("GET", `${base}/characters/${id(characterId)}`, Character),
-        add: (fields: CreateCharacter["fields"]) => call("POST", `${base}/characters`, Character, { fields }),
-        async save(loaded: Character, changes: ChangeCharacter["fields"]): Promise<SavedCharacter> {
-          const at = `${base}/characters/${id(loaded.id)}`;
-          const r = await call("PATCH", at, Character, { fields: changes }, loaded.revision);
-          if (r.ok || r.error.error !== "conflict") return r;
-          const now = await call("GET", at, Character);
-          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
-        },
-        remove: (loaded: Character) => call("DELETE", `${base}/characters/${id(loaded.id)}`, null, undefined, loaded.revision),
-      },
+      characters: charactersAt(base),
       /** F3c1: the campaign's players, for its GM (a world has none: not found there). */
       players: {
         list: () => call("GET", `${base}/players`, CampaignPlayers),
@@ -253,8 +241,26 @@ export function wanderlustClient(o: ClientOptions) {
    * same key on every retry, so a retried or double-sent command is recorded once (EV9); "busy" and an unreachable
    * server are retried with growing pauses before giving up. The changes arrive as updates (`live().watchRun`).
    */
+  /** The GM's characters at a campaign's or (F3d1) a run's address; a run's can also be given back to the campaign's. */
+  const charactersAt = (base: string) => ({
+    list: () => call("GET", `${base}/characters`, z.array(Character)),
+    get: (characterId: string) => call("GET", `${base}/characters/${id(characterId)}`, Character),
+    add: (fields: CreateCharacter["fields"]) => call("POST", `${base}/characters`, Character, { fields }),
+    async save(loaded: Character, changes: ChangeCharacter["fields"]): Promise<SavedCharacter> {
+      const at = `${base}/characters/${id(loaded.id)}`;
+      const r = await call("PATCH", at, Character, { fields: changes }, loaded.revision);
+      if (r.ok || r.error.error !== "conflict") return r;
+      const now = await call("GET", at, Character);
+      return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+    },
+    remove: (loaded: Character) => call("DELETE", `${base}/characters/${id(loaded.id)}`, null, undefined, loaded.revision),
+    /** F3d1: a campaign character's run changes given back (a run's only). */
+    revert: (loaded: Character) => call("POST", `${base}/characters/${id(loaded.id)}/revert`, Character, {}, loaded.revision),
+  });
   const playing = (worldId: string, campaignId: string, runId: string) => ({
     view: () => call("GET", run(worldId, campaignId, runId), RunView),
+    /** F3d1: the run's characters, for its GM. */
+    characters: charactersAt(run(worldId, campaignId, runId)),
     /** F1: the campaign version it plays, and the latest. */
     pin: () => call("GET", `${run(worldId, campaignId, runId)}/pin`, RunPin),
     /** F1: what updating to campaign version `to` would do; nothing changes. */

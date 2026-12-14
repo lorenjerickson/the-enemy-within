@@ -55,3 +55,12 @@ test("F3c2b: the player changes what's theirs on their character, over its revis
   assert.ok(r.ok && r.value.history[0]!.text === "Joined Undercity");
   assert.deepEqual(seen.map((x) => [x.method, x.url, x.ifMatch]), [["PATCH", `/worlds/${w}/campaigns/${c}/my-character`, "3"]]);
 });
+
+test("F3d1: the GM's characters in a run, and giving one back to the campaign's", async () => {
+  const ch = { id: ada, revision: 2 } as never;
+  const { api, seen } = recording([{ status: 200, body: [] }, { status: 404, body: { error: "not-found", message: "Not here." } }]);
+  const r = await api.world(w).campaign(c).run(ada).characters.list();
+  assert.ok(r.ok && r.value.length === 0);
+  await api.world(w).campaign(c).run(ada).characters.revert(ch);
+  assert.deepEqual(seen.map((x) => [x.method, x.url, x.ifMatch]), [["GET", `/worlds/${w}/campaigns/${c}/runs/${ada}/characters`, undefined], ["POST", `/worlds/${w}/campaigns/${c}/runs/${ada}/characters/${ada}/revert`, "2"]]);
+});
