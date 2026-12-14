@@ -205,3 +205,36 @@ F3c2b tasks:
    the Gear panel, a form for what's theirs, and its history ("Joined Undercity on 14 Dec", "Rolled 5 health on
    2d4", "Made on 14 Dec for Undercity"). The Join page links to it once the character is made.
 5. Demo chapter, BACKLOG, checks, browser check.
+
+### F3d plan (started 2026-12-14, Loren: "F3d next")
+
+A run already has its own layer over the campaign's, pinned to a campaign version, and updating the run keeps the
+run's own values where both changed (F1's rebase). F3d puts characters on that footing, in two slices:
+
+- **F3d1. The run's characters.** A run's **Characters** tab lists the campaign's characters as the run sees them
+  (each read through from the campaign until the run gives it its own values, "Changed in this run" / "Use the
+  campaign's"), with the same editor and Gear panel; the GM can **add a character in the run** from any creature
+  (it belongs to the run only). Updating the run to a newer campaign version keeps what the run changed (F1's rule).
+- **F3d2. Health in a run, and the roster.** Health's current and temporary values are the run's, kept as events
+  (C4, M33): the GM **sets** health (damage takes temporary first, never below 0) or **restores** it to the maximum;
+  the maximum is the character's (a player's rolled health; a GM's character's maximum is rolled once, by the GM
+  pressing Roll in the run, and kept). The run's **roster**: every character in the run with its health, the living
+  first, those at 0 marked down; all are off the map until tokens (F4).
+
+Decisions I've taken (say if you want any changed):
+
+8. **Players' characters stay out of runs until F7** (a player's character entering a run and folding back is F7's,
+   with the Tavern), so a run's Characters and roster show the GM's characters and those made in the run.
+9. **Current health is run state, not a character field**: it changes in play, so it's recorded as events (who set
+   it, when, by how much), and a campaign update never touches it.
+10. **A GM's character's maximum health is rolled in the run** with a Roll button (the GM's dice, shown die by die),
+    once per character per run, the same way a player rolls theirs.
+
+F3d1 tasks:
+
+1. Store and access: authoring in a run's scope for characters (list, get, create, revise, give back to the
+   campaign's), with a character made in the run belonging to the run's layer; contract tests on both stores.
+2. API: `/worlds/:w/campaigns/:c/runs/:r/characters` (the campaign characters' controller, run-scoped), skipping
+   players' characters; tests on both stores.
+3. Client calls and tests. 4. Screens: the run's Characters tab (card grid; the editor with "Changed in this run" /
+   "Use the campaign's"; Add character). 5. Demo chapter, BACKLOG, checks, browser check.
