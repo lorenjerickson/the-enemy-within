@@ -1,0 +1,40 @@
+/** F3c1's calls: a campaign's players (the GM invites and withdraws), and the player's campaigns (list; join). */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { wanderlustClient } from "../src/index.ts";
+
+const w = "01938a4e-7c1f-7a3b-9d2e-000000000001", c = "01938a4e-7c1f-7a3b-9d2e-000000000002", ada = "01938a4e-7c1f-7a3b-9d2e-000000000005";
+const player = { userId: ada, email: "ada@example.test", name: "Ada", status: "waiting", invitedAt: "2026-12-14T03:40:00.000Z", joinedAt: null, link: `http://app/join/${c}` };
+const mine = { worldId: w, worldName: "Valdris", campaignId: c, campaignName: "Undercity", gmName: "Loren", status: "joined", invitedAt: "2026-12-14T03:40:00.000Z", joinedAt: "2026-12-14T03:45:00.000Z" };
+
+function recording(answers: { status: number; body: unknown }[]) {
+  const seen: { url: string; method?: string; body?: string }[] = [];
+  const api = wanderlustClient({ baseUrl: "http://api", token: () => "t", fetch: (async (url: string, init: RequestInit) => {
+    seen.push({ url: String(url).replace("http://api", ""), method: init.method, body: init.body as string | undefined });
+    const x = answers.shift()!;
+    return x.status === 204 ? new Response(null, { status: 204 }) : new Response(JSON.stringify(x.body), { status: x.status });
+  }) as typeof fetch });
+  return { api, seen };
+}
+
+test("the GM invites a player by email, lists the players, and withdraws one", async () => {
+  const { api, seen } = recording([{ status: 201, body: { player, sent: true } }, { status: 200, body: { players: [player] } }, { status: 204, body: null }]);
+  const invited = await api.world(w).campaign(c).players.invite({ email: "ada@example.test", name: "Ada" });
+  assert.ok(invited.ok && invited.value.sent && invited.value.player.status === "waiting");
+  const list = await api.world(w).campaign(c).players.list();
+  assert.ok(list.ok && list.value.players.length === 1);
+  assert.ok((await api.world(w).campaign(c).players.withdraw(ada)).ok);
+  assert.deepEqual(seen.map((x) => [x.method, x.url]), [
+    ["POST", `/worlds/${w}/campaigns/${c}/players`], ["GET", `/worlds/${w}/campaigns/${c}/players`], ["DELETE", `/worlds/${w}/campaigns/${c}/players/${ada}`],
+  ]);
+  assert.deepEqual(JSON.parse(seen[0]!.body!), { email: "ada@example.test", name: "Ada" });
+});
+
+test("the player lists their campaigns and joins one", async () => {
+  const { api, seen } = recording([{ status: 200, body: { campaigns: [{ ...mine, status: "waiting", joinedAt: null }] } }, { status: 201, body: { campaigns: [mine] } }]);
+  const list = await api.myCampaigns();
+  assert.ok(list.ok && list.value.campaigns[0]!.status === "waiting");
+  const joined = await api.joinCampaign(c);
+  assert.ok(joined.ok && joined.value.campaigns[0]!.status === "joined");
+  assert.deepEqual(seen.map((x) => [x.method, x.url]), [["GET", "/me/campaigns"], ["POST", `/me/campaigns/${c}/join`]]);
+});

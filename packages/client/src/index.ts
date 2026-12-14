@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -231,6 +231,12 @@ export function wanderlustClient(o: ClientOptions) {
         },
         remove: (loaded: Character) => call("DELETE", `${base}/characters/${id(loaded.id)}`, null, undefined, loaded.revision),
       },
+      /** F3c1: the campaign's players, for its GM (a world has none: not found there). */
+      players: {
+        list: () => call("GET", `${base}/players`, CampaignPlayers),
+        invite: (who: InvitePlayer) => call("POST", `${base}/players`, InvitedPlayer, who),
+        withdraw: (userId: string) => call("DELETE", `${base}/players/${id(userId)}`, null),
+      },
     };
   }
   /**
@@ -322,6 +328,9 @@ export function wanderlustClient(o: ClientOptions) {
     /** F1: tells the server what the screen just opened (for "Last opened"). */
     opened: (o: Opened) => call("PUT", "/me/opened", null, o),
     setMyName: (name: string) => call("PUT", "/me/name", Me, { name }),
+    /** F3c1: the campaigns the signed-in person is invited to or has joined, in any world; joining one. */
+    myCampaigns: () => call("GET", "/me/campaigns", MyCampaigns),
+    joinCampaign: (campaignId: string) => call("POST", `/me/campaigns/${id(campaignId)}/join`, MyCampaigns, {}),
     createWorld: (world: CreateWorld) => call("POST", "/worlds", WorldSummary, world),
     campaigns: (worldId: string) => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignSummary)),
     invite: (invitation: CreateInvitation) => call("POST", "/invitations", Invitation, invitation),
