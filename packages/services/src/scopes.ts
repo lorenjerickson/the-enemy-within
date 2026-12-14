@@ -12,7 +12,11 @@ export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; stat
 export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null; characterId?: ArtifactId | null };
 /** F3c: a campaign someone is invited to (or has joined), in any world; withdrawn invitations aren't listed. */
 /** F3c2: a joined player's place in a campaign: their character once made, and their health roll (once). */
-export type PlayerPlace = { characterId: ArtifactId | null; healthDice: string | null; healthRolls: number[] | null };
+export type PlayerPlace = {
+  characterId: ArtifactId | null; healthDice: string | null; healthRolls: number[] | null;
+  /** F3c2b: the times for the character's short history. */
+  invitedAt: Date; joinedAt: Date | null; healthRolledAt: Date | null; characterMadeAt: Date | null;
+};
 export type InvitedCampaign = { worldId: WorldId; worldName: string; campaignId: CampaignId; campaignName: string; gmUserId: UserId; invitedAt: Date; joinedAt: Date | null };
 
 /** What a user opened last (F1): each level kept until another of that level is opened. */
@@ -76,6 +80,11 @@ export interface ScopesRepository {
    * they have one, "not-rolled" before their health roll. The fields and links are the API's (checked as any artifact's).
    */
   createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
+  /**
+   * F3c2b: the player changes their own character (none other: forbidden), over revision `base` (conflict if it moved
+   * on). The fields given replace theirs; the links given replace the visible ones, and the GM's own links stay.
+   */
+  changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */
   removeSpectator(scope: RunScope, user: UserId): Promise<void>;
   /** Who is admitted to watch the run, for its GM. */

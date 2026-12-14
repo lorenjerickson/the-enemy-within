@@ -33,7 +33,7 @@ import { typedByKind, type FoldedArtifact, type FoldedLink, type LayerEntry, typ
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
-import type { CampaignPlayerRow, CampaignSummary, InvitedCampaign, OpenedLast, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
+import type { CampaignPlayerRow, CampaignSummary, InvitedCampaign, OpenedLast, PlayerPlace, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
 
 type User = { id: UserId; email: string; name: string | null; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
 type Layer = { worldId: WorldId; id: LayerId; kind: LayerKind; scopeId: string; parent: LayerId | null };
@@ -192,7 +192,15 @@ export function inMemoryRepositories() {
   };
   const opened = new Map<UserId, OpenedLast>();
   const players = new Map<CampaignId, Map<UserId, CampaignPlayerRow>>(); // F3c
-  const rolls = new Map<string, { dice: string; rolls: number[] }>(); // F3c2: campaign:user → their health roll
+  const rolls = new Map<string, { dice: string; rolls: number[]; at: Date }>(); // F3c2: campaign:user → their health roll
+  const made = new Map<string, Date>(); // F3c2b: campaign:user → when they made their character
+  const placeOf = (scope: CampaignScope, p: CampaignPlayerRow): PlayerPlace => {
+    const key = `${scope.campaignId}:${scope.userId}`, r = rolls.get(key);
+    return {
+      characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null,
+      invitedAt: p.invitedAt, joinedAt: p.joinedAt, healthRolledAt: r?.at ?? null, characterMadeAt: made.get(key) ?? null,
+    };
+  };
   /** F3c2: the scope's own joined place in its campaign (the proof already checked they've joined). */
   const myRow = (scope: CampaignScope) => {
     const p = players.get(scope.campaignId)?.get(scope.userId);
@@ -302,15 +310,14 @@ export function inMemoryRepositories() {
     },
     async myPlace(scope: CampaignScope) {
       const p = myRow(scope);
-      const r = rolls.get(`${scope.campaignId}:${scope.userId}`);
-      return { characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null };
+      return placeOf(scope, p);
     },
     async recordHealthRoll(scope: CampaignScope, dice: string, got: number[]) {
       myRow(scope);
       const key = `${scope.campaignId}:${scope.userId}`;
       if (rolls.has(key)) throw refused("rolled", "You've rolled your health already.");
-      rolls.set(key, { dice, rolls: [...got] });
-      return { characterId: null, healthDice: dice, healthRolls: [...got] };
+      rolls.set(key, { dice, rolls: [...got], at: new Date() });
+      return placeOf(scope, myRow(scope));
     },
     async createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }) {
       const p = myRow(scope);
@@ -325,7 +332,23 @@ export function inMemoryRepositories() {
       revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: 1, fields: { ...input.fields }, gmFields: null, tombstone: false });
       writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
       p.characterId = a.id;
+      made.set(`${scope.campaignId}:${scope.userId}`, new Date());
       return fold(scope, a)!;
+    },
+    async changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[] }) {
+      const p = myRow(scope);
+      if (!p.characterId || p.characterId !== id) throw forbidden("That isn't your character.");
+      const a = artifacts.get(id)!;
+      const f = fold(scope, a)!;
+      if (base !== f.base) throw conflict();
+      checkFields("character", change.fields, true);
+      checkLinks(scope, change.links);
+      if (change.fields && "name" in change.fields) checkName(a, nameOf(change.fields));
+      const layer = layerOf(scope);
+      const prev = latestIn(layer.id, a.id);
+      revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: base + 1, fields: { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, gmFields: prev?.gmFields ?? null, tombstone: false });
+      if (change.links) writeLinks(a.worldId, layer.id, a.id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
+      return forPlayer(scope, fold(scope, a)!);
     },
     async joinCampaign(userId: UserId, campaignId: CampaignId) {
       const p = players.get(campaignId)?.get(userId);

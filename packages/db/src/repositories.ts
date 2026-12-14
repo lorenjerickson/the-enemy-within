@@ -41,6 +41,7 @@ import {
   type AuthoringScope,
   type CampaignScope,
   type CampaignPlayerRow,
+  type PlayerPlace,
   type CampaignSummary,
   type InvitedCampaign,
   type FoldedArtifact,
@@ -326,8 +327,8 @@ export function postgresRepositories(pool: pg.Pool) {
     recordHealthRoll: (s: CampaignScope, dice: string, rolls: number[]) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
       const p = await myRow(c, s);
       if (p.health_rolls) throw refused("rolled", "You've rolled your health already.");
-      await c.query("UPDATE campaign_player SET health_dice = $3, health_rolls = $4 WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, dice, rolls]);
-      return placeOf({ ...p, health_dice: dice, health_rolls: rolls });
+      await c.query("UPDATE campaign_player SET health_dice = $3, health_rolls = $4, health_rolled_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, dice, rolls]);
+      return placeOf(await myRow(c, s));
     }),
     createPlayerCharacter: (s: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
       const p = await myRow(c, s);
@@ -341,7 +342,20 @@ export function postgresRepositories(pool: pg.Pool) {
         [s.worldId, id, layer, s.userId]);
       await writeRevision(c, s, id, layer, 1, input.fields, null);
       await writeLinks(c, s, layer, id, input.links ?? [], []);
-      await c.query("UPDATE campaign_player SET character_id = $3 WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, id]);
+      await c.query("UPDATE campaign_player SET character_id = $3, character_made_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, id]);
+      return forPlayer(s, (await getIn(c, s, id))!);
+    }),
+    changePlayerCharacter: (s: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[] }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+      const p = await myRow(c, s);
+      if (!p.character_id || p.character_id !== id) throw forbidden("That isn't your character.");
+      const f = (await getIn(c, s, id, "character"))!;
+      if (base !== f.base) throw conflict();
+      checkFields("character", change.fields, true);
+      await checkLinks(c, s, change.links);
+      const { layer } = await stackOf(c, s);
+      const prev = (await c.query("SELECT fields, gm_fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, base])).rows[0];
+      await writeRevision(c, s, id, layer, base + 1, { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, prev?.gm_fields ?? null);
+      if (change.links) await writeLinks(c, s, layer, id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),
     joinCampaign: (user: UserId, campaign: CampaignId) => ctx({ userId: user }, async (c) => {
@@ -521,8 +535,10 @@ export function postgresRepositories(pool: pg.Pool) {
     if (s.as !== "player" || !p?.joined_at || p.withdrawn_at) throw forbidden("You haven't joined this campaign.");
     return p;
   };
-  const placeOf = (p: { character_id: ArtifactId | null; health_dice: string | null; health_rolls: number[] | null }) =>
-    ({ characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null });
+  const placeOf = (p: Record<string, any>): PlayerPlace => ({
+    characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null,
+    invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null,
+  });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
       await asGm(c, s);

@@ -491,6 +491,9 @@ export const campaignPlayer = pgTable(
     /** F3c2: their health roll, made once when they pressed Roll: the dice, and each die as it landed. */
     healthDice: text("health_dice"),
     healthRolls: integer("health_rolls").array(),
+    /** F3c2b: when they rolled their health and made their character (their character's short history). */
+    healthRolledAt: timestamp("health_rolled_at", { withTimezone: true }),
+    characterMadeAt: timestamp("character_made_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.worldId, t.campaignId, t.userId] }),

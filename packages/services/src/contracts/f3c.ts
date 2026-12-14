@@ -88,16 +88,36 @@ export function playerCharacterContract(make: Make) {
     assert.deepEqual(seen.map((c) => [c.fields.name, c.gmFields]), [["Cave rat", null]]);
     await rejects(r.authoring.create(pa, { kind: "item", fields: { name: "Coin" } } as never), "forbidden");
 
-    assert.deepEqual(await r.scopes.myPlace(pa), { characterId: null, healthDice: null, healthRolls: null });
+    const place = (p: Awaited<ReturnType<typeof r.scopes.myPlace>>) => ({ characterId: p.characterId, healthDice: p.healthDice, healthRolls: p.healthRolls });
+    const before = await r.scopes.myPlace(pa);
+    assert.deepEqual(place(before), { characterId: null, healthDice: null, healthRolls: null });
+    assert.ok(before.invitedAt instanceof Date && before.joinedAt instanceof Date && before.healthRolledAt === null && before.characterMadeAt === null);
     await rejects(r.scopes.createPlayerCharacter(pa, { fields: { name: "Wren" }, links: [{ kind: "creature", to: rat.id }] }), "not-rolled");
-    assert.deepEqual(await r.scopes.recordHealthRoll(pa, "1d6", [4]), { characterId: null, healthDice: "1d6", healthRolls: [4] });
+    const rolled = await r.scopes.recordHealthRoll(pa, "1d6", [4]);
+    assert.deepEqual(place(rolled), { characterId: null, healthDice: "1d6", healthRolls: [4] });
+    assert.ok(rolled.healthRolledAt instanceof Date);
     await rejects(r.scopes.recordHealthRoll(pa, "1d6", [6]), "rolled");
     const wren = await r.scopes.createPlayerCharacter(pa, { fields: { name: "Wren" }, links: [{ kind: "creature", to: rat.id }] });
     assert.equal(wren.fields.name, "Wren");
-    assert.deepEqual(await r.scopes.myPlace(pa), { characterId: wren.id, healthDice: "1d6", healthRolls: [4] });
+    const after = await r.scopes.myPlace(pa);
+    assert.deepEqual(place(after), { characterId: wren.id, healthDice: "1d6", healthRolls: [4] });
+    assert.ok(after.characterMadeAt instanceof Date);
     await rejects(r.scopes.createPlayerCharacter(pa, { fields: { name: "Wren again" } }), "made");
     // The GM sees it among the campaign's characters, and whose it is on the Players tab.
     assert.deepEqual((await r.authoring.list(ca, "character")).map((c) => c.fields.name), ["Wren"]);
     assert.equal((await r.scopes.campaignPlayers(ca))[0]!.characterId, wren.id);
+
+    // F3c2b: the player changes their own character; the GM's own links stay; others' characters aren't theirs.
+    const gmWren = (await r.authoring.get(ca, "character", wren.id))!;
+    const noted = await r.authoring.revise(ca, "character", wren.id, gmWren.base, { links: [...gmWren.links.map(({ kind, to, gmOnly }) => ({ kind, to, gmOnly })), { kind: "picture", to: rat.id, gmOnly: true }] });
+    const mine = (await r.authoring.get(pa, "character", wren.id))!;
+    assert.equal(mine.links.some((l) => l.gmOnly), false);
+    const changed = await r.scopes.changePlayerCharacter(pa, wren.id, mine.base, { fields: { name: "Wren Ashby", background: "Docks." }, links: mine.links.map(({ kind, to }) => ({ kind, to })) });
+    assert.deepEqual([changed.fields.name, changed.fields.background], ["Wren Ashby", "Docks."]);
+    assert.equal((await r.authoring.get(ca, "character", wren.id))!.links.filter((l) => l.gmOnly).length, 1); // the GM's link stayed
+    assert.equal(noted.base + 1, changed.base);
+    await rejects(r.scopes.changePlayerCharacter(pa, wren.id, mine.base, { fields: { name: "Stale" } }), "conflict");
+    const other = await r.authoring.create(ca, { kind: "character", fields: { name: "Old Whiskers" }, links: [{ kind: "creature", to: rat.id }] });
+    await rejects(r.scopes.changePlayerCharacter(pa, other.id, other.base, { fields: { name: "Mine now" } }), "forbidden");
   });
 }
