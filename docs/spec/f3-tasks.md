@@ -125,7 +125,8 @@ F3c is two slices, each one you can try on its own:
   The GM sees each invitation: waiting, joined, or withdrawn.
 - **F3c2. Making a player's character.** On the Join page, the player makes their character: a name, one of the
   marked creatures, a profession (it starts at the profession's first rank, with that rank's starting items in its
-  gear), a description. Its health is rolled once from its dice when it's made, and kept. It appears in their
+  gear), a description, a background, and its portrait and tokens (chosen from the world's media or uploaded). The
+  player rolls its health themselves (a Roll button; the dice shown as they land), once, and it's kept. It appears in their
   **Tavern** (their characters, each in no run until F3d), with its sheet and the Gear panel, and a short history
   ("Made on 14 Dec for Undercity", "Joined Undercity").
 
@@ -136,7 +137,12 @@ F3c is two slices, each one you can try on its own:
    read as it is now (never pinned to a version), with a `player_character` row naming its player and campaign.
 2. **Campaign membership is its own row** (`campaign_player`: who was invited, by whom, when they joined), because a
    player belongs to a campaign before they have a character in it. G0d has no such table; F3c1 adds it.
-3. **What a player chooses** is the name, creature, profession and description. Everything else reads from the
-   creature, and the GM can change a player's character from the campaign.
-4. **Health** is rolled by the server when the character is made (C4), shown to the player, and kept.
+3. **What a player chooses** is the name, creature, profession, description, background (words for now; backgrounds
+   that grant abilities, M30, come later) and artwork (portrait, overhead and side-on tokens). Everything else reads
+   from the creature, and the GM can change a player's character from the campaign.
+4. **Health: the player rolls it** (Loren: "never rob a present player from the opportunity to roll dice"). The Roll
+   button rolls the creature's health dice when pressed, shows each die, and the result is kept (C4); no rerolls.
+6. **Invitations are to the app, in a campaign's context** (Loren): inviting someone to a campaign by email makes
+   their account if they have none. Adding a player's existing character (in the world, in no campaign) to another
+   campaign comes later, after one campaign works.
 5. **Gear stays the character's own `gear`** (F3b); item instances come with runs (F3d).
