@@ -9,6 +9,7 @@ const whiskers = {
   id: ch, fields: { name: "Old Whiskers", creature: rat, rank: null, own: { health: "2d4" } }, revision: 2, origin: "campaign",
   card: "Cave rat: Beast, 1.8 m. Health 2d4.", sheet: { ...NEW_CREATURE, name: "Old Whiskers", health: "2d4" }, creatureName: "Cave rat", rank: null,
   abilities: { attributes: [], speeds: [], actions: [{ name: "Improvise", value: "", from: ["Every actor"] }], effects: [] },
+  gear: {},
 };
 
 function recording(answers: { status: number; body: unknown }[]) {
@@ -33,4 +34,12 @@ test("giving a field back to the creature sends null at its revision", async () 
   const got = await api.world(w).campaign(c).characters.save(whiskers as never, { own: { health: null } });
   assert.ok(got.ok);
   assert.deepEqual([JSON.parse(seen[0]!.body!).fields.own, seen[0]!.ifMatch], [{ health: null }, "2"]);
+});
+
+test("F3b: its own gear is sent with the save, and given back to the creature with null", async () => {
+  const gear = { back: { item: rat, count: 1, contents: [] } };
+  const { api, seen } = recording([{ status: 200, body: { ...whiskers, revision: 3, gear, fields: { ...whiskers.fields, own: { gear } } } }]);
+  const got = await api.world(w).campaign(c).characters.save(whiskers as never, { own: { gear } });
+  assert.ok(got.ok && got.value.gear.back?.count === 1);
+  assert.deepEqual(JSON.parse(seen[0]!.body!).fields.own, { gear });
 });
