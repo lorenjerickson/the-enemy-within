@@ -197,6 +197,19 @@ export const ScriptFields = z.object({
 }).catchall(JsonValue);
 export type ScriptFields = z.infer<typeof ScriptFields>;
 
+/**
+ * A character's fields (F3a, D17): its name, and its own values over its creature's under the creature's field names
+ * (null: reads from the creature). Its creature and rank are links ("creature", "rank"); so are its own portrait and
+ * tokens, and the items in its slots when its equipment is its own (`slots` set).
+ */
+export const CharacterFields = z.object({
+  name: z.string().min(1),
+  slots: z.array(EquipSlot).nullable().optional(),
+  effects: Copies.effects.nullable(),
+  actions: Copies.actions.nullable(),
+}).catchall(JsonValue);
+export type CharacterFields = z.infer<typeof CharacterFields>;
+
 /** A media asset's fields (G6, D22b): what it is; its bytes are in object storage and never change. */
 export const MediaFields = z.object({
   name: z.string().min(1),
@@ -220,6 +233,7 @@ export const ARTIFACT_SHAPES = {
   profession: ProfessionFields,
   rank: RankFields,
   script: ScriptFields,
+  character: CharacterFields,
   media: MediaFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
