@@ -41,7 +41,7 @@ test("the player lists their campaigns and joins one", async () => {
 
 test("F3c2a: the player rolls health and makes their character in the campaign", async () => {
   const health = { dice: "2d6", rolls: [3, 5], total: 8 };
-  const { api, seen } = recording([{ status: 201, body: { health, character: null } }, { status: 400, body: { error: "invalid", message: "Choose one of the creatures you can start as." } }]);
+  const { api, seen } = recording([{ status: 201, body: { health, character: null } }, { status: 400, body: { error: "invalid", message: "Choose one of the creatures you can start as.", issues: [] } }]);
   const rolled = await api.world(w).campaign(c).myCharacter.roll(ada);
   assert.ok(rolled.ok && rolled.value.health?.total === 8);
   const made = await api.world(w).campaign(c).myCharacter.make({ name: "Wren", creature: ada, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null });
