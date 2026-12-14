@@ -173,7 +173,8 @@ export function gearProblems(g: Gear, slots: EquipSlot[], list: GearItem[]): str
   const problems: string[] = [];
   let built: Gear = {};
   const add = (s: Stack, t: Target) => {
-    const why = whyNot(built, slots, list, s.item, s.count, t);
+    const item = list.find((i) => i.id === s.item);
+    const why = item && s.count > most(item) ? `Only ${most(item)} of the ${item.name} go together.` : whyNot(built, slots, list, s.item, s.count, t);
     if (why) return void problems.push(why);
     built = put(built, list, { ...s, contents: [] }, t);
     const here = t.into ? [...t.into, stackAt(built, { slot: t.slot, path: t.into })!.contents.length - 1] : [];
