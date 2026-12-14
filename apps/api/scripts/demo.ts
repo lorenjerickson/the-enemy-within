@@ -297,6 +297,20 @@ try {
   const cannotWithdraw = await t.call(`${cplayers}/${inviteAda.player.userId}`, loren, { method: "DELETE" });
   say(`  withdrawing her now, refused: ${cannotWithdraw.body.message}`);
 
+  say("\nF3c2a: Ada makes her character: a creature the GM marked playable, her own Roll for health (once), a profession's first rank");
+  await t.call(`${cw}/creatures`, loren, { method: "POST", json: { fields: { ...ratFields, name: "Harbour otter", health: "2d4", playable: true, equipment: { "main hand": null } } } });
+  const adaMine = `${cw}/my-character`;
+  const adaOptions = (await t.call(`${adaMine}/options`, adaToken)).body;
+  say(`  she can start as: ${adaOptions.creatures.map((x: { name: string; health: string }) => `${x.name} (health ${x.health})`).join(", ")}; professions: ${adaOptions.professions.map((p: { name: string; firstRank: { name: string } | null }) => `${p.name}, starting as ${p.firstRank?.name}`).join("; ")}`);
+  const otter = adaOptions.creatures[0];
+  const adaRoll = (await t.call(`${adaMine}/roll`, adaToken, { method: "POST", json: { creature: otter.id } })).body.health;
+  say(`  she presses Roll ${adaRoll.dice}: ${adaRoll.rolls.join(" + ")} = ${adaRoll.total} health`);
+  const rerolled = await t.call(`${adaMine}/roll`, adaToken, { method: "POST", json: { creature: otter.id } });
+  say(`  rolling again, refused: ${rerolled.body.message}`);
+  const adaMade = (await t.call(adaMine, adaToken, { method: "POST", json: { name: "Marlow", creature: otter.id, profession: adaOptions.professions[0]?.id ?? null, description: "Sleek, whiskered, nosy.", background: "Ran messages along the quays.", image: null, tokenOverhead: null, tokenSide: null } })).body.character;
+  say(`  made: ${adaMade.fields.name}, ${adaMade.card}`);
+  say(`  the GM's Players tab: ${(await t.call(cplayers, loren)).body.players.map((p: { name: string; characterName: string | null }) => `${p.name} plays ${p.characterName}`).join(", ")}`);
+
 } finally {
   await t.app.close();
   await db.drop();
