@@ -10,6 +10,7 @@ const ROLE_LABEL: Record<string, string> = { admin: "Admin", gm: "GM", player: "
 export default async function Home() {
   const client = await api();
   const me = await must(await client.me());
+  const mine = await client.myCampaigns(); // F3c1: campaigns they're invited to or have joined
 
   if (!me.name) {
     return (
@@ -80,6 +81,20 @@ export default async function Home() {
             <input name="name" placeholder="World name" aria-label="World name" required maxLength={120} />
             <button type="submit">New world</button>
           </ActionForm>
+        </section>
+      )}
+
+      {mine.ok && mine.value.campaigns.length > 0 && (
+        <section>
+          <h2>Campaigns you play in</h2>
+          <ul className="worlds">
+            {mine.value.campaigns.map((m) => (
+              <li key={m.campaignId}>
+                <Link href={`/join/${m.campaignId}`}><strong>{m.campaignName}</strong></Link>{" "}
+                <span className="muted">in {m.worldName}{m.gmName ? `, run by ${m.gmName}` : ""} · {m.status === "joined" ? "Joined" : "Invited: join it"}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

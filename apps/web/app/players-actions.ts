@@ -1,0 +1,33 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { api } from "../lib/api";
+import type { Outcome } from "./actions";
+
+/** F3c1's server actions: the GM invites and withdraws a campaign's players; a player joins a campaign. */
+const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const playersPath = (w: string, c: string) => `/worlds/${w}/campaigns/${c}/players`;
+
+export async function invitePlayer(w: string, c: string, _: Outcome, f: FormData): Promise<Outcome> {
+  const email = text(f, "email"), name = text(f, "name");
+  if (!email) return { error: "Please enter their email address." };
+  const r = await (await api()).world(w).campaign(c).players.invite({ email, ...(name ? { name } : {}) });
+  if (!r.ok) return { error: r.error.error === "invalid" ? "Please check the email address." : r.error.message };
+  revalidatePath(playersPath(w, c));
+  const who = r.value.player.name ?? r.value.player.email;
+  return { done: r.value.sent ? `Invited ${who}. The email is on its way.` : `Invited ${who}, but the email didn't go out: share their Join link below.` };
+}
+
+export async function withdrawPlayer(w: string, c: string, _: Outcome, f: FormData): Promise<Outcome> {
+  const r = await (await api()).world(w).campaign(c).players.withdraw(text(f, "userId"));
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(playersPath(w, c));
+  return {};
+}
+
+export async function joinCampaign(c: string, _: Outcome, _f: FormData): Promise<Outcome> {
+  const r = await (await api()).joinCampaign(c);
+  if (!r.ok) return { error: r.error.error === "not-found" ? "There's no invitation to this campaign for you." : r.error.message };
+  revalidatePath("/");
+  redirect(`/join/${c}`);
+}

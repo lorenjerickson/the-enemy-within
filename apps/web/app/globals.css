@@ -202,3 +202,8 @@ ul.plain li { margin: 0.25rem 0; }
 .gear .place { display: inline-flex; align-items: center; gap: .4rem; }
 .gear .picking { background: var(--accent-soft, #eef3fa); padding: .4rem .6rem; border-radius: 6px; }
 .gear .picker-list, dialog .picker-list { list-style: none; padding: 0; display: grid; gap: .3rem; }
+
+/* F3c1: a campaign's players */
+table.players td { padding: 0.35rem 0.75rem 0.35rem 0; vertical-align: middle; }
+table.players input.link { width: 22rem; max-width: 100%; font-size: 0.85em; }
+table.players .chip-form { display: inline-block; }
