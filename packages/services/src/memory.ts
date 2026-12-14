@@ -644,7 +644,8 @@ export function inMemoryRepositories() {
     const before = fold(scope, a)?.links ?? [];
     const number = (latestIn(layer.id, id)?.number ?? 0) + 1;
     if (e.type === "RunCharacterWritten") {
-      revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: { ...e.fields } as ArtifactFields, gmFields: null, tombstone: false });
+      const prev = latestIn(layer.id, id);
+      revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: { ...(prev?.fields ?? {}), ...e.fields } as ArtifactFields, gmFields: null, tombstone: false });
       writeLinks(a.worldId, layer.id, id, e.links.map((l) => ({ kind: l.kind, to: l.to as ArtifactId, gmOnly: l.gmOnly ?? false })), before);
     } else {
       revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: {}, gmFields: null, tombstone: false });

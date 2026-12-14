@@ -6,5 +6,5 @@ import { z } from "zod";
 export const Revision = z.number().int().nonnegative();
 
 /** Where a campaign's artifact comes from: the world (through the pin), the campaign, or the world changed here. */
-export const Origin = z.enum(["world", "campaign", "changed-here"]);
+export const Origin = z.enum(["world", "campaign", "changed-here", "run"]);
 export type Origin = z.infer<typeof Origin>;

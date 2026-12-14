@@ -141,3 +141,48 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
     }
   });
 }
+
+for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
+  test(`${where}: F3d1: a run's characters read through from its campaign version; its changes and its own characters are events`, async () => {
+    const s = await stores();
+    const t0 = await setUp([], undefined, s.repos);
+    try {
+      const loren = await t0.token("email|loren", "loren@example.test");
+      await t0.call("/me", loren);
+      const wid = (await t0.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id;
+      const w = `/worlds/${wid}`;
+      const rat = (await t0.call(`${w}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Cave rat", health: "2d6" } } })).body;
+      await t0.call(`${w}/versions`, loren, { method: "POST", json: {} });
+      const cid = (await t0.call(`${w}/campaigns`, loren, { method: "POST", json: { name: "Undercity" } })).body.id;
+      const c = `${w}/campaigns/${cid}`;
+      const whiskers = (await t0.call(`${c}/characters`, loren, { method: "POST", json: { fields: { name: "Whiskers", creature: rat.id, rank: null } } })).body;
+      assert.ok(whiskers.id, JSON.stringify(whiskers));
+      await t0.call(`${c}/versions`, loren, { method: "POST", json: {} });
+      const rid = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night one" } })).body.id;
+      const r = `${c}/runs/${rid}`;
+
+      const inRun = (await t0.call(`${r}/characters`, loren)).body;
+      assert.deepEqual(inRun.map((x: any) => x.fields.name), ["Whiskers"]);
+      const changed = await t0.call(`${r}/characters/${whiskers.id}`, loren, { method: "PATCH", ifMatch: inRun[0].revision, json: { fields: { name: "Whiskers the Bold", own: { health: "3d6" } } } });
+      assert.equal(changed.status, 200, JSON.stringify(changed.body));
+      assert.deepEqual([changed.body.fields.name, changed.body.sheet.health, changed.body.origin], ["Whiskers the Bold", "3d6", "changed-here"]);
+      assert.equal((await t0.call(`${c}/characters/${whiskers.id}`, loren)).body.fields.name, "Whiskers"); // the campaign's is untouched
+      assert.equal((await t0.call(`${r}/characters/${whiskers.id}`, loren, { method: "PATCH", ifMatch: inRun[0].revision, json: { fields: { name: "Stale" } } })).status, 409);
+
+      const guard = await t0.call(`${r}/characters`, loren, { method: "POST", json: { fields: { name: "Sewer guard", creature: rat.id, rank: null } } });
+      assert.equal(guard.status, 201, JSON.stringify(guard.body));
+      assert.equal(guard.body.origin, "run");
+      assert.deepEqual((await t0.call(`${r}/characters`, loren)).body.map((x: any) => x.fields.name), ["Sewer guard", "Whiskers the Bold"]);
+      assert.deepEqual((await t0.call(`${c}/characters`, loren)).body.map((x: any) => x.fields.name), ["Whiskers"]);
+
+      const back = await t0.call(`${r}/characters/${whiskers.id}/revert`, loren, { method: "POST", ifMatch: changed.body.revision, json: {} });
+      assert.equal(back.status, 201, JSON.stringify(back.body));
+      assert.deepEqual([back.body.fields.name, back.body.sheet.health], ["Whiskers", "2d6"]);
+      const log = (await t0.call(`${r}`, loren)).body;
+      assert.ok(JSON.stringify(log).includes("Sewer guard"), "the run's log names what was made");
+    } finally {
+      await t0.app.close();
+      await s.drop();
+    }
+  });
+}

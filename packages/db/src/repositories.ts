@@ -745,7 +745,8 @@ export function postgresRepositories(pool: pg.Pool) {
     const before = (await getIn(c, s, id))?.links ?? [];
     const number = ((await c.query("SELECT max(number) AS n FROM revision WHERE layer_id = $1 AND artifact_id = $2", [layer, id])).rows[0]?.n ?? 0) + 1;
     if (e.type === "RunCharacterWritten") {
-      await writeRevision(c, s, id, layer, number, e.fields, null);
+      const prev = (await c.query("SELECT fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, number - 1])).rows[0];
+      await writeRevision(c, s, id, layer, number, { ...(prev?.fields ?? {}), ...e.fields }, null);
       await writeLinks(c, s, layer, id, e.links.map((l) => ({ kind: l.kind, to: l.to as ArtifactId, gmOnly: l.gmOnly ?? false })), before);
     } else {
       await writeRevision(c, s, id, layer, number, {}, null);

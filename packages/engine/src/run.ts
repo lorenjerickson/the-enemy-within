@@ -30,8 +30,8 @@ export type RunEvent =
   | { type: "RunRebased"; from: number | null; to: number; conflicts: RebasedConflict[]; choices: [] }
   /**
    * F3d (G0d D22): a character written in the run's layer, made there (`made`) or changed there over the campaign's:
-   * `fields` are the run layer's whole contribution after the change, and `links` the character's whole set of links
-   * as the run sees it, so projecting it is a plain write.
+   * `fields` are the fields changed (laid over the run layer's previous revision; null gives one back), and `links` the
+   * character's whole set of links as the run sees it.
    */
   | { type: "RunCharacterWritten"; id: string; made: boolean; fields: Record<string, unknown>; links: RunLink[] }
   /** F3d: a campaign character's changes in the run are given back: it reads as the campaign's again. */

@@ -8,9 +8,12 @@ import { abilitiesOf, characterLine, overlay, ranksHeld, sourcesOf } from "@wand
 import { creatureProblems } from "@wanderlust/engine/creatureCard";
 import { fromEquipment, gearProblems, worn, type GearItem } from "@wanderlust/engine/gear";
 import {
-  getMedia, invalid, notFound,
-  type AuthoringScope, type FoldedArtifact, type WorldScope,
+  conflict, getMedia, invalid, notFound,
+  newId, refused, type AuthoringScope, type CampaignScope, type FoldedArtifact, type ReadScope, type RunScope, type WorldScope,
 } from "@wanderlust/services";
+import type { RunEvent } from "@wanderlust/engine/run";
+import { RunsGateway } from "./runs.gateway.ts";
+import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
@@ -93,7 +96,7 @@ export const ifMatch = (req: unknown): number => {
 const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: s.level === "campaign" ? s.campaignId : null });
 
 /** Everything a character's reading needs from the campaign, read once (F3a; F3c2's player reads the same). */
-  export async function campaignWorld(repos: Repos, s: AuthoringScope) {
+  export async function campaignWorld(repos: Repos, s: ReadScope) {
     const [creatures, items, ranks, professions] = await Promise.all([
       repos.authoring.list(s, "creature"), repos.authoring.list(s, "item"), repos.authoring.list(s, "rank"), repos.authoring.list(s, "profession"),
     ]);
@@ -124,7 +127,7 @@ export type CampaignWorld = Awaited<ReturnType<typeof campaignWorld>>;
     const creatureName = c ? String(c.fields.name) : "(a removed creature)";
     const items = w.items.map((i) => ({ id: i.id as string, fields: i.fields as never }));
     return {
-      id: f.id, revision: f.base, origin: f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world",
+      id: f.id, revision: f.base, origin: f.overlaid ? "changed-here" : f.origin === "run" ? "run" : f.origin === "campaign" ? "campaign" : "world",
       fields: { name: f.fields.name, creature: creatureId, rank: rankId, own } as CharacterFields,
       sheet, creatureName, rank,
       card: characterLine(sheet as never, creatureName, rank),
@@ -210,10 +213,102 @@ export class CampaignCharactersController {
   }
 }
 
-export const F3A_CONTROLLERS = [CampaignCharactersController];
+/**
+ * F3d1: a run's characters, for its GM. The campaign's characters as the run sees them (through its pinned campaign
+ * version), each read through until the run changes it, and those made in the run. Every change is a run event
+ * (decision 11), appended in the run's queue and sent to its screens; players' characters stay out until F7.
+ */
+@Controller("worlds/:w/campaigns/:c/runs/:r")
+export class RunCharactersController {
+  constructor(
+    @Inject(REPOS) private readonly repos: Repos,
+    @Inject(RUN_QUEUE) private readonly queue: RunQueue,
+    @Inject(RunsGateway) private readonly gateway: RunsGateway,
+  ) {}
+  private scope = (req: unknown) => signed(req).scope as RunScope;
+
+  private async players(s: RunScope) {
+    return new Set((await this.repos.scopes.campaignPlayers(s as unknown as CampaignScope)).map((p) => p.characterId).filter(Boolean) as string[]);
+  }
+  private async mine(s: RunScope, id: string) {
+    const f = await this.repos.authoring.get(s, "character", id as ArtifactId);
+    if (!f || (await this.players(s)).has(f.id)) throw notFound();
+    return f;
+  }
+  private async check(s: RunScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
+    // Copied effects and actions are made in a layer, and a run's layer is written only by its events: they stay the campaign's.
+    const { effects, actions, ...rest } = own;
+    const settled = await checkOwn(this.repos, s, creature, rank, rest as OwnFields, was);
+    return { ...settled, ...(effects ? { effects } : {}), ...(actions ? { actions } : {}) } as OwnFields;
+  }
+  private async record(s: RunScope, event: RunEvent) {
+    const appended = await this.queue.run(s.runId, s.userId, event.type, () =>
+      this.repos.runs.append(s, { idempotencyKey: newId(), decide: (st) => (st.status === "ended" ? { ok: false, reason: "run-ended", message: "This run has ended." } : { ok: true, events: [event] }) }));
+    await this.gateway.published(s, appended);
+  }
+
+  @Get("characters")
+  async list(@Req() req: unknown): Promise<Character[]> {
+    const s = this.scope(req);
+    const [w, players] = await Promise.all([campaignWorld(this.repos, s), this.players(s)]);
+    return (await this.repos.authoring.list(s, "character")).filter((f) => !players.has(f.id)).map((f) => characterView(f, w));
+  }
+
+  @Get("characters/:id")
+  async get(@Req() req: unknown, @Param("id") id: string): Promise<Character> {
+    const s = this.scope(req);
+    return characterView(await this.mine(s, id), await campaignWorld(this.repos, s));
+  }
+
+  @Post("characters")
+  @Needs({ changes: true })
+  async create(@Req() req: unknown, @Body() body: unknown): Promise<Character> {
+    const s = this.scope(req);
+    const { name, creature, rank, own = {} } = CreateCharacter.parse(body).fields;
+    if (own.effects?.length || own.actions?.length) throw refused("campaign-only", "A character's own effects and actions are given in the campaign, not in a run.");
+    const settled = await this.check(s, creature, rank, own, null);
+    const id = newId<ArtifactId>();
+    await this.record(s, { type: "RunCharacterWritten", id, made: true, fields: { name, ...storedOf(settled, Object.keys(settled)) }, links: linksOf(creature, rank, settled) });
+    return characterView((await this.repos.authoring.get(s, "character", id))!, await campaignWorld(this.repos, s));
+  }
+
+  @Patch("characters/:id")
+  @Needs({ changes: true })
+  async change(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<Character> {
+    const { fields: changes } = ChangeCharacter.parse(body);
+    const s = this.scope(req);
+    const current = await this.mine(s, id);
+    if (ifMatch(req) !== current.base) throw conflict();
+    const w = await campaignWorld(this.repos, s);
+    const was = characterView(current, w).fields;
+    const posted = (changes.own ?? {}) as Record<OwnKey, unknown>;
+    if (Object.keys(posted).some((k) => k === "effects" || k === "actions")) throw refused("campaign-only", "A character's own effects and actions are changed in the campaign, not in a run.");
+    const creature = changes.creature ?? was.creature;
+    const rank = changes.rank !== undefined ? changes.rank : was.rank;
+    const own = Object.fromEntries(Object.entries({ ...was.own, ...posted }).filter(([, v]) => v !== null && v !== undefined)) as OwnFields;
+    const settled = await this.check(s, creature, rank, own, was.own);
+    const fields = { ...(changes.name ? { name: changes.name } : {}), ...storedOf(settled, Object.keys(posted)) };
+    await this.record(s, { type: "RunCharacterWritten", id: current.id, made: false, fields, links: linksOf(creature, rank, settled) });
+    return characterView((await this.repos.authoring.get(s, "character", current.id as ArtifactId))!, await campaignWorld(this.repos, s));
+  }
+
+  /** Gives a campaign character's run changes back: it reads as the campaign's again. */
+  @Post("characters/:id/revert")
+  @Needs({ changes: true })
+  async revert(@Req() req: unknown, @Param("id") id: string): Promise<Character> {
+    const s = this.scope(req);
+    const current = await this.mine(s, id);
+    if (current.origin === "run") throw refused("not-overlaid", "It was made in this run; there's no campaign's version to go back to.");
+    if (ifMatch(req) !== current.base) throw conflict();
+    await this.record(s, { type: "RunCharacterGivenBack", id: current.id });
+    return characterView((await this.repos.authoring.get(s, "character", current.id as ArtifactId))!, await campaignWorld(this.repos, s));
+  }
+}
+
+export const F3A_CONTROLLERS = [CampaignCharactersController, RunCharactersController];
 
 /** A character's own values checked (and its copied effects and actions settled), refused saying why; F3c2b uses it for the player's changes too. */
-export async function checkOwn(repos: Repos, s: AuthoringScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
+export async function checkOwn(repos: Repos, s: ReadScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
   const problems: string[] = [];
   const theCreature = await repos.authoring.get(s, "creature", creature as ArtifactId);
   if (!theCreature) problems.push("there's no such creature here");
@@ -226,6 +321,7 @@ export async function checkOwn(repos: Repos, s: AuthoringScope, creature: string
   if (own.health !== undefined) problems.push(...creatureProblems({ health: own.health }));
   let settled = own;
   if (own.effects || own.actions) {
+    if (s.level === "run") throw refused("campaign-only", "A character's own effects and actions are given in the campaign, not in a run.");
     const copies = await settleCopies(repos, s, { effects: own.effects ?? [], actions: own.actions ?? [] }, was ? { effects: was.effects ?? [], actions: was.actions ?? [] } : null, "character");
     problems.push(...copies.problems);
     settled = { ...own, ...(own.effects ? { effects: copies.effects } : {}), ...(own.actions ? { actions: copies.actions } : {}) };
