@@ -85,7 +85,7 @@ export function whyNot(g: Gear, slots: EquipSlot[], list: GearItem[], itemId: st
     const there = after[t.slot];
     if (!item.slots.includes(t.slot)) return `The ${item.name} doesn't go on the ${t.slot}.`;
     if (there) return `The ${t.slot} has the ${nameOf(items, there.item)}.`;
-    if (count > most(item)) return `Only ${most(item)} of the ${item.name} go together.`;
+    if (count > most(item)) return `A stack of ${item.name} holds at most ${most(item)}.`;
     if (HANDS.includes(t.slot)) {
       const other = after[HANDS.find((h) => h !== t.slot)!];
       const otherItem = other ? items.get(other.item) : undefined;
@@ -174,7 +174,7 @@ export function gearProblems(g: Gear, slots: EquipSlot[], list: GearItem[]): str
   let built: Gear = {};
   const add = (s: Stack, t: Target) => {
     const item = list.find((i) => i.id === s.item);
-    const why = item && s.count > most(item) ? `Only ${most(item)} of the ${item.name} go together.` : whyNot(built, slots, list, s.item, s.count, t);
+    const why = item && s.count > most(item) ? `A stack of ${item.name} holds at most ${most(item)}.` : whyNot(built, slots, list, s.item, s.count, t);
     if (why) return void problems.push(why);
     built = put(built, list, { ...s, contents: [] }, t);
     const here = t.into ? [...t.into, stackAt(built, { slot: t.slot, path: t.into })!.contents.length - 1] : [];

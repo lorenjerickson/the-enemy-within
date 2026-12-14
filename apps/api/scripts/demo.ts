@@ -272,6 +272,18 @@ try {
   say(`  health given back to the ${gull.fields.name}: ${given.card}`);
   say(`  the world's characters: ${(await t.call(`${w}/characters`, loren)).status} (characters are a campaign's)`);
 
+  say("\nF3b: a character's gear: the creature's until it's its own; stacks, capacity and hands checked, refused saying why");
+  const itemIn = async (name: string, more: Record<string, unknown>) => (await t.call(`${cw}/items`, loren, { method: "POST", json: { fields: { name, type: "tool", description: "", image: null, value: 1, rarity: "mundane", quality: "common", ...more } } })).body;
+  const pouch = await itemIn("Beak pouch", { type: "container", capacity: 1, slots: ["main hand"] });
+  const buttons = await itemIn("Shiny button", { stackable: true, maxStack: 5 });
+  const pipNow = (await t.call(`${cw}/characters/${pip.id}`, loren)).body;
+  say(`  ${pipNow.fields.name}'s gear, from the ${gull.fields.name}: ${Object.entries(pipNow.gear).map(([slot, st]) => `${slot}: ${st ? (st as { item: string }).item === club.id ? club.fields.name : "?" : "empty"}`).join(", ")}`);
+  const gearOf = (n: number) => ({ "main hand": { item: pouch.id, count: 1, contents: [{ item: buttons.id, count: n, contents: [] }] } });
+  const filled = (await t.call(`${cw}/characters/${pip.id}`, loren, { method: "PATCH", ifMatch: pipNow.revision, json: { fields: { own: { gear: gearOf(5) } } } })).body;
+  say(`  its own: a ${pouch.fields.name} in the main hand with ${filled.gear["main hand"].contents[0].count} ${buttons.fields.name}s`);
+  const tooMany = await t.call(`${cw}/characters/${pip.id}`, loren, { method: "PATCH", ifMatch: filled.revision, json: { fields: { own: { gear: gearOf(6) } } } });
+  say(`  refused: ${tooMany.body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();

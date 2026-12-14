@@ -64,5 +64,5 @@ test("a whole gear is checked as if put in, naming each problem", () => {
   const bad: Gear = { back: { item: "pack", count: 1, contents: [one("club"), one("lamp"), one("arrow")] }, "main hand": one("bow"), "off hand": one("club") };
   assert.deepEqual(gearProblems(bad, S, items), ["The Backpack is full.", "The Longbow takes both hands."]);
   assert.deepEqual(gearProblems({ back: one("pack") }, S, items), []);
-  assert.deepEqual(gearProblems({ back: { item: "pack", count: 1, contents: [{ item: "arrow", count: 21, contents: [] }] } }, S, items), ["Only 20 of the Arrow go together."]);
+  assert.deepEqual(gearProblems({ back: { item: "pack", count: 1, contents: [{ item: "arrow", count: 21, contents: [] }] } }, S, items), ["A stack of Arrow holds at most 20."]);
 });
