@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "../lib/api";
+import type { MakeCharacter, MyCharacter } from "@wanderlust/contracts";
 import type { Outcome } from "./actions";
 
 /** F3c1's server actions: the GM invites and withdraws a campaign's players; a player joins a campaign. */
@@ -30,4 +31,17 @@ export async function joinCampaign(c: string, _: Outcome, _f: FormData): Promise
   if (!r.ok) return { error: r.error.error === "not-found" ? "There's no invitation to this campaign for you." : r.error.message };
   revalidatePath("/");
   redirect(`/join/${c}`);
+}
+
+/** F3c2a: the player's Roll and making their character (the answer, or the API's message for the screen). */
+export type Made<T> = { ok: true; value: T } | { ok: false; message: string };
+export async function rollHealth(w: string, c: string, creature: string): Promise<Made<MyCharacter>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.roll(creature);
+  return r.ok ? r : { ok: false, message: r.error.message };
+}
+export async function makeCharacter(w: string, c: string, choices: MakeCharacter): Promise<Made<MyCharacter>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.make(choices);
+  if (!r.ok) return { ok: false, message: r.error.message };
+  revalidatePath(`/join/${c}`);
+  return r;
 }

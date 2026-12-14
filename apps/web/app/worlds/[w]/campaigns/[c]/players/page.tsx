@@ -26,7 +26,7 @@ export default async function Players({ params }: { params: Promise<{ w: string;
             {players.map((p) => (
               <tr key={p.userId} className={p.status === "withdrawn" ? "muted" : undefined}>
                 <td><strong>{p.name ?? p.email}</strong>{p.name && <span className="muted"> {p.email}</span>}</td>
-                <td>{STATUS[p.status]} {day(p.status === "joined" ? p.joinedAt : p.invitedAt)}</td>
+                <td>{STATUS[p.status]} {day(p.status === "joined" ? p.joinedAt : p.invitedAt)}{p.status === "joined" && (p.characterName ? <> · plays <strong>{p.characterName}</strong></> : " · making their character")}</td>
                 <td>
                   {p.status === "waiting" && (
                     <>

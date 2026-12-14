@@ -4,6 +4,7 @@ import { api, must } from "../../../lib/api";
 import { auth0 } from "../../../lib/auth0";
 import { ActionForm } from "../../../components/ActionForm";
 import { joinCampaign } from "../../players-actions";
+import { MakeCharacter } from "../../../components/MakeCharacter";
 
 /**
  * A campaign's Join page (F3c1): where the invitation email leads. Signed out, it sends the person to sign in and back
@@ -12,8 +13,12 @@ import { joinCampaign } from "../../players-actions";
 export default async function Join({ params }: { params: Promise<{ c: string }> }) {
   const { c } = await params;
   if (!(await auth0.getSession())) redirect(`/auth/login?returnTo=${encodeURIComponent(`/join/${c}`)}`);
-  const { campaigns } = await must(await (await api()).myCampaigns());
+  const client = await api();
+  const { campaigns } = await must(await client.myCampaigns());
   const it = campaigns.find((x) => x.campaignId === c);
+  // F3c2a: once joined, what they choose from and what they've made so far.
+  const here = it?.status === "joined" ? client.world(it.worldId).campaign(c).myCharacter : null;
+  const [options, mine] = here ? await Promise.all([here.options().then(must), here.get().then(must)]) : [null, null];
   return (
     <main className="narrow">
       <p><Link href="/">← Home</Link></p>
@@ -36,7 +41,22 @@ export default async function Join({ params }: { params: Promise<{ c: string }> 
         <>
           <h1>You&apos;ve joined {it.campaignName}</h1>
           <p>You&apos;re a player in <strong>{it.campaignName}</strong>, a campaign in {it.worldName} run by {it.gmName ?? "your GM"}.</p>
-          <p className="muted">Making your character comes next.</p>
+          {mine?.character && (
+            <article className="made-character">
+              <h2>{mine.character.fields.name}</h2>
+              <p>{mine.character.card}</p>
+              {mine.health && <p>Health {mine.health.total} <span className="muted">(you rolled {mine.health.rolls.join(" + ")} on {mine.health.dice})</span></p>}
+              {mine.character.sheet.description && <p>{mine.character.sheet.description}</p>}
+              {mine.character.fields.own.background && <p><strong>Background.</strong> {mine.character.fields.own.background}</p>}
+              <p className="muted">Your Tavern, where you&apos;ll see and change your characters, comes next.</p>
+            </article>
+          )}
+          {!mine?.character && options && mine && (
+            <>
+              <h2>Make your character</h2>
+              <MakeCharacter w={it.worldId} c={c} options={options} mine={mine} />
+            </>
+          )}
         </>
       )}
     </main>
