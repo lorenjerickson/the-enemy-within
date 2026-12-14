@@ -113,3 +113,30 @@ Cave rat"); "Use Cave rat's" gives it back.
 6. **Demo** chapter.
 7. **Journeys** in a browser, locally, then staging after Loren's push.
 8. **Close-out:** tests, typecheck, build, BACKLOG, report.
+
+## F3c. Players' characters: plan (2026-12-14)
+
+F3c is two slices, each one you can try on its own:
+
+- **F3c1. Inviting players to a campaign.** In the world, the GM marks which creatures can be the basis of a player's
+  character ("Players can start as this", on the world's creature page; a campaign's own creatures can't). On a
+  campaign's new **Players** tab the GM invites someone by email: an existing account or a new one (the account
+  invitation from G2 is made with it, as a player). The email's link opens the campaign's **Join** page for them.
+  The GM sees each invitation: waiting, joined, or withdrawn.
+- **F3c2. Making a player's character.** On the Join page, the player makes their character: a name, one of the
+  marked creatures, a profession (it starts at the profession's first rank, with that rank's starting items in its
+  gear), a description. Its health is rolled once from its dice when it's made, and kept. It appears in their
+  **Tavern** (their characters, each in no run until F3d), with its sheet and the Gear panel, and a short history
+  ("Made on 14 Dec for Undercity", "Joined Undercity").
+
+### Decisions
+
+1. **A player's character is the world's, owned by the player** (domain: carried campaign to campaign, one campaign
+   at a time, one per player per campaign). It's a `character` artifact in the world's layer authored by the player,
+   read as it is now (never pinned to a version), with a `player_character` row naming its player and campaign.
+2. **Campaign membership is its own row** (`campaign_player`: who was invited, by whom, when they joined), because a
+   player belongs to a campaign before they have a character in it. G0d has no such table; F3c1 adds it.
+3. **What a player chooses** is the name, creature, profession and description. Everything else reads from the
+   creature, and the GM can change a player's character from the campaign.
+4. **Health** is rolled by the server when the character is made (C4), shown to the player, and kept.
+5. **Gear stays the character's own `gear`** (F3b); item instances come with runs (F3d).
