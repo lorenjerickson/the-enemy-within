@@ -246,6 +246,8 @@ Split into six slices in [docs/spec/f2-tasks.md](docs/spec/f2-tasks.md): F2a eff
 
 The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F3.
 
+Planned 2026-12-14 after Loren's "plan F3": [docs/spec/f3-tasks.md](docs/spec/f3-tasks.md), four slices (F3a the GM's characters, F3b inventory redesigned (44), F3c players' characters, F3d characters in a run), with F3a's tasks; branch `m/f3a`. Waiting for Loren's approval and his answers to three questions (how moving gear works; which creatures players start from; who makes a player's character before F7). Usage baseline weekly 29% at 23:59 UTC 2026-12-13, just before the weekly reset at 00:00 UTC 2026-12-14: add consumption after the reset to 29%; stop at 34%.
+
 <a id="item-f4"></a>
 ### F4. Maps and placements
 
