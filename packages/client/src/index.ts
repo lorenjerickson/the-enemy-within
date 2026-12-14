@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -16,6 +16,7 @@ export type SavedAction = Result<Action> | { ok: false; error: Failure; saved: A
 export type SavedCreature = Result<Creature> | { ok: false; error: Failure; saved: Creature };
 export type SavedProfession = Result<Profession> | { ok: false; error: Failure; saved: Profession };
 export type SavedScript = Result<Script> | { ok: false; error: Failure; saved: Script };
+export type SavedCharacter = Result<Character> | { ok: false; error: Failure; saved: Character };
 export type SavedRank = Result<Rank> | { ok: false; error: Failure; saved: Rank };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
@@ -212,6 +213,23 @@ export function wanderlustClient(o: ClientOptions) {
         },
         remove: (loaded: Script) => call("DELETE", `${base}/scripts/${id(loaded.id)}`, null, undefined, loaded.revision),
         revert: (loaded: Script) => call("DELETE", `${base}/scripts/${id(loaded.id)}/overlay`, Script, undefined, loaded.revision),
+      },
+      /**
+       * F3a: a campaign's characters (a world has none: these answer not-found there). Each reads over its creature;
+       * in a save's `own`, null gives a field back to the creature.
+       */
+      characters: {
+        list: () => call("GET", `${base}/characters`, z.array(Character)),
+        get: (characterId: string) => call("GET", `${base}/characters/${id(characterId)}`, Character),
+        add: (fields: CreateCharacter["fields"]) => call("POST", `${base}/characters`, Character, { fields }),
+        async save(loaded: Character, changes: ChangeCharacter["fields"]): Promise<SavedCharacter> {
+          const at = `${base}/characters/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Character, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Character);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Character) => call("DELETE", `${base}/characters/${id(loaded.id)}`, null, undefined, loaded.revision),
       },
     };
   }
