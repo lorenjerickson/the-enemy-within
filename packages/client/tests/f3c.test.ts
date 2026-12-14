@@ -38,3 +38,13 @@ test("the player lists their campaigns and joins one", async () => {
   assert.ok(joined.ok && joined.value.campaigns[0]!.status === "joined");
   assert.deepEqual(seen.map((x) => [x.method, x.url]), [["GET", "/me/campaigns"], ["POST", `/me/campaigns/${c}/join`]]);
 });
+
+test("F3c2a: the player rolls health and makes their character in the campaign", async () => {
+  const health = { dice: "2d6", rolls: [3, 5], total: 8 };
+  const { api, seen } = recording([{ status: 201, body: { health, character: null } }, { status: 400, body: { error: "invalid", message: "Choose one of the creatures you can start as." } }]);
+  const rolled = await api.world(w).campaign(c).myCharacter.roll(ada);
+  assert.ok(rolled.ok && rolled.value.health?.total === 8);
+  const made = await api.world(w).campaign(c).myCharacter.make({ name: "Wren", creature: ada, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null });
+  assert.ok(!made.ok && made.error.message.startsWith("Choose one"));
+  assert.deepEqual(seen.map((x) => [x.method, x.url]), [["POST", `/worlds/${w}/campaigns/${c}/my-character/roll`], ["POST", `/worlds/${w}/campaigns/${c}/my-character`]]);
+});

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -236,6 +236,13 @@ export function wanderlustClient(o: ClientOptions) {
         list: () => call("GET", `${base}/players`, CampaignPlayers),
         invite: (who: InvitePlayer) => call("POST", `${base}/players`, InvitedPlayer, who),
         withdraw: (userId: string) => call("DELETE", `${base}/players/${id(userId)}`, null),
+      },
+      /** F3c2a: a joined player making their character: what they choose from, their health roll, making it. */
+      myCharacter: {
+        options: () => call("GET", `${base}/my-character/options`, MakeOptions),
+        get: () => call("GET", `${base}/my-character`, MyCharacter),
+        roll: (creature: string) => call("POST", `${base}/my-character/roll`, MyCharacter, { creature }),
+        make: (choices: MakeCharacter) => call("POST", `${base}/my-character`, MyCharacter, choices),
       },
     };
   }
