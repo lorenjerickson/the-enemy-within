@@ -253,6 +253,8 @@ Planned 2026-12-14 after Loren's "plan F3": [docs/spec/f3-tasks.md](docs/spec/f3
 
 The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F4.
 
+Planned 2026-12-15 after Loren's "move on to Tier 2": [docs/spec/f4-tasks.md](docs/spec/f4-tasks.md), six slices (F4a locations and levels with the map shown at scale, F4b structures, F4c tiles, lights and map effects, F4d sounds, notes and controls, F4e placements, the party's start and a run's tokens, F4f triggers, hazards and terrain), decisions 1–5, F4a's tasks; branch `m/f4a`. Waiting for Loren's answer on the plan. Usage: F4 is a fresh request, baseline weekly 6% at 15:25 UTC 2026-12-15, stop at 11%.
+
 <a id="item-f5"></a>
 ### F5. The story
 
