@@ -98,13 +98,14 @@ export async function LocationPage({ p, id, parent }: { p: Place; id: string | n
   );
 }
 
-/** One level's page: its look and its map, with the scale marker and measuring. */
+/** One level's page: its look and its map, with the scale marker and measuring, and its structures (F4b). */
 export async function LevelPage({ p, id }: { p: Place; id: string }) {
   const drafts = await draftsAt(p.scope);
   const level = await drafts.levels.get(id);
   if (!level.ok) notFound();
   const all = await must(await drafts.locations.list());
   const up = trail(all, level.value.fields.location);
+  const pieces = await must(await drafts.structures.list(id));
   // Images uploaded for maps or backgrounds, and the one it has now whatever its use.
   const images = (await worldImages(p.scope.worldId))
     .filter((a) => a.use === "map" || a.use === "background" || a.id === level.value.fields.map)
@@ -117,7 +118,8 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
         {up.map((l) => <span key={l.id}> › <Link href={`${p.base}/maps/${l.id}`}>{l.fields.name}</Link></span>)}
       </p>
       <h2>{level.value.fields.name}</h2>
-      <LevelEditor key={level.value.id} scope={p.scope} base={p.base} url={liveUrl()} initial={level.value} images={images} />
+      <LevelEditor key={level.value.id} scope={p.scope} base={p.base} url={liveUrl()} initial={level.value} images={images}
+        structures={pieces} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
     </section>
   );
 }

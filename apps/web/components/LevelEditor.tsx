@@ -1,9 +1,13 @@
 "use client";
 import { useRef, useState, useTransition, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { Level, LevelFields, Perspective, ScopeRef } from "@wanderlust/contracts";
+import type { Level, LevelFields, Perspective, ScopeRef, Structure } from "@wanderlust/contracts";
 import { feetBetween, feetLabel, mapFeet, markerDiameter, scaleFromMarker, type Point } from "@wanderlust/engine/mapScale";
-import { getLevel, removeLevel, revertLevel, saveLevel } from "../app/maps-actions";
+import { endAt, pieceAt, snapEnd, straighten, toFeet, type Piece } from "@wanderlust/engine/structureLines";
+import {
+  addStructure, breakStructure, getLevel, listStructures, removeAllStructures, removeLevel, removeStructure, revertLevel, revertStructure, saveLevel, saveStructure,
+} from "../app/maps-actions";
+import { StructureShapes, StructuresPanel, WHAT, type Tool } from "./Structures";
 import { useConfirm } from "./Confirm";
 import { useLive } from "./useLive";
 
@@ -11,7 +15,8 @@ import { useLive } from "./useLive";
  * A level's page (F4a): its look, and its map as the uploaded image it is, with what the app draws over it in SVG.
  * The GM sets the map's scale by eye, fitting a circle so many feet across (a token's size, 5 ft unless changed) over
  * something on the image, and measures in feet by dragging across the map. No grid (M36). Saved with the revision it
- * was loaded at; a save someone made meanwhile asks which to keep.
+ * was loaded at; a save someone made meanwhile asks which to keep. F4b: its walls, doors, windows and level links are
+ * drawn on the map in feet once it can be measured, and saved as they're drawn (the level's Save is for its look).
  */
 
 type Editable = Omit<LevelFields, "location" | "position">;
@@ -24,12 +29,15 @@ const PERSPECTIVES: [Perspective, string][] = [["overhead", "From above"], ["por
 const editable = (f: LevelFields): Editable => Object.fromEntries(KEYS.map((k) => [k, f[k]])) as Editable;
 
 type Marker = { x: number; y: number; d: number };
-type Drag = { kind: "measure" } | { kind: "move"; dx: number; dy: number } | { kind: "resize" };
+type Drag = { kind: "measure" } | { kind: "move"; dx: number; dy: number } | { kind: "resize" }
+  | { kind: "draw"; start: Point; to: Point } | { kind: "end"; id: string; end: "a" | "b"; to: Point };
 
-export function LevelEditor({ scope, base, url, initial, images }: {
+export function LevelEditor({ scope, base, url, initial, images, structures, levels }: {
   scope: ScopeRef; base: string; url: string; initial: Level;
   /** The world's images to choose the map from, with addresses to show them. */
   images: { id: string; name: string; url: string }[];
+  /** F4b: its structures, and its location's other levels for where a link leads. */
+  structures: Structure[]; levels: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Level>(initial);
@@ -59,8 +67,16 @@ export function LevelEditor({ scope, base, url, initial, images }: {
   const [marker, setMarker] = useState<Marker | null>(null);
   const [line, setLine] = useState<{ a: Point; b: Point } | null>(null);
   const drag = useRef<Drag | null>(null);
+  const [pieces, setPieces] = useState<Structure[]>(structures);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState<{ kind: Tool["kind"]; a: Point; b: Point } | null>(null);
 
   useLive(url, scope, (c) => {
+    if (c.ref.kind === "structure") {
+      if (!saving.current) void listStructures(scope, loaded.id).then((r) => r.ok && setPieces(r.value));
+      return;
+    }
     if (saving.current || c.ref.id !== loaded.id || c.ref.revision <= loaded.revision) return;
     if (c.removed) return setNote({ text: "This level was removed.", error: true });
     if (dirty) return setNote({ text: "Someone saved a newer version. Your changes are kept; saving will ask which to keep." });
@@ -146,6 +162,7 @@ export function LevelEditor({ scope, base, url, initial, images }: {
       return;
     }
     if (form.perspective === "scenic" || !perFoot) return;
+    if (tool && !cannot) return drawDown(e, feet(p));
     drag.current = { kind: "measure" };
     setLine({ a: p, b: p });
   };
@@ -153,11 +170,121 @@ export function LevelEditor({ scope, base, url, initial, images }: {
     const d = drag.current;
     if (!d) return;
     const p = at(e);
+    if (d.kind === "draw") {
+      const b = feet(p);
+      d.to = e.shiftKey && tool?.kind !== "link" ? straighten(d.start, b) : b;
+      return setDrawing((x) => (x ? { ...x, b: d.to } : x));
+    }
+    if (d.kind === "end") {
+      d.to = feet(p);
+      return setPieces((all) => all.map((x) => (x.id === d.id ? { ...x, fields: { ...x.fields, [d.end]: d.to } } : x)));
+    }
     if (d.kind === "measure") setLine((l) => (l ? { a: l.a, b: p } : l));
     else if (d.kind === "move") setMarker((m) => (m ? { ...m, x: p.x - d.dx, y: p.y - d.dy } : m));
     else setMarker((m) => (m ? { ...m, d: Math.max(2, 2 * Math.hypot(p.x - m.x, p.y - m.y)) } : m));
   };
-  const up = () => { drag.current = null; };
+  const up = (e: PointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.kind === "draw") drawUp(e, d.start, d.to);
+    else if (d?.kind === "end") endUp(d.id, d.end, d.to);
+  };
+
+  // F4b: drawing structures, in feet. A grab or a join reaches 10 screen pixels.
+  const feet = (p: Point): Point => ({ x: p.x / (perFoot || 1), y: p.y / (perFoot || 1) });
+  const reach = () => {
+    const w = svg.current?.getBoundingClientRect().width;
+    return view && w ? (10 * view.width) / w / (perFoot || 1) : 1;
+  };
+  const asPieces = (except?: string): Piece[] => pieces.filter((x) => x.id !== except).map((x) => ({ id: x.id, kind: x.fields.kind, a: x.fields.a, b: x.fields.b }));
+  const lines = (except?: string) => asPieces(except).filter((x) => x.kind !== "link");
+  const rounded = (p: Point) => ({ x: toFeet(p.x), y: toFeet(p.y) });
+  const cannot = !view ? "Loading the map image…"
+    : form.perspective === "scenic" ? "A scenic map has no walls or doors."
+    : src && !form.pixelsPerFoot ? "Set this map's scale first: walls and doors are placed in feet."
+    : null;
+  const put = (s: Structure) => setPieces((all) => (all.some((x) => x.id === s.id) ? all.map((x) => (x.id === s.id ? s : x)) : [...all, s]));
+  const reload = () => void listStructures(scope, loaded.id).then((r) => r.ok && setPieces(r.value));
+  const drawDown = (e: PointerEvent<SVGSVGElement>, p: Point) => {
+    const tol = reach();
+    // The chosen piece's ends move; a drag from any other end draws a new piece joined there.
+    const end = !e.shiftKey && selected ? endAt(asPieces().filter((x) => x.id === selected), p, tol) : null;
+    if (end) {
+      drag.current = { kind: "end", ...end, to: pieces.find((x) => x.id === end.id)!.fields[end.end] };
+      return setSelected(end.id);
+    }
+    const hit = e.shiftKey ? pieceAt(asPieces(), p, tol) : null;
+    if (hit && hit.kind !== "link") {
+      const s = pieces.find((x) => x.id === hit.id)!;
+      setSelected(s.id);
+      return start(async () => {
+        const r = await breakStructure(scope, s, rounded(p));
+        if (!r.ok) return setNote({ text: r.message, error: true });
+        put(r.value.kept);
+        put(r.value.made);
+        setNote({ text: `${WHAT[s.fields.kind]} broken in two.` });
+      });
+    }
+    const a = tool!.kind === "link" ? rounded(p) : snapEnd(p, lines(), tol);
+    drag.current = { kind: "draw", start: a, to: a };
+    setDrawing({ kind: tool!.kind, a, b: a });
+  };
+  const drawUp = (e: PointerEvent<SVGSVGElement>, a: Point, to: Point) => {
+    setDrawing(null);
+    if (!tool) return;
+    const tol = reach();
+    if (Math.hypot(to.x - a.x, to.y - a.y) < tol / 2) return setSelected(pieceAt(asPieces(), a, tol)?.id ?? null);
+    let b = tool.kind === "link" ? rounded(to) : snapEnd(to, lines(), tol, [a]);
+    if (e.shiftKey && tool.kind !== "link") b = rounded(straighten(a, b));
+    if (b.x === a.x && b.y === a.y) return;
+    start(async () => {
+      const r = await addStructure(scope, { kind: tool.kind, level: loaded.id, a, b, ...(tool.kind === "link" ? { leadsTo: tool.leadsTo } : {}) });
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      put(r.value);
+      setSelected(null); // so the next drag from its end draws on from there
+      setNote(null);
+    });
+  };
+  const endUp = (id: string, end: "a" | "b", dropped: Point) => {
+    const s = pieces.find((x) => x.id === id);
+    if (!s) return;
+    const to = s.fields.kind === "link" ? rounded(dropped) : snapEnd(dropped, lines(id), reach());
+    start(async () => {
+      const r = await saveStructure(scope, s, { [end]: to });
+      if (r.ok) return put(r.value);
+      setNote({ text: r.message, error: true });
+      reload();
+    });
+  };
+  const changePiece = (s: Structure, changes: Partial<Structure["fields"]>) =>
+    start(async () => {
+      const r = await saveStructure(scope, s, changes);
+      if (r.ok) return put(r.value);
+      if (r.saved) put(r.saved);
+      setNote({ text: r.saved ? "Someone changed it meanwhile: this is theirs. Make your change again." : r.message, error: true });
+    });
+  const removePiece = (s: Structure) =>
+    start(async () => {
+      const r = await removeStructure(scope, s);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      setPieces((all) => all.filter((x) => x.id !== s.id));
+      setSelected(null);
+    });
+  const revertPiece = (s: Structure) =>
+    start(async () => {
+      const r = await revertStructure(scope, s);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      put(r.value);
+    });
+  const removeAll = async () => {
+    if (!(await confirm({ title: `Remove everything drawn on ${loaded.fields.name}?`, message: `${pieces.length === 1 ? "1 wall, door, window or level link" : `${pieces.length} walls, doors, windows and level links`}. They stay in published versions.`, confirm: "Remove all", danger: true }))) return;
+    start(async () => {
+      const r = await removeAllStructures(scope, loaded.id);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      setPieces([]);
+      setSelected(null);
+    });
+  };
 
   const stroke = view ? Math.max(view.width, view.height) / 400 : 1;
   /** The marker's dot, big enough to grab whatever the circle's size. */
@@ -177,10 +304,11 @@ export function LevelEditor({ scope, base, url, initial, images }: {
         {view ? (
           <div className="map-frame" style={{ background: form.background }}>
             {src && <img src={src} alt={`Map of ${form.name}`} className="map-image" draggable={false} />}
-            <svg ref={svg} viewBox={`0 0 ${view.width} ${view.height}`} className={`map-overlay ${mode}`} preserveAspectRatio="none"
+            <svg ref={svg} viewBox={`0 0 ${view.width} ${view.height}`} className={`map-overlay ${mode}${tool && !cannot ? " draw" : ""}`} preserveAspectRatio="none"
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               {!src && <rect width={view.width} height={view.height} fill={form.background} />}
               {form.illumination < 1 && <rect width={view.width} height={view.height} fill="black" opacity={(1 - form.illumination) * 0.7} pointerEvents="none" />}
+              {perFoot ? <StructureShapes pieces={pieces} perFoot={perFoot} stroke={stroke} font={font} selected={selected} drawing={drawing} ends={!!tool && mode !== "scale"} /> : null}
               {mode === "scale" && marker && (
                 <g>
                   <circle cx={marker.x} cy={marker.y} r={marker.d / 2} className="scale-marker" strokeWidth={stroke} />
@@ -211,11 +339,14 @@ export function LevelEditor({ scope, base, url, initial, images }: {
               {!src ? <span className="muted">No map image: this level is its background, 100 ft by 100 ft. Drag across it to measure.</span>
                 : form.perspective === "scenic" ? <span className="muted">A scenic map has nothing to measure.</span>
                 : !form.pixelsPerFoot ? <span className="error">Set this map&apos;s scale first.</span>
+                : tool ? <span className="muted">Drawing: {WHAT[tool.kind].toLowerCase()}.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>
                 : <span className="muted">Drag across the map to measure.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>}
               {src && form.perspective !== "scenic" && <button type="button" className="secondary" onClick={startScale} disabled={!image}>{form.pixelsPerFoot ? "Change scale" : "Set scale"}</button>}
             </p>
           )}
         </div>
+        <StructuresPanel can={cannot} tool={tool} onTool={(t) => { setTool(t); setLine(null); if (t) setMode("measure"); }} levels={levels}
+          pieces={pieces} selected={selected} onSelect={setSelected} onChange={changePiece} onRemove={removePiece} onRevert={revertPiece} onRemoveAll={removeAll} busy={busy} />
       </div>
 
       <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }}>

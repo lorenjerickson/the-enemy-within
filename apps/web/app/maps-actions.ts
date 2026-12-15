@@ -1,13 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { CreateLevel, Level, LevelFields, Location, LocationFields, ScopeRef } from "@wanderlust/contracts";
+import type { BrokenStructure, ChangeStructure, CreateLevel, CreateStructure, Level, LevelFields, Location, LocationFields, ScopeRef, Spot, Structure } from "@wanderlust/contracts";
 import { draftsAt } from "../lib/scope";
 
 /** The map screens' server actions (F4a): locations and levels, through the typed client with the person's token. */
 const path = (s: ScopeRef) => (s.campaignId ? `/worlds/${s.worldId}/campaigns/${s.campaignId}` : `/worlds/${s.worldId}`);
-/** A refusal that says what and why ("There's no such …", "A location can't …", "… still has …") is for the person. */
+/** A refusal that says what and why ("There's no such …", "A location can't …", "… still has …", "Break a line …") is for the person. */
 const message = (e: { error: string; message: string }) =>
-  e.error === "invalid" && !/^(The |There's |A location )/.test(e.message) && !/ still has /.test(e.message) ? "Please check what you entered." : e.message;
+  e.error === "invalid" && !/^(The |There's |A |Break )/.test(e.message) && !/ still has | can't be removed yet: /.test(e.message) ? "Please check what you entered." : e.message;
 const fresh = (s: ScopeRef) => revalidatePath(`${path(s)}/maps`, "layout");
 
 export type Answer<T, S = never> = { ok: true; value: T } | { ok: false; message: string; saved?: S };
@@ -68,4 +68,35 @@ export async function revertLevel(scope: ScopeRef, loaded: Level): Promise<Answe
   if (!r.ok) return fail(r);
   fresh(scope);
   return r;
+}
+
+/** F4b: a level's structures. The map page keeps them itself, so these don't refresh the page. */
+export async function listStructures(scope: ScopeRef, levelId: string): Promise<Answer<Structure[]>> {
+  const r = await (await draftsAt(scope)).structures.list(levelId);
+  return r.ok ? r : fail(r);
+}
+export async function addStructure(scope: ScopeRef, fields: CreateStructure["fields"]): Promise<Answer<Structure>> {
+  const r = await (await draftsAt(scope)).structures.add(fields);
+  return r.ok ? r : fail(r);
+}
+export async function saveStructure(scope: ScopeRef, loaded: Structure, changes: ChangeStructure["fields"]): Promise<Answer<Structure, Structure>> {
+  const r = await (await draftsAt(scope)).structures.save(loaded, changes);
+  if (r.ok) return r;
+  return { ...fail(r), ...("saved" in r ? { saved: r.saved } : {}) };
+}
+export async function breakStructure(scope: ScopeRef, loaded: Structure, at: Spot): Promise<Answer<BrokenStructure>> {
+  const r = await (await draftsAt(scope)).structures.breakAt(loaded, at);
+  return r.ok ? r : fail(r);
+}
+export async function removeStructure(scope: ScopeRef, loaded: Structure): Promise<Answer<null>> {
+  const r = await (await draftsAt(scope)).structures.remove(loaded);
+  return r.ok ? { ok: true, value: null } : fail(r);
+}
+export async function removeAllStructures(scope: ScopeRef, levelId: string): Promise<Answer<null>> {
+  const r = await (await draftsAt(scope)).structures.removeAll(levelId);
+  return r.ok ? { ok: true, value: null } : fail(r);
+}
+export async function revertStructure(scope: ScopeRef, loaded: Structure): Promise<Answer<Structure>> {
+  const r = await (await draftsAt(scope)).structures.revert(loaded);
+  return r.ok ? r : fail(r);
 }

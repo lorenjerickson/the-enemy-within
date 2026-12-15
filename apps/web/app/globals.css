@@ -247,3 +247,20 @@ table.players .chip-form { display: inline-block; }
 label.inline { display: inline-flex; gap: .35rem; align-items: center; }
 label.inline input.number { width: 4.5rem; margin: 0; }
 .level-editor .item-form, .level-editor fieldset { min-width: 0; } .level-editor select { width: 100%; max-width: 100%; }
+/* F4b: a level's structures over its map, and the panel under it. */
+.map-overlay.draw { cursor: crosshair; }
+.structure .edge { stroke: rgba(0, 0, 0, .7); stroke-linecap: round; }
+.structure .body { stroke-linecap: round; }
+.structure.wall .body { stroke: #f4f1ea; }
+.structure.door .body { stroke: #c97a2b; }
+.structure.door.locked .body { stroke: #d94141; }
+.structure.window .body { stroke: #6cc6f0; }
+.structure.link rect { fill: rgba(150, 120, 240, .28); stroke: #9a7cf0; }
+.structure.picked .body, .structure.picked.link rect { filter: drop-shadow(0 0 .25em #ffc400); }
+.structure-end { fill: white; stroke: #333; }
+.structure-end.grab { fill: #ffc400; cursor: grab; }
+.structures { margin-top: 1rem; }
+.structures h3 { margin: 0 0 .5rem; }
+.structure-list li { cursor: pointer; }
+.structure-list li.picked { outline: 2px solid #ffc400; }
+.structures fieldset { border: 0; padding: 0; margin: .25rem 0 0; min-width: 0; }
