@@ -344,6 +344,27 @@ try {
   const up3 = (await t.call(`${r3}/characters/${guard3.id}/health`, loren, { method: "POST", json: { how: "restore" } })).body.characters.find((x: { id: string }) => x.id === guard3.id).health;
   say(`  restored: ${up3.current} of ${up3.max}`);
 
+  say("\nF4a: maps: locations inside locations, levels above and below, a level's scale; a campaign's own level, and its change given back");
+  const town4 = (await t.call(`${w}/locations`, loren, { method: "POST", json: { fields: { name: "Altdorf", description: "", parent: null } } })).body;
+  const inn4 = (await t.call(`${w}/locations`, loren, { method: "POST", json: { fields: { name: "The Sleeping Dog", description: "", parent: town4.id } } })).body;
+  const ground4 = (await t.call(`${w}/levels`, loren, { method: "POST", json: { fields: { name: "Taproom", location: inn4.id }, place: null } })).body;
+  await t.call(`${w}/levels`, loren, { method: "POST", json: { fields: { name: "Cellar", location: inn4.id }, place: { next: ground4.id, side: "below" } } });
+  await t.call(`${w}/levels`, loren, { method: "POST", json: { fields: { name: "Rooms", location: inn4.id }, place: { next: ground4.id, side: "above" } } });
+  say(`  ${town4.fields.name} › ${inn4.fields.name}, levels bottom to top: ${(await t.call(`${w}/locations/${inn4.id}`, loren)).body.levels.map((l: { name: string }) => l.name).join(", ")}`);
+  const now4 = (await t.call(`${w}/levels/${ground4.id}`, loren)).body;
+  const scaled4 = (await t.call(`${w}/levels/${ground4.id}`, loren, { method: "PATCH", ifMatch: now4.revision, json: { fields: { pixelsPerFoot: 14 } } })).body;
+  say(`  the Taproom's scale: a 5 ft circle 70 px across sets ${scaled4.fields.pixelsPerFoot} px per foot`);
+  say(`  Altdorf inside The Sleeping Dog, refused: ${(await t.call(`${w}/locations/${town4.id}`, loren, { method: "PATCH", ifMatch: town4.revision, json: { fields: { parent: inn4.id } } })).body.message}`);
+  say(`  removing The Sleeping Dog, refused: ${(await t.call(`${w}/locations/${inn4.id}`, loren, { method: "DELETE", ifMatch: inn4.revision })).body.message}`);
+  await t.call(`${w}/versions`, loren, { method: "POST", json: {} });
+  await t.call(`${cw}/pin`, loren, { method: "POST", json: {} });
+  const attic4 = (await t.call(`${cw}/levels`, loren, { method: "POST", json: { fields: { name: "Attic", location: inn4.id }, place: null } })).body;
+  say(`  the campaign's own ${attic4.fields.name} (${attic4.origin}); the campaign reads ${(await t.call(`${cw}/locations/${inn4.id}`, loren)).body.levels.map((l: { name: string }) => l.name).join(", ")}, the world ${(await t.call(`${w}/locations/${inn4.id}`, loren)).body.levels.map((l: { name: string }) => l.name).join(", ")}`);
+  const here4 = (await t.call(`${cw}/levels/${ground4.id}`, loren)).body;
+  const changed4 = (await t.call(`${cw}/levels/${ground4.id}`, loren, { method: "PATCH", ifMatch: here4.revision, json: { fields: { illumination: 0.3 } } })).body;
+  const back4 = (await t.call(`${cw}/levels/${ground4.id}/overlay`, loren, { method: "DELETE", ifMatch: changed4.revision })).body;
+  say(`  the Taproom dimmed to ${changed4.fields.illumination * 100}% in the campaign (${changed4.origin}), given back: ${back4.fields.illumination * 100}% (${back4.origin})`);
+
 } finally {
   await t.app.close();
   await db.drop();
