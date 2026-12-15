@@ -91,3 +91,34 @@ Decisions for F4b (say if you want any changed):
    door's open, locked, DC and name, where a link leads; remove one, remove all) and the pieces drawn on the map,
    their ends dragged, a line broken with Shift and a click.
 6. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
+
+## F4c tasks
+
+Decisions for F4c (say if you want any changed):
+
+- Three kinds of map part on a level, each in feet from the map's top-left corner, like F4b's structures:
+  - **A tile:** an image from the world's media placed on the map, with its own position, width and height (dragged
+    to move, a corner dragged to size it), a turn in degrees, and its order among the level's tiles (later on top).
+    Offered images are those uploaded as tiles, then any other image.
+  - **A light:** a point light shining all round, or a cone with a direction and a spread; a radius in feet, a
+    colour, flicker, a name for scripts, and whether it starts on. The GM's map darkens by the level's light and
+    shows each light that's on lighting its circle or cone, stopped by walls and closed doors (the engine's sight
+    rule, in feet).
+  - **A map effect:** rain, snow, wind, fog, clouds, fire, lightning, poison, acid, necrotic, radiant, psychic,
+    force or oil (the frozen app's looks), over the whole map or a rectangle, with an intensity (0 to 1), a name, and
+    whether it starts on; drawn as a tinted, patterned area.
+- What they do in play (fire burns, fog cuts sight, a light switched on or off in a run) is F6's: F4c keeps their
+  starting values.
+- Like structures they save as they're placed, can be changed in a campaign and given back, and are read in a run.
+  A level with tiles, lights or effects on it isn't removed until they are.
+
+1. Contracts: Tile, Light, MapEffect; create and change; answers with what the map needs (a tile's image address).
+2. Store: their field checks and links (level; a tile's image), both stores, contract tests.
+3. API: `/levels/:id/tiles|lights|effects` to list, `/tiles|lights|effects` to make, change and remove, at world and
+   campaign scope, read in a run; a level with any of them isn't removed; a tile's image counts as a use of the asset.
+   Engine: a light's lit area in feet, stopped by walls and closed doors.
+4. Client.
+5. Screens: on a level's page, the panel gains Tiles, Lights and Effects beside Structures: place by clicking or
+   dragging on the map, change in the list, remove; the map shows tiles under everything else, the darkness and the
+   lit areas, and the effects.
+6. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
