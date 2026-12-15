@@ -93,14 +93,24 @@ export async function changeMedia(authoring: Authoring, media: MediaRepository, 
   return record(scope, changed, (await media.states(scope)).get(id)!);
 }
 
-/** What uses an asset: items whose picture it is (their "image" link). More kinds join as they get pictures. */
-export async function usersOf(authoring: Pick<AuthoringRepository, "list">, scope: WorldScope, id: string) {
-  const items = await authoring.list(scope, "item");
+/** What uses each asset, by asset id: items whose picture it is (their "image" link), levels whose map it is, tiles. */
+export async function usersByAsset(authoring: Pick<AuthoringRepository, "list">, scope: WorldScope) {
+  const by = new Map<string, { kind: string; id: string; name: string }[]>();
+  const add = (to: string, user: { kind: string; id: string; name: string }) => by.set(to, [...(by.get(to) ?? []), user]);
   const levels = await authoring.list(scope, "level"); // F4a: a level's map image
-  return [
-    ...items.filter((i) => i.links.some((l) => l.kind === "image" && l.to === id)).map((i) => ({ kind: "item", id: i.id, name: String(i.fields.name) })),
-    ...levels.filter((v) => v.links.some((l) => l.kind === "map" && l.to === id)).map((v) => ({ kind: "level", id: v.id, name: String(v.fields.name) })),
-  ];
+  const levelName = new Map(levels.map((v) => [v.id as string, String(v.fields.name)]));
+  for (const i of await authoring.list(scope, "item")) for (const l of i.links) if (l.kind === "image") add(l.to, { kind: "item", id: i.id, name: String(i.fields.name) });
+  for (const v of levels) for (const l of v.links) if (l.kind === "map") add(l.to, { kind: "level", id: v.id, name: String(v.fields.name) });
+  for (const x of await authoring.list(scope, "tile")) { // F4c: a tile's image, named by its level
+    const on = levelName.get(x.links.find((l) => l.kind === "level")?.to as string) ?? "a level";
+    for (const l of x.links) if (l.kind === "image") add(l.to, { kind: "tile", id: x.id, name: `a tile on ${on}` });
+  }
+  return by;
+}
+
+/** What uses one asset (see usersByAsset). */
+export async function usersOf(authoring: Pick<AuthoringRepository, "list">, scope: WorldScope, id: string) {
+  return (await usersByAsset(authoring, scope)).get(id) ?? [];
 }
 
 /** Removes an asset nothing uses: its artifact (a tombstone), its state, its object. */

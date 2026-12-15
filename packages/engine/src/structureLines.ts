@@ -8,6 +8,7 @@
 export type Point = { x: number; y: number };
 export type Line = { a: Point; b: Point };
 export type Piece = Line & { id: string; kind: "wall" | "door" | "window" | "link" };
+import { visibilityPolygon } from "./visibility.ts";
 
 /** Feet kept to a twentieth. */
 export const toFeet = (v: number) => Math.round(v * 20) / 20;
@@ -75,4 +76,34 @@ export function pieceAt(pieces: Piece[], p: Point, tol: number): Piece | null {
 export function endAt(pieces: Piece[], p: Point, tol: number): { id: string; end: "a" | "b" } | null {
   const hit = pieces.flatMap((x) => (["a", "b"] as const).map((end) => ({ id: x.id, end, d: gap(x[end], p) }))).filter(({ d }) => d <= tol).sort((m, n) => m.d - n.d)[0];
   return hit ? { id: hit.id, end: hit.end } : null;
+}
+
+/** What stops light and sight on a level (F4c): walls and closed doors. */
+export function blockers(pieces: (Line & { kind: string; open?: boolean })[]): Line[] {
+  return pieces.filter((p) => p.kind === "wall" || (p.kind === "door" && !p.open)).map(({ a, b }) => ({ a, b }));
+}
+
+/**
+ * The area a light lights, in feet (F4c, D5): all round within its radius, or a cone `spread` degrees wide facing
+ * `angle` (clockwise from east), stopped by walls and closed doors. A polygon to draw or test points against.
+ */
+export function litArea(l: { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number }, walls: Line[]): Point[] {
+  const all = visibilityPolygon(l.at, l.radius, walls);
+  if (l.kind === "point" || l.spread >= 360) return all;
+  const facing = (l.angle * Math.PI) / 180, half = (l.spread * Math.PI) / 360;
+  const off = (p: Point) => { const d = Math.atan2(p.y - l.at.y, p.x - l.at.x) - facing; return Math.atan2(Math.sin(d), Math.cos(d)); };
+  const edge = (side: number) => {
+    const a = facing + side * half, dx = Math.cos(a), dy = Math.sin(a);
+    const t = Math.min(l.radius, ...walls.map((w) => rayTo(l.at, dx, dy, w)).filter((d): d is number => d !== null));
+    return { x: l.at.x + dx * t, y: l.at.y + dy * t };
+  };
+  const inside = all.filter((p) => Math.abs(off(p)) <= half).sort((p, q) => off(p) - off(q));
+  return [{ ...l.at }, edge(-1), ...inside, edge(1)];
+}
+
+function rayTo(o: Point, dx: number, dy: number, s: Line): number | null {
+  const sx = s.b.x - s.a.x, sy = s.b.y - s.a.y, den = dx * sy - dy * sx;
+  if (Math.abs(den) < 1e-12) return null;
+  const t = ((s.a.x - o.x) * sy - (s.a.y - o.y) * sx) / den, u = ((s.a.x - o.x) * dy - (s.a.y - o.y) * dx) / den;
+  return t >= 0 && u >= 0 && u <= 1 ? t : null;
 }

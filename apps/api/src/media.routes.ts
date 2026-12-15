@@ -3,7 +3,7 @@ import { ChangeMedia, MediaFilter, RegisterMedia, UploadRequest, kindOfType, typ
 import type { ArtifactId } from "@wanderlust/domain";
 import {
   UPLOAD_SECONDS, VIEW_SECONDS, beginUpload, changeMedia, clearStale, getMedia, listMedia, mediaKey, notFound, refused,
-  registerUpload, removeMedia, type MediaRecord, type ObjectStore, type WorldScope,
+  registerUpload, removeMedia, usersByAsset, type MediaRecord, type ObjectStore, type WorldScope,
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -24,14 +24,8 @@ export class MediaController {
   }
   private scope = (req: unknown) => signed(req).scope as WorldScope;
 
-  /** What uses each asset: items whose picture links to it. */
-  private async users(s: WorldScope) {
-    const by = new Map<string, MediaAsset["usedBy"]>();
-    for (const i of await this.repos.authoring.list(s, "item")) {
-      for (const l of i.links) if (l.kind === "image") by.set(l.to, [...(by.get(l.to) ?? []), { kind: "item", id: i.id, name: String(i.fields.name) }]);
-    }
-    return by;
-  }
+  /** What uses each asset: items' pictures, levels' maps, tiles. */
+  private users = (s: WorldScope) => usersByAsset(this.repos.authoring, s);
   private async view(s: WorldScope, m: MediaRecord, usedBy: MediaAsset["usedBy"]): Promise<MediaAsset> {
     const url = await this.objects().viewUrl(mediaKey(s.worldId, m.id), VIEW_SECONDS);
     return {

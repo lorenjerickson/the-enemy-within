@@ -13,6 +13,7 @@ import { Needs } from "./auth/needs.ts";
 import { DRAFTS, OBJECTS, REPOS, type Drafts, type Repos } from "./deps.ts";
 import { capital } from "./f2c.items.ts";
 import { levelInUse } from "./f4b.structures.ts";
+import { partsOn } from "./f4c.parts.ts";
 
 /**
  * F4a's calls: locations and their levels in a world's or a campaign's draft, read in a run as its campaign version
@@ -227,7 +228,7 @@ class MapsRoutes {
     const base = ifMatch(req);
     const level = await this.repos.authoring.get(s, "level", id as ArtifactId);
     if (!level) throw notFound();
-    const busy = await levelInUse(this.repos, s, id);
+    const busy = (await levelInUse(this.repos, s, id)) ?? (await partsOn(this.repos, s, id));
     if (busy) throw invalid(`${level.fields.name} can't be removed yet: ${busy}.`);
     await this.repos.authoring.remove(s, "level", id as ArtifactId, base);
     this.announce(s, "level", id, base + 1, true);

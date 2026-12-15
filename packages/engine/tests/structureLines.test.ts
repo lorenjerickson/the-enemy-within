@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { breakLine, breakPoint, endAt, pieceAt, snapEnd, straighten, type Piece } from "../src/structureLines.ts";
+import { blockers, breakLine, breakPoint, endAt, litArea, pieceAt, snapEnd, straighten, type Piece } from "../src/structureLines.ts";
+import { insidePolygon } from "../src/visibility.ts";
 
 const wall = { a: { x: 0, y: 0 }, b: { x: 20, y: 0 } };
 const side = { a: { x: 20, y: 0 }, b: { x: 20, y: 30 } };
@@ -31,4 +32,16 @@ test("the piece under a point is the nearest line, else a link holding it; an en
   assert.equal(pieceAt(pieces, { x: 7, y: 8 }, 1)?.id, "l");
   assert.equal(pieceAt(pieces, { x: 30, y: 30 }, 1), null);
   assert.deepEqual(endAt(pieces, { x: 19.8, y: 29.5 }, 1), { id: "s", end: "b" });
+});
+
+test("F4c: a lamp lights round it but not past a wall or a closed door; a cone lights only the way it faces", () => {
+  const walls = blockers([
+    { kind: "wall", a: { x: 20, y: -50 }, b: { x: 20, y: 50 } },
+    { kind: "door", open: true, a: { x: -50, y: 20 }, b: { x: 50, y: 20 } },
+  ]);
+  const lamp = litArea({ kind: "point", at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 360 }, walls);
+  assert.ok(insidePolygon({ x: 10, y: 0 }, lamp) && insidePolygon({ x: 0, y: 25 }, lamp));
+  assert.ok(!insidePolygon({ x: 25, y: 0 }, lamp), "past the wall");
+  const cone = litArea({ kind: "cone", at: { x: 0, y: 0 }, radius: 30, angle: 90, spread: 60 }, []);
+  assert.ok(insidePolygon({ x: 0, y: 20 }, cone) && !insidePolygon({ x: 0, y: -20 }, cone) && !insidePolygon({ x: 20, y: 0 }, cone));
 });
