@@ -14,3 +14,4 @@ export * from "./f3a.ts";
 export * from "./f3b.ts";
 export * from "./f3c.ts";
 export * from "./f4a.ts";
+export * from "./f4b.ts";
