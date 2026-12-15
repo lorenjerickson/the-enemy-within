@@ -171,7 +171,7 @@ class StructuresRoutes {
 export async function levelInUse(repos: Repos, s: AuthoringScope, levelId: string): Promise<string | null> {
   const all = (await repos.authoring.list(s, "structure")).map(structureFields);
   const on = all.filter((x) => x.level === levelId).length;
-  if (on) return `it still has ${on === 1 ? "a structure" : `${on} structures`} on it: remove them first ("Remove all" on the level)`;
+  if (on) return `it still has ${on === 1 ? "a wall, door, window or level link on it: remove it first" : `${on} walls, doors, windows or level links on it: remove them first ("Remove all" on the level)`}`;
   const leading = all.filter((x) => x.kind === "link" && x.leadsTo === levelId && x.level !== levelId).length;
   if (leading) return `${leading === 1 ? "a level link leads" : `${leading} level links lead`} to it from other levels: remove or change ${leading === 1 ? "it" : "them"} first`;
   return null;

@@ -365,6 +365,22 @@ try {
   const back4 = (await t.call(`${cw}/levels/${ground4.id}/overlay`, loren, { method: "DELETE", ifMatch: changed4.revision })).body;
   say(`  the Taproom dimmed to ${changed4.fields.illumination * 100}% in the campaign (${changed4.origin}), given back: ${back4.fields.illumination * 100}% (${back4.origin})`);
 
+  say("\nF4b: structures: the Taproom's walls and a locked door, a wall broken in two, a way down to the Cellar and back; a busy level stays");
+  const cellar4 = (await t.call(`${w}/locations/${inn4.id}`, loren)).body.levels.find((l: { name: string }) => l.name === "Cellar");
+  const draw4 = (fields: Record<string, unknown>) => t.call(`${w}/structures`, loren, { method: "POST", json: { fields: { level: ground4.id, ...fields } } });
+  const north4 = (await draw4({ kind: "wall", a: { x: 0, y: 0 }, b: { x: 30, y: 0 } })).body;
+  await draw4({ kind: "wall", a: { x: 30, y: 0 }, b: { x: 30, y: 20 } });
+  const door4 = (await draw4({ kind: "door", a: { x: 10, y: 20 }, b: { x: 15, y: 20 }, name: "Taproom door", locked: true, lockDc: 14 })).body;
+  say(`  ${door4.fields.name}: ${door4.fields.locked ? "locked" : "unlocked"}, DC ${door4.fields.lockDc}`);
+  const split4 = (await t.call(`${w}/structures/${north4.id}/break`, loren, { method: "POST", ifMatch: north4.revision, json: { at: { x: 12, y: 0.4 } } })).body;
+  say(`  the north wall broken at 12 ft: ${split4.kept.fields.a.x}–${split4.kept.fields.b.x} ft and ${split4.made.fields.a.x}–${split4.made.fields.b.x} ft`);
+  const stairs4 = (await draw4({ kind: "link", a: { x: 20, y: 5 }, b: { x: 25, y: 10 }, leadsTo: cellar4.id })).body;
+  say(`  stairs to the ${stairs4.leadsToName}: a way back drawn there? ${stairs4.linkBack ? "yes" : "no"}`);
+  await t.call(`${w}/structures`, loren, { method: "POST", json: { fields: { kind: "link", level: cellar4.id, a: { x: 2, y: 2 }, b: { x: 7, y: 7 }, leadsTo: ground4.id } } });
+  say(`  after drawing the stairs up on the Cellar: ${(await t.call(`${w}/structures/${stairs4.id}`, loren)).body.linkBack ? "both ways" : "one way"}; the Taproom has ${(await t.call(`${w}/levels/${ground4.id}/structures`, loren)).body.length} pieces`);
+  const level4 = (await t.call(`${w}/levels/${cellar4.id}`, loren)).body;
+  say(`  removing the Cellar, refused: ${(await t.call(`${w}/levels/${cellar4.id}`, loren, { method: "DELETE", ifMatch: level4.revision })).body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();

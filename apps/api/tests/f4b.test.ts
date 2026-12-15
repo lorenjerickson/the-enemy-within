@@ -63,7 +63,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const onGround = ((await t.call(`${t.at}/levels/${t.ground.id}/structures`, t.loren)).body as Structure[]).map((x) => x.fields.kind).sort();
       assert.deepEqual(onGround, ["door", "link", "wall", "wall"]);
       const cellarBusy = await t.call(`${t.at}/levels/${t.cellar.id}`, t.loren, { method: "DELETE", ifMatch: t.cellar.revision });
-      assert.deepEqual([cellarBusy.status, cellarBusy.body.message], [400, "Cellar can't be removed yet: it still has a structure on it: remove them first (\"Remove all\" on the level)."]);
+      assert.deepEqual([cellarBusy.status, cellarBusy.body.message], [400, "Cellar can't be removed yet: it still has a wall, door, window or level link on it: remove it first."]);
       assert.equal((await t.call(`${t.at}/levels/${t.cellar.id}/structures`, t.loren, { method: "DELETE" })).status, 204);
       const leadsHere = await t.call(`${t.at}/levels/${t.cellar.id}`, t.loren, { method: "DELETE", ifMatch: t.cellar.revision });
       assert.deepEqual([leadsHere.status, leadsHere.body.message], [400, "Cellar can't be removed yet: a level link leads to it from other levels: remove or change it first."]);
