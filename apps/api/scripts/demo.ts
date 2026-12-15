@@ -381,6 +381,17 @@ try {
   const level4 = (await t.call(`${w}/levels/${cellar4.id}`, loren)).body;
   say(`  removing the Cellar, refused: ${(await t.call(`${w}/levels/${cellar4.id}`, loren, { method: "DELETE", ifMatch: level4.revision })).body.message}`);
 
+  say("\nF4c: the Taproom's rug (a tile), its hearth and a lantern's cone (lights), fog in the Cellar (a map effect)");
+  const part4 = (path: string, fields: Record<string, unknown>) => t.call(`${w}/${path}`, loren, { method: "POST", json: { fields } });
+  const rug4 = (await part4("tiles", { level: ground4.id, image: ada.id, x: 8, y: 6, width: 10, height: 6 })).body;
+  say(`  a tile of ${ada.name}: ${rug4.fields.width} by ${rug4.fields.height} ft at (${rug4.fields.x}, ${rug4.fields.y}); the library says it's used by: ${(await t.call(`${media}/${ada.id}`, loren)).body.usedBy.map((u: { name: string }) => u.name).join(", ")}`);
+  const hearth4 = (await part4("lights", { level: ground4.id, at: { x: 2, y: 10 }, radius: 25, flicker: true, name: "Hearth" })).body;
+  const lantern4 = (await part4("lights", { level: ground4.id, kind: "cone", at: { x: 20, y: 2 }, angle: 90, spread: 45 })).body;
+  say(`  ${hearth4.fields.name}: all round, ${hearth4.fields.radius} ft, flickers; the lantern: a ${lantern4.fields.spread}° cone facing ${lantern4.fields.angle}°`);
+  const fog4 = (await part4("map-effects", { level: cellar4.id, look: "fog", intensity: 0.7 })).body;
+  say(`  ${fog4.fields.look} over ${fog4.fields.area ? "part of" : "the whole of"} the Cellar at ${fog4.fields.intensity * 100}%`);
+  say(`  a tile with no picture, refused: ${(await part4("tiles", { level: ground4.id, image: ground4.id, x: 0, y: 0, width: 1, height: 1 })).body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();
