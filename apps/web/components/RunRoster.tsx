@@ -43,7 +43,7 @@ export function RunRoster({ scope, base, initial }: { scope: ScopeRef; base: str
               <span>
                 <strong>{c.down ? "Down" : `Health ${c.health.current} of ${c.health.max}`}</strong>
                 {c.health.temporary ? ` · ${c.health.temporary} temporary` : ""}
-                <span className="muted"> · rolled {c.health.dice}</span>
+                <span className="muted"> · rolled {c.health.dice}: {c.health.rolls.join(" + ")}{c.health.plus ? ` ${c.health.plus > 0 ? "+" : "-"} ${Math.abs(c.health.plus)}` : ""}</span>
               </span>
             ) : <span className="muted">Health not rolled in this run yet ({c.healthDice}).</span>}
             <span className="above actions">
