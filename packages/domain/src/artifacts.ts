@@ -239,6 +239,23 @@ export const LevelFields = z.object({
 }).catchall(JsonValue);
 export type LevelFields = z.infer<typeof LevelFields>;
 
+const MapSpot = z.object({ x: z.number(), y: z.number() });
+/**
+ * A structure's fields (F4b, D3, M38): a wall, door, window or level link on one level, its two ends in feet from the
+ * map's top-left corner (a link is the rectangle between them). Its level and the level a link leads to are links
+ * ("level", "leads-to"); a door's name, open, locked and lock DC are its own. That the ends differ is the API's check.
+ */
+export const StructureFields = z.object({
+  kind: z.enum(["wall", "door", "window", "link"]),
+  a: MapSpot,
+  b: MapSpot,
+  name: z.string().optional(),
+  open: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  lockDc: z.number().int().min(1).optional(),
+}).catchall(JsonValue);
+export type StructureFields = z.infer<typeof StructureFields>;
+
 /**
  * Each kind's fields (G1): what the authoring contract is typed by, and what the repositories check. A kind without a
  * shape of its own yet takes the shared one (ArtifactFields); each area gives its kinds theirs as it moves over.
@@ -256,6 +273,7 @@ export const ARTIFACT_SHAPES = {
   media: MediaFields,
   location: LocationFields,
   level: LevelFields,
+  structure: StructureFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */
