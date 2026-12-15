@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -18,6 +18,8 @@ export type SavedProfession = Result<Profession> | { ok: false; error: Failure; 
 export type SavedScript = Result<Script> | { ok: false; error: Failure; saved: Script };
 export type SavedCharacter = Result<Character> | { ok: false; error: Failure; saved: Character };
 export type SavedRank = Result<Rank> | { ok: false; error: Failure; saved: Rank };
+export type SavedLocation = Result<Location> | { ok: false; error: Failure; saved: Location };
+export type SavedLevel = Result<Level> | { ok: false; error: Failure; saved: Level };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
  *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
@@ -213,6 +215,36 @@ export function wanderlustClient(o: ClientOptions) {
         },
         remove: (loaded: Script) => call("DELETE", `${base}/scripts/${id(loaded.id)}`, null, undefined, loaded.revision),
         revert: (loaded: Script) => call("DELETE", `${base}/scripts/${id(loaded.id)}/overlay`, Script, undefined, loaded.revision),
+      },
+      /** F4a: locations, a tree (a parent is never itself or inside it); each answers its levels bottom to top. Refused to remove while it has levels or locations inside it. */
+      locations: {
+        list: () => call("GET", `${base}/locations`, z.array(Location)),
+        get: (locationId: string) => call("GET", `${base}/locations/${id(locationId)}`, Location),
+        add: (fields: LocationFields) => call("POST", `${base}/locations`, Location, { fields }),
+        async save(loaded: Location, changes: Partial<LocationFields>): Promise<SavedLocation> {
+          const at = `${base}/locations/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Location, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Location);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Location) => call("DELETE", `${base}/locations/${id(loaded.id)}`, null, undefined, loaded.revision),
+        revert: (loaded: Location) => call("DELETE", `${base}/locations/${id(loaded.id)}/overlay`, Location, undefined, loaded.revision),
+      },
+      /** F4a: levels, bottom to top; a new one goes above or below another (or on top). Its map image comes with a signed address. */
+      levels: {
+        list: () => call("GET", `${base}/levels`, z.array(Level)),
+        get: (levelId: string) => call("GET", `${base}/levels/${id(levelId)}`, Level),
+        add: (fields: CreateLevel["fields"], place: CreateLevel["place"] = null) => call("POST", `${base}/levels`, Level, { fields, place }),
+        async save(loaded: Level, changes: Partial<Omit<LevelFields, "location" | "position">>): Promise<SavedLevel> {
+          const at = `${base}/levels/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Level, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Level);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        remove: (loaded: Level) => call("DELETE", `${base}/levels/${id(loaded.id)}`, null, undefined, loaded.revision),
+        revert: (loaded: Level) => call("DELETE", `${base}/levels/${id(loaded.id)}/overlay`, Level, undefined, loaded.revision),
       },
       /**
        * F3a: a campaign's characters (a world has none: these answer not-found there). Each reads over its creature;
