@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
-  ChangeCharacter, CreateCharacter, IF_MATCH,
+  ChangeCharacter, ChangeHealth, CreateCharacter, IF_MATCH, type Roster, type RosterEntry,
   type Character, type CharacterFields, type Gear, type Stack, type CreatureFields, type EquipSlot, type OwnFields, type OwnKey, type ScopeRef,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
@@ -12,6 +12,8 @@ import {
   newId, refused, type AuthoringScope, type CampaignScope, type FoldedArtifact, type ReadScope, type RunScope, type WorldScope,
 } from "@wanderlust/services";
 import type { RunEvent } from "@wanderlust/engine/run";
+import { rollEach } from "@wanderlust/engine/dice";
+import { changeHealth, healthIn, isDown, type RunHealth } from "@wanderlust/engine/health";
 import { RunsGateway } from "./runs.gateway.ts";
 import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { signed } from "./auth/guard.ts";
@@ -245,6 +247,68 @@ export class RunCharactersController {
     const appended = await this.queue.run(s.runId, s.userId, event.type, () =>
       this.repos.runs.append(s, { idempotencyKey: newId(), decide: (st) => (st.status === "ended" ? { ok: false, reason: "run-ended", message: "This run has ended." } : { ok: true, events: [event] }) }));
     await this.gateway.published(s, appended);
+  }
+
+  /**
+   * F3d2: a health change decided against the run's health as its events have it, in the run's queue, appended only if
+   * nothing was recorded since it read them (the expected position), then sent to its screens.
+   */
+  private async health(s: RunScope, make: (now: Map<string, RunHealth>) => RunEvent) {
+    const appended = await this.queue.run(s.runId, s.userId, "health", async () => {
+      const recorded = await this.repos.runs.read(s);
+      const event = make(healthIn(recorded.map((r) => r.event)));
+      return this.repos.runs.append(s, {
+        idempotencyKey: newId(), expectedPosition: recorded.at(-1)?.position ?? 0,
+        decide: (st) => (st.status === "ended" ? { ok: false, reason: "run-ended", message: "This run has ended." } : { ok: true, events: [event] }),
+      });
+    });
+    await this.gateway.published(s, appended);
+  }
+
+  /** F3d2: the run's roster: each of its characters with its health, the living first, those at 0 marked down. */
+  @Get("roster")
+  async roster(@Req() req: unknown): Promise<Roster> {
+    const s = this.scope(req);
+    const [characters, recorded] = await Promise.all([this.list(req), this.repos.runs.read(s)]);
+    const health = healthIn(recorded.map((r) => r.event));
+    const entries: RosterEntry[] = characters.map((c) => {
+      const h = health.get(c.id) ?? null;
+      return { id: c.id, name: c.fields.name, card: c.card, origin: c.origin, healthDice: c.sheet.health, health: h, down: h ? isDown(h) : false };
+    });
+    entries.sort((a, b) => Number(a.down) - Number(b.down) || a.name.localeCompare(b.name));
+    return { characters: entries };
+  }
+
+  /** F3d2 (decision 10): the GM's Roll for a character's maximum health in the run, once; each die kept. */
+  @Post("characters/:id/health/roll")
+  @Needs({ changes: true })
+  async rollHealth(@Req() req: unknown, @Param("id") id: string): Promise<Roster> {
+    const s = this.scope(req);
+    const c = characterView(await this.mine(s, id), await campaignWorld(this.repos, s));
+    await this.health(s, (now) => {
+      if (now.has(c.id)) throw refused("already-rolled", `${c.fields.name}'s health has been rolled in this run.`);
+      const r = rollEach(c.sheet.health);
+      return { type: "CharacterHealthRolled", id: c.id, name: c.fields.name, dice: c.sheet.health, rolls: r.dice.map((d) => d.value), plus: r.plus, max: Math.max(1, r.total) };
+    });
+    return this.roster(req);
+  }
+
+  /** F3d2 (decision 9): the GM damages, heals, sets temporary health or restores a character in the run. */
+  @Post("characters/:id/health")
+  @Needs({ changes: true })
+  async changeHealth(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<Roster> {
+    const { how, amount } = ChangeHealth.parse(body);
+    const s = this.scope(req);
+    const c = await this.mine(s, id);
+    const name = String(c.fields.name);
+    await this.health(s, (now) => {
+      const h = now.get(c.id);
+      if (!h) throw refused("not-rolled", `Roll ${name}'s health first.`);
+      const after = changeHealth(h, how, amount);
+      if (typeof after === "string") throw invalid(after);
+      return { type: "CharacterHealthSet", id: c.id, name, how, amount: how === "restore" ? h.max - h.current : amount, ...after };
+    });
+    return this.roster(req);
   }
 
   @Get("characters")

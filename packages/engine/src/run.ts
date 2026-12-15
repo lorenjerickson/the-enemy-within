@@ -35,7 +35,14 @@ export type RunEvent =
    */
   | { type: "RunCharacterWritten"; id: string; made: boolean; fields: Record<string, unknown>; links: RunLink[] }
   /** F3d: a campaign character's changes in the run are given back: it reads as the campaign's again. */
-  | { type: "RunCharacterGivenBack"; id: string };
+  | { type: "RunCharacterGivenBack"; id: string }
+  /** F3d2 (decision 10): a GM's character's maximum health, rolled once in the run when the GM pressed Roll, each die kept. */
+  | { type: "CharacterHealthRolled"; id: string; name: string; dice: string; rolls: number[]; plus: number; max: number }
+  /** F3d2 (decision 9): the GM changed a character's health in the run; `current` and `temporary` are what it is now. */
+  | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number };
+
+/** How the GM changes health: damage (temporary health first, never below 0), heal (up to the maximum), temporary health (set), restore (to the maximum). */
+export type HealthChange = "damage" | "heal" | "temporary" | "restore";
 
 /** A link as a run's character event carries it. */
 export type RunLink = { kind: string; to: string; gmOnly?: boolean };
@@ -76,7 +83,9 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "Corrected":
     case "RunRebased":
     case "RunCharacterWritten":
-    case "RunCharacterGivenBack": return s;
+    case "RunCharacterGivenBack":
+    case "CharacterHealthRolled":
+    case "CharacterHealthSet": return s;
   }
 }
 
@@ -87,7 +96,8 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
+  e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */
 export const snapshotAfter = (e: RunEvent) => e.type === "SessionEnded" || e.type === "RunEnded";

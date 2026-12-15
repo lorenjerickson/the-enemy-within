@@ -38,6 +38,16 @@ export function logLine(e: LogEntry): string {
     case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
     case "run-ended": return "The run ended";
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
+    case "health": {
+      const left = `${w.current} health${w.temporary ? ` and ${w.temporary} temporary` : ""}`;
+      switch (w.how) {
+        case "rolled": return `Rolled ${w.name}'s health: ${w.rolls.join(" + ")} = ${w.amount}`;
+        case "damage": return `${w.name} took ${w.amount} damage (${left} left)`;
+        case "heal": return `Healed ${w.name} by ${w.amount} (now ${left})`;
+        case "temporary": return `Gave ${w.name} ${w.amount} temporary health`;
+        case "restore": return `Restored ${w.name} to full health (${w.current})`;
+      }
+    }
     case "character": return w.how === "made" ? `Made ${w.name ?? "a character"} in this run` : w.how === "changed" ? `Changed ${w.name ?? "a character"} in this run` : "Gave a character back to the campaign's";
   }
 }

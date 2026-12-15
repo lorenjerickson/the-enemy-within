@@ -75,3 +75,27 @@ export const ChangeCharacter = z.object({
   }),
 });
 export type ChangeCharacter = z.infer<typeof ChangeCharacter>;
+
+// ---- F3d2: health in a run, and the roster ----
+
+/** A character's health in a run: its maximum (rolled there, each die kept), current and temporary. */
+export const RunHealth = z.object({
+  dice: z.string(), rolls: z.array(z.number().int()), plus: z.number().int(), max: z.number().int(),
+  current: z.number().int(), temporary: z.number().int(),
+});
+export type RunHealth = z.infer<typeof RunHealth>;
+
+/** One of the run's characters on its roster: health null until the GM rolls it; down at 0. */
+export const RosterEntry = z.object({
+  id: Id, name: z.string(), card: z.string(), origin: Origin,
+  /** The dice its maximum is rolled on (its sheet's health). */
+  healthDice: z.string(),
+  health: RunHealth.nullable(), down: z.boolean(),
+});
+export type RosterEntry = z.infer<typeof RosterEntry>;
+export const Roster = z.object({ characters: z.array(RosterEntry) });
+export type Roster = z.infer<typeof Roster>;
+
+/** The GM changes a character's health in the run (restore needs no amount). */
+export const ChangeHealth = z.object({ how: z.enum(["damage", "heal", "temporary", "restore"]), amount: z.number().int().min(0).max(100000).default(0) });
+export type ChangeHealth = z.infer<typeof ChangeHealth>;

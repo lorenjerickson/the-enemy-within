@@ -20,6 +20,8 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "RunRebased": return { type: "rebased", from: e.from, to: e.to, conflicts: e.conflicts.length };
     case "RunCharacterWritten": return { type: "character", how: e.made ? "made" : "changed", name: typeof e.fields.name === "string" ? e.fields.name : null };
     case "RunCharacterGivenBack": return { type: "character", how: "given-back", name: null };
+    case "CharacterHealthRolled": return { type: "health", name: e.name, how: "rolled", amount: e.max, current: e.max, temporary: 0, rolls: e.rolls };
+    case "CharacterHealthSet": return { type: "health", name: e.name, how: e.how, amount: e.amount, current: e.current, temporary: e.temporary, rolls: [] };
   }
 };
 

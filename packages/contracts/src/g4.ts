@@ -97,6 +97,7 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("rebased"), from: z.number().int().positive().nullable(), to: z.number().int().positive(), conflicts: z.number().int().nonnegative() }),
     /** F3d: a character made or changed in the run, or given back to the campaign's (GM only). */
     z.object({ type: z.literal("character"), how: z.enum(["made", "changed", "given-back"]), name: z.string().nullable() }),
+    z.object({ type: z.literal("health"), name: z.string(), how: z.enum(["rolled", "damage", "heal", "temporary", "restore"]), amount: z.number(), current: z.number(), temporary: z.number(), rolls: z.array(z.number()) }),
   ]),
 });
 export type LogEntry = z.infer<typeof LogEntry>;

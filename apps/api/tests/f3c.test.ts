@@ -182,6 +182,26 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.deepEqual([back.body.fields.name, back.body.sheet.health], ["Whiskers", "2d6"]);
       const log = (await t0.call(`${r}`, loren)).body;
       assert.ok(JSON.stringify(log).includes("Sewer guard"), "the run's log names what was made");
+
+      // F3d2: health in the run, and the roster
+      const roster0 = (await t0.call(`${r}/roster`, loren)).body;
+      assert.deepEqual(roster0.characters.map((x: any) => [x.name, x.health, x.healthDice]), [["Sewer guard", null, "2d6"], ["Whiskers", null, "2d6"]]);
+      assert.equal((await t0.call(`${r}/characters/${whiskers.id}/health`, loren, { method: "POST", json: { how: "damage", amount: 1 } })).body.message, "Roll Whiskers's health first.");
+      const rolledR = await t0.call(`${r}/characters/${whiskers.id}/health/roll`, loren, { method: "POST", json: {} });
+      assert.equal(rolledR.status, 201, JSON.stringify(rolledR.body));
+      const wh = rolledR.body.characters.find((x: any) => x.id === whiskers.id).health;
+      assert.equal(wh.rolls.length, 2);
+      assert.equal(wh.max, Math.max(1, wh.rolls[0] + wh.rolls[1]));
+      assert.equal(wh.current, wh.max);
+      assert.match((await t0.call(`${r}/characters/${whiskers.id}/health/roll`, loren, { method: "POST", json: {} })).body.message, /has been rolled/);
+      await t0.call(`${r}/characters/${whiskers.id}/health`, loren, { method: "POST", json: { how: "temporary", amount: 2 } });
+      const hit = (await t0.call(`${r}/characters/${whiskers.id}/health`, loren, { method: "POST", json: { how: "damage", amount: 100 } })).body;
+      const downW = hit.characters.at(-1);
+      assert.deepEqual([downW.name, downW.health.current, downW.health.temporary, downW.down], ["Whiskers", 0, 0, true]); // the living first
+      const back2 = (await t0.call(`${r}/characters/${whiskers.id}/health`, loren, { method: "POST", json: { how: "restore" } })).body;
+      assert.equal(back2.characters.find((x: any) => x.id === whiskers.id).health.current, wh.max);
+      assert.equal((await t0.call(`${r}/characters/${whiskers.id}/health`, loren, { method: "POST", json: { how: "heal", amount: -1 } })).status, 400);
+
     } finally {
       await t0.app.close();
       await s.drop();
