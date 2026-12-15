@@ -1,0 +1,71 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import type { CreateLevel, Level, LevelFields, Location, LocationFields, ScopeRef } from "@wanderlust/contracts";
+import { draftsAt } from "../lib/scope";
+
+/** The map screens' server actions (F4a): locations and levels, through the typed client with the person's token. */
+const path = (s: ScopeRef) => (s.campaignId ? `/worlds/${s.worldId}/campaigns/${s.campaignId}` : `/worlds/${s.worldId}`);
+/** A refusal that says what and why ("There's no such …", "A location can't …", "… still has …") is for the person. */
+const message = (e: { error: string; message: string }) =>
+  e.error === "invalid" && !/^(The |There's |A location )/.test(e.message) && !/ still has /.test(e.message) ? "Please check what you entered." : e.message;
+const fresh = (s: ScopeRef) => revalidatePath(`${path(s)}/maps`, "layout");
+
+export type Answer<T, S = never> = { ok: true; value: T } | { ok: false; message: string; saved?: S };
+type Failed = { ok: false; error: { error: string; message: string } };
+const fail = (r: Failed) => ({ ok: false as const, message: message(r.error) });
+
+export async function getLocation(scope: ScopeRef, id: string): Promise<Answer<Location>> {
+  const r = await (await draftsAt(scope)).locations.get(id);
+  return r.ok ? r : fail(r);
+}
+export async function addLocation(scope: ScopeRef, fields: LocationFields): Promise<Answer<Location>> {
+  const r = await (await draftsAt(scope)).locations.add(fields);
+  if (!r.ok) return fail(r);
+  fresh(scope);
+  return r;
+}
+export async function saveLocation(scope: ScopeRef, loaded: Location, changes: Partial<LocationFields>): Promise<Answer<Location, Location>> {
+  const r = await (await draftsAt(scope)).locations.save(loaded, changes);
+  if (r.ok) { fresh(scope); return r; }
+  return { ...fail(r), ...("saved" in r ? { saved: r.saved } : {}) };
+}
+export async function removeLocation(scope: ScopeRef, loaded: Location): Promise<Answer<null>> {
+  const r = await (await draftsAt(scope)).locations.remove(loaded);
+  if (!r.ok) return fail(r);
+  fresh(scope);
+  return { ok: true, value: null };
+}
+export async function revertLocation(scope: ScopeRef, loaded: Location): Promise<Answer<Location>> {
+  const r = await (await draftsAt(scope)).locations.revert(loaded);
+  if (!r.ok) return fail(r);
+  fresh(scope);
+  return r;
+}
+
+export async function getLevel(scope: ScopeRef, id: string): Promise<Answer<Level>> {
+  const r = await (await draftsAt(scope)).levels.get(id);
+  return r.ok ? r : fail(r);
+}
+export async function addLevel(scope: ScopeRef, fields: CreateLevel["fields"], place: CreateLevel["place"]): Promise<Answer<Level>> {
+  const r = await (await draftsAt(scope)).levels.add(fields, place);
+  if (!r.ok) return fail(r);
+  fresh(scope);
+  return r;
+}
+export async function saveLevel(scope: ScopeRef, loaded: Level, changes: Partial<Omit<LevelFields, "location" | "position">>): Promise<Answer<Level, Level>> {
+  const r = await (await draftsAt(scope)).levels.save(loaded, changes);
+  if (r.ok) { fresh(scope); return r; }
+  return { ...fail(r), ...("saved" in r ? { saved: r.saved } : {}) };
+}
+export async function removeLevel(scope: ScopeRef, loaded: Level): Promise<Answer<null>> {
+  const r = await (await draftsAt(scope)).levels.remove(loaded);
+  if (!r.ok) return fail(r);
+  fresh(scope);
+  return { ok: true, value: null };
+}
+export async function revertLevel(scope: ScopeRef, loaded: Level): Promise<Answer<Level>> {
+  const r = await (await draftsAt(scope)).levels.revert(loaded);
+  if (!r.ok) return fail(r);
+  fresh(scope);
+  return r;
+}

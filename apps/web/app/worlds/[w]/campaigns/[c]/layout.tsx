@@ -21,6 +21,7 @@ export default async function CampaignLayout({ children, params }: { children: R
         <Link href={`/worlds/${w}/campaigns/${c}/effects`}>Effects</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/actions`}>Actions</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/scripts`}>Scripts</Link>
+        <Link href={`/worlds/${w}/campaigns/${c}/maps`}>Maps</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link>
         <Link href={`/worlds/${w}/campaigns/${c}/versions`}>Versions</Link>
       </nav>
