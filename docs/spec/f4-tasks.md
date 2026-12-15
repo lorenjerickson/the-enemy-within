@@ -62,3 +62,32 @@ Each slice is something the GM can do and see from start to finish, merged and c
    (add above or below, rename, remove, with app dialogs); a level's page with its look, the map image with the scale
    marker to set its scale, and a measuring line in feet.
 6. Demo chapter, BACKLOG, checks (typecheck, build, tests), a browser check, then report for "merge".
+
+## F4b tasks
+
+Decisions for F4b (say if you want any changed):
+
+- A structure is a line on one level, its two ends in feet from the map's top-left corner: a wall, a door, a window,
+  or a level link. A level link is the rectangle between its two corners and leads to another level of the same
+  location. Links go both ways by being drawn on each level (Loren, 2026-12-04): a link with no link back on the other
+  level says so, and the GM draws that one there.
+- A door has open, locked and a lock DC (15 unless changed), and a name for scripts to find it by.
+- Structures are drawn only once the map can be measured: a map image needs its scale set; a scenic map has none.
+- An end dropped near another piece's end joins it; near a piece's line it lands on the line; otherwise it lines up
+  with nearby ends across or up and down (the frozen app's snapping, in feet). Shift keeps a line straight. Shift and
+  a click on a line breaks it in two there. An end is moved by dragging it.
+- A level with structures can't be removed until they're removed ("Remove all" on the level), and a level that links
+  lead to can't be removed while they do. Removing a location still needs its levels gone first (F4a).
+
+1. Contracts: Structure (kind, level, its two ends, a door's open, locked, lock DC and name, a link's level it leads
+   to); create, change (ends, door, where it leads), break at a point; answers with what the map needs (a link's
+   level name, whether there's a link back).
+2. Store: the structure's field checks and links (level, leads to), both stores, contract tests.
+3. API: `/levels/:id/structures` to list, `/structures` to make, change, remove and break, "remove all" on a level,
+   at world and campaign scope (a campaign's change given back), read in a run; a level with structures or links to it
+   isn't removed; tests on both stores.
+4. Engine (snapping an end, breaking a line, the nearest piece to a point) and the client.
+5. Screens: on a level's page, a Structures panel (draw a wall, door, window or level link; the pieces placed, a
+   door's open, locked, DC and name, where a link leads; remove one, remove all) and the pieces drawn on the map,
+   their ends dragged, a line broken with Shift and a click.
+6. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
