@@ -194,7 +194,15 @@ export class MyCharacterController {
       health, history,
       character: f ? characterView(f, await campaignWorld(this.repos, s)) : null,
       items: f ? (await this.repos.authoring.list(s, "item")).map(itemView) : [],
+      stash: await this.stashOf(s, place.stash),
     };
+  }
+
+  /** The Tavern stash with each item's name (one the campaign no longer has says so). */
+  private async stashOf(s: CampaignScope, stash: Record<string, number>) {
+    const names = new Map((await this.repos.authoring.list(s, "item")).map((i) => [i.id as string, String(i.fields.name)]));
+    return Object.entries(stash).map(([item, count]) => ({ item, name: names.get(item) ?? "An item no longer here", count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** F3c2b: the player changes what's theirs on their character: name, description, background, artwork, gear. */
@@ -214,14 +222,27 @@ export class MyCharacterController {
     }
     const own = Object.fromEntries(Object.entries({ ...was.own, ...posted }).filter(([, v]) => v !== null && v !== undefined)) as OwnFields;
     // A player moves, splits and takes out what their character has; they don't add to it (the GM does that).
+    // What they take out goes to their Tavern stash; what they add must come from it.
+    const stash = { ...place.stash };
+    let stashed = false;
     if (posted.gear !== undefined) {
-      const now = view.gear, next = (own.gear ?? fromEquipment(view.sheet.equipment)) as Gear;
-      const more = [...counts(next)].filter(([item, n]) => n > (counts(now).get(item) ?? 0));
-      if (more.length) throw invalid("Your character can only carry what it has: ask your GM for anything new.");
+      const now = counts(view.gear), next = counts((own.gear ?? fromEquipment(view.sheet.equipment)) as Gear);
+      for (const item of new Set([...now.keys(), ...next.keys()])) {
+        const d = (next.get(item) ?? 0) - (now.get(item) ?? 0);
+        if (d === 0) continue;
+        if (d > (stash[item] ?? 0)) throw invalid("Your character can only carry what it has or what's in your Tavern stash: ask your GM for anything new.");
+        stash[item] = (stash[item] ?? 0) - d;
+        stashed = true;
+      }
+    }
+    for (const [item, n] of Object.entries(m.drop ?? {})) {
+      if ((stash[item] ?? 0) < n) throw invalid("Your Tavern stash doesn't have that many.");
+      stash[item] = stash[item]! - n;
+      stashed = true;
     }
     const settled = await checkOwn(this.repos, s, was.creature, was.rank, own, was.own);
     const fields = { ...(m.name ? { name: m.name } : {}), ...storedOf(settled, Object.keys(posted)) };
-    await this.repos.scopes.changePlayerCharacter(s, f.id, ifMatch(req), { fields: fields as never, links: linksOf(was.creature, was.rank, settled) as never });
+    await this.repos.scopes.changePlayerCharacter(s, f.id, ifMatch(req), { fields: fields as never, links: linksOf(was.creature, was.rank, settled) as never, ...(stashed ? { stash } : {}) });
     return this.mine(s);
   }
 

@@ -494,6 +494,8 @@ export const campaignPlayer = pgTable(
     /** F3c2b: when they rolled their health and made their character (their character's short history). */
     healthRolledAt: timestamp("health_rolled_at", { withTimezone: true }),
     characterMadeAt: timestamp("character_made_at", { withTimezone: true }),
+    /** The Tavern stash: what they've taken out of their character's gear, item id → count, kept to put back. */
+    stash: jsonb("stash").$type<Record<string, number>>().notNull().default({}),
   },
   (t) => [
     primaryKey({ columns: [t.worldId, t.campaignId, t.userId] }),

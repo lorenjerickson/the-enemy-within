@@ -113,6 +113,8 @@ export const MyCharacter = z.object({
   items: z.array(Item).default([]),
   /** F3c2b: the short history, oldest first. */
   history: z.array(HistoryEntry).default([]),
+  /** The Tavern stash: what they've taken out of their character's gear, to put back from the Gear panel. */
+  stash: z.array(z.object({ item: Id, name: z.string(), count: z.number().int() })).default([]),
 });
 export type MyCharacter = z.infer<typeof MyCharacter>;
 
@@ -127,5 +129,7 @@ export const ChangeMyCharacter = z.object({
   background: z.string().max(4000).nullable().optional(),
   image: Id.nullable().optional(), tokenOverhead: Id.nullable().optional(), tokenSide: Id.nullable().optional(),
   gear: Gear.nullable().optional(),
+  /** Throws away from the Tavern stash: item → how many. */
+  drop: z.record(Id, z.number().int().min(1)).optional(),
 });
 export type ChangeMyCharacter = z.infer<typeof ChangeMyCharacter>;

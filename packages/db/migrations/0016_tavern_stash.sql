@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_player" ADD COLUMN "stash" jsonb DEFAULT '{}'::jsonb NOT NULL;

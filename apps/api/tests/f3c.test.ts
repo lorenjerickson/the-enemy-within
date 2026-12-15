@@ -129,6 +129,15 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const overfull = await t0.call(mine, ada, { method: "PATCH", ifMatch: changed.body.character.revision, json: { gear: { "main hand": { item: lantern.id, count: 2, contents: [] } } } });
       assert.equal(overfull.status, 400);
       assert.match(overfull.body.message, /only carry what it has/); // a player adds nothing: the GM does
+      // The Tavern stash: what she took out waits there; she puts it back, takes it out again, throws it away.
+      assert.deepEqual(changed.body.stash, [{ item: lantern.id, name: "Lantern", count: 1 }]);
+      const back = await t0.call(mine, ada, { method: "PATCH", ifMatch: changed.body.character.revision, json: { gear: { "main hand": { item: lantern.id, count: 1, contents: [] } } } });
+      assert.equal(back.status, 200, JSON.stringify(back.body));
+      assert.deepEqual([back.body.character.gear["main hand"].item, back.body.stash], [lantern.id, []]);
+      const out = (await t0.call(mine, ada, { method: "PATCH", ifMatch: back.body.character.revision, json: { gear: {} } })).body;
+      assert.equal((await t0.call(mine, ada, { method: "PATCH", ifMatch: out.character.revision, json: { drop: { [lantern.id]: 2 } } })).status, 400);
+      const dropped = (await t0.call(mine, ada, { method: "PATCH", ifMatch: out.character.revision, json: { drop: { [lantern.id]: 1 } } })).body;
+      assert.deepEqual(dropped.stash, []);
 
       // The GM sees it: on the Players tab, and among the campaign's characters.
       assert.equal((await t0.call(`${c}/players`, loren)).body.players[0].characterName, "Wren Ashby");

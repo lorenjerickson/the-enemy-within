@@ -198,11 +198,13 @@ export function inMemoryRepositories() {
   const players = new Map<CampaignId, Map<UserId, CampaignPlayerRow>>(); // F3c
   const rolls = new Map<string, { dice: string; rolls: number[]; at: Date }>(); // F3c2: campaign:user → their health roll
   const made = new Map<string, Date>(); // F3c2b: campaign:user → when they made their character
+  const stashes = new Map<string, Record<string, number>>(); // Tavern stash: campaign:user → item → count
   const placeOf = (scope: CampaignScope, p: CampaignPlayerRow): PlayerPlace => {
     const key = `${scope.campaignId}:${scope.userId}`, r = rolls.get(key);
     return {
       characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null,
       invitedAt: p.invitedAt, joinedAt: p.joinedAt, healthRolledAt: r?.at ?? null, characterMadeAt: made.get(key) ?? null,
+      stash: { ...(stashes.get(key) ?? {}) },
     };
   };
   /** F3c2: the scope's own joined place in its campaign (the proof already checked they've joined). */
@@ -339,7 +341,7 @@ export function inMemoryRepositories() {
       made.set(`${scope.campaignId}:${scope.userId}`, new Date());
       return fold(scope, a)!;
     },
-    async changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[] }) {
+    async changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[]; stash?: Record<string, number> }) {
       const p = myRow(scope);
       if (!p.characterId || p.characterId !== id) throw forbidden("That isn't your character.");
       const a = artifacts.get(id)!;
@@ -352,6 +354,7 @@ export function inMemoryRepositories() {
       const prev = latestIn(layer.id, a.id);
       revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: base + 1, fields: { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, gmFields: prev?.gmFields ?? null, tombstone: false });
       if (change.links) writeLinks(a.worldId, layer.id, a.id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
+      if (change.stash) stashes.set(`${scope.campaignId}:${scope.userId}`, Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)));
       return forPlayer(scope, fold(scope, a)!);
     },
     async joinCampaign(userId: UserId, campaignId: CampaignId) {

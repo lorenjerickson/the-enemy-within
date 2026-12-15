@@ -119,6 +119,11 @@ export function playerCharacterContract(make: Make) {
     assert.deepEqual([changed.fields.name, (changed.fields as Record<string, unknown>).background], ["Wren Ashby", "Docks."]);
     assert.equal((await r.authoring.get(ca, "character", wren.id))!.links.filter((l) => l.gmOnly).length, 1); // the GM's link stayed
     assert.equal(noted.base + 1, changed.base);
+    // The Tavern stash: kept with the player's change, empty counts dropped.
+    assert.deepEqual((await r.scopes.myPlace(pa)).stash, {});
+    const stashed = await r.scopes.changePlayerCharacter(pa, wren.id, changed.base, { fields: { background: "Docks, again." }, stash: { [wren.id]: 2, gone: 0 } });
+    assert.deepEqual((await r.scopes.myPlace(pa)).stash, { [wren.id]: 2 });
+    assert.equal(stashed.base, changed.base + 1);
     await rejects(r.scopes.changePlayerCharacter(pa, wren.id, mine.base, { fields: { name: "Stale" } }), "conflict");
     const other = await r.authoring.create(ca, { kind: "character", fields: { name: "Old Whiskers" }, links: [{ kind: "creature", to: rat.id }] });
     await rejects(r.scopes.changePlayerCharacter(pa, other.id, other.base, { fields: { name: "Mine now" } }), "forbidden");

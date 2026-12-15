@@ -16,6 +16,8 @@ export type PlayerPlace = {
   characterId: ArtifactId | null; healthDice: string | null; healthRolls: number[] | null;
   /** F3c2b: the times for the character's short history. */
   invitedAt: Date; joinedAt: Date | null; healthRolledAt: Date | null; characterMadeAt: Date | null;
+  /** The Tavern stash: what they've taken out of their character's gear, by item, kept for putting back. */
+  stash: Record<string, number>;
 };
 export type InvitedCampaign = { worldId: WorldId; worldName: string; campaignId: CampaignId; campaignName: string; gmUserId: UserId; invitedAt: Date; joinedAt: Date | null };
 
@@ -84,7 +86,7 @@ export interface ScopesRepository {
    * F3c2b: the player changes their own character (none other: forbidden), over revision `base` (conflict if it moved
    * on). The fields given replace theirs; the links given replace the visible ones, and the GM's own links stay.
    */
-  changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
+  changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[]; stash?: Record<string, number> }): Promise<FoldedArtifact>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */
   removeSpectator(scope: RunScope, user: UserId): Promise<void>;
   /** Who is admitted to watch the run, for its GM. */

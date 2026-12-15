@@ -350,7 +350,7 @@ export function postgresRepositories(pool: pg.Pool) {
       await c.query("UPDATE campaign_player SET character_id = $3, character_made_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, id]);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),
-    changePlayerCharacter: (s: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[] }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+    changePlayerCharacter: (s: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[]; stash?: Record<string, number> }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
       const p = await myRow(c, s);
       if (!p.character_id || p.character_id !== id) throw forbidden("That isn't your character.");
       const f = (await getIn(c, s, id, "character"))!;
@@ -361,6 +361,8 @@ export function postgresRepositories(pool: pg.Pool) {
       const prev = (await c.query("SELECT fields, gm_fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, base])).rows[0];
       await writeRevision(c, s, id, layer, base + 1, { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, prev?.gm_fields ?? null);
       if (change.links) await writeLinks(c, s, layer, id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
+      if (change.stash) await c.query("UPDATE campaign_player SET stash = $3 WHERE campaign_id = $1 AND user_id = $2",
+        [s.campaignId, s.userId, JSON.stringify(Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)))]);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),
     joinCampaign: (user: UserId, campaign: CampaignId) => ctx({ userId: user }, async (c) => {
@@ -576,6 +578,7 @@ export function postgresRepositories(pool: pg.Pool) {
   const placeOf = (p: Record<string, any>): PlayerPlace => ({
     characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null,
     invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null,
+    stash: { ...(p.stash ?? {}) },
   });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
