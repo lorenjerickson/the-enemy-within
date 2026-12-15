@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -21,6 +21,8 @@ export type SavedRank = Result<Rank> | { ok: false; error: Failure; saved: Rank 
 export type SavedLocation = Result<Location> | { ok: false; error: Failure; saved: Location };
 export type SavedLevel = Result<Level> | { ok: false; error: Failure; saved: Level };
 export type SavedStructure = Result<Structure> | { ok: false; error: Failure; saved: Structure };
+/** F4c: a save that may answer a conflict with what's saved now. */
+export type SavedPart<T> = Result<T> | { ok: false; error: Failure; saved: T };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
  *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
@@ -264,6 +266,10 @@ export function wanderlustClient(o: ClientOptions) {
         removeAll: (levelId: string) => call("DELETE", `${base}/levels/${id(levelId)}/structures`, null),
         revert: (loaded: Structure) => call("DELETE", `${base}/structures/${id(loaded.id)}/overlay`, Structure, undefined, loaded.revision),
       },
+      /** F4c: a level's tiles, lights and map effects: listed per level, added, saved (a conflict answers what's saved), removed, given back. */
+      tiles: partsAt<Tile, CreateTile["fields"]>(base, "tiles", Tile),
+      lights: partsAt<Light, CreateLight["fields"]>(base, "lights", Light),
+      mapEffects: partsAt<MapEffect, CreateMapEffect["fields"]>(base, "map-effects", MapEffect),
       /**
        * F3a: a campaign's characters (a world has none: these answer not-found there). Each reads over its creature;
        * in a save's `own`, null gives a field back to the creature.
@@ -291,6 +297,21 @@ export function wanderlustClient(o: ClientOptions) {
    * same key on every retry, so a retried or double-sent command is recorded once (EV9); "busy" and an unreachable
    * server are retried with growing pauses before giving up. The changes arrive as updates (`live().watchRun`).
    */
+  /** F4c: one kind of a level's map parts (tiles, lights or map effects) at a world's, campaign's or run's address. */
+  const partsAt = <T extends { id: string; revision: number }, F>(base: string, path: string, schema: z.ZodType<T>) => ({
+    list: (levelId: string) => call("GET", `${base}/levels/${id(levelId)}/${path}`, z.array(schema)),
+    get: (partId: string) => call("GET", `${base}/${path}/${id(partId)}`, schema),
+    add: (fields: F) => call("POST", `${base}/${path}`, schema, { fields }),
+    async save(loaded: T, changes: Partial<F>): Promise<SavedPart<T>> {
+      const at = `${base}/${path}/${id(loaded.id)}`;
+      const r = await call("PATCH", at, schema, { fields: changes }, loaded.revision);
+      if (r.ok || r.error.error !== "conflict") return r;
+      const now = await call("GET", at, schema);
+      return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+    },
+    remove: (loaded: T) => call("DELETE", `${base}/${path}/${id(loaded.id)}`, null, undefined, loaded.revision),
+    revert: (loaded: T) => call("DELETE", `${base}/${path}/${id(loaded.id)}/overlay`, schema, undefined, loaded.revision),
+  });
   /** The GM's characters at a campaign's or (F3d1) a run's address; a run's can also be given back to the campaign's. */
   const charactersAt = (base: string) => ({
     list: () => call("GET", `${base}/characters`, z.array(Character)),

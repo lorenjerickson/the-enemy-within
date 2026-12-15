@@ -60,3 +60,20 @@ test("F4b: a wall is broken at a point, sent at its revision, and answers both p
   assert.ok(listed.ok && listed.value.length === 1);
   assert.equal(seen[1]!.url, `/worlds/${w}/levels/${ground}/structures`);
 });
+
+test("F4c: a campaign's light switched off at its revision; a conflict answers what's saved; map effects have their own address", async () => {
+  const light = (revision: number, on: boolean) => ({
+    id: cellar, revision, origin: "changed-here",
+    fields: { level: ground, kind: "point", at: { x: 1, y: 2 }, radius: 20, angle: 0, spread: 60, colour: "#ffd27f", flicker: false, on, name: "" },
+  });
+  const { api, seen } = recording([
+    { status: 409, body: { error: "conflict", message: "Changed elsewhere." } },
+    { status: 200, body: light(5, true) },
+    { status: 200, body: [] },
+  ]);
+  const r = await api.world(w).campaign(c).lights.save(light(4, true) as never, { on: false });
+  assert.ok(!r.ok && "saved" in r && r.saved.revision === 5);
+  assert.deepEqual([seen[0]!.method, seen[0]!.url, seen[0]!.ifMatch, JSON.parse(seen[0]!.body!)], ["PATCH", `/worlds/${w}/campaigns/${c}/lights/${cellar}`, "4", { fields: { on: false } }]);
+  await api.world(w).mapEffects.list(ground);
+  assert.equal(seen[2]!.url, `/worlds/${w}/levels/${ground}/map-effects`);
+});
