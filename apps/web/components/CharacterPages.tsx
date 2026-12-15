@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { must } from "../lib/api";
+import { api, must } from "../lib/api";
 import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
 import { CharacterEditor } from "./CharacterEditor";
 import { LiveRefresh } from "./LiveRefresh";
+import { RunRoster } from "./RunRoster";
 
 /** A campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
 export async function CharactersPage({ p }: { p: Place }) {
   const [characters, images] = await Promise.all([(async () => must(await (await draftsAt(p.scope)).characters.list()))(), worldImages(p.scope.worldId)]);
   const pictures = Object.fromEntries(images.map((a) => [a.id, a.url]));
+  // F3d2: in a run, the roster: each character's health, the living first.
+  const roster = p.scope.runId ? await must(await (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId).roster()) : null;
   return (
     <section>
       {p.scope.runId && (
@@ -18,7 +21,7 @@ export async function CharactersPage({ p }: { p: Place }) {
         </>
       )}
       <p className="actions"><Link className="button" href={`${p.base}/characters/new`}>Add character</Link></p>
-      {characters.length ? (
+      {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} /> : characters.length ? (
         <ul className="cards">
           {characters.map((c) => (
             <li key={c.id}>

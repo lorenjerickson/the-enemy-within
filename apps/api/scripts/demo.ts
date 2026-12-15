@@ -332,6 +332,18 @@ try {
   const back3 = (await t.call(`${r3}/characters/${first3.id}/revert`, loren, { method: "POST", ifMatch: hurt3.revision, json: {} })).body;
   say(`  given back: ${back3.fields.name} (${back3.origin})`);
 
+  say("\nF3d2: health in the run: the GM's Roll once, damage takes temporary first, the roster puts the living first");
+  const rolled3 = (await t.call(`${r3}/characters/${guard3.id}/health/roll`, loren, { method: "POST", json: {} })).body.characters.find((x: { id: string }) => x.id === guard3.id).health;
+  say(`  Roll ${rolled3.dice} for ${guard3.fields.name}: ${rolled3.rolls.join(" + ")}${rolled3.plus ? ` + ${rolled3.plus}` : ""} = ${rolled3.max} health`);
+  say(`  rolling again, refused: ${(await t.call(`${r3}/characters/${guard3.id}/health/roll`, loren, { method: "POST", json: {} })).body.message}`);
+  await t.call(`${r3}/characters/${guard3.id}/health`, loren, { method: "POST", json: { how: "temporary", amount: 2 } });
+  const hit3 = (await t.call(`${r3}/characters/${guard3.id}/health`, loren, { method: "POST", json: { how: "damage", amount: 3 } })).body.characters.find((x: { id: string }) => x.id === guard3.id).health;
+  say(`  2 temporary, then 3 damage: ${hit3.current} of ${hit3.max}, ${hit3.temporary} temporary`);
+  const downed3 = (await t.call(`${r3}/characters/${guard3.id}/health`, loren, { method: "POST", json: { how: "damage", amount: 99 } })).body;
+  say(`  the roster: ${downed3.characters.map((x: { name: string; down: boolean; health: { current: number } | null }) => `${x.name} ${x.health ? (x.down ? "down" : x.health.current) : "not rolled"}`).join(", ")}`);
+  const up3 = (await t.call(`${r3}/characters/${guard3.id}/health`, loren, { method: "POST", json: { how: "restore" } })).body.characters.find((x: { id: string }) => x.id === guard3.id).health;
+  say(`  restored: ${up3.current} of ${up3.max}`);
+
 } finally {
   await t.app.close();
   await db.drop();
