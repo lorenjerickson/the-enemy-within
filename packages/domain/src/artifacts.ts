@@ -220,6 +220,25 @@ export const MediaFields = z.object({
 });
 export type MediaFields = z.infer<typeof MediaFields>;
 
+/** A location's fields (F4a, M37): the location it's inside is a link ("parent"). */
+export const LocationFields = z.object({ name: z.string().min(1) }).catchall(JsonValue);
+export type LocationFields = z.infer<typeof LocationFields>;
+
+/**
+ * A level's fields (F4a, M36–M37): where it sits among its location's levels (higher is further up) and its look. Its
+ * location and its map image are links ("location", "map"); its scale is pixels of that image per foot, null until set.
+ */
+export const LevelFields = z.object({
+  name: z.string().min(1),
+  position: z.number().int().optional(),
+  perspective: z.enum(["overhead", "portrait", "scenic"]).optional(),
+  figureHeight: z.number().positive().optional(),
+  pixelsPerFoot: z.number().positive().nullable().optional(),
+  background: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  illumination: z.number().min(0).max(1).optional(),
+}).catchall(JsonValue);
+export type LevelFields = z.infer<typeof LevelFields>;
+
 /**
  * Each kind's fields (G1): what the authoring contract is typed by, and what the repositories check. A kind without a
  * shape of its own yet takes the shared one (ArtifactFields); each area gives its kinds theirs as it moves over.
@@ -235,6 +254,8 @@ export const ARTIFACT_SHAPES = {
   script: ScriptFields,
   character: CharacterFields,
   media: MediaFields,
+  location: LocationFields,
+  level: LevelFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */
