@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -262,6 +262,10 @@ export function wanderlustClient(o: ClientOptions) {
     /** F3d1: what its GM reads as the run sees it (creatures, ranks, items), and its characters. */
     drafts: drafts({ worldId, campaignId, runId }),
     characters: charactersAt(run(worldId, campaignId, runId)),
+    /** F3d2: the run's roster (its characters' health), the GM's Roll for a character's maximum, and changing health. */
+    roster: () => call("GET", `${run(worldId, campaignId, runId)}/roster`, Roster),
+    rollHealth: (characterId: string) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health/roll`, Roster, {}),
+    changeHealth: (characterId: string, change: ChangeHealth) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health`, Roster, change),
     /** F1: the campaign version it plays, and the latest. */
     pin: () => call("GET", `${run(worldId, campaignId, runId)}/pin`, RunPin),
     /** F1: what updating to campaign version `to` would do; nothing changes. */

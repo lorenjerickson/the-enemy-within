@@ -64,3 +64,14 @@ test("F3d1: the GM's characters in a run, and giving one back to the campaign's"
   await api.world(w).campaign(c).run(ada).characters.revert(ch);
   assert.deepEqual(seen.map((x) => [x.method, x.url, x.ifMatch]), [["GET", `/worlds/${w}/campaigns/${c}/runs/${ada}/characters`, undefined], ["POST", `/worlds/${w}/campaigns/${c}/runs/${ada}/characters/${ada}/revert`, "2"]]);
 });
+
+test("F3d2: the run's roster, the GM's Roll for health, and changing it", async () => {
+  const roster = { characters: [] };
+  const { api, seen } = recording([{ status: 200, body: roster }, { status: 201, body: roster }, { status: 201, body: roster }]);
+  const run = api.world(w).campaign(c).run(ada);
+  assert.ok((await run.roster()).ok);
+  await run.rollHealth(ada);
+  await run.changeHealth(ada, { how: "damage", amount: 3 });
+  const at = `/worlds/${w}/campaigns/${c}/runs/${ada}`;
+  assert.deepEqual(seen.map((x) => [x.method, x.url]), [["GET", `${at}/roster`], ["POST", `${at}/characters/${ada}/health/roll`], ["POST", `${at}/characters/${ada}/health`]]);
+});
