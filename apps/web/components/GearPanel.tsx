@@ -24,8 +24,10 @@ const same = (a: Target, b: Target) => a.slot === b.slot && JSON.stringify(a.int
 /** What's picked: an item from the catalogue (no `from`), or a stack on the character. */
 type Picked = { item: string; count: number; from?: At };
 
-export function GearPanel({ gear, own, creatureName, slots, items, onChange, catalogue = true }: {
+export function GearPanel({ gear, own, creatureName, slots, items, onChange, catalogue = true, stash = [] }: {
   gear: Gear; own: boolean; creatureName: string;
+  /** The player's Tavern stash, as much as is left to put back: picking from it adds that much. */
+  stash?: { item: string; name: string; count: number }[];
   /** F3c2b: false for a player, who moves and takes out what their character has, but adds nothing from the catalogue. */
   catalogue?: boolean;
   /** The slots its creature has. */
@@ -107,6 +109,7 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange, cat
     ...all.filter((s) => !(choosing.target.into && s.at.slot === choosing.target.slot && JSON.stringify(s.at.path) === JSON.stringify(choosing.target.into)))
       .map((s) => ({ key: `on-${s.at.slot}-${s.at.path.join(".")}`, label: `${name(s.stack.item)}${s.stack.count > 1 ? ` ×${s.stack.count}` : ""}`, where: `now in the ${s.at.slot}`, p: { item: s.stack.item, count: s.stack.count, from: s.at } as Picked })),
     ...(catalogue ? list : []).map((i) => ({ key: `new-${i.id}`, label: i.name, where: "from the catalogue", p: { item: i.id, count: 1 } as Picked })),
+    ...stash.map((x) => ({ key: `stash-${x.item}`, label: `${x.name}${x.count > 1 ? ` ×${x.count}` : ""}`, where: "from your Tavern stash", p: { item: x.item, count: x.count } as Picked })),
   ].map((c) => ({ ...c, why: whyNot(gear, slots, list, c.p.item, c.p.count, choosing.target, c.p.from) })) : [];
 
   return (
@@ -129,6 +132,14 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange, cat
         <ul className="picker-list">
           {list.map((i) => (
             <li key={i.id}><button type="button" className="secondary" aria-pressed={picked?.item === i.id && !picked.from} onClick={() => setPicked({ item: i.id, count: 1 })}>{i.name}</button></li>
+          ))}
+        </ul>
+      </details>}
+      {stash.length > 0 && <details className="catalogue">
+        <summary>Put back from your Tavern stash</summary>
+        <ul className="picker-list">
+          {stash.map((x) => (
+            <li key={x.item}><button type="button" className="secondary" aria-pressed={picked?.item === x.item && !picked.from} onClick={() => setPicked({ item: x.item, count: x.count })}>{x.name}{x.count > 1 ? ` ×${x.count}` : ""}</button></li>
           ))}
         </ul>
       </details>}
