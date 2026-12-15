@@ -42,3 +42,21 @@ test("a location reads with its levels; removing one names its revision", async 
   await api.world(w).locations.remove(loc as never);
   assert.deepEqual([seen[1]!.method, seen[1]!.url, seen[1]!.ifMatch], ["DELETE", `/worlds/${w}/locations/${inn}`, "2"]);
 });
+
+test("F4b: a wall is broken at a point, sent at its revision, and answers both pieces; a level's structures are listed", async () => {
+  const piece = (id: string, a: { x: number; y: number }, b: { x: number; y: number }) => ({
+    id, revision: 2, origin: "world", leadsToName: null, linkBack: false,
+    fields: { kind: "wall", level: ground, a, b, name: "", open: false, locked: false, lockDc: 15, leadsTo: null },
+  });
+  const wall = piece(inn, { x: 0, y: 0 }, { x: 20, y: 0 });
+  const { api, seen } = recording([
+    { status: 201, body: { kept: piece(inn, { x: 0, y: 0 }, { x: 12, y: 0 }), made: piece(cellar, { x: 12, y: 0 }, { x: 20, y: 0 }) } },
+    { status: 200, body: [wall] },
+  ]);
+  const r = await api.world(w).structures.breakAt(wall as never, { x: 12, y: 1 });
+  assert.ok(r.ok && r.value.made.fields.a.x === 12);
+  assert.deepEqual([seen[0]!.method, seen[0]!.url, seen[0]!.ifMatch, JSON.parse(seen[0]!.body!)], ["POST", `/worlds/${w}/structures/${inn}/break`, "2", { at: { x: 12, y: 1 } }]);
+  const listed = await api.world(w).structures.list(ground);
+  assert.ok(listed.ok && listed.value.length === 1);
+  assert.equal(seen[1]!.url, `/worlds/${w}/levels/${ground}/structures`);
+});

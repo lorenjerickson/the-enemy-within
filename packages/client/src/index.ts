@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -20,6 +20,7 @@ export type SavedCharacter = Result<Character> | { ok: false; error: Failure; sa
 export type SavedRank = Result<Rank> | { ok: false; error: Failure; saved: Rank };
 export type SavedLocation = Result<Location> | { ok: false; error: Failure; saved: Location };
 export type SavedLevel = Result<Level> | { ok: false; error: Failure; saved: Level };
+export type SavedStructure = Result<Structure> | { ok: false; error: Failure; saved: Structure };
 
 /** Sends a file's bytes to an upload ticket's URL, telling how far it has got (0 to 1). The browser's default uses
  *  XMLHttpRequest, the only way to see an upload's progress; tests and scripts give their own. */
@@ -245,6 +246,23 @@ export function wanderlustClient(o: ClientOptions) {
         },
         remove: (loaded: Level) => call("DELETE", `${base}/levels/${id(loaded.id)}`, null, undefined, loaded.revision),
         revert: (loaded: Level) => call("DELETE", `${base}/levels/${id(loaded.id)}/overlay`, Level, undefined, loaded.revision),
+      },
+      /** F4b: a level's walls, doors, windows and level links, their ends in feet; a line breaks in two at a point on it. */
+      structures: {
+        list: (levelId: string) => call("GET", `${base}/levels/${id(levelId)}/structures`, z.array(Structure)),
+        get: (structureId: string) => call("GET", `${base}/structures/${id(structureId)}`, Structure),
+        add: (fields: CreateStructure["fields"]) => call("POST", `${base}/structures`, Structure, { fields }),
+        async save(loaded: Structure, changes: ChangeStructure["fields"]): Promise<SavedStructure> {
+          const at = `${base}/structures/${id(loaded.id)}`;
+          const r = await call("PATCH", at, Structure, { fields: changes }, loaded.revision);
+          if (r.ok || r.error.error !== "conflict") return r;
+          const now = await call("GET", at, Structure);
+          return now.ok ? { ok: false, error: r.error, saved: now.value } : now;
+        },
+        breakAt: (loaded: Structure, at: Spot) => call("POST", `${base}/structures/${id(loaded.id)}/break`, BrokenStructure, { at }, loaded.revision),
+        remove: (loaded: Structure) => call("DELETE", `${base}/structures/${id(loaded.id)}`, null, undefined, loaded.revision),
+        removeAll: (levelId: string) => call("DELETE", `${base}/levels/${id(levelId)}/structures`, null),
+        revert: (loaded: Structure) => call("DELETE", `${base}/structures/${id(loaded.id)}/overlay`, Structure, undefined, loaded.revision),
       },
       /**
        * F3a: a campaign's characters (a world has none: these answer not-found there). Each reads over its creature;
