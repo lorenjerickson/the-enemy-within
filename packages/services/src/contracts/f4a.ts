@@ -71,6 +71,26 @@ export function mapsContract(make: MakeMaps) {
     assert.deepEqual([back.fields.open, back.fields.locked, back.overlaid], [false, true, false]);
   });
 
+  test("F4c: a tile of a media image, a light and fog on a level; a campaign switches the light off, then gives it back", async () => {
+    const { authoring, scopes, wa } = await setUp();
+    const inn = await authoring.create(wa, { kind: "location", fields: { name: "The Sleeping Dog", description: "" } });
+    const ground = await authoring.create(wa, { kind: "level", fields: level("Ground floor", 0), links: [{ kind: "location", to: inn.id }] });
+    const on = [{ kind: "level", to: ground.id }];
+    const rug = await authoring.create(wa, { kind: "media", fields: { name: "Rug", kind: "image", use: "tile", contentType: "image/png", bytes: 10 } });
+    const tile = await authoring.create(wa, { kind: "tile", fields: { x: 5, y: 5, width: 10, height: 6, rotation: 0, order: 0 }, links: [...on, { kind: "image", to: rug.id }] });
+    assert.deepEqual(pick(tile.links, "image"), [rug.id]);
+    const lamp = await authoring.create(wa, { kind: "light", fields: { kind: "point", at: { x: 10, y: 10 }, radius: 20, on: true }, links: on });
+    await authoring.create(wa, { kind: "map_effect", fields: { look: "fog", area: null, intensity: 0.4, on: true }, links: on });
+    await authoring.publish(wa);
+    const ca = await scopes.createCampaign(wa, "C");
+    const seen = (await authoring.get(ca, "light", lamp.id))!;
+    const off = await authoring.revise(ca, "light", lamp.id, seen.base, { fields: { on: false } });
+    assert.deepEqual([off.fields.on, off.overlaid], [false, true]);
+    const back = await authoring.revert(ca, "light", lamp.id, off.base);
+    assert.deepEqual([back.fields.on, back.overlaid], [true, false]);
+    await assert.rejects(authoring.create(wa, { kind: "light", fields: { kind: "lantern" as never, at: { x: 0, y: 0 }, radius: 5 }, links: on }));
+  });
+
   test("F4b: a structure of an unknown kind or with no ends is refused", async () => {
     const { authoring, wa } = await setUp();
     await assert.rejects(authoring.create(wa, { kind: "structure", fields: { kind: "portcullis" as never, a: { x: 0, y: 0 }, b: { x: 5, y: 0 } } }));

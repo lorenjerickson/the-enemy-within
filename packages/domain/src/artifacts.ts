@@ -256,6 +256,26 @@ export const StructureFields = z.object({
 }).catchall(JsonValue);
 export type StructureFields = z.infer<typeof StructureFields>;
 
+/** A tile's fields (F4c, D4): an image of the world's media (link "image") placed and sized in feet, turned, ordered. */
+export const TileFields = z.object({
+  x: z.number(), y: z.number(), width: z.number().positive(), height: z.number().positive(),
+  rotation: z.number().optional(), order: z.number().int().optional(),
+}).catchall(JsonValue);
+export type TileFields = z.infer<typeof TileFields>;
+/** A light's fields (F4c, D5): a point light or a cone at a spot, its reach in feet, and how it starts. */
+export const LightFields = z.object({
+  kind: z.enum(["point", "cone"]), at: MapSpot, radius: z.number().positive(),
+  angle: z.number().optional(), spread: z.number().optional(), colour: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  flicker: z.boolean().optional(), on: z.boolean().optional(), name: z.string().optional(),
+}).catchall(JsonValue);
+export type LightFields = z.infer<typeof LightFields>;
+/** A map effect's fields (F4c, D5): a look over the whole map or a rectangle, its intensity, and how it starts. */
+export const MapEffectFields = z.object({
+  look: z.string().min(1), area: z.object({ a: MapSpot, b: MapSpot }).nullable().optional(),
+  intensity: z.number().min(0).max(1).optional(), on: z.boolean().optional(), name: z.string().optional(),
+}).catchall(JsonValue);
+export type MapEffectFields = z.infer<typeof MapEffectFields>;
+
 /**
  * Each kind's fields (G1): what the authoring contract is typed by, and what the repositories check. A kind without a
  * shape of its own yet takes the shared one (ArtifactFields); each area gives its kinds theirs as it moves over.
@@ -274,6 +294,9 @@ export const ARTIFACT_SHAPES = {
   location: LocationFields,
   level: LevelFields,
   structure: StructureFields,
+  tile: TileFields,
+  light: LightFields,
+  map_effect: MapEffectFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */
