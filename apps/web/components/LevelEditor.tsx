@@ -1,12 +1,14 @@
 "use client";
 import { useRef, useState, useTransition, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { Level, LevelFields, Perspective, ScopeRef, Structure } from "@wanderlust/contracts";
+import type { EffectLook, Level, LevelFields, Perspective, ScopeRef, Structure } from "@wanderlust/contracts";
 import { feetBetween, feetLabel, mapFeet, markerDiameter, scaleFromMarker, type Point } from "@wanderlust/engine/mapScale";
 import { endAt, pieceAt, snapEnd, straighten, toFeet, type Piece } from "@wanderlust/engine/structureLines";
 import {
-  addStructure, breakStructure, getLevel, listStructures, removeAllStructures, removeLevel, removeStructure, revertLevel, revertStructure, saveLevel, saveStructure,
+  addPart, addStructure, breakStructure, getLevel, listParts, listStructures, removeAllStructures, removeLevel, removePart, removeStructure, revertLevel, revertPart,
+  revertStructure, savePart, saveLevel, saveStructure, type PartKey,
 } from "../app/maps-actions";
+import { LightAndEffects, PartsPanel, TileShapes, box, type Chosen, type PartImage, type PartKind, type PartTool, type Parts } from "./MapParts";
 import { StructureShapes, StructuresPanel, WHAT, type Tool } from "./Structures";
 import { useConfirm } from "./Confirm";
 import { useLive } from "./useLive";
@@ -17,6 +19,7 @@ import { useLive } from "./useLive";
  * something on the image, and measures in feet by dragging across the map. No grid (M36). Saved with the revision it
  * was loaded at; a save someone made meanwhile asks which to keep. F4b: its walls, doors, windows and level links are
  * drawn on the map in feet once it can be measured, and saved as they're drawn (the level's Save is for its look).
+ * F4c: its tiles, lights and map effects the same way: placed on the map, changed in their list.
  */
 
 type Editable = Omit<LevelFields, "location" | "position">;
@@ -30,14 +33,21 @@ const editable = (f: LevelFields): Editable => Object.fromEntries(KEYS.map((k) =
 
 type Marker = { x: number; y: number; d: number };
 type Drag = { kind: "measure" } | { kind: "move"; dx: number; dy: number } | { kind: "resize" }
-  | { kind: "draw"; start: Point; to: Point } | { kind: "end"; id: string; end: "a" | "b"; to: Point };
+  | { kind: "draw"; start: Point; to: Point } | { kind: "end"; id: string; end: "a" | "b"; to: Point }
+  | { kind: "part-rect"; start: Point; to: Point } | { kind: "part-move"; what: PartKind; id: string; grab: Point; to: Point }
+  | { kind: "part-size"; what: "tile" | "effect"; id: string; to: Point };
+const KEY: Record<PartKind, PartKey> = { tile: "tiles", light: "lights", effect: "mapEffects" };
+const LIST: Record<PartKind, keyof Parts> = { tile: "tiles", light: "lights", effect: "effects" };
+const PART_KIND: Record<string, PartKind> = { tile: "tile", light: "light", map_effect: "effect" };
 
-export function LevelEditor({ scope, base, url, initial, images, structures, levels }: {
+export function LevelEditor({ scope, base, url, initial, images, structures, levels, parts: initialParts, partImages }: {
   scope: ScopeRef; base: string; url: string; initial: Level;
   /** The world's images to choose the map from, with addresses to show them. */
   images: { id: string; name: string; url: string }[];
   /** F4b: its structures, and its location's other levels for where a link leads. */
   structures: Structure[]; levels: { id: string; name: string }[];
+  /** F4c: its tiles, lights and map effects, and the world's images to place as tiles. */
+  parts: Parts; partImages: PartImage[];
 }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Level>(initial);
@@ -71,8 +81,17 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   const [tool, setTool] = useState<Tool | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<{ kind: Tool["kind"]; a: Point; b: Point } | null>(null);
+  const [parts, setParts] = useState<Parts>(initialParts);
+  const [partTool, setPartTool] = useState<PartTool | null>(null);
+  const [chosen, setChosen] = useState<Chosen>(null);
+  const [placing, setPlacing] = useState<{ a: Point; b: Point } | null>(null);
 
   useLive(url, scope, (c) => {
+    const part = PART_KIND[c.ref.kind];
+    if (part) {
+      if (!saving.current) reloadParts(part);
+      return;
+    }
     if (c.ref.kind === "structure") {
       if (!saving.current) void listStructures(scope, loaded.id).then((r) => r.ok && setPieces(r.value));
       return;
@@ -163,6 +182,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     }
     if (form.perspective === "scenic" || !perFoot) return;
     if (tool && !cannot) return drawDown(e, feet(p));
+    if ((partTool || chosen) && !cannot && partDown(feet(p))) return;
     drag.current = { kind: "measure" };
     setLine({ a: p, b: p });
   };
@@ -179,6 +199,14 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
       d.to = feet(p);
       return setPieces((all) => all.map((x) => (x.id === d.id ? { ...x, fields: { ...x.fields, [d.end]: d.to } } : x)));
     }
+    if (d.kind === "part-rect") {
+      d.to = feet(p);
+      return setPlacing({ a: d.start, b: d.to });
+    }
+    if (d.kind === "part-move" || d.kind === "part-size") {
+      d.to = feet(p);
+      return preview(d);
+    }
     if (d.kind === "measure") setLine((l) => (l ? { a: l.a, b: p } : l));
     else if (d.kind === "move") setMarker((m) => (m ? { ...m, x: p.x - d.dx, y: p.y - d.dy } : m));
     else setMarker((m) => (m ? { ...m, d: Math.max(2, 2 * Math.hypot(p.x - m.x, p.y - m.y)) } : m));
@@ -188,6 +216,8 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     drag.current = null;
     if (d?.kind === "draw") drawUp(e, d.start, d.to);
     else if (d?.kind === "end") endUp(d.id, d.end, d.to);
+    else if (d?.kind === "part-rect") rectUp(d.start, d.to);
+    else if (d?.kind === "part-move" || d?.kind === "part-size") partUp(d.what, d.id);
   };
 
   // F4b: drawing structures, in feet. A grab or a join reaches 10 screen pixels.
@@ -286,6 +316,154 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     });
   };
 
+  // F4c: tiles, lights and map effects, placed and moved in feet.
+  const partsOf = (k: PartKind) => parts[LIST[k]] as Parts[keyof Parts];
+  const findPart = (k: PartKind, id: string) => (partsOf(k) as { id: string }[]).find((x) => x.id === id) as Parts[keyof Parts][number] | undefined;
+  const putPart = (k: PartKind, v: Parts[keyof Parts][number]) =>
+    setParts((all) => {
+      const list = all[LIST[k]] as { id: string }[];
+      const next = list.some((x) => x.id === v.id) ? list.map((x) => (x.id === v.id ? v : x)) : [...list, v];
+      return { ...all, [LIST[k]]: k === "tile" ? [...(next as Parts["tiles"])].sort((a, b) => a.fields.order - b.fields.order) : next };
+    });
+  const reloadParts = (k: PartKind) => void listParts(scope, KEY[k], loaded.id).then((r) => r.ok && setParts((all) => ({ ...all, [LIST[k]]: r.value })));
+  const corner = (k: PartKind, id: string): Point | null => {
+    const v = findPart(k, id);
+    if (!v) return null;
+    if (k === "tile") { const f = (v as Parts["tiles"][number]).fields; return { x: f.x + f.width, y: f.y + f.height }; }
+    if (k === "effect") { const a = (v as Parts["effects"][number]).fields.area; if (!a) return null; const r = box(a.a, a.b); return { x: r.x + r.w, y: r.y + r.h }; }
+    return null;
+  };
+  /** The part under a point: a light's marker, then the top tile, then an effect's area. */
+  const partAt = (p: Point, tol: number): Chosen => {
+    const light = parts.lights.find((l) => Math.hypot(l.fields.at.x - p.x, l.fields.at.y - p.y) <= tol);
+    if (light) return { kind: "light", id: light.id };
+    const inside = (r: { x: number; y: number; w: number; h: number }) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    const tile = [...parts.tiles].reverse().find((t) => inside({ x: t.fields.x, y: t.fields.y, w: t.fields.width, h: t.fields.height }));
+    if (tile) return { kind: "tile", id: tile.id };
+    const effect = parts.effects.find((e) => e.fields.area && inside(box(e.fields.area.a, e.fields.area.b)));
+    return effect ? { kind: "effect", id: effect.id } : null;
+  };
+  const partDown = (p: Point): boolean => {
+    const tol = reach();
+    if (chosen && chosen.kind !== "light") {
+      const c = corner(chosen.kind, chosen.id);
+      if (c && Math.hypot(c.x - p.x, c.y - p.y) <= tol) {
+        drag.current = { kind: "part-size", what: chosen.kind, id: chosen.id, to: p };
+        return true;
+      }
+    }
+    const hit = partAt(p, tol);
+    const grabbing = hit && (hit.kind === "light" || (chosen?.kind === hit.kind && chosen.id === hit.id) || !partTool);
+    if (hit && grabbing) {
+      setChosen(hit);
+      drag.current = { kind: "part-move", what: hit.kind, id: hit.id, grab: p, to: p };
+      return true;
+    }
+    if (!partTool) {
+      setChosen(null);
+      return false;
+    }
+    if (partTool.kind === "light") {
+      const t = partTool;
+      start(async () => {
+        const r = await addPart(scope, "lights", { level: loaded.id, kind: t.light, at: rounded(p), ...(t.light === "cone" ? { spread: 60 } : {}) });
+        if (!r.ok) return setNote({ text: r.message, error: true });
+        putPart("light", r.value);
+        setChosen({ kind: "light", id: r.value.id });
+      });
+      return true;
+    }
+    drag.current = { kind: "part-rect", start: rounded(p), to: rounded(p) };
+    setPlacing({ a: rounded(p), b: rounded(p) });
+    return true;
+  };
+  /** Shows a part where it's being dragged to, before it's saved. */
+  const preview = (d: Extract<Drag, { kind: "part-move" | "part-size" }>) => {
+    const v = findPart(d.what, d.id);
+    if (!v) return;
+    if (d.kind === "part-size") {
+      if (d.what === "tile") {
+        const f = (v as Parts["tiles"][number]).fields;
+        return putPart("tile", { ...v, fields: { ...f, width: Math.max(0.5, toFeet(d.to.x - f.x)), height: Math.max(0.5, toFeet(d.to.y - f.y)) } } as never);
+      }
+      const a = (v as Parts["effects"][number]).fields.area!;
+      const r = box(a.a, a.b);
+      return putPart("effect", { ...v, fields: { ...v.fields, area: { a: { x: r.x, y: r.y }, b: rounded(d.to) } } } as never);
+    }
+    const dx = d.to.x - d.grab.x, dy = d.to.y - d.grab.y;
+    d.grab = d.to;
+    const shift = (q: Point) => ({ x: q.x + dx, y: q.y + dy });
+    if (d.what === "light") return putPart("light", { ...v, fields: { ...v.fields, at: shift((v as Parts["lights"][number]).fields.at) } } as never);
+    if (d.what === "tile") { const f = (v as Parts["tiles"][number]).fields; return putPart("tile", { ...v, fields: { ...f, ...shift(f) } } as never); }
+    const a = (v as Parts["effects"][number]).fields.area;
+    if (a) putPart("effect", { ...v, fields: { ...v.fields, area: { a: shift(a.a), b: shift(a.b) } } } as never);
+  };
+  const partUp = (k: PartKind, id: string) => {
+    const v = findPart(k, id);
+    if (!v) return;
+    const f = v.fields as Record<string, unknown>;
+    const changes: Record<string, unknown> = k === "light" ? { at: rounded(f.at as Point) }
+      : k === "tile" ? { x: toFeet(f.x as number), y: toFeet(f.y as number), width: f.width, height: f.height }
+      : { area: f.area ? { a: rounded((f.area as { a: Point }).a), b: rounded((f.area as { b: Point }).b) } : null };
+    changePart(k, id, changes);
+  };
+  const rectUp = (a: Point, to: Point) => {
+    setPlacing(null);
+    const t = partTool;
+    if (!t || t.kind === "light") return;
+    const r = box(a, rounded(to));
+    if (r.w < reach() / 2 || r.h < reach() / 2) return setChosen(partAt(a, reach()));
+    start(async () => {
+      if (t.kind === "tile") {
+        const made = await addPart(scope, "tiles", { level: loaded.id, image: t.image, x: r.x, y: r.y, width: r.w, height: r.h });
+        if (!made.ok) return setNote({ text: made.message, error: true });
+        putPart("tile", made.value);
+        return setChosen({ kind: "tile", id: made.value.id });
+      }
+      const made = await addPart(scope, "mapEffects", { level: loaded.id, look: t.look, area: { a: { x: r.x, y: r.y }, b: { x: r.x + r.w, y: r.y + r.h } } });
+      if (!made.ok) return setNote({ text: made.message, error: true });
+      putPart("effect", made.value);
+      setChosen({ kind: "effect", id: made.value.id });
+    });
+  };
+  const wholeMap = (look: EffectLook) =>
+    start(async () => {
+      const made = await addPart(scope, "mapEffects", { level: loaded.id, look, area: null });
+      if (!made.ok) return setNote({ text: made.message, error: true });
+      putPart("effect", made.value);
+      setChosen({ kind: "effect", id: made.value.id });
+    });
+  const changePart = (k: PartKind, id: string, changes: Record<string, unknown>) => {
+    const v = findPart(k, id);
+    if (!v) return;
+    start(async () => {
+      const r = await savePart(scope, KEY[k], v as never, changes);
+      if (r.ok) return putPart(k, r.value as never);
+      if (r.saved) putPart(k, r.saved as never);
+      else reloadParts(k);
+      setNote({ text: r.saved ? "Someone changed it meanwhile: this is theirs. Make your change again." : r.message, error: true });
+    });
+  };
+  const removeOnePart = (k: PartKind, id: string) => {
+    const v = findPart(k, id);
+    if (!v) return;
+    start(async () => {
+      const r = await removePart(scope, KEY[k], v as never);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      setParts((all) => ({ ...all, [LIST[k]]: (all[LIST[k]] as { id: string }[]).filter((x) => x.id !== id) }));
+      setChosen(null);
+    });
+  };
+  const revertOnePart = (k: PartKind, id: string) => {
+    const v = findPart(k, id);
+    if (!v) return;
+    start(async () => {
+      const r = await revertPart(scope, KEY[k], v as never);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      putPart(k, r.value as never);
+    });
+  };
+
   const stroke = view ? Math.max(view.width, view.height) / 400 : 1;
   /** The marker's dot, big enough to grab whatever the circle's size. */
   const dot = Math.max((marker?.d ?? 0) * 0.12, view ? Math.max(view.width, view.height) / 90 : 1);
@@ -304,11 +482,14 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
         {view ? (
           <div className="map-frame" style={{ background: form.background }}>
             {src && <img src={src} alt={`Map of ${form.name}`} className="map-image" draggable={false} />}
-            <svg ref={svg} viewBox={`0 0 ${view.width} ${view.height}`} className={`map-overlay ${mode}${tool && !cannot ? " draw" : ""}`} preserveAspectRatio="none"
+            <svg ref={svg} viewBox={`0 0 ${view.width} ${view.height}`} className={`map-overlay ${mode}${(tool || partTool) && !cannot ? " draw" : ""}`} preserveAspectRatio="none"
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               {!src && <rect width={view.width} height={view.height} fill={form.background} />}
-              {form.illumination < 1 && <rect width={view.width} height={view.height} fill="black" opacity={(1 - form.illumination) * 0.7} pointerEvents="none" />}
+              {!perFoot && form.illumination < 1 && <rect width={view.width} height={view.height} fill="black" opacity={(1 - form.illumination) * 0.7} pointerEvents="none" />}
+              {perFoot ? <TileShapes tiles={parts.tiles} images={partImages} perFoot={perFoot} stroke={stroke} chosen={chosen} placing={partTool?.kind === "tile" ? placing : null} /> : null}
               {perFoot ? <StructureShapes pieces={pieces} perFoot={perFoot} stroke={stroke} font={font} selected={selected} drawing={drawing} ends={!!tool && mode !== "scale"} /> : null}
+              {perFoot ? <LightAndEffects parts={parts} walls={pieces} perFoot={perFoot} view={view} illumination={form.illumination} stroke={stroke} font={font}
+                chosen={chosen} placing={partTool?.kind === "effect" ? placing : null} markers={!!partTool || !!chosen} /> : null}
               {mode === "scale" && marker && (
                 <g>
                   <circle cx={marker.x} cy={marker.y} r={marker.d / 2} className="scale-marker" strokeWidth={stroke} />
@@ -339,14 +520,18 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
               {!src ? <span className="muted">No map image: this level is its background, 100 ft by 100 ft. Drag across it to measure.</span>
                 : form.perspective === "scenic" ? <span className="muted">A scenic map has nothing to measure.</span>
                 : !form.pixelsPerFoot ? <span className="error">Set this map&apos;s scale first.</span>
+                : partTool ? <span className="muted">Placing: {partTool.kind === "effect" ? "a map effect" : `a ${partTool.kind}`}.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>
                 : tool ? <span className="muted">Drawing: {WHAT[tool.kind].toLowerCase()}.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>
                 : <span className="muted">Drag across the map to measure.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>}
               {src && form.perspective !== "scenic" && <button type="button" className="secondary" onClick={startScale} disabled={!image}>{form.pixelsPerFoot ? "Change scale" : "Set scale"}</button>}
             </p>
           )}
         </div>
-        <StructuresPanel can={cannot} tool={tool} onTool={(t) => { setTool(t); setLine(null); if (t) setMode("measure"); }} levels={levels}
+        <StructuresPanel can={cannot} tool={tool} onTool={(t) => { setTool(t); setLine(null); if (t) { setMode("measure"); setPartTool(null); setChosen(null); } }} levels={levels}
           pieces={pieces} selected={selected} onSelect={setSelected} onChange={changePiece} onRemove={removePiece} onRevert={revertPiece} onRemoveAll={removeAll} busy={busy} />
+        <PartsPanel can={cannot} tool={partTool} images={partImages} parts={parts} chosen={chosen} busy={busy}
+          onTool={(t) => { setPartTool(t); setLine(null); if (t) { setMode("measure"); setTool(null); setSelected(null); } }}
+          onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart} onWholeMap={wholeMap} />
       </div>
 
       <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }}>

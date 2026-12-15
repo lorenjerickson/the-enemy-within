@@ -106,8 +106,11 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
   const all = await must(await drafts.locations.list());
   const up = trail(all, level.value.fields.location);
   const pieces = await must(await drafts.structures.list(id));
-  // Images uploaded for maps or backgrounds, and the one it has now whatever its use.
-  const images = (await worldImages(p.scope.worldId))
+  const [tiles, lights, effects] = await Promise.all([drafts.tiles.list(id).then(must), drafts.lights.list(id).then(must), drafts.mapEffects.list(id).then(must)]);
+  // Images uploaded for maps or backgrounds, and the one it has now whatever its use. Any image can be a tile (F4c).
+  const allImages = await worldImages(p.scope.worldId);
+  const partImages = allImages.map((a) => ({ id: a.id, name: a.name, url: a.url, use: a.use }));
+  const images = allImages
     .filter((a) => a.use === "map" || a.use === "background" || a.id === level.value.fields.map)
     .map((a) => ({ id: a.id, name: a.name, url: a.url }))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -119,7 +122,7 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
       </p>
       <h2>{level.value.fields.name}</h2>
       <LevelEditor key={level.value.id} scope={p.scope} base={p.base} url={liveUrl()} initial={level.value} images={images}
-        structures={pieces} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
+        structures={pieces} parts={{ tiles, lights, effects }} partImages={partImages} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
     </section>
   );
 }

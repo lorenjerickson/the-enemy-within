@@ -264,3 +264,16 @@ label.inline input.number { width: 4.5rem; margin: 0; }
 .structure-list li { cursor: pointer; }
 .structure-list li.picked { outline: 2px solid #ffc400; }
 .structures fieldset { border: 0; padding: 0; margin: .25rem 0 0; min-width: 0; }
+
+/* F4c: a level's tiles, lights and map effects */
+.part-outline { fill: none; stroke: #facc15; stroke-dasharray: 6 4; }
+.part-outline.placing { stroke: #38bdf8; }
+.light-marker circle { stroke: #111827; }
+.light-marker.off circle { opacity: 0.45; }
+.light-marker.picked circle { stroke: #facc15; }
+.map-effect.off { opacity: 0.4; }
+.flicker { animation: flicker 1.6s infinite alternate ease-in-out; }
+@keyframes flicker { 0% { opacity: 0.18; } 40% { opacity: 0.1; } 55% { opacity: 0.22; } 100% { opacity: 0.14; } }
+.structures.parts h4 { margin: 0.75rem 0 0.25rem; font-size: 0.95rem; }
+.part-fields { border: 0; padding: 0.25rem 0 0; margin: 0; display: grid; gap: 0.25rem; }
+.part-fields .inline input:not([type]) { max-width: 14rem; }

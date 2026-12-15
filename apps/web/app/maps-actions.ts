@@ -1,13 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { BrokenStructure, ChangeStructure, CreateLevel, CreateStructure, Level, LevelFields, Location, LocationFields, ScopeRef, Spot, Structure } from "@wanderlust/contracts";
+import type { BrokenStructure, ChangeStructure, CreateLevel, CreateStructure, Level, LevelFields, Light, Location, LocationFields, MapEffect, ScopeRef, Spot, Structure, Tile } from "@wanderlust/contracts";
 import { draftsAt } from "../lib/scope";
 
 /** The map screens' server actions (F4a): locations and levels, through the typed client with the person's token. */
 const path = (s: ScopeRef) => (s.campaignId ? `/worlds/${s.worldId}/campaigns/${s.campaignId}` : `/worlds/${s.worldId}`);
 /** A refusal that says what and why ("There's no such …", "A location can't …", "… still has …", "Break a line …") is for the person. */
 const message = (e: { error: string; message: string }) =>
-  e.error === "invalid" && !/^(The |There's |A |Break )/.test(e.message) && !/ still has | can't be removed yet: /.test(e.message) ? "Please check what you entered." : e.message;
+  e.error === "invalid" && !/^(The |There.s |A |Break )/.test(e.message) && !/ still has | can't be removed yet: /.test(e.message) ? "Please check what you entered." : e.message;
 const fresh = (s: ScopeRef) => revalidatePath(`${path(s)}/maps`, "layout");
 
 export type Answer<T, S = never> = { ok: true; value: T } | { ok: false; message: string; saved?: S };
@@ -98,5 +98,36 @@ export async function removeAllStructures(scope: ScopeRef, levelId: string): Pro
 }
 export async function revertStructure(scope: ScopeRef, loaded: Structure): Promise<Answer<Structure>> {
   const r = await (await draftsAt(scope)).structures.revert(loaded);
+  return r.ok ? r : fail(r);
+}
+
+/** F4c: a level's tiles, lights and map effects ("tiles", "lights", "mapEffects"), one set of actions for the three. */
+type Parts = { tiles: Tile; lights: Light; mapEffects: MapEffect };
+export type PartKey = keyof Parts;
+type R<T> = { ok: true; value: T } | Failed | { ok: false; error: { error: string; message: string }; saved: T };
+type PartCalls<T> = {
+  list(levelId: string): Promise<R<T[]>>; add(fields: unknown): Promise<R<T>>; save(loaded: T, changes: unknown): Promise<R<T>>;
+  remove(loaded: T): Promise<R<null>>; revert(loaded: T): Promise<R<T>>;
+};
+const partsAt = async <K extends PartKey>(scope: ScopeRef, key: K) => (await draftsAt(scope))[key] as unknown as PartCalls<Parts[K]>;
+export async function listParts<K extends PartKey>(scope: ScopeRef, key: K, levelId: string): Promise<Answer<Parts[K][]>> {
+  const r = await (await partsAt(scope, key)).list(levelId);
+  return r.ok ? r : fail(r);
+}
+export async function addPart<K extends PartKey>(scope: ScopeRef, key: K, fields: Record<string, unknown>): Promise<Answer<Parts[K]>> {
+  const r = await (await partsAt(scope, key)).add(fields);
+  return r.ok ? r : fail(r);
+}
+export async function savePart<K extends PartKey>(scope: ScopeRef, key: K, loaded: Parts[K], changes: Record<string, unknown>): Promise<Answer<Parts[K], Parts[K]>> {
+  const r = await (await partsAt(scope, key)).save(loaded, changes);
+  if (r.ok) return r;
+  return { ...fail(r), ...("saved" in r ? { saved: r.saved } : {}) };
+}
+export async function removePart<K extends PartKey>(scope: ScopeRef, key: K, loaded: Parts[K]): Promise<Answer<null>> {
+  const r = await (await partsAt(scope, key)).remove(loaded);
+  return r.ok ? { ok: true, value: null } : fail(r);
+}
+export async function revertPart<K extends PartKey>(scope: ScopeRef, key: K, loaded: Parts[K]): Promise<Answer<Parts[K]>> {
+  const r = await (await partsAt(scope, key)).revert(loaded);
   return r.ok ? r : fail(r);
 }
