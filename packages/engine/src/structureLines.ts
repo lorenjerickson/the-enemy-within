@@ -1,0 +1,78 @@
+/**
+ * Drawing a level's structures (F4b, D3): walls, doors and windows are lines, a level link is the rectangle between
+ * its two corners; everything is in feet from the map's top-left corner. An end dropped near another piece's end joins
+ * it, near a piece's line lands on it, else lines up with nearby ends across or up and down (the frozen app's
+ * wallSnap, in feet, with no grid). Pure: no screen, no data.
+ */
+
+export type Point = { x: number; y: number };
+export type Line = { a: Point; b: Point };
+export type Piece = Line & { id: string; kind: "wall" | "door" | "window" | "link" };
+
+/** Feet kept to a twentieth. */
+export const toFeet = (v: number) => Math.round(v * 20) / 20;
+const pointOf = (p: Point): Point => ({ x: toFeet(p.x), y: toFeet(p.y) });
+
+/** The point of a line nearest `p`. */
+export function project(p: Point, { a, b }: Line): Point {
+  const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
+  return { x: a.x + t * dx, y: a.y + t * dy };
+}
+
+const gap = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+
+/**
+ * Where an end lands, within `tol` feet of what's there: another line's end; else on a line (squared up along a
+ * straight one); else lined up with an end (`also`: the new line's own start, so it comes out straight) on x and/or y.
+ * Otherwise the point itself, to a twentieth of a foot.
+ */
+export function snapEnd(p: Point, lines: Line[], tol: number, also: Point[] = []): Point {
+  const ends = lines.flatMap((s) => [s.a, s.b]);
+  const end = ends.map((e) => ({ e, d: gap(e, p) })).filter(({ d }) => d < tol).sort((x, y) => x.d - y.d)[0];
+  if (end) return { ...end.e };
+  const lined = (v: number, of: "x" | "y") =>
+    [...ends, ...also].map((e) => ({ v: e[of], d: Math.abs(e[of] - v) })).filter(({ d }) => d < tol).sort((x, y) => x.d - y.d)[0]?.v;
+  const on = lines.map((s) => ({ s, q: project(p, s) })).map((o) => ({ ...o, d: gap(o.q, p) })).filter(({ d }) => d < tol).sort((x, y) => x.d - y.d)[0];
+  if (on) {
+    const { s, q } = on;
+    if (s.a.x === s.b.x) return pointOf({ x: s.a.x, y: lined(p.y, "y") ?? q.y });
+    if (s.a.y === s.b.y) return pointOf({ x: lined(p.x, "x") ?? q.x, y: s.a.y });
+    return pointOf(q);
+  }
+  return pointOf({ x: lined(p.x, "x") ?? p.x, y: lined(p.y, "y") ?? p.y });
+}
+
+/** A line kept straight across or up and down (Shift while drawing): whichever is nearer. */
+export function straighten(a: Point, b: Point): Point {
+  return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+}
+
+/** Where a line breaks for a point near it: the nearest point on it, or null at (or within a tenth of a foot of) an end. */
+export function breakPoint(line: Line, p: Point): Point | null {
+  const q = pointOf(project(p, line));
+  return gap(q, line.a) < 0.1 || gap(q, line.b) < 0.1 ? null : q;
+}
+
+/** The two lines a break makes. */
+export function breakLine(line: Line, at: Point): [Line, Line] {
+  return [{ a: line.a, b: at }, { a: at, b: line.b }];
+}
+
+/** Whether a point is inside a link's rectangle. */
+export function inArea({ a, b }: Line, p: Point): boolean {
+  return p.x >= Math.min(a.x, b.x) && p.x <= Math.max(a.x, b.x) && p.y >= Math.min(a.y, b.y) && p.y <= Math.max(a.y, b.y);
+}
+
+/** The piece under a point: the nearest line within `tol` feet, else a link whose rectangle holds it. */
+export function pieceAt(pieces: Piece[], p: Point, tol: number): Piece | null {
+  const line = pieces.filter((x) => x.kind !== "link").map((x) => ({ x, d: gap(project(p, x), p) })).filter(({ d }) => d <= tol).sort((m, n) => m.d - n.d)[0];
+  if (line) return line.x;
+  return pieces.find((x) => x.kind === "link" && inArea(x, p)) ?? null;
+}
+
+/** A piece's end under a point, within `tol` feet: which piece, and which end. */
+export function endAt(pieces: Piece[], p: Point, tol: number): { id: string; end: "a" | "b" } | null {
+  const hit = pieces.flatMap((x) => (["a", "b"] as const).map((end) => ({ id: x.id, end, d: gap(x[end], p) }))).filter(({ d }) => d <= tol).sort((m, n) => m.d - n.d)[0];
+  return hit ? { id: hit.id, end: hit.end } : null;
+}
