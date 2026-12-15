@@ -96,7 +96,11 @@ export async function changeMedia(authoring: Authoring, media: MediaRepository, 
 /** What uses an asset: items whose picture it is (their "image" link). More kinds join as they get pictures. */
 export async function usersOf(authoring: Pick<AuthoringRepository, "list">, scope: WorldScope, id: string) {
   const items = await authoring.list(scope, "item");
-  return items.filter((i) => i.links.some((l) => l.kind === "image" && l.to === id)).map((i) => ({ kind: "item", id: i.id, name: String(i.fields.name) }));
+  const levels = await authoring.list(scope, "level"); // F4a: a level's map image
+  return [
+    ...items.filter((i) => i.links.some((l) => l.kind === "image" && l.to === id)).map((i) => ({ kind: "item", id: i.id, name: String(i.fields.name) })),
+    ...levels.filter((v) => v.links.some((l) => l.kind === "map" && l.to === id)).map((v) => ({ kind: "level", id: v.id, name: String(v.fields.name) })),
+  ];
 }
 
 /** Removes an asset nothing uses: its artifact (a tombstone), its state, its object. */
