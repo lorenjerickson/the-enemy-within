@@ -33,39 +33,41 @@
 
 /* The daisyUI theme, for daisyUI's components (the play screen's dock, modals and dice in U5). Not the default theme:
    a page opts in with data-theme="ember-brass" until the shell (U2) makes it the app's. */
-[data-theme="ember-brass"] {
-  color-scheme: dark;
-  --color-base-100: var(--wl-bg-canvas);
-  --color-base-200: var(--wl-surface-1);
-  --color-base-300: var(--wl-surface-2);
-  --color-base-content: var(--wl-text-primary);
-  --color-primary: var(--wl-brand-amber);
-  --color-primary-content: var(--wl-brand-on-amber);
-  --color-secondary: var(--wl-surface-3);
-  --color-secondary-content: var(--wl-text-primary);
-  --color-accent: var(--wl-accent-teal);
-  --color-accent-content: var(--wl-bg-canvas);
-  --color-neutral: var(--wl-surface-3);
-  --color-neutral-content: var(--wl-text-primary);
-  --color-info: var(--wl-accent-teal);
-  --color-info-content: var(--wl-bg-canvas);
-  --color-success: var(--wl-status-success);
-  --color-success-content: var(--wl-bg-canvas);
-  --color-warning: var(--wl-brand-amber);
-  --color-warning-content: var(--wl-brand-on-amber);
-  --color-error: var(--wl-status-danger);
-  --color-error-content: var(--wl-bg-canvas);
-  --radius-selector: 4px;
-  --radius-field: 6px;
-  --radius-box: 8px;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
-  background-color: var(--wl-bg-canvas);
-  color: var(--wl-text-primary);
-  font-family: var(--font-sans);
+@layer base {
+  [data-theme="ember-brass"] {
+    color-scheme: dark;
+    --color-base-100: var(--wl-bg-canvas);
+    --color-base-200: var(--wl-surface-1);
+    --color-base-300: var(--wl-surface-2);
+    --color-base-content: var(--wl-text-primary);
+    --color-primary: var(--wl-brand-amber);
+    --color-primary-content: var(--wl-brand-on-amber);
+    --color-secondary: var(--wl-surface-3);
+    --color-secondary-content: var(--wl-text-primary);
+    --color-accent: var(--wl-accent-teal);
+    --color-accent-content: var(--wl-bg-canvas);
+    --color-neutral: var(--wl-surface-3);
+    --color-neutral-content: var(--wl-text-primary);
+    --color-info: var(--wl-accent-teal);
+    --color-info-content: var(--wl-bg-canvas);
+    --color-success: var(--wl-status-success);
+    --color-success-content: var(--wl-bg-canvas);
+    --color-warning: var(--wl-brand-amber);
+    --color-warning-content: var(--wl-brand-on-amber);
+    --color-error: var(--wl-status-danger);
+    --color-error-content: var(--wl-bg-canvas);
+    --radius-selector: 4px;
+    --radius-field: 6px;
+    --radius-box: 8px;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+    background-color: var(--wl-bg-canvas);
+    color: var(--wl-text-primary);
+    font-family: var(--font-sans);
+  }
 }
 
 /* Tailwind utilities on the Figma colours (bg-surface-2, text-fg-muted, border-line-subtle, ...) and the type ramp
