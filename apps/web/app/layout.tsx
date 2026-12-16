@@ -1,3 +1,4 @@
+import "@fontsource-variable/montserrat/wght.css"; // Montserrat, self-hosted (U1)
 import "./globals.css";
 import { ConfirmProvider } from "../components/Confirm";
 import { WatchInvites } from "../components/WatchInvites";

@@ -117,6 +117,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
+      '@fontsource-variable/montserrat':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -132,6 +135,9 @@ importers:
       '@wanderlust/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@wanderlust/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       next:
         specifier: 16.5.0
         version: 16.5.0(@types/node@22.20.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -145,6 +151,9 @@ importers:
         specifier: ^0.0.1
         version: 0.0.1
     devDependencies:
+      '@tailwindcss/turbopack':
+        specifier: ^4.3.5
+        version: 4.3.5
       '@types/node':
         specifier: ^22
         version: 22.20.5
@@ -154,6 +163,12 @@ importers:
       '@types/react-dom':
         specifier: ^19
         version: 19.3.0(@types/react@19.3.0)
+      daisyui:
+        specifier: ^5.8.0
+        version: 5.8.0
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
       typescript:
         specifier: ^5
         version: 5.9.3
@@ -437,10 +452,23 @@ importers:
         version: 5.9.3
 
   packages/ui:
+    dependencies:
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
     devDependencies:
       '@types/node':
         specifier: ^22
         version: 22.20.5
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
       typescript:
         specifier: ^5
         version: 5.9.3
@@ -1042,6 +1070,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/montserrat@5.3.1':
+    resolution: {integrity: sha512-KlgXE1upHkZ4oVuzjI1RgIvHweICnltgti0Z5UA+Yq9bUuHb/1KL9NSeQlqNWLFNmvyfoeffak00DBmW1XfQRg==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3258,6 +3289,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/montserrat@5.3.1': {}
 
   '@img/colour@1.1.0': {}
 

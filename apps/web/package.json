@@ -16,20 +16,25 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@fontsource-variable/montserrat": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
     "@wanderlust/client": "workspace:*",
     "@wanderlust/contracts": "workspace:*",
     "@wanderlust/domain": "workspace:*",
     "@wanderlust/engine": "workspace:*",
+    "@wanderlust/ui": "workspace:*",
     "next": "16.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@tailwindcss/turbopack": "^4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "daisyui": "^5.8.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5"
   }
 }
