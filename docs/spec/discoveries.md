@@ -15,6 +15,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR8.** Discoveries, including their name, player-facing description and the grants they include are written into the player's journal(s)
 - **DR9.** Discoveries can be placed on a location map at a specific position
 - **DR10.** Discoveries can be attached to creatures, such that encountering a creature for the first time reveals the discovery, either automatically or after a skill check of some kind against a DC, failed skill checks can be retried on the next encounter with that creature type
+  *(The retry is replaced by DR18: one roll per character; each other character gets their own roll.)*
 - **DR11.** (2026-12-16) A single item, location, character, etc., can have multiple discoveries that would be revealed on successful DC checks at various difficulties, also that DC check result might be mapped to different reveals. For example, a roll of 4 against a DC check of 12 might reveal a falsehood, while a roll of 18 might reveal an extended version of the truth.
 - **DR12.** (2026-12-16) It's also true that a failed DC check could reveal nothing.
 - **DR13.** (2026-12-16) Discoveries can literally be attached to anything in the world, campaign, or run. Items found on the ground, NPCs, an objective reward, almost anything.
@@ -22,7 +23,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR15.** (2026-12-16) A discovery can also complete an objective.
 - **DR16.** (2026-12-16) Each grant needs to declare the scope of recipients, for example, an item grant is associated with the player who revealed the discovery, while objectives and other types of grants might automatically be shared with the party (or reserved for the revealing player).
 - **DR17.** (2026-12-16) Corollary: the band itself is not revealed, we probably need to make banded checks blind rolls so the player can't infer veracity from their roll result.
-- **DR18.** (2026-12-16) I might want to have a no-retry policy, otherwise players could just sit and spam re-rolls until they get a different result. So regardless of the outcome, no retry is allowed by the same player. (Replaces the retry in DR10 and Q12.)
+- **DR18.** (2026-12-16) I might want to have a no-retry policy, otherwise players could just sit and spam re-rolls until they get a different result. So regardless of the outcome, no retry is allowed by the same player. (Replaces the retry in DR10 and Q12.) Clarified (Loren): a different player gets their own attempt at discovery (their own check roll).
 
 ## Model (derived so far)
 
@@ -254,6 +255,8 @@ Each has a proposed answer; "agree" accepts it.
 - **Q12. Proximity** (DR7): checked when a character's token comes within range, each with their own skill; a failed
   check retries the next time they come within range (like DR10). *Proposed:* yes.
   *Answered (Loren):* agreed.
+  *Replaced 2026-12-16 (DR18):* no retry; each character rolls once at a check, and every other character gets their
+  own roll.
 - **Q13. NPC conversation and table play** (DR7): both are the GM revealing it by hand, with the NPC or the scene
   recorded as the reason. The app doesn't model conversations. *Proposed:* yes, for now.
   *Answered (Loren):* yes; the app will probably never model conversations.

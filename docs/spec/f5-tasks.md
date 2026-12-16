@@ -56,7 +56,7 @@ before the next.
   objectives, only on a Persuasion total of 12 or more; the conversation alone reveals nothing. Discoveries checked with the same skill on the same thing
   form one check, shown together as bands (a falsehood at 1–11, the truth at 12–17, a fuller truth at 18 and up);
   totals in no band reveal nothing (DR12); no retries: each character gets one roll at a check, whatever it revealed (DR18, replacing DR10's and Q12's retry
-  at the next encounter or approach); other characters can still try.
+  at the next encounter or approach); every other character gets their own roll at it.
   Screen: on the thing's page, its checks as a table of bands, with gaps shown as "reveals nothing".
 - **F5e. Reveals in a run** (DR4, DR7, DR8, Q1, Q7, Q10): the run's GM reveals a discovery to chosen characters,
   with the path or reason (table play, the NPC). When the path needs a check, the app prompts the GM instead (DR14):
@@ -90,7 +90,7 @@ before the next.
    it automatically (the players work out which to believe). The GM can retract it. Neither the band nor the total is shown to the
    player (DR17, blind rolls).
 4. **No retry** (DR18): a character rolls once at a check, whatever the result, so a player can't keep rolling
-   for a different answer. Another character can try. The GM can still reveal by hand.
+   for a different answer. Every other character gets their own roll. The GM can still reveal by hand.
 5. **Several characters at a check** each roll for themselves and each learns their own band.
 6. **Automatic paths** reveal with no roll.
 7. **Scripts** (on a reveal, an objective's condition, reward or penalty) are chosen and recorded in F5 and run with
