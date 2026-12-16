@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
+import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
 import { blockers, litArea } from "@wanderlust/engine/structureLines";
 import type { Point } from "@wanderlust/engine/mapScale";
+import { StructureShapes } from "./Structures";
 
 /**
  * A level's tiles, lights and map effects (F4c) on its page: drawn over the map in the drawing's units (feet × pixels
@@ -10,11 +11,12 @@ import type { Point } from "@wanderlust/engine/mapScale";
  * light that's on lights its circle or cone, stopped by walls and closed doors (the engine's rule).
  */
 
-export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control";
+export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control" | "placement" | "party";
 export type PartTool = { kind: "tile"; image: string } | { kind: "light"; light: LightKind } | { kind: "effect"; look: EffectLook }
-  | { kind: "sound"; audio: string } | { kind: "note" };
+  | { kind: "sound"; audio: string } | { kind: "note" }
+  | { kind: "placement"; of: { kind: "creature" | "character"; id: string } } | { kind: "party" };
 export type Chosen = { kind: PartKind; id: string } | null;
-export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[]; ambient: Ambient[]; sounds: Sound[]; notes: MapNote[]; controls: MapControl[] };
+export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[]; ambient: Ambient[]; sounds: Sound[]; notes: MapNote[]; controls: MapControl[]; placements: Placement[]; partyStart: PartyStart[] };
 export type PartImage = { id: string; name: string; url: string; use: string };
 
 export const LOOKS: [EffectLook, string, string][] = [
@@ -494,4 +496,145 @@ function NoteText({ value, onCommit }: { value: string; onCommit: (s: string) =>
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return <label>Note (only you see it) <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== value && onCommit(text)} /></label>;
+}
+
+/** F4e: who can be placed: the world's creatures, and in a campaign its characters. */
+export type CastMember = { id: string; name: string; kind: "creature" | "character" };
+
+/** F4e: a token's mark: a disc with its initials, its name under it. Also drawn on a run's map. */
+export function TokenMark({ at, name, perFoot, stroke, font, picked, party }: {
+  at: Point; name: string; perFoot: number; stroke: number; font: number; picked?: boolean; party?: boolean;
+}) {
+  const x = at.x * perFoot, y = at.y * perFoot, r = Math.max(2 * perFoot, font);
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+  return (
+    <g className={`map-token${party ? " party" : ""}${picked ? " picked" : ""}`}>
+      <circle cx={x} cy={y} r={r} strokeWidth={stroke * 1.5} />
+      <text x={x} y={y + font * 0.35} fontSize={font} textAnchor="middle">{initials}</text>
+      <text x={x} y={y + r + font} fontSize={font * 0.9} textAnchor="middle" className="map-label">{name}</text>
+    </g>
+  );
+}
+
+/** F4e: the placements and the party's start drawn on a level. */
+export function PlacementsAndStart({ parts, perFoot, stroke, font, chosen, placing }: {
+  parts: Parts; perFoot: number; stroke: number; font: number; chosen: Chosen; placing: { a: Point; b: Point } | null;
+}) {
+  const is = (kind: PartKind, id: string) => chosen?.kind === kind && chosen.id === id;
+  return (
+    <g className="placements" pointerEvents="none">
+      {parts.partyStart.map((p) => {
+        const r = box(p.fields.a, p.fields.b);
+        return (
+          <g key={p.id} className={is("party", p.id) ? "party-start picked" : "party-start"}>
+            <rect x={r.x * perFoot} y={r.y * perFoot} width={r.w * perFoot} height={r.h * perFoot} strokeWidth={stroke * 1.5} />
+            <text x={(r.x + r.w / 2) * perFoot} y={r.y * perFoot + font * 1.2} fontSize={font} textAnchor="middle" className="map-label">The party starts here</text>
+            {is("party", p.id) && <circle cx={(r.x + r.w) * perFoot} cy={(r.y + r.h) * perFoot} r={stroke * 4} className="structure-end grab" strokeWidth={stroke} />}
+          </g>
+        );
+      })}
+      {parts.placements.map((p) => <TokenMark key={p.id} at={p.fields.at} name={p.fields.name || p.of || "?"} perFoot={perFoot} stroke={stroke} font={font} picked={is("placement", p.id)} />)}
+      {placing && <PlacingBox placing={placing} perFoot={perFoot} stroke={stroke} />}
+    </g>
+  );
+}
+
+export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoose, onChange, onRemove, onRevert, busy, campaign }: {
+  can: string | null; tool: PartTool | null; onTool: (t: PartTool | null) => void; cast: CastMember[]; parts: Parts;
+  chosen: Chosen; onChoose: (c: Chosen) => void; onChange: Change; onRemove: (kind: PartKind, id: string) => void;
+  onRevert: (kind: PartKind, id: string) => void; busy: boolean; campaign: boolean;
+}) {
+  const [who, setWho] = useState(cast[0] ? `${cast[0].kind}:${cast[0].id}` : "");
+  const picked = cast.find((c) => `${c.kind}:${c.id}` === who);
+  const is = (kind: PartKind, id: string) => chosen?.kind === kind && chosen.id === id;
+  const item = (kind: PartKind, id: string, o: string, head: ReactNode, body: ReactNode) => (
+    <li key={id} className={is(kind, id) ? "picked" : undefined} onClick={() => { if (!is(kind, id)) onChoose({ kind, id }); }}>
+      <span>{head}</span>
+      {origin(o) && <span className="mark"> {origin(o)}</span>}
+      {is(kind, id) && (
+        <fieldset disabled={busy} className="part-fields" onClick={(e) => e.stopPropagation()}>
+          {body}
+          <p className="actions">
+            {o === "changed-here" && <button type="button" className="secondary" onClick={() => onRevert(kind, id)}>Revert to the world&apos;s</button>}
+            <button type="button" className="danger" onClick={() => onRemove(kind, id)}>Remove</button>
+          </p>
+        </fieldset>
+      )}
+    </li>
+  );
+  const group = (kind: CastMember["kind"], label: string) => {
+    const of = cast.filter((c) => c.kind === kind);
+    return of.length ? <optgroup label={label}>{of.map((c) => <option key={c.id} value={`${kind}:${c.id}`}>{c.name}</option>)}</optgroup> : null;
+  };
+  return (
+    <section className="structures parts" aria-label="Placements and the party's start">
+      <h3>Placements and the party&apos;s start</h3>
+      {can ? <p className="muted">{can}</p> : (
+        <>
+          <p className="actions">
+            <label className="inline">Who <select value={who} onChange={(e) => { setWho(e.target.value); const c = cast.find((x) => `${x.kind}:${x.id}` === e.target.value); if (c && tool?.kind === "placement") onTool({ kind: "placement", of: { kind: c.kind, id: c.id } }); }}>
+              {!cast.length && <option value="">(No creatures yet)</option>}
+              {group("character", "This campaign's characters")}
+              {group("creature", "Creatures")}
+            </select></label>
+            <button type="button" className={tool?.kind === "placement" ? "" : "secondary"} disabled={!picked} onClick={() => picked && onTool({ kind: "placement", of: { kind: picked.kind, id: picked.id } })}>Place</button>
+            <button type="button" className={tool?.kind === "party" ? "" : "secondary"} disabled={parts.partyStart.length > 0} onClick={() => onTool({ kind: "party" })}>The party&apos;s start</button>
+            {(tool?.kind === "placement" || tool?.kind === "party") && <button type="button" className="secondary" onClick={() => onTool(null)}>Stop placing</button>}
+          </p>
+          {tool?.kind === "placement" && <p className="muted">Click where {picked?.name ?? "it"} starts. Click again to place another. Choose one to drag it somewhere else.</p>}
+          {tool?.kind === "party" && <p className="muted">Drag out where the party starts.</p>}
+          {tool?.kind !== "placement" && tool?.kind !== "party" && (
+            <p className="muted">A run&apos;s tokens start here.{campaign ? " The campaign's characters with no place of their own start in the party's start." : " A campaign places its characters, and the party's start is where those with no place of their own start."}</p>
+          )}
+        </>
+      )}
+
+      <h4>Placements</h4>
+      {parts.placements.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.placements.map((p) => item("placement", p.id, p.origin,
+            <><strong>{p.fields.name || p.of || "Someone"}</strong>{p.fields.name && p.of ? <span className="muted"> ({p.of})</span> : null}</>,
+            <TextField label="Name" value={p.fields.name} placeholder={`like ${p.of ?? "Guard"} 2`} onCommit={(x) => onChange("placement", p.id, { name: x })} />,
+          ))}
+        </ul>
+      )}
+      <h4>The party&apos;s start</h4>
+      {parts.partyStart.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.partyStart.map((p) => item("party", p.id, p.origin,
+            <strong>The party&apos;s start</strong>,
+            <p className="muted">Drag it, or its corner, on the map.</p>,
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** F4e: one level of a run's map, for its GM: the map, its walls and doors, and the tokens where they start. Read only. */
+export function RunLevelMap({ level, pieces, tokens }: {
+  level: { name: string; mapUrl: string | null; pixelsPerFoot: number | null; background: string };
+  pieces: Structure[]; tokens: { id: string; at: Point; name: string; from: "placement" | "party" }[];
+}) {
+  const [image, setImage] = useState<{ width: number; height: number } | null>(null);
+  const src = level.mapUrl && level.pixelsPerFoot ? level.mapUrl : null;
+  const view = src ? image : { width: 100, height: 100 };
+  const perFoot = src ? level.pixelsPerFoot! : 1;
+  const stroke = view ? Math.max(view.width, view.height) / 400 : 1;
+  const font = view ? Math.max(view.width, view.height) / 45 : 3;
+  return (
+    <div className="map-pane">
+      {src && <img src={src} alt="" className="map-probe" onLoad={(e) => setImage({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+        ref={(el) => { if (el?.complete && el.naturalWidth) setImage((v) => v ?? { width: el.naturalWidth, height: el.naturalHeight }); }} />}
+      {view && (
+        <div className="map-frame" style={{ background: level.background }}>
+          {src && <img src={src} alt={`Map of ${level.name}`} className="map-image" draggable={false} />}
+          <svg viewBox={`0 0 ${view.width} ${view.height}`} className="map-overlay" preserveAspectRatio="none">
+            <StructureShapes pieces={pieces} perFoot={perFoot} stroke={stroke} font={font} selected={null} drawing={null} ends={false} />
+            {tokens.map((t) => <TokenMark key={t.id} at={t.at} name={t.name} perFoot={perFoot} stroke={stroke} font={font} party={t.from === "party"} />)}
+          </svg>
+        </div>
+      )}
+    </div>
+  );
 }
