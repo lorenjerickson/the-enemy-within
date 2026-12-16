@@ -10,6 +10,8 @@ import { uploadFile } from "../lib/upload";
 import { useConfirm } from "./Confirm";
 import { CopiedActions, CopiedEffects } from "./ItemGear";
 import { useLive } from "./useLive";
+import { CREATURE_TYPES } from "../lib/labels";
+import { Button, Chip, Field, Input, Section, Select, TabbedEditor, Textarea } from "@wanderlust/ui";
 
 /**
  * A creature's page (F2d): the frozen app's stat block, its portrait and map tokens, the slots it has and the item in
@@ -19,7 +21,6 @@ import { useLive } from "./useLive";
 
 type Key = keyof CreatureFields;
 const KEYS: Key[] = ["name", "type", "description", "height", "health", "attributes", "movement", "image", "tokenOverhead", "tokenSide", "equipment", "effects", "actions", "playable"];
-export const CREATURE_TYPES: Record<CreatureFields["type"], string> = { humanoid: "Humanoid", beast: "Beast", aquatic: "Aquatic", elemental: "Elemental" };
 const LABELS: Record<Key, string> = {
   name: "Name", type: "Type", description: "Description", height: "Height", health: "Health dice", attributes: "Attributes", movement: "Speeds",
   image: "Portrait", tokenOverhead: "Overhead token", tokenSide: "Side-on token", equipment: "Equipment", effects: "Effects it always has", actions: "Actions", playable: "Players can start as this",
@@ -29,6 +30,13 @@ const MOVES = ["walking", "running", "swimming", "climbing", "crawling", "jumpin
 const SLOTS: EquipSlot[] = ["head", "neck", "shoulders", "back", "chest", "arms", "hands", "off hand", "main hand", "legs", "feet", "waist", "finger", "container"];
 const PICTURES = [["image", "Portrait", "portrait"], ["tokenOverhead", "Overhead token", "token"], ["tokenSide", "Side-on token", "token"]] as const;
 type Picture = (typeof PICTURES)[number][0];
+/** The editor's tabs (U3, Q6; Figma Edit creature) and the fields each holds. */
+const TABS: [string, Key[]][] = [
+  ["description", ["name", "type", "description", "height", "health", "movement", "playable"]],
+  ["attributes", ["attributes", "effects", "actions"]],
+  ["equipment", ["equipment"]],
+  ["artwork", ["image", "tokenOverhead", "tokenSide"]],
+];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -60,7 +68,8 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
 
   const changes = (): Partial<CreatureFields> =>
     Object.fromEntries(KEYS.filter((k) => !same(form[k], loaded?.fields[k])).map((k) => [k, form[k]])) as Partial<CreatureFields>;
-  const dirty = loaded ? Object.keys(changes()).length > 0 : true;
+  const pending = loaded ? changes() : {};
+  const dirty = loaded ? Object.keys(pending).length > 0 : true;
   const set = <K extends Key>(k: K, v: CreatureFields[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   useLive(url, scope, (c) => {
@@ -149,7 +158,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
   try { line = creatureLine(form); } catch { line = ""; }
 
   return (
-    <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
@@ -171,96 +180,136 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
           </div>
         </section>
       )}
-      <fieldset disabled={busy}>
-        {line && <p className="card-reads"><span className="muted small">On its card:</span> {line}</p>}
-        <div className="pictures">
-          {PICTURES.map(([k, label]) => (
-            <div key={k} className="picture-pick" role="group" aria-label={label}>
-              {picture(form[k]) ? <img src={picture(form[k])!.url} alt="" className="picture" /> : <span className="picture placeholder">{label}</span>}
-              <span className="small">{label}{form[k] ? `: ${picture(form[k])?.name ?? "a picture"}` : ""}</span>
-              <span className="actions">
-                <button type="button" className="secondary small" onClick={() => { setPicking(k); chooser.current?.showModal(); }}>Choose from media</button>
-                <button type="button" className="secondary small" onClick={() => { setPicking(k); file.current?.click(); }}>Upload new</button>
-                {form[k] && <button type="button" className="secondary small" onClick={() => set(k, null)}>None</button>}
-              </span>
-            </div>
-          ))}
-          <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadNew(f); }} />
-        </div>
-        {sending && <p role="status">Uploading {sending.name}: {Math.round(sending.p * 100)}% <progress max={1} value={sending.p} /></p>}
-        <label>Name <input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={120} autoFocus={!initial} /></label>
-        <div className="row">
-          <label>Type
-            <select value={form.type} onChange={(e) => set("type", e.target.value as CreatureFields["type"])}>
-              {Object.entries(CREATURE_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <label>Height in metres <input type="number" min={0.05} max={50} step={0.05} value={form.height} onChange={(e) => set("height", Number(e.target.value || 0))} /></label>
-          <label>Health dice <input className="dice" value={form.health} onChange={(e) => set("health", e.target.value.trim())} placeholder="e.g. 2d8+4" aria-invalid={healthBad} />
-            {healthBad && <span className="error small">Dice, like 2d8+4</span>}
-          </label>
-        </div>
-        {!scope.campaignId && (
-          <label className="inline"><input type="checkbox" className="tick" checked={!!form.playable} onChange={(e) => set("playable", e.target.checked)} /> Players can start as this</label>
-        )}
-        <label>Description <textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={4000} /></label>
-        <fieldset className="attributes">
-          <legend>Attributes (1–20)</legend>
-          {ATTRS.map((a) => (
-            <label key={a}>{cap(a)} <input type="number" min={1} max={20} value={form.attributes[a]}
-              onChange={(e) => set("attributes", { ...form.attributes, [a]: Math.round(Number(e.target.value || 1)) })} /></label>
-          ))}
-        </fieldset>
-        <fieldset className="speeds">
-          <legend>Speed: distance over time, in any units (0 = can&apos;t move that way)</legend>
-          {MOVES.map((m) => {
-            const s = form.movement[m];
-            const put = (next: Partial<typeof s>) => set("movement", { ...form.movement, [m]: { ...s, ...next } });
-            return (
-              <p key={m} className="inline">
-                <span className="speed-name">{cap(m)}</span>
-                <input type="number" min={0} step="any" aria-label={`${cap(m)} speed`} value={s.value} onChange={(e) => put({ value: Number(e.target.value || 0) })} />
-                <select aria-label={`${cap(m)} distance unit`} value={s.dist} onChange={(e) => put({ dist: e.target.value as typeof s.dist })}>
-                  {["ft", "yd", "m", "mi", "km"].map((u) => <option key={u} value={u}>{u}</option>)}
-                </select>
-                <span>per</span>
-                <select aria-label={`${cap(m)} time unit`} value={s.per} onChange={(e) => put({ per: e.target.value as typeof s.per })}>
-                  {[["s", "second"], ["round", "round"], ["min", "minute"], ["h", "hour"]].map(([u, l]) => <option key={u} value={u}>{l}</option>)}
-                </select>
-              </p>
-            );
-          })}
-        </fieldset>
-        <fieldset className="slots equipment">
-          <legend>Equipment: the slots it has, and what&apos;s in each</legend>
-          {SLOTS.map((slot) => {
-            const has = slot in form.equipment;
-            const fits = items.filter((i) => (i.fields.slots ?? []).includes(slot));
-            return (
-              <p key={slot} className="inline">
-                <label className="inline"><input type="checkbox" className="tick" checked={has} onChange={(e) => toggleSlot(slot, e.target.checked)} /> {cap(slot)}</label>
-                {has && (
-                  <select aria-label={`In the ${slot} slot`} value={form.equipment[slot] ?? ""} onChange={(e) => set("equipment", { ...form.equipment, [slot]: e.target.value || null })}>
-                    <option value="">Nothing</option>
-                    {fits.map((i) => <option key={i.id} value={i.id}>{i.fields.name}</option>)}
-                  </select>
-                )}
-                {has && !fits.length && <span className="muted small">No item here goes in this slot.</span>}
-              </p>
-            );
-          })}
-        </fieldset>
-        <CopiedEffects title="Effects it always has" list={form.effects} onChange={(l) => set("effects", l.map(({ from, effect }) => ({ from, effect })))} effects={effects} owner="creature" />
-        <CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="creature" />
-        {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-        {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
-        <p className="actions">
-          <button type="submit" disabled={!dirty}>Save</button>
-          {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world&apos;s</button>}
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
-        </p>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <TabbedEditor
+          label="Creature"
+          changed={TABS.filter(([, keys]) => keys.some((k) => k in pending)).map(([key]) => key)}
+          tabs={[
+            {
+              key: "description", label: "Description", content: (
+                <>
+                  {line && <p className="m-0 text-small text-fg-secondary"><span className="text-fg-muted">On its card:</span> {line}</p>}
+                  <Section title="Overview">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Field id="creature-name" label="Name" required><Input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={120} autoFocus={!initial} /></Field>
+                      <Field id="creature-type" label="Type">
+                        <Select value={form.type} onChange={(e) => set("type", e.target.value as CreatureFields["type"])}>
+                          {Object.entries(CREATURE_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </Select>
+                      </Field>
+                    </div>
+                    <Field id="creature-description" label="Description"><Textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={4000} /></Field>
+                    {!scope.campaignId && (
+                      <label className="flex items-center gap-2 text-body text-fg"><input type="checkbox" className="accent-amber" checked={!!form.playable} onChange={(e) => set("playable", e.target.checked)} /> Players can start as this</label>
+                    )}
+                  </Section>
+                  <Section title="Health and size">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Field id="creature-health" label="Health dice" error={healthBad ? "Dice, like 2d8+4" : undefined}><Input value={form.health} onChange={(e) => set("health", e.target.value.trim())} placeholder="e.g. 2d8+4" /></Field>
+                      <Field id="creature-height" label="Height in metres"><Input type="number" min={0.05} max={50} step={0.05} value={form.height} onChange={(e) => set("height", Number(e.target.value || 0))} /></Field>
+                    </div>
+                  </Section>
+                  <Section title="Movement" description="Distance over time, in any units (0: it can't move that way).">
+                    <div className="flex flex-col gap-2">
+                      {MOVES.map((m) => {
+                        const sp = form.movement[m];
+                        const put = (next: Partial<typeof sp>) => set("movement", { ...form.movement, [m]: { ...sp, ...next } });
+                        return (
+                          <div key={m} className="grid grid-cols-[7rem_6rem_5rem_auto_8rem] items-center gap-2">
+                            <span className="text-body text-fg">{cap(m)}</span>
+                            <Input type="number" min={0} step="any" aria-label={`${cap(m)} speed`} value={sp.value} onChange={(e) => put({ value: Number(e.target.value || 0) })} />
+                            <Select aria-label={`${cap(m)} distance unit`} value={sp.dist} onChange={(e) => put({ dist: e.target.value as typeof sp.dist })}>
+                              {["ft", "yd", "m", "mi", "km"].map((u) => <option key={u} value={u}>{u}</option>)}
+                            </Select>
+                            <span className="text-small text-fg-muted">per</span>
+                            <Select aria-label={`${cap(m)} time unit`} value={sp.per} onChange={(e) => put({ per: e.target.value as typeof sp.per })}>
+                              {[["s", "second"], ["round", "round"], ["min", "minute"], ["h", "hour"]].map(([u, l]) => <option key={u} value={u}>{l}</option>)}
+                            </Select>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Section>
+                </>
+              ),
+            },
+            {
+              key: "attributes", label: "Attributes and skills", content: (
+                <>
+                  <Section title="Attributes" description="From 1 to 20.">
+                    <div className="grid gap-4 md:grid-cols-4">
+                      {ATTRS.map((a) => (
+                        <Field key={a} id={`creature-${a}`} label={cap(a)}>
+                          <Input type="number" min={1} max={20} value={form.attributes[a]} onChange={(e) => set("attributes", { ...form.attributes, [a]: Math.round(Number(e.target.value || 1)) })} />
+                        </Field>
+                      ))}
+                    </div>
+                  </Section>
+                  <Section><CopiedEffects title="Effects it always has" list={form.effects} onChange={(l) => set("effects", l.map(({ from, effect }) => ({ from, effect })))} effects={effects} owner="creature" /></Section>
+                  <Section><CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="creature" /></Section>
+                </>
+              ),
+            },
+            {
+              key: "equipment", label: "Equipment", content: (
+                <Section title="Equipment" description="The slots it has, and what's in each.">
+                  <div className="flex flex-col gap-2">
+                    {SLOTS.map((slot) => {
+                      const has = slot in form.equipment;
+                      const fits = items.filter((i) => (i.fields.slots ?? []).includes(slot));
+                      return (
+                        <div key={slot} className="grid grid-cols-[9rem_16rem_auto] items-center gap-3">
+                          <label className="flex items-center gap-2 text-body text-fg"><input type="checkbox" className="accent-amber" checked={has} onChange={(e) => toggleSlot(slot, e.target.checked)} /> {cap(slot)}</label>
+                          {has ? (
+                            <Select aria-label={`In the ${slot} slot`} value={form.equipment[slot] ?? ""} onChange={(e) => set("equipment", { ...form.equipment, [slot]: e.target.value || null })}>
+                              <option value="">Nothing</option>
+                              {fits.map((i) => <option key={i.id} value={i.id}>{i.fields.name}</option>)}
+                            </Select>
+                          ) : <span />}
+                          {has && !fits.length && <span className="text-small text-fg-muted">No item here goes in this slot.</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Section>
+              ),
+            },
+            {
+              key: "artwork", label: "Artwork", content: (
+                <Section title="Artwork" description="Its portrait, and its tokens on the map from above and from the side.">
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {PICTURES.map(([k, label]) => (
+                      <div key={k} className="flex flex-col gap-2" role="group" aria-label={label}>
+                        <span className="grid aspect-square place-items-center overflow-hidden rounded-[8px] bg-surface-2 text-small text-fg-muted">
+                          {picture(form[k]) ? <img src={picture(form[k])!.url} alt="" className="size-full object-contain" /> : label}
+                        </span>
+                        <span className="text-label text-fg-secondary">{label}{form[k] ? `: ${picture(form[k])?.name ?? "a picture"}` : ""}</span>
+                        <span className="flex flex-wrap gap-2">
+                          <Button onClick={() => { setPicking(k); chooser.current?.showModal(); }}>Choose</Button>
+                          <Button icon="upload" onClick={() => { setPicking(k); file.current?.click(); }}>Upload</Button>
+                          {form[k] && <Button kind="ghost" onClick={() => set(k, null)}>None</Button>}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadNew(f); }} />
+                  {sending && <span role="status" className="text-small text-fg-secondary">Uploading {sending.name}: {Math.round(sending.p * 100)}% <progress max={1} value={sending.p} /></span>}
+                </Section>
+              ),
+            },
+          ]}
+          footer={
+            <>
+              {note && <span className={note.error ? "mr-auto text-small text-danger" : "mr-auto text-small text-success"} role="status">{note.text}</span>}
+              {loaded?.origin === "changed-here" && <Chip tone="amber" className="mr-auto">Changed in this campaign</Chip>}
+              {scope.campaignId && loaded?.origin === "campaign" && <Chip tone="teal" className="mr-auto">This campaign&apos;s</Chip>}
+              {loaded && <Button kind="danger" onClick={remove}>Remove</Button>}
+              {loaded?.origin === "changed-here" && <Button onClick={revert}>Revert to the world&apos;s</Button>}
+              <Button kind="primary" type="submit" disabled={!dirty}>{loaded ? "Save creature" : "Add creature"}</Button>
+            </>
+          }
+        />
       </fieldset>
-      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
       <dialog ref={chooser} className="confirm media-picker" aria-labelledby="picker-title">
         <h2 id="picker-title">Choose from media: {PICTURES.find(([k]) => k === picking)![1].toLowerCase()}</h2>
         {images.length ? (

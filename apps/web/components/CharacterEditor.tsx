@@ -7,7 +7,7 @@ import { isDiceFormula } from "@wanderlust/engine/itemTypes";
 import { formatSpeed } from "@wanderlust/engine/speed";
 import { addCharacter, getCharacter, giveBackCharacter, removeCharacter, saveCharacter } from "../app/characters-actions";
 import { useConfirm } from "./Confirm";
-import { CREATURE_TYPES } from "./CreatureEditor";
+import { CREATURE_TYPES } from "../lib/labels";
 import { GearPanel } from "./GearPanel";
 import { useLive } from "./useLive";
 

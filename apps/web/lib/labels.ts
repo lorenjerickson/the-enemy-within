@@ -19,3 +19,6 @@ export const KIND_NAMES: Record<MediaKind, string> = { image: "Image", audio: "A
 export const USE_FILTERS: Partial<Record<MediaUse, string>> = {
   portrait: "Portraits", token: "Tokens", background: "Backgrounds", map: "Maps", tile: "Tiles", ambient: "Ambient sound",
 };
+
+/** A creature's types, in words (F2d); here so server pages can read them (a client module's constants can't be). */
+export const CREATURE_TYPES: Record<import("@wanderlust/contracts").CreatureFields["type"], string> = { humanoid: "Humanoid", beast: "Beast", aquatic: "Aquatic", elemental: "Elemental" };
