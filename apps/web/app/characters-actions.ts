@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { ChangeCharacter, ChangeHealth, Character, CreateCharacter, Roster, ScopeRef } from "@wanderlust/contracts";
+import type { ChangeCharacter, ChangeHealth, Character, CreateCharacter, Party, Roster, ScopeRef } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import { draftsAt } from "../lib/scope";
 
@@ -60,6 +60,14 @@ export async function rollHealth(scope: ScopeRef, id: string): Promise<Answer<Ro
 
 export async function changeHealth(scope: ScopeRef, id: string, change: ChangeHealth): Promise<Answer<Roster>> {
   const r = await (await runOf(scope)).changeHealth(id, change);
+  if (!r.ok) return { ok: false, message: message(r.error) };
+  fresh(scope);
+  return r;
+}
+
+/** F6a1: the GM takes a player's character out of the run. */
+export async function takeOutOfRun(scope: ScopeRef, userId: string): Promise<Answer<Party>> {
+  const r = await (await runOf(scope)).takeOut(userId);
   if (!r.ok) return { ok: false, message: message(r.error) };
   fresh(scope);
   return r;

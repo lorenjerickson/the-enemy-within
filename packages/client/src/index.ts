@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
-  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, Party} from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -306,6 +306,12 @@ export function wanderlustClient(o: ClientOptions) {
         make: (choices: MakeCharacter) => call("POST", `${base}/my-character`, MyCharacter, choices),
         /** F3c2b: changes what's the player's to change, over the character's revision. */
         change: (revision: number, change: ChangeMyCharacter) => call("PATCH", `${base}/my-character`, MyCharacter, change, revision),
+        /** F6a1: the campaign's runs, which one their character is in, and joining or leaving one. */
+        runs: () => call("GET", `${base}/my-character/runs`, MyRuns),
+        join: (runId: string) => call("POST", `${base}/my-character/runs/${id(runId)}/join`, MyRuns, {}),
+        leave: () => call("POST", `${base}/my-character/leave`, MyRuns, {}),
+        /** F6a1: the party of the run their character is in. */
+        party: (runId: string) => call("GET", `${base}/runs/${id(runId)}/my-party`, Party),
       },
     };
   }
@@ -386,6 +392,9 @@ export function wanderlustClient(o: ClientOptions) {
     },
     /** F3d2: the run's roster (its characters' health), the GM's Roll for a character's maximum, and changing health. */
     roster: () => call("GET", `${run(worldId, campaignId, runId)}/roster`, Roster),
+    /** F6a1: the run's party (its players' characters), and the GM taking one out. */
+    party: () => call("GET", `${run(worldId, campaignId, runId)}/party`, Party),
+    takeOut: (userId: string) => call("DELETE", `${run(worldId, campaignId, runId)}/party/${id(userId)}`, Party),
     /** F4e: the run's tokens where they start (its GM's). */
     tokens: () => call("GET", `${run(worldId, campaignId, runId)}/tokens`, z.array(RunToken)),
     rollHealth: (characterId: string) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health/roll`, Roster, {}),

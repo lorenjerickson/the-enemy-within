@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import type { ChangeMyCharacter, EquipSlot, Gear, MakeOptions, MyCharacter } from "@wanderlust/contracts";
-import { changeMyCharacter } from "../app/players-actions";
+import type { ChangeMyCharacter, EquipSlot, Gear, MakeOptions, MyCharacter, MyRuns, Party } from "@wanderlust/contracts";
+import { changeMyCharacter, joinRun, leaveRun } from "../app/players-actions";
 import { GearPanel } from "./GearPanel";
 import { useConfirm } from "./Confirm";
 
@@ -145,5 +145,55 @@ export function PlayerCharacter({ w, c, initial, images }: { w: string; c: strin
         <ul>{[...mine.history].reverse().map((h, i) => <li key={i}><span className="muted">{day(h.at)}</span> {h.text}</li>)}</ul>
       </section>
     </form>
+  );
+}
+
+/**
+ * F6a1: the campaign's runs for a player: their character joins one (one at a time) or leaves it; the party of the run
+ * it's in. Leaving isn't possible while a session is being played (the API's message says so).
+ */
+export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; initial: MyRuns; party: Party | null }) {
+  const [view, setView] = useState(initial);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const confirm = useConfirm();
+  const name = view.character?.name ?? "your character";
+  const open = view.runs.filter((r) => r.status !== "ended" || r.mine);
+  const join = (id: string) => start(async () => {
+    const r = await joinRun(w, c, id);
+    setNote(r.ok ? null : r.message);
+    if (r.ok) setView(r.value);
+  });
+  const leave = async (run: string) => {
+    if (!(await confirm({ title: `Leave ${run}?`, message: `${name} goes back to the Tavern. You can join a run again later.`, confirm: "Leave" }))) return;
+    start(async () => {
+      const r = await leaveRun(w, c);
+      setNote(r.ok ? null : r.message);
+      if (r.ok) setView(r.value);
+    });
+  };
+  const inRun = view.runs.find((r) => r.mine);
+  return (
+    <section aria-label="Runs">
+      <h2>Runs</h2>
+      {!open.length ? <p className="muted">This campaign has no runs yet.</p> : (
+        <ul className="plain">
+          {open.map((r) => (
+            <li key={r.id}>
+              <strong>{r.name}</strong> <span className="muted">{r.status === "playing" ? "being played" : r.status === "ended" ? "ended" : "not started"}</span>{" "}
+              {r.mine ? <button type="button" className="secondary small" disabled={busy} onClick={() => void leave(r.name)}>Leave this run</button>
+                : !inRun && r.status !== "ended" && view.character ? <button type="button" className="small" disabled={busy} onClick={() => join(r.id)}>Join with {name}</button> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {inRun && party && (
+        <>
+          <h3>The party in {inRun.name}</h3>
+          <ul className="plain">{party.members.map((m) => <li key={m.userId}>{m.character.name} <span className="muted">played by {m.player}</span></li>)}</ul>
+        </>
+      )}
+      {note && <p role="alert">{note}</p>}
+    </section>
   );
 }

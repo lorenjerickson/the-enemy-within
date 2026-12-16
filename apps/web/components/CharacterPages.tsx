@@ -4,7 +4,7 @@ import { api, must } from "../lib/api";
 import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
 import { CharacterEditor } from "./CharacterEditor";
 import { LiveRefresh } from "./LiveRefresh";
-import { RunRoster } from "./RunRoster";
+import { RunParty, RunRoster } from "./RunRoster";
 import { DiscoveriesHere, LearnedInRun } from "./DiscoveryPages";
 
 /** A campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
@@ -13,12 +13,14 @@ export async function CharactersPage({ p }: { p: Place }) {
   const pictures = Object.fromEntries(images.map((a) => [a.id, a.url]));
   // F3d2: in a run, the roster: each character's health, the living first.
   const roster = p.scope.runId ? await must(await (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId).roster()) : null;
+  const party = p.scope.runId ? await must(await (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId).party()) : null;
   return (
     <section>
       {p.scope.runId && (
         <>
           <h2>Characters in {p.campaignName}</h2>
           <p className="muted">The campaign&apos;s characters as this run has them, and those made in it. What you change here is this run&apos;s only.</p>
+          {party && <RunParty key={JSON.stringify(party.members)} scope={p.scope} initial={party} />}
         </>
       )}
       <p className="actions"><Link className="button" href={`${p.base}/characters/new`}>Add character</Link></p>

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import type { ChangeHealth, RosterEntry, ScopeRef } from "@wanderlust/contracts";
-import { changeHealth, rollHealth } from "../app/characters-actions";
+import type { ChangeHealth, Party, RosterEntry, ScopeRef } from "@wanderlust/contracts";
+import { changeHealth, rollHealth, takeOutOfRun } from "../app/characters-actions";
+import { useConfirm } from "./Confirm";
 
 /**
  * F3d2: a run's roster for its GM: each character with its health, the living first, those at 0 marked down. A
@@ -63,5 +64,37 @@ export function RunRoster({ scope, base, initial }: { scope: ScopeRef; base: str
         </li>
       ))}
     </ul>
+  );
+}
+
+/** F6a1: the run's party for its GM: the players' characters in it, each of which the GM can take out (a confirm). */
+export function RunParty({ scope, initial }: { scope: ScopeRef; initial: Party }) {
+  const [party, setParty] = useState(initial);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const confirm = useConfirm();
+  const takeOut = async (m: Party["members"][number]) => {
+    if (!(await confirm({ title: `Take ${m.character.name} out of the run?`, message: `${m.player} can join a run again from their Tavern.`, confirm: "Take out", danger: true }))) return;
+    start(async () => {
+      const r = await takeOutOfRun(scope, m.userId);
+      setNote(r.ok ? null : r.message);
+      if (r.ok) setParty(r.value);
+    });
+  };
+  return (
+    <section aria-label="The party">
+      <h3>The party</h3>
+      {!party.members.length ? <p className="muted">No player has joined this run yet. Players join from their Tavern.</p> : (
+        <ul className="plain">
+          {party.members.map((m) => (
+            <li key={m.userId}>
+              <strong>{m.character.name}</strong> <span className="muted">played by {m.player}</span>{" "}
+              <button type="button" className="secondary small" disabled={busy} onClick={() => void takeOut(m)}>Take {m.character.name} out of the run</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {note && <p role="alert">{note}</p>}
+    </section>
   );
 }

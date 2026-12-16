@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "../lib/api";
-import type { ChangeMyCharacter, MakeCharacter, MyCharacter } from "@wanderlust/contracts";
+import type { ChangeMyCharacter, MakeCharacter, MyCharacter, MyRuns } from "@wanderlust/contracts";
 import type { Outcome } from "./actions";
 
 /** F3c1's server actions: the GM invites and withdraws a campaign's players; a player joins a campaign. */
@@ -50,6 +50,22 @@ export async function makeCharacter(w: string, c: string, choices: MakeCharacter
 export async function changeMyCharacter(w: string, c: string, revision: number, change: ChangeMyCharacter): Promise<Made<MyCharacter>> {
   const r = await (await api()).world(w).campaign(c).myCharacter.change(revision, change);
   if (!r.ok) return { ok: false, message: r.error.error === "conflict" ? "It changed since you opened it (perhaps your GM changed it). Reload to see it, then make your changes again." : r.error.message };
+  revalidatePath(`/tavern/${c}`);
+  revalidatePath("/tavern");
+  return r;
+}
+
+/** F6a1: the player's character joins a run of the campaign, or leaves the one it's in (the API's message if refused). */
+export async function joinRun(w: string, c: string, runId: string): Promise<Made<MyRuns>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.join(runId);
+  if (!r.ok) return { ok: false, message: r.error.message };
+  revalidatePath(`/tavern/${c}`);
+  revalidatePath("/tavern");
+  return r;
+}
+export async function leaveRun(w: string, c: string): Promise<Made<MyRuns>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.leave();
+  if (!r.ok) return { ok: false, message: r.error.message };
   revalidatePath(`/tavern/${c}`);
   revalidatePath("/tavern");
   return r;
