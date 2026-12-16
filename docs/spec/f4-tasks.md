@@ -122,3 +122,28 @@ Decisions for F4c (say if you want any changed):
    dragging on the map, change in the list, remove; the map shows tiles under everything else, the darkness and the
    lit areas, and the effects.
 6. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
+
+## F4d tasks
+
+Decisions for F4d (say if you want any changed):
+
+- Four more kinds of map part on a level, built on F4c's parts (one set of routes, saved as they're placed, changed
+  in a campaign and given back, read in a run; a level with any isn't removed):
+  - **An ambient sound:** a named playlist of the world's audio clips with a volume, each clip played in one of the
+    frozen app's modes (looped in sequence, looped together as a layer, triggered by a map event, played manually).
+    Everyone on the level hears it; playing it is F6's.
+  - **A positional sound:** an audio clip at a spot, with its reach in feet, volume and whether it loops; loudest at
+    its centre and silent past its reach (heard by who's near it, in play).
+  - **A note:** the GM's text in a rectangle on the map, seen only by the GM.
+  - **A control:** a button along one edge of the map (top, right, bottom or left) with a label and an icon, which
+    runs one of the world's scripts when pressed in play.
+- A clip or a sound's audio counts as a use of the asset in the media library, as a tile's image does.
+- On the level's page the GM can listen to a clip or a sound (the browser's player); nothing plays for players yet.
+
+1. Contracts and store shapes; their links (level; a clip's or a sound's audio; a control's script), both stores.
+2. API on F4c's routes: `/levels/:id/ambient|sounds|notes|controls`; the audio is an audio asset of the world's media,
+   the script one of the world's scripts; uses counted; a busy level isn't removed.
+3. Client.
+4. Screens: on a level's page, a "Sounds, notes and controls" section: a sound placed by clicking, a note dragged out,
+   a control added to an edge; the ambient playlists in a list with their clips; changed in their list, removed.
+5. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
