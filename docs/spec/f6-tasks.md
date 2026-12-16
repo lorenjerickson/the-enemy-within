@@ -68,7 +68,7 @@ staging before the next starts.
    times bigger, likely 20 to 30 points over more than one week. So each slice is its own request: I check usage
    between tasks and stop and report before a slice uses more than 5 points of the weekly limit. You approve each
    slice with "on to F6x". If a slice looks bigger than that when I write its tasks, I split it first.
-3. **The play screen's look.** I'll check the Figma file for the play screen's frames when F6b starts. Gaps go to the
+3. **The play screen's look. Agreed by Loren, 2026-12-16.** I'll check the Figma file for the play screen's frames when F6b starts. Gaps go to the
    UI/UX thread, as with the other areas.
 
 ## Not in F6
