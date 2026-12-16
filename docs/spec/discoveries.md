@@ -27,6 +27,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR19.** (2026-12-16) Each discovery gets its own check roll, so no, there should be no overlapping bands.
 - **DR20.** (2026-12-16) A check's result doesn't depend on the character's own knowledge: that kind of advantage should manifest through modifiers that increase or decrease the effectiveness of related check rolls.
 - **DR21.** (2026-12-16) Players don't see anything the GM doesn't want them to see, but some items carrying discoveries might be obvious, for example, a skeleton with a golden ring on one finger, where possession of the ring reveals a discovery. Players would definitely see the skeleton, the presence of the ring might be a discovery against an Investigation check, and the modifiers granted by the ring might be discovered only upon equipping it.
+  *QD (agreed, Loren):* the character sheet hides a secret item's effects until its discovery is revealed; the effects still count toward totals from the moment the item is equipped.
 
 ## Model (derived so far)
 

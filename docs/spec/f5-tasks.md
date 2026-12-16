@@ -109,13 +109,14 @@ before the next.
     is a discovery on the skeleton behind an Investigation check, granting the ring; holding the ring reveals one
     discovery (possession), and equipping it reveals what it does (equipping). Discoveries can chain like this to
     any depth.
+11. **A secret item's effects are hidden on the sheet** (QD, Loren agreed): an item can name the discovery that
+    reveals its effects; until it's revealed to that character, their sheet shows the item without its effects,
+    though the effects work (and count in totals) as soon as it's equipped. Set on the item in F5c; the sheet
+    hides them from F5e.
 
 ## Questions for Loren
 
-- **QD.** An item whose effects are a secret (the ring's modifiers, found on equipping): its effects work as soon as
-  it's equipped, but should the player's character sheet hide them until the discovery is revealed? Proposed: yes;
-  an item can name the discovery that reveals its effects, and until then the sheet shows the item without them
-  (the totals still include them, so a blind-rolled check isn't affected).
+None open.
 
 ## Tasks (written per slice when its turn comes, as in F3 and F4)
 
