@@ -18,6 +18,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR11.** (2026-12-16) A single item, location, character, etc., can have multiple discoveries that would be revealed on successful DC checks at various difficulties, also that DC check result might be mapped to different reveals. For example, a roll of 4 against a DC check of 12 might reveal a falsehood, while a roll of 18 might reveal an extended version of the truth.
 - **DR12.** (2026-12-16) It's also true that a failed DC check could reveal nothing.
 - **DR13.** (2026-12-16) Discoveries can literally be attached to anything in the world, campaign, or run. Items found on the ground, NPCs, an objective reward, almost anything.
+- **DR14.** (2026-12-16) Some discoveries are revealed only after a successful skill or attribute check, defined with the discovery; when a check is required the system prompts the GM to request the check, which they can allow or cancel.
 
 ## Model (derived so far)
 

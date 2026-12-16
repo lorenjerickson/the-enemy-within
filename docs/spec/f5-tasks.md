@@ -45,15 +45,17 @@ before the next.
   table play (the GM, always available), an NPC conversation (the NPC named; the GM reveals it, Q13), a map trigger
   (F4f's triggers gain the outcome "Reveal a discovery"), an objective (when it's assigned, or completed), proximity
   (from its place or what it belongs to, a distance in feet), a creature encounter (a creature type, or one character
-  or placement, Q14), an Interact with a thing. Proximity, encounters and Interacts are automatic or a **check**: a
-  skill and the range of totals that reveal this discovery. Discoveries checked with the same skill on the same thing
+  or placement, Q14), an Interact with a thing. Any path can be automatic or need a **check**, defined with the
+  discovery (DR14): a skill or an attribute, and the range of totals that reveal this discovery. Discoveries checked with the same skill on the same thing
   form one check, shown together as bands (a falsehood at 1–11, the truth at 12–17, a fuller truth at 18 and up);
   totals in no band reveal nothing (DR12); a check can allow a retry at the next encounter or approach (DR10, Q12).
   Screen: on the thing's page, its checks as a table of bands, with gaps shown as "reveals nothing".
 - **F5e. Reveals in a run** (DR4, DR7, DR8, Q1, Q7, Q10): the run's GM reveals a discovery to chosen characters,
-  with the path or reason (table play, the NPC); or resolves a check: chooses the thing and the character, the
-  player rolls with their own Roll button (the GM rolls for the GM's characters), and the total's band is revealed,
-  or nothing; every attempt is recorded, so a retry is offered when allowed. Revealing gives the grants: an item into
+  with the path or reason (table play, the NPC). When the path needs a check, the app prompts the GM instead (DR14):
+  "Ask Wren for a Perception check (the Well)?", with Allow and Cancel. Allow asks the player, who rolls with their
+  own Roll button (the GM rolls for the GM's characters), and the total's band is revealed, or nothing; Cancel
+  reveals nothing and records no attempt. In F5 the prompts come from what the GM does (revealing by hand, an
+  Interact, an objective assigned or completed); in F6 they also come from tokens moving and encounters. every attempt is recorded, so a retry is offered when allowed. Revealing gives the grants: an item into
   the finder's inventory, modifiers, map knowledge and assertions to each character who learns it (Q7), an objective
   assigned. Objectives in the run: the GM assigns one, checks it, and settles it as succeeded or failed (reward or
   penalty discovery revealed; scripts recorded). Corrections (Q10, revised): the GM retracts a reveal from a
