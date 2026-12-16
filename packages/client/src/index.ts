@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
+import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -278,6 +278,10 @@ export function wanderlustClient(o: ClientOptions) {
       /** F4e: where creatures and the campaign's characters start on a level, and the party's start. */
       placements: partsAt<Placement, z.input<typeof CreatePlacement>["fields"]>(base, "placements", Placement),
       partyStart: partsAt<PartyStart, z.input<typeof CreatePartyStart>["fields"]>(base, "party-start", PartyStart),
+      /** F4f: a level's terrain, hazards and triggers. */
+      terrain: partsAt<Terrain, z.input<typeof CreateTerrain>["fields"]>(base, "terrain", Terrain),
+      hazards: partsAt<Hazard, z.input<typeof CreateHazard>["fields"]>(base, "hazards", Hazard),
+      triggers: partsAt<MapTrigger, z.input<typeof CreateTrigger>["fields"]>(base, "triggers", MapTrigger),
       /**
        * F3a: a campaign's characters (a world has none: these answer not-found there). Each reads over its creature;
        * in a save's `own`, null gives a field back to the creature.

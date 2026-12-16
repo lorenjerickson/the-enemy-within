@@ -159,3 +159,90 @@ export const RunToken = z.object({
   from: z.enum(["placement", "party"]),
 });
 export type RunToken = z.infer<typeof RunToken>;
+
+// ---- F4f: terrain, hazards and triggers ----
+
+/** Where a terrain, hazard or trigger is, in feet: a circle, a rectangle, or (triggers only) a tripwire or a thing at a spot. */
+export const AreaShape = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("circle"), at: Spot, radius: z.number().positive().max(10000) }),
+  z.object({ kind: z.literal("rect"), a: Spot, b: Spot }),
+  z.object({ kind: z.literal("line"), a: Spot, b: Spot }),
+  z.object({ kind: z.literal("thing"), at: Spot }),
+]);
+export type AreaShape = z.infer<typeof AreaShape>;
+
+/** Traits the rules know: terrain has them, a hazard can give them. */
+export const TerrainTrait = z.enum(["difficult", "deep", "slippery", "flammable", "frozen", "impassable", "obscures"]);
+export type TerrainTrait = z.infer<typeof TerrainTrait>;
+export const TRAIT_LABELS: Record<TerrainTrait, string> = {
+  difficult: "Difficult (slows movement)", deep: "Deep", slippery: "Slippery", flammable: "Flammable", frozen: "Frozen",
+  impassable: "Impassable", obscures: "Obscures sight",
+};
+
+export const TerrainFields = z.object({ level: Id, name: Name, shape: AreaShape, traits: z.array(TerrainTrait).max(7) });
+export type TerrainFields = z.infer<typeof TerrainFields>;
+export const Terrain = z.object({ id: Id, fields: TerrainFields, revision: Revision, origin: Origin });
+export type Terrain = z.infer<typeof Terrain>;
+export const CreateTerrain = z.object({ fields: TerrainFields.partial({ name: true, traits: true }) });
+export const ChangeTerrain = z.object({ fields: TerrainFields.omit({ level: true }).partial() });
+export const TERRAIN_DEFAULTS = { name: "", traits: [] } as const;
+
+/** When someone is caught or a trigger fires. */
+export const Moment = z.enum(["enter", "start-turn", "end-turn", "end-move", "stay", "leave", "interact"]);
+export type Moment = z.infer<typeof Moment>;
+export const MOMENT_LABELS: Record<Moment, string> = {
+  enter: "Comes in", "start-turn": "Starts a turn in it", "end-turn": "Ends a turn in it", "end-move": "Ends a move in it",
+  stay: "Stays in it", leave: "Leaves", interact: "Interacts with it",
+};
+export const Whom = z.enum(["everyone", "players", "creatures"]);
+export const WHOM_LABELS: Record<z.infer<typeof Whom>, string> = { everyone: "Everyone", players: "The players' characters", creatures: "The creatures" };
+export const Shown = z.enum(["always", "found", "never"]);
+
+export const HazardFields = z.object({
+  level: Id, name: Name, shape: AreaShape, look: EffectLook.nullable(),
+  /** Always active, or dormant until set off (by someone, a trigger or a script). */
+  start: z.enum(["active", "dormant"]),
+  lasts: z.enum(["instant", "rounds", "until-off"]), rounds: z.number().int().min(1).max(1000),
+  catches: z.array(Moment.exclude(["end-move", "interact"])).max(5), whom: Whom,
+  once: z.boolean(), stops: z.boolean(), shown: Shown,
+  damage: z.string().trim().max(60), save: z.object({ ability: z.string().trim().min(1).max(30), dc: z.number().int().min(1).max(40) }).nullable(),
+  traits: z.array(TerrainTrait).max(7),
+  /** Effects of the world's it gives; a clip heard while it's hidden. */
+  effects: z.array(Id).max(20), sound: Id.nullable(),
+});
+export type HazardFields = z.infer<typeof HazardFields>;
+export const Hazard = z.object({ id: Id, fields: HazardFields, revision: Revision, origin: Origin, effectNames: z.array(z.string()) });
+export type Hazard = z.infer<typeof Hazard>;
+export const CreateHazard = z.object({ fields: HazardFields.partial().required({ level: true, shape: true }) });
+export const ChangeHazard = z.object({ fields: HazardFields.omit({ level: true }).partial() });
+export const HAZARD_DEFAULTS = {
+  name: "", look: null, start: "active", lasts: "until-off", rounds: 1, catches: ["enter"], whom: "everyone", once: false, stops: false,
+  shown: "always", damage: "", save: null, traits: [], effects: [], sound: null,
+} as const;
+
+/** One outcome of a trigger, in order; what it acts on is `target` (a door, light, map effect, hazard or script). */
+export const StepDo = z.enum(["open-door", "close-door", "lock-door", "unlock-door", "light-on", "light-off", "effect-on", "effect-off", "hazard-on", "hazard-off", "script", "stop"]);
+export type StepDo = z.infer<typeof StepDo>;
+export const STEP_LABELS: Record<StepDo, string> = {
+  "open-door": "Open a door", "close-door": "Close a door", "lock-door": "Lock a door", "unlock-door": "Unlock a door",
+  "light-on": "Switch a light on", "light-off": "Switch a light off", "effect-on": "Switch a map effect on", "effect-off": "Switch a map effect off",
+  "hazard-on": "Set off a hazard", "hazard-off": "Switch a hazard off", script: "Run a script", stop: "Stop here",
+};
+/** The kind of thing a step acts on. */
+export const STEP_TARGET: Record<StepDo, "structure" | "light" | "map_effect" | "hazard" | "script" | null> = {
+  "open-door": "structure", "close-door": "structure", "lock-door": "structure", "unlock-door": "structure",
+  "light-on": "light", "light-off": "light", "effect-on": "map_effect", "effect-off": "map_effect",
+  "hazard-on": "hazard", "hazard-off": "hazard", script: "script", stop: null,
+};
+export const TriggerStep = z.object({ do: StepDo, target: Id.nullable() });
+export type TriggerStep = z.infer<typeof TriggerStep>;
+export const TriggerFields = z.object({
+  level: Id, name: Name, shape: AreaShape, fires: z.array(Moment.exclude(["stay", "leave"])).max(5), whom: Whom,
+  once: z.boolean(), shown: Shown, steps: z.array(TriggerStep).max(20),
+});
+export type TriggerFields = z.infer<typeof TriggerFields>;
+export const MapTrigger = z.object({ id: Id, fields: TriggerFields, revision: Revision, origin: Origin, stepNames: z.array(z.string()) });
+export type MapTrigger = z.infer<typeof MapTrigger>;
+export const CreateTrigger = z.object({ fields: TriggerFields.partial().required({ level: true, shape: true }) });
+export const ChangeTrigger = z.object({ fields: TriggerFields.omit({ level: true }).partial() });
+export const TRIGGER_DEFAULTS = { name: "", fires: ["enter"], whom: "everyone", once: true, shown: "found", steps: [] } as const;

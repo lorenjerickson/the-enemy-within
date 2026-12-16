@@ -193,3 +193,62 @@ for (const [where, stores] of [
     }
   });
 }
+
+for (const [where, stores] of [
+  ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
+  ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
+] as const) {
+  test(`F4f ${where}: mud, a fire pit with its effect and sound, and a lever that opens the door, lights the lamp and sets off the pit; a run reads them`, async () => {
+    const s = await stores();
+    const t = await inn(s.repos);
+    try {
+      const add = (part: string, fields: Record<string, unknown>) => t.call(`${t.at}/${part}`, t.loren, { method: "POST", json: { fields: { level: t.ground.id, ...fields } } });
+      const mud = await add("terrain", { name: "Mud", shape: { kind: "rect", a: { x: 0, y: 0 }, b: { x: 10, y: 10 } }, traits: ["difficult", "slippery"] });
+      assert.deepEqual([mud.status, mud.body.fields.traits], [201, ["difficult", "slippery"]], JSON.stringify(mud.body));
+      assert.equal((await add("terrain", { shape: { kind: "rect", a: { x: 0, y: 0 }, b: { x: 1, y: 1 } }, traits: ["sticky"] })).status, 400, "an unknown trait is refused");
+
+      const burn = (await t.call(`${t.at}/effects`, t.loren, { method: "POST", json: { fields: {
+        name: "Burning", description: "On fire.", duration: { n: 3, unit: "rounds" }, applySaveAttr: "", applySaveDc: 12, applySaveOutcome: "negates", saveAttr: "fortitude", saveDc: 13,
+        saveWhen: "end", saveAction: false, endsOnDamage: false, endsOnAttack: false, endsOnTrigger: false, concentration: false, reapply: "refresh", stackLimit: 0,
+        rules: [{ when: "hit_by_source", outcome: "add", dice: "1d6", type: "fire" }] } } })).body;
+      const crackle = await t.upload("Crackle", "audio/mpeg", "ambient");
+      const pit = await add("hazards", { name: "Fire pit", shape: { kind: "circle", at: { x: 20, y: 20 }, radius: 5 }, look: "fire", start: "dormant", damage: "2d6",
+        save: { ability: "Dexterity", dc: 13 }, effects: [burn.id], sound: crackle.id, catches: ["enter", "start-turn"] });
+      assert.equal(pit.status, 201, JSON.stringify(pit.body));
+      assert.deepEqual([pit.body.fields.start, pit.body.fields.effects, pit.body.effectNames, pit.body.fields.sound, pit.body.fields.shown], ["dormant", [burn.id], ["Burning"], crackle.id, "always"]);
+      assert.equal((await add("hazards", { shape: { kind: "circle", at: { x: 1, y: 1 }, radius: 1 }, effects: [t.ground.id] })).status, 400, "an effect that isn't one is refused");
+
+      const door = (await add("structures", { kind: "door", a: { x: 30, y: 0 }, b: { x: 35, y: 0 }, name: "Cellar door" })).body;
+      const wall = (await add("structures", { kind: "wall", a: { x: 0, y: 40 }, b: { x: 10, y: 40 } })).body;
+      const lamp = (await add("lights", { at: { x: 5, y: 5 }, name: "Lamp", on: false })).body;
+      const lever = await add("triggers", { name: "Lever", shape: { kind: "thing", at: { x: 2, y: 2 } }, fires: ["interact"], steps: [
+        { do: "open-door", target: door.id }, { do: "light-on", target: lamp.id }, { do: "stop", target: null }, { do: "hazard-on", target: pit.body.id },
+      ] });
+      assert.equal(lever.status, 201, JSON.stringify(lever.body));
+      assert.deepEqual(lever.body.fields.steps.map((x: { do: string; target: string | null }) => `${x.do} ${x.target === null ? "-" : x.target === door.id ? "door" : x.target === lamp.id ? "lamp" : "pit"}`),
+        ["open-door door", "light-on lamp", "stop -", "hazard-on pit"]);
+      assert.deepEqual(lever.body.stepNames, ["Cellar door", "Lamp", "", "Fire pit"]);
+      const bad = await add("triggers", { shape: { kind: "thing", at: { x: 2, y: 2 } }, steps: [{ do: "open-door", target: wall.id }] });
+      assert.deepEqual([bad.status, bad.body.message], [400, `"Open a door" needs a door of this world's: choose one.`]);
+      assert.equal((await add("triggers", { shape: { kind: "line", a: { x: 0, y: 0 }, b: { x: 5, y: 0 } }, fires: ["interact"] })).status, 400, "a tripwire isn't interacted with");
+
+      const reordered = await t.call(`${t.at}/triggers/${lever.body.id}`, t.loren, { method: "PATCH", ifMatch: lever.body.revision, json: { fields: { steps: [{ do: "hazard-on", target: pit.body.id }, { do: "open-door", target: door.id }] } } });
+      assert.deepEqual([reordered.status, reordered.body.stepNames], [200, ["Fire pit", "Cellar door"]]);
+      const lists = await Promise.all(["terrain", "hazards", "triggers"].map(async (p) => (await t.call(`${t.at}/levels/${t.ground.id}/${p}`, t.loren)).body.length));
+      assert.deepEqual(lists, [1, 1, 1]);
+
+      await t.call(`${t.at}/versions`, t.loren, { method: "POST", json: {} });
+      const c = (await t.call(`${t.at}/campaigns`, t.loren, { method: "POST", json: { name: "Shadows" } })).body.id as string;
+      await t.call(`${t.at}/campaigns/${c}/versions`, t.loren, { method: "POST", json: {} });
+      const run = (await t.call(`${t.at}/campaigns/${c}/runs`, t.loren, { method: "POST", json: { name: "Night" } })).body.id as string;
+      const seen = await t.call(`${t.at}/campaigns/${c}/runs/${run}/levels/${t.ground.id}/triggers`, t.loren);
+      assert.deepEqual([seen.status, seen.body[0]?.stepNames], [200, ["Fire pit", "Cellar door"]]);
+      const level = (await t.call(`${t.at}/levels/${t.ground.id}`, t.loren)).body;
+      const gone = await t.call(`${t.at}/levels/${t.ground.id}`, t.loren, { method: "DELETE", ifMatch: level.revision });
+      assert.deepEqual([gone.status, gone.body.message.startsWith("Ground floor can't be removed yet")], [400, true]);
+    } finally {
+      await t.app.close();
+      await s.drop();
+    }
+  });
+}

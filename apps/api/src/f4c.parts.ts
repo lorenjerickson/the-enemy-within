@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req } fro
 import {
   AMBIENT_DEFAULTS, CONTROL_DEFAULTS, ChangeAmbient, ChangeControl, ChangeLight, ChangeMapEffect, ChangeNote, ChangeSound, ChangeTile,
   CreateAmbient, CreateControl, CreateLight, CreateMapEffect, CreateNote, CreateSound, CreateTile, EFFECT_DEFAULTS, IF_MATCH, LIGHT_DEFAULTS,
-  NOTE_DEFAULTS, SOUND_DEFAULTS, ChangePartyStart, ChangePlacement, CreatePartyStart, CreatePlacement, PLACEMENT_DEFAULTS,
+  NOTE_DEFAULTS, SOUND_DEFAULTS, ChangeHazard, ChangeTerrain, ChangeTrigger, CreateHazard, CreateTerrain, CreateTrigger, HAZARD_DEFAULTS, STEP_LABELS, STEP_TARGET, TERRAIN_DEFAULTS, TRIGGER_DEFAULTS, type TriggerStep, ChangePartyStart, ChangePlacement, CreatePartyStart, CreatePlacement, PLACEMENT_DEFAULTS,
   type Light, type LightFields, type MapEffect, type MapEffectFields, type ScopeRef, type Tile, type TileFields,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
@@ -23,7 +23,7 @@ import { DRAFTS, OBJECTS, REPOS, type Drafts, type Repos } from "./deps.ts";
  * three paths, and which part it is comes from the path.
  */
 
-type PartKind = "tile" | "light" | "map_effect" | "sound" | "note" | "control" | "placement" | "party_start";
+type PartKind = "tile" | "light" | "map_effect" | "sound" | "note" | "control" | "placement" | "party_start" | "terrain" | "hazard" | "trigger";
 type Fields = TileFields | LightFields | MapEffectFields | Record<string, unknown>;
 type Answer = Tile | Light | MapEffect | Record<string, unknown>;
 type Spec = {
@@ -57,6 +57,20 @@ const SPECS: Spec[] = [
   { kind: "placement", path: "placements", what: "placement", create: CreatePlacement as never, change: ChangePlacement as never, defaults: PLACEMENT_DEFAULTS, stored: ["at", "name"],
     linked: [{ field: "creature", link: "creature", optional: true }, { field: "character", link: "character", optional: true }] },
   { kind: "party_start", path: "party-start", what: "party start", create: CreatePartyStart as never, change: ChangePartyStart as never, defaults: {}, stored: ["a", "b"] },
+  // F4f
+  { kind: "terrain", path: "terrain", what: "terrain area", create: CreateTerrain as never, change: ChangeTerrain as never, defaults: TERRAIN_DEFAULTS, stored: ["name", "shape", "traits"] },
+  { kind: "hazard", path: "hazards", what: "hazard", create: CreateHazard as never, change: ChangeHazard as never, defaults: HAZARD_DEFAULTS,
+    stored: ["name", "shape", "look", "start", "lasts", "rounds", "catches", "whom", "once", "stops", "shown", "damage", "save", "traits"],
+    linked: [{ field: "effects", link: "effect", many: (f) => (f.effects ?? []) as string[] }, { field: "sound", link: "audio", optional: true }] },
+  { kind: "trigger", path: "triggers", what: "trigger", create: CreateTrigger as never, change: ChangeTrigger as never, defaults: TRIGGER_DEFAULTS,
+    stored: ["name", "shape", "fires", "whom", "once", "shown"],
+    linked: [{ field: "steps", link: "step", many: (f) => ((f.steps ?? []) as TriggerStep[]).flatMap((x) => (x.target ? [x.target] : [])) }],
+    toStored: (f) => ("steps" in f ? { steps: ((f.steps ?? []) as TriggerStep[]).map((x) => ({ do: x.do })) } : {}),
+    fromStored: (raw, links) => {
+      const targets = pick(links, "step");
+      let i = 0;
+      return { steps: ((raw.steps ?? []) as { do: string }[]).map((x) => ({ do: x.do, target: STEP_TARGET[x.do as keyof typeof STEP_TARGET] ? targets[i++] ?? null : null })) };
+    } },
   { kind: "control", path: "controls", what: "control", create: CreateControl as never, change: ChangeControl as never, defaults: CONTROL_DEFAULTS, stored: ["edge", "label", "icon"], linked: [{ field: "script", link: "script" }] },
 ];
 const paths = (shape: (p: string) => string) => SPECS.map((s) => shape(s.path));
@@ -80,7 +94,7 @@ const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: 
 function fieldsOf(sp: Spec, f: FoldedArtifact<PartKind>): Fields {
   const raw = f.fields as Record<string, unknown>;
   const own = Object.fromEntries(sp.stored.map((k) => [k, raw[k] ?? sp.defaults[k] ?? (k === "order" ? 0 : null)]));
-  const linked = Object.fromEntries((sp.linked ?? []).filter((l) => !l.many).map((l) => [l.field, pick(f.links, l.link)[0] ?? (l.optional ? null : "")]));
+  const linked = Object.fromEntries((sp.linked ?? []).map((l) => [l.field, l.many ? pick(f.links, l.link) : pick(f.links, l.link)[0] ?? (l.optional ? null : "")]));
   return { ...own, ...linked, ...(sp.fromStored?.(raw, f.links) ?? {}), level: pick(f.links, "level")[0] ?? "" } as Fields;
 }
 const linksOf = (sp: Spec, f: Record<string, unknown>) => [
@@ -110,6 +124,12 @@ class PartsRoutes {
       const of = x.creature ? await this.repos.authoring.get(s, "creature", x.creature as ArtifactId) : x.character ? await this.repos.authoring.get(s, "character", x.character as ArtifactId) : null;
       return { ...base, of: of ? String((of.fields as Record<string, unknown>).name) : null };
     }
+    const nameOf = async (kind: string | null, id: unknown) => {
+      const a = kind && id ? await this.repos.authoring.get(s, kind as PartKind, id as ArtifactId) : null;
+      return a ? String((a.fields as Record<string, unknown>).name ?? "") : "";
+    };
+    if (sp.kind === "hazard") return { ...base, effectNames: await Promise.all(((x.effects ?? []) as string[]).map((id) => nameOf("effect", id))) } as Answer;
+    if (sp.kind === "trigger") return { ...base, stepNames: await Promise.all(((x.steps ?? []) as TriggerStep[]).map((st) => nameOf(STEP_TARGET[st.do], st.target))) } as Answer;
     if (sp.kind === "control") {
       const script = x.script ? await this.repos.authoring.get(s, "script", x.script as ArtifactId) : null;
       return { ...base, scriptName: script ? String((script.fields as Record<string, unknown>).name) : null };
@@ -128,6 +148,20 @@ class PartsRoutes {
       const clips = (f.clips ?? []) as Clip[];
       if (new Set(clips.map((c) => c.audio)).size < clips.length) throw invalid("A clip is in an ambient sound once.");
       for (const c of clips) if (!(await this.media(s, c.audio, "audio"))) throw invalid("An ambient sound's clips are clips of the world's media: choose them there.");
+    }
+    if (sp.kind === "hazard") {
+      for (const e of (f.effects ?? []) as string[]) if (!(await this.repos.authoring.get(s, "effect", e as ArtifactId))) throw invalid("A hazard gives effects of the world's: choose them there.");
+      if (f.sound && !(await this.media(s, f.sound, "audio"))) throw invalid("A hazard's sound is a clip of the world's media: choose one.");
+    }
+    if (sp.kind === "trigger") {
+      if ((f.shape as { kind: string }).kind === "line" && ((f.fires ?? []) as string[]).includes("interact")) throw invalid("A tripwire can't be interacted with: make it a thing, or fire it another way.");
+      for (const st of (f.steps ?? []) as TriggerStep[]) {
+        const kind = STEP_TARGET[st.do];
+        if (!kind) continue;
+        const target = st.target ? await this.repos.authoring.get(s, kind as PartKind, st.target as ArtifactId) : null;
+        if (!target || (kind === "structure" && (target.fields as Record<string, unknown>).kind !== "door"))
+          throw invalid(`"${STEP_LABELS[st.do]}" needs ${kind === "structure" ? "a door" : kind === "map_effect" ? "a map effect" : `a ${kind}`} of this world's: choose one.`);
+      }
     }
     if (sp.kind === "placement") {
       if (Boolean(f.creature) === Boolean(f.character)) throw invalid("A placement is of one creature or one character: choose one.");
