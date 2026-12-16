@@ -1,3 +1,39 @@
+/* U1: Tailwind 4 with its reset (preflight) and daisyUI 5, then Wanderlust's foundations (packages/ui/src/theme.css).
+   The rules below the imports are the app's styles from before U1, in their own layer `legacy`: after Tailwind's base
+   (so they win over the reset) and before daisyUI's components and Tailwind's utilities (so the new primitives win
+   over them). They shrink area by area from U2, as each area moves to the primitives. */
+@layer theme, base, legacy, components, utilities;
+@import "tailwindcss";
+/* daisyUI without its default themes (ember-brass is in theme.css) and without the parts whose class names today's
+   screens already use for their own styles (card, link, tab, toggle); rootcolor waits for the shell's dark page (U2). */
+@plugin "daisyui" {
+  themes: false;
+  exclude: card, link, tab, toggle, rootcolor;
+}
+@import "@wanderlust/ui/theme.css";
+
+@layer legacy {
+/* What the reset takes away from today's screens, put back as the browser had it. */
+:where(p, ul, ol, dl, figure, blockquote, pre) { margin-block: 1em; }
+:where(ul, ol, menu) { padding-inline-start: 40px; }
+:where(ul, menu) { list-style: disc; } :where(ol) { list-style: decimal; }
+:where(ul ul, ol ul) { list-style: circle; margin-block: 0; }
+:where(dd) { margin-inline-start: 40px; }
+:where(h1, h2, h3, h4, h5, h6) { font-weight: bold; }
+:where(h3) { font-size: 1.17em; margin-block: 1em; } :where(h4) { margin-block: 1.33em; }
+:where(h5) { font-size: .83em; margin-block: 1.67em; } :where(h6) { font-size: .67em; margin-block: 2.33em; }
+:where(a) { text-decoration: underline; }
+:where(img, svg, video, canvas, audio, iframe, embed, object) { display: inline; vertical-align: baseline; }
+:where(audio:not([controls])) { display: none; } :where(audio[controls]) { display: inline-block; }
+:where(th) { font-weight: bold; text-align: -webkit-match-parent; padding: 1px; } :where(td) { padding: 1px; }
+:where(button, select, [role="button"]) { cursor: pointer; } :where(button:disabled) { cursor: default; }
+:where(input[type="checkbox"], input[type="radio"]) { margin: 3px 3px 0 4px; }
+:where(dialog) { margin: auto; padding: 1em; border: 1px solid; background: white; color: inherit; }
+:where(legend) { padding-inline: 2px; }
+:where(hr) { margin-block: .5em; border-style: inset; }
+:where(blockquote, figure) { margin-inline: 40px; }
+:where(code, kbd, samp, pre) { font-size: .9em; }
+
 :root { font-family: system-ui, sans-serif; color: #1d1d1f; background: #faf9f7; line-height: 1.45; }
 main { max-width: 56rem; margin: 2rem auto; padding: 0 1.25rem; }
 main.narrow { max-width: 32rem; }
@@ -330,3 +366,4 @@ ol.grants { padding-left: 1.25rem; }
 /* F5d: a thing's checks as bands */
 .check-bands table { border-collapse: collapse; margin: 0.25rem 0 0.75rem; }
 .check-bands th, .check-bands td { text-align: left; padding: 0.2rem 0.75rem 0.2rem 0; }
+}
