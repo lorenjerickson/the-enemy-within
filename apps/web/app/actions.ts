@@ -24,6 +24,7 @@ export async function createWorld(_: Outcome, f: FormData): Promise<Outcome> {
   const r = await (await api()).createWorld({ name });
   if (!r.ok) return failed(r);
   revalidatePath("/");
+  revalidatePath("/worlds");
   return { done: `${r.value.name} is ready.` };
 }
 
