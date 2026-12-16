@@ -392,6 +392,23 @@ try {
   say(`  ${fog4.fields.look} over ${fog4.fields.area ? "part of" : "the whole of"} the Cellar at ${fog4.fields.intensity * 100}%`);
   say(`  a tile with no picture, refused: ${(await part4("tiles", { level: ground4.id, image: ground4.id, x: 0, y: 0, width: 1, height: 1 })).body.message}`);
 
+  say("\nF4d: the Taproom's ambient sound (rain on the roof), a dripping tap, the GM's note and a bell to ring; a busy Cellar stays");
+  const clip = new Uint8Array(1024).fill(7);
+  const ticket4 = (await t.call(`${media}/uploads`, loren, { method: "POST", json: { name: "Rain.mp3", contentType: "audio/mpeg", bytes: clip.byteLength, use: "ambient" } })).body;
+  await fetch(ticket4.url, { method: "PUT", headers: ticket4.headers, body: clip });
+  const rain4 = (await t.call(media, loren, { method: "POST", json: { assetId: ticket4.assetId } })).body;
+  const storm4 = (await part4("ambient", { level: ground4.id, name: "Rain on the roof", clips: [{ audio: rain4.id, mode: "loop" }] })).body;
+  say(`  ${storm4.fields.name}: ${storm4.fields.clips.length} clip, looped, at ${storm4.fields.volume * 100}%`);
+  const tap4 = (await part4("sounds", { level: cellar4.id, audio: rain4.id, at: { x: 3, y: 3 }, reach: 15, name: "Dripping tap" })).body;
+  say(`  ${tap4.fields.name} in the Cellar, heard to ${tap4.fields.reach} ft; ${rain4.name} is used by: ${(await t.call(`${media}/${rain4.id}`, loren)).body.usedBy.map((u: { name: string }) => u.name).join(", ")}`);
+  const note4 = (await part4("notes", { level: ground4.id, a: { x: 0, y: 0 }, b: { x: 8, y: 4 }, text: "The innkeeper keeps the cellar key under the bar." })).body;
+  say(`  the GM's note: "${note4.fields.text}"`);
+  const bell4 = (await t.call(`${w}/scripts`, loren, { method: "POST", json: { fields: { name: "Ring the bell", description: "", source: "game.bell = true" } } })).body;
+  const ring4 = (await part4("controls", { level: ground4.id, label: "Ring", icon: "🔔", script: bell4.id })).body;
+  say(`  a control along the ${ring4.fields.edge} edge: ${ring4.fields.icon} ${ring4.fields.label}, runs ${ring4.scriptName}`);
+  const level4d = (await t.call(`${w}/levels/${cellar4.id}`, loren)).body;
+  say(`  removing the Cellar, refused: ${(await t.call(`${w}/levels/${cellar4.id}`, loren, { method: "DELETE", ifMatch: level4d.revision })).body.message}`);
+
 } finally {
   await t.app.close();
   await db.drop();
