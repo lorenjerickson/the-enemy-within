@@ -231,3 +231,26 @@ Decisions:
    assertion's statement with a hint about `[[names]]`; up, down, remove); "Completes" from objectives; on an item's
    page, "Its effects are secret until" a discovery.
 5. Demo chapter, BACKLOG, typecheck, build, tests; browser check locally, then on staging after merge and push.
+
+## F5d tasks
+
+Loren: "on to F5d". Decisions (say if you want any changed):
+
+1. **Paths are part of their discovery**, in order, like grants: `paths` in its fields (no ids), what each points at
+   as links `path:<n>:<role>`. Table play needs no path: the GM can always reveal by hand.
+2. **The path kinds**: an NPC conversation (a character); an objective (when it's assigned, or completed);
+   proximity (a distance in feet from its place or what it's on); an encounter (a creature, or one character);
+   an Interact with a thing (anything a discovery can be attached to); possession of an item; equipping an item.
+3. **A map trigger reveals through a step**: F4f's steps gain "Reveal a discovery" (target: a discovery). The
+   discovery's page lists the triggers that reveal it (read only, set on the trigger), as "Completes" does.
+4. **A check** on any path: what's rolled (an attribute or a skill, the same names as a rank's modifiers) and the
+   range of totals (from, and to or "and up"). No check: the path reveals it automatically.
+5. **One check per thing and roll**: the thing is the path's own (the NPC, the creature or character, the thing
+   interacted with, the item, the objective; for proximity, the first thing the discovery is on). Two ranges on the
+   same thing and roll that overlap are refused, naming the other discovery.
+6. **Screen**: "How it's revealed" on a discovery's page; on a thing's page (item, creature, character, level and
+   the others with "Discoveries here"), its checks as a table of bands, gaps shown as "reveals nothing".
+
+Tasks: 1. Contracts (Path kinds, Check; `paths` on a discovery; the trigger step). 2. API: paths written and read
+with the discovery, overlap refused, triggers listed; `checks` for a thing; tests on both stores. 3. Client:
+checks for a thing. 4. Screens. 5. Demo, BACKLOG, checks.
