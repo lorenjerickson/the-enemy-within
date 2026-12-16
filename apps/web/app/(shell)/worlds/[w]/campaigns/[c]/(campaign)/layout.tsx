@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@wanderlust/ui";
+import { api } from "../../../../../../../lib/api";
 import { place } from "../../../../../../../lib/scope";
 import { campaignNav } from "../../../../../../../lib/nav";
 import { RenameButton } from "../../../../../../../components/F1Controls";
@@ -11,9 +12,10 @@ export default async function CampaignArea({ children, params }: { children: Rea
   const { w, c } = await params;
   const p = await place(w, c);
   const items = campaignNav(w, c);
+  const counts = await (await api()).world(w).campaign(c).counts();
   const name = p.campaignName ?? "";
   return (
-    <AreaBody nav={<AreaNav label="Campaign" title={name} subtitle={p.worldName} back={{ label: `${p.worldName} campaigns`, href: `/worlds/${w}/campaigns` }} items={items} />}>
+    <AreaBody nav={<AreaNav label="Campaign" title={name} subtitle={p.worldName} back={{ label: `${p.worldName} campaigns`, href: `/worlds/${w}/campaigns` }} items={items} counts={counts.ok ? counts.value : undefined} />}>
       <AreaHeader
         crumbs={<><Link href={`/worlds/${w}/campaigns`} className="text-fg-muted no-underline hover:text-fg">{p.worldName}</Link> › {name}</>}
         items={items}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@wanderlust/ui";
+import { api } from "../../../../../lib/api";
 import { place } from "../../../../../lib/scope";
 import { worldNav } from "../../../../../lib/nav";
 import { RenameButton } from "../../../../../components/F1Controls";
@@ -11,8 +12,9 @@ export default async function WorldArea({ children, params }: { children: ReactN
   const { w } = await params;
   const p = await place(w);
   const items = worldNav(w);
+  const counts = await (await api()).world(w).counts();
   return (
-    <AreaBody nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} />}>
+    <AreaBody nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} counts={counts.ok ? counts.value : undefined} />}>
       <AreaHeader
         crumbs={p.worldName}
         items={items}

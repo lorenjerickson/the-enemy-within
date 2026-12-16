@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
+import { AreaCounts, Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, Party} from "@wanderlust/contracts";
 
 /**
@@ -456,6 +456,8 @@ export function wanderlustClient(o: ClientOptions) {
     publish: (note?: string | null) => call("POST", `/worlds/${id(worldId)}/versions`, Version, { note: note || null }),
     rename: (name: string) => call("PUT", `/worlds/${id(worldId)}/name`, null, { name }),
     versions: () => call("GET", `/worlds/${id(worldId)}/versions`, z.array(Version)),
+    /** U3: how many of each thing the world holds, by navigation item. */
+    counts: () => call("GET", `/worlds/${id(worldId)}/counts`, AreaCounts),
     campaigns: () => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignCard)),
     newCampaign: (name: string) => call("POST", `/worlds/${id(worldId)}/campaigns`, CampaignCard, { name }),
     campaign: (campaignId: string) => ({
@@ -463,6 +465,8 @@ export function wanderlustClient(o: ClientOptions) {
       updateToLatest: () => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/pin`, CampaignCard),
       /** F1: the campaign's own versions, newest first, and publishing the next. */
       versions: () => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/versions`, z.array(CampaignVersion)),
+      /** U3: how many of each thing the campaign holds, by navigation item. */
+      counts: () => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/counts`, AreaCounts),
       publish: (note?: string | null) => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/versions`, CampaignVersion, { note: note || null }),
       /** F1: what moving the world pin to world version `to` would do; nothing changes. */
       previewUpdate: (to: number) => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/rebase-preview?to=${to}`, RebasePreview),

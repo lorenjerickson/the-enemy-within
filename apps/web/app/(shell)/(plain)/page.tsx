@@ -42,7 +42,7 @@ export default async function Home() {
           {dashboard.worlds.map((w) => (
             <article key={w.id} className="world-block">
               <h3>
-                <Link href={`/worlds/${w.id}/items`}>{w.name}</Link>
+                <Link href={`/worlds/${w.id}`}>{w.name}</Link>
                 {w.lastOpened && <span className="chip">Last opened</span>}
               </h3>
               {w.campaigns.length === 0 ? <p className="muted">No campaigns yet.</p> : (
