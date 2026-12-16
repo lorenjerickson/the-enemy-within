@@ -475,6 +475,18 @@ try {
   const roll7 = (await t.call(`${r3}/checks/roll`, loren, { method: "POST", json: { at: guard3.id, roll: "skill:persuasion", character: first3.id } })).body;
   say(`  ${roll7.name} rolled ${roll7.total} (${roll7.d20}${roll7.modifier >= 0 ? "+" : ""}${roll7.modifier}): ${roll7.revealed ? `revealed ${roll7.revealed.name}` : "nothing"} (bands: ${lie7.fields.name} 1-9, ${truth7.fields.name} 10+)`);
   say(`  again, refused: ${(await t.call(`${r3}/checks/roll`, loren, { method: "POST", json: { at: guard3.id, roll: "skill:persuasion", character: first3.id } })).body.message}`);
+
+  say("\nF6a1: Ada's character joins a run from her Tavern, and leaves it; one run at a time");
+  await t.call(`${cw}/versions`, loren, { method: "POST", json: {} });
+  const r6 = (await t.call(`${cw}/runs`, loren, { method: "POST", json: { name: "The first night" } })).body.id;
+  const r6b = (await t.call(`${cw}/runs`, loren, { method: "POST", json: { name: "Another night" } })).body.id;
+  const joined6 = (await t.call(`${adaMine}/runs/${r6}/join`, adaToken, { method: "POST", json: {} })).body;
+  say(`  her runs: ${joined6.runs.map((r: { name: string; mine: boolean }) => `${r.name}${r.mine ? " (hers)" : ""}`).join(", ")}`);
+  say(`  joining another, refused: ${(await t.call(`${adaMine}/runs/${r6b}/join`, adaToken, { method: "POST", json: {} })).body.message}`);
+  const party6 = (await t.call(`${cw}/runs/${r6}/party`, loren)).body.members;
+  say(`  the GM's party: ${party6.map((m: { character: { name: string }; player: string }) => `${m.character.name} (${m.player})`).join(", ")}`);
+  await t.call(`${adaMine}/leave`, adaToken, { method: "POST", json: {} });
+  say(`  she leaves; the party now: ${(await t.call(`${cw}/runs/${r6}/party`, loren)).body.members.length} characters`);
 } finally {
   await t.app.close();
   await db.drop();
