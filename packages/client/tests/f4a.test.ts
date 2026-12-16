@@ -77,3 +77,9 @@ test("F4c: a campaign's light switched off at its revision; a conflict answers w
   await api.world(w).mapEffects.list(ground);
   assert.equal(seen[2]!.url, `/worlds/${w}/levels/${ground}/map-effects`);
 });
+
+test("F4d: a level's ambient sounds, sounds, notes and controls have their own addresses", async () => {
+  const { api, seen } = recording([{ status: 200, body: [] }, { status: 200, body: [] }, { status: 200, body: [] }, { status: 200, body: [] }]);
+  for (const part of ["ambient", "sounds", "notes", "controls"] as const) await api.world(w)[part].list(ground);
+  assert.deepEqual(seen.map((x) => x.url), ["ambient", "sounds", "notes", "controls"].map((p) => `/worlds/${w}/levels/${ground}/${p}`));
+});
