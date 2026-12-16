@@ -93,3 +93,32 @@ test("the client's live watch rejoins after a dropped connection and hears chang
     await t.app.close();
   }
 });
+
+test("U2: the gateway answers a ping at once with its time, and the client measures the round trip", async () => {
+  const { live } = await import("@wanderlust/client");
+  const t = await setUp([], new Outbox());
+  const base = `http://127.0.0.1:${(t.app.getHttpServer().address() as { port: number }).port}`;
+  const token = await t.token("email|loren", "loren@example.test");
+  const raw = await open(base, token);
+  const conn = live({ baseUrl: base, token: async () => token });
+  try {
+    const before = Date.now();
+    const pong = (await raw.timeout(2000).emitWithAck("live.ping", { sent: 1234 })) as { sent: number; at: number };
+    assert.equal(pong.sent, 1234, "the screen's own time comes back");
+    assert.ok(pong.at >= before && pong.at <= Date.now(), "with the gateway's time");
+
+    const states: string[] = [];
+    const stop = conn.onState((s) => states.push(s));
+    await new Promise<void>((ok) => { const wait = () => (states.includes("connected") ? ok() : setTimeout(wait, 20)); wait(); });
+    const ms = await conn.ping();
+    assert.equal(typeof ms, "number");
+    assert.ok(ms! >= 0 && ms! < 2000, `a round trip in ms (${ms})`);
+    stop();
+    conn.close();
+    assert.equal(await conn.ping(), null, "no connection, no answer");
+  } finally {
+    raw.close();
+    conn.close();
+    await t.app.close();
+  }
+});

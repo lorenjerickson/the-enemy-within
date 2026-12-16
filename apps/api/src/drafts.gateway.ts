@@ -1,6 +1,6 @@
 import { Inject } from "@nestjs/common";
 import { MessageBody, ConnectedSocket, SubscribeMessage, WebSocketGateway, WebSocketServer, type OnGatewayInit } from "@nestjs/websockets";
-import { DraftsJoin, SOCKET_EVENTS, type DraftsChanged, type DraftsJoined, type ScopeRef } from "@wanderlust/contracts";
+import { DraftsJoin, LIVE_EVENTS, LivePing, SOCKET_EVENTS, type LivePong, type DraftsChanged, type DraftsJoined, type ScopeRef } from "@wanderlust/contracts";
 import type { CampaignId, WorldId } from "@wanderlust/domain";
 import { isServiceError, signIn, type Account } from "@wanderlust/services";
 import type { Server, Socket } from "socket.io";
@@ -53,6 +53,13 @@ export class DraftsGateway implements OnGatewayInit, Drafts {
     for (const r of client.rooms) if (r.startsWith("drafts:")) await client.leave(r);
     await client.join(room(s));
     return { ok: true };
+  }
+
+  /** Answers a screen's ping at once (U2): the screen measures the round trip from its own `sent`. */
+  @SubscribeMessage(LIVE_EVENTS.ping)
+  ping(@MessageBody() body: unknown): LivePong {
+    const parsed = LivePing.safeParse(body);
+    return { sent: parsed.success ? parsed.data.sent : 0, at: Date.now() };
   }
 
   changed(change: DraftsChanged) {
