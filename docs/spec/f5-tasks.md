@@ -60,7 +60,10 @@ before the next.
 - **F5e. Reveals in a run** (DR4, DR7, DR8, Q1, Q7, Q10): the run's GM reveals a discovery to chosen characters,
   with the path or reason (table play, the NPC). When the path needs a check, the app prompts the GM instead (DR14):
   "Ask Wren for a Perception check (the Well)?", with Allow and Cancel. Allow asks the player, who rolls with their
-  own Roll button (the GM rolls for the GM's characters), and the total's band is revealed, or nothing; Cancel
+  own Roll button (the GM rolls for the GM's characters), and the total's band is revealed, or nothing. A check with
+  bands is a **blind roll** (DR17): the player presses Roll but sees neither the total nor the band, only what's
+  revealed (or that nothing was); the GM sees the total. So the player can't tell a falsehood from the truth by how
+  well they rolled. Cancel
   reveals nothing and records no attempt. In F5 the prompts come from what the GM does (revealing by hand, an
   Interact, an objective assigned or completed); in F6 they also come from tokens moving and encounters. every attempt is recorded, so a retry is offered when allowed. Revealing gives each grant to the recipients it declares (DR16): an
   item into the inventory of the one who revealed it (by default), modifiers, map knowledge and assertions to
@@ -83,7 +86,8 @@ before the next.
 2. **Only the band a total falls in is revealed**, not every band below it: a roll of 18 reveals the fuller truth,
    not also the falsehood at 1–11.
 3. **A falsehood revealed by a low roll stays in the journal** when a later roll reveals the truth; nothing strikes
-   it automatically (the players work out which to believe). The GM can retract it.
+   it automatically (the players work out which to believe). The GM can retract it. Neither the band nor the total is shown to the
+   player (DR17, blind rolls).
 4. **Retry**: a total that revealed nothing can be retried when the check allows it; a total that revealed something
    (even a falsehood) ends that character's check.
 5. **Several characters at a check** each roll for themselves and each learns their own band.
