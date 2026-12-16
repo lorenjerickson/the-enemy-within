@@ -61,7 +61,7 @@ staging before the next starts.
 
 ## Decisions for Loren
 
-1. **Move "joining and leaving runs" from F7 into F6a (recommended).** Live play without players would be the GM
+1. **Move "joining and leaving runs" from F7 into F6a. Approved by Loren, 2026-12-16.** Live play without players would be the GM
    playing alone, and none of the player screens could be tried. The Tavern stays in F7. The other option is to do
    F7 before F6.
 2. **Budget, slice by slice (recommended).** F5 used about 6 points of the weekly limit (10% to 16%). F6 is several
