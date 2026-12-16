@@ -64,7 +64,7 @@ staging before the next starts.
 1. **Move "joining and leaving runs" from F7 into F6a. Approved by Loren, 2026-12-16.** Live play without players would be the GM
    playing alone, and none of the player screens could be tried. The Tavern stays in F7. The other option is to do
    F7 before F6.
-2. **Budget, slice by slice (recommended).** F5 used about 6 points of the weekly limit (10% to 16%). F6 is several
+2. **Budget, slice by slice. Approved by Loren, 2026-12-16.** F5 used about 6 points of the weekly limit (10% to 16%). F6 is several
    times bigger, likely 20 to 30 points over more than one week. So each slice is its own request: I check usage
    between tasks and stop and report before a slice uses more than 5 points of the weekly limit. You approve each
    slice with "on to F6x". If a slice looks bigger than that when I write its tasks, I split it first.
