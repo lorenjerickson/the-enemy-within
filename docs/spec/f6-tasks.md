@@ -145,6 +145,9 @@ Questions for Loren:
    world that isn't already taking part in a campaign. (This changes F3c's model, where a character is made in a
    campaign, one per player per campaign: characters become the player's, per world, and join a campaign through a
    run.)
+5. Is a character made for a run built only from the world's playable creatures and professions? **Loren
+   (2026-12-16): no; a new character made in answer to an invitation to a run can use the content defined for that
+   run's campaign, and its world.**
 2. Is an invitation to play always to a run, with the campaign implied? Recommended: yes. **Loren: correct (2026-12-16).**
 3. Who can invite someone to be a GM? Recommended: an admin only, as today. **Loren: correct (2026-12-16).**
 4. Can a player still join a run on their own, without an invitation? Recommended: no; joining is by invitation only. **Loren: correct (2026-12-16).**
