@@ -28,8 +28,7 @@ staging before the next starts.
 - **F6a. Players at the table.** A campaign's player joins a run with their character, and leaves it (moved from F7;
   the Tavern stays in F7). The GM opens a session at the run's game time. Players see it on their home page and check
   in (presence). The GM adds an absent player's character to play for them, or keeps someone out. Then the GM begins
-  play, and ends it with a summary of what changed (E1). The player's own blind Roll for a check, moved from F5e2,
-  lands here, since players can now be asked.
+  play, and ends it with a summary of what changed (E1).
 - **F6b. The map in play.** The GM and each player see the level: tokens, fog of war per character, light, darkvision
   and blindness (E6). The GM acts as any token (E2). Free movement walks by the shortest route, cut short by hazards,
   triggers and level links, and played on every screen at the walker's speed (E3). The map is revealed only as the
@@ -42,7 +41,7 @@ staging before the next starts.
   run a script). The held player sees "Waiting for the GM". The same holds apply in rounds (F6f).
 - **F6c. Rolls.** Every save or check for a player's character is a roll request the player rolls with 3D dice. It's
   queued first asked, first rolled, and settled by what it's for. The GM can roll for an absent or slow player. Roll
-  visibility (Y) decides who sees what (E9).
+  visibility (Y) decides who sees what (E9). The player's own blind Roll for a check, moved from F5e2, lands here.
 - **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
   play: set health, add or remove an effect, set allegiance, hide or reveal a token, clear an area, run a console
@@ -77,3 +76,39 @@ staging before the next starts.
 - Several encounters on one level (50), reactions that watch others (S), item damage (M): Tier 2's "waiting on the
   new base" list, after F8.
 - Action VFX (31) and softer hazard edges (30): Tier 3.
+
+## F6a's tasks (approved with the plan, 2026-12-16; baseline 16% weekly, stop before 21%)
+
+F6a is split in two, since it looks bigger than 5 points as one piece.
+
+**F6a1. Joining and leaving a run.**
+
+1. *Store.* A run's players: who joined, with which character, when they joined and left (both stores, and a
+   migration). A player's standing at a run (`playsHere`) is proved from it, so a player reaches a run only while
+   their character is in it. Run events `RunJoined` and `RunLeft` (the log: "Wren joined the run").
+2. *API.* A joined campaign player joins a run of that campaign with their character, if the run hasn't ended and
+   they aren't in another run of the campaign that's in session; they leave it when no session is being played. The
+   GM can take a player's character out. The run's characters list the players' characters too, marked as the
+   player's: the GM sees them but can't edit them (the player's sheet stays theirs). "The whole party" for a reveal
+   or an objective is now the run's players' characters, instead of the fallback F5e used.
+3. *Screens.* On a player's home page, under each campaign: its runs, with "Join with NAME" or "Leave this run"
+   ("You can't leave while a session is being played." when that's why). A player's run page: the run's name, its
+   game time, whether a session is open, and the party. On the GM's run page: the party, with "Take NAME out of the
+   run" (a confirm dialog).
+4. Tests on both stores, a demo chapter, BACKLOG; browser check with a second, player account.
+
+Leaving a run folds what the character gained back into their sheet (Loren, 2026-12-08). Until play changes a
+character (health in play, items picked up: F6d and F6f), there's nothing to fold back. Each later slice that adds a
+gain folds it back on leaving.
+
+**F6a2. The lobby and sessions.**
+
+1. The GM opens a session (the lobby). Players in the run see "Session N is open" on their home page and their run
+   page, and press "Check in". The GM sees who's here, and for each absent player can "Play for NAME" or "Keep NAME
+   out", or undo either. "Begin play" closes the lobby. Events: `SessionOpened`, `CheckedIn`, `PlayedFor`, `KeptOut`.
+2. "End the session" writes its summary from what changed while it was played: discoveries revealed, objectives
+   settled, health changed, game time passed. The GM can add their own words. The run's log shows each session's
+   summary.
+3. Tests, a demo chapter, BACKLOG; browser check with the player account.
+
+The player's own blind Roll for a check (moved from F5e2) goes to F6c, with the roll requests it needs.
