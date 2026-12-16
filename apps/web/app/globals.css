@@ -327,3 +327,6 @@ input.short { width: 5rem; }
 /* F5c: a discovery's grants */
 ol.grants { padding-left: 1.25rem; }
 .grant { display: flex; flex-direction: column; gap: 0.25rem; width: 100%; }
+/* F5d: a thing's checks as bands */
+.check-bands table { border-collapse: collapse; margin: 0.25rem 0 0.75rem; }
+.check-bands th, .check-bands td { text-align: left; padding: 0.2rem 0.75rem 0.2rem 0; }

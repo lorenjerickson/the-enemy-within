@@ -671,7 +671,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
           onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart}
           onAddAmbient={addAmbient} onAddControl={addControl} />
         <AreasPanel can={cannot} tool={partTool} parts={parts} chosen={chosen} busy={busy} onCopy={copyHazard}
-          targets={{ doors: pieces.filter((x) => x.fields.kind === "door").map((x, i) => ({ id: x.id, name: x.fields.name || `Door ${i + 1}` })), scripts, effects, audio }}
+          targets={{ doors: pieces.filter((x) => x.fields.kind === "door").map((x, i) => ({ id: x.id, name: x.fields.name || `Door ${i + 1}` })), scripts, effects, audio, discoveries: discoveries.map((d) => ({ id: d.id, name: d.name })) }}
           onTool={(t) => { setPartTool(t); setLine(null); if (t) { setMode("measure"); setTool(null); setSelected(null); } }}
           onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart} />
         <PlacementsPanel can={cannot} tool={partTool} cast={cast} parts={parts} chosen={chosen} busy={busy} campaign={!!scope.campaignId}

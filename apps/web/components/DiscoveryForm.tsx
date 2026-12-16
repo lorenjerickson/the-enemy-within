@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ATTACHABLE, ATTACHABLE_LABELS, DEADLINE_UNITS, DEFAULT_RECIPIENT, GRANT_LABELS, RECIPIENTS, RECIPIENT_LABELS, VERACITIES,
+  ATTACHABLE, ATTACHABLE_LABELS, DEADLINE_UNITS, DEFAULT_RECIPIENT, GRANT_LABELS, PATH_KINDS, PATH_LABELS, type Path, type PathKind, RECIPIENTS, RECIPIENT_LABELS, VERACITIES,
   type Attachable, type AttachableThing, type AttachedName, type Discovery, type DeadlineUnit, type Grant, type GrantKind, type ScopeRef, type Veracity,
 } from "@wanderlust/contracts";
 import { MODIFIER_TARGET_GROUPS, isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
@@ -15,11 +15,11 @@ import { useConfirm } from "./Confirm";
  * changed (Q16): the GM adds their own that links to it.
  */
 
-type Form = { name: string; text: string; gmText: string; on: AttachedName[]; grants: Grant[] };
+type Form = { name: string; text: string; gmText: string; on: AttachedName[]; grants: Grant[]; paths: Path[] };
 const formOf = (d: Discovery | null, preset: AttachedName | null): Form =>
-  d ? { name: d.fields.name, text: d.fields.text, gmText: d.fields.gmText, on: d.on, grants: d.fields.grants } : { name: "", text: "", gmText: "", on: preset ? [preset] : [], grants: [] };
+  d ? { name: d.fields.name, text: d.fields.text, gmText: d.fields.gmText, on: d.on, grants: d.fields.grants, paths: d.fields.paths } : { name: "", text: "", gmText: "", on: preset ? [preset] : [], grants: [], paths: [] };
 const same = (a: Form, b: Form) => a.name === b.name && a.text === b.text && a.gmText === b.gmText && a.on.map((o) => o.id).join() === b.on.map((o) => o.id).join()
-  && JSON.stringify(a.grants) === JSON.stringify(b.grants);
+  && JSON.stringify(a.grants) === JSON.stringify(b.grants) && JSON.stringify(a.paths) === JSON.stringify(b.paths);
 
 /** F5c: what the GM can point a grant at here. */
 export type GrantChoices = { items: { id: string; name: string }[]; places: { kind: "location" | "level"; id: string; name: string }[]; objectives: { id: string; name: string }[] };
@@ -80,7 +80,8 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited, choices
   const save = () =>
     start(async () => {
       setNote(null);
-      const fields = { name: form.name, text: form.text, gmText: form.gmText, on: form.on.map((o) => ({ kind: o.kind, id: o.id })), grants: form.grants };
+      if (unfinished(form.paths)) return setNote({ text: "Choose who or what each way it's revealed is about.", error: true });
+      const fields = { name: form.name, text: form.text, gmText: form.gmText, on: form.on.map((o) => ({ kind: o.kind, id: o.id })), grants: form.grants, paths: form.paths };
       const r = loaded ? await saveDiscovery(scope, loaded, fields) : await addDiscovery(scope, fields);
       if (!r.ok) return setNote({ text: r.message, error: true });
       if (!loaded) return router.replace(`${base}/discoveries/${r.value.id}`);
@@ -109,6 +110,8 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited, choices
         <p className="prose">{form.gmText || <span className="muted">(Nothing yet)</span>}</p>
         <p><strong>Attached to</strong></p>
         {form.on.length ? <ul>{form.on.map((o) => <li key={o.id}>{ATTACHABLE_LABELS[o.kind]}: {named(o)}</li>)}</ul> : <p className="muted">Nothing.</p>}
+        <p><strong>How it&apos;s revealed</strong></p>
+        <ul>{form.paths.map((x, i) => <li key={i}>{pathLine(x, loaded?.names ?? {})}</li>)}<Triggers loaded={loaded} base={base} /><li>By you, at the table</li></ul>
         <p><strong>What it gives</strong></p>
         {form.grants.length ? <ul>{form.grants.map((g, i) => <li key={i}>{grantLine(g, loaded?.names ?? {})}</li>)}</ul> : <p className="muted">Nothing.</p>}
         <Completes loaded={loaded} base={base} />
@@ -149,6 +152,7 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited, choices
             )}
           </p>
         </div>
+        <PathsEditor scope={scope} paths={form.paths} names={loaded?.names ?? {}} choices={choices} triggers={<Triggers loaded={loaded} base={base} />} onChange={(paths) => setForm({ ...form, paths })} />
         <GrantsEditor scope={scope} grants={form.grants} names={loaded?.names ?? {}} choices={choices} onChange={(grants) => setForm({ ...form, grants })} />
         <Completes loaded={loaded} base={base} />
         {scope.campaignId && !scope.runId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
@@ -313,7 +317,10 @@ function GrantFields({ scope, g, names, choices, onChange }: { scope: ScopeRef; 
 }
 
 /** What an assertion is about: the world at large, or one thing here, picked by kind and name. */
-function SubjectPicker({ scope, subject, names, onChange }: { scope: ScopeRef; subject: { kind: string; id: string } | null; names: Record<string, string>; onChange: (s: { kind: string; id: string } | null) => void }) {
+function SubjectPicker({ scope, subject, names, onChange, label = "About", kinds = ATTACHABLE, none = "The world at large" }: {
+  scope: ScopeRef; subject: { kind: string; id: string } | null; names: Record<string, string>; onChange: (s: { kind: string; id: string } | null) => void;
+  label?: string; kinds?: readonly Attachable[]; /** No choice of nothing: one must be chosen. */ none?: string | null;
+}) {
   const [kind, setKind] = useState<Attachable | "">((subject?.kind as Attachable) ?? "");
   const [things, setThings] = useState<AttachableThing[] | null>(null);
   const [, start] = useTransition();
@@ -328,9 +335,9 @@ function SubjectPicker({ scope, subject, names, onChange }: { scope: ScopeRef; s
   };
   return (
     <p className="actions">
-      <label className="inline">About <select value={kind} onChange={(e) => load(e.target.value as Attachable | "")}>
-        <option value="">The world at large</option>
-        {ATTACHABLE.map((k) => <option key={k} value={k}>{ATTACHABLE_LABELS[k]}</option>)}
+      <label className="inline">{label} <select value={kind} onChange={(e) => load(e.target.value as Attachable | "")}>
+        <option value="">{none ?? "Choose what kind"}</option>
+        {kinds.map((k) => <option key={k} value={k}>{ATTACHABLE_LABELS[k]}</option>)}
       </select></label>
       {kind && (things ? (
         <select aria-label="Which one" value={subject?.kind === kind ? subject.id : ""} onChange={(e) => onChange(e.target.value ? { kind, id: e.target.value } : null)}>
@@ -339,5 +346,101 @@ function SubjectPicker({ scope, subject, names, onChange }: { scope: ScopeRef; s
         </select>
       ) : subject?.kind === kind ? <span>{names[subject.id] ?? "…"} <button type="button" className="secondary small" onClick={() => load(kind)}>Change</button></span> : <span className="muted">Looking…</span>)}
     </p>
+  );
+}
+
+/** F5d: one way it's revealed, in a line, as the GM reads it. */
+function pathLine(x: Path, names: Record<string, string>): string {
+  const n = (id: string) => names[id] ?? "Gone";
+  const how = x.kind === "npc" ? `Talking to ${n(x.character)}` : x.kind === "objective" ? `When ${n(x.objective)} is ${x.when}`
+    : x.kind === "proximity" ? `Coming within ${x.feet} ft` : x.kind === "encounter" ? `Meeting ${n(x.who.id)}` : x.kind === "interact" ? `Interacting with ${n(x.thing.id)}`
+    : x.kind === "possession" ? `Getting hold of ${n(x.item)}` : `Equipping ${n(x.item)}`;
+  if (!x.check) return `${how}, automatically`;
+  const roll = isModifierTarget(x.check.roll) ? targetLabel(x.check.roll) : x.check.roll;
+  return `${how}, on a ${roll} total of ${x.check.to === null ? `${x.check.from} or more` : `${x.check.from} to ${x.check.to}`}`;
+}
+
+/** The map triggers that reveal it, set on each trigger. */
+function Triggers({ loaded, base }: { loaded: Discovery | null; base: string }) {
+  if (!loaded?.triggers.length) return null;
+  return <>{loaded.triggers.map((t) => <li key={t.id}>The map trigger <a href={`${base}/maps/levels/${t.level}`}>{t.name}</a> (set on the trigger)</li>)}</>;
+}
+
+const ROLLABLE = MODIFIER_TARGET_GROUPS.filter(([group]) => group === "Attributes" || group === "Skills");
+const NONE = "00000000-0000-0000-0000-000000000000";
+const blankPath = (kind: PathKind, c: GrantChoices): Path => {
+  const check = null;
+  switch (kind) {
+    case "npc": return { kind, character: "", check };
+    case "objective": return { kind, objective: c.objectives[0]?.id ?? "", when: "completed", check };
+    case "proximity": return { kind, feet: 10, check };
+    case "encounter": return { kind, who: { kind: "creature", id: "" }, check };
+    case "interact": return { kind, thing: { kind: "", id: "" }, check };
+    case "possession": case "equipping": return { kind, item: c.items[0]?.id ?? "", check };
+  }
+};
+/** A path still missing who or what it's about. */
+export const unfinished = (paths: Path[]) => paths.some((x) =>
+  (x.kind === "npc" && !x.character) || (x.kind === "objective" && !x.objective) || (x.kind === "encounter" && !x.who.id) || (x.kind === "interact" && !x.thing.id)
+  || ((x.kind === "possession" || x.kind === "equipping") && !x.item));
+void NONE;
+
+/** F5d: "How it's revealed": each way, automatic or behind a check; the GM can always reveal it by hand. */
+function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
+  scope: ScopeRef; paths: Path[]; names: Record<string, string>; choices: GrantChoices; triggers: React.ReactNode; onChange: (p: Path[]) => void;
+}) {
+  const [adding, setAdding] = useState<PathKind | "">("");
+  const put = (i: number, x: Path) => onChange(paths.map((y, j) => (j === i ? x : y)));
+  const num = (v: string) => Math.round(Number(v) || 0);
+  return (
+    <div className="field-block">
+      <span>How it&apos;s revealed</span>
+      <p className="muted">You can always reveal it by hand at the table. Add the ways play reveals it, automatically or on a check.</p>
+      <ul>{triggers}</ul>
+      <ol className="structure-list grants">
+        {paths.map((x, i) => (
+          <li key={i}>
+            <div className="grant">
+              <strong>{PATH_LABELS[x.kind]}</strong>
+              {x.kind === "npc" && <SubjectPicker scope={scope} label="Whom" kinds={["character"]} none={null} names={names} subject={x.character ? { kind: "character", id: x.character } : null} onChange={(t) => put(i, { ...x, character: t?.id ?? "" })} />}
+              {x.kind === "encounter" && <SubjectPicker scope={scope} label="Whom" kinds={["creature", "character"]} none={null} names={names} subject={x.who.id ? x.who : null} onChange={(t) => put(i, { ...x, who: t ? { kind: t.kind as "creature" | "character", id: t.id } : { kind: "creature", id: "" } })} />}
+              {x.kind === "interact" && <SubjectPicker scope={scope} label="With" none={null} names={names} subject={x.thing.id ? x.thing : null} onChange={(t) => put(i, { ...x, thing: t ?? { kind: "", id: "" } })} />}
+              {x.kind === "proximity" && <p className="actions"><label className="inline">Within <input type="number" className="short" min={0} value={x.feet} onChange={(e) => put(i, { ...x, feet: Math.max(0, num(e.target.value)) })} /> feet of where it is</label></p>}
+              {x.kind === "objective" && (
+                <p className="actions">
+                  <label className="inline">When <select value={x.objective} onChange={(e) => put(i, { ...x, objective: e.target.value })}>{choices.objectives.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+                  <label className="inline">is <select value={x.when} onChange={(e) => put(i, { ...x, when: e.target.value as "assigned" | "completed" })}><option value="assigned">assigned</option><option value="completed">completed</option></select></label>
+                </p>
+              )}
+              {(x.kind === "possession" || x.kind === "equipping") && (
+                <p className="actions"><label className="inline">Item <select value={x.item} onChange={(e) => put(i, { ...x, item: e.target.value })}>{choices.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label></p>
+              )}
+              <p className="actions">
+                <label className="inline"><input type="checkbox" checked={!!x.check} onChange={(e) => put(i, { ...x, check: e.target.checked ? { roll: "skill:perception", from: 12, to: null } : null })} /> Needs a check</label>
+                {x.check && (
+                  <>
+                    <select aria-label="What's rolled" value={x.check.roll} onChange={(e) => put(i, { ...x, check: { ...x.check!, roll: e.target.value } })}>
+                      {ROLLABLE.map(([group, opts]) => <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>)}
+                    </select>
+                    <label className="inline">total from <input type="number" className="short" value={x.check.from} onChange={(e) => put(i, { ...x, check: { ...x.check!, from: num(e.target.value) } })} /></label>
+                    <label className="inline">to <input type="number" className="short" placeholder="and up" value={x.check.to ?? ""} onChange={(e) => put(i, { ...x, check: { ...x.check!, to: e.target.value === "" ? null : num(e.target.value) } })} /></label>
+                    <span className="muted">(leave the end empty for &quot;and up&quot;)</span>
+                  </>
+                )}
+                {!x.check && <span className="muted">Revealed automatically</span>}
+                <button type="button" className="secondary small" onClick={() => onChange(paths.filter((_, j) => j !== i))}>Take it off</button>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="actions">
+        <select aria-label="Way it's revealed" value={adding} onChange={(e) => setAdding(e.target.value as PathKind | "")}>
+          <option value="">Choose a way it&apos;s revealed</option>
+          {PATH_KINDS.map((k) => <option key={k} value={k} disabled={(k === "objective" && !choices.objectives.length) || ((k === "possession" || k === "equipping") && !choices.items.length)}>{PATH_LABELS[k]}</option>)}
+        </select>
+        <button type="button" className="secondary" disabled={!adding} onClick={() => { if (adding) onChange([...paths, blankPath(adding, choices)]); setAdding(""); }}>Add</button>
+      </p>
+    </div>
   );
 }

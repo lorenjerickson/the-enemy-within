@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Attachable, ATTACHABLE_LABELS, type AttachedName, type Discovery } from "@wanderlust/contracts";
+import { Attachable, ATTACHABLE_LABELS, PATH_LABELS, type AttachedName, type Discovery, type ThingCheck } from "@wanderlust/contracts";
+import { isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
 import { must } from "../lib/api";
 import { draftsAt, type Place } from "../lib/scope";
 import { DiscoveryForm } from "./DiscoveryForm";
@@ -84,8 +85,10 @@ export async function DiscoveryPage({ p, id, on }: { p: Place; id: string | null
 
 /** A thing's discoveries (an item's, a creature's, a character's, a level's), with "New discovery here". */
 export async function DiscoveriesHere({ p, kind, id }: { p: Place; kind: Attachable; id: string }) {
-  const r = await (await draftsAt(p.scope)).discoveries.list(id);
+  const drafts = await draftsAt(p.scope);
+  const r = await drafts.discoveries.list(id);
   if (!r.ok) return null;
+  const checks = await drafts.discoveries.checks(id);
   return (
     <section className="discoveries-here" aria-label="Discoveries">
       <h3>Discoveries</h3>
@@ -95,6 +98,38 @@ export async function DiscoveriesHere({ p, kind, id }: { p: Place; kind: Attacha
         </ul>
       ) : <p className="muted">Nothing to discover on this {ATTACHABLE_LABELS[kind].toLowerCase()} yet.</p>}
       <p className="actions"><Link className="button secondary" href={`${p.base}/discoveries/new?on=${kind}:${id}`}>New discovery here</Link></p>
+      {checks.ok && checks.value.map((c) => <Bands key={c.roll} p={p} check={c} />)}
     </section>
+  );
+}
+
+/** F5d: one check at a thing, its bands in order, gaps shown as "reveals nothing". */
+function Bands({ p, check }: { p: Place; check: ThingCheck }) {
+  type Row = { from: number; to: number | null; band: ThingCheck["bands"][number] | null };
+  const rows: Row[] = [];
+  let next = Math.min(1, check.bands[0]?.from ?? 1);
+  for (const b of check.bands) {
+    if (b.from > next) rows.push({ from: next, to: b.from - 1, band: null });
+    rows.push({ from: b.from, to: b.to, band: b });
+    next = b.to === null ? Infinity : b.to + 1;
+  }
+  if (next !== Infinity) rows.push({ from: next, to: null, band: null });
+  const span = (r: Row) => (r.to === null ? `${r.from} and up` : r.from === r.to ? `${r.from}` : `${r.from} to ${r.to}`);
+  return (
+    <div className="check-bands">
+      <h4>{isModifierTarget(check.roll) ? targetLabel(check.roll) : check.roll} check</h4>
+      <table>
+        <thead><tr><th>Total</th><th>Reveals</th><th>When</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.from}>
+              <td>{span(r)}</td>
+              {r.band ? <><td><Link href={`${p.base}/discoveries/${r.band.discovery.id}`}>{r.band.discovery.name}</Link></td><td>{PATH_LABELS[r.band.path]}</td></>
+                : <td colSpan={2} className="muted">Reveals nothing</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

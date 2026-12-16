@@ -448,6 +448,15 @@ try {
   ] } } })).body;
   say(`  ${given5.fields.grants.length} grants: ${given5.fields.grants.map((g: { kind: string; to: string }) => `${g.kind} to ${g.to}`).join(", ")}; completes ${given5.completes.map((c: { name: string }) => c.name).join(", ")}`);
   say(`  a statement naming nothing here, refused: ${(await t.call(`${w}/discoveries/${clue5.id}`, loren, { method: "PATCH", ifMatch: given5.revision, json: { fields: { grants: [{ kind: "assertion", subject: null, statement: "Ask [[Nobody]].", holder: "", veracity: "truth", to: "learners" }] } } })).body.message}`);
+
+  say("\nF5d: how the scratches are found: coming near the rats, on Perception bands");
+  const lie5 = (await t.call(`${w}/discoveries`, loren, { method: "POST", json: { fields: { name: "Just a draught", on: [{ kind: "creature", id: rat.id }],
+    paths: [{ kind: "proximity", feet: 10, check: { roll: "skill:perception", from: 1, to: 11 } }] } } })).body;
+  const clue5c = (await t.call(`${w}/discoveries/${clue5.id}`, loren)).body;
+  await t.call(`${w}/discoveries/${clue5.id}`, loren, { method: "PATCH", ifMatch: clue5c.revision, json: { fields: { on: [{ kind: "creature", id: rat.id }], paths: [{ kind: "proximity", feet: 10, check: { roll: "skill:perception", from: 12, to: null } }] } } });
+  const bands5 = (await t.call(`${w}/discoveries/checks?at=${rat.id}`, loren)).body;
+  say(`  ${bands5.map((c: { roll: string; bands: { from: number; to: number | null; discovery: { name: string } }[] }) => `${c.roll}: ${c.bands.map((b) => `${b.from}${b.to === null ? "+" : `-${b.to}`} ${b.discovery.name}`).join(", ")}`).join("; ")}`);
+  say(`  an overlapping band, refused: ${(await t.call(`${w}/discoveries/${lie5.id}`, loren, { method: "PATCH", ifMatch: lie5.revision, json: { fields: { paths: [{ kind: "proximity", feet: 10, check: { roll: "skill:perception", from: 1, to: 14 } }] } } })).body.message}`);
 } finally {
   await t.app.close();
   await db.drop();

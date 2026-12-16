@@ -779,7 +779,7 @@ function Checks<T extends string>({ all, labels, value, onCommit }: { all: reado
 const TRAITS = Object.keys(TRAIT_LABELS) as TerrainTrait[];
 const pickFrom = <T extends string>(o: Record<T, string>, keys: T[]) => Object.fromEntries(keys.map((k) => [k, o[k]])) as Record<T, string>;
 
-export type AreaTargets = { doors: Choice[]; scripts: Choice[]; effects: Choice[]; audio: Choice[] };
+export type AreaTargets = { doors: Choice[]; scripts: Choice[]; effects: Choice[]; audio: Choice[]; /** F5d: for "Reveal a discovery". */ discoveries: Choice[] };
 
 export function AreasPanel({ can, tool, onTool, parts, targets, chosen, onChoose, onChange, onRemove, onRevert, onCopy, busy }: {
   can: string | null; tool: PartTool | null; onTool: (t: PartTool | null) => void; parts: Parts; targets: AreaTargets;
@@ -815,7 +815,7 @@ export function AreasPanel({ can, tool, onTool, parts, targets, chosen, onChoose
     const k = STEP_TARGET[d];
     const named = (list: { id: string; fields: { name?: string } }[], none: string) => list.map((x, i) => ({ id: x.id, name: x.fields.name || `${none} ${i + 1}` }));
     return k === "structure" ? targets.doors : k === "light" ? named(parts.lights, "Light") : k === "map_effect" ? named(parts.effects, "Map effect")
-      : k === "hazard" ? named(parts.hazards, "Hazard") : k === "script" ? targets.scripts : [];
+      : k === "hazard" ? named(parts.hazards, "Hazard") : k === "script" ? targets.scripts : k === "discovery" ? targets.discoveries : [];
   };
   const drawing = tool?.kind === "area";
   return (
