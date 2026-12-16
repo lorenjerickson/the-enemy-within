@@ -142,3 +142,54 @@ for (const [where, stores] of [
     }
   });
 }
+
+for (const [where, stores] of [
+  ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
+  ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
+] as const) {
+  test(`F4e ${where}: two guards placed, a character placed and two in the party's start; a run's tokens made and set out again when it's updated`, async () => {
+    const s = await stores();
+    const t = await inn(s.repos);
+    try {
+      const { NEW_CREATURE } = await import("@wanderlust/contracts");
+      const guard = (await t.call(`${t.at}/creatures`, t.loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Guard" } } })).body;
+      const hero = (await t.call(`${t.at}/creatures`, t.loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Hero", playable: true } } })).body;
+      const add = (at: string, part: string, fields: Record<string, unknown>) => t.call(`${at}/${part}`, t.loren, { method: "POST", json: { fields: { level: t.ground.id, ...fields } } });
+      const g1 = await add(t.at, "placements", { at: { x: 10, y: 10 }, creature: guard.id });
+      assert.deepEqual([g1.status, g1.body.of, g1.body.fields.name], [201, "Guard", ""], JSON.stringify(g1.body));
+      await add(t.at, "placements", { at: { x: 20, y: 10 }, creature: guard.id, name: "Guard 2" });
+      assert.equal((await add(t.at, "placements", { at: { x: 1, y: 1 } })).status, 400, "a placement of nothing is refused");
+      assert.equal((await add(t.at, "party-start", { a: { x: 0, y: 0 }, b: { x: 0, y: 5 } })).status, 400, "a party's start with no width is refused");
+      await t.call(`${t.at}/versions`, t.loren, { method: "POST", json: {} });
+
+      const c = (await t.call(`${t.at}/campaigns`, t.loren, { method: "POST", json: { name: "Shadows" } })).body.id as string;
+      const ca = `${t.at}/campaigns/${c}`;
+      const character = (name: string) => t.call(`${ca}/characters`, t.loren, { method: "POST", json: { fields: { name, creature: hero.id, rank: null } } });
+      const [ada, bo, cy] = [(await character("Ada")).body, (await character("Bo")).body, (await character("Cy")).body];
+      assert.equal((await add(t.at, "placements", { at: { x: 1, y: 1 }, character: ada.id })).status, 400, "a world doesn't place a campaign's characters");
+      const placedAda = await add(ca, "placements", { at: { x: 30, y: 30 }, character: ada.id });
+      assert.deepEqual([placedAda.status, placedAda.body.of], [201, "Ada"]);
+      const start = await add(ca, "party-start", { a: { x: 0, y: 0 }, b: { x: 10, y: 10 } });
+      assert.equal(start.status, 201, JSON.stringify(start.body));
+      assert.equal((await t.call(`${t.at}/levels/${t.ground.id}/placements`, t.loren)).body.length, 2, "the world sees its two guards");
+      await t.call(`${ca}/versions`, t.loren, { method: "POST", json: {} });
+
+      const run = (await t.call(`${ca}/runs`, t.loren, { method: "POST", json: { name: "Session 1" } })).body.id as string;
+      const tokens = (await t.call(`${ca}/runs/${run}/tokens`, t.loren)).body as { name: string; at: { x: number; y: number }; from: string }[];
+      assert.deepEqual(tokens.map((x) => `${x.name} ${x.from} ${x.at.x},${x.at.y}`).sort(),
+        ["Ada placement 30,30", "Bo party 2.5,2.5", "Cy party 7.5,2.5", "Guard 2 placement 20,10", "Guard placement 10,10"]);
+      void bo; void cy;
+
+      await add(ca, "placements", { at: { x: 40, y: 40 }, creature: guard.id, name: "Guard 3" });
+      await t.call(`${ca}/versions`, t.loren, { method: "POST", json: {} });
+      const updated = await t.call(`${ca}/runs/${run}/rebase`, t.loren, { method: "POST", json: { to: 2 } });
+      assert.equal(updated.status, 200, JSON.stringify(updated.body));
+      assert.equal(((await t.call(`${ca}/runs/${run}/tokens`, t.loren)).body as unknown[]).length, 6, "the run's tokens set out again from version 2");
+      const log = (await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; why?: string; count?: number } }[];
+      assert.deepEqual(log.filter((e) => e.what.type === "tokens").map((e) => `${e.what.why} ${e.what.count}`).sort(), ["made 5", "updated 6"]);
+    } finally {
+      await t.app.close();
+      await s.drop();
+    }
+  });
+}

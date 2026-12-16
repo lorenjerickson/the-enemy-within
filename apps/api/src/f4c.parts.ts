@@ -2,14 +2,15 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req } fro
 import {
   AMBIENT_DEFAULTS, CONTROL_DEFAULTS, ChangeAmbient, ChangeControl, ChangeLight, ChangeMapEffect, ChangeNote, ChangeSound, ChangeTile,
   CreateAmbient, CreateControl, CreateLight, CreateMapEffect, CreateNote, CreateSound, CreateTile, EFFECT_DEFAULTS, IF_MATCH, LIGHT_DEFAULTS,
-  NOTE_DEFAULTS, SOUND_DEFAULTS,
+  NOTE_DEFAULTS, SOUND_DEFAULTS, ChangePartyStart, ChangePlacement, CreatePartyStart, CreatePlacement, PLACEMENT_DEFAULTS,
   type Light, type LightFields, type MapEffect, type MapEffectFields, type ScopeRef, type Tile, type TileFields,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
 import {
-  VIEW_SECONDS, getMedia, invalid, mediaKey, notFound,
-  type AuthoringScope, type CampaignScope, type FoldedArtifact, type FoldedLink, type ObjectStore, type WorldScope,
+  VIEW_SECONDS, command, getMedia, invalid, mediaKey, notFound,
+  type AuthoringScope, type CampaignScope, type FoldedArtifact, type FoldedLink, type ObjectStore, type RunScope, type WorldScope,
 } from "@wanderlust/services";
+import type { RunToken } from "@wanderlust/engine/run";
 import type { z } from "zod";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -22,7 +23,7 @@ import { DRAFTS, OBJECTS, REPOS, type Drafts, type Repos } from "./deps.ts";
  * three paths, and which part it is comes from the path.
  */
 
-type PartKind = "tile" | "light" | "map_effect" | "sound" | "note" | "control";
+type PartKind = "tile" | "light" | "map_effect" | "sound" | "note" | "control" | "placement" | "party_start";
 type Fields = TileFields | LightFields | MapEffectFields | Record<string, unknown>;
 type Answer = Tile | Light | MapEffect | Record<string, unknown>;
 type Spec = {
@@ -32,7 +33,7 @@ type Spec = {
   /** Field names kept in the artifact (the rest are links). */
   stored: readonly string[];
   /** Fields given by links: each name, its link kind, and whether there are many. */
-  linked?: { field: string; link: string; many?: (f: Record<string, unknown>) => string[] }[];
+  linked?: { field: string; link: string; many?: (f: Record<string, unknown>) => string[]; optional?: boolean }[];
   /** F4d: sounds of one kind (positional, or ambient playlists) share the "sound" artifact kind, told apart by a field. */
   marked?: { field: string; value: boolean };
   /** Fields that are stored another way (an ambient sound's clips: "clip" links in order, their modes in "modes"). */
@@ -52,6 +53,10 @@ const SPECS: Spec[] = [
   { kind: "sound", path: "sounds", what: "sound", create: CreateSound as never, change: ChangeSound as never, defaults: SOUND_DEFAULTS, stored: ["at", "reach", "volume", "loop", "name"],
     marked: { field: "ambient", value: false }, linked: [{ field: "audio", link: "audio" }] },
   { kind: "note", path: "notes", what: "note", create: CreateNote as never, change: ChangeNote as never, defaults: NOTE_DEFAULTS, stored: ["a", "b", "text"] },
+  // F4e
+  { kind: "placement", path: "placements", what: "placement", create: CreatePlacement as never, change: ChangePlacement as never, defaults: PLACEMENT_DEFAULTS, stored: ["at", "name"],
+    linked: [{ field: "creature", link: "creature", optional: true }, { field: "character", link: "character", optional: true }] },
+  { kind: "party_start", path: "party-start", what: "party start", create: CreatePartyStart as never, change: ChangePartyStart as never, defaults: {}, stored: ["a", "b"] },
   { kind: "control", path: "controls", what: "control", create: CreateControl as never, change: ChangeControl as never, defaults: CONTROL_DEFAULTS, stored: ["edge", "label", "icon"], linked: [{ field: "script", link: "script" }] },
 ];
 const paths = (shape: (p: string) => string) => SPECS.map((s) => shape(s.path));
@@ -75,12 +80,12 @@ const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: 
 function fieldsOf(sp: Spec, f: FoldedArtifact<PartKind>): Fields {
   const raw = f.fields as Record<string, unknown>;
   const own = Object.fromEntries(sp.stored.map((k) => [k, raw[k] ?? sp.defaults[k] ?? (k === "order" ? 0 : null)]));
-  const linked = Object.fromEntries((sp.linked ?? []).filter((l) => !l.many).map((l) => [l.field, pick(f.links, l.link)[0] ?? ""]));
+  const linked = Object.fromEntries((sp.linked ?? []).filter((l) => !l.many).map((l) => [l.field, pick(f.links, l.link)[0] ?? (l.optional ? null : "")]));
   return { ...own, ...linked, ...(sp.fromStored?.(raw, f.links) ?? {}), level: pick(f.links, "level")[0] ?? "" } as Fields;
 }
 const linksOf = (sp: Spec, f: Record<string, unknown>) => [
   { kind: "level", to: f.level as ArtifactId },
-  ...(sp.linked ?? []).flatMap((l) => (l.many ? l.many(f) : [f[l.field] as string]).map((to) => ({ kind: l.link, to: to as ArtifactId }))),
+  ...(sp.linked ?? []).flatMap((l) => (l.many ? l.many(f) : [f[l.field] as string]).filter(Boolean).map((to) => ({ kind: l.link, to: to as ArtifactId }))),
 ];
 const onLevel = (f: FoldedArtifact<PartKind>, levelId: string) => pick(f.links, "level")[0] === levelId;
 /** Whether an artifact of the spec's kind is one of its parts (F4d's two kinds of sound). */
@@ -101,6 +106,10 @@ class PartsRoutes {
     if (sp.kind === "tile") return { ...base, imageUrl: await url(x.image) } as Answer;
     if (sp.path === "sounds") return { ...base, audioUrl: await url(x.audio) };
     if (sp.path === "ambient") return { ...base, clipUrls: await Promise.all(((x.clips ?? []) as { audio: string }[]).map((c) => url(c.audio))) };
+    if (sp.kind === "placement") {
+      const of = x.creature ? await this.repos.authoring.get(s, "creature", x.creature as ArtifactId) : x.character ? await this.repos.authoring.get(s, "character", x.character as ArtifactId) : null;
+      return { ...base, of: of ? String((of.fields as Record<string, unknown>).name) : null };
+    }
     if (sp.kind === "control") {
       const script = x.script ? await this.repos.authoring.get(s, "script", x.script as ArtifactId) : null;
       return { ...base, scriptName: script ? String((script.fields as Record<string, unknown>).name) : null };
@@ -119,6 +128,16 @@ class PartsRoutes {
       const clips = (f.clips ?? []) as Clip[];
       if (new Set(clips.map((c) => c.audio)).size < clips.length) throw invalid("A clip is in an ambient sound once.");
       for (const c of clips) if (!(await this.media(s, c.audio, "audio"))) throw invalid("An ambient sound's clips are clips of the world's media: choose them there.");
+    }
+    if (sp.kind === "placement") {
+      if (Boolean(f.creature) === Boolean(f.character)) throw invalid("A placement is of one creature or one character: choose one.");
+      if (f.character && s.level !== "campaign") throw invalid("A world places creatures: place characters in a campaign.");
+      const of = f.creature ? await this.repos.authoring.get(s, "creature", f.creature as ArtifactId) : await this.repos.authoring.get(s, "character", f.character as ArtifactId);
+      if (!of) throw invalid(f.creature ? "There's no such creature here." : "There's no such character in this campaign.");
+    }
+    if (sp.kind === "party_start") {
+      const { a, b } = f as { a: { x: number; y: number }; b: { x: number; y: number } };
+      if (a.x === b.x || a.y === b.y) throw invalid("The party's start needs a width and a height.");
     }
     if (sp.kind === "control" && !(f.script && (await this.repos.authoring.get(s, "script", f.script as ArtifactId)))) throw invalid("A control runs one of the world's scripts: choose one.");
     if (sp.kind === "map_effect" && f.area) {
@@ -231,3 +250,44 @@ export class RunPartsController extends PartsRoutes {
 }
 
 export const F4C_CONTROLLERS = [WorldPartsController, CampaignPartsController, RunPartsController];
+
+/**
+ * F4e (D8): the run's tokens from the placements and the party's start of what it reads: each placement's creature or
+ * character where it's placed, then the campaign's characters with no placement set out in rows 5 ft apart in the
+ * party's start. Recorded as a TokensPlaced event when the run is made or updated.
+ */
+export async function tokensFor(repos: Pick<Repos, "authoring">, run: RunScope): Promise<RunToken[]> {
+  const [placements, starts, characters, creatures] = await Promise.all(
+    (["placement", "party_start", "character", "creature"] as const).map((k) => repos.authoring.list(run, k)));
+  const nameOf = (list: FoldedArtifact[], id: string) => String((list.find((x) => x.id === id)?.fields as Record<string, unknown> | undefined)?.name ?? "");
+  const tokens: RunToken[] = [];
+  const placed = new Set<string>();
+  for (const p of placements!) {
+    const f = p.fields as { at: { x: number; y: number }; name?: string };
+    const creature = pick(p.links, "creature")[0], character = pick(p.links, "character")[0];
+    const of = character ? { kind: "character" as const, id: character } : creature ? { kind: "creature" as const, id: creature } : null;
+    const level = pick(p.links, "level")[0];
+    if (!of || !level) continue;
+    if (character) placed.add(character);
+    tokens.push({ id: p.id, level, at: f.at, name: f.name || nameOf(of.kind === "character" ? characters! : creatures!, of.id), of, from: "placement" });
+  }
+  const start = starts![0];
+  const level = start && pick(start.links, "level")[0];
+  if (start && level) {
+    const f = start.fields as { a: { x: number; y: number }; b: { x: number; y: number } };
+    const x0 = Math.min(f.a.x, f.b.x), y0 = Math.min(f.a.y, f.b.y), across = Math.max(1, Math.floor(Math.abs(f.a.x - f.b.x) / 5));
+    characters!.filter((c) => !placed.has(c.id)).forEach((c, i) =>
+      tokens.push({ id: `party:${c.id}`, level, at: { x: x0 + 2.5 + (i % across) * 5, y: y0 + 2.5 + Math.floor(i / across) * 5 }, name: nameOf(characters!, c.id), of: { kind: "character", id: c.id }, from: "party" }));
+  }
+  return tokens;
+}
+
+/** F4e: records the run's tokens (TokensPlaced) when it's made or updated; nothing when there are none and none before. */
+export async function placeTokens(repos: Pick<Repos, "authoring" | "runs">, run: RunScope, why: "made" | "updated", key: string) {
+  const tokens = await tokensFor(repos, run);
+  if (!tokens.length) {
+    const before = (await repos.runs.read(run)).map((r) => r.event).filter((e) => e.type === "TokensPlaced");
+    if (!before.length || !(before[before.length - 1] as { tokens: RunToken[] }).tokens.length) return null;
+  }
+  return command(repos.runs, run, key, { type: "place-tokens", why, tokens });
+}

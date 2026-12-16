@@ -285,6 +285,9 @@ export const SoundFields = z.object({
   modes: z.array(z.enum(["loop", "layer", "event", "manual"])).optional(),
 }).catchall(JsonValue);
 export const NoteFields = z.object({ a: MapSpot, b: MapSpot, text: z.string().optional() }).catchall(JsonValue);
+/** F4e: a placement (links level, and creature or character) and the party's start (links level). */
+export const PlacementFields = z.object({ at: MapSpot, name: z.string().optional() }).catchall(JsonValue);
+export const PartyStartFields = z.object({ a: MapSpot, b: MapSpot }).catchall(JsonValue);
 export const ControlFields = z.object({ edge: z.enum(["top", "right", "bottom", "left"]), label: z.string().min(1), icon: z.string().optional() }).catchall(JsonValue);
 
 /**
@@ -311,6 +314,8 @@ export const ARTIFACT_SHAPES = {
   sound: SoundFields,
   note: NoteFields,
   control: ControlFields,
+  placement: PlacementFields,
+  party_start: PartyStartFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */

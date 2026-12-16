@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import { CommandBus, CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { CommandRequest, CreateRun, type Accepted, type RunCard, type RunView } from "@wanderlust/contracts";
+import { placeTokens } from "./f4c.parts.ts";
+import type { RunToken } from "@wanderlust/engine/run";
 import { command, createRun, refused, type Appended, type CampaignScope, type RunScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -57,6 +59,8 @@ export class RunsController {
     if (!(await this.repos.authoring.versions(campaign)).length)
       throw refused("no-version", "Publish a version of this campaign first: runs play a published version.");
     const { scope } = await createRun(this.repos.runs, campaign, name);
+    // F4e: the run's tokens, from the placements and the party's start of the version it plays.
+    await placeTokens(this.repos, scope, "made", `tokens:${scope.runId}:made`);
     return runView(this.repos, scope);
   }
 
@@ -64,6 +68,16 @@ export class RunsController {
   @Needs({ as: "viewer" })
   async view(@Req() req: unknown): Promise<RunView> {
     return runView(this.repos, signed(req).scope as RunScope);
+  }
+
+  /** F4e: the run's tokens where they start (the latest TokensPlaced), for its GM. */
+  @Get(":r/tokens")
+  @Needs({ as: "viewer" })
+  async tokens(@Req() req: unknown): Promise<RunToken[]> {
+    const scope = signed(req).scope as RunScope;
+    if (scope.as !== "gm") throw refused("gm-only", "Only the run's GM sees its tokens before play.");
+    const placed = (await this.repos.runs.read(scope)).map((r) => r.event).filter((e) => e.type === "TokensPlaced");
+    return placed.length ? (placed[placed.length - 1] as { tokens: RunToken[] }).tokens : [];
   }
 
   @Post(":r/commands")

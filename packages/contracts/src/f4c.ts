@@ -127,3 +127,35 @@ export type MapControl = z.infer<typeof MapControl>;
 export const CreateControl = z.object({ fields: ControlFields.partial({ edge: true, icon: true }) });
 export const ChangeControl = z.object({ fields: ControlFields.omit({ level: true }).partial() });
 export const CONTROL_DEFAULTS = { edge: "bottom", icon: "" } as const;
+
+/**
+ * F4e: where a creature or one of the campaign's characters starts on a level (a placement), and the party's start
+ * (a rectangle where the campaign's characters with no placement start). The level, and what's placed, are links.
+ */
+export const PlacementFields = z.object({
+  level: Id, at: Spot, name: Name,
+  /** One of: a creature of the world's, or one of the campaign's characters. */
+  creature: Id.nullable(), character: Id.nullable(),
+});
+export type PlacementFields = z.infer<typeof PlacementFields>;
+export const Placement = z.object({ id: Id, fields: PlacementFields, revision: Revision, origin: Origin, of: z.string().nullable() });
+export type Placement = z.infer<typeof Placement>;
+export const CreatePlacement = z.object({ fields: PlacementFields.partial({ name: true, creature: true, character: true }) });
+export const ChangePlacement = z.object({ fields: PlacementFields.omit({ level: true }).partial() });
+export const PLACEMENT_DEFAULTS = { name: "", creature: null, character: null } as const;
+
+export const PartyStartFields = z.object({ level: Id, a: Spot, b: Spot });
+export type PartyStartFields = z.infer<typeof PartyStartFields>;
+export const PartyStart = z.object({ id: Id, fields: PartyStartFields, revision: Revision, origin: Origin });
+export type PartyStart = z.infer<typeof PartyStart>;
+export const CreatePartyStart = z.object({ fields: PartyStartFields });
+export const ChangePartyStart = z.object({ fields: PartyStartFields.omit({ level: true }).partial() });
+
+/** F4e: a token as a run records it: where it starts, what it is. */
+export const RunToken = z.object({
+  id: z.string(), level: Id, at: Spot, name: z.string(),
+  of: z.object({ kind: z.enum(["creature", "character"]), id: Id }),
+  /** "placement" or "party" (set out in the party's start). */
+  from: z.enum(["placement", "party"]),
+});
+export type RunToken = z.infer<typeof RunToken>;

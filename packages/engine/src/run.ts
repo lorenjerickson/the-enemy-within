@@ -39,7 +39,12 @@ export type RunEvent =
   /** F3d2 (decision 10): a GM's character's maximum health, rolled once in the run when the GM pressed Roll, each die kept. */
   | { type: "CharacterHealthRolled"; id: string; name: string; dice: string; rolls: number[]; plus: number; max: number }
   /** F3d2 (decision 9): the GM changed a character's health in the run; `current` and `temporary` are what it is now. */
-  | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number };
+  | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number }
+  /** F4e (D8): the run's tokens, worked out from the placements and the party's start of the version it reads, when it's made or updated. */
+  | { type: "TokensPlaced"; why: "made" | "updated"; tokens: RunToken[] };
+
+/** F4e: a token where it starts: on a level, at a spot in feet; a creature or a character, from a placement or set out in the party's start. */
+export type RunToken = { id: string; level: string; at: { x: number; y: number }; name: string; of: { kind: "creature" | "character"; id: string }; from: "placement" | "party" };
 
 /** How the GM changes health: damage (temporary health first, never below 0), heal (up to the maximum), temporary health (set), restore (to the maximum). */
 export type HealthChange = "damage" | "heal" | "temporary" | "restore";
@@ -58,7 +63,9 @@ export type RunCommand =
   | { type: "end-session"; summary: string }
   | { type: "end-run" }
   /** Given by the API's update route, never by a client: it works out the conflicts from the versions first. */
-  | { type: "rebase"; from: number | null; to: number; conflicts: RebasedConflict[] };
+  | { type: "rebase"; from: number | null; to: number; conflicts: RebasedConflict[] }
+  /** Given by the API when a run is made or updated, never by a client. */
+  | { type: "place-tokens"; why: "made" | "updated"; tokens: RunToken[] };
 
 export type Refusal = "not-dice" | "session-in-progress" | "no-session" | "run-ended";
 export type Decision = { ok: true; events: RunEvent[] } | { ok: false; reason: Refusal; message: string };
@@ -85,7 +92,8 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "RunCharacterWritten":
     case "RunCharacterGivenBack":
     case "CharacterHealthRolled":
-    case "CharacterHealthSet": return s;
+    case "CharacterHealthSet":
+    case "TokensPlaced": return s;
   }
 }
 
@@ -96,7 +104,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */
@@ -154,6 +162,8 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
       return { ok: true, events: [{ type: "Corrected", note: c.note.trim(), visibility: c.visibility }] };
     case "rebase":
       return { ok: true, events: [{ type: "RunRebased", from: c.from, to: c.to, conflicts: c.conflicts, choices: [] }] };
+    case "place-tokens":
+      return { ok: true, events: [{ type: "TokensPlaced", why: c.why, tokens: c.tokens }] };
     case "end-run":
       return { ok: true, events: [...(s.status === "in-session" ? [{ type: "SessionEnded", session: s.session, summary: "" } as const] : []), { type: "RunEnded" }] };
   }

@@ -37,6 +37,7 @@ export function logLine(e: LogEntry): string {
     case "corrected": return `Correction: ${w.note}`;
     case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
     case "run-ended": return "The run ended";
+    case "tokens": return `${w.count} token${w.count === 1 ? "" : "s"} set out on the map${w.why === "updated" ? " again, from the new version" : ""}`;
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
     case "health": {
       const left = `${w.current} health${w.temporary ? ` and ${w.temporary} temporary` : ""}`;

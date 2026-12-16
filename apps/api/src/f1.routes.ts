@@ -14,6 +14,7 @@ import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { RunsGateway } from "./runs.gateway.ts";
+import { placeTokens } from "./f4c.parts.ts";
 
 /**
  * F1's calls (packages/contracts/src/f1.ts; G0e API-10, G0a A6, A7): the dashboard and what was opened last,
@@ -160,8 +161,14 @@ export class CampaignVersionsController {
     const { to } = Rebase.parse(body);
     const cs = await this.campaignOf(s);
     const world = await this.world(cs);
-    const p = await this.queue.run(s.runId, s.userId, "rebase", () => rebaseRun(this.repos, s, cs, world, to, `rebase:${s.runId}:${to}`));
+    const p = await this.queue.run(s.runId, s.userId, "rebase", async () => {
+      const r = await rebaseRun(this.repos, s, cs, world, to, `rebase:${s.runId}:${to}`);
+      // F4e: the run's tokens set out again from the version it now reads.
+      const placed = await placeTokens(this.repos, s, "updated", `tokens:${s.runId}:${to}`);
+      return { ...r, placed };
+    });
     if (!p.appended.repeated) await this.gateway.published(s, p.appended);
+    if (p.placed && !p.placed.repeated) await this.gateway.published(s, p.placed);
     return previewView(p.from, p.target, p.comparison);
   }
 }
