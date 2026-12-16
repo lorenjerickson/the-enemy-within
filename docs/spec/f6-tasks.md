@@ -151,3 +151,35 @@ Questions for Loren:
 2. Is an invitation to play always to a run, with the campaign implied? Recommended: yes. **Loren: correct (2026-12-16).**
 3. Who can invite someone to be a GM? Recommended: an admin only, as today. **Loren: correct (2026-12-16).**
 4. Can a player still join a run on their own, without an invitation? Recommended: no; joining is by invitation only. **Loren: correct (2026-12-16).**
+
+## F6a1 reworked: one invitation, characters in the Tavern (for Loren's review)
+
+This replaces F6a1's first version (a player choosing a run to join), which is built on `m/f6` and not merged. What
+stays from it: a player stands at a run while their character is in it, leaving (not mid-session), the GM taking a
+character out, the party, the log's entries.
+
+**F6a1a. Characters are the player's, per world.** A player's characters live in the Tavern, each in one world. A
+character is in a campaign only while it takes part in an active run of that campaign. Each player can have any
+number of characters in a world. Health, the Tavern stash and the character's short history move from the player's
+campaign row to the character. F3c's characters (one per player per campaign) move over as they are: each becomes
+that player's character in the world, in the Tavern. The player's character pages work as now, from the Tavern.
+
+**F6a1b. One invitation.** An invitation goes to an email address (the account is made if it's new) and carries:
+- roles to grant: player or spectator from a world's GM; GM (with any others) from an admin only, which doesn't let
+  them into anyone's world;
+- and, from a world's GM, a run to play in, with how the character comes: "bring one of your characters" (any of
+  theirs in that world not taking part in a campaign), "make a new character", or either; or a run to watch.
+
+Accepting it grants the roles and, for a run, joins the campaign, then the player chooses an existing character or
+makes a new one (from the creatures, professions and items of the run's campaign and its world), and that character
+joins the run. Screens: the GM's "Invite a player" on a run (replacing the campaign's Players tab's invitation); the
+admin's invitation (as now, roles only); the invited person's Join page (choose or make a character); the Tavern
+listing each character and the run it's in. Joining a run any other way isn't possible.
+
+**Decisions for Loren:**
+6. A character made in a campaign may use the campaign's own creatures, professions or items. When it leaves the run
+   for the Tavern, and later joins a run in another campaign of the world, those don't exist there. Recommended: the
+   character keeps what it uses as its own, copied when it leaves the campaign, so it plays the same anywhere in the
+   world.
+7. Budget: this is bigger than what's left of F6a's 5 points (17% now). Recommended: F6a1a and F6a1b each its own
+   slice and budget (5 points each), started by "on to F6a1a".
