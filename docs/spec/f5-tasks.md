@@ -1,0 +1,96 @@
+# F5. The story: plan (for Loren's review)
+
+The green-field plan's F5: discoveries and objectives, with secrets folded in (a secret is a discovery not yet
+discovered, 43), and what they grant (42). The requirements are [discoveries.md](discoveries.md) (item 54: Loren's
+DR1–DR12 and answers Q1–Q18) and the requirements' G1–G3 ([g0a-requirements.md](g0a-requirements.md)); the model is
+the domain model's M42–M48 ([g0b-domain-model.md](g0b-domain-model.md)). The store already has the kinds `discovery`,
+`assertion` and `objective` (no migration for them).
+
+Nothing here is built until Loren approves this plan. Budget: a stop at 18% of the weekly limit (10% when this plan
+was written; F5 estimated at 6–8%), checked between tasks.
+
+## What F5 covers, and what waits for F6
+
+| | In F5 | Waits for F6 (play on events) |
+|---|---|---|
+| Discoveries | Made in a world, campaign or run (the GM's); name, GM text, player text; what it belongs to; placed on a level | |
+| Grants | Items, modifiers, map knowledge, assertions (with links), objectives | Modifiers' game-time expiry ticking down in play |
+| Objectives | Made and edited; assigned, checked and settled by the GM in a run | Conditions (scripts) evaluated by themselves; deadlines passing on the clock |
+| Reveal paths | All kinds set up on a discovery, checks with result bands (DR11, DR12) | Proximity, creature encounters and map triggers firing by themselves as tokens move |
+| In a run | The GM reveals by hand, resolves a check (the player rolls), assigns or settles an objective; attempts recorded; grants given; corrections | Reveals that fire from movement and rounds |
+| Journals | Each character's journal: frozen entries grouped by world, campaign, run; notes; sharing with the party | Discovered places and map knowledge marked on the players' map (no player map until F6) |
+
+## Slices
+
+Each slice is something the GM or a player can do and see from start to finish, merged and checked on staging
+before the next.
+
+- **F5a. Discoveries.** The GM makes a discovery in a world, a campaign or a run: a name (unique in that scope, Q15),
+  the GM's text, the players' text (DR3), what it belongs to (any artifact the players interact with: an item, a
+  creature or character, a location or level, a door, a trigger or thing, or a spot: DR9, D12), and at most one
+  place on a level (a spot in feet, Q18). A world's discoveries are read in its campaigns and runs and can't be
+  changed or extended there (Q16): to qualify one, the GM adds a discovery of their own that links to it. Screens: a
+  Discoveries tab in a world and a campaign, and for a run's GM; on a thing's own page (an item, a creature, a level)
+  a "Discoveries here" list; on a level's map, the GM's marker for a placed discovery.
+- **F5b. Objectives** (G3): whom they're for (characters, or the whole party), what they ask (text), conditions (a
+  script of the world's, recorded for F6), a deadline in game time and its penalty, a reward discovery and script, a
+  penalty script. Screens: an Objectives tab next to Discoveries.
+- **F5c. Grants and assertions** (DR5, DR6, Q5–Q9): on a discovery, any number of grants: an item and how many; a
+  modifier to an attribute or skill, permanent or for an amount of game time (often days or weeks, Q8); knowledge of
+  a map place (a location, a level, or an area of a level); an assertion (what it's about, a statement whose
+  `[[names]]` become links to named artifacts the player can follow, its veracity (truth, belief, rumor,
+  falsehood: the GM's only, Q4) and an optional holder or source the players do see, Q5); an objective it assigns.
+- **F5d. Reveal paths and checks** (DR7, DR10–DR12, Q11–Q14): on a discovery, any number of ways it's revealed:
+  table play (the GM, always available), an NPC conversation (the NPC named; the GM reveals it, Q13), a map trigger
+  (F4f's triggers gain the outcome "Reveal a discovery"), an objective (when it's assigned, or completed), proximity
+  (from its place or what it belongs to, a distance in feet), a creature encounter (a creature type, or one character
+  or placement, Q14), an Interact with a thing. Proximity, encounters and Interacts are automatic or a **check**: a
+  skill and the range of totals that reveal this discovery. Discoveries checked with the same skill on the same thing
+  form one check, shown together as bands (a falsehood at 1–11, the truth at 12–17, a fuller truth at 18 and up);
+  totals in no band reveal nothing (DR12); a check can allow a retry at the next encounter or approach (DR10, Q12).
+  Screen: on the thing's page, its checks as a table of bands, with gaps shown as "reveals nothing".
+- **F5e. Reveals in a run** (DR4, DR7, DR8, Q1, Q7, Q10): the run's GM reveals a discovery to chosen characters,
+  with the path or reason (table play, the NPC); or resolves a check: chooses the thing and the character, the
+  player rolls with their own Roll button (the GM rolls for the GM's characters), and the total's band is revealed,
+  or nothing; every attempt is recorded, so a retry is offered when allowed. Revealing gives the grants: an item into
+  the finder's inventory, modifiers, map knowledge and assertions to each character who learns it (Q7), an objective
+  assigned. Objectives in the run: the GM assigns one, checks it, and settles it as succeeded or failed (reward or
+  penalty discovery revealed; scripts recorded). Corrections (Q10, revised): the GM retracts a reveal from a
+  character and takes back what it gave, as events. All as run events (GM-only where they carry GM text).
+- **F5f. Journals** (DR8, Q1–Q3, Q17): each character's journal, for its player and the GM: entries frozen as
+  learned (name, players' text, what it granted as players see it: no veracity), written at the game time, grouped
+  and filtered by world, campaign and run; a player adds notes to an entry (the GM can read them); a player shares an
+  entry with party members, who get a copy and its knowledge but not its items or modifiers (Q1a). A link in an
+  assertion opens what that character knows of the artifact (its entries that mention it). Journals travel with the
+  character across runs (Q2).
+
+## Decisions I've taken (say if you want any changed)
+
+1. **Bands live on each discovery's check path** (a skill, a thing, and a range of totals), and the app groups them
+   into one check per thing and skill. That needs no new store kind (a separate "check" artifact would need a
+   migration) and keeps "several discoveries behind one roll" (DR11).
+2. **Only the band a total falls in is revealed**, not every band below it: a roll of 18 reveals the fuller truth,
+   not also the falsehood at 1–11.
+3. **A falsehood revealed by a low roll stays in the journal** when a later roll reveals the truth; nothing strikes
+   it automatically (the players work out which to believe). The GM can retract it.
+4. **Retry**: a total that revealed nothing can be retried when the check allows it; a total that revealed something
+   (even a falsehood) ends that character's check.
+5. **Several characters at a check** each roll for themselves and each learns their own band.
+6. **Automatic paths** reveal with no roll.
+7. **Scripts** (on a reveal, an objective's condition, reward or penalty) are chosen and recorded in F5 and run with
+   F6's play, where scripts run.
+8. **Discoveries can't be overlaid** in a campaign (unlike F4's map parts): a campaign or run adds its own (Q16).
+
+## Questions for Loren
+
+- **QA.** When a check's bands overlap (a discovery at 10–15 and another at 12–20), does a 13 reveal both? Proposed:
+  yes, every discovery whose range contains the total.
+- **QB.** Can a check's result bands also depend on the character's own knowledge (a scholar learns more)? Proposed:
+  no, the skill's total decides; the GM can add a separate check.
+- **QC.** Should players see that there's something to check (a "you could search here" hint)? Proposed: no, the GM
+  asks for the roll; the run's player view doesn't show undiscovered things.
+
+## Tasks (written per slice when its turn comes, as in F3 and F4)
+
+Per slice: contracts and store shapes; the API, in memory and on PostgreSQL; the client; screens; a demo chapter;
+BACKLOG; typecheck, build and tests; a browser check locally and on staging after Loren's "merge" and push.

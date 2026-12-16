@@ -15,6 +15,8 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR8.** Discoveries, including their name, player-facing description and the grants they include are written into the player's journal(s)
 - **DR9.** Discoveries can be placed on a location map at a specific position
 - **DR10.** Discoveries can be attached to creatures, such that encountering a creature for the first time reveals the discovery, either automatically or after a skill check of some kind against a DC, failed skill checks can be retried on the next encounter with that creature type
+- **DR11.** (2026-12-16) A single item, location, character, etc., can have multiple discoveries that would be revealed on successful DC checks at various difficulties, also that DC check result might be mapped to different reveals. For example, a roll of 4 against a DC check of 12 might reveal a falsehood, while a roll of 18 might reveal an extended version of the truth.
+- **DR12.** (2026-12-16) It's also true that a failed DC check could reveal nothing.
 
 ## Model (derived so far)
 
@@ -114,6 +116,22 @@ are an open list ("and probably other mechanisms").
 
 Either side may point at the other: a map trigger's outcome names a discovery, and the discovery lists the trigger as
 a path. The model keeps one link (the reveal path) and shows it from both sides.
+
+### Check (DR11, DR12)
+A check is how a roll decides what's revealed. A thing (an item, a location, a character, a creature, a door, a
+spot...) can have several discoveries behind one check, each at its own result: the roll's total picks the band it
+falls in, and that band's discoveries are revealed. A band can reveal nothing (DR12), and a low band can reveal a
+falsehood while a high one reveals a fuller truth (DR11). A proximity, creature encounter or interact path that isn't
+automatic is a check.
+
+| Attribute | Type | From |
+|---|---|---|
+| subject | what it's made with (the thing the players interact with) | DR7, DR10, DR11 |
+| skill | the skill or attribute rolled | DR7, DR10 |
+| bands | ordered by the lowest total each starts at: up to the first band, nothing; each band reveals zero or more discoveries (only the highest band reached counts) | DR11, DR12 |
+| retry | whether a failed (nothing revealed) roll can be tried again at the next encounter or approach | DR10, Q12 |
+
+The DC is the lowest total of the first band that reveals something; "against a DC of 12" is a band starting at 12.
 
 ### Discovery state (in a run)
 Whether a discovery has been discovered is play state, so it lives in the run (an event, G0a G4), not on the
