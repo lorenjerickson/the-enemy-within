@@ -196,11 +196,14 @@ Decision 6 answered: the stash keeps a loadout per campaign (recommended; Loren 
 
 1. *Store: the Tavern.* A player's characters, per world: a `player_character` row each (the player, the world, its
    health dice and rolls, when it was made, its stash, its loadouts by campaign, and the campaign and run it's taking
-   part in now, if any). The character artifact itself moves out of the campaign's layer into the player's own layer
-   in the world (a new layer kind, `tavern`, one per player per world, folded over the world's latest published
-   version). While it takes part in a run, it's read with that run's campaign's content laid under it. Both stores,
-   a migration, and moving F3c's characters over (each player's character in a campaign becomes theirs in the world,
-   in the Tavern; F6a1's `run_id` on the campaign row moves onto the character).
+   part in now, if any). **Design (2026-12-16, simpler than a new layer):** the character's sheet stays an artifact in
+   a campaign's layer, as F3c made it, and that artifact *is* the character's loadout for that campaign: a
+   `character_loadout` row ties the Tavern character to one artifact per campaign it has played. Porting it to
+   another campaign (F6a1b) makes a new loadout there from its sheet with the old campaign's content taken off; coming
+   back to a campaign puts that campaign's loadout back on, since it's still there. So nothing campaign-specific has
+   to live outside its campaign (decision 6), and the fold doesn't change. Both stores, a migration, and moving F3c's
+   characters over (each player's character in a campaign becomes a Tavern character with that campaign's loadout;
+   F6a1's `run_id` on the campaign row moves onto the character).
 2. *API.* The player's Tavern: their characters across worlds; a character's page (as F3c2b's, by character, not by
    campaign); making a character (for now, from the Tavern within a campaign they've joined, with that campaign's
    content, as today; F6a1b makes it part of accepting an invitation). Everything that read "the player's character
