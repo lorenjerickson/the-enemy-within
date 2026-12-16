@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Field, Input, Select } from "@wanderlust/ui";
 import { NO_GEAR, type Action, type ActionFields, type Effect, type EffectFields, type EquipSlot, type ItemAction, type ItemEffect, type ItemFields, type ScopeRef } from "@wanderlust/contracts";
 import { isTuned, tune, tunablesOf, type Tunable } from "@wanderlust/engine/effectCopy";
 import { render } from "@wanderlust/engine/effectGrammar";
@@ -20,44 +21,47 @@ type Set = <K extends keyof ItemFields>(k: K, v: ItemFields[K]) => void;
 export function GearFields({ form, set }: { form: ItemFields; set: Set }) {
   const g = { ...NO_GEAR, ...form };
   const num = (v: string) => (v === "" ? null : Math.round(Number(v)));
+  const tick = "flex items-center gap-2 text-body text-fg";
   return (
-    <section className="gear" aria-label="Gear">
-      <div className="row">
-        <label>Durability (1–100) <input type="number" min={1} max={100} value={g.durability} onChange={(e) => set("durability", num(e.target.value) ?? 100)} /></label>
-        <label>Held in
-          <select value={g.hands} onChange={(e) => set("hands", Number(e.target.value))}>
+    <div className="flex flex-col gap-4" role="group" aria-label="Gear">
+      <div className="grid gap-4 md:grid-cols-4">
+        <Field id="gear-durability" label="Durability (1–100)"><Input type="number" min={1} max={100} value={g.durability} onChange={(e) => set("durability", num(e.target.value) ?? 100)} /></Field>
+        <Field id="gear-hands" label="Held in">
+          <Select value={g.hands} onChange={(e) => set("hands", Number(e.target.value))}>
             <option value={0}>No hands</option><option value={1}>One hand</option><option value={2}>Two hands</option>
-          </select>
-        </label>
-        {form.type === "armor" && <label>Defense dice <input className="dice" value={g.defense} onChange={(e) => set("defense", e.target.value.trim())} placeholder="e.g. 1d4" /></label>}
-        {form.type === "container" && <label>Capacity (items or stacks) <input type="number" min={1} value={g.capacity ?? ""} onChange={(e) => set("capacity", num(e.target.value))} /></label>}
+          </Select>
+        </Field>
+        {form.type === "armor" && <Field id="gear-defense" label="Defense dice"><Input value={g.defense} onChange={(e) => set("defense", e.target.value.trim())} placeholder="e.g. 1d4" /></Field>}
+        {form.type === "container" && <Field id="gear-capacity" label="Capacity (items or stacks)"><Input type="number" min={1} value={g.capacity ?? ""} onChange={(e) => set("capacity", num(e.target.value))} /></Field>}
         {form.type === "container" && (
-          <label>Size (holds only smaller containers)
-            <select value={g.size ?? "medium"} onChange={(e) => set("size", e.target.value as "small" | "medium" | "large")}>
+          <Field id="gear-size" label="Size (holds only smaller containers)">
+            <Select value={g.size ?? "medium"} onChange={(e) => set("size", e.target.value as "small" | "medium" | "large")}>
               <option value="small">Small, like a pouch</option><option value="medium">Medium, like a belt</option><option value="large">Large, like a backpack</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
         )}
       </div>
       {form.type === "weapon" && (
-        <div className="row">
-          <label>Damage dice <input className="dice" value={g.damage} onChange={(e) => set("damage", e.target.value.trim())} placeholder="e.g. 2d6" /></label>
-          <label>To-hit <input className="dice" value={g.attack} onChange={(e) => set("attack", e.target.value.trim())} placeholder="e.g. +1 or 1d4" /></label>
-          <label>Range in feet (5 = melee reach) <input type="number" min={5} step={5} value={g.rangeFt} onChange={(e) => set("rangeFt", num(e.target.value) ?? 5)} /></label>
+        <div className="grid gap-4 md:grid-cols-4">
+          <Field id="gear-damage" label="Damage dice"><Input value={g.damage} onChange={(e) => set("damage", e.target.value.trim())} placeholder="e.g. 2d6" /></Field>
+          <Field id="gear-attack" label="To-hit"><Input value={g.attack} onChange={(e) => set("attack", e.target.value.trim())} placeholder="e.g. +1 or 1d4" /></Field>
+          <Field id="gear-range" label="Range in feet (5: melee reach)"><Input type="number" min={5} step={5} value={g.rangeFt} onChange={(e) => set("rangeFt", num(e.target.value) ?? 5)} /></Field>
         </div>
       )}
-      <div className="row">
-        <label className="inline"><input type="checkbox" className="tick" checked={g.stackable} onChange={(e) => set("stackable", e.target.checked)} /> Stackable</label>
-        {g.stackable && <label>Max stack <input type="number" min={2} value={g.maxStack ?? ""} onChange={(e) => set("maxStack", num(e.target.value))} /></label>}
+      <div className="flex items-end gap-4">
+        <label className={tick}><input type="checkbox" className="accent-amber" checked={g.stackable} onChange={(e) => set("stackable", e.target.checked)} /> Stackable</label>
+        {g.stackable && <Field id="gear-stack" label="Max stack"><Input type="number" min={2} value={g.maxStack ?? ""} onChange={(e) => set("maxStack", num(e.target.value))} className="w-28" /></Field>}
       </div>
-      <fieldset className="slots">
-        <legend>Equipment slots (none: it can&apos;t be equipped)</legend>
-        {SLOTS.map((s) => (
-          <label key={s} className="inline"><input type="checkbox" className="tick" checked={g.slots.includes(s)}
-            onChange={(e) => set("slots", e.target.checked ? [...g.slots, s] : g.slots.filter((x) => x !== s))} /> {cap(s)}</label>
-        ))}
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="mb-2 p-0 text-label text-fg-secondary">Equipment slots (none: it can&apos;t be equipped)</legend>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
+          {SLOTS.map((s) => (
+            <label key={s} className={tick}><input type="checkbox" className="accent-amber" checked={g.slots.includes(s)}
+              onChange={(e) => set("slots", e.target.checked ? [...g.slots, s] : g.slots.filter((x) => x !== s))} /> {cap(s)}</label>
+          ))}
+        </div>
       </fieldset>
-    </section>
+    </div>
   );
 }
 

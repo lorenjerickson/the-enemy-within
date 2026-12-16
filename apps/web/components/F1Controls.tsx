@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { RebasePreview } from "@wanderlust/contracts";
 import { applyUpdate, previewUpdate, rename, type Level } from "../app/f1-actions";
 import { usePrompt } from "./Confirm";
+import { Button } from "@wanderlust/ui";
 
 /** Rename a world, campaign or run in the app's own dialog (F1 wording: "Rename", "Renamed."). */
 export function RenameButton({ level, name }: { level: Level; name: string }) {
@@ -11,15 +12,15 @@ export function RenameButton({ level, name }: { level: Level; name: string }) {
   const router = useRouter();
   const [said, setSaid] = useState<string | null>(null);
   return (
-    <span className="rename-control">
-      <button type="button" className="quiet" onClick={async () => {
+    <span className="inline-flex items-center gap-2">
+      <Button kind="ghost" onClick={async () => {
         const next = await prompt({ title: "Rename", label: "Name", value: name, confirm: "Rename", maxLength: 120 });
         if (!next || next === name) return;
         const r = await rename(level, next);
         setSaid(r.ok ? "Renamed." : r.message);
         if (r.ok) router.refresh();
-      }}>Rename</button>
-      {said && <span role="status" className="muted"> {said}</span>}
+      }}>Rename</Button>
+      {said && <span role="status" className="text-small text-fg-muted">{said}</span>}
     </span>
   );
 }

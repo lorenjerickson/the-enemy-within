@@ -1,29 +1,31 @@
 import Link from "next/link";
 import type { Item } from "@wanderlust/contracts";
+import { Card, CardGrid, Chip, EmptyState } from "@wanderlust/ui";
 import { TYPES } from "../lib/labels";
 
-/** Items as a wrapping list of cards (Loren, 2026-12-11): picture, name, type, short description; the card opens it. */
-/** `pictures`: the world's images' viewing links by asset id (G6). */
-export function ItemCards({ items, base, campaign, pictures }: { items: Item[]; base: string; campaign: boolean; pictures: Record<string, string> }) {
-  if (!items.length) return <p className="muted">No items yet.</p>;
+/**
+ * Items as library cards (U3, Q5; Figma Items · Library): artwork (or the type where there's none), name, type and
+ * slot, short description; a campaign's own or changed items marked. `pictures`: the world's images by asset id (G6).
+ */
+export function ItemCards({ items, base, campaign, pictures, filtered = false }: { items: Item[]; base: string; campaign: boolean; pictures: Record<string, string>; filtered?: boolean }) {
+  if (!items.length) return filtered
+    ? <EmptyState title="No items match" glyph="search">Try another search or filter.</EmptyState>
+    : <EmptyState title="No items yet" glyph="box">Items are what characters and creatures carry, wear and use. Add the first one.</EmptyState>;
   return (
-    <ul className="cards">
+    <CardGrid label="Items">
       {items.map((i) => (
-        <li key={i.id}>
-          <Link href={`${base}/items/${i.id}`} className="card">
-            {i.fields.image && pictures[i.fields.image]
-              ? <img src={pictures[i.fields.image]} alt="" className="picture" />
-              : <span className="picture placeholder">{TYPES[i.fields.type]}</span>}
-            <span className="card-body">
-              <strong>{i.fields.name}</strong>
-              <span className="muted">{TYPES[i.fields.type]}</span>
-              {i.card ? <span className="clamp">{i.card}</span> : i.fields.description && <span className="clamp">{i.fields.description}</span>}
-              {campaign && i.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
-              {campaign && i.origin === "campaign" && <span className="mark">This campaign&apos;s</span>}
-            </span>
-          </Link>
-        </li>
+        <Card
+          key={i.id}
+          link={Link}
+          href={`${base}/items/${i.id}`}
+          title={i.fields.name}
+          image={i.fields.image ? pictures[i.fields.image] ?? null : null}
+          placeholder={TYPES[i.fields.type]}
+          meta={[TYPES[i.fields.type], ...(i.fields.slots ?? [])].join(" · ")}
+          description={i.card || i.fields.description || undefined}
+          chips={campaign && (i.origin === "campaign" || i.origin === "changed-here") ? <Chip tone={i.origin === "campaign" ? "teal" : "amber"}>{i.origin === "campaign" ? "This campaign's" : "Changed here"}</Chip> : undefined}
+        />
       ))}
-    </ul>
+    </CardGrid>
   );
 }
