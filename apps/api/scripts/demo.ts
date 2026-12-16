@@ -409,6 +409,14 @@ try {
   const level4d = (await t.call(`${w}/levels/${cellar4.id}`, loren)).body;
   say(`  removing the Cellar, refused: ${(await t.call(`${w}/levels/${cellar4.id}`, loren, { method: "DELETE", ifMatch: level4d.revision })).body.message}`);
 
+  say("\nF4e: two rats placed in the Taproom, the party's start by the door; a run's tokens start from them");
+  const rat4 = (await part4("placements", { level: ground4.id, at: { x: 12, y: 6 }, creature: rat.id })).body;
+  const rat4b = (await part4("placements", { level: ground4.id, at: { x: 14, y: 6 }, creature: rat.id, name: "The big one" })).body;
+  say(`  placed: ${rat4.of} at ${rat4.fields.at.x},${rat4.fields.at.y} ft; ${rat4b.fields.name} (${rat4b.of})`);
+  say(`  a placement of nothing, refused: ${(await part4("placements", { level: ground4.id, at: { x: 1, y: 1 } })).body.message}`);
+  const start4 = (await part4("party-start", { level: ground4.id, a: { x: 0, y: 0 }, b: { x: 10, y: 5 } })).body;
+  say(`  the party's start: ${start4.fields.a.x},${start4.fields.a.y} to ${start4.fields.b.x},${start4.fields.b.y} ft; a campaign's characters with no place of their own start there, two to a row`);
+
 } finally {
   await t.app.close();
   await db.drop();
