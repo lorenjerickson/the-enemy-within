@@ -192,3 +192,42 @@ asks, the players'), `party`, `completes` (any, all), `deadline` ({amount, unit}
    (name, what it asks, your notes, for, deadline, completed by, condition, reward, penalty); the Discoveries box on
    an objective's page.
 6. Demo chapter, BACKLOG, typecheck, build, tests; browser check locally, then on staging after merge and push.
+
+## F5c tasks
+
+Started 2026-12-16 (Loren: "continue", after F5b). Branch `m/f5`. Same budget: stop at 18% of the weekly limit (11%
+at F5c's start).
+
+What F5c is: on a discovery, the GM lists what it gives when it's revealed, and to whom. Giving them is F5e's
+(revealing in a run); modifiers' expiry ticking down is F6's.
+
+Decisions:
+1. **Grants are part of their discovery**, in order, changed with it (the store has no "grant" kind, and a grant has
+   no life of its own). What a grant points at (an item, an objective, a place, an assertion's subject and the names
+   it mentions) are the discovery's links, each tagged with its grant.
+2. **The kinds**: an item and how many; a modifier (the same targets and values as a rank's: an attribute, a skill,
+   health and so on, "+1" or "1d4"), permanent or for an amount of game time in hours, days or weeks (Q8); knowledge
+   of a place (a location, a level, or part of a level given as a rectangle in feet, Q9); an assertion; an objective
+   it assigns.
+3. **An objective a discovery completes is set on the objective** (F5b's "Completed by revealing") and shown on the
+   discovery's page, so the one link is shown from both sides and never disagrees with itself. Assigning is a grant.
+4. **Who receives it** (DR16, Q7): the one who revealed it, everyone who learns it, or the whole party; defaults by
+   kind (an item, the one who revealed it; a modifier, knowledge or an assertion, everyone who learns it; an
+   objective, the whole party), changeable on each grant.
+5. **An assertion** has a subject (anything a discovery can be attached to, or none: about the world at large), a
+   statement, a holder or source (words players see, like "the shopkeeper"; none for an unattributed rumor, Q5) and
+   its veracity (truth, belief, rumor, falsehood), which is GM-only (Q4): it's kept in the discovery's GM facet.
+6. **Links in a statement** are written `[[Name]]`: each must name exactly one thing here that a discovery can be
+   attached to (refused otherwise, with the name), and is stored as a link, so the app can follow it (F5f) and find
+   every statement that mentions a thing.
+7. **A secret item's effects** (decision 11): an item can name the discovery that reveals its effects, set on the
+   item's page; the sheet hides them from F5e.
+
+1. Contracts (in `packages/contracts/src/f5a.ts`'s Discovery: `grants`; Grant kinds; Item's `effectsRevealedBy`).
+2. API: grants written and read with their discovery in a world, a campaign and a run (links tagged by grant;
+   veracities in the GM facet; `[[names]]` resolved); `completes` read from objectives; the item's link. Tests.
+3. Client (no new calls: grants travel with the discovery).
+4. Screens: "What it gives" on a discovery's page (Add a grant: kind, then its fields and who receives it; an
+   assertion's statement with a hint about `[[names]]`; up, down, remove); "Completes" from objectives; on an item's
+   page, "Its effects are secret until" a discovery.
+5. Demo chapter, BACKLOG, typecheck, build, tests; browser check locally, then on staging after merge and push.

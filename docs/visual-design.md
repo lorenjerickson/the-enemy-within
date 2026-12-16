@@ -32,3 +32,21 @@ card. Panels appear only when the task needs them.
 
 Type (Montserrat; size/line height in px, weight): Display 22/28 600; Title 16/22 600; Heading 13/18 600; Body 13/19
 400; Body Strong 13/19 500; Small 12/16 400; Label 12/16 600; Caption 10/14 600; Numeric 20/24 600.
+
+## U0 decisions: naming and navigation (Loren, 2026-12-16)
+
+1. **Shell**: Figma's app bar, left navigation, tools panel and status bar. The app bar shows Home, Setup and Worlds
+   (Systems waits for v1.1).
+2. **Atlas** replaces Maps: locations hold their levels, layers and points of interest.
+3. **Characters** groups Catalog, Professions and Backgrounds as tabs (no Skills or Languages tabs yet).
+4. **No Conditions**: effects replaced conditions (2026-11-13); Figma's Conditions section is retired.
+5. **Rules** is one navigation item with tabs Actions and Scripts; Figma's node workflows wait for v1.1.
+6. **Discoveries and Objectives** exist in a world as well as in campaigns and runs.
+7. **Media** is an item in a world's navigation.
+8. **Versions** live under Figma's publish and impact flow, reached from the world (or campaign) overview.
+9. **Campaigns stay inside a world** (the app's way): a world's navigation has Campaigns, and a campaign's back link
+   returns to its world's campaigns. There is no top-level Campaigns destination.
+10. **Dense editors stay interviews** (actions, effects, hazards), restyled in the Figma foundations.
+
+World navigation, in order: Atlas, Bestiary, Items, Characters, Effects, Rules, Discoveries, Objectives, Media,
+Campaigns.
