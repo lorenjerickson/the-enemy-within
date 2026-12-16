@@ -175,3 +175,35 @@ Decisions for F4e (say if you want any changed):
 4. Screens: on a level's page, "Placements and the party's start": choose a creature or character and click where
    it starts; drag out the party's start. A run's Map page.
 5. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
+
+## F4f tasks
+
+Budget: within F4's 16% stop (9% of the weekly limit when F4f started).
+
+Decisions for F4f (say if you want any changed):
+
+- **A shape** is shared by all three: a circle (centre and radius), a rectangle, or (triggers only) a tripwire line or
+  a thing at a spot (a lever, a chest), in feet.
+- **Terrain:** a name (like "Mud"), a shape, and traits from a fixed list the rules know: difficult, deep, slippery,
+  flammable, frozen, impassable, obscures sight.
+- **A hazard** (traps and areas): a name, a shape, a look (one of the map effects' looks); always active or dormant
+  until set off; lasting an instant, some rounds, or until switched off; catching someone when they come in, start or
+  end a turn in it, stay in it, or leave; for everyone, the players' characters, or the creatures; once (then spent)
+  or every time; whether it stops a mover; shown always, once set off or found, or never; damage (dice) and a save
+  (an ability and a number); effects of the world's; a sound heard while it's hidden; traits as terrain's. **Presets**
+  are a "Copy" of a hazard you've made (a world's copies can be its presets); no built-in hazards. Build-up and decay,
+  and how hazards change each other (fire lights the flammable, cold freezes deep water, fire thaws ice), are play's
+  (F6), as are the run values (armed, found, active, spent).
+- **A trigger:** a name, a shape or a thing; fires when someone comes in, starts or ends a turn in it, ends a move in
+  it, or on an Interact; for whom (as a hazard); once or every time; shown always, hidden until found or set off, or
+  never; its outcomes in order: open, close, lock or unlock a door; a light or a map effect on or off; a hazard set
+  off or switched off; run a script; stop. A discovery as an outcome comes with discoveries (F5).
+- Edited as forms in the level's panel, not as an interview (UI style is being revisited later).
+
+1. Contracts and store shapes for terrain, hazards and triggers (no migration: the kinds are in the store).
+2. API on F4c's parts routes (`/levels/:id/terrain|hazards|triggers`); what an outcome or effect points at is checked
+   to be in the scope; a busy level isn't removed.
+3. Client.
+4. Screens: on a level's page, "Triggers, hazards and terrain": drag out a shape, place a thing, edit in the list;
+   drawn on the map.
+5. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
