@@ -5,12 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./theme.css": "./src/theme.css",
-    "./*": "./src/*.ts"
+    "./theme.css": "./src/theme.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --no-warnings --test \"tests/**/*.test.ts\""
+    "test": "node --import tsx --test \"tests/**/*.test.ts\" \"tests/**/*.test.tsx\"",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "react": "19.3.0"
@@ -20,6 +20,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "react-dom": "19.3.0",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }
