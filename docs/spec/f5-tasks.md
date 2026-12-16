@@ -100,11 +100,12 @@ before the next.
 8. **A campaign can't keep its own changed copy of a world's discovery** (Q16). For items, creatures and map parts,
    a campaign can change one of the world's and use its copy instead (and give the change back to the world). For
    a discovery it can't: to qualify one, the GM adds a new discovery in the campaign or run that links to it.
+9. **Knowledge counts only through modifiers** (DR20): a check's bands depend on the total alone; a scholar's edge is
+   a modifier on the skill or attribute rolled (from their profession, gear, effects, or a discovery's modifier
+   grant), which the total already includes.
 
 ## Questions for Loren
 
-- **QB.** Can a check's result bands also depend on the character's own knowledge (a scholar learns more)? Proposed:
-  no, the skill's total decides; the GM can add a separate check.
 - **QC.** Should players see that there's something to check (a "you could search here" hint)? Proposed: no, the GM
   asks for the roll; the run's player view doesn't show undiscovered things.
 
