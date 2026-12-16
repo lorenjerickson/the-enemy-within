@@ -27,6 +27,12 @@ export async function worldImages(worldId: string): Promise<MediaAsset[]> {
   return r.ok ? r.value.assets : [];
 }
 
+/** F4d: the world's audio clips, with addresses to listen to them. */
+export async function worldAudio(worldId: string): Promise<MediaAsset[]> {
+  const r = await (await api()).world(worldId).media.list({ kind: "audio" });
+  return r.ok ? r.value.assets : [];
+}
+
 /** The typed client's drafts for a place. */
 export async function draftsAt(scope: ScopeRef) {
   const world = (await api()).world(scope.worldId);

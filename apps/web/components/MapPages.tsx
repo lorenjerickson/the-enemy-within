@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Location } from "@wanderlust/contracts";
 import { must } from "../lib/api";
-import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
+import { draftsAt, liveUrl, worldAudio, worldImages, type Place } from "../lib/scope";
 import { LevelEditor } from "./LevelEditor";
 import { LevelList, LocationForm } from "./LocationForm";
 import { LiveRefresh } from "./LiveRefresh";
@@ -107,6 +107,10 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
   const up = trail(all, level.value.fields.location);
   const pieces = await must(await drafts.structures.list(id));
   const [tiles, lights, effects] = await Promise.all([drafts.tiles.list(id).then(must), drafts.lights.list(id).then(must), drafts.mapEffects.list(id).then(must)]);
+  const [ambient, sounds, notes, controls, scripts, audio] = await Promise.all([
+    drafts.ambient.list(id).then(must), drafts.sounds.list(id).then(must), drafts.notes.list(id).then(must), drafts.controls.list(id).then(must),
+    drafts.scripts.list().then(must), worldAudio(p.scope.worldId),
+  ]);
   // Images uploaded for maps or backgrounds, and the one it has now whatever its use. Any image can be a tile (F4c).
   const allImages = await worldImages(p.scope.worldId);
   const partImages = allImages.map((a) => ({ id: a.id, name: a.name, url: a.url, use: a.use }));
@@ -122,7 +126,8 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
       </p>
       <h2>{level.value.fields.name}</h2>
       <LevelEditor key={level.value.id} scope={p.scope} base={p.base} url={liveUrl()} initial={level.value} images={images}
-        structures={pieces} parts={{ tiles, lights, effects }} partImages={partImages} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
+        structures={pieces} parts={{ tiles, lights, effects, ambient, sounds, notes, controls }} partImages={partImages}
+        audio={audio.map((a) => ({ id: a.id, name: a.name, url: a.url, use: a.use }))} scripts={scripts.map((x) => ({ id: x.id, name: String(x.fields.name) }))} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
     </section>
   );
 }

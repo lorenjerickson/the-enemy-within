@@ -277,3 +277,19 @@ label.inline input.number { width: 4.5rem; margin: 0; }
 .structures.parts h4 { margin: 0.75rem 0 0.25rem; font-size: 0.95rem; }
 .part-fields { border: 0; padding: 0.25rem 0 0; margin: 0; display: grid; gap: 0.25rem; }
 .part-fields .inline input:not([type]) { max-width: 14rem; }
+
+/* F4d: sounds, notes and controls */
+.map-note rect { fill: #fef3c7; fill-opacity: 0.92; stroke: #b45309; }
+.map-note.picked rect { stroke: #facc15; }
+.map-note-text { color: #3b2f0b; line-height: 1.2; overflow: hidden; height: 100%; box-sizing: border-box; white-space: pre-wrap; }
+.sound-reach { fill: #38bdf8; fill-opacity: 0.08; stroke: #38bdf8; stroke-dasharray: 4 4; }
+.sound-marker { fill: #0ea5e9; stroke: #0c4a6e; }
+.map-sound text { fill: white; }
+.map-sound .map-label { fill: inherit; }
+.map-sound.picked .sound-marker { stroke: #facc15; }
+.map-control rect { fill: #1f2937; fill-opacity: 0.85; stroke: #e5e7eb; }
+.map-control text { fill: white; }
+.map-control.picked rect { stroke: #facc15; }
+.clips { margin: 0.25rem 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; }
+.clips li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.clips audio, .part-fields audio { height: 2rem; max-width: 100%; }

@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { BrokenStructure, ChangeStructure, CreateLevel, CreateStructure, Level, LevelFields, Light, Location, LocationFields, MapEffect, ScopeRef, Spot, Structure, Tile } from "@wanderlust/contracts";
+import type { Ambient, MapControl, MapNote, Sound, BrokenStructure, ChangeStructure, CreateLevel, CreateStructure, Level, LevelFields, Light, Location, LocationFields, MapEffect, ScopeRef, Spot, Structure, Tile } from "@wanderlust/contracts";
 import { draftsAt } from "../lib/scope";
 
 /** The map screens' server actions (F4a): locations and levels, through the typed client with the person's token. */
@@ -101,8 +101,8 @@ export async function revertStructure(scope: ScopeRef, loaded: Structure): Promi
   return r.ok ? r : fail(r);
 }
 
-/** F4c: a level's tiles, lights and map effects ("tiles", "lights", "mapEffects"), one set of actions for the three. */
-type Parts = { tiles: Tile; lights: Light; mapEffects: MapEffect };
+/** F4c, F4d: a level's map parts (tiles, lights, map effects, ambient sounds, sounds, notes, controls), one set of actions for all. */
+type Parts = { tiles: Tile; lights: Light; mapEffects: MapEffect; ambient: Ambient; sounds: Sound; notes: MapNote; controls: MapControl };
 export type PartKey = keyof Parts;
 type R<T> = { ok: true; value: T } | Failed | { ok: false; error: { error: string; message: string }; saved: T };
 type PartCalls<T> = {

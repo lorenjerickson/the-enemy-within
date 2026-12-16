@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import type { EffectLook, Light, LightKind, MapEffect, Structure, Tile } from "@wanderlust/contracts";
+import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
 import { blockers, litArea } from "@wanderlust/engine/structureLines";
 import type { Point } from "@wanderlust/engine/mapScale";
 
@@ -10,10 +10,11 @@ import type { Point } from "@wanderlust/engine/mapScale";
  * light that's on lights its circle or cone, stopped by walls and closed doors (the engine's rule).
  */
 
-export type PartKind = "tile" | "light" | "effect";
-export type PartTool = { kind: "tile"; image: string } | { kind: "light"; light: LightKind } | { kind: "effect"; look: EffectLook };
+export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control";
+export type PartTool = { kind: "tile"; image: string } | { kind: "light"; light: LightKind } | { kind: "effect"; look: EffectLook }
+  | { kind: "sound"; audio: string } | { kind: "note" };
 export type Chosen = { kind: PartKind; id: string } | null;
-export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[] };
+export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[]; ambient: Ambient[]; sounds: Sound[]; notes: MapNote[]; controls: MapControl[] };
 export type PartImage = { id: string; name: string; url: string; use: string };
 
 export const LOOKS: [EffectLook, string, string][] = [
@@ -287,4 +288,210 @@ export function PartsPanel({ can, tool, onTool, images, parts, chosen, onChoose,
       )}
     </section>
   );
+}
+
+// F4d: sounds, notes and controls.
+
+const EDGES: [ControlEdge, string][] = [["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"]];
+
+/** Positional sounds (their reach), the GM's notes and the controls along the map's edges. */
+export function SoundsAndNotes({ parts, perFoot, view, stroke, font, chosen, placing, markers }: {
+  parts: Parts; perFoot: number; view: { width: number; height: number }; stroke: number; font: number; chosen: Chosen;
+  placing: { a: Point; b: Point } | null; markers: boolean;
+}) {
+  const is = (kind: PartKind, id: string) => chosen?.kind === kind && chosen.id === id;
+  const pad = font / 2, tall = font * 1.8;
+  return (
+    <g className="sounds-and-notes" pointerEvents="none">
+      {parts.notes.map((n) => {
+        const r = box(n.fields.a, n.fields.b);
+        const at = { x: r.x * perFoot, y: r.y * perFoot, width: r.w * perFoot, height: r.h * perFoot };
+        return (
+          <g key={n.id} className={is("note", n.id) ? "map-note picked" : "map-note"}>
+            <rect {...at} strokeWidth={stroke} />
+            <foreignObject {...at}><div className="map-note-text" style={{ fontSize: font, padding: pad }}>{n.fields.text || "(an empty note)"}</div></foreignObject>
+            {is("note", n.id) && <circle cx={at.x + at.width} cy={at.y + at.height} r={stroke * 4} className="structure-end grab" strokeWidth={stroke} />}
+          </g>
+        );
+      })}
+      {parts.sounds.map((x) => (
+        <g key={x.id} className={is("sound", x.id) ? "map-sound picked" : "map-sound"}>
+          {(markers || is("sound", x.id)) && <circle cx={x.fields.at.x * perFoot} cy={x.fields.at.y * perFoot} r={x.fields.reach * perFoot} className="sound-reach" strokeWidth={stroke} />}
+          <circle cx={x.fields.at.x * perFoot} cy={x.fields.at.y * perFoot} r={stroke * 5} className="sound-marker" strokeWidth={stroke} />
+          <text x={x.fields.at.x * perFoot} y={x.fields.at.y * perFoot + font * 0.35} fontSize={font} textAnchor="middle">♪</text>
+          {(markers || is("sound", x.id)) && x.fields.name && <text x={x.fields.at.x * perFoot} y={x.fields.at.y * perFoot - stroke * 7} fontSize={font} textAnchor="middle" className="map-label">{x.fields.name}</text>}
+        </g>
+      ))}
+      {EDGES.map(([edge]) => parts.controls.filter((c) => c.fields.edge === edge).map((c, i, all) => {
+        const w = font * (2 + c.fields.label.length * 0.6 + (c.fields.icon ? 1.4 : 0));
+        const step = (edge === "top" || edge === "bottom" ? view.width : view.height) / (all.length + 1);
+        const along = step * (i + 1);
+        const x = edge === "left" ? pad : edge === "right" ? view.width - w - pad : along - w / 2;
+        const y = edge === "top" ? pad : edge === "bottom" ? view.height - tall - pad : along - tall / 2;
+        return (
+          <g key={c.id} className={is("control", c.id) ? "map-control picked" : "map-control"}>
+            <rect x={x} y={y} width={w} height={tall} rx={tall / 3} strokeWidth={stroke} />
+            <text x={x + w / 2} y={y + tall * 0.68} fontSize={font} textAnchor="middle">{c.fields.icon ? `${c.fields.icon} ` : ""}{c.fields.label}</text>
+          </g>
+        );
+      }))}
+      {placing && <PlacingBox placing={placing} perFoot={perFoot} stroke={stroke} />}
+    </g>
+  );
+}
+
+export type Choice = { id: string; name: string };
+
+export function SoundsPanel({ can, tool, onTool, audio, scripts, parts, chosen, onChoose, onChange, onRemove, onRevert, onAddAmbient, onAddControl, busy }: {
+  can: string | null; tool: PartTool | null; onTool: (t: PartTool | null) => void; audio: PartImage[]; scripts: Choice[]; parts: Parts;
+  chosen: Chosen; onChoose: (c: Chosen) => void; onChange: Change; onRemove: (kind: PartKind, id: string) => void;
+  onRevert: (kind: PartKind, id: string) => void; onAddAmbient: () => void; onAddControl: () => void; busy: boolean;
+}) {
+  const clips = [...audio].sort((a, b) => Number(b.use === "ambient") - Number(a.use === "ambient") || a.name.localeCompare(b.name));
+  const clipName = (id: string) => audio.find((a) => a.id === id)?.name ?? "A clip";
+  const clipUrl = (id: string) => audio.find((a) => a.id === id)?.url;
+  const is = (kind: PartKind, id: string) => chosen?.kind === kind && chosen.id === id;
+  const item = (kind: PartKind, id: string, o: string, head: ReactNode, body: ReactNode) => (
+    <li key={id} className={is(kind, id) ? "picked" : undefined} onClick={() => { if (!is(kind, id)) onChoose({ kind, id }); }}>
+      <span>{head}</span>
+      {origin(o) && <span className="mark"> {origin(o)}</span>}
+      {is(kind, id) && (
+        <fieldset disabled={busy} className="part-fields" onClick={(e) => e.stopPropagation()}>
+          {body}
+          <p className="actions">
+            {o === "changed-here" && <button type="button" className="secondary" onClick={() => onRevert(kind, id)}>Revert to the world&apos;s</button>}
+            <button type="button" className="danger" onClick={() => onRemove(kind, id)}>Remove</button>
+          </p>
+        </fieldset>
+      )}
+    </li>
+  );
+  const clipSelect = (value: string, onPick: (id: string) => void, label = "Clip") => (
+    <label className="inline">{label} <select value={value} onChange={(e) => onPick(e.target.value)}>
+      {!value && <option value="">(Choose a clip)</option>}
+      {clips.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+    </select></label>
+  );
+  const volume = (kind: PartKind, id: string, v: number, rev: number) => (
+    <label className="inline">Volume: {Math.round(v * 100)}%
+      <input type="range" min={0} max={100} defaultValue={Math.round(v * 100)} key={rev}
+        onPointerUp={(x) => onChange(kind, id, { volume: Number((x.target as HTMLInputElement).value) / 100 })}
+        onKeyUp={(x) => onChange(kind, id, { volume: Number((x.target as HTMLInputElement).value) / 100 })} /></label>
+  );
+  return (
+    <section className="structures parts" aria-label="Sounds, notes and controls">
+      <h3>Sounds, notes and controls</h3>
+      {can ? <p className="muted">{can}</p> : (
+        <>
+          <p className="actions">
+            <button type="button" className={tool?.kind === "sound" ? "" : "secondary"} disabled={!clips.length} onClick={() => onTool({ kind: "sound", audio: tool?.kind === "sound" ? tool.audio : clips[0]!.id })}>Sound</button>
+            <button type="button" className={tool?.kind === "note" ? "" : "secondary"} onClick={() => onTool({ kind: "note" })}>Note</button>
+            <button type="button" className="secondary" disabled={!clips.length || busy} onClick={onAddAmbient}>Add an ambient sound</button>
+            <button type="button" className="secondary" disabled={!scripts.length || busy} onClick={onAddControl}>Add a control</button>
+            {(tool?.kind === "sound" || tool?.kind === "note") && <button type="button" className="secondary" onClick={() => onTool(null)}>Stop placing</button>}
+          </p>
+          {!clips.length && <p className="muted">Upload audio in the world&apos;s Media tab to add sounds.</p>}
+          {!scripts.length && <p className="muted">Write a script in the world&apos;s Scripts tab for a control to run.</p>}
+          {tool?.kind === "sound" && (
+            <p className="actions">{clipSelect(tool.audio, (id) => onTool({ kind: "sound", audio: id }))}<span className="muted">Click where the sound comes from. Choose one to drag it somewhere else.</span></p>
+          )}
+          {tool?.kind === "note" && <p className="muted">Drag out where the note goes, then write it in the list. Only you see notes.</p>}
+          {tool?.kind !== "sound" && tool?.kind !== "note" && <p className="muted">An ambient sound plays for everyone on the level; a sound is heard near where it is. They play in a run.</p>}
+        </>
+      )}
+
+      <h4>Ambient sounds</h4>
+      {parts.ambient.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.ambient.map((a) => item("ambient", a.id, a.origin,
+            <><strong>{a.fields.name || "An ambient sound"}</strong> <span className="muted">{a.fields.clips.length === 1 ? "1 clip" : `${a.fields.clips.length} clips`}</span></>,
+            <>
+              <TextField label="Name" value={a.fields.name} placeholder="like Storm outside" onCommit={(x) => onChange("ambient", a.id, { name: x })} />
+              {volume("ambient", a.id, a.fields.volume, a.revision)}
+              <ol className="clips">
+                {a.fields.clips.map((c, i) => (
+                  <li key={c.audio}>
+                    <span>{clipName(c.audio)}</span>
+                    <select value={c.mode} aria-label={`How ${clipName(c.audio)} plays`} onChange={(e) => onChange("ambient", a.id, { clips: a.fields.clips.map((x, j) => (j === i ? { ...x, mode: e.target.value as ClipMode } : x)) })}>
+                      {Object.entries(CLIP_MODE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                    {(a.clipUrls[i] ?? clipUrl(c.audio)) && <audio controls preload="none" src={a.clipUrls[i] ?? clipUrl(c.audio)} />}
+                    <button type="button" className="secondary" onClick={() => onChange("ambient", a.id, { clips: a.fields.clips.filter((_, j) => j !== i) })}>Take it out</button>
+                  </li>
+                ))}
+              </ol>
+              {clips.some((x) => !a.fields.clips.some((c) => c.audio === x.id)) && (
+                <p className="actions">
+                  <label className="inline">Add a clip <select value="" onChange={(e) => e.target.value && onChange("ambient", a.id, { clips: [...a.fields.clips, { audio: e.target.value, mode: "loop" }] })}>
+                    <option value="">(Choose a clip)</option>
+                    {clips.filter((x) => !a.fields.clips.some((c) => c.audio === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select></label>
+                </p>
+              )}
+            </>,
+          ))}
+        </ul>
+      )}
+
+      <h4>Sounds</h4>
+      {parts.sounds.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.sounds.map((x) => item("sound", x.id, x.origin,
+            <><strong>{x.fields.name || clipName(x.fields.audio)}</strong> <span className="muted">heard to {ft(x.fields.reach)}{x.fields.loop ? ", looping" : ""}</span></>,
+            <>
+              <TextField label="Name" value={x.fields.name} placeholder="like Dripping tap" onCommit={(v) => onChange("sound", x.id, { name: v })} />
+              <p className="actions">
+                {clipSelect(x.fields.audio, (id) => onChange("sound", x.id, { audio: id }))}
+                {(x.audioUrl ?? clipUrl(x.fields.audio)) && <audio controls preload="none" src={x.audioUrl ?? clipUrl(x.fields.audio)} />}
+              </p>
+              <p className="actions">
+                <NumberField label="Heard to (ft)" value={x.fields.reach} min={1} step={5} onCommit={(n) => onChange("sound", x.id, { reach: n })} />
+                {volume("sound", x.id, x.fields.volume, x.revision)}
+                <label className="inline"><input type="checkbox" checked={x.fields.loop} onChange={(e) => onChange("sound", x.id, { loop: e.target.checked })} /> Loops</label>
+              </p>
+            </>,
+          ))}
+        </ul>
+      )}
+
+      <h4>Notes</h4>
+      {parts.notes.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.notes.map((n) => item("note", n.id, n.origin,
+            <><strong>{n.fields.text ? (n.fields.text.length > 40 ? `${n.fields.text.slice(0, 40)}…` : n.fields.text) : "An empty note"}</strong></>,
+            <NoteText value={n.fields.text} onCommit={(text) => onChange("note", n.id, { text })} />,
+          ))}
+        </ul>
+      )}
+
+      <h4>Controls</h4>
+      {parts.controls.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.controls.map((c) => item("control", c.id, c.origin,
+            <><strong>{c.fields.icon ? `${c.fields.icon} ` : ""}{c.fields.label}</strong> <span className="muted">runs {c.scriptName ?? "a script"}</span></>,
+            <>
+              <p className="actions">
+                <TextField label="Label" value={c.fields.label} onCommit={(v) => v && onChange("control", c.id, { label: v })} />
+                <TextField label="Icon" value={c.fields.icon} placeholder="an emoji, like 🔔" onCommit={(v) => onChange("control", c.id, { icon: v })} />
+              </p>
+              <p className="actions">
+                <label className="inline">Along the <select value={c.fields.edge} onChange={(e) => onChange("control", c.id, { edge: e.target.value })}>
+                  {EDGES.map(([v, l]) => <option key={v} value={v}>{l.toLowerCase()}</option>)}
+                </select> edge</label>
+                <label className="inline">Runs <select value={c.fields.script} onChange={(e) => onChange("control", c.id, { script: e.target.value })}>
+                  {scripts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select></label>
+              </p>
+            </>,
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function NoteText({ value, onCommit }: { value: string; onCommit: (s: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return <label>Note (only you see it) <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== value && onCommit(text)} /></label>;
 }

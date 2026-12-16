@@ -8,7 +8,7 @@ import {
   addPart, addStructure, breakStructure, getLevel, listParts, listStructures, removeAllStructures, removeLevel, removePart, removeStructure, revertLevel, revertPart,
   revertStructure, savePart, saveLevel, saveStructure, type PartKey,
 } from "../app/maps-actions";
-import { LightAndEffects, PartsPanel, TileShapes, box, type Chosen, type PartImage, type PartKind, type PartTool, type Parts } from "./MapParts";
+import { LightAndEffects, PartsPanel, SoundsAndNotes, SoundsPanel, TileShapes, box, type Chosen, type Choice, type PartImage, type PartKind, type PartTool, type Parts } from "./MapParts";
 import { StructureShapes, StructuresPanel, WHAT, type Tool } from "./Structures";
 import { useConfirm } from "./Confirm";
 import { useLive } from "./useLive";
@@ -35,12 +35,13 @@ type Marker = { x: number; y: number; d: number };
 type Drag = { kind: "measure" } | { kind: "move"; dx: number; dy: number } | { kind: "resize" }
   | { kind: "draw"; start: Point; to: Point } | { kind: "end"; id: string; end: "a" | "b"; to: Point }
   | { kind: "part-rect"; start: Point; to: Point } | { kind: "part-move"; what: PartKind; id: string; grab: Point; to: Point }
-  | { kind: "part-size"; what: "tile" | "effect"; id: string; to: Point };
-const KEY: Record<PartKind, PartKey> = { tile: "tiles", light: "lights", effect: "mapEffects" };
-const LIST: Record<PartKind, keyof Parts> = { tile: "tiles", light: "lights", effect: "effects" };
-const PART_KIND: Record<string, PartKind> = { tile: "tile", light: "light", map_effect: "effect" };
+  | { kind: "part-size"; what: "tile" | "effect" | "note"; id: string; to: Point };
+const KEY: Record<PartKind, PartKey> = { tile: "tiles", light: "lights", effect: "mapEffects", ambient: "ambient", sound: "sounds", note: "notes", control: "controls" };
+const LIST: Record<PartKind, keyof Parts> = { tile: "tiles", light: "lights", effect: "effects", ambient: "ambient", sound: "sounds", note: "notes", control: "controls" };
+/** The parts an artifact kind's change may be (an ambient sound and a positional one are both "sound"). */
+const PART_KIND: Record<string, PartKind[]> = { tile: ["tile"], light: ["light"], map_effect: ["effect"], sound: ["ambient", "sound"], note: ["note"], control: ["control"] };
 
-export function LevelEditor({ scope, base, url, initial, images, structures, levels, parts: initialParts, partImages }: {
+export function LevelEditor({ scope, base, url, initial, images, structures, levels, parts: initialParts, partImages, audio, scripts }: {
   scope: ScopeRef; base: string; url: string; initial: Level;
   /** The world's images to choose the map from, with addresses to show them. */
   images: { id: string; name: string; url: string }[];
@@ -48,6 +49,8 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   structures: Structure[]; levels: { id: string; name: string }[];
   /** F4c: its tiles, lights and map effects, and the world's images to place as tiles. */
   parts: Parts; partImages: PartImage[];
+  /** F4d: the world's audio clips and scripts. */
+  audio: PartImage[]; scripts: Choice[];
 }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Level>(initial);
@@ -89,7 +92,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   useLive(url, scope, (c) => {
     const part = PART_KIND[c.ref.kind];
     if (part) {
-      if (!saving.current) reloadParts(part);
+      if (!saving.current) part.forEach(reloadParts);
       return;
     }
     if (c.ref.kind === "structure") {
@@ -331,13 +334,18 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     if (!v) return null;
     if (k === "tile") { const f = (v as Parts["tiles"][number]).fields; return { x: f.x + f.width, y: f.y + f.height }; }
     if (k === "effect") { const a = (v as Parts["effects"][number]).fields.area; if (!a) return null; const r = box(a.a, a.b); return { x: r.x + r.w, y: r.y + r.h }; }
+    if (k === "note") { const f = (v as Parts["notes"][number]).fields; const r = box(f.a, f.b); return { x: r.x + r.w, y: r.y + r.h }; }
     return null;
   };
-  /** The part under a point: a light's marker, then the top tile, then an effect's area. */
+  /** The part under a point: a light's or a sound's marker, then a note, the top tile, then an effect's area. */
   const partAt = (p: Point, tol: number): Chosen => {
     const light = parts.lights.find((l) => Math.hypot(l.fields.at.x - p.x, l.fields.at.y - p.y) <= tol);
     if (light) return { kind: "light", id: light.id };
+    const sound = parts.sounds.find((l) => Math.hypot(l.fields.at.x - p.x, l.fields.at.y - p.y) <= tol);
+    if (sound) return { kind: "sound", id: sound.id };
     const inside = (r: { x: number; y: number; w: number; h: number }) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    const note = parts.notes.find((n) => inside(box(n.fields.a, n.fields.b)));
+    if (note) return { kind: "note", id: note.id };
     const tile = [...parts.tiles].reverse().find((t) => inside({ x: t.fields.x, y: t.fields.y, w: t.fields.width, h: t.fields.height }));
     if (tile) return { kind: "tile", id: tile.id };
     const effect = parts.effects.find((e) => e.fields.area && inside(box(e.fields.area.a, e.fields.area.b)));
@@ -345,7 +353,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   };
   const partDown = (p: Point): boolean => {
     const tol = reach();
-    if (chosen && chosen.kind !== "light") {
+    if (chosen && (chosen.kind === "tile" || chosen.kind === "effect" || chosen.kind === "note")) {
       const c = corner(chosen.kind, chosen.id);
       if (c && Math.hypot(c.x - p.x, c.y - p.y) <= tol) {
         drag.current = { kind: "part-size", what: chosen.kind, id: chosen.id, to: p };
@@ -353,7 +361,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
       }
     }
     const hit = partAt(p, tol);
-    const grabbing = hit && (hit.kind === "light" || (chosen?.kind === hit.kind && chosen.id === hit.id) || !partTool);
+    const grabbing = hit && (hit.kind === "light" || hit.kind === "sound" || (chosen?.kind === hit.kind && chosen.id === hit.id) || !partTool);
     if (hit && grabbing) {
       setChosen(hit);
       drag.current = { kind: "part-move", what: hit.kind, id: hit.id, grab: p, to: p };
@@ -373,6 +381,16 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
       });
       return true;
     }
+    if (partTool.kind === "sound") {
+      const t = partTool;
+      start(async () => {
+        const r = await addPart(scope, "sounds", { level: loaded.id, audio: t.audio, at: rounded(p) });
+        if (!r.ok) return setNote({ text: r.message, error: true });
+        putPart("sound", r.value);
+        setChosen({ kind: "sound", id: r.value.id });
+      });
+      return true;
+    }
     drag.current = { kind: "part-rect", start: rounded(p), to: rounded(p) };
     setPlacing({ a: rounded(p), b: rounded(p) });
     return true;
@@ -386,6 +404,10 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
         const f = (v as Parts["tiles"][number]).fields;
         return putPart("tile", { ...v, fields: { ...f, width: Math.max(0.5, toFeet(d.to.x - f.x)), height: Math.max(0.5, toFeet(d.to.y - f.y)) } } as never);
       }
+      if (d.what === "note") {
+        const f = (v as Parts["notes"][number]).fields, r = box(f.a, f.b);
+        return putPart("note", { ...v, fields: { ...f, a: { x: r.x, y: r.y }, b: rounded(d.to) } } as never);
+      }
       const a = (v as Parts["effects"][number]).fields.area!;
       const r = box(a.a, a.b);
       return putPart("effect", { ...v, fields: { ...v.fields, area: { a: { x: r.x, y: r.y }, b: rounded(d.to) } } } as never);
@@ -393,7 +415,8 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     const dx = d.to.x - d.grab.x, dy = d.to.y - d.grab.y;
     d.grab = d.to;
     const shift = (q: Point) => ({ x: q.x + dx, y: q.y + dy });
-    if (d.what === "light") return putPart("light", { ...v, fields: { ...v.fields, at: shift((v as Parts["lights"][number]).fields.at) } } as never);
+    if (d.what === "light" || d.what === "sound") return putPart(d.what, { ...v, fields: { ...v.fields, at: shift((v as Parts["lights"][number]).fields.at) } } as never);
+    if (d.what === "note") { const f = (v as Parts["notes"][number]).fields; return putPart("note", { ...v, fields: { ...f, a: shift(f.a), b: shift(f.b) } } as never); }
     if (d.what === "tile") { const f = (v as Parts["tiles"][number]).fields; return putPart("tile", { ...v, fields: { ...f, ...shift(f) } } as never); }
     const a = (v as Parts["effects"][number]).fields.area;
     if (a) putPart("effect", { ...v, fields: { ...v.fields, area: { a: shift(a.a), b: shift(a.b) } } } as never);
@@ -402,7 +425,8 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     const v = findPart(k, id);
     if (!v) return;
     const f = v.fields as Record<string, unknown>;
-    const changes: Record<string, unknown> = k === "light" ? { at: rounded(f.at as Point) }
+    const changes: Record<string, unknown> = k === "light" || k === "sound" ? { at: rounded(f.at as Point) }
+      : k === "note" ? { a: rounded(f.a as Point), b: rounded(f.b as Point) }
       : k === "tile" ? { x: toFeet(f.x as number), y: toFeet(f.y as number), width: f.width, height: f.height }
       : { area: f.area ? { a: rounded((f.area as { a: Point }).a), b: rounded((f.area as { b: Point }).b) } : null };
     changePart(k, id, changes);
@@ -410,10 +434,16 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   const rectUp = (a: Point, to: Point) => {
     setPlacing(null);
     const t = partTool;
-    if (!t || t.kind === "light") return;
+    if (!t || t.kind === "light" || t.kind === "sound") return;
     const r = box(a, rounded(to));
     if (r.w < reach() / 2 || r.h < reach() / 2) return setChosen(partAt(a, reach()));
     start(async () => {
+      if (t.kind === "note") {
+        const made = await addPart(scope, "notes", { level: loaded.id, a: { x: r.x, y: r.y }, b: { x: r.x + r.w, y: r.y + r.h } });
+        if (!made.ok) return setNote({ text: made.message, error: true });
+        putPart("note", made.value);
+        return setChosen({ kind: "note", id: made.value.id });
+      }
       if (t.kind === "tile") {
         const made = await addPart(scope, "tiles", { level: loaded.id, image: t.image, x: r.x, y: r.y, width: r.w, height: r.h });
         if (!made.ok) return setNote({ text: made.message, error: true });
@@ -432,6 +462,20 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
       if (!made.ok) return setNote({ text: made.message, error: true });
       putPart("effect", made.value);
       setChosen({ kind: "effect", id: made.value.id });
+    });
+  const addAmbient = () =>
+    start(async () => {
+      const made = await addPart(scope, "ambient", { level: loaded.id, name: `Ambient sound ${parts.ambient.length + 1}`, clips: [{ audio: [...audio].sort((a, b) => Number(b.use === "ambient") - Number(a.use === "ambient"))[0]!.id, mode: "loop" }] });
+      if (!made.ok) return setNote({ text: made.message, error: true });
+      putPart("ambient", made.value);
+      setChosen({ kind: "ambient", id: made.value.id });
+    });
+  const addControl = () =>
+    start(async () => {
+      const made = await addPart(scope, "controls", { level: loaded.id, label: scripts[0]!.name, script: scripts[0]!.id });
+      if (!made.ok) return setNote({ text: made.message, error: true });
+      putPart("control", made.value);
+      setChosen({ kind: "control", id: made.value.id });
     });
   const changePart = (k: PartKind, id: string, changes: Record<string, unknown>) => {
     const v = findPart(k, id);
@@ -490,6 +534,8 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
               {perFoot ? <StructureShapes pieces={pieces} perFoot={perFoot} stroke={stroke} font={font} selected={selected} drawing={drawing} ends={!!tool && mode !== "scale"} /> : null}
               {perFoot ? <LightAndEffects parts={parts} walls={pieces} perFoot={perFoot} view={view} illumination={form.illumination} stroke={stroke} font={font}
                 chosen={chosen} placing={partTool?.kind === "effect" ? placing : null} markers={!!partTool || !!chosen} /> : null}
+              {perFoot ? <SoundsAndNotes parts={parts} perFoot={perFoot} view={view} stroke={stroke} font={font} chosen={chosen}
+                placing={partTool?.kind === "note" ? placing : null} markers={!!partTool || !!chosen} /> : null}
               {mode === "scale" && marker && (
                 <g>
                   <circle cx={marker.x} cy={marker.y} r={marker.d / 2} className="scale-marker" strokeWidth={stroke} />
@@ -532,6 +578,10 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
         <PartsPanel can={cannot} tool={partTool} images={partImages} parts={parts} chosen={chosen} busy={busy}
           onTool={(t) => { setPartTool(t); setLine(null); if (t) { setMode("measure"); setTool(null); setSelected(null); } }}
           onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart} onWholeMap={wholeMap} />
+        <SoundsPanel can={cannot} tool={partTool} audio={audio} scripts={scripts} parts={parts} chosen={chosen} busy={busy}
+          onTool={(t) => { setPartTool(t); setLine(null); if (t) { setMode("measure"); setTool(null); setSelected(null); } }}
+          onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart}
+          onAddAmbient={addAmbient} onAddControl={addControl} />
       </div>
 
       <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
