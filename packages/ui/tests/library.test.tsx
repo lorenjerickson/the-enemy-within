@@ -32,7 +32,8 @@ test("the toolbar: a search form on q keeping its other parameters, filter chips
 
 test("an empty library says what it holds and offers the first one; a section is titled", () => {
   assert.match(html(<EmptyState title="No creatures yet" action={<a href="/new">Add creature</a>}>Creatures live here.</EmptyState>), /No creatures yet.*Creatures live here\..*Add creature/);
-  assert.match(html(<Section title="Health"><p>x</p></Section>), /<section[^>]*bg-surface-1[^>]*><header[^>]*><span[^>]*><h2[^>]*>Health<\/h2>/);
+  assert.match(html(<Section title="Health"><p>x</p></Section>), /<section[^>]*><div[^>]*><h2[^>]*uppercase[^>]*>Health<\/h2><span aria-hidden="true" class="h-px/);
+  assert.doesNotMatch(html(<Section title="Health"><p>x</p></Section>), /border|bg-surface/, "a label and a divider, not a box");
 });
 
 test("a tabbed editor keeps every tab in the form, shows the first, and marks tabs with unsaved changes (Q6)", () => {

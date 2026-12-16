@@ -215,7 +215,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                         const sp = form.movement[m];
                         const put = (next: Partial<typeof sp>) => set("movement", { ...form.movement, [m]: { ...sp, ...next } });
                         return (
-                          <div key={m} className="grid grid-cols-[7rem_6rem_5rem_auto_8rem] items-center gap-2">
+                          <div key={m} className="grid grid-cols-[7rem_6rem_5rem_2rem_8rem] items-center justify-start gap-2">
                             <span className="text-body text-fg">{cap(m)}</span>
                             <Input type="number" min={0} step="any" aria-label={`${cap(m)} speed`} value={sp.value} onChange={(e) => put({ value: Number(e.target.value || 0) })} />
                             <Select aria-label={`${cap(m)} distance unit`} value={sp.dist} onChange={(e) => put({ dist: e.target.value as typeof sp.dist })}>
@@ -231,6 +231,29 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                     </div>
                   </Section>
                 </>
+              ),
+            },
+            {
+              key: "artwork", label: "Artwork", content: (
+                <Section title="Artwork" description="Its portrait, and its tokens on the map from above and from the side.">
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {PICTURES.map(([k, label]) => (
+                      <div key={k} className="flex flex-col gap-2" role="group" aria-label={label}>
+                        <span className="grid aspect-square place-items-center overflow-hidden rounded-[8px] bg-surface-2 text-small text-fg-muted">
+                          {picture(form[k]) ? <img src={picture(form[k])!.url} alt="" className="size-full object-contain" /> : label}
+                        </span>
+                        <span className="text-label text-fg-secondary">{label}{form[k] ? `: ${picture(form[k])?.name ?? "a picture"}` : ""}</span>
+                        <span className="flex flex-wrap gap-2">
+                          <Button onClick={() => { setPicking(k); chooser.current?.showModal(); }}>Choose</Button>
+                          <Button icon="upload" onClick={() => { setPicking(k); file.current?.click(); }}>Upload</Button>
+                          {form[k] && <Button kind="ghost" onClick={() => set(k, null)}>None</Button>}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadNew(f); }} />
+                  {sending && <span role="status" className="text-small text-fg-secondary">Uploading {sending.name}: {Math.round(sending.p * 100)}% <progress max={1} value={sending.p} /></span>}
+                </Section>
               ),
             },
             {
@@ -258,7 +281,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                       const has = slot in form.equipment;
                       const fits = items.filter((i) => (i.fields.slots ?? []).includes(slot));
                       return (
-                        <div key={slot} className="grid grid-cols-[9rem_16rem_auto] items-center gap-3">
+                        <div key={slot} className="grid grid-cols-[9rem_16rem_1fr] items-center justify-start gap-3">
                           <label className="flex items-center gap-2 text-body text-fg"><input type="checkbox" className="accent-amber" checked={has} onChange={(e) => toggleSlot(slot, e.target.checked)} /> {cap(slot)}</label>
                           {has ? (
                             <Select aria-label={`In the ${slot} slot`} value={form.equipment[slot] ?? ""} onChange={(e) => set("equipment", { ...form.equipment, [slot]: e.target.value || null })}>
@@ -271,29 +294,6 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                       );
                     })}
                   </div>
-                </Section>
-              ),
-            },
-            {
-              key: "artwork", label: "Artwork", content: (
-                <Section title="Artwork" description="Its portrait, and its tokens on the map from above and from the side.">
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {PICTURES.map(([k, label]) => (
-                      <div key={k} className="flex flex-col gap-2" role="group" aria-label={label}>
-                        <span className="grid aspect-square place-items-center overflow-hidden rounded-[8px] bg-surface-2 text-small text-fg-muted">
-                          {picture(form[k]) ? <img src={picture(form[k])!.url} alt="" className="size-full object-contain" /> : label}
-                        </span>
-                        <span className="text-label text-fg-secondary">{label}{form[k] ? `: ${picture(form[k])?.name ?? "a picture"}` : ""}</span>
-                        <span className="flex flex-wrap gap-2">
-                          <Button onClick={() => { setPicking(k); chooser.current?.showModal(); }}>Choose</Button>
-                          <Button icon="upload" onClick={() => { setPicking(k); file.current?.click(); }}>Upload</Button>
-                          {form[k] && <Button kind="ghost" onClick={() => set(k, null)}>None</Button>}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadNew(f); }} />
-                  {sending && <span role="status" className="text-small text-fg-secondary">Uploading {sending.name}: {Math.round(sending.p * 100)}% <progress max={1} value={sending.p} /></span>}
                 </Section>
               ),
             },

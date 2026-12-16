@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cx } from "./cx.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 import type { LinkComponent } from "./link.ts";
+import { SectionLabel } from "./Lists.tsx";
 
 // A library's parts (U3, Q5): one toolbar, one card in one grid for every kind of thing, one empty state. A thing
 // with an image shows its artwork; one without shows its name and description on the same card.
@@ -117,19 +118,15 @@ export function EmptyState({ title, children, action, glyph = "plus" }: { title:
   );
 }
 
-/** A group of an editor's fields on surface/1 (Figma's editor sections), titled. */
+/**
+ * A group of an editor's fields (Figma Edit creature: "HEALTH", "MOVEMENT"): a section label with its divider over
+ * the fields, never a box (regions are separated by tone and dividers, not cards in cards). Untitled, just the gap.
+ */
 export function Section({ title, description, action, children, className }: { title?: ReactNode; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("flex flex-col gap-4 rounded-[8px] border border-line-subtle bg-surface-1 p-4", className)}>
-      {(title || action) && (
-        <header className="flex items-start justify-between gap-3">
-          <span className="flex flex-col gap-0.5">
-            {title && <h2 className="m-0 text-heading text-fg">{title}</h2>}
-            {description && <span className="text-small text-fg-muted">{description}</span>}
-          </span>
-          {action}
-        </header>
-      )}
+    <section className={cx("flex flex-col gap-3", className)}>
+      {title && <SectionLabel action={action}>{title}</SectionLabel>}
+      {description && <p className="m-0 -mt-1 text-small text-fg-muted">{description}</p>}
       {children}
     </section>
   );
