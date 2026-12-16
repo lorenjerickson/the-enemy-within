@@ -1,0 +1,35 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { campaignNav, currentItem, destinations, runNav, setupNav, worldNav } from "../lib/nav.ts";
+
+test("a world's navigation is U0's, in its order, on today's routes", () => {
+  const nav = worldNav("w1");
+  assert.deepEqual(nav.map((i) => i.label), ["Atlas", "Bestiary", "Items", "Characters", "Effects", "Rules", "Discoveries", "Objectives", "Media", "Campaigns"]);
+  assert.equal(nav[0]!.href, "/worlds/w1/maps");
+  assert.equal(nav[1]!.href, "/worlds/w1/creatures");
+  assert.deepEqual(nav.find((i) => i.key === "rules")!.tabs, [{ label: "Actions", href: "/worlds/w1/actions" }, { label: "Scripts", href: "/worlds/w1/scripts" }]);
+});
+
+test("a campaign's navigation has its own areas, Players and Runs; a run's has Map, Characters, Discoveries, Objectives", () => {
+  assert.deepEqual(campaignNav("w", "c").map((i) => i.label), ["Atlas", "Bestiary", "Items", "Characters", "Players", "Effects", "Rules", "Discoveries", "Objectives", "Runs"]);
+  assert.deepEqual(campaignNav("w", "c").find((i) => i.key === "characters")!.tabs!.map((t) => t.label), ["Catalog", "Professions"]);
+  assert.deepEqual(runNav("w", "c", "r").map((i) => [i.label, i.href]), [
+    ["Map", "/worlds/w/campaigns/c/runs/r/map"], ["Characters", "/worlds/w/campaigns/c/runs/r/characters"],
+    ["Discoveries", "/worlds/w/campaigns/c/runs/r/discoveries"], ["Objectives", "/worlds/w/campaigns/c/runs/r/objectives"],
+  ]);
+  assert.deepEqual(setupNav().map((i) => i.href), ["/users", "/invite"]);
+});
+
+test("the current item is the one the path is under, tabs included", () => {
+  const nav = worldNav("w1");
+  assert.equal(currentItem(nav, "/worlds/w1/items/abc")?.key, "items");
+  assert.equal(currentItem(nav, "/worlds/w1/scripts/s1")?.key, "rules");
+  assert.equal(currentItem(nav, "/worlds/w1/itemsX"), undefined, "a route's prefix alone isn't under it");
+  assert.equal(currentItem(nav, "/worlds/w1/versions"), undefined);
+});
+
+test("the app bar: Home for everyone, Setup for those who manage, Worlds for GMs (Q1, Q2)", () => {
+  assert.deepEqual(destinations(["player"], "/").map((d) => d.label), ["Home"]);
+  assert.deepEqual(destinations(["admin"], "/users").map((d) => [d.label, d.current]), [["Home", false], ["Setup", true]]);
+  assert.deepEqual(destinations(["gm"], "/worlds/w/items").map((d) => [d.label, d.current]), [["Home", false], ["Setup", false], ["Worlds", true]]);
+});
