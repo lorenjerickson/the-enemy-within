@@ -644,21 +644,26 @@ export function inMemoryRepositories() {
     if (!r || r.worldId !== scope.worldId || r.campaignId !== scope.campaignId || !st) throw notFound();
     return { r, st };
   };
-  /** F3d (D22): what a run's character events write in the run's layer, the projection a rebuild repeats. */
+  /** F3d (D22), F5a: what a run's character and discovery events write in the run's layer, the projection a rebuild repeats. */
   const project = (scope: RunScope, e: RunEvent) => {
-    if (e.type !== "RunCharacterWritten" && e.type !== "RunCharacterGivenBack") return;
+    const written = e.type === "RunCharacterWritten" || e.type === "RunDiscoveryWritten";
+    if (!written && e.type !== "RunCharacterGivenBack" && e.type !== "RunDiscoveryRemoved") return;
+    const kind = e.type.startsWith("RunDiscovery") ? "discovery" : "character";
     const layer = layerOf(scope);
     const id = e.id as ArtifactId;
-    if (e.type === "RunCharacterWritten" && e.made && !artifacts.has(id))
-      artifacts.set(id, { worldId: scope.worldId, id, kind: "character", origin: layer.id, author: scope.userId, authorRole: "gm" });
+    if (written && e.made && !artifacts.has(id))
+      artifacts.set(id, { worldId: scope.worldId, id, kind, origin: layer.id, author: scope.userId, authorRole: "gm" });
     const a = artifacts.get(id);
     if (!a) return;
     const before = fold(scope, a)?.links ?? [];
     const number = (latestIn(layer.id, id)?.number ?? 0) + 1;
-    if (e.type === "RunCharacterWritten") {
+    if (written) {
       const prev = latestIn(layer.id, id);
-      revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: { ...(prev?.fields ?? {}), ...e.fields } as ArtifactFields, gmFields: null, tombstone: false });
+      const gmFields = e.type === "RunDiscoveryWritten" ? { ...(prev?.gmFields ?? {}), ...e.gmFields } as ArtifactFields : null;
+      revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: { ...(prev?.fields ?? {}), ...e.fields } as ArtifactFields, gmFields, tombstone: false });
       writeLinks(a.worldId, layer.id, id, e.links.map((l) => ({ kind: l.kind, to: l.to as ArtifactId, gmOnly: l.gmOnly ?? false })), before);
+    } else if (e.type === "RunDiscoveryRemoved") {
+      revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: {}, gmFields: null, tombstone: true });
     } else {
       revisions.push({ worldId: a.worldId, artifactId: id, layer: layer.id, number, fields: {}, gmFields: null, tombstone: false });
       for (const l of draft(layer).links(id).filter((l) => !isUndo(l))) links.push({ ...l, id: newId<LinkId>(), attrs: { undo: true }, tombstone: true, number: 0 });

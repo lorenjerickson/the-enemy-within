@@ -49,6 +49,7 @@ export function logLine(e: LogEntry): string {
         case "restore": return `Restored ${w.name} to full health (${w.current})`;
       }
     }
+    case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
     case "character": return w.how === "made" ? `Made ${w.name ?? "a character"} in this run` : w.how === "changed" ? `Changed ${w.name ?? "a character"} in this run` : "Gave a character back to the campaign's";
   }
 }

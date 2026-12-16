@@ -174,5 +174,17 @@ export function runCharactersContract(make: MakeVersions) {
     await write("back", { type: "RunCharacterGivenBack", id: whiskers.id });
     const back = (await r.authoring.get(rs, "character", whiskers.id))!;
     assert.deepEqual([back.fields.name, back.overlaid, back.links.length], ["Whiskers", false, 1]);
+
+    // F5a: a discovery the GM makes, changes and removes in the run, written by its events.
+    const clue = newId();
+    await write("clue", { type: "RunDiscoveryWritten", id: clue, made: true, fields: { name: "Muddy boots", text: "Fresh mud." }, gmFields: { text: "The butler did it." }, links: [{ kind: "on", to: whiskers.id }] });
+    const found = (await r.authoring.get(rs, "discovery", clue as never))!;
+    assert.deepEqual([found.fields.name, found.gmFields?.text, found.origin, found.links.map((l) => l.to)], ["Muddy boots", "The butler did it.", "run", [whiskers.id]]);
+    await write("clue2", { type: "RunDiscoveryWritten", id: clue, made: false, fields: { name: "Muddy boots", text: "Fresh red mud." }, gmFields: {}, links: [] });
+    const changed = (await r.authoring.get(rs, "discovery", clue as never))!;
+    assert.deepEqual([changed.fields.text, changed.gmFields?.text, changed.links.length], ["Fresh red mud.", "The butler did it.", 0]);
+    assert.equal((await r.authoring.list(ca, "discovery")).length, 0); // the run's only
+    await write("clue3", { type: "RunDiscoveryRemoved", id: clue, name: "Muddy boots" });
+    assert.equal(await r.authoring.get(rs, "discovery", clue as never), undefined);
   });
 }

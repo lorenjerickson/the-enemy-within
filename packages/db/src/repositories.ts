@@ -746,20 +746,25 @@ export function postgresRepositories(pool: pg.Pool) {
     await c.query("UPDATE run SET status = $1, game_time = $2 WHERE id = $3", [runStatusOf(state), state.gameTime, s.runId]);
     return { position, events: added, repeated: false, state };
   };
-  /** F3d (D22): what a run's character events write in the run's layer, in the append's transaction. */
+  /** F3d (D22), F5a: what a run's character and discovery events write in the run's layer, in the append's transaction. */
   const projectIn = async (c: Client, s: RunScope, e: RunEvent) => {
-    if (e.type !== "RunCharacterWritten" && e.type !== "RunCharacterGivenBack") return;
+    const written = e.type === "RunCharacterWritten" || e.type === "RunDiscoveryWritten";
+    if (!written && e.type !== "RunCharacterGivenBack" && e.type !== "RunDiscoveryRemoved") return;
+    const kind = e.type.startsWith("RunDiscovery") ? "discovery" : "character";
     const layer = await layerId(c, "run", s.runId);
     const id = e.id as ArtifactId;
-    if (e.type === "RunCharacterWritten" && e.made)
-      await c.query("INSERT INTO artifact (world_id, id, kind, origin_layer_id, author_user_id, author_role) VALUES ($1, $2, 'character', $3, $4, 'gm') ON CONFLICT DO NOTHING",
+    if (written && e.made)
+      await c.query(`INSERT INTO artifact (world_id, id, kind, origin_layer_id, author_user_id, author_role) VALUES ($1, $2, '${kind}', $3, $4, 'gm') ON CONFLICT DO NOTHING`,
         [s.worldId, id, layer, s.userId]);
     const before = (await getIn(c, s, id))?.links ?? [];
     const number = ((await c.query("SELECT max(number) AS n FROM revision WHERE layer_id = $1 AND artifact_id = $2", [layer, id])).rows[0]?.n ?? 0) + 1;
-    if (e.type === "RunCharacterWritten") {
-      const prev = (await c.query("SELECT fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, number - 1])).rows[0];
-      await writeRevision(c, s, id, layer, number, { ...(prev?.fields ?? {}), ...e.fields }, null);
+    if (written) {
+      const prev = (await c.query("SELECT fields, gm_fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, number - 1])).rows[0];
+      const gm = e.type === "RunDiscoveryWritten" ? { ...(prev?.gm_fields ?? {}), ...e.gmFields } : null;
+      await writeRevision(c, s, id, layer, number, { ...(prev?.fields ?? {}), ...e.fields }, gm);
       await writeLinks(c, s, layer, id, e.links.map((l) => ({ kind: l.kind, to: l.to as ArtifactId, gmOnly: l.gmOnly ?? false })), before);
+    } else if (e.type === "RunDiscoveryRemoved") {
+      await writeRevision(c, s, id, layer, number, {}, null, true);
     } else {
       await writeRevision(c, s, id, layer, number, {}, null);
       await undoLinks(c, s, layer, id);

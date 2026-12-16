@@ -41,7 +41,14 @@ export type RunEvent =
   /** F3d2 (decision 9): the GM changed a character's health in the run; `current` and `temporary` are what it is now. */
   | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number }
   /** F4e (D8): the run's tokens, worked out from the placements and the party's start of the version it reads, when it's made or updated. */
-  | { type: "TokensPlaced"; why: "made" | "updated"; tokens: RunToken[] };
+  | { type: "TokensPlaced"; why: "made" | "updated"; tokens: RunToken[] }
+  /**
+   * F5a: a discovery the GM made (`made`) or changed in the run, written in the run's layer: `fields` laid over its
+   * previous revision there, `gmFields` its GM-only facet (the GM's text), `links` its whole set (what it's on).
+   */
+  | { type: "RunDiscoveryWritten"; id: string; made: boolean; fields: Record<string, unknown>; gmFields: Record<string, unknown>; links: RunLink[] }
+  /** F5a: a discovery made in the run, removed (a tombstone). */
+  | { type: "RunDiscoveryRemoved"; id: string; name: string };
 
 /** F4e: a token where it starts: on a level, at a spot in feet; a creature or a character, from a placement or set out in the party's start. */
 export type RunToken = { id: string; level: string; at: { x: number; y: number }; name: string; of: { kind: "creature" | "character"; id: string }; from: "placement" | "party" };
@@ -93,7 +100,9 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "RunCharacterGivenBack":
     case "CharacterHealthRolled":
     case "CharacterHealthSet":
-    case "TokensPlaced": return s;
+    case "TokensPlaced":
+    case "RunDiscoveryWritten":
+    case "RunDiscoveryRemoved": return s;
   }
 }
 
@@ -105,6 +114,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
 export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
+  e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */

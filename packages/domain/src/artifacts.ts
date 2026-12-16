@@ -293,6 +293,9 @@ export const TriggerFields = z.object({ shape: AreaShapeStored, steps: z.array(z
 /** F4e: a placement (links level, and creature or character) and the party's start (links level). */
 export const PlacementFields = z.object({ at: MapSpot, name: z.string().optional() }).catchall(JsonValue);
 export const PartyStartFields = z.object({ a: MapSpot, b: MapSpot }).catchall(JsonValue);
+/** F5a: a discovery (its GM text is its GM-only facet; what it's on are "on" links) and its spot on a level (links level, discovery). */
+export const DiscoveryFields = z.object({ name: z.string().min(1), text: z.string().optional() }).catchall(JsonValue);
+export const DiscoverySpotFields = z.object({ at: MapSpot }).catchall(JsonValue);
 export const ControlFields = z.object({ edge: z.enum(["top", "right", "bottom", "left"]), label: z.string().min(1), icon: z.string().optional() }).catchall(JsonValue);
 
 /**
@@ -324,6 +327,8 @@ export const ARTIFACT_SHAPES = {
   terrain: TerrainFields,
   hazard: HazardFields,
   trigger: TriggerFields,
+  discovery: DiscoveryFields,
+  discovery_placement: DiscoverySpotFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */
