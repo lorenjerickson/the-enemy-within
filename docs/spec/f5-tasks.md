@@ -254,3 +254,29 @@ Loren: "on to F5d". Decisions (say if you want any changed):
 Tasks: 1. Contracts (Path kinds, Check; `paths` on a discovery; the trigger step). 2. API: paths written and read
 with the discovery, overlap refused, triggers listed; `checks` for a thing; tests on both stores. 3. Client:
 checks for a thing. 4. Screens. 5. Demo, BACKLOG, checks.
+
+## F5e tasks
+
+Loren: "proceed with F5e". F5e is built in two parts, each its own commits on `m/f5`: **F5e1**, the GM revealing by
+hand and what that gives; **F5e2**, checks (the prompt, the player's blind roll, the band revealed) and a secret item's
+effects hidden on the sheet. Decisions (say if you want any changed):
+
+1. **Reveals are run events**, GM-only until journals (F5f) show players what they learned: `DiscoveryRevealed`
+   (the discovery, to whom, who revealed it, how: by hand or a path, and what each recipient was given),
+   `RevealRetracted` (from whom), `ObjectiveAssigned` and `ObjectiveSettled` (succeeded or failed).
+2. **What a reveal gives is recorded with it**, worked out when revealed: each grant's recipients (the revealer;
+   everyone it's revealed to; or the run's whole party). An item is recorded as received (putting it into a slot or
+   a pack is play's, F6); a modifier, knowledge and an assertion as held; an objective grant assigns the objective.
+   Retracting takes back what that reveal gave those characters.
+3. **Objectives in the run**: the GM assigns one (to its party or characters) and settles it as succeeded or failed.
+   Revealing a discovery that completes an assigned objective settles it as succeeded; settling reveals its reward
+   (succeeded) or penalty (failed) discovery to those it's for. Scripts are recorded, run in F6.
+4. **Screens**: on a run's discovery, "Reveal" (to which characters, who revealed it, how) and its reveals with
+   Retract; on a run's character, "Learned in this run" with what each reveal gave; on a run's objective, its state
+   with Assign, Succeeded and Failed.
+5. **F5e2's prompt and roll**: the GM's "Ask Wren for a Perception check?" with Allow and Cancel; Allow puts a
+   check on the player's Tavern page with a Roll button (players have no run page until F6); a blind roll shows the
+   player only what was revealed, or that nothing was; the GM sees the total. One roll per character per check.
+
+Tasks F5e1: 1. Events and their words. 2. API: reveal, retract, assign, settle; reveals read per discovery and per
+character; tests on both stores. 3. Client. 4. Screens. 5. Demo, BACKLOG, checks. F5e2's tasks when it starts.
