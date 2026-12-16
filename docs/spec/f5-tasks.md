@@ -49,7 +49,8 @@ before the next.
   table play (the GM, always available), an NPC conversation (the NPC named; the GM reveals it, Q13), a map trigger
   (F4f's triggers gain the outcome "Reveal a discovery"), an objective (when it's assigned, or completed), proximity
   (from its place or what it belongs to, a distance in feet), a creature encounter (a creature type, or one character
-  or placement, Q14), an Interact with a thing. Every path, triggered ones included (an NPC conversation, a map
+  or placement, Q14), an Interact with a thing, possession (an item coming into a character's
+  hands: picked up, given, or granted by another discovery), equipping an item (DR21). Every path, triggered ones included (an NPC conversation, a map
   trigger, an objective, proximity, an encounter, an Interact), can be automatic or need a **check**, defined with
   the discovery (DR14): a skill or an attribute, and the range of totals that reveal this discovery. For example,
   talking to the tavern's bartender (an NPC conversation path) reveals "Work in town", which grants local
@@ -103,11 +104,18 @@ before the next.
 9. **Knowledge counts only through modifiers** (DR20): a check's bands depend on the total alone; a scholar's edge is
    a modifier on the skill or attribute rolled (from their profession, gear, effects, or a discovery's modifier
    grant), which the total already includes.
+10. **Players see only what the GM lets them** (DR21, answering QC): a thing on the map is seen or not as the GM
+    set it up (F4); a discovery can sit behind something seen. The skeleton is seen; "a golden ring on its finger"
+    is a discovery on the skeleton behind an Investigation check, granting the ring; holding the ring reveals one
+    discovery (possession), and equipping it reveals what it does (equipping). Discoveries can chain like this to
+    any depth.
 
 ## Questions for Loren
 
-- **QC.** Should players see that there's something to check (a "you could search here" hint)? Proposed: no, the GM
-  asks for the roll; the run's player view doesn't show undiscovered things.
+- **QD.** An item whose effects are a secret (the ring's modifiers, found on equipping): its effects work as soon as
+  it's equipped, but should the player's character sheet hide them until the discovery is revealed? Proposed: yes;
+  an item can name the discovery that reveals its effects, and until then the sheet shows the item without them
+  (the totals still include them, so a blind-rolled check isn't affected).
 
 ## Tasks (written per slice when its turn comes, as in F3 and F4)
 
