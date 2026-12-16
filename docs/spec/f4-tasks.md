@@ -147,3 +147,31 @@ Decisions for F4d (say if you want any changed):
 4. Screens: on a level's page, a "Sounds, notes and controls" section: a sound placed by clicking, a note dragged out,
    a control added to an edge; the ambient playlists in a list with their clips; changed in their list, removed.
 5. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
+
+## F4e tasks
+
+Budget: Loren raised F4's stop to 16% of the weekly limit for F4e and F4f (2026-12-16, "raise the weekly limit to
+accommodate F4e-f"); at 9% when F4e started.
+
+Decisions for F4e (say if you want any changed):
+
+- **A placement** is where one creature (of the world's) or one of the campaign's characters starts on a level: a spot
+  in feet, and an optional name ("Guard 2"). Several placements can be of the same creature. A world places creatures;
+  a campaign places creatures and its characters, and can change or give back the world's placements.
+- **The party's start** is one rectangle on one level (a campaign's, or the world's for every campaign): the campaign's
+  characters with no placement of their own start there, set out in a row.
+- **Tokens:** when a run is made, and each time it's updated to a newer campaign version, the run records a
+  TokensPlaced event with every token (its placement or party start, the level, the spot, what it is and its name),
+  worked out from the version the run reads. The run's state keeps the latest set (the rules' version goes up, so
+  saved projections are rebuilt). Moving tokens, and keeping moved tokens across an update, is F6's.
+- **The run's map:** a run gets a Map page for its GM: its location's levels, and a level's map with its walls and
+  doors and the tokens on it, read only.
+
+1. Contracts and store shapes: placement (links level, creature or character), party start (links level).
+2. API on F4c's parts routes: `/levels/:id/placements`, `/party-start`; the creature or character is checked to be in
+   the scope; a busy level isn't removed. Engine: the TokensPlaced event and the tokens worked out from placements
+   and the party start; the run's create and update record it.
+3. Client.
+4. Screens: on a level's page, "Placements and the party's start": choose a creature or character and click where
+   it starts; drag out the party's start. A run's Map page.
+5. Demo chapter, BACKLOG, checks, a browser check, then report for "merge".
