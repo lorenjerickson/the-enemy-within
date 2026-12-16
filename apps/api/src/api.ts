@@ -22,6 +22,7 @@ import { F2E_CONTROLLERS } from "./f2e.professions.ts";
 import { F4A_CONTROLLERS } from "./f4a.maps.ts";
 import { F4B_CONTROLLERS } from "./f4b.structures.ts";
 import { F4C_CONTROLLERS } from "./f4c.parts.ts";
+import { F5A_CONTROLLERS } from "./f5a.discoveries.ts";
 import { F2F_CONTROLLERS } from "./f2f.scripts.ts";
 import { F3A_CONTROLLERS } from "./f3a.characters.ts";
 import { F3C_CONTROLLERS } from "./f3c.players.ts";
@@ -43,7 +44,7 @@ export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
   @Module({
     imports: [CqrsModule.forRoot()],
-    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...F2A_CONTROLLERS, ...F2B_CONTROLLERS, ...F2D_CONTROLLERS, ...F2E_CONTROLLERS, ...F2F_CONTROLLERS, ...F3A_CONTROLLERS, ...F3C_CONTROLLERS, ...F4A_CONTROLLERS, ...F4B_CONTROLLERS, ...F4C_CONTROLLERS, ...controllers],
+    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...F2A_CONTROLLERS, ...F2B_CONTROLLERS, ...F2D_CONTROLLERS, ...F2E_CONTROLLERS, ...F2F_CONTROLLERS, ...F3A_CONTROLLERS, ...F3C_CONTROLLERS, ...F4A_CONTROLLERS, ...F4B_CONTROLLERS, ...F4C_CONTROLLERS, ...F5A_CONTROLLERS, ...controllers],
     providers: [
       DraftsGateway,
       RunsGateway,

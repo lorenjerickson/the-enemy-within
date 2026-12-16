@@ -3,6 +3,7 @@ import {
   AMBIENT_DEFAULTS, CONTROL_DEFAULTS, ChangeAmbient, ChangeControl, ChangeLight, ChangeMapEffect, ChangeNote, ChangeSound, ChangeTile,
   CreateAmbient, CreateControl, CreateLight, CreateMapEffect, CreateNote, CreateSound, CreateTile, EFFECT_DEFAULTS, IF_MATCH, LIGHT_DEFAULTS,
   NOTE_DEFAULTS, SOUND_DEFAULTS, ChangeHazard, ChangeTerrain, ChangeTrigger, CreateHazard, CreateTerrain, CreateTrigger, HAZARD_DEFAULTS, STEP_LABELS, STEP_TARGET, TERRAIN_DEFAULTS, TRIGGER_DEFAULTS, type TriggerStep, ChangePartyStart, ChangePlacement, CreatePartyStart, CreatePlacement, PLACEMENT_DEFAULTS,
+  ChangeDiscoverySpot, CreateDiscoverySpot,
   type Light, type LightFields, type MapEffect, type MapEffectFields, type ScopeRef, type Tile, type TileFields,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
@@ -23,7 +24,7 @@ import { DRAFTS, OBJECTS, REPOS, type Drafts, type Repos } from "./deps.ts";
  * three paths, and which part it is comes from the path.
  */
 
-type PartKind = "tile" | "light" | "map_effect" | "sound" | "note" | "control" | "placement" | "party_start" | "terrain" | "hazard" | "trigger";
+type PartKind = "tile" | "light" | "map_effect" | "sound" | "note" | "control" | "placement" | "party_start" | "terrain" | "hazard" | "trigger" | "discovery_placement";
 type Fields = TileFields | LightFields | MapEffectFields | Record<string, unknown>;
 type Answer = Tile | Light | MapEffect | Record<string, unknown>;
 type Spec = {
@@ -71,6 +72,9 @@ const SPECS: Spec[] = [
       let i = 0;
       return { steps: ((raw.steps ?? []) as { do: string }[]).map((x) => ({ do: x.do, target: STEP_TARGET[x.do as keyof typeof STEP_TARGET] ? targets[i++] ?? null : null })) };
     } },
+  // F5a: a discovery's spot (Q18: one per discovery; the GM's only)
+  { kind: "discovery_placement", path: "discovery-spots", what: "discovery spot", create: CreateDiscoverySpot as never, change: ChangeDiscoverySpot as never, defaults: {}, stored: ["at"],
+    linked: [{ field: "discovery", link: "discovery" }] },
   { kind: "control", path: "controls", what: "control", create: CreateControl as never, change: ChangeControl as never, defaults: CONTROL_DEFAULTS, stored: ["edge", "label", "icon"], linked: [{ field: "script", link: "script" }] },
 ];
 const paths = (shape: (p: string) => string) => SPECS.map((s) => shape(s.path));
@@ -130,6 +134,7 @@ class PartsRoutes {
     };
     if (sp.kind === "hazard") return { ...base, effectNames: await Promise.all(((x.effects ?? []) as string[]).map((id) => nameOf("effect", id))) } as Answer;
     if (sp.kind === "trigger") return { ...base, stepNames: await Promise.all(((x.steps ?? []) as TriggerStep[]).map((st) => nameOf(STEP_TARGET[st.do], st.target))) } as Answer;
+    if (sp.kind === "discovery_placement") return { ...base, of: (await nameOf("discovery", x.discovery)) || null };
     if (sp.kind === "control") {
       const script = x.script ? await this.repos.authoring.get(s, "script", x.script as ArtifactId) : null;
       return { ...base, scriptName: script ? String((script.fields as Record<string, unknown>).name) : null };
@@ -140,7 +145,7 @@ class PartsRoutes {
     const m = id ? await getMedia(this.repos.authoring, this.repos.media, s as WorldScope, id as ArtifactId) : null;
     return m?.kind === kind;
   }
-  protected async check(s: AuthoringScope, sp: Spec, f: Record<string, unknown>) {
+  protected async check(s: AuthoringScope, sp: Spec, f: Record<string, unknown>, id: string | null = null) {
     if (!(await this.repos.authoring.get(s, "level", f.level as ArtifactId))) throw invalid("There's no such level here.");
     if (sp.kind === "tile" && !(await this.media(s, f.image, "image"))) throw invalid("A tile's picture is an image of the world's media: choose one.");
     if (sp.path === "sounds" && !(await this.media(s, f.audio, "audio"))) throw invalid("A sound plays a clip of the world's media: choose one.");
@@ -169,6 +174,13 @@ class PartsRoutes {
       const of = f.creature ? await this.repos.authoring.get(s, "creature", f.creature as ArtifactId) : await this.repos.authoring.get(s, "character", f.character as ArtifactId);
       if (!of) throw invalid(f.creature ? "There's no such creature here." : "There's no such character in this campaign.");
     }
+    if (sp.kind === "discovery_placement") {
+      const d = await this.repos.authoring.get(s, "discovery", f.discovery as ArtifactId);
+      if (!d) throw invalid("There's no such discovery here.");
+      if (d.origin !== s.level) throw invalid(`That discovery is the ${d.origin}'s: place it there (a ${s.level} can't add to it).`);
+      const spots = (await this.repos.authoring.list(s, "discovery_placement")).filter((x) => x.id !== id && pick(x.links, "discovery")[0] === d.id);
+      if (spots.length) throw invalid(`${d.fields.name} already has a spot on a map: move that one.`);
+    }
     if (sp.kind === "party_start") {
       const { a, b } = f as { a: { x: number; y: number }; b: { x: number; y: number } };
       if (a.x === b.x || a.y === b.y) throw invalid("The party's start needs a width and a height.");
@@ -180,9 +192,15 @@ class PartsRoutes {
     }
   }
 
+  /** F5a: discoveries and their spots are the GM's until they're found (DR4). */
+  protected gmOnly(s: AuthoringScope, sp: Spec) {
+    if (sp.kind === "discovery_placement" && (s as { as?: string }).as !== "gm") throw notFound();
+  }
+
   @Get(paths((p) => `levels/:id/${p}`))
   async list(@Req() req: unknown) {
     const s = this.scope(req), sp = specOf(req), id = this.param(req, "id");
+    this.gmOnly(s, sp);
     if (!(await this.repos.authoring.get(s, "level", id as ArtifactId))) throw notFound();
     const all = (await this.repos.authoring.list(s, sp.kind)).filter((f) => onLevel(f, id) && ofSpec(sp, f));
     const views = await Promise.all(all.map((f) => this.view(s, sp, f)));
@@ -192,6 +210,7 @@ class PartsRoutes {
   @Get(paths((p) => `${p}/:id`))
   async get(@Req() req: unknown) {
     const s = this.scope(req), sp = specOf(req);
+    this.gmOnly(s, sp);
     const f = await this.repos.authoring.get(s, sp.kind, this.param(req, "id") as ArtifactId);
     if (!f || !ofSpec(sp, f)) throw notFound();
     return this.view(s, sp, f);
@@ -221,7 +240,7 @@ class PartsRoutes {
     const current = await this.repos.authoring.get(s, sp.kind, id);
     if (!current) throw notFound();
     const f = { ...fieldsOf(sp, current), ...changes } as Record<string, unknown>;
-    await this.check(s, sp, f);
+    await this.check(s, sp, f, id);
     const revised = await this.repos.authoring.revise(s, sp.kind, id, ifMatch(req), {
       fields: { ...Object.fromEntries(sp.stored.filter((k) => k in changes).map((k) => [k, f[k]])), ...(sp.toStored?.(changes) ?? {}) } as never,
       ...((sp.linked ?? []).some((l) => l.field in changes) ? { links: linksOf(sp, f) } : {}),
