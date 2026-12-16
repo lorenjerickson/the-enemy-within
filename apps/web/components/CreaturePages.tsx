@@ -4,6 +4,7 @@ import { must } from "../lib/api";
 import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
 import { CREATURE_TYPES, CreatureEditor } from "./CreatureEditor";
 import { LiveRefresh } from "./LiveRefresh";
+import { DiscoveriesHere } from "./DiscoveryPages";
 
 /** A world's or a campaign's creatures (F2d), as cards: portrait, name, type and what it is; the card opens it. */
 export async function CreaturesPage({ p }: { p: Place }) {
@@ -54,6 +55,7 @@ export async function CreaturePage({ p, id }: { p: Place; id: string | null }) {
       <p className="crumbs"><Link href={`${p.base}/creatures`}>{p.campaignName ? `${p.campaignName}: creatures` : "Creatures"}</Link></p>
       <h2>{creature ? creature.fields.name : "New creature"}</h2>
       <CreatureEditor key={creature?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={creature} images={images} items={items} effects={effects} actions={actions} />
+      {creature && <DiscoveriesHere p={p} kind="creature" id={creature.id} />}
     </section>
   );
 }

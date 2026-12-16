@@ -5,6 +5,7 @@ import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
 import { CharacterEditor } from "./CharacterEditor";
 import { LiveRefresh } from "./LiveRefresh";
 import { RunRoster } from "./RunRoster";
+import { DiscoveriesHere } from "./DiscoveryPages";
 
 /** A campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
 export async function CharactersPage({ p }: { p: Place }) {
@@ -65,6 +66,7 @@ export async function CharacterPage({ p, id }: { p: Place; id: string | null }) 
         <p className="muted">{character.origin === "run" ? "Made in this run." : character.origin === "changed-here" ? "Changed in this run; the campaign's is unchanged." : "As the campaign has it. Changes here are this run's only."}</p>
       )}
       <CharacterEditor key={character?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={character} creatures={creatures} ranks={ranks} professions={professions} items={items} />
+      {character && <DiscoveriesHere p={p} kind="character" id={character.id} />}
     </section>
   );
 }

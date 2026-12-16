@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
+import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type DiscoverySpot, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
 import { blockers, litArea } from "@wanderlust/engine/structureLines";
 import type { Point } from "@wanderlust/engine/mapScale";
 import { StructureShapes } from "./Structures";
@@ -11,13 +11,14 @@ import { StructureShapes } from "./Structures";
  * light that's on lights its circle or cone, stopped by walls and closed doors (the engine's rule).
  */
 
-export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control" | "placement" | "party" | "terrain" | "hazard" | "trigger";
+export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control" | "placement" | "party" | "terrain" | "hazard" | "trigger" | "spot";
 export type PartTool = { kind: "tile"; image: string } | { kind: "light"; light: LightKind } | { kind: "effect"; look: EffectLook }
   | { kind: "sound"; audio: string } | { kind: "note" }
   | { kind: "placement"; of: { kind: "creature" | "character"; id: string } } | { kind: "party" }
+  | { kind: "spot"; discovery: string }
   | { kind: "area"; what: "terrain" | "hazard" | "trigger"; shape: AreaShape["kind"] };
 export type Chosen = { kind: PartKind; id: string } | null;
-export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[]; ambient: Ambient[]; sounds: Sound[]; notes: MapNote[]; controls: MapControl[]; placements: Placement[]; partyStart: PartyStart[]; terrain: Terrain[]; hazards: Hazard[]; triggers: MapTrigger[] };
+export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[]; ambient: Ambient[]; sounds: Sound[]; notes: MapNote[]; controls: MapControl[]; placements: Placement[]; partyStart: PartyStart[]; terrain: Terrain[]; hazards: Hazard[]; triggers: MapTrigger[]; spots: DiscoverySpot[] };
 export type PartImage = { id: string; name: string; url: string; use: string };
 
 export const LOOKS: [EffectLook, string, string][] = [
@@ -537,6 +538,77 @@ export function PlacementsAndStart({ parts, perFoot, stroke, font, chosen, placi
       {parts.placements.map((p) => <TokenMark key={p.id} at={p.fields.at} name={p.fields.name || p.of || "?"} perFoot={perFoot} stroke={stroke} font={font} picked={is("placement", p.id)} />)}
       {placing && <PlacingBox placing={placing} perFoot={perFoot} stroke={stroke} />}
     </g>
+  );
+}
+
+/** F5a: discoveries' spots on a level, the GM's markers (players never see them until found). */
+export function SpotsOnMap({ parts, perFoot, stroke, font, chosen }: { parts: Parts; perFoot: number; stroke: number; font: number; chosen: Chosen }) {
+  return (
+    <g className="spots" pointerEvents="none">
+      {parts.spots.map((p) => {
+        const x = p.fields.at.x * perFoot, y = p.fields.at.y * perFoot, r = Math.max(1.5 * perFoot, font * 0.8);
+        const picked = chosen?.kind === "spot" && chosen.id === p.id;
+        return (
+          <g key={p.id} className={picked ? "map-spot picked" : "map-spot"}>
+            <polygon points={`${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`} strokeWidth={stroke * 1.5} />
+            <text x={x} y={y + font * 0.35} fontSize={font} textAnchor="middle">?</text>
+            <text x={x} y={y + r + font} fontSize={font * 0.9} textAnchor="middle" className="map-label">{p.of ?? "A discovery"}</text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** A discovery that can be put on this level: one made here (a world's in the world, a campaign's own in the campaign). */
+export type Placeable = { id: string; name: string };
+
+/** F5a: putting discoveries on the map (one spot each, Q18), and the spots on this level. */
+export function SpotsPanel({ can, tool, onTool, parts, discoveries, placedElsewhere, chosen, onChoose, onRemove, busy, base }: {
+  can: string | null; tool: PartTool | null; onTool: (t: PartTool | null) => void; parts: Parts;
+  discoveries: Placeable[]; /** Discoveries with a spot on another level. */ placedElsewhere: string[];
+  chosen: Chosen; onChoose: (c: Chosen) => void; onRemove: (kind: PartKind, id: string) => void; busy: boolean; base: string;
+}) {
+  const here = new Set(parts.spots.map((x) => x.fields.discovery));
+  const free = discoveries.filter((d) => !here.has(d.id) && !placedElsewhere.includes(d.id));
+  const [which, setWhich] = useState(free[0]?.id ?? "");
+  const picked = free.find((d) => d.id === which) ?? free[0];
+  const is = (id: string) => chosen?.kind === "spot" && chosen.id === id;
+  return (
+    <section className="structures parts" aria-label="Discovery spots">
+      <h3>Discovery spots</h3>
+      {can ? <p className="muted">{can}</p> : (
+        <>
+          <p className="actions">
+            <label className="inline">Discovery <select value={picked?.id ?? ""} onChange={(e) => { setWhich(e.target.value); if (tool?.kind === "spot") onTool({ kind: "spot", discovery: e.target.value }); }}>
+              {!free.length && <option value="">{discoveries.length ? "(All are on a map)" : "(No discoveries yet)"}</option>}
+              {free.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select></label>
+            <button type="button" className={tool?.kind === "spot" ? "" : "secondary"} disabled={!picked} onClick={() => picked && onTool({ kind: "spot", discovery: picked.id })}>Place</button>
+            {tool?.kind === "spot" && <button type="button" className="secondary" onClick={() => onTool(null)}>Stop placing</button>}
+          </p>
+          <p className="muted">{tool?.kind === "spot" ? `Click where ${picked?.name ?? "it"} is. Choose a spot to drag it somewhere else.`
+            : "A discovery can have one spot on a map. Players don't see it until they find it."}</p>
+        </>
+      )}
+      {parts.spots.length === 0 ? <p className="muted">None on this level yet.</p> : (
+        <ul className="structure-list">
+          {parts.spots.map((p) => (
+            <li key={p.id} className={is(p.id) ? "picked" : undefined} onClick={() => { if (!is(p.id)) onChoose({ kind: "spot", id: p.id }); }}>
+              <span><strong>{p.of ?? "A discovery"}</strong></span>
+              {is(p.id) && (
+                <fieldset disabled={busy} className="part-fields" onClick={(e) => e.stopPropagation()}>
+                  <p className="actions">
+                    <a className="button secondary" href={`${base}/discoveries/${p.fields.discovery}`}>Open the discovery</a>
+                    <button type="button" className="danger" onClick={() => onRemove("spot", p.id)}>Take it off the map</button>
+                  </p>
+                </fieldset>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

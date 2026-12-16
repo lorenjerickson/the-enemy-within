@@ -6,6 +6,7 @@ import { draftsAt, liveUrl, worldAudio, worldImages, type Place } from "../lib/s
 import { LevelEditor } from "./LevelEditor";
 import { LevelList, LocationForm } from "./LocationForm";
 import { LiveRefresh } from "./LiveRefresh";
+import { DiscoveriesHere } from "./DiscoveryPages";
 
 /**
  * A world's or a campaign's maps (F4a): locations as a tree of cards, a location's page with what's inside it and its
@@ -118,6 +119,11 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
   const [terrain, hazards, triggers, gameEffects] = await Promise.all([
     drafts.terrain.list(id).then(must), drafts.hazards.list(id).then(must), drafts.triggers.list(id).then(must), drafts.effects.list().then(must),
   ]);
+  // F5a: the discoveries made here (only those can be put on this place's maps, Q16) and where each already is.
+  const [spots, discoveries] = await Promise.all([drafts.discoverySpots.list(id).then(must), drafts.discoveries.list().then(must)]);
+  const madeHere = p.scope.campaignId ? "campaign" : "world";
+  const placeable = discoveries.filter((d) => d.origin === madeHere).map((d) => ({ id: d.id, name: d.fields.name }));
+  const placedElsewhere = discoveries.filter((d) => d.spot && d.spot.level !== id).map((d) => d.id);
   const cast = [
     ...characters.map((c) => ({ id: c.id, name: c.fields.name, kind: "character" as const })),
     ...creatures.map((c) => ({ id: c.id, name: String(c.fields.name), kind: "creature" as const })),
@@ -137,9 +143,10 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
       </p>
       <h2>{level.value.fields.name}</h2>
       <LevelEditor key={level.value.id} scope={p.scope} base={p.base} url={liveUrl()} initial={level.value} images={images}
-        structures={pieces} parts={{ tiles, lights, effects, ambient, sounds, notes, controls, placements, partyStart, terrain, hazards, triggers }} cast={cast}
+        structures={pieces} parts={{ tiles, lights, effects, ambient, sounds, notes, controls, placements, partyStart, terrain, hazards, triggers, spots }} cast={cast} discoveries={placeable} placedElsewhere={placedElsewhere}
         effects={gameEffects.map((e) => ({ id: e.id, name: String(e.fields.name) }))} partImages={partImages}
         audio={audio.map((a) => ({ id: a.id, name: a.name, url: a.url, use: a.use }))} scripts={scripts.map((x) => ({ id: x.id, name: String(x.fields.name) }))} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
+      <DiscoveriesHere p={p} kind="level" id={id} />
     </section>
   );
 }

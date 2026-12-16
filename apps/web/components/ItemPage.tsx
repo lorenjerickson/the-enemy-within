@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
 import { must } from "../lib/api";
 import { ItemEditor } from "./ItemEditor";
+import { DiscoveriesHere } from "./DiscoveryPages";
 
 /** One item's page, or a new one's (id "new"). */
 export async function ItemPage({ p, id }: { p: Place; id: string | null }) {
@@ -19,6 +20,7 @@ export async function ItemPage({ p, id }: { p: Place; id: string | null }) {
       <p className="crumbs"><Link href={`${p.base}/items`}>{p.campaignName ? `${p.campaignName}: items` : "Items"}</Link></p>
       <h2>{item ? item.fields.name : "New item"}</h2>
       <ItemEditor key={item?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={item} images={await worldImages(p.scope.worldId)} effects={effects} actions={actions} />
+      {item && <DiscoveriesHere p={p} kind="item" id={item.id} />}
     </section>
   );
 }

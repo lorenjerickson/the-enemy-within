@@ -1,0 +1,93 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Attachable, ATTACHABLE_LABELS, type AttachedName, type Discovery } from "@wanderlust/contracts";
+import { must } from "../lib/api";
+import { draftsAt, type Place } from "../lib/scope";
+import { DiscoveryForm } from "./DiscoveryForm";
+
+/** F5a: discoveries' pages for the GM, in a world, a campaign or a run: the list, one discovery, and a thing's own list. */
+
+const here = (p: Place) => (p.scope.runId ? "run" : p.scope.campaignId ? "campaign" : "world");
+const mark = (p: Place, d: Discovery) =>
+  d.origin === here(p) ? (p.scope.campaignId ? `This ${here(p)}'s` : null) : d.origin === "world" ? "The world's" : "The campaign's";
+const named = (o: { name: string; where: string | null }) => (o.where ? `${o.name} (${o.where})` : o.name);
+
+/** The discoveries here, as cards: name, what it's attached to, and whether it's on a map. */
+export async function DiscoveriesPage({ p }: { p: Place }) {
+  const all = await must(await (await draftsAt(p.scope)).discoveries.list());
+  return (
+    <section>
+      {p.scope.runId && <p className="crumbs"><Link href={`/worlds/${p.scope.worldId}/campaigns/${p.scope.campaignId}/runs`}>Runs</Link></p>}
+      {p.scope.runId && <h2>{p.campaignName}: discoveries</h2>}
+      <p className="actions"><Link className="button" href={`${p.base}/discoveries/new`}>Add discovery</Link></p>
+      {all.length ? (
+        <ul className="cards">
+          {all.map((d) => (
+            <li key={d.id}>
+              <Link href={`${p.base}/discoveries/${d.id}`} className="card">
+                <span className="card-body">
+                  <strong>{d.fields.name}</strong>
+                  {d.fields.text && <span className="clamp">{d.fields.text}</span>}
+                  <span className="muted clamp">{d.on.length ? `On ${d.on.map(named).join(", ")}` : "Not attached to anything yet"}{d.spot ? `. On the map of ${d.spot.levelName}.` : ""}</span>
+                  {mark(p, d) && <span className="mark">{mark(p, d)}</span>}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted">No discoveries yet. A discovery is something the players can find: a clue, a secret, a rumour. Until they find it, only you see it.</p>}
+    </section>
+  );
+}
+
+/** One discovery's page, or a new one's (id null); `on` ("kind:id") starts a new one attached to that thing. */
+export async function DiscoveryPage({ p, id, on }: { p: Place; id: string | null; on?: string }) {
+  const drafts = await draftsAt(p.scope);
+  const d = id ? await drafts.discoveries.get(id) : null;
+  if (id && (!d || !d.ok)) notFound();
+  const discovery = d && d.ok ? d.value : null;
+  let preset: AttachedName | null = null;
+  if (!discovery && on) {
+    const [k, thing] = on.split(":");
+    const kind = Attachable.safeParse(k);
+    if (kind.success) {
+      const things = await drafts.discoveries.attachable(kind.data);
+      const t = things.ok ? things.value.find((x) => x.id === thing) : undefined;
+      if (t) preset = t;
+    }
+  }
+  const inherited = discovery && discovery.origin !== here(p)
+    ? `This is the ${discovery.origin}'s discovery, so it can't be changed here. To add to it, make a discovery of this ${here(p)}'s and attach it to this one.`
+    : null;
+  return (
+    <section>
+      <p className="crumbs"><Link href={`${p.base}/discoveries`}>{p.campaignName ? `${p.campaignName}: discoveries` : "Discoveries"}</Link></p>
+      <h2>{discovery ? discovery.fields.name : "New discovery"}</h2>
+      {discovery && (
+        <p className="muted">
+          {discovery.spot ? <>On the map of <Link href={`${p.base.replace(/\/runs\/[^/]+$/, "")}/maps/${discovery.spot.level}`}>{discovery.spot.levelName}</Link>.</>
+            : discovery.origin === "run" ? "A run's own discoveries can't be put on a map yet."
+            : "Not on a map. To put it on one, open a level's map and use Discovery spots."}
+        </p>
+      )}
+      <DiscoveryForm key={discovery?.id ?? "new"} scope={p.scope} base={p.base} initial={discovery} preset={preset} inherited={inherited} />
+    </section>
+  );
+}
+
+/** A thing's discoveries (an item's, a creature's, a character's, a level's), with "New discovery here". */
+export async function DiscoveriesHere({ p, kind, id }: { p: Place; kind: Attachable; id: string }) {
+  const r = await (await draftsAt(p.scope)).discoveries.list(id);
+  if (!r.ok) return null;
+  return (
+    <section className="discoveries-here" aria-label="Discoveries">
+      <h3>Discoveries</h3>
+      {r.value.length ? (
+        <ul>
+          {r.value.map((d) => <li key={d.id}><Link href={`${p.base}/discoveries/${d.id}`}>{d.fields.name}</Link>{mark(p, d) && <span className="mark"> {mark(p, d)}</span>}</li>)}
+        </ul>
+      ) : <p className="muted">Nothing to discover on this {ATTACHABLE_LABELS[kind].toLowerCase()} yet.</p>}
+      <p className="actions"><Link className="button secondary" href={`${p.base}/discoveries/new?on=${kind}:${id}`}>New discovery here</Link></p>
+    </section>
+  );
+}

@@ -424,6 +424,14 @@ try {
   say(`  ${lever4.fields.name}, on an Interact: ${lever4.stepNames.map((n: string, k: number) => `${lever4.fields.steps[k].do} ${n}`).join(", then ")}`);
   say(`  a tripwire to interact with, refused: ${(await part4("triggers", { level: ground4.id, shape: { kind: "line", a: { x: 0, y: 0 }, b: { x: 4, y: 0 } }, fires: ["interact"] })).body.message}`);
 
+
+  say("\nF5a: a discovery on the lever and the rat, its spot in the Taproom; the GM's text stays the GM's");
+  const clue5 = (await t.call(`${w}/discoveries`, loren, { method: "POST", json: { fields: { name: "Scratches by the lever", text: "Claw marks around the lever, fresh.", gmText: "The rats use it to open the cellar.", on: [{ kind: "trigger", id: lever4.id }, { kind: "creature", id: rat.id }] } } })).body;
+  say(`  ${clue5.fields.name}: on ${clue5.on.map((o: { name: string; where: string | null }) => (o.where ? `${o.name} (${o.where})` : o.name)).join(" and ")}; the GM reads "${clue5.fields.gmText}"`);
+  const spot5 = (await part4("discovery-spots", { level: ground4.id, at: { x: 2, y: 1 }, discovery: clue5.id })).body;
+  say(`  its spot: ${spot5.fields.at.x},${spot5.fields.at.y} ft on the Taproom's map, the GM's marker until it's found`);
+  say(`  a second spot, refused: ${(await part4("discovery-spots", { level: ground4.id, at: { x: 5, y: 5 }, discovery: clue5.id })).body.message}`);
+  say(`  the rat's discoveries: ${(await t.call(`${w}/discoveries?on=${rat.id}`, loren)).body.map((d: { fields: { name: string } }) => d.fields.name).join(", ")}`);
 } finally {
   await t.app.close();
   await db.drop();
