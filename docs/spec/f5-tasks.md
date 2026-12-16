@@ -46,8 +46,11 @@ before the next.
   table play (the GM, always available), an NPC conversation (the NPC named; the GM reveals it, Q13), a map trigger
   (F4f's triggers gain the outcome "Reveal a discovery"), an objective (when it's assigned, or completed), proximity
   (from its place or what it belongs to, a distance in feet), a creature encounter (a creature type, or one character
-  or placement, Q14), an Interact with a thing. Any path can be automatic or need a **check**, defined with the
-  discovery (DR14): a skill or an attribute, and the range of totals that reveal this discovery. Discoveries checked with the same skill on the same thing
+  or placement, Q14), an Interact with a thing. Every path, triggered ones included (an NPC conversation, a map
+  trigger, an objective, proximity, an encounter, an Interact), can be automatic or need a **check**, defined with
+  the discovery (DR14): a skill or an attribute, and the range of totals that reveal this discovery. For example,
+  talking to the tavern's bartender (an NPC conversation path) reveals "Work in town", which grants local
+  objectives, only on a Persuasion total of 12 or more; the conversation alone reveals nothing. Discoveries checked with the same skill on the same thing
   form one check, shown together as bands (a falsehood at 1–11, the truth at 12–17, a fuller truth at 18 and up);
   totals in no band reveal nothing (DR12); a check can allow a retry at the next encounter or approach (DR10, Q12).
   Screen: on the thing's page, its checks as a table of bands, with gaps shown as "reveals nothing".
