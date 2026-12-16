@@ -17,7 +17,7 @@ jobs:
     # The new solution's database tests (packages/db) run against PostgreSQL, as locally (docker-compose.yml).
     services:
       postgres:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18 # the official image via AWS's mirror: Docker Hub refuses anonymous pulls past its limit (429)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
