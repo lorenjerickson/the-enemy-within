@@ -30,9 +30,14 @@ const itemFields = (f: Record<string, unknown>): Omit<ItemFields, "image"> => ({
   quality: (f.quality as ItemFields["quality"]) ?? "common",
   ...gearOf(f),
 });
+/** F5c: the discovery that reveals its effects, only on an item that has one. */
+const secretOf = (f: FoldedArtifact<"item">) => {
+  const to = f.links.find((l) => l.kind === "effects-revealed-by")?.to;
+  return to ? { effectsRevealedBy: to } : {};
+};
 export const itemView = (f: FoldedArtifact<"item">): Item => ({
   id: f.id,
-  fields: { ...itemFields(f.fields), image: f.links.find((l) => l.kind === "image")?.to ?? null, effectsRevealedBy: f.links.find((l) => l.kind === "effects-revealed-by")?.to ?? null },
+  fields: { ...itemFields(f.fields), image: f.links.find((l) => l.kind === "image")?.to ?? null, ...secretOf(f) },
   revision: f.base,
   origin: f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world",
   card: cardOf(f.fields),

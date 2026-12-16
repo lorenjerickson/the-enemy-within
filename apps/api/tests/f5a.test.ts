@@ -127,7 +127,9 @@ for (const [where, stores] of [
 
       const secret = await t.call(`${at}/items/${ring.id}`, loren, { method: "PATCH", ifMatch: ring.revision, json: { fields: { effectsRevealedBy: d.id } } });
       assert.deepEqual([secret.status, secret.body.fields.effectsRevealedBy, secret.body.fields.image], [200, d.id, null], JSON.stringify(secret.body));
-      const bad = await t.call(`${at}/items/${ring.id}`, loren, { method: "PATCH", ifMatch: secret.body.revision, json: { fields: { effectsRevealedBy: skeleton.id } } });
+      const open = await t.call(`${at}/items/${ring.id}`, loren, { method: "PATCH", ifMatch: secret.body.revision, json: { fields: { effectsRevealedBy: null } } });
+      assert.deepEqual([open.status, "effectsRevealedBy" in open.body.fields], [200, false], "no longer secret");
+      const bad = await t.call(`${at}/items/${ring.id}`, loren, { method: "PATCH", ifMatch: open.body.revision, json: { fields: { effectsRevealedBy: skeleton.id } } });
       assert.deepEqual([bad.status, bad.body.message], [400, "There's no such discovery here to reveal its effects."]);
     } finally {
       await t.app.close();
