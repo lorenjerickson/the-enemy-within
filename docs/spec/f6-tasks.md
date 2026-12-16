@@ -147,4 +147,4 @@ Questions for Loren:
    run.)
 2. Is an invitation to play always to a run, with the campaign implied? Recommended: yes. **Loren: correct (2026-12-16).**
 3. Who can invite someone to be a GM? Recommended: an admin only, as today. **Loren: correct (2026-12-16).**
-4. Can a player still join a run on their own, without an invitation? Recommended: no; joining is by invitation only.
+4. Can a player still join a run on their own, without an invitation? Recommended: no; joining is by invitation only. **Loren: correct (2026-12-16).**
