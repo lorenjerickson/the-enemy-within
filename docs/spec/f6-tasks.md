@@ -181,5 +181,11 @@ listing each character and the run it's in. Joining a run any other way isn't po
    for the Tavern, and later joins a run in another campaign of the world, those don't exist there. Recommended: the
    character keeps what it uses as its own, copied when it leaves the campaign, so it plays the same anywhere in the
    world.
+   **Loren (2026-12-16): no.** Spanning campaigns with a campaign's content would be problematic (the delta can be large
+   and nested). A ported character is stripped of anything specific to its old campaign before joining a new one, and
+   may have to choose again (a new profession, and so on). What it had there is kept in the Tavern stash: either a
+   "loadout" per campaign that's put back on if it plays that campaign again, or a view of the character as it was when
+   it finished that campaign. Recommended: a loadout per campaign, put back on when the character joins a run of that
+   campaign again, and shown in the Tavern as how it was there.
 7. Budget: this is bigger than what's left of F6a's 5 points (17% now). Recommended: F6a1a and F6a1b each its own
-   slice and budget (5 points each), started by "on to F6a1a".
+   slice and budget (5 points each), started by "on to F6a1a". **Loren: understood (2026-12-16).**
