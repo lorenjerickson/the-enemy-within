@@ -122,3 +122,36 @@ None open.
 
 Per slice: contracts and store shapes; the API, in memory and on PostgreSQL; the client; screens; a demo chapter;
 BACKLOG; typecheck, build and tests; a browser check locally and on staging after Loren's "merge" and push.
+
+## F5a tasks
+
+Approved 2026-12-16 (Loren: "F5 plan is approved"). Branch `m/f5`. Budget: stop at 18% of the weekly limit
+(baseline 10% at 09:01 UTC 2026-12-16).
+
+How it's stored:
+- A **discovery** is an artifact (kind `discovery`): fields `name` and `text` (the players'); the GM's text is its
+  GM-only facet (`gmFields.text`), so a player's read never carries it; what it's attached to are links `on`, one
+  per thing, in order, with `attrs.of` naming the thing's kind (so its name can be read back). The store already
+  refuses changing a discovery outside the layer that made it (NOT_OVERLAID).
+- Its **spot** on a level is a map part (kind `discovery_placement`, the "Discovery spots" part): `at` in feet and a
+  link to the discovery; one spot per discovery; only a discovery made in the same layer can be placed (a campaign
+  can't place a world's discovery, Q16).
+- In a **run** (the GM's), discoveries are made, changed and removed by events (`RunDiscoveryWritten`,
+  `RunDiscoveryRemoved`), projected into the run's layer like F3d's characters. A run's own discoveries can't be put
+  on the map yet (map parts are made in worlds and campaigns; with F6).
+
+1. Contracts (`packages/contracts/src/f5a.ts`): DiscoveryFields {name, text, gmText, on [{kind, id}]}, Discovery
+   (+ the names of what it's on, origin, revision), Create/Change, ATTACHABLE kinds and labels, Attachable
+   {kind, id, name, where}; DiscoverySpotFields {level, at, discovery}. Domain shapes for `discovery` and
+   `discovery_placement`; g3's Kind enum.
+2. Run discoveries: the engine's two events (GM only), the projection on both stores (generalised from characters:
+   any kind, GM-only fields, removal as a tombstone), the run's log words; contract tests on both stores.
+3. API (`apps/api/src/f5a.discoveries.ts`): discoveries in a world, a campaign and a run (list, get, make, change,
+   remove; names unique where made); `discoveries/attachable?kind=` lists what can be attached; the spot spec in
+   f4c.parts.ts with its checks. Tests.
+4. Client: `discoveries` for a world, a campaign and a run; `discoverySpots` on a level.
+5. Screens: a Discoveries tab in a world and a campaign, a Discoveries link on each run's card (the GM's page);
+   the editor (name, the players' text, the GM's text, Attached to: add by kind and name, take off); a Discoveries
+   box on item, creature, character and level pages listing what's attached, with "New discovery here"; on a level's
+   map, the Discovery spots panel (pick a discovery, click the spot) and the GM's markers.
+6. Demo chapter, BACKLOG, typecheck, build, tests; browser check locally, then on staging after merge and push.
