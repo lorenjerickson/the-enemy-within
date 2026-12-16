@@ -55,7 +55,8 @@ before the next.
   talking to the tavern's bartender (an NPC conversation path) reveals "Work in town", which grants local
   objectives, only on a Persuasion total of 12 or more; the conversation alone reveals nothing. Discoveries checked with the same skill on the same thing
   form one check, shown together as bands (a falsehood at 1–11, the truth at 12–17, a fuller truth at 18 and up);
-  totals in no band reveal nothing (DR12); a check can allow a retry at the next encounter or approach (DR10, Q12).
+  totals in no band reveal nothing (DR12); no retries: each character gets one roll at a check, whatever it revealed (DR18, replacing DR10's and Q12's retry
+  at the next encounter or approach); other characters can still try.
   Screen: on the thing's page, its checks as a table of bands, with gaps shown as "reveals nothing".
 - **F5e. Reveals in a run** (DR4, DR7, DR8, Q1, Q7, Q10): the run's GM reveals a discovery to chosen characters,
   with the path or reason (table play, the NPC). When the path needs a check, the app prompts the GM instead (DR14):
@@ -65,7 +66,7 @@ before the next.
   revealed (or that nothing was); the GM sees the total. So the player can't tell a falsehood from the truth by how
   well they rolled. Cancel
   reveals nothing and records no attempt. In F5 the prompts come from what the GM does (revealing by hand, an
-  Interact, an objective assigned or completed); in F6 they also come from tokens moving and encounters. every attempt is recorded, so a retry is offered when allowed. Revealing gives each grant to the recipients it declares (DR16): an
+  Interact, an objective assigned or completed); in F6 they also come from tokens moving and encounters. every attempt is recorded, so the app doesn't prompt that character for that check again (DR18). Revealing gives each grant to the recipients it declares (DR16): an
   item into the inventory of the one who revealed it (by default), modifiers, map knowledge and assertions to
   everyone who learns it, an objective assigned to the whole party; a reserved grant goes to the revealer alone. Objectives in the run: the GM assigns one, checks it, and settles it as succeeded or failed; revealing a
   discovery that completes an objective settles it as succeeded for those it's for (reward or
@@ -88,8 +89,8 @@ before the next.
 3. **A falsehood revealed by a low roll stays in the journal** when a later roll reveals the truth; nothing strikes
    it automatically (the players work out which to believe). The GM can retract it. Neither the band nor the total is shown to the
    player (DR17, blind rolls).
-4. **Retry**: a total that revealed nothing can be retried when the check allows it; a total that revealed something
-   (even a falsehood) ends that character's check.
+4. **No retry** (DR18): a character rolls once at a check, whatever the result, so a player can't keep rolling
+   for a different answer. Another character can try. The GM can still reveal by hand.
 5. **Several characters at a check** each roll for themselves and each learns their own band.
 6. **Automatic paths** reveal with no roll.
 7. **Scripts** (on a reveal, an objective's condition, reward or penalty) are chosen and recorded in F5 and run with

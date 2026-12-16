@@ -22,6 +22,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR15.** (2026-12-16) A discovery can also complete an objective.
 - **DR16.** (2026-12-16) Each grant needs to declare the scope of recipients, for example, an item grant is associated with the player who revealed the discovery, while objectives and other types of grants might automatically be shared with the party (or reserved for the revealing player).
 - **DR17.** (2026-12-16) Corollary: the band itself is not revealed, we probably need to make banded checks blind rolls so the player can't infer veracity from their roll result.
+- **DR18.** (2026-12-16) I might want to have a no-retry policy, otherwise players could just sit and spam re-rolls until they get a different result. So regardless of the outcome, no retry is allowed by the same player. (Replaces the retry in DR10 and Q12.)
 
 ## Model (derived so far)
 
