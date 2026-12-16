@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
+import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
 import { blockers, litArea } from "@wanderlust/engine/structureLines";
 import type { Point } from "@wanderlust/engine/mapScale";
 import { StructureShapes } from "./Structures";
@@ -11,12 +11,13 @@ import { StructureShapes } from "./Structures";
  * light that's on lights its circle or cone, stopped by walls and closed doors (the engine's rule).
  */
 
-export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control" | "placement" | "party";
+export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control" | "placement" | "party" | "terrain" | "hazard" | "trigger";
 export type PartTool = { kind: "tile"; image: string } | { kind: "light"; light: LightKind } | { kind: "effect"; look: EffectLook }
   | { kind: "sound"; audio: string } | { kind: "note" }
-  | { kind: "placement"; of: { kind: "creature" | "character"; id: string } } | { kind: "party" };
+  | { kind: "placement"; of: { kind: "creature" | "character"; id: string } } | { kind: "party" }
+  | { kind: "area"; what: "terrain" | "hazard" | "trigger"; shape: AreaShape["kind"] };
 export type Chosen = { kind: PartKind; id: string } | null;
-export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[]; ambient: Ambient[]; sounds: Sound[]; notes: MapNote[]; controls: MapControl[]; placements: Placement[]; partyStart: PartyStart[] };
+export type Parts = { tiles: Tile[]; lights: Light[]; effects: MapEffect[]; ambient: Ambient[]; sounds: Sound[]; notes: MapNote[]; controls: MapControl[]; placements: Placement[]; partyStart: PartyStart[]; terrain: Terrain[]; hazards: Hazard[]; triggers: MapTrigger[] };
 export type PartImage = { id: string; name: string; url: string; use: string };
 
 export const LOOKS: [EffectLook, string, string][] = [
@@ -636,5 +637,219 @@ export function RunLevelMap({ level, pieces, tokens }: {
         </div>
       )}
     </div>
+  );
+}
+
+// ---- F4f: terrain, hazards and triggers ----
+
+/** Moves a shape by dx, dy feet. */
+export const shiftShape = (sh: AreaShape, dx: number, dy: number): AreaShape => {
+  const m = (q: Point) => ({ x: q.x + dx, y: q.y + dy });
+  return sh.kind === "circle" || sh.kind === "thing" ? { ...sh, at: m(sh.at) } : { ...sh, a: m(sh.a), b: m(sh.b) };
+};
+/** Whether a point (in feet) is on a shape, within `tol` feet of a line or a thing. */
+export const onShape = (sh: AreaShape, p: Point, tol: number) => {
+  if (sh.kind === "circle") return Math.hypot(p.x - sh.at.x, p.y - sh.at.y) <= sh.radius;
+  if (sh.kind === "thing") return Math.hypot(p.x - sh.at.x, p.y - sh.at.y) <= Math.max(tol, 1.5);
+  if (sh.kind === "rect") { const r = box(sh.a, sh.b); return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
+  const dx = sh.b.x - sh.a.x, dy = sh.b.y - sh.a.y, len = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - sh.a.x) * dx + (p.y - sh.a.y) * dy) / len));
+  return Math.hypot(p.x - (sh.a.x + t * dx), p.y - (sh.a.y + t * dy)) <= tol;
+};
+
+function ShapeMark({ sh, perFoot, stroke, font, className, label }: { sh: AreaShape; perFoot: number; stroke: number; font: number; className: string; label: string }) {
+  const u = (q: Point) => ({ x: q.x * perFoot, y: q.y * perFoot });
+  const at = sh.kind === "circle" || sh.kind === "thing" ? u(sh.at) : u({ x: (sh.a.x + sh.b.x) / 2, y: Math.min(sh.a.y, sh.b.y) });
+  return (
+    <g className={className}>
+      {sh.kind === "circle" && <circle cx={at.x} cy={at.y} r={sh.radius * perFoot} strokeWidth={stroke * 1.5} />}
+      {sh.kind === "rect" && (() => { const r = box(u(sh.a), u(sh.b)); return <rect x={r.x} y={r.y} width={r.w} height={r.h} strokeWidth={stroke * 1.5} />; })()}
+      {sh.kind === "line" && <line x1={sh.a.x * perFoot} y1={sh.a.y * perFoot} x2={sh.b.x * perFoot} y2={sh.b.y * perFoot} strokeWidth={stroke * 3} />}
+      {sh.kind === "thing" && <rect x={at.x - font * 0.7} y={at.y - font * 0.7} width={font * 1.4} height={font * 1.4} rx={font * 0.3} strokeWidth={stroke * 1.5} />}
+      {label && <text x={at.x} y={at.y + (sh.kind === "circle" ? font * 0.35 : sh.kind === "thing" ? font * 1.8 : -font * 0.4)} fontSize={font * 0.9} textAnchor="middle" className="map-label">{label}</text>}
+    </g>
+  );
+}
+
+/** F4f: terrain, hazards and triggers drawn on a level, and the one being drawn. */
+export function AreasOnMap({ parts, perFoot, stroke, font, chosen, drawing }: {
+  parts: Parts; perFoot: number; stroke: number; font: number; chosen: Chosen; drawing: AreaShape | null;
+}) {
+  const is = (kind: PartKind, id: string) => chosen?.kind === kind && chosen.id === id;
+  return (
+    <g className="areas" pointerEvents="none">
+      {parts.terrain.map((x) => <ShapeMark key={x.id} sh={x.fields.shape} perFoot={perFoot} stroke={stroke} font={font} label={x.fields.name || "Terrain"} className={`map-terrain${is("terrain", x.id) ? " picked" : ""}`} />)}
+      {parts.hazards.map((x) => <ShapeMark key={x.id} sh={x.fields.shape} perFoot={perFoot} stroke={stroke} font={font} label={`⚠ ${x.fields.name || "Hazard"}`} className={`map-hazard${is("hazard", x.id) ? " picked" : ""}`} />)}
+      {parts.triggers.map((x) => <ShapeMark key={x.id} sh={x.fields.shape} perFoot={perFoot} stroke={stroke} font={font} label={`⚡ ${x.fields.name || "Trigger"}`} className={`map-trigger${is("trigger", x.id) ? " picked" : ""}`} />)}
+      {drawing && <ShapeMark sh={drawing} perFoot={perFoot} stroke={stroke} font={font} label="" className="map-drawing" />}
+    </g>
+  );
+}
+
+const SHAPES: Record<"terrain" | "hazard" | "trigger", [AreaShape["kind"], string][]> = {
+  terrain: [["rect", "Rectangle"], ["circle", "Circle"]],
+  hazard: [["rect", "Rectangle"], ["circle", "Circle"]],
+  trigger: [["rect", "Rectangle"], ["circle", "Circle"], ["line", "Tripwire"], ["thing", "A thing (a lever, a chest)"]],
+};
+const SHAPE_HINT: Record<AreaShape["kind"], string> = {
+  rect: "Drag out the rectangle.", circle: "Drag from the centre out to the edge.", line: "Drag from one end of the tripwire to the other.", thing: "Click where the thing is.",
+};
+function Checks<T extends string>({ all, labels, value, onCommit }: { all: readonly T[]; labels: Record<T, string>; value: readonly T[]; onCommit: (v: T[]) => void }) {
+  return (
+    <span className="checks">
+      {all.map((k) => (
+        <label key={k} className="inline"><input type="checkbox" checked={value.includes(k)}
+          onChange={(e) => onCommit(e.target.checked ? all.filter((x) => x === k || value.includes(x)) : value.filter((x) => x !== k))} /> {labels[k]}</label>
+      ))}
+    </span>
+  );
+}
+const TRAITS = Object.keys(TRAIT_LABELS) as TerrainTrait[];
+const pickFrom = <T extends string>(o: Record<T, string>, keys: T[]) => Object.fromEntries(keys.map((k) => [k, o[k]])) as Record<T, string>;
+
+export type AreaTargets = { doors: Choice[]; scripts: Choice[]; effects: Choice[]; audio: Choice[] };
+
+export function AreasPanel({ can, tool, onTool, parts, targets, chosen, onChoose, onChange, onRemove, onRevert, onCopy, busy }: {
+  can: string | null; tool: PartTool | null; onTool: (t: PartTool | null) => void; parts: Parts; targets: AreaTargets;
+  chosen: Chosen; onChoose: (c: Chosen) => void; onChange: Change; onRemove: (kind: PartKind, id: string) => void;
+  onRevert: (kind: PartKind, id: string) => void; onCopy: (id: string) => void; busy: boolean;
+}) {
+  const [what, setWhat] = useState<"terrain" | "hazard" | "trigger">("hazard");
+  const [shape, setShape] = useState<AreaShape["kind"]>("rect");
+  const is = (kind: PartKind, id: string) => chosen?.kind === kind && chosen.id === id;
+  const item = (kind: PartKind, id: string, o: string, head: ReactNode, body: ReactNode, extra?: ReactNode) => (
+    <li key={id} className={is(kind, id) ? "picked" : undefined} onClick={() => { if (!is(kind, id)) onChoose({ kind, id }); }}>
+      <span>{head}</span>
+      {origin(o) && <span className="mark"> {origin(o)}</span>}
+      {is(kind, id) && (
+        <fieldset disabled={busy} className="part-fields" onClick={(e) => e.stopPropagation()}>
+          {body}
+          <p className="actions">
+            {extra}
+            {o === "changed-here" && <button type="button" className="secondary" onClick={() => onRevert(kind, id)}>Revert to the world&apos;s</button>}
+            <button type="button" className="danger" onClick={() => onRemove(kind, id)}>Remove</button>
+          </p>
+        </fieldset>
+      )}
+    </li>
+  );
+  const radius = (kind: PartKind, id: string, sh: AreaShape) => sh.kind === "circle" &&
+    <NumberField label="Radius (ft)" value={sh.radius} min={0.5} step={0.5} onCommit={(n) => onChange(kind, id, { shape: { ...sh, radius: n } })} />;
+  const select = (label: string, value: string, options: [string, string][], onPick: (v: string) => void) => (
+    <label className="inline">{label} <select value={value} onChange={(e) => onPick(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+  );
+  const whom = (kind: PartKind, id: string, v: string) => select("For", v, Object.entries(WHOM_LABELS), (x) => onChange(kind, id, { whom: x }));
+  const targetsOf = (d: StepDo): Choice[] => {
+    const k = STEP_TARGET[d];
+    const named = (list: { id: string; fields: { name?: string } }[], none: string) => list.map((x, i) => ({ id: x.id, name: x.fields.name || `${none} ${i + 1}` }));
+    return k === "structure" ? targets.doors : k === "light" ? named(parts.lights, "Light") : k === "map_effect" ? named(parts.effects, "Map effect")
+      : k === "hazard" ? named(parts.hazards, "Hazard") : k === "script" ? targets.scripts : [];
+  };
+  const drawing = tool?.kind === "area";
+  return (
+    <section className="structures parts" aria-label="Triggers, hazards and terrain">
+      <h3>Triggers, hazards and terrain</h3>
+      {can ? <p className="muted">{can}</p> : (
+        <>
+          <p className="actions">
+            {select("Add", what, [["hazard", "A hazard"], ["trigger", "A trigger"], ["terrain", "Terrain"]], (v) => { const w = v as typeof what; setWhat(w); if (!SHAPES[w].some(([k]) => k === shape)) setShape("rect"); if (drawing) onTool(null); })}
+            {select("Shape", shape, SHAPES[what], (v) => { setShape(v as AreaShape["kind"]); if (drawing) onTool({ kind: "area", what, shape: v as AreaShape["kind"] }); })}
+            <button type="button" className={drawing ? "" : "secondary"} onClick={() => onTool({ kind: "area", what, shape })}>Draw it</button>
+            {drawing && <button type="button" className="secondary" onClick={() => onTool(null)}>Stop placing</button>}
+          </p>
+          <p className="muted">{drawing ? `${SHAPE_HINT[tool.shape]} Choose one to drag it somewhere else.` : "Terrain is what the ground is; a hazard catches whoever it's for; a trigger does things in order when it fires. Whether they're armed, found or spent is the run's, in play."}</p>
+        </>
+      )}
+
+      <h4>Hazards</h4>
+      {parts.hazards.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.hazards.map((h) => { const f = h.fields; return item("hazard", h.id, h.origin,
+            <><strong>⚠ {f.name || "A hazard"}</strong> <span className="muted">{f.start === "dormant" ? "dormant" : "active"}{f.damage ? `, ${f.damage}` : ""}</span></>,
+            <>
+              <TextField label="Name" value={f.name} placeholder="like Fire pit" onCommit={(x) => onChange("hazard", h.id, { name: x })} />
+              {radius("hazard", h.id, f.shape)}
+              {select("Looks like", f.look ?? "", [["", "(nothing)"], ...LOOKS.map(([k, l]) => [k, l] as [string, string])], (v) => onChange("hazard", h.id, { look: v || null }))}
+              {select("At the start", f.start, [["active", "Active"], ["dormant", "Dormant until set off"]], (v) => onChange("hazard", h.id, { start: v }))}
+              {select("Lasts", f.lasts, [["instant", "An instant"], ["rounds", "Some rounds"], ["until-off", "Until switched off"]], (v) => onChange("hazard", h.id, { lasts: v }))}
+              {f.lasts === "rounds" && <NumberField label="Rounds" value={f.rounds} min={1} onCommit={(n) => onChange("hazard", h.id, { rounds: n })} />}
+              <p>Catches someone who <Checks all={["enter", "start-turn", "end-turn", "stay", "leave"] as const} labels={pickFrom(MOMENT_LABELS, ["enter", "start-turn", "end-turn", "stay", "leave"])} value={f.catches} onCommit={(v) => onChange("hazard", h.id, { catches: v })} /></p>
+              {whom("hazard", h.id, f.whom)}
+              <label className="inline"><input type="checkbox" checked={f.once} onChange={(e) => onChange("hazard", h.id, { once: e.target.checked })} /> Once, then it&apos;s spent</label>
+              <label className="inline"><input type="checkbox" checked={f.stops} onChange={(e) => onChange("hazard", h.id, { stops: e.target.checked })} /> Stops a mover</label>
+              {select("Shown", f.shown, [["always", "Always"], ["found", "Once set off or found"], ["never", "Never"]], (v) => onChange("hazard", h.id, { shown: v }))}
+              <TextField label="Damage" value={f.damage} placeholder="like 2d6 fire" onCommit={(x) => onChange("hazard", h.id, { damage: x })} />
+              <p className="actions">
+                <TextField label="Save" value={f.save?.ability ?? ""} placeholder="like Dexterity (none if empty)" onCommit={(x) => onChange("hazard", h.id, { save: x ? { ability: x, dc: f.save?.dc ?? 12 } : null })} />
+                {f.save && <NumberField label="Against" value={f.save.dc} min={1} max={40} onCommit={(n) => onChange("hazard", h.id, { save: { ...f.save!, dc: n } })} />}
+              </p>
+              <p>Traits <Checks all={TRAITS} labels={TRAIT_LABELS} value={f.traits} onCommit={(v) => onChange("hazard", h.id, { traits: v })} /></p>
+              <p>Effects: {f.effects.length ? f.effects.map((e, i) => (
+                <span key={e} className="chip">{h.effectNames[i] || "An effect"} <button type="button" className="secondary" aria-label={`Take ${h.effectNames[i] || "the effect"} out`} onClick={() => onChange("hazard", h.id, { effects: f.effects.filter((x) => x !== e) })}>×</button></span>
+              )) : <span className="muted">none</span>}{" "}
+                {targets.effects.some((e) => !f.effects.includes(e.id)) && select("Add", "", [["", "(an effect)"], ...targets.effects.filter((e) => !f.effects.includes(e.id)).map((e) => [e.id, e.name] as [string, string])], (v) => v && onChange("hazard", h.id, { effects: [...f.effects, v] }))}
+              </p>
+              {select("Heard while hidden", f.sound ?? "", [["", "(nothing)"], ...targets.audio.map((a) => [a.id, a.name] as [string, string])], (v) => onChange("hazard", h.id, { sound: v || null }))}
+            </>,
+            <button type="button" className="secondary" onClick={() => onCopy(h.id)}>Copy</button>,
+          ); })}
+        </ul>
+      )}
+
+      <h4>Triggers</h4>
+      {parts.triggers.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.triggers.map((x) => { const f = x.fields; const moments = (f.shape.kind === "line" ? ["enter", "start-turn", "end-turn", "end-move"] : ["enter", "start-turn", "end-turn", "end-move", "interact"]) as Exclude<Moment, "stay" | "leave">[];
+            const steps = (next: typeof f.steps) => onChange("trigger", x.id, { steps: next });
+            return item("trigger", x.id, x.origin,
+            <><strong>⚡ {f.name || "A trigger"}</strong> <span className="muted">{f.steps.length === 1 ? "1 outcome" : `${f.steps.length} outcomes`}</span></>,
+            <>
+              <TextField label="Name" value={f.name} placeholder="like Lever" onCommit={(v) => onChange("trigger", x.id, { name: v })} />
+              {radius("trigger", x.id, f.shape)}
+              <p>Fires when someone <Checks all={moments} labels={pickFrom(MOMENT_LABELS, moments)} value={f.fires.filter((m) => moments.includes(m))} onCommit={(v) => onChange("trigger", x.id, { fires: v })} /></p>
+              {whom("trigger", x.id, f.whom)}
+              {select("How often", f.once ? "once" : "every", [["once", "Once"], ["every", "Every time"]], (v) => onChange("trigger", x.id, { once: v === "once" }))}
+              {select("Shown", f.shown, [["always", "Always"], ["found", "Hidden until found or set off"], ["never", "Never"]], (v) => onChange("trigger", x.id, { shown: v }))}
+              <h5>Then, in order</h5>
+              <ol className="clips">
+                {f.steps.map((st, i) => {
+                  const options = targetsOf(st.do);
+                  return (
+                    <li key={i}>
+                      <select value={st.do} aria-label={`Outcome ${i + 1}`} onChange={(e) => { const d = e.target.value as StepDo; const t = STEP_TARGET[d] === STEP_TARGET[st.do] ? st.target : targetsOf(d)[0]?.id ?? null; steps(f.steps.map((y, j) => (j === i ? { do: d, target: STEP_TARGET[d] ? t : null } : y))); }}>
+                        {Object.entries(STEP_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      </select>
+                      {STEP_TARGET[st.do] && (options.length
+                        ? <select value={st.target ?? ""} aria-label={`What outcome ${i + 1} acts on`} onChange={(e) => steps(f.steps.map((y, j) => (j === i ? { ...y, target: e.target.value } : y)))}>
+                            {!st.target && <option value="">(choose)</option>}
+                            {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                          </select>
+                        : <span className="muted">None on this level yet.</span>)}
+                      {i > 0 && <button type="button" className="secondary" aria-label="Earlier" onClick={() => steps(f.steps.map((y, j) => (j === i - 1 ? f.steps[i]! : j === i ? f.steps[i - 1]! : y)))}>↑</button>}
+                      <button type="button" className="secondary" onClick={() => steps(f.steps.filter((_, j) => j !== i))}>Take it out</button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="actions"><button type="button" className="secondary" onClick={() => steps([...f.steps, { do: "stop", target: null }])}>Add an outcome</button></p>
+            </>,
+          ); })}
+        </ul>
+      )}
+
+      <h4>Terrain</h4>
+      {parts.terrain.length === 0 ? <p className="muted">None yet.</p> : (
+        <ul className="structure-list">
+          {parts.terrain.map((x) => item("terrain", x.id, x.origin,
+            <><strong>{x.fields.name || "Terrain"}</strong> <span className="muted">{x.fields.traits.map((k) => TRAIT_LABELS[k].split(" (")[0]!.toLowerCase()).join(", ")}</span></>,
+            <>
+              <TextField label="Name" value={x.fields.name} placeholder="like Mud" onCommit={(v) => onChange("terrain", x.id, { name: v })} />
+              {radius("terrain", x.id, x.fields.shape)}
+              <p>Traits <Checks all={TRAITS} labels={TRAIT_LABELS} value={x.fields.traits} onCommit={(v) => onChange("terrain", x.id, { traits: v })} /></p>
+            </>,
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

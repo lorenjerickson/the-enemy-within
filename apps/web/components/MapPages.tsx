@@ -115,6 +115,9 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
     drafts.placements.list(id).then(must), drafts.partyStart.list(id).then(must), drafts.creatures.list().then(must),
     p.scope.campaignId ? drafts.characters.list().then(must) : Promise.resolve([]),
   ]);
+  const [terrain, hazards, triggers, gameEffects] = await Promise.all([
+    drafts.terrain.list(id).then(must), drafts.hazards.list(id).then(must), drafts.triggers.list(id).then(must), drafts.effects.list().then(must),
+  ]);
   const cast = [
     ...characters.map((c) => ({ id: c.id, name: c.fields.name, kind: "character" as const })),
     ...creatures.map((c) => ({ id: c.id, name: String(c.fields.name), kind: "creature" as const })),
@@ -134,7 +137,8 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
       </p>
       <h2>{level.value.fields.name}</h2>
       <LevelEditor key={level.value.id} scope={p.scope} base={p.base} url={liveUrl()} initial={level.value} images={images}
-        structures={pieces} parts={{ tiles, lights, effects, ambient, sounds, notes, controls, placements, partyStart }} cast={cast} partImages={partImages}
+        structures={pieces} parts={{ tiles, lights, effects, ambient, sounds, notes, controls, placements, partyStart, terrain, hazards, triggers }} cast={cast}
+        effects={gameEffects.map((e) => ({ id: e.id, name: String(e.fields.name) }))} partImages={partImages}
         audio={audio.map((a) => ({ id: a.id, name: a.name, url: a.url, use: a.use }))} scripts={scripts.map((x) => ({ id: x.id, name: String(x.fields.name) }))} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
     </section>
   );
