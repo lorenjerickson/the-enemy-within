@@ -1,6 +1,6 @@
 import { io, type Socket } from "socket.io-client";
 import {
-  RUN_EVENTS, SOCKET_EVENTS,
+  LIVE_EVENTS, RUN_EVENTS, SOCKET_EVENTS, type LivePong,
   type DraftsChanged, type DraftsJoined, type Pace, type PlaybackEnded, type PlaybackFrame, type PlaybackSpan, type PlaybackStarted,
   type RunAddress, type RunJoined, type RunUpdate, type ScopeRef, type WatchInvite,
 } from "@wanderlust/contracts";
@@ -37,9 +37,21 @@ export type Live = {
   ): Promise<{ ok: true; started: Extract<PlaybackStarted, { ok: true }>; pause(): void; resume(): void; step(): void; pace(p: Pace): void; stop(): void } | Exclude<PlaybackStarted, { ok: true }>>;
   /** Hears a GM letting this account watch a run, while any page is open. Answers a stop function. */
   onInvited(handler: (invite: WatchInvite) => void): () => void;
+  /**
+   * Measures the connection (U2): one ping's round trip in milliseconds, or null when there is no answer within
+   * `timeoutMs`, or when not connected (the connection is down or too slow to use).
+   */
+  ping(timeoutMs?: number): Promise<number | null>;
+  /**
+   * Hears the connection's state (U2): "connected", "reconnecting" (dropped, trying again) or "down" (refused or
+   * given up). Answers a stop function.
+   */
+  onState(handler: (state: LiveState) => void): () => void;
   /** Closes the connection (a page leaving). */
   close(): void;
 };
+
+export type LiveState = "connected" | "reconnecting" | "down";
 
 /** The live connection, in the screens' terms: watch a world's or a campaign's drafts. One socket per page. */
 export function live(o: LiveOptions): Live {
@@ -120,6 +132,35 @@ export function live(o: LiveOptions): Live {
       const s = connect();
       s.on(RUN_EVENTS.invited, handler);
       return () => void s.off(RUN_EVENTS.invited, handler);
+    },
+    async ping(timeoutMs = 5000) {
+      const s = socket;
+      if (!s?.connected) return null;
+      const start = performance.now();
+      try {
+        await (s.timeout(timeoutMs).emitWithAck(LIVE_EVENTS.ping, { sent: Date.now() }) as Promise<LivePong>);
+        return Math.round(performance.now() - start);
+      } catch {
+        return null;
+      }
+    },
+    onState(handler) {
+      const s = connect();
+      const up = () => handler("connected");
+      const dropped = () => handler("reconnecting");
+      const refused = () => handler(s.active ? "reconnecting" : "down");
+      const gaveUp = () => handler("down");
+      s.on("connect", up);
+      s.on("disconnect", dropped);
+      s.on("connect_error", refused);
+      s.io.on("reconnect_failed", gaveUp);
+      if (s.connected) up();
+      return () => {
+        s.off("connect", up);
+        s.off("disconnect", dropped);
+        s.off("connect_error", refused);
+        s.io.off("reconnect_failed", gaveUp);
+      };
     },
     close() {
       socket?.close();

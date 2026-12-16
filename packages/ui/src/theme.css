@@ -31,8 +31,8 @@
   --wl-scrim: #05070a;
 }
 
-/* The daisyUI theme, for daisyUI's components (the play screen's dock, modals and dice in U5). Not the default theme:
-   a page opts in with data-theme="ember-brass" until the shell (U2) makes it the app's. */
+/* The daisyUI theme, for daisyUI's components (the play screen's dock, modals and dice in U5). Set on the whole app:
+   the root layout sets it on <html> (U2). */
 @layer base {
   [data-theme="ember-brass"] {
     color-scheme: dark;
