@@ -416,6 +416,13 @@ try {
   say(`  a placement of nothing, refused: ${(await part4("placements", { level: ground4.id, at: { x: 1, y: 1 } })).body.message}`);
   const start4 = (await part4("party-start", { level: ground4.id, a: { x: 0, y: 0 }, b: { x: 10, y: 5 } })).body;
   say(`  the party's start: ${start4.fields.a.x},${start4.fields.a.y} to ${start4.fields.b.x},${start4.fields.b.y} ft; a campaign's characters with no place of their own start there, two to a row`);
+  say("\nF4f: spilt ale makes the floor slippery; a dormant fire pit; a lever that unlocks the door and sets off the pit");
+  const ale4 = (await part4("terrain", { level: ground4.id, name: "Spilt ale", shape: { kind: "rect", a: { x: 2, y: 2 }, b: { x: 6, y: 5 } }, traits: ["slippery"] })).body;
+  const pit4 = (await part4("hazards", { level: ground4.id, name: "Fire pit", shape: { kind: "circle", at: { x: 8, y: 8 }, radius: 3 }, look: "fire", start: "dormant", damage: "2d6", save: { ability: "Dexterity", dc: 13 } })).body;
+  const lever4 = (await part4("triggers", { level: ground4.id, name: "Lever", shape: { kind: "thing", at: { x: 1, y: 1 } }, fires: ["interact"], steps: [{ do: "unlock-door", target: door4.id }, { do: "hazard-on", target: pit4.id }] })).body;
+  say(`  ${ale4.fields.name}: ${ale4.fields.traits.join(", ")}; ${pit4.fields.name}: ${pit4.fields.start}, ${pit4.fields.damage}, ${pit4.fields.save.ability} ${pit4.fields.save.dc} to avoid`);
+  say(`  ${lever4.fields.name}, on an Interact: ${lever4.stepNames.map((n: string, k: number) => `${lever4.fields.steps[k].do} ${n}`).join(", then ")}`);
+  say(`  a tripwire to interact with, refused: ${(await part4("triggers", { level: ground4.id, shape: { kind: "line", a: { x: 0, y: 0 }, b: { x: 4, y: 0 } }, fires: ["interact"] })).body.message}`);
 
 } finally {
   await t.app.close();
