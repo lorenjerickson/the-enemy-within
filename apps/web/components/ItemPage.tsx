@@ -19,7 +19,8 @@ export async function ItemPage({ p, id }: { p: Place; id: string | null }) {
     <section>
       <p className="crumbs"><Link href={`${p.base}/items`}>{p.campaignName ? `${p.campaignName}: items` : "Items"}</Link></p>
       <h2>{item ? item.fields.name : "New item"}</h2>
-      <ItemEditor key={item?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={item} images={await worldImages(p.scope.worldId)} effects={effects} actions={actions} />
+      <ItemEditor key={item?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={item} images={await worldImages(p.scope.worldId)} effects={effects} actions={actions}
+        discoveries={(await must(await drafts.discoveries.list())).map((d) => ({ id: d.id, name: d.fields.name }))} />
       {item && <DiscoveriesHere p={p} kind="item" id={item.id} />}
     </section>
   );

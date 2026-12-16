@@ -1,7 +1,11 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ATTACHABLE, ATTACHABLE_LABELS, type Attachable, type AttachableThing, type AttachedName, type Discovery, type ScopeRef } from "@wanderlust/contracts";
+import {
+  ATTACHABLE, ATTACHABLE_LABELS, DEADLINE_UNITS, DEFAULT_RECIPIENT, GRANT_LABELS, RECIPIENTS, RECIPIENT_LABELS, VERACITIES,
+  type Attachable, type AttachableThing, type AttachedName, type Discovery, type DeadlineUnit, type Grant, type GrantKind, type ScopeRef, type Veracity,
+} from "@wanderlust/contracts";
+import { MODIFIER_TARGET_GROUPS, isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
 import { addDiscovery, attachableThings, removeDiscovery, saveDiscovery } from "../app/discoveries-actions";
 import { useConfirm } from "./Confirm";
 
@@ -11,16 +15,35 @@ import { useConfirm } from "./Confirm";
  * changed (Q16): the GM adds their own that links to it.
  */
 
-type Form = { name: string; text: string; gmText: string; on: AttachedName[] };
+type Form = { name: string; text: string; gmText: string; on: AttachedName[]; grants: Grant[] };
 const formOf = (d: Discovery | null, preset: AttachedName | null): Form =>
-  d ? { name: d.fields.name, text: d.fields.text, gmText: d.fields.gmText, on: d.on } : { name: "", text: "", gmText: "", on: preset ? [preset] : [] };
-const same = (a: Form, b: Form) => a.name === b.name && a.text === b.text && a.gmText === b.gmText && a.on.map((o) => o.id).join() === b.on.map((o) => o.id).join();
+  d ? { name: d.fields.name, text: d.fields.text, gmText: d.fields.gmText, on: d.on, grants: d.fields.grants } : { name: "", text: "", gmText: "", on: preset ? [preset] : [], grants: [] };
+const same = (a: Form, b: Form) => a.name === b.name && a.text === b.text && a.gmText === b.gmText && a.on.map((o) => o.id).join() === b.on.map((o) => o.id).join()
+  && JSON.stringify(a.grants) === JSON.stringify(b.grants);
+
+/** F5c: what the GM can point a grant at here. */
+export type GrantChoices = { items: { id: string; name: string }[]; places: { kind: "location" | "level"; id: string; name: string }[]; objectives: { id: string; name: string }[] };
+const VERACITY_LABELS: Record<Veracity, string> = { truth: "The truth", belief: "A belief (sincerely held)", rumor: "A rumour", falsehood: "A falsehood (a lie)" };
+const lasting = (g: { lasts: { amount: number; unit: DeadlineUnit } | null }) => (g.lasts ? `for ${g.lasts.amount} ${g.lasts.unit}` : "for good");
+/** One grant in a line, as the GM reads it. */
+export function grantLine(g: Grant, names: Record<string, string>): string {
+  const n = (id: string) => names[id] ?? "Gone";
+  const to = RECIPIENT_LABELS[g.to].toLowerCase();
+  switch (g.kind) {
+    case "item": return `${g.quantity > 1 ? `${g.quantity} × ` : ""}${n(g.item)}, to ${to}`;
+    case "modifier": return `${isModifierTarget(g.target) ? targetLabel(g.target) : g.target} ${g.value} ${lasting(g)}, to ${to}`;
+    case "knowledge": return `Knowing ${n(g.place.id)}${g.area ? ` (part of it, ${g.area.a.x},${g.area.a.y} to ${g.area.b.x},${g.area.b.y} ft)` : ""}, to ${to}`;
+    case "assertion": return `"${g.statement}"${g.holder ? `, from ${g.holder}` : ""}${g.subject ? `, about ${n(g.subject.id)}` : ""} (${VERACITY_LABELS[g.veracity].toLowerCase()}), to ${to}`;
+    case "objective": return `The objective ${n(g.objective)}, to ${to}`;
+  }
+}
 const named = (o: { name: string; where: string | null }) => (o.where ? `${o.name} (${o.where})` : o.name);
 
-export function DiscoveryForm({ scope, base, initial, preset, inherited }: {
+export function DiscoveryForm({ scope, base, initial, preset, inherited, choices }: {
   scope: ScopeRef; base: string; initial: Discovery | null;
   /** For "New discovery here": the thing it starts attached to. */ preset: AttachedName | null;
   /** Made below this scope: whose it is, so it's read only here. */ inherited: string | null;
+  choices: GrantChoices;
 }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState<Discovery | null>(initial);
@@ -57,7 +80,7 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited }: {
   const save = () =>
     start(async () => {
       setNote(null);
-      const fields = { name: form.name, text: form.text, gmText: form.gmText, on: form.on.map((o) => ({ kind: o.kind, id: o.id })) };
+      const fields = { name: form.name, text: form.text, gmText: form.gmText, on: form.on.map((o) => ({ kind: o.kind, id: o.id })), grants: form.grants };
       const r = loaded ? await saveDiscovery(scope, loaded, fields) : await addDiscovery(scope, fields);
       if (!r.ok) return setNote({ text: r.message, error: true });
       if (!loaded) return router.replace(`${base}/discoveries/${r.value.id}`);
@@ -86,6 +109,9 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited }: {
         <p className="prose">{form.gmText || <span className="muted">(Nothing yet)</span>}</p>
         <p><strong>Attached to</strong></p>
         {form.on.length ? <ul>{form.on.map((o) => <li key={o.id}>{ATTACHABLE_LABELS[o.kind]}: {named(o)}</li>)}</ul> : <p className="muted">Nothing.</p>}
+        <p><strong>What it gives</strong></p>
+        {form.grants.length ? <ul>{form.grants.map((g, i) => <li key={i}>{grantLine(g, loaded?.names ?? {})}</li>)}</ul> : <p className="muted">Nothing.</p>}
+        <Completes loaded={loaded} base={base} />
       </div>
     );
   }
@@ -123,6 +149,8 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited }: {
             )}
           </p>
         </div>
+        <GrantsEditor scope={scope} grants={form.grants} names={loaded?.names ?? {}} choices={choices} onChange={(grants) => setForm({ ...form, grants })} />
+        <Completes loaded={loaded} base={base} />
         {scope.campaignId && !scope.runId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
         {scope.runId && loaded?.origin === "run" && <p className="mark">This run&apos;s</p>}
         <p className="actions">
@@ -132,5 +160,184 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited }: {
       </fieldset>
       {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
     </form>
+  );
+}
+
+/** The objectives this discovery completes when revealed: set on each objective (F5b), shown here (F5c decision 3). */
+function Completes({ loaded, base }: { loaded: Discovery | null; base: string }) {
+  if (!loaded?.completes.length) return null;
+  return (
+    <div className="field-block">
+      <span>Completes</span>
+      <p>{loaded.completes.map((o, i) => <span key={o.id}>{i ? ", " : ""}<a href={`${base}/objectives/${o.id}`}>{o.name}</a></span>)}</p>
+      <p className="muted">Set on each objective, under &quot;Completed by revealing&quot;.</p>
+    </div>
+  );
+}
+
+const blankGrant = (kind: GrantKind, c: GrantChoices): Grant | null => {
+  const to = DEFAULT_RECIPIENT[kind];
+  switch (kind) {
+    case "item": return c.items[0] ? { kind, item: c.items[0].id, quantity: 1, to } : null;
+    case "modifier": return { kind, target: "attribute:might", value: "+1", lasts: null, to };
+    case "knowledge": return c.places[0] ? { kind, place: { kind: c.places[0].kind, id: c.places[0].id }, area: null, to } : null;
+    case "assertion": return { kind, subject: null, statement: "", holder: "", veracity: "truth", to };
+    case "objective": return c.objectives[0] ? { kind, objective: c.objectives[0].id, to } : null;
+  }
+};
+
+/** F5c: "What it gives": each grant's own fields and who receives it; added by kind, moved up or down, removed. */
+function GrantsEditor({ scope, grants, names, choices, onChange }: {
+  scope: ScopeRef; grants: Grant[]; names: Record<string, string>; choices: GrantChoices; onChange: (g: Grant[]) => void;
+}) {
+  const [adding, setAdding] = useState<GrantKind | "">("");
+  const put = (i: number, g: Grant) => onChange(grants.map((x, j) => (j === i ? g : x)));
+  const move = (i: number, by: number) => { const next = [...grants]; const [g] = next.splice(i, 1); next.splice(i + by, 0, g!); onChange(next); };
+  const missing: Partial<Record<GrantKind, string>> = { item: "No items here yet.", knowledge: "No locations here yet.", objective: "No objectives here yet." };
+  return (
+    <div className="field-block">
+      <span>What it gives when revealed</span>
+      {grants.length === 0 && <p className="muted">Nothing yet. A discovery can give items, a modifier, knowledge of a place, an assertion or an objective.</p>}
+      <ol className="structure-list grants">
+        {grants.map((g, i) => (
+          <li key={i}>
+            <div className="grant">
+              <strong>{GRANT_LABELS[g.kind]}</strong>
+              <GrantFields scope={scope} g={g} names={names} choices={choices} onChange={(x) => put(i, x)} />
+              <p className="actions">
+                <label className="inline">Who receives it <select value={g.to} onChange={(e) => put(i, { ...g, to: e.target.value as Grant["to"] })}>
+                  {RECIPIENTS.map((r) => <option key={r} value={r}>{RECIPIENT_LABELS[r]}</option>)}
+                </select></label>
+                <button type="button" className="secondary small" disabled={i === 0} onClick={() => move(i, -1)}>Up</button>
+                <button type="button" className="secondary small" disabled={i === grants.length - 1} onClick={() => move(i, 1)}>Down</button>
+                <button type="button" className="secondary small" onClick={() => onChange(grants.filter((_, j) => j !== i))}>Take it off</button>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="actions">
+        <select aria-label="Kind of grant" value={adding} onChange={(e) => setAdding(e.target.value as GrantKind | "")}>
+          <option value="">Choose what it gives</option>
+          {(Object.keys(GRANT_LABELS) as GrantKind[]).map((k) => <option key={k} value={k}>{GRANT_LABELS[k]}</option>)}
+        </select>
+        <button type="button" className="secondary" disabled={!adding || !blankGrant(adding, choices)} onClick={() => { const g = adding && blankGrant(adding, choices); if (g) onChange([...grants, g]); setAdding(""); }}>Add</button>
+        {adding && !blankGrant(adding, choices) && <span className="muted">{missing[adding]}</span>}
+      </p>
+    </div>
+  );
+}
+
+function GrantFields({ scope, g, names, choices, onChange }: { scope: ScopeRef; g: Grant; names: Record<string, string>; choices: GrantChoices; onChange: (g: Grant) => void }) {
+  const num = (v: string, min = 0) => Math.max(min, Math.round(Number(v) || 0));
+  switch (g.kind) {
+    case "item":
+      return (
+        <p className="actions">
+          <label className="inline">Item <select value={g.item} onChange={(e) => onChange({ ...g, item: e.target.value })}>
+            {choices.items.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select></label>
+          <label className="inline">How many <input type="number" className="short" min={1} value={g.quantity} onChange={(e) => onChange({ ...g, quantity: num(e.target.value, 1) })} /></label>
+        </p>
+      );
+    case "modifier":
+      return (
+        <p className="actions">
+          <select aria-label="What it changes" value={g.target} onChange={(e) => onChange({ ...g, target: e.target.value })}>
+            {MODIFIER_TARGET_GROUPS.map(([group, opts]) => <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>)}
+          </select>
+          <input aria-label="By how much" className="short" value={g.value} placeholder="+1" onChange={(e) => onChange({ ...g, value: e.target.value })} />
+          <label className="inline"><input type="checkbox" checked={!g.lasts} onChange={(e) => onChange({ ...g, lasts: e.target.checked ? null : { amount: 1, unit: "days" } })} /> For good</label>
+          {g.lasts && (
+            <>
+              <input type="number" aria-label="For how long" className="short" min={1} value={g.lasts.amount} onChange={(e) => onChange({ ...g, lasts: { ...g.lasts!, amount: num(e.target.value, 1) } })} />
+              <select aria-label="Unit" value={g.lasts.unit} onChange={(e) => onChange({ ...g, lasts: { ...g.lasts!, unit: e.target.value as DeadlineUnit } })}>
+                {DEADLINE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+              <span className="muted">of game time</span>
+            </>
+          )}
+        </p>
+      );
+    case "knowledge": {
+      const key = `${g.place.kind}:${g.place.id}`;
+      return (
+        <>
+          <p className="actions">
+            <label className="inline">Place <select value={key} onChange={(e) => { const [kind, id] = e.target.value.split(":"); onChange({ ...g, place: { kind: kind as "location" | "level", id: id! }, area: kind === "level" ? g.area : null }); }}>
+              {choices.places.map((x) => <option key={x.id} value={`${x.kind}:${x.id}`}>{x.name}</option>)}
+            </select></label>
+            {g.place.kind === "level" && (
+              <label className="inline"><input type="checkbox" checked={!!g.area} onChange={(e) => onChange({ ...g, area: e.target.checked ? { a: { x: 0, y: 0 }, b: { x: 10, y: 10 } } : null })} /> Only part of it</label>
+            )}
+          </p>
+          {g.area && (
+            <p className="actions">
+              <span className="muted">From</span>
+              {(["a", "b"] as const).map((end) => (
+                <span key={end} className="inline">
+                  {end === "b" && <span className="muted">to </span>}
+                  <input type="number" aria-label={`${end === "a" ? "From" : "To"} x in feet`} className="short" value={g.area![end].x} onChange={(e) => onChange({ ...g, area: { ...g.area!, [end]: { ...g.area![end], x: num(e.target.value) } } })} />
+                  <input type="number" aria-label={`${end === "a" ? "From" : "To"} y in feet`} className="short" value={g.area![end].y} onChange={(e) => onChange({ ...g, area: { ...g.area!, [end]: { ...g.area![end], y: num(e.target.value) } } })} />
+                </span>
+              ))}
+              <span className="muted">feet, across and down</span>
+            </p>
+          )}
+        </>
+      );
+    }
+    case "assertion":
+      return (
+        <>
+          <label>What it says <textarea rows={2} value={g.statement} placeholder="Like The [[Skeleton]] was the duke's guard." onChange={(e) => onChange({ ...g, statement: e.target.value })} /></label>
+          <p className="muted">Put a name in double square brackets, like [[Golden ring]], to link to that thing here.</p>
+          <p className="actions">
+            <label className="inline">Told by (players see this) <input value={g.holder} placeholder="Like The innkeeper" onChange={(e) => onChange({ ...g, holder: e.target.value })} /></label>
+            <label className="inline">It&apos;s (only you see this) <select value={g.veracity} onChange={(e) => onChange({ ...g, veracity: e.target.value as Veracity })}>
+              {VERACITIES.map((v) => <option key={v} value={v}>{VERACITY_LABELS[v]}</option>)}
+            </select></label>
+          </p>
+          <SubjectPicker scope={scope} subject={g.subject} names={names} onChange={(subject) => onChange({ ...g, subject })} />
+        </>
+      );
+    case "objective":
+      return (
+        <p className="actions">
+          <label className="inline">Assigns <select value={g.objective} onChange={(e) => onChange({ ...g, objective: e.target.value })}>
+            {choices.objectives.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select></label>
+        </p>
+      );
+  }
+}
+
+/** What an assertion is about: the world at large, or one thing here, picked by kind and name. */
+function SubjectPicker({ scope, subject, names, onChange }: { scope: ScopeRef; subject: { kind: string; id: string } | null; names: Record<string, string>; onChange: (s: { kind: string; id: string } | null) => void }) {
+  const [kind, setKind] = useState<Attachable | "">((subject?.kind as Attachable) ?? "");
+  const [things, setThings] = useState<AttachableThing[] | null>(null);
+  const [, start] = useTransition();
+  const load = (k: Attachable | "") => {
+    setKind(k);
+    setThings(null);
+    if (!k) return onChange(null);
+    start(async () => {
+      const r = await attachableThings(scope, k);
+      if (r.ok) setThings(r.value);
+    });
+  };
+  return (
+    <p className="actions">
+      <label className="inline">About <select value={kind} onChange={(e) => load(e.target.value as Attachable | "")}>
+        <option value="">The world at large</option>
+        {ATTACHABLE.map((k) => <option key={k} value={k}>{ATTACHABLE_LABELS[k]}</option>)}
+      </select></label>
+      {kind && (things ? (
+        <select aria-label="Which one" value={subject?.kind === kind ? subject.id : ""} onChange={(e) => onChange(e.target.value ? { kind, id: e.target.value } : null)}>
+          <option value="">{things.length ? "Choose one" : "(None here)"}</option>
+          {things.map((t) => <option key={t.id} value={t.id}>{named(t)}</option>)}
+        </select>
+      ) : subject?.kind === kind ? <span>{names[subject.id] ?? "…"} <button type="button" className="secondary small" onClick={() => load(kind)}>Change</button></span> : <span className="muted">Looking…</span>)}
+    </p>
   );
 }

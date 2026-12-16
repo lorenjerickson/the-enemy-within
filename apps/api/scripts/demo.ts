@@ -437,6 +437,17 @@ try {
   const quest5 = (await t.call(`${w}/objectives`, loren, { method: "POST", json: { fields: { name: "Rats in the cellar", text: "The innkeeper wants the rats gone.", gmText: "They come in through the lever.", deadline: { amount: 2, unit: "days" }, completedBy: [clue5.id], reward: { text: "A free room", discovery: null, script: bell4.id } } } })).body;
   say(`  ${quest5.fields.name}: for ${quest5.fields.party ? "the whole party" : "some"}, within ${quest5.fields.deadline.amount} ${quest5.fields.deadline.unit}; completed by revealing ${quest5.fields.completedBy.map((id: string) => quest5.names[id]).join(", ")}; reward "${quest5.fields.reward.text}", runs ${quest5.names[bell4.id]}`);
   say(`  for one character in a world, refused: ${(await t.call(`${w}/objectives`, loren, { method: "POST", json: { fields: { name: "Alone", party: false } } })).body.message}`);
+
+  say("\nF5c: what finding the scratches gives: a rumour from the innkeeper, a feel for the cellar, the rats' errand");
+  const clue5b = (await t.call(`${w}/discoveries/${clue5.id}`, loren)).body;
+  const given5 = (await t.call(`${w}/discoveries/${clue5.id}`, loren, { method: "PATCH", ifMatch: clue5b.revision, json: { fields: { grants: [
+    { kind: "assertion", subject: { kind: "creature", id: rat.id }, statement: "The rats work the [[Lever]] themselves.", holder: "The innkeeper", veracity: "rumor", to: "learners" },
+    { kind: "modifier", target: "skill:stealth", value: "+1", lasts: { amount: 1, unit: "days" }, to: "learners" },
+    { kind: "knowledge", place: { kind: "level", id: cellar4.id }, area: null, to: "learners" },
+    { kind: "objective", objective: quest5.id, to: "party" },
+  ] } } })).body;
+  say(`  ${given5.fields.grants.length} grants: ${given5.fields.grants.map((g: { kind: string; to: string }) => `${g.kind} to ${g.to}`).join(", ")}; completes ${given5.completes.map((c: { name: string }) => c.name).join(", ")}`);
+  say(`  a statement naming nothing here, refused: ${(await t.call(`${w}/discoveries/${clue5.id}`, loren, { method: "PATCH", ifMatch: given5.revision, json: { fields: { grants: [{ kind: "assertion", subject: null, statement: "Ask [[Nobody]].", holder: "", veracity: "truth", to: "learners" }] } } })).body.message}`);
 } finally {
   await t.app.close();
   await db.drop();

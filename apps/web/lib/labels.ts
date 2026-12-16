@@ -7,7 +7,7 @@ export const TYPES: Record<ItemFields["type"], string> = {
 export const RARITIES: Record<ItemFields["rarity"], string> = { mundane: "Mundane", uncommon: "Uncommon", rare: "Rare", legendary: "Legendary", unique: "Unique" };
 export const QUALITIES: Record<ItemFields["quality"], string> = { crude: "Crude", common: "Common", fine: "Fine", exquisite: "Exquisite", masterwork: "Masterwork" };
 export const FIELD_LABELS: Record<keyof ItemFields, string> = {
-  name: "Name", type: "Type", description: "Description", image: "Image", weight: "Weight", value: "Value", rarity: "Rarity", quality: "Quality",
+  name: "Name", type: "Type", description: "Description", image: "Image", effectsRevealedBy: "Effects secret until", weight: "Weight", value: "Value", rarity: "Rarity", quality: "Quality",
   durability: "Durability", defense: "Defense dice", damage: "Damage dice", attack: "To-hit", rangeFt: "Range", hands: "Held in", slots: "Equipment slots",
   stackable: "Stackable", maxStack: "Max stack", capacity: "Capacity", size: "Size", effects: "Effects while equipped", actions: "Actions",
 };

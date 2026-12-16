@@ -56,6 +56,13 @@ export async function DiscoveryPage({ p, id, on }: { p: Place; id: string | null
       if (t) preset = t;
     }
   }
+  // F5c: what its grants can point at here.
+  const [items, locations, objectives] = await Promise.all([drafts.items().then(must), drafts.locations.list().then(must), drafts.objectives.list().then(must)]);
+  const choices = {
+    items: items.map((x) => ({ id: x.id, name: x.fields.name })),
+    places: locations.flatMap((l) => [{ kind: "location" as const, id: l.id, name: l.fields.name }, ...l.levels.map((v) => ({ kind: "level" as const, id: v.id, name: `${v.name} (${l.fields.name})` }))]),
+    objectives: objectives.map((o) => ({ id: o.id, name: o.fields.name })),
+  };
   const inherited = discovery && discovery.origin !== here(p)
     ? `This is the ${discovery.origin}'s discovery, so it can't be changed here. To add to it, make a discovery of this ${here(p)}'s and attach it to this one.`
     : null;
@@ -70,7 +77,7 @@ export async function DiscoveryPage({ p, id, on }: { p: Place; id: string | null
             : "Not on a map. To put it on one, open a level's map and use Discovery spots."}
         </p>
       )}
-      <DiscoveryForm key={discovery?.id ?? "new"} scope={p.scope} base={p.base} initial={discovery} preset={preset} inherited={inherited} />
+      <DiscoveryForm key={discovery?.id ?? "new"} scope={p.scope} base={p.base} initial={discovery} preset={preset} inherited={inherited} choices={choices} />
     </section>
   );
 }

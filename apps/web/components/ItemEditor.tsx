@@ -12,7 +12,7 @@ import { EffectsWhileEquipped, GearFields, ItemActions } from "./ItemGear";
 type Key = keyof ItemFields;
 const KEYS: Key[] = [
   "name", "type", "description", "image", "weight", "value", "rarity", "quality",
-  "durability", "defense", "damage", "attack", "rangeFt", "hands", "slots", "stackable", "maxStack", "capacity", "size", "effects", "actions",
+  "durability", "defense", "damage", "attack", "rangeFt", "hands", "slots", "stackable", "maxStack", "capacity", "size", "effects", "actions", "effectsRevealedBy",
 ];
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const shown = (k: Key, v: unknown) =>
@@ -30,10 +30,12 @@ const shown = (k: Key, v: unknown) =>
  * shows both values of each field that differs and lets the person choose. Live: another tab's save updates the page,
  * or, with unsaved changes here, says so and keeps them.
  */
-export function ItemEditor({ scope, base, url, initial, images: given, effects = [], actions = [] }: {
+export function ItemEditor({ scope, base, url, initial, images: given, effects = [], actions = [], discoveries = [] }: {
   scope: ScopeRef; base: string; url: string; initial: Item | null; images: MediaAsset[];
   /** F2c: the scope's library, to copy effects and actions onto the item from. */
   effects?: Effect[]; actions?: Action[];
+  /** F5c: the discoveries here, one of which can keep its effects secret until revealed (decision 11). */
+  discoveries?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   /** The world's images, for the picture and the picker (G6); an upload from here joins them. */
@@ -121,7 +123,8 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
       setNote({ text: "Back to the world's." });
     });
 
-  const show = (k: Key, v: unknown) => (k === "image" ? (v ? picture(v as string)?.name ?? "A picture" : "(none)") : shown(k, v));
+  const show = (k: Key, v: unknown) => (k === "image" ? (v ? picture(v as string)?.name ?? "A picture" : "(none)")
+    : k === "effectsRevealedBy" ? (v ? discoveries.find((d) => d.id === v)?.name ?? "A discovery" : "(not secret)") : shown(k, v));
   const uploadNew = async (f: File) => {
     setNote(null);
     setSending({ name: f.name, p: 0 });
@@ -190,6 +193,10 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
         </div>
         <GearFields form={form} set={set} />
         <EffectsWhileEquipped form={form} set={set} effects={effects} />
+        <label>Its effects are secret until <select value={form.effectsRevealedBy ?? ""} onChange={(e) => set("effectsRevealedBy", e.target.value || null)}>
+          <option value="">(Not secret: players see them)</option>
+          {discoveries.map((d) => <option key={d.id} value={d.id}>{d.name} is revealed</option>)}
+        </select></label>
         <ItemActions form={form} set={set} effects={effects} actions={actions} scope={scope} base={base} />
         {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
         {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
