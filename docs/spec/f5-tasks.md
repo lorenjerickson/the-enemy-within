@@ -42,6 +42,9 @@ before the next.
   a map place (a location, a level, or an area of a level); an assertion (what it's about, a statement whose
   `[[names]]` become links to named artifacts the player can follow, its veracity (truth, belief, rumor,
   falsehood: the GM's only, Q4) and an optional holder or source the players do see, Q5); an objective it assigns, or an objective it completes (DR15; the same link shown from both sides).
+  Each grant declares who receives it (DR16): the character who revealed it, everyone who learns it, or the whole
+  party. Defaults by kind, changeable on each grant (Q7: "easy to change"): an item, the one who revealed it; a
+  modifier, knowledge or an assertion, everyone who learns it; an objective, the whole party.
 - **F5d. Reveal paths and checks** (DR7, DR10–DR12, Q11–Q14): on a discovery, any number of ways it's revealed:
   table play (the GM, always available), an NPC conversation (the NPC named; the GM reveals it, Q13), a map trigger
   (F4f's triggers gain the outcome "Reveal a discovery"), an objective (when it's assigned, or completed), proximity
@@ -59,9 +62,9 @@ before the next.
   "Ask Wren for a Perception check (the Well)?", with Allow and Cancel. Allow asks the player, who rolls with their
   own Roll button (the GM rolls for the GM's characters), and the total's band is revealed, or nothing; Cancel
   reveals nothing and records no attempt. In F5 the prompts come from what the GM does (revealing by hand, an
-  Interact, an objective assigned or completed); in F6 they also come from tokens moving and encounters. every attempt is recorded, so a retry is offered when allowed. Revealing gives the grants: an item into
-  the finder's inventory, modifiers, map knowledge and assertions to each character who learns it (Q7), an objective
-  assigned. Objectives in the run: the GM assigns one, checks it, and settles it as succeeded or failed; revealing a
+  Interact, an objective assigned or completed); in F6 they also come from tokens moving and encounters. every attempt is recorded, so a retry is offered when allowed. Revealing gives each grant to the recipients it declares (DR16): an
+  item into the inventory of the one who revealed it (by default), modifiers, map knowledge and assertions to
+  everyone who learns it, an objective assigned to the whole party; a reserved grant goes to the revealer alone. Objectives in the run: the GM assigns one, checks it, and settles it as succeeded or failed; revealing a
   discovery that completes an objective settles it as succeeded for those it's for (reward or
   penalty discovery revealed; scripts recorded). Corrections (Q10, revised): the GM retracts a reveal from a
   character and takes back what it gave, as events. All as run events (GM-only where they carry GM text).

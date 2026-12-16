@@ -20,6 +20,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR13.** (2026-12-16) Discoveries can literally be attached to anything in the world, campaign, or run. Items found on the ground, NPCs, an objective reward, almost anything.
 - **DR14.** (2026-12-16) Some discoveries are revealed only after a successful skill or attribute check, defined with the discovery; when a check is required the system prompts the GM to request the check, which they can allow or cancel.
 - **DR15.** (2026-12-16) A discovery can also complete an objective.
+- **DR16.** (2026-12-16) Each grant needs to declare the scope of recipients, for example, an item grant is associated with the player who revealed the discovery, while objectives and other types of grants might automatically be shared with the party (or reserved for the revealing player).
 
 ## Model (derived so far)
 
