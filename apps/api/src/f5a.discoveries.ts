@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import {
-  ATTACHABLE_LABELS, Attachable, ChangeDiscovery, CreateDiscovery, DISCOVERY_DEFAULTS, IF_MATCH,
+  ATTACHABLE, ATTACHABLE_LABELS, Attachable, ChangeDiscovery, MENTION, type Grant, type Veracity, CreateDiscovery, DISCOVERY_DEFAULTS, IF_MATCH,
   type AttachableThing, type AttachedName, type Discovery, type DiscoveryFields, type ScopeRef,
 } from "@wanderlust/contracts";
 import type { ArtifactId, ArtifactKind } from "@wanderlust/domain";
@@ -44,6 +44,44 @@ export function thingName(kind: Attachable, f: FoldedArtifact): string {
   return `An unnamed ${ATTACHABLE_LABELS[kind].toLowerCase()}`;
 }
 
+/**
+ * F5c: a grant is kept as its id-free part in the fields' `grants`, its veracity (an assertion's) in the GM facet's
+ * `veracities`, and what it points at as links `grant:<n>:<role>` (n its place in the list), so two grants never
+ * share a link and a statement's `[[names]]` are links too (`grant:<n>:mention`).
+ */
+type StoredGrant = Record<string, unknown> & { kind: Grant["kind"] };
+const G = "grant:";
+function grantsOf(f: FoldedArtifact<"discovery">): Grant[] {
+  const stored = ((f.fields as Record<string, unknown>).grants as StoredGrant[] | undefined) ?? [];
+  const veracities = (f.gmFields?.veracities as (Veracity | null)[] | undefined) ?? [];
+  const to = (n: number, role: string) => f.links.find((l) => l.kind === `${G}${n}:${role}`)?.to as string | undefined;
+  return stored.flatMap((g, n): Grant[] => {
+    const r = g.to as Grant["to"];
+    switch (g.kind) {
+      case "item": { const item = to(n, "item"); return item ? [{ kind: "item", item, quantity: Number(g.quantity ?? 1), to: r }] : []; }
+      case "modifier": return [{ kind: "modifier", target: String(g.target), value: String(g.value), lasts: (g.lasts as never) ?? null, to: r }];
+      case "knowledge": { const place = to(n, "place"); return place ? [{ kind: "knowledge", place: { kind: g.placeKind as "location" | "level", id: place }, area: (g.area as never) ?? null, to: r }] : []; }
+      case "assertion": {
+        const subject = to(n, "subject");
+        return [{ kind: "assertion", subject: subject && g.subjectKind ? { kind: String(g.subjectKind), id: subject } : null, statement: String(g.statement), holder: String(g.holder ?? ""), veracity: veracities[n] ?? "truth", to: r }];
+      }
+      case "objective": { const objective = to(n, "objective"); return objective ? [{ kind: "objective", objective, to: r }] : []; }
+    }
+  });
+}
+function storedGrants(grants: Grant[]) {
+  return grants.map((g): StoredGrant => {
+    switch (g.kind) {
+      case "item": return { kind: g.kind, quantity: g.quantity, to: g.to };
+      case "modifier": return { kind: g.kind, target: g.target, value: g.value, lasts: g.lasts, to: g.to };
+      case "knowledge": return { kind: g.kind, placeKind: g.place.kind, area: g.area, to: g.to };
+      case "assertion": return { kind: g.kind, subjectKind: g.subject?.kind ?? null, statement: g.statement.trim(), holder: g.holder.trim(), to: g.to };
+      case "objective": return { kind: g.kind, to: g.to };
+    }
+  });
+}
+const veracitiesOf = (grants: Grant[]) => grants.map((g) => (g.kind === "assertion" ? g.veracity : null));
+
 function fieldsOf(f: FoldedArtifact<"discovery">): DiscoveryFields {
   const raw = f.fields as Record<string, unknown>;
   return {
@@ -51,9 +89,28 @@ function fieldsOf(f: FoldedArtifact<"discovery">): DiscoveryFields {
     text: (raw.text as string | undefined) ?? "",
     gmText: (f.gmFields?.text as string | undefined) ?? "",
     on: f.links.filter((l) => l.kind.startsWith(ON)).map((l) => ({ kind: l.kind.slice(ON.length) as Attachable, id: l.to })),
+    grants: grantsOf(f),
   };
 }
-const linksOf = (on: DiscoveryFields["on"]) => on.map((t) => ({ kind: `${ON}${t.kind}`, to: t.id as ArtifactId }));
+/** Its links: what it's on, then each grant's (`mentions` are the ids its statements' `[[names]]` resolved to, by grant). */
+function linksOf(on: DiscoveryFields["on"], grants: Grant[] = [], mentions: string[][] = []) {
+  const out: { kind: string; to: ArtifactId }[] = on.map((t) => ({ kind: `${ON}${t.kind}`, to: t.id as ArtifactId }));
+  grants.forEach((g, n) => {
+    const put = (role: string, id: string | null | undefined) => id && out.push({ kind: `${G}${n}:${role}`, to: id as ArtifactId });
+    if (g.kind === "item") put("item", g.item);
+    if (g.kind === "knowledge") put("place", g.place.id);
+    if (g.kind === "assertion") put("subject", g.subject?.id);
+    if (g.kind === "objective") put("objective", g.objective);
+    for (const id of mentions[n] ?? []) put("mention", id);
+  });
+  return out;
+}
+/** Everything a discovery writes besides its name: its text, GM facet and links, from whole fields. */
+const written = (f: DiscoveryFields, mentions: string[][]) => ({
+  fields: { name: f.name.trim(), text: f.text, grants: storedGrants(f.grants) },
+  gmFields: { text: f.gmText, veracities: veracitiesOf(f.grants) },
+  links: linksOf(f.on, f.grants, mentions),
+});
 
 /** What the routes of each scope share: reading, naming what a discovery's on, and the checks. */
 class Discoveries {
@@ -79,9 +136,23 @@ class Discoveries {
     const fields = fieldsOf(f);
     const spot = (await this.repos.authoring.list(s, "discovery_placement")).find((x) => x.links.some((l) => l.kind === "discovery" && l.to === f.id));
     const level = spot?.links.find((l) => l.kind === "level")?.to;
+    const names: Record<string, string> = {};
+    for (const l of f.links.filter((x) => x.kind.startsWith(G))) {
+      if (names[l.to]) continue;
+      const n = Number(l.kind.split(":")[1]);
+      const g = fields.grants[n];
+      const role = l.kind.split(":")[2];
+      const kind = role === "item" ? "item" : role === "objective" ? "objective" : role === "place" && g?.kind === "knowledge" ? g.place.kind
+        : role === "subject" && g?.kind === "assertion" ? g.subject?.kind : null;
+      const t = kind ? await this.repos.authoring.get(s, kind as ArtifactKind, l.to) : await this.anything(s, l.to);
+      names[l.to] = t ? thingName((kind ?? t.kind) as Attachable, t) : "Gone";
+    }
+    const completes = (await this.repos.authoring.list(s, "objective"))
+      .filter((o) => o.links.some((l) => l.kind === "completed-by" && l.to === f.id)).map((o) => ({ id: o.id as string, name: o.fields.name }));
     return {
       id: f.id, fields, revision: f.base, origin: origin(f), on: await this.named(s, fields.on, ls),
       spot: spot && level ? { id: spot.id, level, levelName: ls.get(level) ?? "" } : null,
+      names, completes,
     };
   }
   protected async listView(s: ReadScope, on?: string) {
@@ -96,6 +167,42 @@ class Discoveries {
     return things.map((f) => ({ kind: k, id: f.id, name: thingName(k, f), where: this.where(f, k, levels) }))
       .sort((a, b) => `${a.where ?? ""} ${a.name}`.localeCompare(`${b.where ?? ""} ${b.name}`));
   }
+  /** The thing with this id, of whichever kind a discovery can be attached to. */
+  protected async anything(s: ReadScope, id: string): Promise<FoldedArtifact | undefined> {
+    for (const k of ATTACHABLE) {
+      const f = await this.repos.authoring.get(s, k as ArtifactKind, id as ArtifactId);
+      if (f) return f;
+    }
+    return undefined;
+  }
+  /** Each grant's `[[names]]` as the ids of the things they name here; throws `invalid` for a name that's nobody's, or two things'. */
+  protected async mentions(s: ReadScope, grants: Grant[]): Promise<string[][]> {
+    const wanted = grants.map((g) => (g.kind === "assertion" ? [...g.statement.matchAll(MENTION)].map((m) => m[1]!.trim()) : []));
+    if (!wanted.some((w) => w.length)) return wanted.map(() => []);
+    const byName = new Map<string, string[]>();
+    for (const k of ATTACHABLE) for (const f of await this.repos.authoring.list(s, k as ArtifactKind)) {
+      const key = thingName(k, f).toLowerCase();
+      byName.set(key, [...(byName.get(key) ?? []), f.id]);
+    }
+    return wanted.map((names) => [...new Set(names.map((name) => {
+      const ids = byName.get(name.toLowerCase()) ?? [];
+      if (!ids.length) throw invalid(`Nothing here is called ${name}: check the name in [[${name}]].`);
+      if (ids.length > 1) throw invalid(`Two things here are called ${name}: rename one so [[${name}]] names just one.`);
+      return ids[0]!;
+    }))]);
+  }
+  /** Throws `invalid` if what a grant points at isn't here. */
+  protected async checkGrants(s: ReadScope, grants: Grant[]) {
+    const has = async (kind: string, id: string) => !!(await this.repos.authoring.get(s, kind as ArtifactKind, id as ArtifactId));
+    for (const g of grants) {
+      if (g.kind === "item" && !(await has("item", g.item))) throw invalid("There's no such item here to give.");
+      if (g.kind === "knowledge" && !(await has(g.place.kind, g.place.id))) throw invalid(`There's no such ${g.place.kind} here to know.`);
+      if (g.kind === "knowledge" && g.area && g.place.kind !== "level") throw invalid("Only part of a level can be known: choose a level for an area.");
+      if (g.kind === "objective" && !(await has("objective", g.objective))) throw invalid("There's no such objective here to assign.");
+      if (g.kind === "assertion" && g.subject && (!Attachable.safeParse(g.subject.kind).success || !(await has(g.subject.kind, g.subject.id))))
+        throw invalid("There's no such thing here for the assertion to be about.");
+    }
+  }
   /** Throws `invalid` if the name's taken by another discovery here, or what it's on isn't here (or is itself, or twice). */
   protected async check(s: ReadScope, f: DiscoveryFields, id: string | null) {
     const same = (await this.all(s)).find((o) => o.id !== id && o.fields.name.trim().toLowerCase() === f.name.trim().toLowerCase());
@@ -108,6 +215,8 @@ class Discoveries {
       if (!(await this.repos.authoring.get(s, t.kind as ArtifactKind, t.id as ArtifactId)))
         throw invalid(`There's no such ${ATTACHABLE_LABELS[t.kind].toLowerCase()} here to attach it to.`);
     }
+    await this.checkGrants(s, f.grants);
+    return this.mentions(s, f.grants);
   }
 }
 
@@ -154,9 +263,9 @@ class AuthoredDiscoveries extends Discoveries {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const s = this.scope(req);
     const f = { ...DISCOVERY_DEFAULTS, ...CreateDiscovery.parse(body).fields } as DiscoveryFields;
-    await this.check(s, f, null);
+    const w = written(f, await this.check(s, f, null));
     const made = await this.worded(f.name, () => this.repos.authoring.create(s, {
-      kind: "discovery", fields: { name: f.name.trim(), text: f.text } as never, gmFields: { text: f.gmText }, links: linksOf(f.on),
+      kind: "discovery", fields: w.fields as never, gmFields: w.gmFields, links: w.links,
     }));
     this.announce(s, "discovery", made.id, made.base);
     return this.view(s, made);
@@ -170,11 +279,9 @@ class AuthoredDiscoveries extends Discoveries {
     const current = await this.repos.authoring.get(s, "discovery", id as ArtifactId);
     if (!current) throw notFound();
     const f = { ...fieldsOf(current), ...changes };
-    await this.check(s, f, id);
+    const w = written(f, await this.check(s, f, id));
     const revised = await this.worded(f.name, () => this.repos.authoring.revise(s, "discovery", id as ArtifactId, ifMatch(req), {
-      fields: { ...(changes.name !== undefined ? { name: f.name.trim() } : {}), ...(changes.text !== undefined ? { text: f.text } : {}) } as never,
-      ...(changes.gmText !== undefined ? { gmFields: { text: f.gmText } } : {}),
-      ...(changes.on ? { links: linksOf(f.on) } : {}),
+      fields: w.fields as never, gmFields: w.gmFields, links: w.links,
     }));
     this.announce(s, "discovery", revised.id, revised.base);
     return this.view(s, revised);
@@ -263,9 +370,9 @@ export class RunDiscoveriesController extends Discoveries {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const s = this.scope(req);
     const f = { ...DISCOVERY_DEFAULTS, ...CreateDiscovery.parse(body).fields } as DiscoveryFields;
-    await this.check(s, f, null);
+    const w = written(f, await this.check(s, f, null));
     const id = newId();
-    await this.record(s, { type: "RunDiscoveryWritten", id, made: true, fields: { name: f.name.trim(), text: f.text }, gmFields: { text: f.gmText }, links: linksOf(f.on) });
+    await this.record(s, { type: "RunDiscoveryWritten", id, made: true, ...w });
     return this.view(s, (await this.repos.authoring.get(s, "discovery", id as ArtifactId))!);
   }
 
@@ -277,8 +384,8 @@ export class RunDiscoveriesController extends Discoveries {
     const current = await this.own(s, id);
     if (ifMatch(req) !== current.base) throw invalid("Someone changed this discovery since you opened it: look again.");
     const f = { ...fieldsOf(current), ...changes };
-    await this.check(s, f, id);
-    await this.record(s, { type: "RunDiscoveryWritten", id, made: false, fields: { name: f.name.trim(), text: f.text }, gmFields: { text: f.gmText }, links: linksOf(f.on) });
+    const w = written(f, await this.check(s, f, id));
+    await this.record(s, { type: "RunDiscoveryWritten", id, made: false, ...w });
     return this.view(s, (await this.repos.authoring.get(s, "discovery", id as ArtifactId))!);
   }
 

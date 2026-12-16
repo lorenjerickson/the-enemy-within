@@ -30,6 +30,8 @@ export const ItemFields = z.object({
   description: z.string().max(4000),
   /** A media asset of the world's (G6), or none. */
   image: Id.nullable(),
+  /** F5c (decision 11): the discovery that reveals its effects to a character; until then their sheet hides them. */
+  effectsRevealedBy: Id.nullable().optional(),
   weight: z.number().nonnegative().optional(),
   /** In the campaign's currency, smallest unit. */
   value: z.number().int().nonnegative(),

@@ -84,3 +84,54 @@ for (const [where, stores] of [
     }
   });
 }
+
+/** F5c: what a discovery gives (grants), each to its recipients; an assertion's `[[names]]` and veracity; an item's secret effects. */
+for (const [where, stores] of [
+  ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
+  ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
+] as const) {
+  test(`F5c ${where}: the ring is given, the skeleton's tale told, the crypt known, the duke's errand assigned`, async () => {
+    const s = await stores();
+    const t = await setUp([], new Outbox(), s.repos);
+    try {
+      const loren = await t.token("email|loren", "loren@example.test");
+      await t.call("/me", loren);
+      const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id as string;
+      const at = `/worlds/${w}`;
+      const place = (await t.call(`${at}/locations`, loren, { method: "POST", json: { fields: { name: "The crypt", description: "", parent: null } } })).body as Location;
+      const floor = (await t.call(`${at}/levels`, loren, { method: "POST", json: { fields: { name: "Crypt floor", location: place.id }, place: null } })).body as Level;
+      const ring = (await t.call(`${at}/items`, loren, { method: "POST", json: { fields: { name: "Golden ring", type: "utility", description: "", image: null, value: 50, rarity: "uncommon", quality: "fine" } } })).body;
+      const { NEW_CREATURE } = await import("@wanderlust/contracts");
+      const skeleton = (await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Skeleton" } } })).body;
+      const errand = (await t.call(`${at}/objectives`, loren, { method: "POST", json: { fields: { name: "Return the ring" } } })).body;
+      const grants = [
+        { kind: "item", item: ring.id, quantity: 1, to: "revealer" },
+        { kind: "modifier", target: "skill:Investigation", value: "+2", lasts: { amount: 2, unit: "weeks" }, to: "learners" },
+        { kind: "knowledge", place: { kind: "level", id: floor.id }, area: { a: { x: 0, y: 0 }, b: { x: 10, y: 10 } }, to: "learners" },
+        { kind: "assertion", subject: { kind: "creature", id: skeleton.id }, statement: "The [[Skeleton]] was the duke's guard, and the [[golden ring]] his.", holder: "The innkeeper", veracity: "falsehood", to: "learners" },
+        { kind: "objective", objective: errand.id, to: "party" },
+      ];
+      const made = await t.call(`${at}/discoveries`, loren, { method: "POST", json: { fields: { name: "A ring on its finger", grants } } });
+      assert.equal(made.status, 201, JSON.stringify(made.body));
+      const d = made.body as Discovery;
+      assert.deepEqual(d.fields.grants, grants);
+      assert.deepEqual([d.names[ring.id], d.names[skeleton.id], d.names[floor.id], d.names[errand.id]], ["Golden ring", "Skeleton", "Crypt floor", "Return the ring"]);
+      const unknown = await t.call(`${at}/discoveries`, loren, { method: "POST", json: { fields: { name: "Nonsense", grants: [{ ...grants[3], statement: "The [[Lich]] did it." }] } } });
+      assert.deepEqual([unknown.status, unknown.body.message], [400, "Nothing here is called Lich: check the name in [[Lich]]."]);
+      const reordered = await t.call(`${at}/discoveries/${d.id}`, loren, { method: "PATCH", ifMatch: d.revision, json: { fields: { grants: [grants[3], grants[0]] } } });
+      assert.deepEqual([reordered.status, reordered.body.fields.grants], [200, [grants[3], grants[0]]], JSON.stringify(reordered.body));
+
+      const completing = await t.call(`${at}/objectives/${errand.id}`, loren, { method: "PATCH", ifMatch: errand.revision, json: { fields: { completedBy: [d.id] } } });
+      assert.equal(completing.status, 200, JSON.stringify(completing.body));
+      assert.deepEqual(((await t.call(`${at}/discoveries/${d.id}`, loren)).body as Discovery).completes.map((c) => c.name), ["Return the ring"]);
+
+      const secret = await t.call(`${at}/items/${ring.id}`, loren, { method: "PATCH", ifMatch: ring.revision, json: { fields: { effectsRevealedBy: d.id } } });
+      assert.deepEqual([secret.status, secret.body.fields.effectsRevealedBy, secret.body.fields.image], [200, d.id, null], JSON.stringify(secret.body));
+      const bad = await t.call(`${at}/items/${ring.id}`, loren, { method: "PATCH", ifMatch: secret.body.revision, json: { fields: { effectsRevealedBy: skeleton.id } } });
+      assert.deepEqual([bad.status, bad.body.message], [400, "There's no such discovery here to reveal its effects."]);
+    } finally {
+      await t.app.close();
+      await s.drop();
+    }
+  });
+}

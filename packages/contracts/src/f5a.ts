@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Origin, Revision } from "./base.ts";
 import { Spot } from "./f4b.ts";
+import { Grant } from "./f5c.ts";
 
 /**
  * F5a's contracts: discoveries (docs/spec/f5-tasks.md, docs/spec/discoveries.md DR1–DR21), made in a world, a campaign
@@ -36,6 +37,8 @@ export const DiscoveryFields = z.object({
   gmText: z.string().max(20_000),
   /** What it's attached to, in order (DR13). */
   on: z.array(AttachedTo).max(50),
+  /** F5c: what it gives when revealed, in order (DR6). */
+  grants: z.array(Grant).max(40),
 });
 export type DiscoveryFields = z.infer<typeof DiscoveryFields>;
 
@@ -48,14 +51,17 @@ export const Discovery = z.object({
   id: Id, fields: DiscoveryFields, revision: Revision, origin: Origin,
   on: z.array(AttachedName),
   spot: z.object({ id: Id, level: Id, levelName: z.string() }).nullable(),
+  /** F5c: the names of what its grants point at, by id; and the objectives it completes (set on them, F5b). */
+  names: z.record(z.string(), z.string()),
+  completes: z.array(z.object({ id: Id, name: z.string() })),
 });
 export type Discovery = z.infer<typeof Discovery>;
 
-export const CreateDiscovery = z.object({ fields: DiscoveryFields.partial({ text: true, gmText: true, on: true }) });
+export const CreateDiscovery = z.object({ fields: DiscoveryFields.partial({ text: true, gmText: true, on: true, grants: true }) });
 export type CreateDiscovery = z.infer<typeof CreateDiscovery>;
 export const ChangeDiscovery = z.object({ fields: DiscoveryFields.partial() });
 export type ChangeDiscovery = z.infer<typeof ChangeDiscovery>;
-export const DISCOVERY_DEFAULTS = { text: "", gmText: "", on: [] } as const;
+export const DISCOVERY_DEFAULTS = { text: "", gmText: "", on: [], grants: [] } as const;
 
 /** What can be attached, of one kind, in this scope: for `discoveries/attachable?kind=`. */
 export const AttachableThing = z.object({ kind: Attachable, id: Id, name: z.string(), where: z.string().nullable() });

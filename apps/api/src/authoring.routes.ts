@@ -32,7 +32,7 @@ const itemFields = (f: Record<string, unknown>): Omit<ItemFields, "image"> => ({
 });
 export const itemView = (f: FoldedArtifact<"item">): Item => ({
   id: f.id,
-  fields: { ...itemFields(f.fields), image: f.links.find((l) => l.kind === "image")?.to ?? null },
+  fields: { ...itemFields(f.fields), image: f.links.find((l) => l.kind === "image")?.to ?? null, effectsRevealedBy: f.links.find((l) => l.kind === "effects-revealed-by")?.to ?? null },
   revision: f.base,
   origin: f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world",
   card: cardOf(f.fields),
@@ -50,14 +50,19 @@ const ifMatch = (req: unknown): number => {
  * image in the library. Gives the fields without it, and the links to write (undefined: leave them as they are).
  */
 async function pictureOf(repos: Repos, s: AuthoringScope, fields: Partial<ItemFields>, current?: FoldedArtifact<"item">) {
-  const { image, ...rest } = fields;
-  if (image === undefined) return { fields: rest, links: undefined };
-  if (image !== null) {
+  const { image, effectsRevealedBy, ...rest } = fields;
+  if (image === undefined && effectsRevealedBy === undefined) return { fields: rest, links: undefined };
+  if (image) {
     const m = await getMedia(repos.authoring, repos.media, s as WorldScope, image as ArtifactId);
     if (!m || m.kind !== "image") throw invalid("That picture isn't an image in the world's media.");
   }
-  const others = (current?.links ?? []).filter((l) => l.kind !== "image").map((l) => ({ kind: l.kind, to: l.to, attrs: l.attrs ?? undefined, gmOnly: l.gmOnly }));
-  return { fields: rest, links: [...others, ...(image ? [{ kind: "image", to: image as ArtifactId }] : [])] };
+  /** F5c (decision 11): the discovery that reveals its effects, a link to a discovery here. */
+  if (effectsRevealedBy && !(await repos.authoring.get(s, "discovery", effectsRevealedBy as ArtifactId)))
+    throw invalid("There's no such discovery here to reveal its effects.");
+  const kept = (kind: string, given: string | null | undefined) =>
+    given === undefined ? (current?.links ?? []).filter((l) => l.kind === kind).map((l) => ({ kind, to: l.to })) : given ? [{ kind, to: given as ArtifactId }] : [];
+  const others = (current?.links ?? []).filter((l) => l.kind !== "image" && l.kind !== "effects-revealed-by").map((l) => ({ kind: l.kind, to: l.to, attrs: l.attrs ?? undefined, gmOnly: l.gmOnly }));
+  return { fields: rest, links: [...others, ...kept("image", image), ...kept("effects-revealed-by", effectsRevealedBy)] };
 }
 
 const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: s.level === "campaign" ? s.campaignId : null });
