@@ -432,6 +432,11 @@ try {
   say(`  its spot: ${spot5.fields.at.x},${spot5.fields.at.y} ft on the Taproom's map, the GM's marker until it's found`);
   say(`  a second spot, refused: ${(await part4("discovery-spots", { level: ground4.id, at: { x: 5, y: 5 }, discovery: clue5.id })).body.message}`);
   say(`  the rat's discoveries: ${(await t.call(`${w}/discoveries?on=${rat.id}`, loren)).body.map((d: { fields: { name: string } }) => d.fields.name).join(", ")}`);
+
+  say("\nF5b: an objective for the party: clear the rats, completed by finding the scratches, with a reward");
+  const quest5 = (await t.call(`${w}/objectives`, loren, { method: "POST", json: { fields: { name: "Rats in the cellar", text: "The innkeeper wants the rats gone.", gmText: "They come in through the lever.", deadline: { amount: 2, unit: "days" }, completedBy: [clue5.id], reward: { text: "A free room", discovery: null, script: bell4.id } } } })).body;
+  say(`  ${quest5.fields.name}: for ${quest5.fields.party ? "the whole party" : "some"}, within ${quest5.fields.deadline.amount} ${quest5.fields.deadline.unit}; completed by revealing ${quest5.fields.completedBy.map((id: string) => quest5.names[id]).join(", ")}; reward "${quest5.fields.reward.text}", runs ${quest5.names[bell4.id]}`);
+  say(`  for one character in a world, refused: ${(await t.call(`${w}/objectives`, loren, { method: "POST", json: { fields: { name: "Alone", party: false } } })).body.message}`);
 } finally {
   await t.app.close();
   await db.drop();

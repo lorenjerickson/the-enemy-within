@@ -29,6 +29,7 @@ export default async function Runs({ params }: { params: Promise<{ w: string; c:
               <span className="above"><Link href={`/worlds/${w}/campaigns/${c}/runs/${r.id}/characters`}>Characters</Link></span>
               <span className="above"><Link href={`/worlds/${w}/campaigns/${c}/runs/${r.id}/map`}>Map</Link></span>
               <span className="above"><Link href={`/worlds/${w}/campaigns/${c}/runs/${r.id}/discoveries`}>Discoveries</Link></span>
+              <span className="above"><Link href={`/worlds/${w}/campaigns/${c}/runs/${r.id}/objectives`}>Objectives</Link></span>
               <span className="muted">{STATUS[r.state.status]} · {gameClock(r.state.gameTime)}</span>
               <span className="muted">{pinWords(r.pin.pinnedVersion, r.pin.latestVersion)}</span>
               {r.state.status !== "ended" && <UpdatePanel level={{ worldId: w, campaignId: c, runId: r.id }} pinned={r.pin.pinnedVersion} latest={r.pin.latestVersion} />}

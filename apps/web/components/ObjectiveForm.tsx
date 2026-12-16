@@ -1,0 +1,183 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { DEADLINE_UNITS, OBJECTIVE_DEFAULTS, type DeadlineUnit, type Objective, type ObjectiveFields, type Outcome, type ScopeRef } from "@wanderlust/contracts";
+import { addObjective, removeObjective, saveObjective } from "../app/objectives-actions";
+import { useConfirm } from "./Confirm";
+
+/**
+ * An objective (F5b): what it asks, whom it's for, its deadline, the discoveries that complete it, its condition, its
+ * reward and penalty. One made below this scope is shown, not changed (decision 1).
+ */
+
+export type Choice = { id: string; name: string };
+const blank = (): ObjectiveFields => ({ name: "", ...OBJECTIVE_DEFAULTS, characters: [], completedBy: [], reward: { ...OBJECTIVE_DEFAULTS.reward }, penalty: { ...OBJECTIVE_DEFAULTS.penalty } });
+const UNIT_WORDS: Record<DeadlineUnit, string> = { hours: "hours", days: "days", weeks: "weeks" };
+
+export function ObjectiveForm({ scope, base, initial, inherited, characters, discoveries, scripts }: {
+  scope: ScopeRef; base: string; initial: Objective | null; inherited: string | null;
+  /** A campaign's or a run's characters (a world has none). */ characters: Choice[] | null;
+  discoveries: Choice[]; scripts: Choice[];
+}) {
+  const router = useRouter();
+  const [loaded, setLoaded] = useState<Objective | null>(initial);
+  const [form, setForm] = useState<ObjectiveFields>(initial?.fields ?? blank());
+  const [adding, setAdding] = useState("");
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, start] = useTransition();
+  const confirm = useConfirm();
+  const names = new Map([...(characters ?? []), ...discoveries, ...scripts].map((c) => [c.id, c.name]));
+  const nameOf = (id: string | null) => (id ? names.get(id) ?? loaded?.names[id] ?? "Gone" : "");
+  const set = (p: Partial<ObjectiveFields>) => setForm((f) => ({ ...f, ...p }));
+  const dirty = !loaded || JSON.stringify(form) !== JSON.stringify(loaded.fields);
+
+  const save = () =>
+    start(async () => {
+      setNote(null);
+      const r = loaded ? await saveObjective(scope, loaded, form) : await addObjective(scope, form);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      if (!loaded) return router.replace(`${base}/objectives/${r.value.id}`);
+      setLoaded(r.value);
+      setForm(r.value.fields);
+      router.refresh();
+      setNote({ text: "Saved." });
+    });
+  const remove = () =>
+    start(async () => {
+      if (!loaded) return;
+      if (!(await confirm({ title: `Remove ${loaded.fields.name}?`, message: "Discoveries attached to it stay, attached to nothing.", confirm: "Remove", danger: true }))) return;
+      const r = await removeObjective(scope, loaded);
+      if (!r.ok) return setNote({ text: r.message, error: true });
+      router.replace(`${base}/objectives`);
+    });
+
+  if (inherited && loaded) return <ObjectiveSummary objective={loaded} mark={inherited} />;
+  const free = discoveries.filter((d) => !form.completedBy.includes(d.id));
+  const pick = (value: string | null, list: Choice[], onChange: (v: string | null) => void, none: string, label: string) => (
+    <label className="inline">{label} <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">{none}</option>
+      {list.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {value && !list.some((c) => c.id === value) && <option value={value}>{nameOf(value)}</option>}
+    </select></label>
+  );
+  const outcome = (which: "reward" | "penalty", o: Outcome) => (
+    <div className="field-block">
+      <span>{which === "reward" ? "Reward" : "Penalty"}</span>
+      <label>{which === "reward" ? "What players are promised" : "What players are warned of"} <input value={o.text} onChange={(e) => set({ [which]: { ...o, text: e.target.value } })} /></label>
+      <p className="actions">
+        {pick(o.discovery, discoveries, (v) => set({ [which]: { ...o, discovery: v } }), "No discovery", "Reveals")}
+        {pick(o.script, scripts, (v) => set({ [which]: { ...o, script: v } }), "No script", "Runs")}
+      </p>
+    </div>
+  );
+  return (
+    <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+      <fieldset disabled={busy}>
+        <label>Name <input required value={form.name} placeholder="Like Find the duke's ring" onChange={(e) => set({ name: e.target.value })} /></label>
+        <label>What it asks (players read this) <textarea rows={3} value={form.text} onChange={(e) => set({ text: e.target.value })} /></label>
+        <label>Your notes (only you read these) <textarea rows={2} value={form.gmText} onChange={(e) => set({ gmText: e.target.value })} /></label>
+
+        <div className="field-block">
+          <span>Whom it&apos;s for</span>
+          {characters === null ? <p className="muted">The whole party. A world has no characters; a campaign&apos;s objective can be for some of them.</p> : (
+            <>
+              <p className="actions">
+                <label className="inline"><input type="radio" checked={form.party} onChange={() => set({ party: true })} /> The whole party</label>
+                <label className="inline"><input type="radio" checked={!form.party} onChange={() => set({ party: false })} /> Chosen characters</label>
+              </p>
+              {!form.party && (characters.length ? (
+                <p className="actions">
+                  {characters.map((c) => (
+                    <label key={c.id} className="inline"><input type="checkbox" checked={form.characters.includes(c.id)}
+                      onChange={(e) => set({ characters: e.target.checked ? [...form.characters, c.id] : form.characters.filter((x) => x !== c.id) })} /> {c.name}</label>
+                  ))}
+                </p>
+              ) : <p className="muted">This campaign has no characters yet.</p>)}
+            </>
+          )}
+        </div>
+
+        <div className="field-block">
+          <span>Deadline</span>
+          <p className="actions">
+            <label className="inline"><input type="checkbox" checked={!!form.deadline} onChange={(e) => set({ deadline: e.target.checked ? { amount: 3, unit: "days" } : null })} /> It has a deadline</label>
+            {form.deadline && (
+              <>
+                <input type="number" min={1} aria-label="How long" className="short" value={form.deadline.amount}
+                  onChange={(e) => set({ deadline: { ...form.deadline!, amount: Math.max(1, Math.round(Number(e.target.value) || 1)) } })} />
+                <select aria-label="Unit" value={form.deadline.unit} onChange={(e) => set({ deadline: { ...form.deadline!, unit: e.target.value as DeadlineUnit } })}>
+                  {DEADLINE_UNITS.map((u) => <option key={u} value={u}>{UNIT_WORDS[u]}</option>)}
+                </select>
+                <span className="muted">of game time after it&apos;s given</span>
+              </>
+            )}
+          </p>
+        </div>
+
+        <div className="field-block">
+          <span>Completed by revealing</span>
+          {form.completedBy.length ? (
+            <ul className="structure-list">
+              {form.completedBy.map((id) => (
+                <li key={id}><span><strong>{nameOf(id)}</strong></span>
+                  <button type="button" className="secondary" onClick={() => set({ completedBy: form.completedBy.filter((x) => x !== id) })}>Take it off</button></li>
+              ))}
+            </ul>
+          ) : <p className="muted">No discoveries: you settle it yourself in the run.</p>}
+          <p className="actions">
+            <select aria-label="A discovery" value={adding} onChange={(e) => setAdding(e.target.value)}>
+              <option value="">{free.length ? "Choose a discovery" : discoveries.length ? "(All are listed)" : "(No discoveries here yet)"}</option>
+              {free.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            <button type="button" className="secondary" disabled={!adding} onClick={() => { set({ completedBy: [...form.completedBy, adding] }); setAdding(""); }}>Add</button>
+          </p>
+          {form.completedBy.length > 1 && (
+            <p className="actions">
+              <label className="inline"><input type="radio" checked={form.completes === "any"} onChange={() => set({ completes: "any" })} /> Any one of them completes it</label>
+              <label className="inline"><input type="radio" checked={form.completes === "all"} onChange={() => set({ completes: "all" })} /> It takes all of them</label>
+            </p>
+          )}
+        </div>
+
+        <div className="field-block">
+          <span>Condition</span>
+          <p className="actions">{pick(form.condition, scripts, (v) => set({ condition: v }), "None", "A script that says when it's done")}</p>
+          <p className="muted">Scripts are chosen now and run once play runs them.</p>
+        </div>
+
+        {outcome("reward", form.reward)}
+        {outcome("penalty", form.penalty)}
+
+        {scope.campaignId && !scope.runId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
+        {scope.runId && loaded?.origin === "run" && <p className="mark">This run&apos;s</p>}
+        <p className="actions">
+          <button type="submit" disabled={!dirty}>{loaded ? "Save objective" : "Add objective"}</button>
+          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
+        </p>
+      </fieldset>
+      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
+    </form>
+  );
+}
+
+/** One made below this scope, read only. */
+function ObjectiveSummary({ objective: o, mark }: { objective: Objective; mark: string }) {
+  const f = o.fields;
+  const n = (id: string | null) => (id ? o.names[id] ?? "Gone" : null);
+  const line = (label: string, x: Outcome) => (x.text || x.discovery || x.script) && (
+    <p><strong>{label}:</strong> {[x.text, n(x.discovery) && `reveals ${n(x.discovery)}`, n(x.script) && `runs ${n(x.script)}`].filter(Boolean).join("; ")}</p>
+  );
+  return (
+    <div className="item-form">
+      <p className="mark">{mark}</p>
+      <p className="prose">{f.text || <span className="muted">(It asks nothing yet)</span>}</p>
+      {f.gmText && <p className="muted">Your notes: {f.gmText}</p>}
+      <p><strong>For:</strong> {f.party ? "the whole party" : f.characters.map((c) => n(c)).join(", ")}</p>
+      {f.deadline && <p><strong>Deadline:</strong> {f.deadline.amount} {f.deadline.unit} of game time after it&apos;s given</p>}
+      {f.completedBy.length > 0 && <p><strong>Completed by revealing:</strong> {f.completedBy.map(n).join(f.completes === "all" ? " and " : " or ")}</p>}
+      {f.condition && <p><strong>Condition:</strong> {n(f.condition)}</p>}
+      {line("Reward", f.reward)}
+      {line("Penalty", f.penalty)}
+    </div>
+  );
+}

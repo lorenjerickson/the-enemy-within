@@ -22,6 +22,7 @@ export default async function WorldLayout({ children, params }: { children: Reac
         <Link href={`/worlds/${w}/scripts`}>Scripts</Link>
         <Link href={`/worlds/${w}/maps`}>Maps</Link>
         <Link href={`/worlds/${w}/discoveries`}>Discoveries</Link>
+        <Link href={`/worlds/${w}/objectives`}>Objectives</Link>
         <Link href={`/worlds/${w}/media`}>Media</Link>
         <Link href={`/worlds/${w}/campaigns`}>Campaigns</Link>
         <Link href={`/worlds/${w}/versions`}>Versions</Link>
