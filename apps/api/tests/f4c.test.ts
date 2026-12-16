@@ -7,11 +7,13 @@ import assert from "node:assert/strict";
 import type { Level, Light, Location, MapEffect, Tile } from "@wanderlust/contracts";
 import { memoryObjects } from "@wanderlust/services";
 import { Outbox } from "../src/mail/mailer.ts";
+import { freshDatabase } from "@wanderlust/db/fresh";
+import { postgresRepositories } from "@wanderlust/db";
 import { setUp } from "./helpers.ts";
 
-async function inn() {
+async function inn(repos?: Parameters<typeof setUp>[2]) {
   const objects = memoryObjects();
-  const t = await setUp([], new Outbox(), undefined, undefined, undefined, objects);
+  const t = await setUp([], new Outbox(), repos, undefined, undefined, objects);
   const loren = await t.token("email|loren", "loren@example.test");
   await t.call("/me", loren);
   const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id as string;
@@ -21,7 +23,12 @@ async function inn() {
   const ticket = (await t.call(`${at}/media/uploads`, loren, { method: "POST", json: { name: "Rug", contentType: "image/png", bytes: 4, use: "tile" } })).body;
   objects.upload(ticket.url, new Uint8Array(4), "image/png");
   const rug = (await t.call(`${at}/media`, loren, { method: "POST", json: { assetId: ticket.assetId } })).body;
-  return { ...t, loren, at, w, ground, rug };
+  const upload = async (name: string, contentType: string, use: string) => {
+    const ticket = (await t.call(`${at}/media/uploads`, loren, { method: "POST", json: { name, contentType, bytes: 4, use } })).body;
+    objects.upload(ticket.url, new Uint8Array(4), contentType);
+    return (await t.call(`${at}/media`, loren, { method: "POST", json: { assetId: ticket.assetId } })).body as { id: string };
+  };
+  return { ...t, loren, at, w, ground, rug, upload };
 }
 
 test("a rug tile, a lamp, a cone and fog on a level; a tile's image is in use; a bad one is refused; a busy level isn't removed", async () => {
@@ -91,3 +98,47 @@ test("a campaign switches the world's lamp off and gives it back; a run reads th
     await t.app.close();
   }
 });
+
+for (const [where, stores] of [
+  ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
+  ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
+] as const) {
+  test(`F4d ${where}: an ambient playlist of two clips, a dripping tap, the GM's note and a control running a script; uses counted; a busy level stays`, async () => {
+    const s = await stores();
+    const t = await inn(s.repos);
+    try {
+      const rain = await t.upload("Rain", "audio/mpeg", "ambient"), drip = await t.upload("Drip", "audio/mpeg", "ambient");
+      const add = (part: string, fields: Record<string, unknown>) => t.call(`${t.at}/${part}`, t.loren, { method: "POST", json: { fields: { level: t.ground.id, ...fields } } });
+      const weather = await add("ambient", { name: "Storm", clips: [{ audio: rain.id, mode: "loop" }, { audio: drip.id, mode: "layer" }] });
+      assert.equal(weather.status, 201, JSON.stringify(weather.body));
+      assert.deepEqual([weather.body.fields.volume, weather.body.fields.clips.length, weather.body.clipUrls.length], [0.6, 2, 2]);
+      const tap = await add("sounds", { audio: drip.id, at: { x: 4, y: 4 }, name: "Tap" });
+      assert.deepEqual([tap.status, tap.body.fields.reach, tap.body.fields.loop, typeof tap.body.audioUrl], [201, 30, true, "string"]);
+      const lists = await Promise.all(["ambient", "sounds"].map(async (p) => (await t.call(`${t.at}/levels/${t.ground.id}/${p}`, t.loren)).body.length));
+      assert.deepEqual(lists, [1, 1], "the playlist and the sound are listed apart");
+      assert.equal((await t.call(`${t.at}/sounds/${weather.body.id}`, t.loren)).status, 404, "a playlist isn't a positional sound");
+
+      const note = await add("notes", { a: { x: 0, y: 0 }, b: { x: 10, y: 4 }, text: "The innkeeper hides a key here." });
+      assert.deepEqual([note.status, note.body.fields.text], [201, "The innkeeper hides a key here."]);
+      const bell = (await t.call(`${t.at}/scripts`, t.loren, { method: "POST", json: { fields: { name: "Ring the bell", description: "", source: "game.bell = true" } } })).body;
+      const control = await add("controls", { label: "Ring", icon: "🔔", script: bell.id });
+      assert.deepEqual([control.status, control.body.fields.edge, control.body.scriptName], [201, "bottom", "Ring the bell"]);
+
+      assert.equal((await add("sounds", { audio: t.rug.id, at: { x: 0, y: 0 } })).body.message, "A sound plays a clip of the world's media: choose one.");
+      assert.equal((await add("controls", { label: "Nothing", script: t.ground.id })).body.message, "A control runs one of the world's scripts: choose one.");
+
+      const used = (await t.call(`${t.at}/media/${drip.id}`, t.loren)).body.usedBy.map((u: { name: string }) => u.name).sort();
+      assert.deepEqual(used, ["Storm on Ground floor", "Tap on Ground floor"]);
+      const fewer = await t.call(`${t.at}/ambient/${weather.body.id}`, t.loren, { method: "PATCH", ifMatch: weather.body.revision, json: { fields: { clips: [{ audio: rain.id, mode: "loop" }] } } });
+      assert.equal(fewer.body.fields.clips.length, 1);
+      assert.deepEqual((await t.call(`${t.at}/media/${drip.id}`, t.loren)).body.usedBy.map((u: { name: string }) => u.name), ["Tap on Ground floor"]);
+
+      const level = (await t.call(`${t.at}/levels/${t.ground.id}`, t.loren)).body as Level;
+      const busy = await t.call(`${t.at}/levels/${t.ground.id}`, t.loren, { method: "DELETE", ifMatch: level.revision });
+      assert.equal(busy.body.message, "Ground floor can't be removed yet: it still has an ambient sound, a sound, a note and a control on it: remove them first.");
+    } finally {
+      await t.app.close();
+      await s.drop();
+    }
+  });
+}

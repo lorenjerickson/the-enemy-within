@@ -275,6 +275,17 @@ export const MapEffectFields = z.object({
   intensity: z.number().min(0).max(1).optional(), on: z.boolean().optional(), name: z.string().optional(),
 }).catchall(JsonValue);
 export type MapEffectFields = z.infer<typeof MapEffectFields>;
+/**
+ * F4d: a sound (a positional sound at a spot, its audio a link "audio"; or, marked ambient, a level's playlist, its
+ * clips' audio links "clip" and their modes here), a note, a control (link "script").
+ */
+export const SoundFields = z.object({
+  ambient: z.boolean().optional(), name: z.string().optional(), volume: z.number().min(0).max(1).optional(),
+  at: MapSpot.optional(), reach: z.number().positive().optional(), loop: z.boolean().optional(),
+  modes: z.array(z.enum(["loop", "layer", "event", "manual"])).optional(),
+}).catchall(JsonValue);
+export const NoteFields = z.object({ a: MapSpot, b: MapSpot, text: z.string().optional() }).catchall(JsonValue);
+export const ControlFields = z.object({ edge: z.enum(["top", "right", "bottom", "left"]), label: z.string().min(1), icon: z.string().optional() }).catchall(JsonValue);
 
 /**
  * Each kind's fields (G1): what the authoring contract is typed by, and what the repositories check. A kind without a
@@ -297,6 +308,9 @@ export const ARTIFACT_SHAPES = {
   tile: TileFields,
   light: LightFields,
   map_effect: MapEffectFields,
+  sound: SoundFields,
+  note: NoteFields,
+  control: ControlFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */

@@ -79,3 +79,51 @@ export type CreateMapEffect = z.infer<typeof CreateMapEffect>;
 export const ChangeMapEffect = z.object({ fields: MapEffectFields.omit({ level: true }).partial() });
 export type ChangeMapEffect = z.infer<typeof ChangeMapEffect>;
 export const EFFECT_DEFAULTS = { area: null, intensity: 0.5, on: true, name: "" } as const satisfies Partial<MapEffectFields>;
+
+/**
+ * F4d: a level's ambient sounds, positional sounds, notes and controls (D6, D7), on F4c's parts. A clip's or a
+ * sound's audio is an audio asset of the world's media, a control's script one of the world's scripts (links).
+ * Playing them is F6's.
+ */
+export const ClipMode = z.enum(["loop", "layer", "event", "manual"]);
+export type ClipMode = z.infer<typeof ClipMode>;
+export const CLIP_MODE_LABELS: Record<ClipMode, string> = { loop: "Looped in sequence", layer: "Looped together (a layer)", event: "Played by a map event", manual: "Played by hand" };
+const Volume = z.number().min(0).max(1);
+const Name = z.string().trim().max(120);
+
+export const AmbientFields = z.object({
+  level: Id, name: Name, volume: Volume,
+  clips: z.array(z.object({ audio: Id, mode: ClipMode })).max(50),
+});
+export type AmbientFields = z.infer<typeof AmbientFields>;
+export const Ambient = z.object({ id: Id, fields: AmbientFields, revision: Revision, origin: Origin, clipUrls: z.array(z.string().nullable()) });
+export type Ambient = z.infer<typeof Ambient>;
+export const CreateAmbient = z.object({ fields: AmbientFields.partial({ volume: true, clips: true }) });
+export const ChangeAmbient = z.object({ fields: AmbientFields.omit({ level: true }).partial() });
+export const AMBIENT_DEFAULTS = { volume: 0.6, clips: [] } as const;
+
+export const SoundFields = z.object({ level: Id, audio: Id, at: Spot, reach: Size, volume: Volume, loop: z.boolean(), name: Name });
+export type SoundFields = z.infer<typeof SoundFields>;
+export const Sound = z.object({ id: Id, fields: SoundFields, revision: Revision, origin: Origin, audioUrl: z.string().nullable() });
+export type Sound = z.infer<typeof Sound>;
+export const CreateSound = z.object({ fields: SoundFields.partial({ reach: true, volume: true, loop: true, name: true }) });
+export const ChangeSound = z.object({ fields: SoundFields.omit({ level: true }).partial() });
+export const SOUND_DEFAULTS = { reach: 30, volume: 0.8, loop: true, name: "" } as const;
+
+export const NoteFields = z.object({ level: Id, a: Spot, b: Spot, text: z.string().max(4000) });
+export type NoteFields = z.infer<typeof NoteFields>;
+export const MapNote = z.object({ id: Id, fields: NoteFields, revision: Revision, origin: Origin });
+export type MapNote = z.infer<typeof MapNote>;
+export const CreateNote = z.object({ fields: NoteFields.partial({ text: true }) });
+export const ChangeNote = z.object({ fields: NoteFields.omit({ level: true }).partial() });
+export const NOTE_DEFAULTS = { text: "" } as const;
+
+export const ControlEdge = z.enum(["top", "right", "bottom", "left"]);
+export type ControlEdge = z.infer<typeof ControlEdge>;
+export const ControlFields = z.object({ level: Id, edge: ControlEdge, label: z.string().trim().min(1).max(60), icon: z.string().max(8), script: Id });
+export type ControlFields = z.infer<typeof ControlFields>;
+export const MapControl = z.object({ id: Id, fields: ControlFields, revision: Revision, origin: Origin, scriptName: z.string().nullable() });
+export type MapControl = z.infer<typeof MapControl>;
+export const CreateControl = z.object({ fields: ControlFields.partial({ edge: true, icon: true }) });
+export const ChangeControl = z.object({ fields: ControlFields.omit({ level: true }).partial() });
+export const CONTROL_DEFAULTS = { edge: "bottom", icon: "" } as const;
