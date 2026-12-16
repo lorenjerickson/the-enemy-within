@@ -5,8 +5,9 @@ import {
   ATTACHABLE, ATTACHABLE_LABELS, DEADLINE_UNITS, DEFAULT_RECIPIENT, GRANT_LABELS, PATH_KINDS, PATH_LABELS, type Path, type PathKind, RECIPIENTS, RECIPIENT_LABELS, VERACITIES,
   type Attachable, type AttachableThing, type AttachedName, type Discovery, type DeadlineUnit, type Grant, type GrantKind, type ScopeRef, type Veracity,
 } from "@wanderlust/contracts";
+import { REVEAL_HOWS, REVEAL_HOW_LABELS, type Reveal, type RevealHow } from "@wanderlust/contracts";
 import { MODIFIER_TARGET_GROUPS, isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
-import { addDiscovery, attachableThings, removeDiscovery, saveDiscovery } from "../app/discoveries-actions";
+import { addDiscovery, attachableThings, removeDiscovery, saveDiscovery, revealDiscovery, retractReveal } from "../app/discoveries-actions";
 import { useConfirm } from "./Confirm";
 
 /**
@@ -442,5 +443,55 @@ function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
         <button type="button" className="secondary" disabled={!adding} onClick={() => { if (adding) onChange([...paths, blankPath(adding, choices)]); setAdding(""); }}>Add</button>
       </p>
     </div>
+  );
+}
+
+/** F5e1: revealing it in the run by hand (to which characters, who revealed it, how), and its reveals, each with Retract. */
+export function RevealPanel({ scope, discoveryId, cast, reveals }: { scope: ScopeRef; discoveryId: string; cast: { id: string; name: string }[]; reveals: Reveal[] }) {
+  const router = useRouter();
+  const [to, setTo] = useState<string[]>([]);
+  const [revealer, setRevealer] = useState("");
+  const [how, setHow] = useState<RevealHow>("table");
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const act = (f: () => Promise<{ ok: true } | { ok: false; message: string }>, done: string) => start(async () => {
+    const r = await f();
+    setNote(r.ok ? done : r.message);
+    if (r.ok) { setTo([]); setRevealer(""); router.refresh(); }
+  });
+  return (
+    <section className="field-block" aria-label="Reveal in this run">
+      <h3>Reveal in this run</h3>
+      {cast.length === 0 ? <p className="muted">This run has no characters yet.</p> : (
+        <>
+          <p className="actions">{cast.map((c) => (
+            <label key={c.id} className="inline"><input type="checkbox" checked={to.includes(c.id)} onChange={(e) => { setTo(e.target.checked ? [...to, c.id] : to.filter((x) => x !== c.id)); if (!e.target.checked && revealer === c.id) setRevealer(""); }} /> {c.name}</label>
+          ))}</p>
+          <p className="actions">
+            <label className="inline">Revealed by <select value={revealer} onChange={(e) => setRevealer(e.target.value)}>
+              <option value="">No one in particular</option>
+              {cast.filter((c) => to.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></label>
+            <label className="inline">How <select value={how} onChange={(e) => setHow(e.target.value as RevealHow)}>
+              {REVEAL_HOWS.map((h) => <option key={h} value={h}>{REVEAL_HOW_LABELS[h]}</option>)}
+            </select></label>
+            <button type="button" disabled={busy || !to.length} onClick={() => act(() => revealDiscovery(scope, discoveryId, { to, revealer: revealer || null, how }), "Revealed.")}>Reveal</button>
+          </p>
+        </>
+      )}
+      {note && <p role="status">{note}</p>}
+      {reveals.length > 0 && <h4>Revealed</h4>}
+      <ul className="plain reveals">
+        {reveals.map((r) => (
+          <li key={r.id}>
+            <p>To {r.to.map((c, i) => <span key={c.id}>{i ? ", " : ""}{c.retracted ? <s>{c.name}</s> : c.name}</span>)}{r.revealer ? `, revealed by ${r.revealer.name}` : ""} ({REVEAL_HOW_LABELS[r.how].toLowerCase()})</p>
+            {r.given.length > 0 && <ul>{r.given.map((g, i) => <li key={i}>{grantLine(g.grant, r.names)}: {g.to.length ? g.to.map((c) => c.name).join(", ") : "no one now"}</li>)}</ul>}
+            <p className="actions">{r.to.filter((c) => !c.retracted).map((c) => (
+              <button key={c.id} type="button" className="secondary small" disabled={busy} onClick={() => act(() => retractReveal(scope, r.id, [c.id]), `Taken back from ${c.name}.`)}>Take back from {c.name}</button>
+            ))}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

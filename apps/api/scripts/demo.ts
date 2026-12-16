@@ -457,6 +457,17 @@ try {
   const bands5 = (await t.call(`${w}/discoveries/checks?at=${rat.id}`, loren)).body;
   say(`  ${bands5.map((c: { roll: string; bands: { from: number; to: number | null; discovery: { name: string } }[] }) => `${c.roll}: ${c.bands.map((b) => `${b.from}${b.to === null ? "+" : `-${b.to}`} ${b.discovery.name}`).join(", ")}`).join("; ")}`);
   say(`  an overlapping band, refused: ${(await t.call(`${w}/discoveries/${lie5.id}`, loren, { method: "PATCH", ifMatch: lie5.revision, json: { fields: { paths: [{ kind: "proximity", feet: 10, check: { roll: "skill:perception", from: 1, to: 14 } }] } } })).body.message}`);
+
+  say("\nF5e1: revealing by hand in the harbour run: the dock guard's tip, the errand it gives and completes");
+  const tip6 = (await t.call(`${r3}/discoveries`, loren, { method: "POST", json: { fields: { name: "The smugglers' bell", grants: [
+    { kind: "assertion", subject: null, statement: "They ring twice at low tide.", holder: "The dock guard", veracity: "rumor", to: "learners" },
+  ] } } })).body;
+  const watch6 = (await t.call(`${r3}/objectives`, loren, { method: "POST", json: { fields: { name: "Watch the tide", completedBy: [tip6.id] } } })).body;
+  await t.call(`${r3}/objectives/${watch6.id}/assign`, loren, { method: "POST", json: { to: null } });
+  const shown6 = (await t.call(`${r3}/discoveries/${tip6.id}/reveals`, loren, { method: "POST", json: { to: [first3.id, guard3.id], revealer: guard3.id, how: "npc" } })).body;
+  say(`  revealed to ${shown6.to.map((c: { name: string }) => c.name).join(" and ")}: ${shown6.given.map((g: { grant: { kind: string }; to: unknown[] }) => `${g.grant.kind} to ${g.to.length}`).join(", ")}; ${watch6.fields.name} is now ${(await t.call(`${r3}/objectives/${watch6.id}/state`, loren)).body.state}`);
+  await t.call(`${r3}/reveals/${shown6.id}/retract`, loren, { method: "POST", json: { from: [guard3.id] } });
+  say(`  taken back from the guard; ${first3.fields.name} still knows ${(await t.call(`${r3}/characters/${first3.id}/learned`, loren)).body.map((v: { discovery: { name: string } }) => v.discovery.name).join(", ")}`);
 } finally {
   await t.app.close();
   await db.drop();

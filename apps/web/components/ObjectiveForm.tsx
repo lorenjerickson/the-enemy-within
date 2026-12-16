@@ -3,6 +3,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DEADLINE_UNITS, OBJECTIVE_DEFAULTS, type DeadlineUnit, type Objective, type ObjectiveFields, type Outcome, type ScopeRef } from "@wanderlust/contracts";
 import { addObjective, removeObjective, saveObjective } from "../app/objectives-actions";
+import { assignObjective, settleObjective } from "../app/discoveries-actions";
+import type { ObjectiveState } from "@wanderlust/contracts";
 import { useConfirm } from "./Confirm";
 
 /**
@@ -179,5 +181,41 @@ function ObjectiveSummary({ objective: o, mark }: { objective: Objective; mark: 
       {line("Reward", f.reward)}
       {line("Penalty", f.penalty)}
     </div>
+  );
+}
+
+const STATE_WORDS: Record<ObjectiveState["state"], string> = { open: "Not assigned yet", assigned: "Assigned", succeeded: "Succeeded", failed: "Failed" };
+/** F5e1: an objective in the run: its state, Assign (to the party or chosen characters), and Succeeded or Failed. */
+export function ObjectiveInRun({ scope, objectiveId, state, cast }: { scope: ScopeRef; objectiveId: string; state: ObjectiveState; cast: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [to, setTo] = useState<string[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const act = (f: () => Promise<{ ok: true } | { ok: false; message: string }>, done: string) => start(async () => {
+    const r = await f();
+    setNote(r.ok ? done : r.message);
+    if (r.ok) router.refresh();
+  });
+  return (
+    <section className="field-block" aria-label="In this run">
+      <h3>In this run</h3>
+      <p>{STATE_WORDS[state.state]}{state.state !== "open" ? `, for ${state.to ? state.to.map((c) => c.name).join(", ") : "the whole party"}` : ""}</p>
+      {state.state === "assigned" ? (
+        <p className="actions">
+          <button type="button" disabled={busy} onClick={() => act(() => settleObjective(scope, objectiveId, "succeeded"), "Settled: it succeeded.")}>Succeeded</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => act(() => settleObjective(scope, objectiveId, "failed"), "Settled: it failed.")}>Failed</button>
+        </p>
+      ) : (
+        <>
+          <p className="actions">{cast.map((c) => (
+            <label key={c.id} className="inline"><input type="checkbox" checked={to.includes(c.id)} onChange={(e) => setTo(e.target.checked ? [...to, c.id] : to.filter((x) => x !== c.id))} /> {c.name}</label>
+          ))}</p>
+          <p className="actions">
+            <button type="button" disabled={busy} onClick={() => act(() => assignObjective(scope, objectiveId, to.length ? to : null), "Assigned.")}>{to.length ? "Assign to them" : "Assign to the whole party"}</button>
+          </p>
+        </>
+      )}
+      {note && <p role="status">{note}</p>}
+    </section>
   );
 }

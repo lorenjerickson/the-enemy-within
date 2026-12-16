@@ -4,7 +4,8 @@ import type { Objective } from "@wanderlust/contracts";
 import { must } from "../lib/api";
 import { draftsAt, type Place } from "../lib/scope";
 import { DiscoveriesHere } from "./DiscoveryPages";
-import { ObjectiveForm } from "./ObjectiveForm";
+import { ObjectiveForm, ObjectiveInRun } from "./ObjectiveForm";
+import { api } from "../lib/api";
 
 /** F5b: objectives' pages for the GM, in a world, a campaign or a run: the list and one objective. */
 
@@ -62,7 +63,15 @@ export async function ObjectivePage({ p, id }: { p: Place; id: string | null }) 
         characters={characters && characters.map((c) => ({ id: c.id, name: c.fields.name }))}
         discoveries={discoveries.map((d) => ({ id: d.id, name: d.fields.name }))}
         scripts={scripts.map((s) => ({ id: s.id, name: s.fields.name }))} />
+      {objective && p.scope.runId && <InRun p={p} id={objective.id} />}
       {objective && <DiscoveriesHere p={p} kind="objective" id={objective.id} />}
     </section>
   );
+}
+
+/** F5e1: the objective's state in the run, with Assign and Succeeded or Failed. */
+async function InRun({ p, id }: { p: Place; id: string }) {
+  const run = (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId!);
+  const [state, cast] = await Promise.all([run.reveals.state(id).then(must), run.characters.list().then(must)]);
+  return <ObjectiveInRun scope={p.scope} objectiveId={id} state={state} cast={cast.map((c) => ({ id: c.id, name: c.fields.name }))} />;
 }

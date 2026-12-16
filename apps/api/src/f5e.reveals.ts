@@ -76,7 +76,8 @@ export class RunRevealsController {
     const reveal = newId();
     const given: RevealGiven[] = fields.grants.map((g) => ({
       grant: g as unknown as Record<string, unknown>,
-      to: g.to === "revealer" ? [revealer ?? to[0]!] : g.to === "learners" ? to : party,
+      // Players' characters join runs with F7; until then the whole party is everyone it's revealed to.
+      to: g.to === "revealer" ? [revealer ?? to[0]!] : g.to === "learners" || !party.length ? to : party,
     }));
     const events: RunEvent[] = [{ type: "DiscoveryRevealed", reveal, discovery: id, name: fields.name, to, revealer, how, given }];
     storyOf(events, story);
@@ -92,12 +93,12 @@ export class RunRevealsController {
       const of = objectiveFieldsOf(o as FoldedArtifact<"objective">);
       if (!of.completedBy.includes(id) || story.objectives.get(o.id)?.state !== "assigned") continue;
       if (of.completes === "all" && !of.completedBy.every((x) => knows(story, x))) continue;
-      events.push(...(await this.settling(s, story, o.id, "succeeded", reveal, depth)));
+      events.push(...(await this.settling(s, story, o.id, "succeeded", reveal, depth, to)));
     }
     return events;
   }
   /** The events settling an objective, and revealing its reward's or penalty's discovery to those it's for. */
-  private async settling(s: RunScope, story: Story, id: string, outcome: "succeeded" | "failed", by: string | null, depth = 0): Promise<RunEvent[]> {
+  private async settling(s: RunScope, story: Story, id: string, outcome: "succeeded" | "failed", by: string | null, depth = 0, revealedTo: string[] = []): Promise<RunEvent[]> {
     const o = await this.repos.authoring.get(s, "objective", id as ArtifactId);
     if (!o) throw notFound();
     const of = objectiveFieldsOf(o as FoldedArtifact<"objective">);
@@ -105,7 +106,8 @@ export class RunRevealsController {
     const whom = story.objectives.get(id)?.to ?? null;
     storyOf([settled], story);
     const next = outcome === "succeeded" ? of.reward.discovery : of.penalty.discovery;
-    const to = whom ?? (await this.cast(s)).party;
+    const { party } = await this.cast(s);
+    const to = whom ?? (party.length ? party : revealedTo);
     return [settled, ...(next && to.length ? await this.revealing(s, story, next, to, null, "objective", depth + 1) : [])];
   }
 

@@ -4,7 +4,9 @@ import { Attachable, ATTACHABLE_LABELS, PATH_LABELS, type AttachedName, type Dis
 import { isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
 import { must } from "../lib/api";
 import { draftsAt, type Place } from "../lib/scope";
-import { DiscoveryForm } from "./DiscoveryForm";
+import { DiscoveryForm, RevealPanel, grantLine } from "./DiscoveryForm";
+import { api } from "../lib/api";
+import { REVEAL_HOW_LABELS } from "@wanderlust/contracts";
 
 /** F5a: discoveries' pages for the GM, in a world, a campaign or a run: the list, one discovery, and a thing's own list. */
 
@@ -79,6 +81,7 @@ export async function DiscoveryPage({ p, id, on }: { p: Place; id: string | null
         </p>
       )}
       <DiscoveryForm key={discovery?.id ?? "new"} scope={p.scope} base={p.base} initial={discovery} preset={preset} inherited={inherited} choices={choices} />
+      {p.scope.runId && discovery && <InRun p={p} id={discovery.id} />}
     </section>
   );
 }
@@ -131,5 +134,38 @@ function Bands({ p, check }: { p: Place; check: ThingCheck }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+const inRun = async (p: Place) => (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId!);
+
+/** F5e1: on a run's discovery, revealing it and its reveals. */
+async function InRun({ p, id }: { p: Place; id: string }) {
+  const run = await inRun(p);
+  const [cast, reveals] = await Promise.all([run.characters.list().then(must), run.reveals.of(id).then(must)]);
+  return <RevealPanel scope={p.scope} discoveryId={id} cast={cast.map((c) => ({ id: c.id, name: c.fields.name }))} reveals={reveals} />;
+}
+
+/** F5e1: on a run's character, what it learned in this run and what that gave it. */
+export async function LearnedInRun({ p, id }: { p: Place; id: string }) {
+  const r = await (await inRun(p)).reveals.learned(id);
+  if (!r.ok) return null;
+  return (
+    <section className="discoveries-here" aria-label="Learned in this run">
+      <h3>Learned in this run</h3>
+      {r.value.length === 0 ? <p className="muted">Nothing yet.</p> : (
+        <ul>
+          {r.value.map((v) => {
+            const mine = v.given.filter((g) => g.to.some((c) => c.id === id));
+            return (
+              <li key={v.id}>
+                <Link href={`${p.base}/discoveries/${v.discovery.id}`}>{v.discovery.name}</Link> <span className="muted">({REVEAL_HOW_LABELS[v.how].toLowerCase()})</span>
+                {mine.length > 0 && <ul>{mine.map((g, i) => <li key={i}>{grantLine(g.grant, v.names)}</li>)}</ul>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
