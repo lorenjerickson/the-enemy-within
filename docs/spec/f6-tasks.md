@@ -112,3 +112,34 @@ gain folds it back on leaving.
 3. Tests, a demo chapter, BACKLOG; browser check with the player account.
 
 The player's own blind Roll for a check (moved from F5e2) goes to F6c, with the roll requests it needs.
+
+## Invitations (Loren, 2026-12-16, during F6a1)
+
+Loren paused F6a1: there are several kinds of invitation, and one invitation feature must support all of them.
+
+1. A new person invited to the platform, possibly with an implied invitation to a campaign run (they then make a
+   character).
+2. An existing player invited to bring one of their existing characters into a campaign run.
+3. An existing player invited to make a new character for a campaign run.
+4. A user invited to act as a GM (make worlds and so on), which doesn't by itself let them into another GM's world.
+
+Today there are two separate features: the admin's platform invitation (G2: an email and roles) and the GM's campaign
+invitation (F3c: an email, making the account as a player, one character per player per campaign). F6a1 as built
+lets a player choose a run to join, which doesn't fit.
+
+Proposed: one invitation, sent by an email address, carrying any of:
+- roles to grant (player, spectator; GM only from an admin);
+- a run to play in (which brings the campaign with it), and how their character comes: "bring one of your
+  characters" or "make a new character" (or either, the player's choice);
+- or a run to watch (spectators, G4).
+
+Accepting it makes the account if it's new, grants the roles, joins the campaign, and puts the chosen or newly made
+character in the run. A player still leaves a run themselves; the GM can still take a character out.
+
+Questions for Loren:
+1. "One of their existing characters": only ones they made in this campaign (for its other runs), or any of their
+   characters in any world? Characters are built from a world's creatures and professions, so another world's don't
+   fit. Recommended: this campaign's only, which means a player can have several characters in a campaign.
+2. Is an invitation to play always to a run, with the campaign implied? Recommended: yes.
+3. Who can invite someone to be a GM? Recommended: an admin only, as today.
+4. Can a player still join a run on their own, without an invitation? Recommended: no; joining is by invitation only.
