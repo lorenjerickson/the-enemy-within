@@ -189,3 +189,25 @@ listing each character and the run it's in. Joining a run any other way isn't po
    campaign again, and shown in the Tavern as how it was there.
 7. Budget: this is bigger than what's left of F6a's 5 points (17% now). Recommended: F6a1a and F6a1b each its own
    slice and budget (5 points each), started by "on to F6a1a". **Loren: understood (2026-12-16).**
+
+## F6a1a's tasks (Loren: "on to F6a1a", 2026-12-16; baseline 17% weekly, stop before 22%)
+
+Decision 6 answered: the stash keeps a loadout per campaign (recommended; Loren may prefer only a view).
+
+1. *Store: the Tavern.* A player's characters, per world: a `player_character` row each (the player, the world, its
+   health dice and rolls, when it was made, its stash, its loadouts by campaign, and the campaign and run it's taking
+   part in now, if any). The character artifact itself moves out of the campaign's layer into the player's own layer
+   in the world (a new layer kind, `tavern`, one per player per world, folded over the world's latest published
+   version). While it takes part in a run, it's read with that run's campaign's content laid under it. Both stores,
+   a migration, and moving F3c's characters over (each player's character in a campaign becomes theirs in the world,
+   in the Tavern; F6a1's `run_id` on the campaign row moves onto the character).
+2. *API.* The player's Tavern: their characters across worlds; a character's page (as F3c2b's, by character, not by
+   campaign); making a character (for now, from the Tavern within a campaign they've joined, with that campaign's
+   content, as today; F6a1b makes it part of accepting an invitation). Everything that read "the player's character
+   in this campaign" reads the character in the run instead: the party, `playsHere`, reveals, checks.
+3. *Leaving a campaign.* When a character's run ends or it leaves, it goes back to the Tavern; its campaign-specific
+   parts (a profession, rank, creature or items from the campaign's own content) are kept as that campaign's loadout
+   in its stash and taken off. Joining a run of a campaign with a loadout puts it back on; joining another campaign's
+   run asks the player to choose what's missing (F6a1b's Join page).
+4. *Screens.* The Tavern lists each character with its world and the run it's in; a character's page from there.
+5. Tests on both stores, the demo, BACKLOG; browser check (Wren in the Tavern, in and out of a run).
