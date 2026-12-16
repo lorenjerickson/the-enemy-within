@@ -6,3 +6,5 @@ export * from "./Icon.tsx";
 export * from "./Button.tsx";
 export * from "./Chip.tsx";
 export * from "./Form.tsx";
+export * from "./Lists.tsx";
+export type { LinkComponent } from "./link.ts";
