@@ -468,6 +468,13 @@ try {
   say(`  revealed to ${shown6.to.map((c: { name: string }) => c.name).join(" and ")}: ${shown6.given.map((g: { grant: { kind: string }; to: unknown[] }) => `${g.grant.kind} to ${g.to.length}`).join(", ")}; ${watch6.fields.name} is now ${(await t.call(`${r3}/objectives/${watch6.id}/state`, loren)).body.state}`);
   await t.call(`${r3}/reveals/${shown6.id}/retract`, loren, { method: "POST", json: { from: [guard3.id] } });
   say(`  taken back from the guard; ${first3.fields.name} still knows ${(await t.call(`${r3}/characters/${first3.id}/learned`, loren)).body.map((v: { discovery: { name: string } }) => v.discovery.name).join(", ")}`);
+
+  say("\nF5e2: a check in the run: asking the dock guard about the bell, on Persuasion bands");
+  const lie7 = (await t.call(`${r3}/discoveries`, loren, { method: "POST", json: { fields: { name: "Nobody rings it", paths: [{ kind: "npc", character: guard3.id, check: { roll: "skill:persuasion", from: 1, to: 9 } }] } } })).body;
+  const truth7 = (await t.call(`${r3}/discoveries`, loren, { method: "POST", json: { fields: { name: "The harbourmaster rings it", paths: [{ kind: "npc", character: guard3.id, check: { roll: "skill:persuasion", from: 10, to: null } }] } } })).body;
+  const roll7 = (await t.call(`${r3}/checks/roll`, loren, { method: "POST", json: { at: guard3.id, roll: "skill:persuasion", character: first3.id } })).body;
+  say(`  ${roll7.name} rolled ${roll7.total} (${roll7.d20}${roll7.modifier >= 0 ? "+" : ""}${roll7.modifier}): ${roll7.revealed ? `revealed ${roll7.revealed.name}` : "nothing"} (bands: ${lie7.fields.name} 1-9, ${truth7.fields.name} 10+)`);
+  say(`  again, refused: ${(await t.call(`${r3}/checks/roll`, loren, { method: "POST", json: { at: guard3.id, roll: "skill:persuasion", character: first3.id } })).body.message}`);
 } finally {
   await t.app.close();
   await db.drop();
