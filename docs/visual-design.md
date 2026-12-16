@@ -1,0 +1,34 @@
+# Visual design
+
+The Figma file **Wanderlust** is a strong source of truth for the app's visual design, layout and navigation:
+https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust (Loren, 2026-12-16).
+
+- **Follow Figma** for branding (colour, type, components), layout and navigation.
+- **Gaps are negotiated**: where Figma differs from the spec or the current app, the gap is resolved case by case
+  in the UI/UX refinement's requirements sessions with Loren, and Figma wins unless that resolution says otherwise.
+  Settled so far: Bestiary over Creatures; probably runs over instances; world-level discoveries are in Figma.
+- **Desktop first**: build desktop only for now, but make choices that allow a mobile version later.
+- **Out of scope for v1**: the Figma Systems area (rule system authoring) waits for v1.1.
+
+## Foundations (Figma variables)
+
+Dark, compact, task-first; Montserrat throughout. Amber is the one next action on a screen, teal is state or
+information, red is destructive or blocking. Regions are separated by tone and 1 px dividers, never a card inside a
+card. Panels appear only when the task needs them.
+
+| Token | Value | Token | Value |
+| --- | --- | --- | --- |
+| bg/canvas | #0f1217 | brand/amber | #e9a23b |
+| surface/1 | #161b22 | brand/amber-hover | #f4b85a |
+| surface/2 | #1d232c | brand/on-amber | #1b1307 |
+| surface/3 | #262e39 | brand/amber-tint | #33281a |
+| border/subtle | #232a34 | accent/teal | #3db5a0 |
+| border/default | #323b48 | accent/teal-tint | #16312e |
+| text/primary | #ede7db | status/danger | #e2604e |
+| text/secondary | #a7afba | status/danger-tint | #3a1f1c |
+| text/muted | #6e7784 | status/success | #6bbf73 |
+| map/ground | #1b2129 | status/success-tint | #1b3020 |
+| map/grid | #252d37 | scrim | #05070a |
+
+Type (Montserrat; size/line height in px, weight): Display 22/28 600; Title 16/22 600; Heading 13/18 600; Body 13/19
+400; Body Strong 13/19 500; Small 12/16 400; Label 12/16 600; Caption 10/14 600; Numeric 20/24 600.
