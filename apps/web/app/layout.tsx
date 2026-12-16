@@ -10,7 +10,7 @@ export const metadata = { title: "Wanderlust" };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const signedIn = !!(await auth0.getSession());
   return (
-    <html lang="en">
+    <html lang="en" data-theme="ember-brass">
       <body>
         <ConfirmProvider>
           {signedIn && <WatchInvites liveUrl={liveUrl()} />}
