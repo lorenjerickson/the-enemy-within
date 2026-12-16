@@ -65,7 +65,7 @@ export async function DiscoveryPage({ p, id, on }: { p: Place; id: string | null
       <h2>{discovery ? discovery.fields.name : "New discovery"}</h2>
       {discovery && (
         <p className="muted">
-          {discovery.spot ? <>On the map of <Link href={`${p.base.replace(/\/runs\/[^/]+$/, "")}/maps/${discovery.spot.level}`}>{discovery.spot.levelName}</Link>.</>
+          {discovery.spot ? <>On the map of <Link href={`${p.base.replace(/\/runs\/[^/]+$/, "")}/maps/levels/${discovery.spot.level}`}>{discovery.spot.levelName}</Link>.</>
             : discovery.origin === "run" ? "A run's own discoveries can't be put on a map yet."
             : "Not on a map. To put it on one, open a level's map and use Discovery spots."}
         </p>
