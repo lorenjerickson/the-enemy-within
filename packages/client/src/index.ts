@@ -477,4 +477,4 @@ export function wanderlustClient(o: ClientOptions) {
 }
 export type WanderlustClient = ReturnType<typeof wanderlustClient>;
 
-export { live, type Live, type LiveOptions } from "./live.ts";
+export { live, type Live, type LiveOptions, type LiveState } from "./live.ts";

@@ -33,4 +33,6 @@ test("an icon is decorative unless labelled", () => {
   assert.match(named, /role="img"/);
   assert.match(named, /aria-label="Remove"/);
   assert.doesNotMatch(named, /aria-hidden/);
+  assert.match(plain, /class="[^"]*size-4/, "16 px by default");
+  assert.match(html(<Icon name="x" className="size-3" />), /class="inline-block shrink-0 align-middle size-3"/, "or the size it's given, alone");
 });

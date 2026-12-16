@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+import { api } from "../../lib/api";
+import { auth0 } from "../../lib/auth0";
+import { liveUrl } from "../../lib/scope";
+import { MobileMenu, ShellAppBar, ShellProvider, ShellStatusBar } from "../../components/Shell";
+
+/**
+ * The shell (U2; Figma's Shared shell reference): the app bar, the page's levels between, the status bar. Drawn only
+ * for someone signed in; what it offers follows their roles (Q1, Q2), left out rather than hidden.
+ */
+export default async function ShellLayout({ children }: { children: ReactNode }) {
+  const session = await auth0.getSession();
+  const me = session ? await (await api()).me() : null;
+  if (!me?.ok) return <>{children}</>;
+  const { name, email, roles } = me.value;
+  return (
+    <ShellProvider liveUrl={liveUrl()}>
+      <div className="flex h-dvh flex-col">
+        <ShellAppBar name={name ?? email} email={email} roles={roles} />
+        <div className="flex min-h-0 flex-1">{children}</div>
+        <ShellStatusBar />
+      </div>
+      <MobileMenu roles={roles} />
+    </ShellProvider>
+  );
+}
