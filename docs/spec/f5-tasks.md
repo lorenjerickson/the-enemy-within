@@ -13,7 +13,7 @@ was written; F5 estimated at 6–8%), checked between tasks.
 
 | | In F5 | Waits for F6 (play on events) |
 |---|---|---|
-| Discoveries | Made in a world, campaign or run (the GM's); name, GM text, player text; what it belongs to; placed on a level | |
+| Discoveries | Made in a world, campaign or run (the GM's); name, GM text, player text; attached to anything in its scope (any number of things); placed on a level | |
 | Grants | Items, modifiers, map knowledge, assertions (with links), objectives | Modifiers' game-time expiry ticking down in play |
 | Objectives | Made and edited; assigned, checked and settled by the GM in a run | Conditions (scripts) evaluated by themselves; deadlines passing on the clock |
 | Reveal paths | All kinds set up on a discovery, checks with result bands (DR11, DR12) | Proximity, creature encounters and map triggers firing by themselves as tokens move |
@@ -26,12 +26,13 @@ Each slice is something the GM or a player can do and see from start to finish, 
 before the next.
 
 - **F5a. Discoveries.** The GM makes a discovery in a world, a campaign or a run: a name (unique in that scope, Q15),
-  the GM's text, the players' text (DR3), what it belongs to (any artifact the players interact with: an item, a
-  creature or character, a location or level, a door, a trigger or thing, or a spot: DR9, D12), and at most one
-  place on a level (a spot in feet, Q18). A world's discoveries are read in its campaigns and runs and can't be
+  the GM's text, the players' text (DR3), and what it's attached to: anything in the world, campaign or run (DR13):
+  an item (one on the ground, or one carried), a creature or an NPC, a character, a location or level, a door or any
+  map part, a trigger or thing, an objective (as its reward), another discovery; one discovery can be attached to
+  several things. And at most one place on a level (a spot in feet, Q18), which is a spot, not an attachment. A world's discoveries are read in its campaigns and runs and can't be
   changed or extended there (Q16): to qualify one, the GM adds a discovery of their own that links to it. Screens: a
-  Discoveries tab in a world and a campaign, and for a run's GM; on a thing's own page (an item, a creature, a level)
-  a "Discoveries here" list; on a level's map, the GM's marker for a placed discovery.
+  Discoveries tab in a world and a campaign, and for a run's GM; on every attachable thing's own page (an item, a creature,
+  a character, a level, an objective...) a "Discoveries" list to attach new or existing ones; on a level's map, the GM's marker for a placed discovery.
 - **F5b. Objectives** (G3): whom they're for (characters, or the whole party), what they ask (text), conditions (a
   script of the world's, recorded for F6), a deadline in game time and its penalty, a reward discovery and script, a
   penalty script. Screens: an Objectives tab next to Discoveries.

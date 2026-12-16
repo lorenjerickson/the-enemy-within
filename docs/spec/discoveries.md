@@ -17,6 +17,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR10.** Discoveries can be attached to creatures, such that encountering a creature for the first time reveals the discovery, either automatically or after a skill check of some kind against a DC, failed skill checks can be retried on the next encounter with that creature type
 - **DR11.** (2026-12-16) A single item, location, character, etc., can have multiple discoveries that would be revealed on successful DC checks at various difficulties, also that DC check result might be mapped to different reveals. For example, a roll of 4 against a DC check of 12 might reveal a falsehood, while a roll of 18 might reveal an extended version of the truth.
 - **DR12.** (2026-12-16) It's also true that a failed DC check could reveal nothing.
+- **DR13.** (2026-12-16) Discoveries can literally be attached to anything in the world, campaign, or run. Items found on the ground, NPCs, an objective reward, almost anything.
 
 ## Model (derived so far)
 
