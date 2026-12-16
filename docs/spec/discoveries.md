@@ -24,6 +24,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR16.** (2026-12-16) Each grant needs to declare the scope of recipients, for example, an item grant is associated with the player who revealed the discovery, while objectives and other types of grants might automatically be shared with the party (or reserved for the revealing player).
 - **DR17.** (2026-12-16) Corollary: the band itself is not revealed, we probably need to make banded checks blind rolls so the player can't infer veracity from their roll result.
 - **DR18.** (2026-12-16) I might want to have a no-retry policy, otherwise players could just sit and spam re-rolls until they get a different result. So regardless of the outcome, no retry is allowed by the same player. (Replaces the retry in DR10 and Q12.) Clarified (Loren): a different player gets their own attempt at discovery (their own check roll).
+- **DR19.** (2026-12-16) Each discovery gets its own check roll, so no, there should be no overlapping bands.
 
 ## Model (derived so far)
 
@@ -135,7 +136,7 @@ automatic is a check.
 |---|---|---|
 | subject | what it's made with (the thing the players interact with) | DR7, DR10, DR11 |
 | skill | the skill or attribute rolled | DR7, DR10 |
-| bands | ordered by the lowest total each starts at: up to the first band, nothing; each band reveals zero or more discoveries (only the highest band reached counts) | DR11, DR12 |
+| bands | ordered by the lowest total each starts at: up to the first band, nothing; bands never overlap (DR19); each band reveals one discovery, and a total in no band reveals nothing | DR11, DR12 |
 | retry | whether a failed (nothing revealed) roll can be tried again at the next encounter or approach | DR10, Q12 |
 
 The DC is the lowest total of the first band that reveals something; "against a DC of 12" is a band starting at 12.

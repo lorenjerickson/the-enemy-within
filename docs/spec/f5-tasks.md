@@ -55,7 +55,9 @@ before the next.
   talking to the tavern's bartender (an NPC conversation path) reveals "Work in town", which grants local
   objectives, only on a Persuasion total of 12 or more; the conversation alone reveals nothing. Discoveries checked with the same skill on the same thing
   form one check, shown together as bands (a falsehood at 1–11, the truth at 12–17, a fuller truth at 18 and up);
-  totals in no band reveal nothing (DR12); no retries: each character gets one roll at a check, whatever it revealed (DR18, replacing DR10's and Q12's retry
+  bands never overlap, so a total falls in one band at most and reveals that band's one discovery
+  (DR19: the app refuses a range that overlaps another discovery's on the same check); totals in no band reveal
+  nothing (DR12); no retries: each character gets one roll at a check, whatever it revealed (DR18, replacing DR10's and Q12's retry
   at the next encounter or approach); every other character gets their own roll at it.
   Screen: on the thing's page, its checks as a table of bands, with gaps shown as "reveals nothing".
 - **F5e. Reveals in a run** (DR4, DR7, DR8, Q1, Q7, Q10): the run's GM reveals a discovery to chosen characters,
@@ -101,8 +103,6 @@ before the next.
 
 ## Questions for Loren
 
-- **QA.** When a check's bands overlap (a discovery at 10–15 and another at 12–20), does a 13 reveal both? Proposed:
-  yes, every discovery whose range contains the total.
 - **QB.** Can a check's result bands also depend on the character's own knowledge (a scholar learns more)? Proposed:
   no, the skill's total decides; the GM can add a separate check.
 - **QC.** Should players see that there's something to check (a "you could search here" hint)? Proposed: no, the GM
