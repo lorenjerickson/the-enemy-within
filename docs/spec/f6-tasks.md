@@ -35,6 +35,11 @@ staging before the next starts.
   triggers and level links, and played on every screen at the walker's speed (E3). The map is revealed only as the
   walk shows the walker getting there, which designs bug 48 out. "Go to …?" on a level link (E5), pings (E11), and
   standing orders to follow, pursue or evade (E4).
+  **Interrupted movement waits for the GM** (Loren, 2026-12-16). When a walk is cut short (a hazard, a trigger, a
+  level link, someone or something coming into view), the walker stops where it happened and the walk is held for
+  the GM. Other players' walks keep going until they are interrupted too. Each hold joins a queue the GM sees in the
+  order they happened, and the GM settles each one: carry on, stop there, or step in (narrate, start an encounter,
+  run a script). The held player sees "Waiting for the GM". The same holds apply in rounds (F6f).
 - **F6c. Rolls.** Every save or check for a player's character is a roll request the player rolls with 3D dice. It's
   queued first asked, first rolled, and settled by what it's for. The GM can roll for an absent or slow player. Roll
   visibility (Y) decides who sees what (E9).
@@ -47,7 +52,9 @@ staging before the next starts.
   countdown for the last planner (F4).
 - **F6f. Resolution.** The round worked out second by second (F5), with the combat rules (F6), movement in rounds
   (F7), effects (F8), and hazards and triggers (F9). A round waits for a player's save or roll-off, then is worked out
-  again with it (F10).
+  again with it (F10). An interrupted move in a round pauses the round's working-out at that second for the GM, the
+  same way, with several interruptions queued in the order they happen. Once the GM settles them, the round is
+  worked out again from there.
 - **F6g. Playback and stories.** Everyone watches the resolved round from a shared start, and the GM scrubs the last
   round (F11). Each player gets their own account of the round, and the GM gets the log and recap with every number
   (F12). The "Previously on…" recap at a session's start.
