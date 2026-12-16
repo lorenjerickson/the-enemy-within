@@ -273,6 +273,8 @@ Plan: the approved U1 tasks (Figma Foundations board 2864-441, Button 2864-1040,
 
 The green-field plan, [docs/greenfield-plan.md](docs/greenfield-plan.md), F6.
 
+Plan for Loren's review, 2026-12-16: [docs/spec/f6-tasks.md](docs/spec/f6-tasks.md) (slices F6a–F6g; decisions: joining runs moved into F6a, budget slice by slice under 5 points of the weekly limit each). Weekly usage at the start: 16%.
+
 <a id="item-f7"></a>
 ### F7. The Tavern and membership
 
