@@ -133,3 +133,14 @@ export const ChangeMyCharacter = z.object({
   drop: z.record(Id, z.number().int().min(1)).optional(),
 });
 export type ChangeMyCharacter = z.infer<typeof ChangeMyCharacter>;
+
+/** F6a1: a campaign's runs as a player sees them: which one their character is in (one at a time). */
+export const MyRun = z.object({ id: z.string(), name: z.string(), status: z.enum(["set-up", "playing", "ended"]), mine: z.boolean() });
+export type MyRun = z.infer<typeof MyRun>;
+export const MyRuns = z.object({ runs: z.array(MyRun), character: z.object({ id: z.string(), name: z.string() }).nullable() });
+export type MyRuns = z.infer<typeof MyRuns>;
+/** F6a1: the players whose characters are in a run, first joined first (for its GM and its players). */
+export const PartyMember = z.object({ userId: z.string(), player: z.string(), character: z.object({ id: z.string(), name: z.string() }), joinedAt: z.string() });
+export type PartyMember = z.infer<typeof PartyMember>;
+export const Party = z.object({ members: z.array(PartyMember) });
+export type Party = z.infer<typeof Party>;

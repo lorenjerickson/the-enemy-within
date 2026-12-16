@@ -14,6 +14,7 @@ import { REPOS, type Repos } from "./deps.ts";
 import { checkedAt, discoveryFieldsOf, pathTarget, thingName } from "./f5a.discoveries.ts";
 import { ATTRIBUTES, modifier, SKILLS_BY_ATTRIBUTE, type Attribute } from "@wanderlust/engine/attributes";
 import { serverDie } from "@wanderlust/services";
+import { partyOf } from "./f3c.players.ts";
 import { objectiveFieldsOf } from "./f5b.objectives.ts";
 
 /**
@@ -55,10 +56,18 @@ export class RunRevealsController {
       this.repos.runs.append(s, { idempotencyKey: newId(), decide: (st) => (st.status === "ended" ? { ok: false, reason: "run-ended", message: "This run has ended." } : { ok: true, events }) }));
     await this.gateway.published(s, appended);
   }
-  /** The run's characters, by id, and the party: the characters the campaign's players made. */
+  /**
+   * The run's characters, by id: the GM's, and the party (F6a1: the players' characters in the run; another player's
+   * character not in it isn't one of the run's).
+   */
   private async cast(s: RunScope) {
-    const all = new Map((await this.repos.authoring.list(s, "character")).map((c) => [c.id as string, c.fields.name]));
-    const party = (await this.repos.scopes.campaignPlayers(s as never)).flatMap((p) => (p.characterId && all.has(p.characterId) ? [p.characterId as string] : []));
+    const [listed, players, inRun] = await Promise.all([this.repos.authoring.list(s, "character"), this.repos.scopes.campaignPlayers(s as never), partyOf(this.repos, s)]);
+    const players_ = new Set(players.map((p) => p.characterId).filter(Boolean) as string[]);
+    const party = inRun.members.map((m) => m.character.id);
+    const all = new Map<string, string>([
+      ...listed.filter((c) => !players_.has(c.id)).map((c) => [c.id as string, String(c.fields.name)] as const),
+      ...inRun.members.map((m) => [m.character.id, m.character.name] as const),
+    ]);
     return { all, party };
   }
   private async discovery(s: RunScope, id: string) {
@@ -79,7 +88,7 @@ export class RunRevealsController {
     const reveal = newId();
     const given: RevealGiven[] = fields.grants.map((g) => ({
       grant: g as unknown as Record<string, unknown>,
-      // Players' characters join runs with F7; until then the whole party is everyone it's revealed to.
+      // With no players in the run yet, the whole party is everyone it's revealed to.
       to: g.to === "revealer" ? [revealer ?? to[0]!] : g.to === "learners" || !party.length ? to : party,
     }));
     const events: RunEvent[] = [{ type: "DiscoveryRevealed", reveal, discovery: id, name: fields.name, to, revealer, how, given }];
@@ -264,6 +273,9 @@ export class RunChecksController extends RunRevealsController {
   async roll(@Req() req: unknown, @Body() body: unknown) {
     const s = this.scope(req);
     const { at, roll, character } = RollCheck.parse(body);
+    // Players roll their own dice: a player's character's checks are theirs to roll (F6c), never the GM's.
+    const player = (await partyOf(this.repos, s)).members.find((m) => m.character.id === character);
+    if (player) throw invalid(`${player.character.name} is a player's character: their player rolls their checks.`);
     const c = await this.repos.authoring.get(s, "character", character as ArtifactId);
     if (!c) throw invalid("There's no such character in this run.");
     if ((await this.rolls(s)).some((r) => r.at === at && r.roll === roll && r.character === character)) throw invalid(`${c.fields.name} has rolled this check already: each character rolls a check once.`);

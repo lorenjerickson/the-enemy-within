@@ -9,7 +9,7 @@ import type { ObjectiveState, Reveal, RevealDiscovery } from "@wanderlust/contra
 const path = (s: ScopeRef) => `/worlds/${s.worldId}${s.campaignId ? `/campaigns/${s.campaignId}` : ""}${s.campaignId && s.runId ? `/runs/${s.runId}` : ""}`;
 /** A refusal that names the problem ("There's already a discovery called …", "That discovery is the world's …") is for the person. */
 const message = (e: { error: string; message: string }) =>
-  e.error === "invalid" && !/^(There's already a discovery|There's no such|That discovery is|A discovery can't|It's attached|Someone changed|Nothing here is called|Two things here|Only part of a level|-?\d+ (to|and up)|The one who revealed|It isn't revealed|Choose characters|It's assigned already|Only an assigned|.+ has rolled this check)/.test(e.message) ? "Please check what you entered." : e.message;
+  e.error === "invalid" && !/^(There's already a discovery|There's no such|That discovery is|A discovery can't|It's attached|Someone changed|Nothing here is called|Two things here|Only part of a level|-?\d+ (to|and up)|The one who revealed|It isn't revealed|Choose characters|It's assigned already|Only an assigned|.+ has rolled this check|.+ is a player.s character|Make your character first|That run has ended|Your character is in another run|You can.t leave while)/.test(e.message) ? "Please check what you entered." : e.message;
 const fresh = (s: ScopeRef) => revalidatePath(path(s), "layout");
 
 export type Answer<T> = { ok: true; value: T } | { ok: false; message: string };

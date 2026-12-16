@@ -217,3 +217,72 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
     }
   });
 }
+
+/** F6a1: a player's character joins a run and leaves it; one run at a time; the GM takes it out; the log records each. */
+for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
+  test(`F6a1 ${where}: Wren joins a run, can't join a second, leaves; the GM takes her out; only the GM's characters are rolled for`, async () => {
+    const s = await stores();
+    const t0 = await setUp([], undefined, s.repos);
+    try {
+      const loren = await t0.token("email|loren", "loren@example.test");
+      await t0.call("/me", loren);
+      const wid = (await t0.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id;
+      const w = `/worlds/${wid}`;
+      const rat = (await t0.call(`${w}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Cave rat", health: "2d6", playable: true, equipment: { "main hand": null } } } })).body;
+      await t0.call(`${w}/versions`, loren, { method: "POST", json: {} });
+      const cid = (await t0.call(`${w}/campaigns`, loren, { method: "POST", json: { name: "Undercity" } })).body.id;
+      const c = `${w}/campaigns/${cid}`;
+      await t0.call(`${c}/versions`, loren, { method: "POST", json: {} });
+      const r1 = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night one" } })).body.id;
+      const r2 = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night two" } })).body.id;
+      await t0.call(`${c}/players`, loren, { method: "POST", json: { email: "ada@example.test", name: "Ada" } });
+      const ada = await t0.token("email|ada", "ada@example.test");
+      await t0.call(`/me/campaigns/${cid}/join`, ada, { method: "POST", json: {} });
+      const mine = `${c}/my-character`;
+
+      const early = await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
+      assert.deepEqual([early.status, early.body.message], [422, "Make your character first."]);
+      await t0.call(`${mine}/roll`, ada, { method: "POST", json: { creature: rat.id } });
+      const made = await t0.call(mine, ada, { method: "POST", json: { name: "Wren", creature: rat.id, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null } });
+      assert.ok(made.status < 300, JSON.stringify(made.body));
+      assert.equal((await t0.call(`${c}/runs/${r1}/my-party`, ada)).status, 403, "not in the run yet");
+
+      const joined = await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
+      assert.equal(joined.status, 200, JSON.stringify(joined.body));
+      assert.deepEqual(joined.body.runs.map((r: any) => [r.name, r.mine]), [["Night one", true], ["Night two", false]]);
+      assert.equal((await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} })).status, 200, "joining again changes nothing");
+      const second = await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
+      assert.deepEqual([second.status, second.body.message], [422, "Your character is in another run: leave it first."]);
+      const party = (await t0.call(`${c}/runs/${r1}/my-party`, ada)).body;
+      assert.deepEqual(party.members.map((m: any) => [m.player, m.character.name]), [["Ada", "Wren"]]);
+      assert.deepEqual((await t0.call(`${c}/runs/${r1}/party`, loren)).body.members.map((m: any) => m.character.name), ["Wren"]);
+
+      // The GM doesn't roll a player's character's checks.
+      const wren = party.members[0].character.id;
+      const ask = await t0.call(`${c}/runs/${r1}/checks/roll`, loren, { method: "POST", json: { at: rat.id, roll: "skill:perception", character: wren } });
+      assert.deepEqual([ask.status, ask.body.message], [400, "Wren is a player's character: their player rolls their checks."]);
+
+      // Leaving is refused while a session is being played.
+      await t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: "session-1-begin", command: { type: "begin-session" } } });
+      const during = await t0.call(`${mine}/leave`, ada, { method: "POST", json: {} });
+      assert.deepEqual([during.status, during.body.message], [422, "You can't leave while a session is being played."]);
+      await t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: "session-1-end", command: { type: "end-session", summary: "" } } });
+      const left = await t0.call(`${mine}/leave`, ada, { method: "POST", json: {} });
+      assert.deepEqual([left.status, left.body.runs.some((r: any) => r.mine)], [200, false]);
+      assert.equal((await t0.call(`${c}/runs/${r1}/my-party`, ada)).status, 403, "out of the run");
+
+      // The GM takes her out of the second run.
+      await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
+      const adaId = party.members[0].userId;
+      assert.deepEqual((await t0.call(`${c}/runs/${r2}/party/${adaId}`, loren, { method: "DELETE" })).body.members, []);
+      const log = (await t0.call(`${c}/runs/${r1}`, loren)).body;
+      const words = JSON.stringify(log);
+      assert.match(words, /"type":"party","how":"joined","name":"Wren"/);
+      assert.match(words, /"type":"party","how":"left","name":"Wren","taken":false/);
+      assert.match(JSON.stringify((await t0.call(`${c}/runs/${r2}`, loren)).body), /"how":"left","name":"Wren","taken":true/);
+    } finally {
+      await t0.app.close();
+      await s.drop();
+    }
+  });
+}

@@ -14,6 +14,7 @@ import {
   type ArtifactId,
   type ArtifactKind,
   type CampaignId,
+  type RunId,
   type InvitationId,
   type LayerId,
   type LinkId,
@@ -323,7 +324,7 @@ export function postgresRepositories(pool: pg.Pool) {
     campaignPlayers: (s: CampaignScope) => scoped(s, async (c) => {
       await asGm(c, s);
       return (await c.query("SELECT * FROM campaign_player WHERE campaign_id = $1 ORDER BY invited_at, user_id", [s.campaignId])).rows
-        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at, characterId: r.character_id }));
+        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at, characterId: r.character_id, runId: r.run_id, runJoinedAt: r.run_joined_at }));
     }),
     invitedTo: (user: UserId) => ctx({ userId: user }, async (c) =>
       (await c.query("SELECT * FROM my_campaigns() ORDER BY campaign_name")).rows
@@ -375,6 +376,36 @@ export function postgresRepositories(pool: pg.Pool) {
       if (!who.roles.includes("spectator") || who.removedAt) throw refused("not-a-spectator", "That account doesn't have the spectator role.");
       await c.query("INSERT INTO run_spectator (world_id, run_id, user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [s.worldId, s.runId, userId]);
     }),
+    joinRun: (s: CampaignScope, run: RunId) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+      const p = await myRow(c, s);
+      const r = isId(run) ? (await c.query("SELECT status FROM run WHERE id = $1 AND campaign_id = $2", [run, s.campaignId])).rows[0] : undefined;
+      if (!r) throw notFound();
+      if (!p.character_id) throw refused("no-character", "Make your character first.");
+      if (p.run_id === run) return placeOf(p);
+      if (r.status === "ended") throw refused("ended", "That run has ended.");
+      if (p.run_id) throw refused("in-a-run", "Your character is in another run: leave it first.");
+      await c.query("UPDATE campaign_player SET run_id = $3, run_joined_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, run]);
+      return placeOf(await myRow(c, s));
+    }),
+    leaveRun: (s: CampaignScope) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+      const p = await myRow(c, s);
+      if (!p.run_id) return null;
+      const st = (await c.query("SELECT state FROM run_state WHERE run_id = $1", [p.run_id])).rows[0]?.state;
+      if (st?.status === "in-session") throw refused("in-session", "You can't leave while a session is being played.");
+      await c.query("UPDATE campaign_player SET run_id = NULL, run_joined_at = NULL WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId]);
+      return p.run_id;
+    }),
+    removeFromRun: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
+      await asGm(c, s);
+      if (!isId(userId)) return null;
+      const r = (await c.query("UPDATE campaign_player SET run_id = NULL, run_joined_at = NULL WHERE campaign_id = $1 AND user_id = $2 AND run_id = $3 RETURNING character_id",
+        [s.campaignId, userId, s.runId])).rows[0];
+      return r?.character_id ?? null;
+    }),
+    runPlayers: (s: RunScope) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) =>
+      (await c.query(`SELECT user_id, character_id, run_joined_at FROM campaign_player WHERE campaign_id = $1 AND run_id = $2
+        AND character_id IS NOT NULL AND joined_at IS NOT NULL AND withdrawn_at IS NULL ORDER BY run_joined_at, user_id`, [s.campaignId, s.runId])).rows
+        .map((r) => ({ userId: r.user_id, characterId: r.character_id, joinedAt: r.run_joined_at }))),
     removeSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
       await asGm(c, s);
       if (isId(userId)) await c.query("DELETE FROM run_spectator WHERE run_id = $1 AND user_id = $2", [s.runId, userId]);
@@ -400,10 +431,15 @@ export function postgresRepositories(pool: pg.Pool) {
           "SELECT 1 FROM run_spectator WHERE run_id = $1 AND user_id = $2", [address.runId, userId])).rowCount;
         const joined = level === "campaign" && !!(await c.query(
           "SELECT 1 FROM campaign_player WHERE campaign_id = $1 AND user_id = $2 AND joined_at IS NOT NULL AND withdrawn_at IS NULL", [address.campaignId, userId])).rowCount;
-        const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted, playsHere: false, joined });
+        // F6a1: a player stands at a run while their character is in it.
+        const playsHere = level === "run" && !!(await c.query(
+          "SELECT 1 FROM campaign_player WHERE campaign_id = $1 AND user_id = $2 AND run_id = $3 AND character_id IS NOT NULL AND joined_at IS NOT NULL AND withdrawn_at IS NULL",
+          [address.campaignId, userId, address.runId])).rowCount;
+        const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted, playsHere, joined });
         if (why) {
           // No standing anywhere in this world: it's as if it didn't exist (API-3: existence isn't leaked).
-          const standing = w.gm_user_id === userId || joined
+          const standing = w.gm_user_id === userId || joined || playsHere
+            || !!(await c.query("SELECT 1 FROM campaign_player WHERE user_id = $1 AND joined_at IS NOT NULL AND withdrawn_at IS NULL LIMIT 1", [userId])).rowCount
             || !!(await c.query("SELECT 1 FROM run_spectator WHERE user_id = $1 LIMIT 1", [userId])).rowCount;
           throw standing ? forbidden(why.message) : notFound();
         }
@@ -578,7 +614,7 @@ export function postgresRepositories(pool: pg.Pool) {
   const placeOf = (p: Record<string, any>): PlayerPlace => ({
     characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null,
     invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null,
-    stash: { ...(p.stash ?? {}) },
+    stash: { ...(p.stash ?? {}) }, runId: p.run_id ?? null, runJoinedAt: p.run_joined_at ?? null,
   });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
@@ -786,10 +822,14 @@ export function postgresRepositories(pool: pg.Pool) {
         "SELECT r.id, r.name, rs.state, rs.position FROM run r JOIN run_state rs ON rs.run_id = r.id WHERE r.campaign_id = $1", [s.campaignId]);
       return byName(rows.map((r) => ({ id: r.id, name: r.name, state: r.state, position: r.position })));
     }),
-    append: (s, req) => scoped(s, async (c) => {
-      await asGm(c, s);
-      return appendIn(c, s, req);
-    }),
+    // F6a1: a player in the run appends what the API decided for them (joining, leaving; their moves later), written as
+    // the application (their own role only reads, D24), like their other own writes (joinRun, myRow).
+    append: (s, req) => s.as === "player"
+      ? ctx({ worldId: s.worldId, userId: s.userId }, (c) => appendIn(c, s, req))
+      : scoped(s, async (c) => {
+        await asGm(c, s);
+        return appendIn(c, s, req);
+      }),
     current: (s) => scoped(s, async (c) => {
       const st = await streamFor(c, s);
       return { state: await stateOf(c, s), position: st.last_position };

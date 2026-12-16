@@ -9,7 +9,9 @@ export type WatchedRun = { worldId: WorldId; campaignId: CampaignId; runId: RunI
 export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pinnedCampaignVersionId: VersionId | null };
 
 /** F3c: one of a campaign's players (invited by its GM; joined once they accept; withdrawn if the GM took it back). */
-export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null; characterId?: ArtifactId | null };
+export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null; characterId?: ArtifactId | null;
+  /** F6a1: the run their character is in now (one at a time), and since when. */
+  runId?: RunId | null; runJoinedAt?: Date | null };
 /** F3c: a campaign someone is invited to (or has joined), in any world; withdrawn invitations aren't listed. */
 /** F3c2: a joined player's place in a campaign: their character once made, and their health roll (once). */
 export type PlayerPlace = {
@@ -18,7 +20,11 @@ export type PlayerPlace = {
   invitedAt: Date; joinedAt: Date | null; healthRolledAt: Date | null; characterMadeAt: Date | null;
   /** The Tavern stash: what they've taken out of their character's gear, by item, kept for putting back. */
   stash: Record<string, number>;
+  /** F6a1: the run their character is in now, and since when (null: none). */
+  runId: RunId | null; runJoinedAt: Date | null;
 };
+/** F6a1: a player whose character is in a run. */
+export type RunPlayer = { userId: UserId; characterId: ArtifactId; joinedAt: Date };
 export type InvitedCampaign = { worldId: WorldId; worldName: string; campaignId: CampaignId; campaignName: string; gmUserId: UserId; invitedAt: Date; joinedAt: Date | null };
 
 /** What a user opened last (F1): each level kept until another of that level is opened. */
@@ -87,6 +93,18 @@ export interface ScopesRepository {
    * on). The fields given replace theirs; the links given replace the visible ones, and the GM's own links stay.
    */
   changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[]; stash?: Record<string, number> }): Promise<FoldedArtifact>;
+  /**
+   * F6a1: the player's character joins a run of the campaign: refused "no-character" before they've made it, "ended"
+   * for an ended run, "in-a-run" while it's in another run (one at a time); joining the run it's in changes nothing.
+   * Not found for a run of another campaign.
+   */
+  joinRun(scope: CampaignScope, run: RunId): Promise<PlayerPlace>;
+  /** F6a1: the player's character leaves its run: refused "in-session" while a session is being played; null if in none. */
+  leaveRun(scope: CampaignScope): Promise<RunId | null>;
+  /** F6a1: the run's GM takes a player's character out of the run (no change if it isn't in it). GM only. */
+  removeFromRun(scope: RunScope, user: UserId): Promise<ArtifactId | null>;
+  /** F6a1: the players whose characters are in the run, first joined first; for its GM and its players. */
+  runPlayers(scope: RunScope): Promise<RunPlayer[]>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */
   removeSpectator(scope: RunScope, user: UserId): Promise<void>;
   /** Who is admitted to watch the run, for its GM. */

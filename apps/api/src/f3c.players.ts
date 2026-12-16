@@ -1,14 +1,15 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
   ChangeMyCharacter, InvitePlayer, MakeCharacter, RollHealth, type HistoryEntry, type OwnFields, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
-  type MakeOptions, type MyCampaigns, type MyCharacter,
+  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type Party,
 } from "@wanderlust/contracts";
-import type { ArtifactId, CampaignId, UserId } from "@wanderlust/domain";
+import type { RunEvent } from "@wanderlust/engine/run";
+import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
 import { creatureLine } from "@wanderlust/engine/creatureCard";
 import { rollEach, totalOf } from "@wanderlust/engine/dice";
 import { fromEquipment, put, whyNot, type Gear } from "@wanderlust/engine/gear";
 import {
-  invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace,
+  invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace, type RunScope, newId,
 } from "@wanderlust/services";
 import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, storedOf } from "./f3a.characters.ts";
 import { itemView } from "./authoring.routes.ts";
@@ -16,6 +17,8 @@ import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { MAILER, OBJECTS, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
+import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
+import { RunsGateway } from "./runs.gateway.ts";
 import { campaignInvitationMail } from "./mail/invitation.ts";
 import type { Mailer } from "./mail/mailer.ts";
 
@@ -330,4 +333,117 @@ function startingGear(equipment: Partial<Record<EquipSlot, string | null>>, item
   return g;
 }
 
-export const F3C_CONTROLLERS = [CampaignPlayersController, MyCampaignsController, MyCharacterController];
+/** F6a1: the run's party: its players' characters, first joined first, with each player's name. */
+export async function partyOf(repos: Repos, s: RunScope): Promise<Party> {
+  const rows = await repos.scopes.runPlayers(s);
+  // A player's character is the campaign's (made after the run's version, maybe), read there as whoever asks.
+  const at = await repos.scopes.prove(s.userId, { worldId: s.worldId, campaignId: s.campaignId }, s.as);
+  const members = await Promise.all(rows.map(async (r) => {
+    const [a, c] = await Promise.all([repos.accounts.byId(r.userId), repos.authoring.get(at, "character", r.characterId)]);
+    return { userId: r.userId, player: a?.name ?? a?.email ?? "A player", character: { id: r.characterId as string, name: String(c?.fields.name ?? "Their character") }, joinedAt: r.joinedAt.toISOString() };
+  }));
+  return { members };
+}
+
+/** F6a1: run events the API decided, appended in the run's queue and sent to its screens. */
+export async function recordInRun(repos: Repos, queue: RunQueue, gateway: RunsGateway, s: RunScope, event: RunEvent) {
+  const appended = await queue.run(s.runId, s.userId, event.type, () =>
+    repos.runs.append(s, { idempotencyKey: newId(), decide: () => ({ ok: true, events: [event] }) }));
+  await gateway.published(s, appended);
+}
+
+/**
+ * F6a1: a player's character joins a run of the campaign, or leaves it (docs/spec/f6-tasks.md). One run at a time; not
+ * an ended run; not while a session is being played. The run's log records it.
+ */
+@Controller("worlds/:w/campaigns/:c/my-character")
+@Needs({ as: "player" })
+export class MyRunsController {
+  constructor(
+    @Inject(REPOS) private readonly repos: Repos,
+    @Inject(RUN_QUEUE) private readonly queue: RunQueue,
+    @Inject(RunsGateway) private readonly gateway: RunsGateway,
+  ) {}
+  private scope = (req: unknown) => signed(req).scope as CampaignScope;
+  private async character(s: CampaignScope, place: PlayerPlace) {
+    if (!place.characterId) return null;
+    const c = await this.repos.authoring.get(s, "character", place.characterId);
+    return { id: place.characterId as string, name: String(c?.fields.name ?? "Your character") };
+  }
+  private async view(s: CampaignScope): Promise<MyRuns> {
+    const [place, runs] = await Promise.all([this.repos.scopes.myPlace(s), this.repos.scopes.runs(s)]);
+    return { runs: runs.map((r) => ({ id: r.id, name: r.name, status: r.status, mine: r.id === place.runId })), character: await this.character(s, place) };
+  }
+  private runScope = (s: CampaignScope, run: RunId) => this.repos.scopes.prove(s.userId, { worldId: s.worldId, campaignId: s.campaignId, runId: run }, "player");
+
+  @Get("runs")
+  runs(@Req() req: unknown) {
+    return this.view(this.scope(req));
+  }
+
+  @Post("runs/:run/join")
+  @HttpCode(200)
+  async join(@Req() req: unknown, @Param("run") r: string): Promise<MyRuns> {
+    const s = this.scope(req);
+    const was = await this.repos.scopes.myPlace(s);
+    const place = await this.repos.scopes.joinRun(s, r as RunId);
+    if (was.runId !== place.runId) {
+      const c = (await this.character(s, place))!;
+      const me = signed(req).account;
+      await recordInRun(this.repos, this.queue, this.gateway, await this.runScope(s, r as RunId), { type: "RunJoined", character: c.id, name: c.name, player: me.id });
+    }
+    return this.view(s);
+  }
+
+  @Post("leave")
+  @HttpCode(200)
+  async leave(@Req() req: unknown): Promise<MyRuns> {
+    const s = this.scope(req);
+    const place = await this.repos.scopes.myPlace(s);
+    if (place.runId) {
+      // Proved while still in it: the leaving is recorded in the run it leaves.
+      const rs = await this.runScope(s, place.runId);
+      const left = await this.repos.scopes.leaveRun(s);
+      const c = (await this.character(s, place))!;
+      if (left) await recordInRun(this.repos, this.queue, this.gateway, rs, { type: "RunLeft", character: c.id, name: c.name, player: s.userId, by: null });
+    }
+    return this.view(s);
+  }
+}
+
+/** F6a1: the party, for a player whose character is in the run. */
+@Controller("worlds/:w/campaigns/:c/runs/:r/my-party")
+@Needs({ as: "player" })
+export class MyPartyController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+  @Get()
+  get(@Req() req: unknown) {
+    return partyOf(this.repos, signed(req).scope as RunScope);
+  }
+}
+
+/** F6a1: the run's party for its GM, who can take a player's character out of the run. */
+@Controller("worlds/:w/campaigns/:c/runs/:r/party")
+export class RunPartyController {
+  constructor(
+    @Inject(REPOS) private readonly repos: Repos,
+    @Inject(RUN_QUEUE) private readonly queue: RunQueue,
+    @Inject(RunsGateway) private readonly gateway: RunsGateway,
+  ) {}
+  @Get()
+  get(@Req() req: unknown) {
+    return partyOf(this.repos, signed(req).scope as RunScope);
+  }
+
+  @Delete(":user")
+  @Needs({ changes: true })
+  async takeOut(@Req() req: unknown, @Param("user") user: string): Promise<Party> {
+    const s = signed(req).scope as RunScope;
+    const before = (await partyOf(this.repos, s)).members.find((m) => m.userId === user);
+    const taken = await this.repos.scopes.removeFromRun(s, user as UserId);
+    if (taken && before) await recordInRun(this.repos, this.queue, this.gateway, s, { type: "RunLeft", character: before.character.id, name: before.character.name, player: user, by: s.userId });
+    return partyOf(this.repos, s);
+  }
+}
+
+export const F3C_CONTROLLERS = [CampaignPlayersController, MyCampaignsController, MyCharacterController, MyRunsController, MyPartyController, RunPartyController];

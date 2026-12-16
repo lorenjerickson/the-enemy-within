@@ -204,7 +204,7 @@ export function inMemoryRepositories() {
     return {
       characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null,
       invitedAt: p.invitedAt, joinedAt: p.joinedAt, healthRolledAt: r?.at ?? null, characterMadeAt: made.get(key) ?? null,
-      stash: { ...(stashes.get(key) ?? {}) },
+      stash: { ...(stashes.get(key) ?? {}) }, runId: p.runId ?? null, runJoinedAt: p.runJoinedAt ?? null,
     };
   };
   /** F3c2: the scope's own joined place in its campaign (the proof already checked they've joined). */
@@ -369,6 +369,41 @@ export function inMemoryRepositories() {
       if (!u.roles.has("spectator") || u.removedAt) throw refused("not-a-spectator", "That account doesn't have the spectator role.");
       watchers.set(scope.runId, (watchers.get(scope.runId) ?? new Set()).add(userId));
     },
+    async joinRun(scope: CampaignScope, runId: RunId) {
+      const p = myRow(scope);
+      const r = runs.get(runId);
+      if (!r || r.worldId !== scope.worldId || r.campaignId !== scope.campaignId) throw notFound();
+      if (!p.characterId) throw refused("no-character", "Make your character first.");
+      if (p.runId === runId) return placeOf(scope, p);
+      if (r.status === "ended") throw refused("ended", "That run has ended.");
+      if (p.runId) throw refused("in-a-run", "Your character is in another run: leave it first.");
+      p.runId = runId;
+      p.runJoinedAt = new Date();
+      return placeOf(scope, p);
+    },
+    async leaveRun(scope: CampaignScope) {
+      const p = myRow(scope);
+      const was = p.runId ?? null;
+      if (!was) return null;
+      if (streams.get(was)?.state.status === "in-session") throw refused("in-session", "You can't leave while a session is being played.");
+      p.runId = null;
+      p.runJoinedAt = null;
+      return was;
+    },
+    async removeFromRun(scope: RunScope, userId: UserId) {
+      asGm(scope);
+      const p = players.get(scope.campaignId)?.get(userId);
+      if (!p || p.runId !== scope.runId) return null;
+      p.runId = null;
+      p.runJoinedAt = null;
+      return p.characterId ?? null;
+    },
+    async runPlayers(scope: RunScope) {
+      return [...(players.get(scope.campaignId)?.values() ?? [])]
+        .filter((p) => p.runId === scope.runId && p.characterId && p.joinedAt && !p.withdrawnAt)
+        .map((p) => ({ userId: p.userId, characterId: p.characterId!, joinedAt: p.runJoinedAt! }))
+        .sort((a, b) => +a.joinedAt - +b.joinedAt);
+    },
     async removeSpectator(scope: RunScope, userId: UserId) {
       asGm(scope);
       watchers.get(scope.runId)?.delete(userId);
@@ -389,10 +424,14 @@ export function inMemoryRepositories() {
       const level = r ? "run" : c ? "campaign" : "world";
       const p = c && !r ? players.get(c.id)?.get(userId) : undefined;
       const joined = !!p?.joinedAt && !p.withdrawnAt;
-      const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: !!r && !!watchers.get(r.id)?.has(userId), playsHere: false, joined });
+      // F6a1: a player stands at a run while their character is in it.
+      const mine = r && c ? players.get(c.id)?.get(userId) : undefined;
+      const playsHere = !!r && !!mine?.joinedAt && !mine.withdrawnAt && !!mine.characterId && mine.runId === r.id;
+      const why = actingRefusal(as, { account: account(u), level, worldGm: w.gmUserId, admitted: !!r && !!watchers.get(r.id)?.has(userId), playsHere, joined });
       if (why) {
         // No standing anywhere in this world: it's as if it didn't exist (API-3: existence isn't leaked).
-        const standing = w.gmUserId === userId || [...runs.values()].some((x) => x.worldId === w.id && watchers.get(x.id)?.has(userId)) || joined;
+        const standing = w.gmUserId === userId || [...runs.values()].some((x) => x.worldId === w.id && watchers.get(x.id)?.has(userId)) || joined || playsHere
+          || [...campaigns.values()].some((x) => x.worldId === w.id && !!players.get(x.id)?.get(userId)?.joinedAt);
         throw standing ? forbidden(why.message) : notFound();
       }
       const base = { worldId: w.id, userId, as };
@@ -712,7 +751,8 @@ export function inMemoryRepositories() {
         .sort((a, b) => a.name.localeCompare(b.name));
     },
     async append(scope, req) {
-      asGm(scope);
+      // F6a1: a player in the run appends what the API decided for them (joining, leaving; their moves later).
+      if (scope.as !== "player") asGm(scope);
       return appendTo(scope, req);
     },
     async current(scope) {

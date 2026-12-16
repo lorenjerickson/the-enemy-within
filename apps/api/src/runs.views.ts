@@ -28,6 +28,8 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "RunObjectiveRemoved": return { type: "objective", how: "removed", name: e.name };
     case "DiscoveryRevealed": return { type: "reveal", how: "revealed", name: e.name, count: e.to.length };
     case "RevealRetracted": return { type: "reveal", how: "retracted", name: e.name, count: e.from.length };
+    case "RunJoined": return { type: "party", how: "joined", name: e.name, taken: false };
+    case "RunLeft": return { type: "party", how: "left", name: e.name, taken: e.by !== null };
     case "CheckRolled": return { type: "check", name: e.name, roll: e.roll, total: e.total, revealed: !!e.reveal };
     case "ObjectiveAssigned": return { type: "objective-state", how: "assigned", name: e.name };
     case "ObjectiveSettled": return { type: "objective-state", how: e.outcome, name: e.name };

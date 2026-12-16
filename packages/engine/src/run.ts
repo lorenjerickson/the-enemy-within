@@ -64,7 +64,10 @@ export type RunEvent =
   | { type: "ObjectiveAssigned"; objective: string; name: string; to: string[] | null; by: string | null }
   /** F5e: an objective settled; `by` the reveal that completed it, if one did. */
   | { type: "ObjectiveSettled"; objective: string; name: string; outcome: "succeeded" | "failed"; by: string | null }
-  | CheckRolledEvent;
+  | CheckRolledEvent
+  /** F6a1: a player's character joined the run, or left it (`by`: the GM took it out; null: the player left). */
+  | { type: "RunJoined"; character: string; name: string; player: string }
+  | { type: "RunLeft"; character: string; name: string; player: string; by: string | null };
 
 /** F5e2: a check rolled for a character at a thing (the GM's, for the GM's characters): the d20, the modifier, the total, and the reveal it made (none: its total fell in no band). */
 export type CheckRolledEvent = { type: "CheckRolled"; at: string; roll: string; character: string; name: string; d20: number; modifier: number; total: number; reveal: string | null; discovery: string | null };
@@ -132,6 +135,8 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "ObjectiveAssigned":
     case "ObjectiveSettled":
     case "CheckRolled": return s;
+    case "RunJoined":
+    case "RunLeft": return s;
   }
 }
 
