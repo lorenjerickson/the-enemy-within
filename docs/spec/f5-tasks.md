@@ -15,7 +15,7 @@ was written; F5 estimated at 6–8%), checked between tasks.
 |---|---|---|
 | Discoveries | Made in a world, campaign or run (the GM's); name, GM text, player text; attached to anything in its scope (any number of things); placed on a level | |
 | Grants | Items, modifiers, map knowledge, assertions (with links), objectives | Modifiers' game-time expiry ticking down in play |
-| Objectives | Made and edited; assigned, checked and settled by the GM in a run | Conditions (scripts) evaluated by themselves; deadlines passing on the clock |
+| Objectives | Made and edited; assigned, checked and settled by the GM in a run; completed by a discovery being revealed (DR15) | Conditions (scripts) evaluated by themselves; deadlines passing on the clock |
 | Reveal paths | All kinds set up on a discovery, checks with result bands (DR11, DR12) | Proximity, creature encounters and map triggers firing by themselves as tokens move |
 | In a run | The GM reveals by hand, resolves a check (the player rolls), assigns or settles an objective; attempts recorded; grants given; corrections | Reveals that fire from movement and rounds |
 | Journals | Each character's journal: frozen entries grouped by world, campaign, run; notes; sharing with the party | Discovered places and map knowledge marked on the players' map (no player map until F6) |
@@ -35,12 +35,13 @@ before the next.
   a character, a level, an objective...) a "Discoveries" list to attach new or existing ones; on a level's map, the GM's marker for a placed discovery.
 - **F5b. Objectives** (G3): whom they're for (characters, or the whole party), what they ask (text), conditions (a
   script of the world's, recorded for F6), a deadline in game time and its penalty, a reward discovery and script, a
-  penalty script. Screens: an Objectives tab next to Discoveries.
+  penalty script; and the discoveries that complete it when revealed (DR15: any one of them, or all, as the objective
+  says). Screens: an Objectives tab next to Discoveries.
 - **F5c. Grants and assertions** (DR5, DR6, Q5–Q9): on a discovery, any number of grants: an item and how many; a
   modifier to an attribute or skill, permanent or for an amount of game time (often days or weeks, Q8); knowledge of
   a map place (a location, a level, or an area of a level); an assertion (what it's about, a statement whose
   `[[names]]` become links to named artifacts the player can follow, its veracity (truth, belief, rumor,
-  falsehood: the GM's only, Q4) and an optional holder or source the players do see, Q5); an objective it assigns.
+  falsehood: the GM's only, Q4) and an optional holder or source the players do see, Q5); an objective it assigns, or an objective it completes (DR15; the same link shown from both sides).
 - **F5d. Reveal paths and checks** (DR7, DR10–DR12, Q11–Q14): on a discovery, any number of ways it's revealed:
   table play (the GM, always available), an NPC conversation (the NPC named; the GM reveals it, Q13), a map trigger
   (F4f's triggers gain the outcome "Reveal a discovery"), an objective (when it's assigned, or completed), proximity
@@ -57,7 +58,8 @@ before the next.
   reveals nothing and records no attempt. In F5 the prompts come from what the GM does (revealing by hand, an
   Interact, an objective assigned or completed); in F6 they also come from tokens moving and encounters. every attempt is recorded, so a retry is offered when allowed. Revealing gives the grants: an item into
   the finder's inventory, modifiers, map knowledge and assertions to each character who learns it (Q7), an objective
-  assigned. Objectives in the run: the GM assigns one, checks it, and settles it as succeeded or failed (reward or
+  assigned. Objectives in the run: the GM assigns one, checks it, and settles it as succeeded or failed; revealing a
+  discovery that completes an objective settles it as succeeded for those it's for (reward or
   penalty discovery revealed; scripts recorded). Corrections (Q10, revised): the GM retracts a reveal from a
   character and takes back what it gave, as events. All as run events (GM-only where they carry GM text).
 - **F5f. Journals** (DR8, Q1–Q3, Q17): each character's journal, for its player and the GM: entries frozen as

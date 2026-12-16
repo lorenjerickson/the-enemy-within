@@ -19,6 +19,7 @@ is derived from them incrementally. Questions are held in the notes until Loren 
 - **DR12.** (2026-12-16) It's also true that a failed DC check could reveal nothing.
 - **DR13.** (2026-12-16) Discoveries can literally be attached to anything in the world, campaign, or run. Items found on the ground, NPCs, an objective reward, almost anything.
 - **DR14.** (2026-12-16) Some discoveries are revealed only after a successful skill or attribute check, defined with the discovery; when a check is required the system prompts the GM to request the check, which they can allow or cancel.
+- **DR15.** (2026-12-16) A discovery can also complete an objective.
 
 ## Model (derived so far)
 
