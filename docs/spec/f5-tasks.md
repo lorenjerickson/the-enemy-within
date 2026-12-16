@@ -155,3 +155,40 @@ How it's stored:
    box on item, creature, character and level pages listing what's attached, with "New discovery here"; on a level's
    map, the Discovery spots panel (pick a discovery, click the spot) and the GM's markers.
 6. Demo chapter, BACKLOG, typecheck, build, tests; browser check locally, then on staging after merge and push.
+
+## F5b tasks
+
+Started 2026-12-16 (Loren: "start F5b"). Branch `m/f5`, after F5a. Same budget: stop at 18% of the weekly limit
+(11% at F5b's start).
+
+What F5b is: the GM writes objectives in a world, a campaign or a run. Assigning, checking and settling one in a
+run, and revealing what completes it, are F5e's; scripts are chosen here and run with F6.
+
+Decisions:
+1. **An objective is changed only where it was made**, like a discovery (Q16): a campaign doesn't keep its own copy
+   of a world's objective; it writes its own.
+2. **Whom it's for**: the whole party, or chosen characters. A world has no characters, so a world's objective is
+   the party's; a campaign's or a run's can name its characters.
+3. **The deadline** is an amount of game time (hours, days or weeks) counted from when it's assigned (F5e), since a
+   world's objective has no date of its own; what happens when it passes is the penalty.
+4. **Completed by discoveries** (DR15): any number, and whether any one of them or all of them completes it. None
+   means the GM settles it by hand.
+5. **Reward and penalty**: each has the players' words, a discovery revealed and a script (both optional).
+6. **Discoveries can be attached to an objective** (F5a's "an objective, as its reward"): "Objective" joins the
+   kinds a discovery is attached to, and an objective's page has the Discoveries box.
+
+How it's stored: an artifact of kind `objective` (already in the store's kinds): fields `name`, `text` (what it
+asks, the players'), `party`, `completes` (any, all), `deadline` ({amount, unit} or none), `rewardText`,
+`penaltyText`; the GM's notes as its GM-only facet; links `for` (characters), `completed-by` (discoveries),
+`condition`, `reward-script`, `penalty-script` (scripts), `reward`, `penalty` (discoveries). In a run, as events
+(`RunObjectiveWritten`, `RunObjectiveRemoved`), like discoveries.
+
+1. Contracts (`packages/contracts/src/f5b.ts`) and store shape; "objective" in g3's kinds and in ATTACHABLE.
+2. Run objectives as events, on both stores; the run's log words; contract tests.
+3. API (`apps/api/src/f5b.objectives.ts`): a world's, a campaign's and a run's objectives (list, get, make, change,
+   remove; names unique where made; what it links to checked to be here). Tests.
+4. Client: `objectives` in all three scopes.
+5. Screens: an Objectives tab next to Discoveries in a world and a campaign, a link on each run's card; the editor
+   (name, what it asks, your notes, for, deadline, completed by, condition, reward, penalty); the Discoveries box on
+   an objective's page.
+6. Demo chapter, BACKLOG, typecheck, build, tests; browser check locally, then on staging after merge and push.
