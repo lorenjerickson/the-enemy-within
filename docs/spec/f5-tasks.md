@@ -17,7 +17,7 @@ was written; F5 estimated at 6–8%), checked between tasks.
 | Grants | Items, modifiers, map knowledge, assertions (with links), objectives | Modifiers' game-time expiry ticking down in play |
 | Objectives | Made and edited; assigned, checked and settled by the GM in a run; completed by a discovery being revealed (DR15) | Conditions (scripts) evaluated by themselves; deadlines passing on the clock |
 | Reveal paths | All kinds set up on a discovery, checks with result bands (DR11, DR12) | Proximity, creature encounters and map triggers firing by themselves as tokens move |
-| In a run | The GM reveals by hand, resolves a check (the player rolls), assigns or settles an objective; attempts recorded; grants given; corrections | Reveals that fire from movement and rounds |
+| In a run | Reveals by every path that F5 can drive: the GM by hand (any discovery, any time), an objective assigned or completed, a discovery that completes an objective; a check prompted to the GM (the player rolls); attempts recorded; grants given; corrections | The other paths firing by themselves, with the same reveal and prompt: map triggers, encounters with NPCs and enemies, proximity, Interacts (they need play's movement, encounters and triggers, F6) |
 | Journals | Each character's journal: frozen entries grouped by world, campaign, run; notes; sharing with the party | Discovered places and map knowledge marked on the players' map (no player map until F6) |
 
 ## Slices
