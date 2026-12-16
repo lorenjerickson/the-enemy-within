@@ -45,3 +45,34 @@ export const DEFAULT_RECIPIENT: Record<GrantKind, Recipient> = { item: "revealer
 
 /** `[[Name]]` in a statement. */
 export const MENTION = /\[\[([^\]]+)\]\]/g;
+
+/**
+ * F5d: the ways a discovery is revealed (DR7, DR10–DR12, Q11–Q14; f5-tasks.md F5d). Table play needs none: the GM
+ * can always reveal by hand. A map trigger reveals through its "Reveal a discovery" step (f4c.ts).
+ */
+export const PATH_KINDS = ["npc", "objective", "proximity", "encounter", "interact", "possession", "equipping"] as const;
+export type PathKind = (typeof PATH_KINDS)[number];
+export const PATH_LABELS: Record<PathKind, string> = {
+  npc: "Talking to someone", objective: "An objective", proximity: "Coming near", encounter: "Meeting a creature or character",
+  interact: "Interacting with something", possession: "Getting hold of an item", equipping: "Equipping an item",
+};
+/** What's rolled and the totals that reveal it (`to` null: and up). None: it's revealed automatically. */
+export const Check = z.object({ roll: ModifierTarget, from: z.number().int().min(-99).max(999), to: z.number().int().min(-99).max(999).nullable() })
+  .refine((c) => c.to === null || c.to >= c.from, { message: "A range's end can't be below its start." });
+export type Check = z.infer<typeof Check>;
+const check = { check: Check.nullable() };
+export const Path = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("npc"), character: Id, ...check }),
+  z.object({ kind: z.literal("objective"), objective: Id, when: z.enum(["assigned", "completed"]), ...check }),
+  z.object({ kind: z.literal("proximity"), feet: z.number().int().min(0).max(5_000), ...check }),
+  z.object({ kind: z.literal("encounter"), who: z.object({ kind: z.enum(["creature", "character"]), id: Id }), ...check }),
+  z.object({ kind: z.literal("interact"), thing: Subject, ...check }),
+  z.object({ kind: z.literal("possession"), item: Id, ...check }),
+  z.object({ kind: z.literal("equipping"), item: Id, ...check }),
+]);
+export type Path = z.infer<typeof Path>;
+
+/** A thing's checks (F5d decision 5): one per roll, its bands in order, each the discovery it reveals. */
+export const Band = z.object({ from: z.number(), to: z.number().nullable(), discovery: z.object({ id: Id, name: z.string() }), path: z.enum(PATH_KINDS) });
+export const ThingCheck = z.object({ roll: z.string(), bands: z.array(Band) });
+export type ThingCheck = z.infer<typeof ThingCheck>;

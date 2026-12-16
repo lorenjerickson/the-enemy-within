@@ -221,18 +221,18 @@ export const HAZARD_DEFAULTS = {
 } as const;
 
 /** One outcome of a trigger, in order; what it acts on is `target` (a door, light, map effect, hazard or script). */
-export const StepDo = z.enum(["open-door", "close-door", "lock-door", "unlock-door", "light-on", "light-off", "effect-on", "effect-off", "hazard-on", "hazard-off", "script", "stop"]);
+export const StepDo = z.enum(["open-door", "close-door", "lock-door", "unlock-door", "light-on", "light-off", "effect-on", "effect-off", "hazard-on", "hazard-off", "script", "reveal", "stop"]);
 export type StepDo = z.infer<typeof StepDo>;
 export const STEP_LABELS: Record<StepDo, string> = {
   "open-door": "Open a door", "close-door": "Close a door", "lock-door": "Lock a door", "unlock-door": "Unlock a door",
   "light-on": "Switch a light on", "light-off": "Switch a light off", "effect-on": "Switch a map effect on", "effect-off": "Switch a map effect off",
-  "hazard-on": "Set off a hazard", "hazard-off": "Switch a hazard off", script: "Run a script", stop: "Stop here",
+  "hazard-on": "Set off a hazard", "hazard-off": "Switch a hazard off", script: "Run a script", reveal: "Reveal a discovery", stop: "Stop here",
 };
 /** The kind of thing a step acts on. */
-export const STEP_TARGET: Record<StepDo, "structure" | "light" | "map_effect" | "hazard" | "script" | null> = {
+export const STEP_TARGET: Record<StepDo, "structure" | "light" | "map_effect" | "hazard" | "script" | "discovery" | null> = {
   "open-door": "structure", "close-door": "structure", "lock-door": "structure", "unlock-door": "structure",
   "light-on": "light", "light-off": "light", "effect-on": "map_effect", "effect-off": "map_effect",
-  "hazard-on": "hazard", "hazard-off": "hazard", script: "script", stop: null,
+  "hazard-on": "hazard", "hazard-off": "hazard", script: "script", reveal: "discovery", stop: null,
 };
 export const TriggerStep = z.object({ do: StepDo, target: Id.nullable() });
 export type TriggerStep = z.infer<typeof TriggerStep>;

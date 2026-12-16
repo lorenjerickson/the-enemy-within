@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import {
-  ATTACHABLE, ATTACHABLE_LABELS, Attachable, ChangeDiscovery, MENTION, type Grant, type Veracity, CreateDiscovery, DISCOVERY_DEFAULTS, IF_MATCH,
+  ATTACHABLE, ATTACHABLE_LABELS, Attachable, ChangeDiscovery, MENTION, type Grant, type Path, type ThingCheck, type Veracity, CreateDiscovery, DISCOVERY_DEFAULTS, IF_MATCH,
   type AttachableThing, type AttachedName, type Discovery, type DiscoveryFields, type ScopeRef,
 } from "@wanderlust/contracts";
 import type { ArtifactId, ArtifactKind } from "@wanderlust/domain";
@@ -80,6 +80,40 @@ function storedGrants(grants: Grant[]) {
     }
   });
 }
+/** F5d: a path is kept like a grant: its id-free part in the fields' `paths`, what it points at as links `path:<n>:<role>`. */
+const P = "path:";
+type StoredPath = Record<string, unknown> & { kind: Path["kind"] };
+function pathsOf(f: FoldedArtifact<"discovery">): Path[] {
+  const stored = ((f.fields as Record<string, unknown>).paths as StoredPath[] | undefined) ?? [];
+  const to = (n: number) => f.links.find((l) => l.kind === `${P}${n}:to`)?.to as string | undefined;
+  return stored.flatMap((p, n): Path[] => {
+    const check = (p.check as Path["check"]) ?? null;
+    const id = to(n);
+    switch (p.kind) {
+      case "proximity": return [{ kind: "proximity", feet: Number(p.feet ?? 0), check }];
+      case "npc": return id ? [{ kind: "npc", character: id, check }] : [];
+      case "objective": return id ? [{ kind: "objective", objective: id, when: p.when === "completed" ? "completed" : "assigned", check }] : [];
+      case "encounter": return id ? [{ kind: "encounter", who: { kind: p.whoKind as "creature" | "character", id }, check }] : [];
+      case "interact": return id ? [{ kind: "interact", thing: { kind: String(p.thingKind), id }, check }] : [];
+      case "possession": case "equipping": return id ? [{ kind: p.kind, item: id, check }] : [];
+    }
+  });
+}
+/** What a path points at: its kind and id (none for proximity). */
+const pathTarget = (p: Path): { kind: string; id: string } | null =>
+  p.kind === "npc" ? { kind: "character", id: p.character } : p.kind === "objective" ? { kind: "objective", id: p.objective }
+  : p.kind === "encounter" ? p.who : p.kind === "interact" ? p.thing : p.kind === "proximity" ? null : { kind: "item", id: p.item };
+const storedPaths = (paths: Path[]) => paths.map((p): StoredPath => ({
+  kind: p.kind, check: p.check,
+  ...(p.kind === "proximity" ? { feet: p.feet } : {}), ...(p.kind === "objective" ? { when: p.when } : {}),
+  ...(p.kind === "encounter" ? { whoKind: p.who.kind } : {}), ...(p.kind === "interact" ? { thingKind: p.thing.kind } : {}),
+}));
+/** The thing a path's check is at (F5d decision 5): its own target, or for proximity the first thing the discovery is on. */
+const checkedAt = (p: Path, on: DiscoveryFields["on"]) => pathTarget(p)?.id ?? on[0]?.id ?? null;
+const overlaps = (a: { from: number; to: number | null }, b: { from: number; to: number | null }) =>
+  a.from <= (b.to ?? Infinity) && b.from <= (a.to ?? Infinity);
+const range = (c: { from: number; to: number | null }) => (c.to === null ? `${c.from} and up` : `${c.from} to ${c.to}`);
+
 const veracitiesOf = (grants: Grant[]) => grants.map((g) => (g.kind === "assertion" ? g.veracity : null));
 
 function fieldsOf(f: FoldedArtifact<"discovery">): DiscoveryFields {
@@ -90,10 +124,11 @@ function fieldsOf(f: FoldedArtifact<"discovery">): DiscoveryFields {
     gmText: (f.gmFields?.text as string | undefined) ?? "",
     on: f.links.filter((l) => l.kind.startsWith(ON)).map((l) => ({ kind: l.kind.slice(ON.length) as Attachable, id: l.to })),
     grants: grantsOf(f),
+    paths: pathsOf(f),
   };
 }
 /** Its links: what it's on, then each grant's (`mentions` are the ids its statements' `[[names]]` resolved to, by grant). */
-function linksOf(on: DiscoveryFields["on"], grants: Grant[] = [], mentions: string[][] = []) {
+function linksOf(on: DiscoveryFields["on"], grants: Grant[] = [], mentions: string[][] = [], paths: Path[] = []) {
   const out: { kind: string; to: ArtifactId }[] = on.map((t) => ({ kind: `${ON}${t.kind}`, to: t.id as ArtifactId }));
   grants.forEach((g, n) => {
     const put = (role: string, id: string | null | undefined) => id && out.push({ kind: `${G}${n}:${role}`, to: id as ArtifactId });
@@ -103,13 +138,14 @@ function linksOf(on: DiscoveryFields["on"], grants: Grant[] = [], mentions: stri
     if (g.kind === "objective") put("objective", g.objective);
     for (const id of mentions[n] ?? []) put("mention", id);
   });
+  paths.forEach((p, n) => { const t = pathTarget(p); if (t) out.push({ kind: `${P}${n}:to`, to: t.id as ArtifactId }); });
   return out;
 }
 /** Everything a discovery writes besides its name: its text, GM facet and links, from whole fields. */
 const written = (f: DiscoveryFields, mentions: string[][]) => ({
-  fields: { name: f.name.trim(), text: f.text, grants: storedGrants(f.grants) },
+  fields: { name: f.name.trim(), text: f.text, grants: storedGrants(f.grants), paths: storedPaths(f.paths) },
   gmFields: { text: f.gmText, veracities: veracitiesOf(f.grants) },
-  links: linksOf(f.on, f.grants, mentions),
+  links: linksOf(f.on, f.grants, mentions, f.paths),
 });
 
 /** What the routes of each scope share: reading, naming what a discovery's on, and the checks. */
@@ -147,12 +183,19 @@ class Discoveries {
       const t = kind ? await this.repos.authoring.get(s, kind as ArtifactKind, l.to) : await this.anything(s, l.to);
       names[l.to] = t ? thingName((kind ?? t.kind) as Attachable, t) : "Gone";
     }
+    for (const p of fields.paths) {
+      const t = pathTarget(p);
+      if (t && !names[t.id]) { const x = await this.repos.authoring.get(s, t.kind as ArtifactKind, t.id as ArtifactId); names[t.id] = x ? thingName(t.kind as Attachable, x) : "Gone"; }
+    }
+    const triggers = (await this.repos.authoring.list(s, "trigger"))
+      .filter((x) => x.links.some((l) => l.kind === "step" && l.to === f.id))
+      .map((x) => ({ id: x.id as string, name: String((x.fields as Record<string, unknown>).name ?? ""), level: String((x.fields as Record<string, unknown>).level) }));
     const completes = (await this.repos.authoring.list(s, "objective"))
       .filter((o) => o.links.some((l) => l.kind === "completed-by" && l.to === f.id)).map((o) => ({ id: o.id as string, name: o.fields.name }));
     return {
       id: f.id, fields, revision: f.base, origin: origin(f), on: await this.named(s, fields.on, ls),
       spot: spot && level ? { id: spot.id, level, levelName: ls.get(level) ?? "" } : null,
-      names, completes,
+      names, completes, triggers,
     };
   }
   protected async listView(s: ReadScope, on?: string) {
@@ -191,6 +234,36 @@ class Discoveries {
       return ids[0]!;
     }))]);
   }
+  /** Throws `invalid` if what a path points at isn't here, or its check's range overlaps another discovery's at the same thing and roll. */
+  protected async checkPaths(s: ReadScope, f: DiscoveryFields, self: string | null) {
+    for (const p of f.paths) {
+      const t = pathTarget(p);
+      if (t && (!Attachable.safeParse(t.kind).success || !(await this.repos.authoring.get(s, t.kind as ArtifactKind, t.id as ArtifactId))))
+        throw invalid(`There's no such ${t.kind === "character" ? "character" : t.kind} here to reveal it.`);
+    }
+    const mine = f.paths.flatMap((p) => (p.check ? [{ at: checkedAt(p, f.on), ...p.check }] : [])).filter((c) => c.at);
+    if (!mine.length) return;
+    for (const other of await this.repos.authoring.list(s, "discovery")) {
+      if (other.id === self) continue;
+      const o = fieldsOf(other as FoldedArtifact<"discovery">);
+      for (const p of o.paths) {
+        if (!p.check) continue;
+        const at = checkedAt(p, o.on);
+        const clash = mine.find((c) => c.at === at && c.roll === p.check!.roll && overlaps(c, p.check!));
+        if (clash) throw invalid(`${range(clash)} overlaps ${o.name}'s ${range(p.check)} on the same check: a total can reveal only one discovery.`);
+      }
+    }
+  }
+  /** F5d: a thing's checks, one per roll, bands in order (decision 5). */
+  protected async checksAt(s: ReadScope, thing: string): Promise<ThingCheck[]> {
+    const byRoll = new Map<string, ThingCheck["bands"]>();
+    for (const d of await this.repos.authoring.list(s, "discovery")) {
+      const o = fieldsOf(d as FoldedArtifact<"discovery">);
+      for (const p of o.paths) if (p.check && checkedAt(p, o.on) === thing)
+        byRoll.set(p.check.roll, [...(byRoll.get(p.check.roll) ?? []), { from: p.check.from, to: p.check.to, discovery: { id: d.id, name: o.name }, path: p.kind }]);
+    }
+    return [...byRoll].map(([roll, bands]) => ({ roll, bands: bands.sort((a, b) => a.from - b.from) }));
+  }
   /** Throws `invalid` if what a grant points at isn't here. */
   protected async checkGrants(s: ReadScope, grants: Grant[]) {
     const has = async (kind: string, id: string) => !!(await this.repos.authoring.get(s, kind as ArtifactKind, id as ArtifactId));
@@ -216,6 +289,7 @@ class Discoveries {
         throw invalid(`There's no such ${ATTACHABLE_LABELS[t.kind].toLowerCase()} here to attach it to.`);
     }
     await this.checkGrants(s, f.grants);
+    await this.checkPaths(s, f, id);
     return this.mentions(s, f.grants);
   }
 }
@@ -248,6 +322,11 @@ class AuthoredDiscoveries extends Discoveries {
   @Get("discoveries/attachable")
   attach(@Req() req: unknown, @Query("kind") kind: string) {
     return this.attachable(this.scope(req), kind);
+  }
+
+  @Get("discoveries/checks")
+  checks(@Req() req: unknown, @Query("at") at: string) {
+    return this.checksAt(this.scope(req), at);
   }
 
   @Get("discoveries/:id")
@@ -355,6 +434,11 @@ export class RunDiscoveriesController extends Discoveries {
   @Get("discoveries/attachable")
   attach(@Req() req: unknown, @Query("kind") kind: string) {
     return this.attachable(this.scope(req), kind);
+  }
+
+  @Get("discoveries/checks")
+  checks(@Req() req: unknown, @Query("at") at: string) {
+    return this.checksAt(this.scope(req), at);
   }
 
   @Get("discoveries/:id")

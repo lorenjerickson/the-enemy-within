@@ -137,3 +137,47 @@ for (const [where, stores] of [
     }
   });
 }
+
+/** F5d: the ways a discovery is revealed; checks as bands at a thing; overlapping ranges refused; a trigger's reveal step. */
+for (const [where, stores] of [
+  ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
+  ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
+] as const) {
+  test(`F5d ${where}: the skeleton's ring behind Investigation bands; holding it reveals more; a trigger reveals one`, async () => {
+    const s = await stores();
+    const t = await setUp([], new Outbox(), s.repos);
+    try {
+      const loren = await t.token("email|loren", "loren@example.test");
+      await t.call("/me", loren);
+      const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id as string;
+      const at = `/worlds/${w}`;
+      const { NEW_CREATURE } = await import("@wanderlust/contracts");
+      const skeleton = (await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Skeleton" } } })).body;
+      const ring = (await t.call(`${at}/items`, loren, { method: "POST", json: { fields: { name: "Golden ring", type: "utility", description: "", image: null, value: 50, rarity: "uncommon", quality: "fine" } } })).body;
+      const band = (name: string, from: number, to: number | null) =>
+        t.call(`${at}/discoveries`, loren, { method: "POST", json: { fields: { name, on: [{ kind: "creature", id: skeleton.id }], paths: [{ kind: "encounter", who: { kind: "creature", id: skeleton.id }, check: { roll: "skill:Investigation", from, to } }] } } });
+      const low = await band("Just bones", 1, 11);
+      assert.equal(low.status, 201, JSON.stringify(low.body));
+      const high = await band("A ring on its finger", 12, null);
+      assert.equal(high.status, 201, JSON.stringify(high.body));
+      const clash = await band("A second look", 10, 14);
+      assert.equal(clash.status, 400);
+      assert.match(clash.body.message, /^10 to 14 overlaps (Just bones's 1 to 11|A ring on its finger's 12 and up) on the same check: a total can reveal only one discovery\.$/);
+      const checks = (await t.call(`${at}/discoveries/checks?at=${skeleton.id}`, loren)).body;
+      assert.deepEqual(checks.map((c: { roll: string; bands: { from: number; to: number | null; discovery: { name: string } }[] }) => [c.roll, c.bands.map((b) => [b.from, b.to, b.discovery.name])]),
+        [["skill:Investigation", [[1, 11, "Just bones"], [12, null, "A ring on its finger"]]]]);
+      const held = await t.call(`${at}/discoveries`, loren, { method: "POST", json: { fields: { name: "The duke's crest", paths: [{ kind: "possession", item: ring.id, check: null }] } } });
+      assert.equal(held.status, 201, JSON.stringify(held.body));
+      assert.deepEqual([(held.body as Discovery).fields.paths, (held.body as Discovery).names[ring.id]], [[{ kind: "possession", item: ring.id, check: null }], "Golden ring"]);
+
+      const place = (await t.call(`${at}/locations`, loren, { method: "POST", json: { fields: { name: "The crypt", description: "", parent: null } } })).body as Location;
+      const floor = (await t.call(`${at}/levels`, loren, { method: "POST", json: { fields: { name: "Crypt floor", location: place.id }, place: null } })).body as Level;
+      const trig = await t.call(`${at}/triggers`, loren, { method: "POST", json: { fields: { level: floor.id, name: "Crypt door", shape: { kind: "thing", at: { x: 2, y: 2 } }, fires: ["interact"], steps: [{ do: "reveal", target: held.body.id }] } } });
+      assert.equal(trig.status, 201, JSON.stringify(trig.body));
+      assert.deepEqual(((await t.call(`${at}/discoveries/${held.body.id}`, loren)).body as Discovery).triggers.map((x) => x.name), ["Crypt door"]);
+    } finally {
+      await t.app.close();
+      await s.drop();
+    }
+  });
+}
