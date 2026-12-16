@@ -38,7 +38,7 @@ const LINKS = {
 } as const satisfies Record<string, readonly [ArtifactKind, string]>;
 type LinkKind = keyof typeof LINKS;
 
-function fieldsOf(f: FoldedArtifact<"objective">): ObjectiveFields {
+export function objectiveFieldsOf(f: FoldedArtifact<"objective">): ObjectiveFields {
   const raw = f.fields as Record<string, unknown>;
   const all = (k: LinkKind) => f.links.filter((l) => l.kind === k).map((l) => l.to as string);
   const one = (k: LinkKind) => all(k)[0] ?? null;
@@ -78,7 +78,7 @@ class Objectives {
 
   protected all = (s: ReadScope) => this.repos.authoring.list(s, "objective");
   protected async view(s: ReadScope, f: FoldedArtifact<"objective">): Promise<Objective> {
-    const fields = fieldsOf(f);
+    const fields = objectiveFieldsOf(f);
     const names: Record<string, string> = {};
     for (const l of f.links) {
       const kind = LINKS[l.kind as LinkKind]?.[0];
@@ -158,7 +158,7 @@ class AuthoredObjectives extends Objectives {
     const changes = ChangeObjective.parse(body).fields;
     const current = await this.repos.authoring.get(s, "objective", id as ArtifactId);
     if (!current) throw notFound();
-    const f = { ...fieldsOf(current), ...changes };
+    const f = { ...objectiveFieldsOf(current), ...changes };
     await this.check(s, f, id);
     const revised = await this.worded(f.name, () => this.repos.authoring.revise(s, "objective", id as ArtifactId, ifMatch(req), {
       fields: stored(f) as never,
@@ -251,7 +251,7 @@ export class RunObjectivesController extends Objectives {
     const changes = ChangeObjective.parse(body).fields;
     const current = await this.own(s, id);
     if (ifMatch(req) !== current.base) throw invalid("Someone changed this objective since you opened it: look again.");
-    const f = { ...fieldsOf(current), ...changes };
+    const f = { ...objectiveFieldsOf(current), ...changes };
     await this.check(s, f, id);
     await this.record(s, { type: "RunObjectiveWritten", id, made: false, fields: stored(f), gmFields: { text: f.gmText }, links: linksOf(f) });
     return this.view(s, (await this.repos.authoring.get(s, "objective", id as ArtifactId))!);

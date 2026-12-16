@@ -116,7 +116,7 @@ const range = (c: { from: number; to: number | null }) => (c.to === null ? `${c.
 
 const veracitiesOf = (grants: Grant[]) => grants.map((g) => (g.kind === "assertion" ? g.veracity : null));
 
-function fieldsOf(f: FoldedArtifact<"discovery">): DiscoveryFields {
+export function discoveryFieldsOf(f: FoldedArtifact<"discovery">): DiscoveryFields {
   const raw = f.fields as Record<string, unknown>;
   return {
     name: f.fields.name,
@@ -169,7 +169,7 @@ class Discoveries {
   }
   protected async view(s: ReadScope, f: FoldedArtifact<"discovery">, levels?: Map<string, string>): Promise<Discovery> {
     const ls = levels ?? (await this.levelNames(s));
-    const fields = fieldsOf(f);
+    const fields = discoveryFieldsOf(f);
     const spot = (await this.repos.authoring.list(s, "discovery_placement")).find((x) => x.links.some((l) => l.kind === "discovery" && l.to === f.id));
     const level = spot?.links.find((l) => l.kind === "level")?.to;
     const names: Record<string, string> = {};
@@ -245,7 +245,7 @@ class Discoveries {
     if (!mine.length) return;
     for (const other of await this.repos.authoring.list(s, "discovery")) {
       if (other.id === self) continue;
-      const o = fieldsOf(other as FoldedArtifact<"discovery">);
+      const o = discoveryFieldsOf(other as FoldedArtifact<"discovery">);
       for (const p of o.paths) {
         if (!p.check) continue;
         const at = checkedAt(p, o.on);
@@ -258,7 +258,7 @@ class Discoveries {
   protected async checksAt(s: ReadScope, thing: string): Promise<ThingCheck[]> {
     const byRoll = new Map<string, ThingCheck["bands"]>();
     for (const d of await this.repos.authoring.list(s, "discovery")) {
-      const o = fieldsOf(d as FoldedArtifact<"discovery">);
+      const o = discoveryFieldsOf(d as FoldedArtifact<"discovery">);
       for (const p of o.paths) if (p.check && checkedAt(p, o.on) === thing)
         byRoll.set(p.check.roll, [...(byRoll.get(p.check.roll) ?? []), { from: p.check.from, to: p.check.to, discovery: { id: d.id, name: o.name }, path: p.kind }]);
     }
@@ -357,7 +357,7 @@ class AuthoredDiscoveries extends Discoveries {
     const changes = ChangeDiscovery.parse(body).fields;
     const current = await this.repos.authoring.get(s, "discovery", id as ArtifactId);
     if (!current) throw notFound();
-    const f = { ...fieldsOf(current), ...changes };
+    const f = { ...discoveryFieldsOf(current), ...changes };
     const w = written(f, await this.check(s, f, id));
     const revised = await this.worded(f.name, () => this.repos.authoring.revise(s, "discovery", id as ArtifactId, ifMatch(req), {
       fields: w.fields as never, gmFields: w.gmFields, links: w.links,
@@ -467,7 +467,7 @@ export class RunDiscoveriesController extends Discoveries {
     const changes = ChangeDiscovery.parse(body).fields;
     const current = await this.own(s, id);
     if (ifMatch(req) !== current.base) throw invalid("Someone changed this discovery since you opened it: look again.");
-    const f = { ...fieldsOf(current), ...changes };
+    const f = { ...discoveryFieldsOf(current), ...changes };
     const w = written(f, await this.check(s, f, id));
     await this.record(s, { type: "RunDiscoveryWritten", id, made: false, ...w });
     return this.view(s, (await this.repos.authoring.get(s, "discovery", id as ArtifactId))!);

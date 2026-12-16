@@ -81,3 +81,66 @@ for (const [where, stores] of [
     }
   });
 }
+
+/** F5e1: the GM reveals by hand in a run: what it gives whom, the objective it assigns and completes (and its reward), taking it back. */
+for (const [where, stores] of [
+  ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
+  ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
+] as const) {
+  test(`F5e1 ${where}: Wren finds the ring; the errand is assigned and done at once; the thanks follow; Mogo forgets`, async () => {
+    const s = await stores();
+    const t = await setUp([], new Outbox(), s.repos);
+    try {
+      const loren = await t.token("email|loren", "loren@example.test");
+      await t.call("/me", loren);
+      const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id as string;
+      const at = `/worlds/${w}`;
+      const { NEW_CREATURE } = await import("@wanderlust/contracts");
+      const scout = (await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Scout" } } })).body;
+      const ring = (await t.call(`${at}/items`, loren, { method: "POST", json: { fields: { name: "Golden ring", type: "utility", description: "", image: null, value: 50, rarity: "uncommon", quality: "fine" } } })).body;
+      const thanks = (await t.call(`${at}/discoveries`, loren, { method: "POST", json: { fields: { name: "The duke's thanks" } } })).body;
+      const errand = (await t.call(`${at}/objectives`, loren, { method: "POST", json: { fields: { name: "Return the ring", reward: { text: "", discovery: thanks.id, script: null } } } })).body;
+      const hold = (await t.call(`${at}/objectives`, loren, { method: "POST", json: { fields: { name: "Hold the line" } } })).body;
+      const clue = (await t.call(`${at}/discoveries`, loren, { method: "POST", json: { fields: { name: "A ring on its finger", grants: [
+        { kind: "item", item: ring.id, quantity: 1, to: "revealer" },
+        { kind: "assertion", subject: null, statement: "The duke wants it back.", holder: "", veracity: "truth", to: "learners" },
+        { kind: "objective", objective: errand.id, to: "learners" },
+      ] } } })).body;
+      const e2 = (await t.call(`${at}/objectives/${errand.id}`, loren)).body;
+      assert.equal((await t.call(`${at}/objectives/${errand.id}`, loren, { method: "PATCH", ifMatch: e2.revision, json: { fields: { completedBy: [clue.id] } } })).status, 200);
+      await t.call(`${at}/versions`, loren, { method: "POST", json: {} });
+      const c = (await t.call(`${at}/campaigns`, loren, { method: "POST", json: { name: "Shadows" } })).body.id as string;
+      const ca = `${at}/campaigns/${c}`;
+      const wren = (await t.call(`${ca}/characters`, loren, { method: "POST", json: { fields: { name: "Wren", creature: scout.id, rank: null } } })).body;
+      const mogo = (await t.call(`${ca}/characters`, loren, { method: "POST", json: { fields: { name: "Mogo", creature: scout.id, rank: null } } })).body;
+      await t.call(`${ca}/versions`, loren, { method: "POST", json: {} });
+      const ra = `${ca}/runs/${(await t.call(`${ca}/runs`, loren, { method: "POST", json: { name: "Night one" } })).body.id}`;
+
+      const wrong = await t.call(`${ra}/discoveries/${clue.id}/reveals`, loren, { method: "POST", json: { to: [mogo.id], revealer: wren.id, how: "table" } });
+      assert.deepEqual([wrong.status, wrong.body.message], [400, "The one who revealed it is one of those it's revealed to."]);
+      const r = await t.call(`${ra}/discoveries/${clue.id}/reveals`, loren, { method: "POST", json: { to: [wren.id, mogo.id], revealer: wren.id, how: "table" } });
+      assert.equal(r.status, 201, JSON.stringify(r.body));
+      assert.deepEqual(r.body.given.map((g: { grant: { kind: string }; to: { name: string }[] }) => [g.grant.kind, g.to.map((x) => x.name)]),
+        [["item", ["Wren"]], ["assertion", ["Wren", "Mogo"]], ["objective", ["Wren", "Mogo"]]]);
+      assert.equal(r.body.names[ring.id], "Golden ring");
+      assert.deepEqual((await t.call(`${ra}/objectives/${errand.id}/state`, loren)).body, { state: "succeeded", to: [{ id: wren.id, name: "Wren" }, { id: mogo.id, name: "Mogo" }] });
+      const learned = (id: string) => t.call(`${ra}/characters/${id}/learned`, loren).then((x) => x.body.map((v: { discovery: { name: string } }) => v.discovery.name));
+      assert.deepEqual(await learned(wren.id), ["A ring on its finger", "The duke's thanks"]);
+
+      const back = await t.call(`${ra}/reveals/${r.body.id}/retract`, loren, { method: "POST", json: { from: [mogo.id] } });
+      assert.equal(back.status, 201, JSON.stringify(back.body));
+      assert.deepEqual(await learned(mogo.id), ["The duke's thanks"]);
+      assert.deepEqual(back.body.given[1].to.map((x: { name: string }) => x.name), ["Wren"]);
+
+      assert.equal((await t.call(`${ra}/objectives/${hold.id}/settle`, loren, { method: "POST", json: { outcome: "failed" } })).status, 400, "settling needs it assigned");
+      assert.equal((await t.call(`${ra}/objectives/${hold.id}/assign`, loren, { method: "POST", json: { to: null } })).status, 201);
+      const failed = await t.call(`${ra}/objectives/${hold.id}/settle`, loren, { method: "POST", json: { outcome: "failed" } });
+      assert.deepEqual([failed.status, failed.body], [201, { state: "failed", to: null }]);
+      const log = (await t.call(`${ra}`, loren)).body;
+      assert.ok(JSON.stringify(log).includes("reveal"), "the run's log has the reveals");
+    } finally {
+      await t.app.close();
+      await s.drop();
+    }
+  });
+}

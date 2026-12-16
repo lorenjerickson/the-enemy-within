@@ -52,7 +52,21 @@ export type RunEvent =
   /** F5b: an objective the GM made or changed in the run, written like a discovery (its GM notes are `gmFields`). */
   | { type: "RunObjectiveWritten"; id: string; made: boolean; fields: Record<string, unknown>; gmFields: Record<string, unknown>; links: RunLink[] }
   /** F5b: an objective made in the run, removed (a tombstone). */
-  | { type: "RunObjectiveRemoved"; id: string; name: string };
+  | { type: "RunObjectiveRemoved"; id: string; name: string }
+  /**
+   * F5e (decision 1): a discovery revealed to characters (`to`), by one of them or none (`revealer`), by hand ("table")
+   * or a path's kind; `given` is what each grant gave, and to whom, worked out when revealed (decision 2).
+   */
+  | { type: "DiscoveryRevealed"; reveal: string; discovery: string; name: string; to: string[]; revealer: string | null; how: string; given: RevealGiven[] }
+  /** F5e: a reveal taken back from characters, and what it gave them with it. */
+  | { type: "RevealRetracted"; reveal: string; name: string; from: string[] }
+  /** F5e: an objective assigned in the run, to characters, or to the whole party (`to` null); `by` the reveal that assigned it, if one did. */
+  | { type: "ObjectiveAssigned"; objective: string; name: string; to: string[] | null; by: string | null }
+  /** F5e: an objective settled; `by` the reveal that completed it, if one did. */
+  | { type: "ObjectiveSettled"; objective: string; name: string; outcome: "succeeded" | "failed"; by: string | null };
+
+/** F5e: one grant of a reveal (its own fields, as the discovery had them) and the characters it went to. */
+export type RevealGiven = { grant: Record<string, unknown>; to: string[] };
 
 /** F4e: a token where it starts: on a level, at a spot in feet; a creature or a character, from a placement or set out in the party's start. */
 export type RunToken = { id: string; level: string; at: { x: number; y: number }; name: string; of: { kind: "creature" | "character"; id: string }; from: "placement" | "party" };
@@ -108,7 +122,11 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "RunDiscoveryWritten":
     case "RunDiscoveryRemoved":
     case "RunObjectiveWritten":
-    case "RunObjectiveRemoved": return s;
+    case "RunObjectiveRemoved":
+    case "DiscoveryRevealed":
+    case "RevealRetracted":
+    case "ObjectiveAssigned":
+    case "ObjectiveSettled": return s;
   }
 }
 
@@ -121,6 +139,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
 export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
+  e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */

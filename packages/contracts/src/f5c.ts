@@ -76,3 +76,34 @@ export type Path = z.infer<typeof Path>;
 export const Band = z.object({ from: z.number(), to: z.number().nullable(), discovery: z.object({ id: Id, name: z.string() }), path: z.enum(PATH_KINDS) });
 export const ThingCheck = z.object({ roll: z.string(), bands: z.array(Band) });
 export type ThingCheck = z.infer<typeof ThingCheck>;
+
+// ── F5e: reveals in a run (f5-tasks.md F5e, decisions 1–3) ──
+
+/** How a discovery was revealed: by the GM's hand at the table, or one of its paths. */
+export const REVEAL_HOWS = ["table", ...PATH_KINDS] as const;
+export const RevealHow = z.enum(REVEAL_HOWS);
+export type RevealHow = z.infer<typeof RevealHow>;
+export const REVEAL_HOW_LABELS: Record<RevealHow, string> = { table: "By you, at the table", ...PATH_LABELS };
+
+/** The GM reveals a discovery to characters in the run, one of them (or none) revealing it. */
+export const RevealDiscovery = z.object({ to: z.array(Id).min(1).max(50), revealer: Id.nullable(), how: RevealHow });
+export type RevealDiscovery = z.infer<typeof RevealDiscovery>;
+export const RetractReveal = z.object({ from: z.array(Id).min(1).max(50) });
+
+const Named = z.object({ id: Id, name: z.string() });
+/** One reveal as the GM reads it: to whom (those it was taken back from marked), and what each grant gave whom. */
+export const Reveal = z.object({
+  id: Id, discovery: Named, how: RevealHow, revealer: Named.nullable(),
+  to: z.array(Named.extend({ retracted: z.boolean() })),
+  given: z.array(z.object({ grant: Grant, to: z.array(Named) })),
+  /** What its grants point at, by id (as a discovery's `names`). */
+  names: z.record(z.string(), z.string()),
+});
+export type Reveal = z.infer<typeof Reveal>;
+
+export const OBJECTIVE_STATES = ["open", "assigned", "succeeded", "failed"] as const;
+/** An objective's state in a run, and whom it was assigned to (null: the whole party). */
+export const ObjectiveState = z.object({ state: z.enum(OBJECTIVE_STATES), to: z.array(Named).nullable() });
+export type ObjectiveState = z.infer<typeof ObjectiveState>;
+export const AssignObjective = z.object({ to: z.array(Id).max(50).nullable() });
+export const SettleObjective = z.object({ outcome: z.enum(["succeeded", "failed"]) });

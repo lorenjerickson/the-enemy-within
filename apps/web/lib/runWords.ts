@@ -50,6 +50,8 @@ export function logLine(e: LogEntry): string {
       }
     }
     case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
+    case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
+    case "objective-state": return w.how === "assigned" ? `Assigned the objective ${w.name}` : `The objective ${w.name} ${w.how}`;
     case "objective": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the objective ${w.name} in this run`;
     case "character": return w.how === "made" ? `Made ${w.name ?? "a character"} in this run` : w.how === "changed" ? `Changed ${w.name ?? "a character"} in this run` : "Gave a character back to the campaign's";
   }
