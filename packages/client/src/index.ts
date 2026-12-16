@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
+import { Discovery, DiscoverySpot, AttachableThing, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields } from "@wanderlust/contracts";
 
 /**
@@ -287,6 +287,9 @@ export function wanderlustClient(o: ClientOptions) {
        * in a save's `own`, null gives a field back to the creature.
        */
       characters: charactersAt(base),
+      discoveries: discoveriesAt(base),
+      /** F5a: discoveries' spots on a level (one each, the GM's). */
+      discoverySpots: partsAt<DiscoverySpot, DiscoverySpotFields>(base, "discovery-spots", DiscoverySpot),
       /** F3c1: the campaign's players, for its GM (a world has none: not found there). */
       players: {
         list: () => call("GET", `${base}/players`, CampaignPlayers),
@@ -325,6 +328,15 @@ export function wanderlustClient(o: ClientOptions) {
     revert: (loaded: T) => call("DELETE", `${base}/${path}/${id(loaded.id)}/overlay`, schema, undefined, loaded.revision),
   });
   /** The GM's characters at a campaign's or (F3d1) a run's address; a run's can also be given back to the campaign's. */
+  /** F5a: discoveries (a world's, a campaign's, a run's GM's); `on` lists those attached to one thing. */
+  const discoveriesAt = (base: string) => ({
+    list: (on?: string) => call("GET", `${base}/discoveries${on ? `?on=${id(on)}` : ""}`, z.array(Discovery)),
+    get: (discoveryId: string) => call("GET", `${base}/discoveries/${id(discoveryId)}`, Discovery),
+    attachable: (kind: Attachable) => call("GET", `${base}/discoveries/attachable?kind=${kind}`, z.array(AttachableThing)),
+    add: (fields: CreateDiscovery["fields"]) => call("POST", `${base}/discoveries`, Discovery, { fields }),
+    save: (loaded: Discovery, changes: ChangeDiscovery["fields"]) => call("PATCH", `${base}/discoveries/${id(loaded.id)}`, Discovery, { fields: changes }, loaded.revision),
+    remove: (loaded: Discovery) => call("DELETE", `${base}/discoveries/${id(loaded.id)}`, null, undefined, loaded.revision),
+  });
   const charactersAt = (base: string) => ({
     list: () => call("GET", `${base}/characters`, z.array(Character)),
     get: (characterId: string) => call("GET", `${base}/characters/${id(characterId)}`, Character),
@@ -345,6 +357,8 @@ export function wanderlustClient(o: ClientOptions) {
     /** F3d1: what its GM reads as the run sees it (creatures, ranks, items), and its characters. */
     drafts: drafts({ worldId, campaignId, runId }),
     characters: charactersAt(run(worldId, campaignId, runId)),
+    /** F5a: the run's discoveries, its own made by its events; the world's and campaign's read as its version has them. */
+    discoveries: discoveriesAt(run(worldId, campaignId, runId)),
     /** F3d2: the run's roster (its characters' health), the GM's Roll for a character's maximum, and changing health. */
     roster: () => call("GET", `${run(worldId, campaignId, runId)}/roster`, Roster),
     /** F4e: the run's tokens where they start (its GM's). */
