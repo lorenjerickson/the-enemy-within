@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@wanderlust/ui";
 import { notFound } from "next/navigation";
 import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
 import { must } from "../lib/api";
@@ -16,9 +17,9 @@ export async function ItemPage({ p, id }: { p: Place; id: string | null }) {
     item = await must(r);
   }
   return (
-    <section>
-      <p className="crumbs"><Link href={`${p.base}/items`}>{p.campaignName ? `${p.campaignName}: items` : "Items"}</Link></p>
-      <h2>{item ? item.fields.name : "New item"}</h2>
+    <section className="flex flex-col gap-4">
+      <Link href={`${p.base}/items`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All items</Link>
+      <h2 className="m-0 text-title text-fg">{item ? item.fields.name : "New item"}</h2>
       <ItemEditor key={item?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={item} images={await worldImages(p.scope.worldId)} effects={effects} actions={actions}
         discoveries={(await must(await drafts.discoveries.list())).map((d) => ({ id: d.id, name: d.fields.name }))} />
       {item && <DiscoveriesHere p={p} kind="item" id={item.id} />}

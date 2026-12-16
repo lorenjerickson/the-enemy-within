@@ -8,11 +8,18 @@ import { useLive } from "./useLive";
 import { useConfirm } from "./Confirm";
 import { uploadFile } from "../lib/upload";
 import { EffectsWhileEquipped, GearFields, ItemActions } from "./ItemGear";
+import { Button, Chip, Field, Input, Section, Select, TabbedEditor, Textarea } from "@wanderlust/ui";
 
 type Key = keyof ItemFields;
 const KEYS: Key[] = [
   "name", "type", "description", "image", "weight", "value", "rarity", "quality",
   "durability", "defense", "damage", "attack", "rangeFt", "hands", "slots", "stackable", "maxStack", "capacity", "size", "effects", "actions", "effectsRevealedBy",
+];
+/** The editor's tabs (U3, Q6; Figma Edit item: Overview, Modifiers, Artwork) and the fields each holds. */
+const TABS: [string, Key[]][] = [
+  ["overview", ["name", "type", "description", "weight", "value", "rarity", "quality"]],
+  ["modifiers", ["durability", "defense", "damage", "attack", "rangeFt", "hands", "slots", "stackable", "maxStack", "capacity", "size", "effects", "actions", "effectsRevealedBy"]],
+  ["artwork", ["image"]],
 ];
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const shown = (k: Key, v: unknown) =>
@@ -65,7 +72,8 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
 
   const changes = (): Partial<ItemFields> =>
     Object.fromEntries(KEYS.filter((k) => !same(form[k], loaded?.fields[k])).map((k) => [k, form[k]])) as Partial<ItemFields>;
-  const dirty = loaded ? Object.keys(changes()).length > 0 : true;
+  const pending = loaded ? changes() : {};
+  const dirty = loaded ? Object.keys(pending).length > 0 : true;
   const set = <K extends Key>(k: K, v: ItemFields[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   useLive(url, scope, (c) => {
@@ -137,7 +145,7 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
 
   const differs = conflict ? KEYS.filter((k) => k in conflict.mine && !same(conflict.mine[k], conflict.saved.fields[k])) : [];
   return (
-    <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
@@ -159,54 +167,95 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
           </div>
         </section>
       )}
-      <fieldset disabled={busy}>
-        {picture(form.image) ? <img src={picture(form.image)!.url} alt="" className="picture large" /> : null}
-        <label>Name <input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={120} autoFocus={!initial} /></label>
-        <label>Type
-          <select value={form.type} onChange={(e) => set("type", e.target.value as ItemFields["type"])}>
-            {Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
-        <label>Description <textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={4000} /></label>
-        <div className="row" role="group" aria-label="Image">
-          <span>Image{form.image ? `: ${picture(form.image)?.name ?? "a picture"}` : ""}</span>
-          <button type="button" className="secondary small" onClick={() => chooser.current?.showModal()}>Choose from media</button>
-          <button type="button" className="secondary small" onClick={() => file.current?.click()}>Upload new</button>
-          {form.image && <button type="button" className="secondary small" onClick={() => set("image", null)}>No image</button>}
-          <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadNew(f); }} />
-        </div>
-        {sending && <p role="status">Uploading {sending.name}: {Math.round(sending.p * 100)}% <progress max={1} value={sending.p} /></p>}
-        <div className="row">
-          <label>Weight <input type="number" min={0} step="any" value={form.weight ?? ""}
-            onChange={(e) => set("weight", e.target.value === "" ? undefined : Number(e.target.value))} /></label>
-          <label>Value <input type="number" min={0} step={1} value={form.value} onChange={(e) => set("value", Number(e.target.value || 0))} /></label>
-          <label>Rarity
-            <select value={form.rarity} onChange={(e) => set("rarity", e.target.value as ItemFields["rarity"])}>
-              {Object.entries(RARITIES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <label>Quality
-            <select value={form.quality} onChange={(e) => set("quality", e.target.value as ItemFields["quality"])}>
-              {Object.entries(QUALITIES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-        </div>
-        <GearFields form={form} set={set} />
-        <EffectsWhileEquipped form={form} set={set} effects={effects} />
-        <label>Its effects are secret until <select value={form.effectsRevealedBy ?? ""} onChange={(e) => set("effectsRevealedBy", e.target.value || null)}>
-          <option value="">(Not secret: players see them)</option>
-          {discoveries.map((d) => <option key={d.id} value={d.id}>{d.name} is revealed</option>)}
-        </select></label>
-        <ItemActions form={form} set={set} effects={effects} actions={actions} scope={scope} base={base} />
-        {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-        {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
-        <p className="actions">
-          <button type="submit" disabled={!dirty}>Save</button>
-          {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world's</button>}
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
-        </p>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <TabbedEditor
+          label="Item"
+          changed={TABS.filter(([, keys]) => keys.some((k) => k in pending)).map(([key]) => key)}
+          tabs={[
+            {
+              key: "overview", label: "Overview", content: (
+                <>
+                  <Section title="Details">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Field id="item-name" label="Name" required><Input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={120} autoFocus={!initial} /></Field>
+                      <Field id="item-type" label="Type">
+                        <Select value={form.type} onChange={(e) => set("type", e.target.value as ItemFields["type"])}>
+                          {Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </Select>
+                      </Field>
+                    </div>
+                    <Field id="item-description" label="Description"><Textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={4000} /></Field>
+                  </Section>
+                  <Section title="Worth and make">
+                    <div className="grid gap-4 md:grid-cols-4">
+                      <Field id="item-weight" label="Weight"><Input type="number" min={0} step="any" value={form.weight ?? ""} onChange={(e) => set("weight", e.target.value === "" ? undefined : Number(e.target.value))} /></Field>
+                      <Field id="item-value" label="Value"><Input type="number" min={0} step={1} value={form.value} onChange={(e) => set("value", Number(e.target.value || 0))} /></Field>
+                      <Field id="item-rarity" label="Rarity">
+                        <Select value={form.rarity} onChange={(e) => set("rarity", e.target.value as ItemFields["rarity"])}>
+                          {Object.entries(RARITIES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </Select>
+                      </Field>
+                      <Field id="item-quality" label="Quality">
+                        <Select value={form.quality} onChange={(e) => set("quality", e.target.value as ItemFields["quality"])}>
+                          {Object.entries(QUALITIES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </Select>
+                      </Field>
+                    </div>
+                  </Section>
+                  {loaded?.origin === "changed-here" && <Chip tone="amber">Changed in this campaign</Chip>}
+                  {scope.campaignId && loaded?.origin === "campaign" && <Chip tone="teal">This campaign&apos;s</Chip>}
+                </>
+              ),
+            },
+            {
+              key: "modifiers", label: "Modifiers", content: (
+                <>
+                  <Section title="Gear" description="How it's carried, worn and used."><GearFields form={form} set={set} /></Section>
+                  <Section title="While equipped"><EffectsWhileEquipped form={form} set={set} effects={effects} /></Section>
+                  <Section title="Secret effects">
+                    <Field id="item-secret" label="Its effects are secret until" hint="Players see an item's effects unless a discovery keeps them secret.">
+                      <Select value={form.effectsRevealedBy ?? ""} onChange={(e) => set("effectsRevealedBy", e.target.value || null)}>
+                        <option value="">(Not secret: players see them)</option>
+                        {discoveries.map((d) => <option key={d.id} value={d.id}>{d.name} is revealed</option>)}
+                      </Select>
+                    </Field>
+                  </Section>
+                  <Section title="Actions"><ItemActions form={form} set={set} effects={effects} actions={actions} scope={scope} base={base} /></Section>
+                </>
+              ),
+            },
+            {
+              key: "artwork", label: "Artwork", content: (
+                <Section title="Artwork" description="The picture on the item's card and wherever it's shown.">
+                  <div className="flex flex-col gap-4 md:flex-row md:items-start">
+                    <span className="grid aspect-square w-full max-w-[280px] place-items-center overflow-hidden rounded-[8px] bg-surface-2 text-small text-fg-muted">
+                      {picture(form.image) ? <img src={picture(form.image)!.url} alt="" className="size-full object-cover" /> : "No image"}
+                    </span>
+                    <span className="flex flex-col gap-2" role="group" aria-label="Image">
+                      <span className="text-body text-fg-secondary">{form.image ? picture(form.image)?.name ?? "A picture" : "No image chosen."}</span>
+                      <span className="flex flex-wrap gap-2">
+                        <Button onClick={() => chooser.current?.showModal()}>Choose from media</Button>
+                        <Button icon="upload" onClick={() => file.current?.click()}>Upload new</Button>
+                        {form.image && <Button kind="ghost" onClick={() => set("image", null)}>No image</Button>}
+                      </span>
+                      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadNew(f); }} />
+                      {sending && <span role="status" className="text-small text-fg-secondary">Uploading {sending.name}: {Math.round(sending.p * 100)}% <progress max={1} value={sending.p} /></span>}
+                    </span>
+                  </div>
+                </Section>
+              ),
+            },
+          ]}
+          footer={
+            <>
+              {note && <span className={note.error ? "mr-auto text-small text-danger" : "mr-auto text-small text-success"} role="status">{note.text}</span>}
+              {loaded && <Button kind="danger" onClick={remove}>Remove</Button>}
+              {loaded?.origin === "changed-here" && <Button onClick={revert}>Revert to the world&apos;s</Button>}
+              <Button kind="primary" type="submit" disabled={!dirty}>{loaded ? "Save item" : "Add item"}</Button>
+            </>
+          }
+        />
       </fieldset>
-      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
       <dialog ref={chooser} className="confirm media-picker" aria-labelledby="picker-title">
         <h2 id="picker-title">Choose from media</h2>
         {images.length ? (
