@@ -99,6 +99,7 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("character"), how: z.enum(["made", "changed", "given-back"]), name: z.string().nullable() }),
     /** F5a: a discovery the GM made, changed or removed in the run. */
     z.object({ type: z.literal("discovery"), how: z.enum(["made", "changed", "removed"]), name: z.string() }),
+    z.object({ type: z.literal("objective"), how: z.enum(["made", "changed", "removed"]), name: z.string() }),
     /** F4e: the run's tokens set out from the placements and the party's start, when it's made or updated (GM only). */
     z.object({ type: z.literal("tokens"), why: z.enum(["made", "updated"]), count: z.number().int().nonnegative() }),
     z.object({ type: z.literal("health"), name: z.string(), how: z.enum(["rolled", "damage", "heal", "temporary", "restore"]), amount: z.number(), current: z.number(), temporary: z.number(), rolls: z.array(z.number()) }),

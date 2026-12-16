@@ -748,9 +748,10 @@ export function postgresRepositories(pool: pg.Pool) {
   };
   /** F3d (D22), F5a: what a run's character and discovery events write in the run's layer, in the append's transaction. */
   const projectIn = async (c: Client, s: RunScope, e: RunEvent) => {
-    const written = e.type === "RunCharacterWritten" || e.type === "RunDiscoveryWritten";
-    if (!written && e.type !== "RunCharacterGivenBack" && e.type !== "RunDiscoveryRemoved") return;
-    const kind = e.type.startsWith("RunDiscovery") ? "discovery" : "character";
+    const written = e.type === "RunCharacterWritten" || e.type === "RunDiscoveryWritten" || e.type === "RunObjectiveWritten";
+    const removed = e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveRemoved";
+    if (!written && !removed && e.type !== "RunCharacterGivenBack") return;
+    const kind = e.type.startsWith("RunDiscovery") ? "discovery" : e.type.startsWith("RunObjective") ? "objective" : "character";
     const layer = await layerId(c, "run", s.runId);
     const id = e.id as ArtifactId;
     if (written && e.made)
@@ -760,10 +761,10 @@ export function postgresRepositories(pool: pg.Pool) {
     const number = ((await c.query("SELECT max(number) AS n FROM revision WHERE layer_id = $1 AND artifact_id = $2", [layer, id])).rows[0]?.n ?? 0) + 1;
     if (written) {
       const prev = (await c.query("SELECT fields, gm_fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, number - 1])).rows[0];
-      const gm = e.type === "RunDiscoveryWritten" ? { ...(prev?.gm_fields ?? {}), ...e.gmFields } : null;
+      const gm = e.type !== "RunCharacterWritten" ? { ...(prev?.gm_fields ?? {}), ...e.gmFields } : null;
       await writeRevision(c, s, id, layer, number, { ...(prev?.fields ?? {}), ...e.fields }, gm);
       await writeLinks(c, s, layer, id, e.links.map((l) => ({ kind: l.kind, to: l.to as ArtifactId, gmOnly: l.gmOnly ?? false })), before);
-    } else if (e.type === "RunDiscoveryRemoved") {
+    } else if (removed) {
       await writeRevision(c, s, id, layer, number, {}, null, true);
     } else {
       await writeRevision(c, s, id, layer, number, {}, null);

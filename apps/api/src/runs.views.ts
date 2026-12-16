@@ -24,6 +24,8 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "TokensPlaced": return { type: "tokens", why: e.why, count: e.tokens.length };
     case "RunDiscoveryWritten": return { type: "discovery", how: e.made ? "made" : "changed", name: String(e.fields.name ?? "") };
     case "RunDiscoveryRemoved": return { type: "discovery", how: "removed", name: e.name };
+    case "RunObjectiveWritten": return { type: "objective", how: e.made ? "made" : "changed", name: String(e.fields.name ?? "") };
+    case "RunObjectiveRemoved": return { type: "objective", how: "removed", name: e.name };
     case "CharacterHealthSet": return { type: "health", name: e.name, how: e.how, amount: e.amount, current: e.current, temporary: e.temporary, rolls: [] };
   }
 };

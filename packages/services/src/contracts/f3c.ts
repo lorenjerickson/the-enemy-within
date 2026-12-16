@@ -186,5 +186,14 @@ export function runCharactersContract(make: MakeVersions) {
     assert.equal((await r.authoring.list(ca, "discovery")).length, 0); // the run's only
     await write("clue3", { type: "RunDiscoveryRemoved", id: clue, name: "Muddy boots" });
     assert.equal(await r.authoring.get(rs, "discovery", clue as never), undefined);
+
+    // F5b: an objective the GM makes and removes in the run, the same way.
+    const quest = newId();
+    await write("quest", { type: "RunObjectiveWritten", id: quest, made: true, fields: { name: "Find the butler", text: "Where did he go?", party: true }, gmFields: { text: "The cellar." }, links: [{ kind: "for", to: whiskers.id }] });
+    const q = (await r.authoring.get(rs, "objective", quest as never))!;
+    assert.deepEqual([q.kind, q.fields.name, q.gmFields?.text, q.origin, q.links.map((l) => l.to)], ["objective", "Find the butler", "The cellar.", "run", [whiskers.id]]);
+    assert.equal((await r.authoring.list(ca, "objective")).length, 0);
+    await write("quest2", { type: "RunObjectiveRemoved", id: quest, name: "Find the butler" });
+    assert.equal(await r.authoring.get(rs, "objective", quest as never), undefined);
   });
 }

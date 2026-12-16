@@ -48,7 +48,11 @@ export type RunEvent =
    */
   | { type: "RunDiscoveryWritten"; id: string; made: boolean; fields: Record<string, unknown>; gmFields: Record<string, unknown>; links: RunLink[] }
   /** F5a: a discovery made in the run, removed (a tombstone). */
-  | { type: "RunDiscoveryRemoved"; id: string; name: string };
+  | { type: "RunDiscoveryRemoved"; id: string; name: string }
+  /** F5b: an objective the GM made or changed in the run, written like a discovery (its GM notes are `gmFields`). */
+  | { type: "RunObjectiveWritten"; id: string; made: boolean; fields: Record<string, unknown>; gmFields: Record<string, unknown>; links: RunLink[] }
+  /** F5b: an objective made in the run, removed (a tombstone). */
+  | { type: "RunObjectiveRemoved"; id: string; name: string };
 
 /** F4e: a token where it starts: on a level, at a spot in feet; a creature or a character, from a placement or set out in the party's start. */
 export type RunToken = { id: string; level: string; at: { x: number; y: number }; name: string; of: { kind: "creature" | "character"; id: string }; from: "placement" | "party" };
@@ -102,7 +106,9 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "CharacterHealthSet":
     case "TokensPlaced":
     case "RunDiscoveryWritten":
-    case "RunDiscoveryRemoved": return s;
+    case "RunDiscoveryRemoved":
+    case "RunObjectiveWritten":
+    case "RunObjectiveRemoved": return s;
   }
 }
 
@@ -114,7 +120,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
 export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
-  e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" ||
+  e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */

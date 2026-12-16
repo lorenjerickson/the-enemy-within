@@ -46,7 +46,7 @@ export const ArtifactKind = z.enum(ARTIFACT_KINDS);
 export type ArtifactKind = z.infer<typeof ArtifactKind>;
 
 /** Kinds that can't be overlaid in a layer above the one that made them (G0b M42, G0d D9). */
-export const NOT_OVERLAID: readonly ArtifactKind[] = ["discovery"];
+export const NOT_OVERLAID: readonly ArtifactKind[] = ["discovery", "objective"];
 
 /** Who wrote an artifact or a revision (G0b M3). */
 export const AuthorRole = z.enum(["gm", "player"]);
@@ -296,6 +296,8 @@ export const PartyStartFields = z.object({ a: MapSpot, b: MapSpot }).catchall(Js
 /** F5a: a discovery (its GM text is its GM-only facet; what it's on are "on" links) and its spot on a level (links level, discovery). */
 export const DiscoveryFields = z.object({ name: z.string().min(1), text: z.string().optional() }).catchall(JsonValue);
 export const DiscoverySpotFields = z.object({ at: MapSpot }).catchall(JsonValue);
+/** F5b: an objective (its GM notes are its GM-only facet; whom it's for, what completes it, its scripts and discoveries are links). */
+export const ObjectiveFields = z.object({ name: z.string().min(1), text: z.string().optional(), party: z.boolean().optional() }).catchall(JsonValue);
 export const ControlFields = z.object({ edge: z.enum(["top", "right", "bottom", "left"]), label: z.string().min(1), icon: z.string().optional() }).catchall(JsonValue);
 
 /**
@@ -329,6 +331,7 @@ export const ARTIFACT_SHAPES = {
   trigger: TriggerFields,
   discovery: DiscoveryFields,
   discovery_placement: DiscoverySpotFields,
+  objective: ObjectiveFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */
