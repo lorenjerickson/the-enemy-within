@@ -140,6 +140,11 @@ Questions for Loren:
 1. "One of their existing characters": only ones they made in this campaign (for its other runs), or any of their
    characters in any world? Characters are built from a world's creatures and professions, so another world's don't
    fit. Recommended: this campaign's only, which means a player can have several characters in a campaign.
+   **Answered by Loren, 2026-12-16:** a character is "in" a campaign only while it's taking part in an active run of
+   that campaign; otherwise it's in the Tavern. So an existing character is any of the player's characters in the same
+   world that isn't already taking part in a campaign. (This changes F3c's model, where a character is made in a
+   campaign, one per player per campaign: characters become the player's, per world, and join a campaign through a
+   run.)
 2. Is an invitation to play always to a run, with the campaign implied? Recommended: yes.
 3. Who can invite someone to be a GM? Recommended: an admin only, as today.
 4. Can a player still join a run on their own, without an invitation? Recommended: no; joining is by invitation only.
