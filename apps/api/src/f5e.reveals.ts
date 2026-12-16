@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
 import {
-  AssignObjective, RetractReveal, RevealDiscovery, SettleObjective,
-  type Grant, type ObjectiveState, type Reveal, type RevealHow,
+  AssignObjective, RetractReveal, RevealDiscovery, RollCheck, SettleObjective,
+  type Grant, type RunCheck, type ObjectiveState, type Reveal, type RevealHow,
 } from "@wanderlust/contracts";
 import type { ArtifactId, ArtifactKind } from "@wanderlust/domain";
 import type { RevealGiven, RunEvent } from "@wanderlust/engine/run";
@@ -11,7 +11,9 @@ import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
-import { discoveryFieldsOf, thingName } from "./f5a.discoveries.ts";
+import { checkedAt, discoveryFieldsOf, pathTarget, thingName } from "./f5a.discoveries.ts";
+import { ATTRIBUTES, modifier, SKILLS_BY_ATTRIBUTE, type Attribute } from "@wanderlust/engine/attributes";
+import { serverDie } from "@wanderlust/services";
 import { objectiveFieldsOf } from "./f5b.objectives.ts";
 
 /**
@@ -21,6 +23,7 @@ import { objectiveFieldsOf } from "./f5b.objectives.ts";
  */
 
 type Revealed = Extract<RunEvent, { type: "DiscoveryRevealed" }>;
+type Rolled = Extract<RunEvent, { type: "CheckRolled" }>;
 /** What the run's events say so far: its reveals (and whom each was taken back from) and its objectives' states. */
 type Story = { reveals: Map<string, { e: Revealed; from: Set<string> }>; objectives: Map<string, { state: ObjectiveState["state"]; to: string[] | null }> };
 function storyOf(events: RunEvent[], story: Story = { reveals: new Map(), objectives: new Map() }): Story {
@@ -39,15 +42,15 @@ const knows = (story: Story, discovery: string) =>
 @Controller("worlds/:w/campaigns/:c/runs/:r")
 export class RunRevealsController {
   constructor(
-    @Inject(REPOS) private readonly repos: Repos,
+    @Inject(REPOS) protected readonly repos: Repos,
     @Inject(RUN_QUEUE) private readonly queue: RunQueue,
     @Inject(RunsGateway) private readonly gateway: RunsGateway,
   ) {}
-  private scope = (req: unknown) => signed(req).scope as RunScope;
+  protected scope = (req: unknown) => signed(req).scope as RunScope;
   private async story(s: RunScope) {
     return storyOf((await this.repos.runs.read(s)).map((r) => r.event as RunEvent));
   }
-  private async record(s: RunScope, events: RunEvent[]) {
+  protected async record(s: RunScope, events: RunEvent[]) {
     const appended = await this.queue.run(s.runId, s.userId, events[0]!.type, () =>
       this.repos.runs.append(s, { idempotencyKey: newId(), decide: (st) => (st.status === "ended" ? { ok: false, reason: "run-ended", message: "This run has ended." } : { ok: true, events }) }));
     await this.gateway.published(s, appended);
@@ -96,6 +99,9 @@ export class RunRevealsController {
       events.push(...(await this.settling(s, story, o.id, "succeeded", reveal, depth, to)));
     }
     return events;
+  }
+  protected revealingFor(s: RunScope, story: Story, id: string, to: string[], revealer: string | null, how: RevealHow) {
+    return this.revealing(s, story, id, to, revealer, how);
   }
   /** The events settling an objective, and revealing its reward's or penalty's discovery to those it's for. */
   private async settling(s: RunScope, story: Story, id: string, outcome: "succeeded" | "failed", by: string | null, depth = 0, revealedTo: string[] = []): Promise<RunEvent[]> {
@@ -211,4 +217,75 @@ export class RunRevealsController {
   }
 }
 
-export const F5E_CONTROLLERS = [RunRevealsController];
+/** The checks at a thing, by roll: each band's discovery and the path it's on (as f5a's checksAt). */
+async function bandsAt(repos: Repos, s: RunScope, at: string) {
+  const out: { roll: string; from: number; to: number | null; discovery: { id: string; name: string }; path: RunCheck["path"] }[] = [];
+  for (const d of await repos.authoring.list(s, "discovery")) {
+    const f = discoveryFieldsOf(d as FoldedArtifact<"discovery">);
+    for (const p of f.paths) if (p.check && checkedAt(p, f.on) === at) out.push({ roll: p.check.roll, from: p.check.from, to: p.check.to, discovery: { id: d.id, name: f.name }, path: p.kind });
+  }
+  return out.sort((a, b) => a.from - b.from);
+}
+
+/** F5e2: checks in a run, rolled by the GM for the run's characters (decision 5, until players join runs in F7). */
+@Controller("worlds/:w/campaigns/:c/runs/:r")
+export class RunChecksController extends RunRevealsController {
+  private rolls = async (s: RunScope) => (await this.repos.runs.read(s)).map((r) => r.event as RunEvent).filter((e): e is Rolled => e.type === "CheckRolled");
+
+  /** The checks a discovery's paths make, with the bands at each and who has rolled. */
+  @Get("discoveries/:id/checks")
+  async checks(@Req() req: unknown, @Param("id") id: string): Promise<RunCheck[]> {
+    const s = this.scope(req);
+    const d = await this.repos.authoring.get(s, "discovery", id as ArtifactId);
+    if (!d) throw notFound();
+    const f = discoveryFieldsOf(d as FoldedArtifact<"discovery">);
+    const rolls = await this.rolls(s);
+    const out: RunCheck[] = [];
+    for (const p of f.paths) {
+      const at = p.check && checkedAt(p, f.on);
+      if (!p.check || !at || out.some((c) => c.at.id === at && c.roll === p.check!.roll)) continue;
+      const kind = pathTarget(p)?.kind ?? f.on[0]?.kind;
+      const thing = kind ? await this.repos.authoring.get(s, kind as ArtifactKind, at as ArtifactId) : undefined;
+      const bands = (await bandsAt(this.repos, s, at)).filter((b) => b.roll === p.check!.roll).map(({ roll: _, ...b }) => b);
+      out.push({
+        at: { id: at, name: thing ? thingName(kind as never, thing) : "Gone" }, roll: p.check.roll, path: p.kind, bands,
+        rolled: rolls.filter((r) => r.at === at && r.roll === p.check!.roll).map((r) => ({
+          character: r.character, name: r.name, d20: r.d20, modifier: r.modifier, total: r.total,
+          revealed: r.discovery ? { id: r.discovery, name: bands.find((b) => b.discovery.id === r.discovery)?.discovery.name ?? "Gone" } : null,
+        })),
+      });
+    }
+    return out;
+  }
+
+  /** The GM rolls a check for a character: a d20 and their attribute's modifier (for a skill, the best of its attributes'); one roll per character per check (DR18). */
+  @Post("checks/roll")
+  @Needs({ changes: true })
+  async roll(@Req() req: unknown, @Body() body: unknown) {
+    const s = this.scope(req);
+    const { at, roll, character } = RollCheck.parse(body);
+    const c = await this.repos.authoring.get(s, "character", character as ArtifactId);
+    if (!c) throw invalid("There's no such character in this run.");
+    if ((await this.rolls(s)).some((r) => r.at === at && r.roll === roll && r.character === character)) throw invalid(`${c.fields.name} has rolled this check already: each character rolls a check once.`);
+    const bands = (await bandsAt(this.repos, s, at)).filter((b) => b.roll === roll);
+    if (!bands.length) throw invalid("There's no such check here.");
+    // Its own values are kept under the creature's field names (null: the creature's); its creature is a link (f3a).
+    const own = (c.fields as Record<string, unknown>).attributes as Partial<Record<Attribute, number>> | null | undefined;
+    const of_ = c.links.find((l) => l.kind === "creature")?.to;
+    const creature = of_ ? await this.repos.authoring.get(s, "creature", of_ as ArtifactId) : undefined;
+    const scores = { ...((creature?.fields as Record<string, unknown> | undefined)?.attributes as Record<string, number> | undefined), ...(own ?? {}) } as Record<string, number>;
+    const [kind, name] = roll.split(":") as [string, string];
+    const of = kind === "skill" ? ATTRIBUTES.filter((a) => SKILLS_BY_ATTRIBUTE[a].includes(name)) : kind === "attribute" ? [name as Attribute] : [];
+    const mod = of.length ? Math.max(...of.map((a) => modifier(scores[a] ?? 10))) : 0;
+    const d20 = serverDie(20);
+    const total = d20 + mod;
+    const band = bands.find((b) => total >= b.from && (b.to === null || total <= b.to));
+    const story = storyOf((await this.repos.runs.read(s)).map((r) => r.event as RunEvent));
+    const revealing = band ? await this.revealingFor(s, story, band.discovery.id, [character], character, band.path) : [];
+    const reveal = revealing.find((e): e is Revealed => e.type === "DiscoveryRevealed")?.reveal ?? null;
+    await this.record(s, [{ type: "CheckRolled", at, roll, character, name: c.fields.name, d20, modifier: mod, total, reveal, discovery: band?.discovery.id ?? null }, ...revealing]);
+    return { name: c.fields.name, d20, modifier: mod, total, revealed: band ? band.discovery : null };
+  }
+}
+
+export const F5E_CONTROLLERS = [RunChecksController];

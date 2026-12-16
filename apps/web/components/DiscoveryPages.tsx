@@ -4,7 +4,7 @@ import { Attachable, ATTACHABLE_LABELS, PATH_LABELS, type AttachedName, type Dis
 import { isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
 import { must } from "../lib/api";
 import { draftsAt, type Place } from "../lib/scope";
-import { DiscoveryForm, RevealPanel, grantLine } from "./DiscoveryForm";
+import { DiscoveryForm, RevealPanel, RunChecks, grantLine } from "./DiscoveryForm";
 import { api } from "../lib/api";
 import { REVEAL_HOW_LABELS } from "@wanderlust/contracts";
 
@@ -142,8 +142,14 @@ const inRun = async (p: Place) => (await api()).world(p.scope.worldId).campaign(
 /** F5e1: on a run's discovery, revealing it and its reveals. */
 async function InRun({ p, id }: { p: Place; id: string }) {
   const run = await inRun(p);
-  const [cast, reveals] = await Promise.all([run.characters.list().then(must), run.reveals.of(id).then(must)]);
-  return <RevealPanel scope={p.scope} discoveryId={id} cast={cast.map((c) => ({ id: c.id, name: c.fields.name }))} reveals={reveals} />;
+  const [cast, reveals, checks] = await Promise.all([run.characters.list().then(must), run.reveals.of(id).then(must), run.reveals.checks(id).then(must)]);
+  const who = cast.map((c) => ({ id: c.id, name: c.fields.name }));
+  return (
+    <>
+      <RunChecks scope={p.scope} checks={checks} cast={who} />
+      <RevealPanel scope={p.scope} discoveryId={id} cast={who} reveals={reveals} />
+    </>
+  );
 }
 
 /** F5e1: on a run's character, what it learned in this run and what that gave it. */

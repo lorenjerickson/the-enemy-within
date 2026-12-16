@@ -63,7 +63,11 @@ export type RunEvent =
   /** F5e: an objective assigned in the run, to characters, or to the whole party (`to` null); `by` the reveal that assigned it, if one did. */
   | { type: "ObjectiveAssigned"; objective: string; name: string; to: string[] | null; by: string | null }
   /** F5e: an objective settled; `by` the reveal that completed it, if one did. */
-  | { type: "ObjectiveSettled"; objective: string; name: string; outcome: "succeeded" | "failed"; by: string | null };
+  | { type: "ObjectiveSettled"; objective: string; name: string; outcome: "succeeded" | "failed"; by: string | null }
+  | CheckRolledEvent;
+
+/** F5e2: a check rolled for a character at a thing (the GM's, for the GM's characters): the d20, the modifier, the total, and the reveal it made (none: its total fell in no band). */
+export type CheckRolledEvent = { type: "CheckRolled"; at: string; roll: string; character: string; name: string; d20: number; modifier: number; total: number; reveal: string | null; discovery: string | null };
 
 /** F5e: one grant of a reveal (its own fields, as the discovery had them) and the characters it went to. */
 export type RevealGiven = { grant: Record<string, unknown>; to: string[] };
@@ -126,7 +130,8 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "DiscoveryRevealed":
     case "RevealRetracted":
     case "ObjectiveAssigned":
-    case "ObjectiveSettled": return s;
+    case "ObjectiveSettled":
+    case "CheckRolled": return s;
   }
 }
 
@@ -139,7 +144,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
 export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
-  e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" ||
+  e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */

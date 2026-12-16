@@ -5,9 +5,9 @@ import {
   ATTACHABLE, ATTACHABLE_LABELS, DEADLINE_UNITS, DEFAULT_RECIPIENT, GRANT_LABELS, PATH_KINDS, PATH_LABELS, type Path, type PathKind, RECIPIENTS, RECIPIENT_LABELS, VERACITIES,
   type Attachable, type AttachableThing, type AttachedName, type Discovery, type DeadlineUnit, type Grant, type GrantKind, type ScopeRef, type Veracity,
 } from "@wanderlust/contracts";
-import { REVEAL_HOWS, REVEAL_HOW_LABELS, type Reveal, type RevealHow } from "@wanderlust/contracts";
+import { REVEAL_HOWS, REVEAL_HOW_LABELS, type Reveal, type RevealHow, type RunCheck } from "@wanderlust/contracts";
 import { MODIFIER_TARGET_GROUPS, isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
-import { addDiscovery, attachableThings, removeDiscovery, saveDiscovery, revealDiscovery, retractReveal } from "../app/discoveries-actions";
+import { addDiscovery, attachableThings, removeDiscovery, saveDiscovery, revealDiscovery, retractReveal, rollCheck } from "../app/discoveries-actions";
 import { useConfirm } from "./Confirm";
 
 /**
@@ -492,6 +492,46 @@ export function RevealPanel({ scope, discoveryId, cast, reveals }: { scope: Scop
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** F5e2: the checks its paths make in the run: each character's roll (the GM's: all the run's characters are, until F7), the band revealed or nothing. */
+export function RunChecks({ scope, checks, cast }: { scope: ScopeRef; checks: RunCheck[]; cast: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const confirm = useConfirm();
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  if (!checks.length) return null;
+  const label = (roll: string) => (isModifierTarget(roll) ? targetLabel(roll) : roll);
+  const ask = async (c: RunCheck, who: { id: string; name: string }) => {
+    if (!(await confirm({ title: `Ask ${who.name} for a ${label(c.roll)} check (${c.at.name})?`, message: "You roll for your characters. Each character rolls a check once.", confirm: "Allow", cancel: "Cancel" }))) return;
+    start(async () => {
+      const r = await rollCheck(scope, { at: c.at.id, roll: c.roll, character: who.id });
+      setNote(r.ok ? `${r.value.name} rolled ${r.value.total} (${r.value.d20} on the die, ${r.value.modifier >= 0 ? "+" : ""}${r.value.modifier}): ${r.value.revealed ? `revealed ${r.value.revealed.name}` : "revealed nothing"}.` : r.message);
+      if (r.ok) router.refresh();
+    });
+  };
+  return (
+    <section className="field-block" aria-label="Checks in this run">
+      <h3>Checks in this run</h3>
+      {checks.map((c) => (
+        <div key={`${c.at.id}:${c.roll}`} className="check-bands">
+          <h4>{label(c.roll)} check at {c.at.name}</h4>
+          <ul className="plain">
+            {cast.map((who) => {
+              const done = c.rolled.find((r) => r.character === who.id);
+              return (
+                <li key={who.id}>
+                  {done ? <span>{who.name} rolled {done.total}: {done.revealed ? done.revealed.name : "nothing"}</span>
+                    : <button type="button" className="secondary small" disabled={busy} onClick={() => void ask(c, who)}>Ask {who.name} to roll</button>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {note && <p role="status">{note}</p>}
     </section>
   );
 }

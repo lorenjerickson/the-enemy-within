@@ -107,3 +107,14 @@ export const ObjectiveState = z.object({ state: z.enum(OBJECTIVE_STATES), to: z.
 export type ObjectiveState = z.infer<typeof ObjectiveState>;
 export const AssignObjective = z.object({ to: z.array(Id).max(50).nullable() });
 export const SettleObjective = z.object({ outcome: z.enum(["succeeded", "failed"]) });
+
+// ── F5e2: checks rolled in a run ──
+
+/** The GM rolls a check for one of the run's characters (all the GM's until players' characters join runs, F7). */
+export const RollCheck = z.object({ at: Id, roll: ModifierTarget, character: Id });
+/** A check at a thing, as the GM sees it on a discovery's page: its bands, and each character's roll if they've made one. */
+export const RunCheck = z.object({
+  at: z.object({ id: Id, name: z.string() }), roll: z.string(), path: z.enum(PATH_KINDS), bands: z.array(Band),
+  rolled: z.array(z.object({ character: Id, name: z.string(), d20: z.number(), modifier: z.number(), total: z.number(), revealed: z.object({ id: Id, name: z.string() }).nullable() })),
+});
+export type RunCheck = z.infer<typeof RunCheck>;

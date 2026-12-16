@@ -100,7 +100,7 @@ function pathsOf(f: FoldedArtifact<"discovery">): Path[] {
   });
 }
 /** What a path points at: its kind and id (none for proximity). */
-const pathTarget = (p: Path): { kind: string; id: string } | null =>
+export const pathTarget = (p: Path): { kind: string; id: string } | null =>
   p.kind === "npc" ? { kind: "character", id: p.character } : p.kind === "objective" ? { kind: "objective", id: p.objective }
   : p.kind === "encounter" ? p.who : p.kind === "interact" ? p.thing : p.kind === "proximity" ? null : { kind: "item", id: p.item };
 const storedPaths = (paths: Path[]) => paths.map((p): StoredPath => ({
@@ -109,7 +109,7 @@ const storedPaths = (paths: Path[]) => paths.map((p): StoredPath => ({
   ...(p.kind === "encounter" ? { whoKind: p.who.kind } : {}), ...(p.kind === "interact" ? { thingKind: p.thing.kind } : {}),
 }));
 /** The thing a path's check is at (F5d decision 5): its own target, or for proximity the first thing the discovery is on. */
-const checkedAt = (p: Path, on: DiscoveryFields["on"]) => pathTarget(p)?.id ?? on[0]?.id ?? null;
+export const checkedAt = (p: Path, on: DiscoveryFields["on"]) => pathTarget(p)?.id ?? on[0]?.id ?? null;
 const overlaps = (a: { from: number; to: number | null }, b: { from: number; to: number | null }) =>
   a.from <= (b.to ?? Infinity) && b.from <= (a.to ?? Infinity);
 const range = (c: { from: number; to: number | null }) => (c.to === null ? `${c.from} and up` : `${c.from} to ${c.to}`);

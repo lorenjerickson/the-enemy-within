@@ -144,3 +144,52 @@ for (const [where, stores] of [
     }
   });
 }
+
+/** F5e2: the GM rolls a check for a run character; the band its total falls in is revealed to them (or nothing); one roll each. */
+for (const [where, stores] of [
+  ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
+  ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
+] as const) {
+  test(`F5e2 ${where}: Wren meets the skeleton and rolls Perception: bones, a ring, or nothing; never twice`, async () => {
+    const s = await stores();
+    const t = await setUp([], new Outbox(), s.repos);
+    try {
+      const loren = await t.token("email|loren", "loren@example.test");
+      await t.call("/me", loren);
+      const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id as string;
+      const at = `/worlds/${w}`;
+      const { NEW_CREATURE } = await import("@wanderlust/contracts");
+      const scout = (await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Scout", attributes: { ...NEW_CREATURE.attributes, wisdom: 14 } } } })).body;
+      const skeleton = (await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Skeleton" } } })).body;
+      const band = (name: string, from: number, to: number | null) => t.call(`${at}/discoveries`, loren, { method: "POST", json: { fields: { name, on: [{ kind: "creature", id: skeleton.id }],
+        paths: [{ kind: "encounter", who: { kind: "creature", id: skeleton.id }, check: { roll: "skill:perception", from, to } }] } } }).then((r) => r.body);
+      const bones = await band("Just bones", 1, 10);
+      const ring = await band("A ring on its finger", 11, 17);
+      await t.call(`${at}/versions`, loren, { method: "POST", json: {} });
+      const c = (await t.call(`${at}/campaigns`, loren, { method: "POST", json: { name: "Shadows" } })).body.id as string;
+      const ca = `${at}/campaigns/${c}`;
+      const wren = (await t.call(`${ca}/characters`, loren, { method: "POST", json: { fields: { name: "Wren", creature: scout.id, rank: null } } })).body;
+      await t.call(`${ca}/versions`, loren, { method: "POST", json: {} });
+      const ra = `${ca}/runs/${(await t.call(`${ca}/runs`, loren, { method: "POST", json: { name: "Night one" } })).body.id}`;
+
+      const checks = (await t.call(`${ra}/discoveries/${ring.id}/checks`, loren)).body;
+      assert.deepEqual(checks.map((x: { at: { name: string }; roll: string; bands: { discovery: { name: string } }[] }) => [x.at.name, x.roll, x.bands.map((b) => b.discovery.name)]),
+        [["Skeleton", "skill:perception", ["Just bones", "A ring on its finger"]]]);
+      const rolled = await t.call(`${ra}/checks/roll`, loren, { method: "POST", json: { at: skeleton.id, roll: "skill:perception", character: wren.id } });
+      assert.equal(rolled.status, 201, JSON.stringify(rolled.body));
+      const r = rolled.body;
+      assert.equal(r.modifier, 2, `wisdom 14 gives Perception +2: ${JSON.stringify(r)}`);
+      assert.equal(r.total, r.d20 + 2);
+      const expected = r.total <= 10 ? "Just bones" : r.total <= 17 ? "A ring on its finger" : null;
+      assert.equal(r.revealed?.name ?? null, expected);
+      const learned = (await t.call(`${ra}/characters/${wren.id}/learned`, loren)).body.map((v: { discovery: { name: string } }) => v.discovery.name);
+      assert.deepEqual(learned, expected ? [expected] : []);
+      const again = await t.call(`${ra}/checks/roll`, loren, { method: "POST", json: { at: skeleton.id, roll: "skill:perception", character: wren.id } });
+      assert.deepEqual([again.status, again.body.message], [400, "Wren has rolled this check already: each character rolls a check once."]);
+      assert.equal((await t.call(`${ra}/discoveries/${bones.id}/checks`, loren)).body[0].rolled[0].total, r.total);
+    } finally {
+      await t.app.close();
+      await s.drop();
+    }
+  });
+}
