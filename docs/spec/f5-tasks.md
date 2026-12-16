@@ -95,7 +95,9 @@ before the next.
 6. **Automatic paths** reveal with no roll.
 7. **Scripts** (on a reveal, an objective's condition, reward or penalty) are chosen and recorded in F5 and run with
    F6's play, where scripts run.
-8. **Discoveries can't be overlaid** in a campaign (unlike F4's map parts): a campaign or run adds its own (Q16).
+8. **A campaign can't keep its own changed copy of a world's discovery** (Q16). For items, creatures and map parts,
+   a campaign can change one of the world's and use its copy instead (and give the change back to the world). For
+   a discovery it can't: to qualify one, the GM adds a new discovery in the campaign or run that links to it.
 
 ## Questions for Loren
 
