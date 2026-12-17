@@ -214,3 +214,21 @@ Decision 6 answered: the stash keeps a loadout per campaign (recommended; Loren 
    run asks the player to choose what's missing (F6a1b's Join page).
 4. *Screens.* The Tavern lists each character with its world and the run it's in; a character's page from there.
 5. Tests on both stores, the demo, BACKLOG; browser check (Wren in the Tavern, in and out of a run).
+
+## F6a1b's tasks (Loren: "on to F6a1b", 2026-12-17; baseline 18% weekly, stop before 23%)
+
+1. *Store and contract: one invitation.* G2's platform invitation (an email and roles, from an admin) gains an optional
+   run to play in, with how the character comes (`existing`, `new` or `either`), or a run to watch. A world's GM sends
+   one for their run, granting player or spectator only; an admin may also grant GM, with no run. F3c's campaign
+   invitations become invitations to a run (the campaign comes with it); existing rows keep working as joined players.
+2. *Accepting.* The invited person signs in (the account is made if it's new), the roles are granted and, for a run,
+   the campaign joined. Then: "bring one of your characters" lists their Tavern characters in that world not taking
+   part in a campaign; choosing one ports it (decision 6: a new loadout in this campaign from its sheet, with the old
+   campaign's own creature, profession, rank and items taken off, the player asked to choose what's missing), or puts
+   back its loadout if it has played this campaign before; "make a new character" is F3c2a's making, with this
+   campaign's content. The character joins the run. "Join with …" goes; leaving and being taken out stay.
+3. *Health and stash on the character.* A new character's health roll and the Tavern stash are read from and written
+   to the Tavern character, not the campaign row.
+4. *Screens.* The GM's "Invite a player" on a run's Characters page (email, name, how their character comes); the
+   admin's invitation (roles, as now); the Join page (choose or make a character); the Tavern as now.
+5. Tests on both stores, the demo, BACKLOG; browser check of the GM's side and the Join page with Loren's own account.
