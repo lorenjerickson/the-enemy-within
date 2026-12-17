@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Field, Input, Select } from "@wanderlust/ui";
+import { Button, Chip, Field, Input, Section, Select } from "@wanderlust/ui";
 import { NO_GEAR, type Action, type ActionFields, type Effect, type EffectFields, type EquipSlot, type ItemAction, type ItemEffect, type ItemFields, type ScopeRef } from "@wanderlust/contracts";
 import { isTuned, tune, tunablesOf, type Tunable } from "@wanderlust/engine/effectCopy";
 import { render } from "@wanderlust/engine/effectGrammar";
@@ -96,6 +96,10 @@ export function EffectsWhileEquipped({ form, set, effects }: { form: ItemFields;
   return <CopiedEffects title="Effects while equipped" list={form.effects ?? []} onChange={(l) => set("effects", l as ItemEffect[])} effects={effects} owner="item" />;
 }
 
+/** A held copy: a row of name, what it does and its buttons (U3b: U1's fields and buttons). */
+const COPY_LIST = "m-0 flex list-none flex-col gap-2 p-0";
+const COPY = "flex flex-col gap-1.5 rounded-[8px] border border-line-subtle bg-surface-1 p-3";
+
 type EffectCopyLike = { from: string; effect: EffectFields; whenUnequipped?: ItemEffect["whenUnequipped"] };
 
 /** Effects an item or a creature holds as its own copies (F2c, F2d): Tune, Put back, take it off; an item's say what happens when it's taken off. */
@@ -104,40 +108,37 @@ export function CopiedEffects({ title, list, onChange, effects, owner }: { title
   const [open, setOpen] = useState<number | null>(null);
   const put = (i: number, next: EffectCopyLike | null) => onChange(next ? list.map((x, j) => (j === i ? next : x)) : list.filter((_, j) => j !== i));
   return (
-    <section className="copies" aria-label={title}>
-      <h3>{title}</h3>
+    <Section title={title}>
       {list.length ? (
-        <ul className="copy-list">
+        <ul className={COPY_LIST}>
           {list.map((ie, i) => {
             const from = library.get(ie.from);
             const tuned = from ? isTuned(ie.effect, from) : false;
             return (
-              <li key={i} className="copy">
-                <p><strong>{ie.effect.name}</strong>{tuned && <span className="mark">Tuned</span>}{ie.from && ie.from !== ie.effect.name && <span className="muted small"> from {ie.from}</span>}</p>
-                <p className="small">{sentences(ie.effect) || ie.effect.description || "No rules."}</p>
-                {ie.whenUnequipped && <p className="inline small">When the item is taken off, it
-                  <select aria-label="When the item is taken off" value={ie.whenUnequipped} onChange={(e) => put(i, { ...ie, whenUnequipped: e.target.value as ItemEffect["whenUnequipped"] })}>
+              <li key={i} className={COPY}>
+                <span className="flex flex-wrap items-center gap-2"><strong className="text-label">{ie.effect.name}</strong>{tuned && <Chip tone="amber">Tuned</Chip>}{ie.from && ie.from !== ie.effect.name && <span className="text-small text-fg-secondary">from {ie.from}</span>}</span>
+                <span className="text-small text-fg-secondary">{sentences(ie.effect) || ie.effect.description || "No rules."}</span>
+                {ie.whenUnequipped && <span className="flex flex-wrap items-center gap-2 text-small">When the item is taken off, it
+                  <Select aria-label="When the item is taken off" className="w-auto!" value={ie.whenUnequipped} onChange={(e) => put(i, { ...ie, whenUnequipped: e.target.value as ItemEffect["whenUnequipped"] })}>
                     <option value="ends">ends</option><option value="runs">runs out its time</option>
-                  </select>
-                </p>}
+                  </Select>
+                </span>}
                 {open === i && <Tune copy={ie.effect} onChange={(effect) => put(i, { ...ie, effect })} />}
-                <p className="actions">
-                  <button type="button" className="secondary small" onClick={() => setOpen(open === i ? null : i)}>{open === i ? "Done tuning" : "Tune"}</button>
-                  {tuned && from && <button type="button" className="secondary small" onClick={() => put(i, { ...ie, effect: from })}>Put back</button>}
-                  <button type="button" className="secondary small" onClick={() => put(i, null)}>{`Take off the ${owner}`}</button>
-                </p>
+                <span className="flex flex-wrap gap-2">
+                  <Button onClick={() => setOpen(open === i ? null : i)}>{open === i ? "Done tuning" : "Tune"}</Button>
+                  {tuned && from && <Button onClick={() => put(i, { ...ie, effect: from })}>Put back</Button>}
+                  <Button kind="ghost" onClick={() => put(i, null)}>{`Take off the ${owner}`}</Button>
+                </span>
               </li>
             );
           })}
         </ul>
-      ) : <p className="muted">None.</p>}
-      <label>Add an effect
-        <select value="" onChange={(e) => { const f = library.get(e.target.value); if (f) onChange([...list, { from: f.name, effect: f, ...(owner === "item" ? { whenUnequipped: "ends" as const } : {}) }]); }}>
-          <option value="">Pick one…</option>
-          {effects.map((e) => <option key={e.id} value={e.fields.name}>{e.fields.name}</option>)}
-        </select>
-      </label>
-    </section>
+      ) : <span className="text-small text-fg-secondary">None.</span>}
+      <div className="w-full md:max-w-xs"><Select aria-label="Add an effect" value="" onChange={(e) => { const f = library.get(e.target.value); if (f) onChange([...list, { from: f.name, effect: f, ...(owner === "item" ? { whenUnequipped: "ends" as const } : {}) }]); }}>
+        <option value="">Add an effect…</option>
+        {effects.map((e) => <option key={e.id} value={e.fields.name}>{e.fields.name}</option>)}
+      </Select></div>
+    </Section>
   );
 }
 
@@ -171,39 +172,36 @@ export function CopiedActions({ list, onChange, effects, actions, scope, base, o
   const card = (ia: ItemAction) => { try { return itemActionCard(ia as never, reach ?? 5); } catch { return "(this action no longer reads)"; } };
   const editingAction = editing === null ? null : editing === "new" ? undefined : list[editing];
   return (
-    <section className="copies" aria-label="Actions">
-      <h3>Actions</h3>
+    <Section title="Actions">
       {list.length ? (
-        <ul className="copy-list">
+        <ul className={COPY_LIST}>
           {list.map((ia, i) => (
-            <li key={i} className="copy">
-              <p><strong>{ia.action.name}</strong>{ia.from && ia.from !== ia.action.name && <span className="muted small"> from {ia.from}</span>}</p>
-              <p className="small">{card(ia)}</p>
-              <p className="actions">
-                <button type="button" className="secondary small" onClick={() => setEditing(i)}>Edit</button>
-                <button type="button" className="secondary small" onClick={() => set("actions", list.filter((_, j) => j !== i))}>{`Take off the ${owner}`}</button>
-              </p>
+            <li key={i} className={COPY}>
+              <span className="flex flex-wrap items-center gap-2"><strong className="text-label">{ia.action.name}</strong>{ia.from && ia.from !== ia.action.name && <span className="text-small text-fg-secondary">from {ia.from}</span>}</span>
+              <span className="text-small text-fg-secondary">{card(ia)}</span>
+              <span className="flex flex-wrap gap-2">
+                <Button onClick={() => setEditing(i)}>Edit</Button>
+                <Button kind="ghost" onClick={() => set("actions", list.filter((_, j) => j !== i))}>{`Take off the ${owner}`}</Button>
+              </span>
             </li>
           ))}
         </ul>
-      ) : <p className="muted">None.</p>}
+      ) : <span className="text-small text-fg-secondary">None.</span>}
       {editing === null ? (
-        <p className="inline">
-          <label>Add from the Actions tab
-            <select value="" onChange={(e) => { const a = actions.find((x) => x.id === e.target.value); if (a) set("actions", [...list, { from: a.fields.name, action: a.fields, effects: copiesFor(a.fields) }]); }}>
-              <option value="">Pick one…</option>
-              {actions.map((a) => <option key={a.id} value={a.id}>{a.fields.name}</option>)}
-            </select>
-          </label>
-          <button type="button" className="secondary small" onClick={() => setEditing("new")}>Write a new action</button>
-        </p>
+        <span className="flex flex-wrap items-center gap-2">
+          <div className="w-full md:max-w-xs"><Select aria-label="Add from the Actions tab" value="" onChange={(e) => { const a = actions.find((x) => x.id === e.target.value); if (a) set("actions", [...list, { from: a.fields.name, action: a.fields, effects: copiesFor(a.fields) }]); }}>
+            <option value="">Add from the Actions tab…</option>
+            {actions.map((a) => <option key={a.id} value={a.id}>{a.fields.name}</option>)}
+          </Select></div>
+          <Button icon="plus" onClick={() => setEditing("new")}>Write a new action</Button>
+        </span>
       ) : (
-        <div className="item-action">
+        <div className="flex flex-col gap-3 rounded-[8px] border border-line-subtle p-4">
           <ActionInterview key={String(editing)} scope={scope} base={base} effects={choices(editingAction ?? undefined)} itemRangeFt={owner === "item" ? reach : undefined} onSave={done}
             initial={editingAction ? { id: "00000000-0000-7000-8000-000000000000", fields: editingAction.action, revision: 0, origin: "world", card: "" } : null} />
-          <p className="actions"><button type="button" className="secondary small" onClick={() => setEditing(null)}>Cancel</button></p>
+          <span><Button kind="ghost" onClick={() => setEditing(null)}>Cancel</Button></span>
         </div>
       )}
-    </section>
+    </Section>
   );
 }

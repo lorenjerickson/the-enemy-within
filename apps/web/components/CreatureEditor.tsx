@@ -268,8 +268,8 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                       ))}
                     </div>
                   </Section>
-                  <Section><CopiedEffects title="Effects it always has" list={form.effects} onChange={(l) => set("effects", l.map(({ from, effect }) => ({ from, effect })))} effects={effects} owner="creature" /></Section>
-                  <Section><CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="creature" /></Section>
+                  <CopiedEffects title="Effects it always has" list={form.effects} onChange={(l) => set("effects", l.map(({ from, effect }) => ({ from, effect })))} effects={effects} owner="creature" />
+                  <CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="creature" />
                 </>
               ),
             },

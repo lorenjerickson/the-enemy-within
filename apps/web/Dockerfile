@@ -4,7 +4,7 @@
 # Settings come from the environment at start (Fly secrets; docs/deploying.md); the start refuses with any missing
 # (instrumentation.ts). It reaches the API through API_URL, on Fly's private network.
 
-FROM node:24-bookworm-slim AS build
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -15,7 +15,7 @@ RUN pnpm install --frozen-lockfile --filter "@wanderlust/web..."
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @wanderlust/web build
 
-FROM node:24-bookworm-slim
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3100 HOSTNAME=0.0.0.0
 COPY --from=build /app/apps/web/.next/standalone ./

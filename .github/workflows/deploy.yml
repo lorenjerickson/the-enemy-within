@@ -17,7 +17,7 @@ jobs:
     # The new solution's database tests (packages/db) run against PostgreSQL, as locally (docker-compose.yml).
     services:
       postgres:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18 # the official image via AWS's mirror: Docker Hub refuses anonymous pulls past its limit (429)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -27,7 +27,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d wanderlust" --health-interval 2s --health-timeout 5s --health-retries 30
       # The media tests (G6) use object storage, as locally (docker-compose.yml's storage: RustFS, development keys).
       storage:
-        image: rustfs/rustfs:latest
+        image: ghcr.io/rustfs/rustfs:latest # RustFS's own copy on GitHub's registry: Docker Hub refuses anonymous pulls past its limit (429)
         env:
           RUSTFS_ACCESS_KEY: wanderlust-dev
           RUSTFS_SECRET_KEY: wanderlust-dev-secret
