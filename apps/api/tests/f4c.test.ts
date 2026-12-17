@@ -195,7 +195,25 @@ for (const [where, stores] of [
       assert.ok(hers.tokens.some((x: any) => x.name === "Wren" && x.from === "party"), "her own token");
       assert.ok(hers.tokens.length <= 6);
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 6, "the GM sees her token too");
-      await t.call(`${ca}/my-character/leave`, wp, { method: "POST", json: {} });
+      // F6b2: free movement. A player moves only their own character, only while a session is on.
+      const mine = hers.tokens.find((x: any) => x.name === "Wren").id as string;
+      const move = (who: unknown, id: string, to: { x: number; y: number }) => t.call(`${ca}/runs/${run}/sight/tokens/${encodeURIComponent(id)}/move`, who as never, { method: "POST", json: { to } });
+      assert.equal((await move(wp, mine, { x: 20, y: 20 })).status, 422, "not before the session begins");
+      await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-begin", command: { type: "begin-session" } } });
+      const walked = await move(wp, mine, { x: 20, y: 20 });
+      assert.equal(walked.status, 200, JSON.stringify(walked.body));
+      assert.deepEqual(walked.body.sight.at, { x: 20, y: 20 });
+      assert.ok(walked.body.sight.walk.length >= 3, "what she saw on the way");
+      const guardToken = (await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens.find((x: any) => x.name === "Guard");
+      assert.equal((await move(wp, guardToken.id, { x: 12, y: 12 })).status, 422, "not someone else's token");
+      const gmMoved = await move(t.loren, guardToken.id, { x: 12, y: 12 });
+      const g = gmMoved.body.tokens.find((x: any) => x.name === "Guard");
+      assert.deepEqual([gmMoved.status, g.at, g.walk.feetPerSecond > 0], [200, { x: 12, y: 12 }, true], JSON.stringify(gmMoved.body));
+      const moves = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "moved");
+      assert.deepEqual(moves.map((e) => e.what.name), ["Guard", "Wren"]);
+      assert.equal(((await t.call(`${ca}/runs/${run}`, wp)).body.log as { what: { type: string } }[]).filter((e) => e.what.type === "moved").length, 0, "moves are the GM's to read in the log");
+      await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-end", command: { type: "end-session", summary: "" } } });
+      assert.equal((await t.call(`${ca}/my-character/leave`, wp, { method: "POST", json: {} })).status, 200);
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 5, "gone when she leaves");
 
       await add(ca, "placements", { at: { x: 40, y: 40 }, creature: guard.id, name: "Guard 3" });

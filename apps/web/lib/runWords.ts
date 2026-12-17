@@ -54,6 +54,7 @@ export function logLine(e: LogEntry): string {
     }
     case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
     case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
+    case "moved": return `${w.name} moved ${w.feet} ft`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;
     case "objective-state": return w.how === "assigned" ? `Assigned the objective ${w.name}` : `The objective ${w.name} ${w.how}`;

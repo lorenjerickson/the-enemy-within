@@ -1,30 +1,49 @@
-import { Controller, Get, Inject, Req } from "@nestjs/common";
-import type { RunEvent, RunToken } from "@wanderlust/engine/run";
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
+import { z } from "zod";
+import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
+import { shortestPath } from "@wanderlust/engine/movement";
 import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
 import { litAt, type Light } from "@wanderlust/engine/light";
-import type { RunScope } from "@wanderlust/services";
+import { refused, type RunScope } from "@wanderlust/services";
+import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
+import { RunsGateway } from "./runs.gateway.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
-import { partyOf } from "./f3c.players.ts";
+import { partyOf, recordInRun } from "./f3c.players.ts";
+
+const MoveTo = z.object({ to: z.object({ x: z.number().finite(), y: z.number().finite() }) });
 
 /** How far anyone can see in the open, in feet (walls, closed doors and darkness cut it shorter). */
 const SIGHT_FEET = 1000;
 
 /** F6b1: what a viewer sees of the run's map: the tokens, and for a player their character's sight. */
 export type Sight = {
-  tokens: RunToken[];
+  tokens: SeenToken[];
   /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
-  sight: { level: string; at: Point; polygon: Point[] } | null;
+  sight: { level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null } | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
   level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[] } | null;
 };
 
-/** The run's tokens where they are now (the latest TokensPlaced; movement comes with F6b2). */
-export async function tokensOf(repos: Repos, scope: RunScope): Promise<RunToken[]> {
-  // TokensPlaced is the GM's (it shows hidden creatures), so it's read as the run's GM; callers filter what's shown.
-  const placed = (await repos.runs.read({ ...scope, as: "gm" } as RunScope)).map((r) => r.event).filter((e) => e.type === "TokensPlaced");
-  return placed.length ? (placed[placed.length - 1] as { tokens: RunToken[] }).tokens : [];
+/** A token as a viewer gets it: where it is now, and the route of its last walk (F6b2), for screens to play. */
+export type SeenToken = RunToken & { walk: { path: Point[]; feetPerSecond: number; position: number } | null };
+
+/** The run's tokens where they are now: the latest TokensPlaced, then each TokenMoved since (F6b2). */
+export async function tokensOf(repos: Repos, scope: RunScope): Promise<SeenToken[]> {
+  // These events are the GM's (they show hidden creatures), so they're read as the run's GM; callers filter what's shown.
+  const events = await repos.runs.read({ ...scope, as: "gm" } as RunScope);
+  let tokens: SeenToken[] = [];
+  for (const r of events) {
+    const e = r.event;
+    if (e.type === "TokensPlaced") {
+      const before = new Map(tokens.map((t) => [t.id, t]));
+      tokens = e.tokens.map((t) => (e.why === "joined" || e.why === "left") && before.has(t.id) ? before.get(t.id)! : { ...t, walk: null });
+    } else if (e.type === "TokenMoved") {
+      tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.level, at: e.path[e.path.length - 1]!, walk: { path: e.path, feetPerSecond: e.feetPerSecond, position: r.position } } : t);
+    }
+  }
+  return tokens;
 }
 
 /**
@@ -34,7 +53,41 @@ export async function tokensOf(repos: Repos, scope: RunScope): Promise<RunToken[
  */
 @Controller("worlds/:w/campaigns/:c/runs/:r/sight")
 export class SightController {
-  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+  constructor(
+    @Inject(REPOS) private readonly repos: Repos,
+    @Inject(RUN_QUEUE) private readonly queue: RunQueue,
+    @Inject(RunsGateway) private readonly gateway: RunsGateway,
+  ) {}
+
+  /**
+   * F6b2: free movement. The GM moves any token, any time; a player moves their character's, while a session is on,
+   * to a spot their character can see. It walks the shortest route around walls and closed doors (engine movement.ts).
+   */
+  @Post("tokens/:token/move")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async move(@Req() req: unknown, @Param("token") id: string, @Body() body: unknown): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    const { to } = MoveTo.parse(body);
+    const token = (await tokensOf(this.repos, scope)).find((t) => t.id === id);
+    if (scope.as !== "gm") {
+      if (scope.as !== "player") throw refused("watching", "Spectators watch: they don't move tokens.");
+      const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
+      if (!token || !mine || token.of.kind !== "character" || token.of.id !== mine.character.id) throw refused("not-yours", "You can move only your own character.");
+      if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can move when the GM begins the session.");
+      const seen = (await this.seen(scope)).sight;
+      if (!seen || !insidePolygon(to, seen.polygon)) throw refused("unseen", "Your character can't see that spot.");
+    }
+    if (!token) throw refused("no-token", "That token isn't on the map.");
+    const walls = await blockingOn(this.repos, scope, token.level);
+    const path = shortestPath(token.at, to, walls, () => true);
+    if (!path) throw refused("no-route", "There's no way through to there.");
+    if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.get(req);
+    await recordInRun(this.repos, this.queue, this.gateway, scope, {
+      type: "TokenMoved", token: token.id, name: token.name, level: token.level, path, feetPerSecond: await walkingPace(this.repos, scope, token), by: scope.userId,
+    });
+    return this.get(req);
+  }
 
   @Get()
   @Needs({ as: "viewer" })
@@ -78,7 +131,11 @@ export class SightController {
     const illumination = Number((level?.fields as { illumination?: number } | undefined)?.illumination ?? 1);
     const polygon = visibilityPolygon(me.at, SIGHT_FEET, walls);
     const seen = (t: RunToken) => t.id === me.id || (t.level === me.level && insidePolygon(t.at, polygon) && litAt(t.at, illumination, lit, walls));
-    return { tokens: tokens.filter(seen), sight: { level: me.level, at: me.at, polygon } };
+    // F6b2 (bug 48): along the character's last walk, what it saw at each step, so the fog clears only as it gets there.
+    const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, SIGHT_FEET, walls) })) : null;
+    // Another token's route is shown only where the character could see all of it; otherwise it's just where it is.
+    const shown = tokens.filter(seen).map((t) => t.id === me.id || !t.walk || t.walk.path.every((p) => insidePolygon(p, polygon)) ? t : { ...t, walk: null });
+    return { tokens: shown, sight: { level: me.level, at: me.at, polygon, walk } };
   }
 }
 
@@ -102,4 +159,40 @@ export async function partyTokenChange(repos: Repos, run: RunScope, character: {
   while (taken.has(`${spot().x},${spot().y}`)) i++;
   const token: RunToken = { id: `party:${character.id}`, level, at: spot(), name: character.name, of: { kind: "character", id: character.id }, from: "party" };
   return { type: "TokensPlaced", why: "joined", tokens: [...now, token] };
+}
+
+/** The level's walls and closed doors (what blocks sight and walking), in feet. */
+export async function blockingOn(repos: Repos, scope: RunScope, level: string): Promise<Segment[]> {
+  return (await repos.authoring.list(scope, "structure")).filter((s) => s.links.some((l) => l.kind === "level" && l.to === level)).flatMap((s) => {
+    const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
+    return f.kind === "wall" || (f.kind === "door" && !f.open) ? [{ a: f.a, b: f.b }] : [];
+  });
+}
+
+const FEET: Record<string, number> = { ft: 1, yd: 3, m: 3.28084, mi: 5280, km: 3280.84 };
+const SECONDS: Record<string, number> = { s: 1, round: 6, min: 60, h: 3600 };
+
+/** How fast a token walks, in ft/s: its creature's (a character's through its creature), else 5 ft/s. */
+export async function walkingPace(repos: Repos, scope: RunScope, t: RunToken): Promise<number> {
+  let creature = t.of.kind === "creature" ? t.of.id : null;
+  if (t.of.kind === "character") creature = ((await repos.authoring.get(scope, "character", t.of.id as never))?.links.find((l) => l.kind === "creature")?.to as string | undefined) ?? null;
+  const c = creature ? await repos.authoring.get(scope, "creature", creature as never) : null;
+  const w = (c?.fields as { movement?: { walking?: { value: number; dist: string; per: string } } } | undefined)?.movement?.walking;
+  const pace = w ? (w.value * (FEET[w.dist] ?? 1)) / (SECONDS[w.per] ?? 1) : 5;
+  return pace > 0 ? pace : 5;
+}
+
+/** Points every 5 ft along a route (at most 24, ending where it stops), for what's seen on the way. */
+export function stepsOf(path: Point[]): Point[] {
+  const legs = path.slice(1).map((p, i) => ({ a: path[i]!, b: p, len: Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y) }));
+  const total = legs.reduce((n, l) => n + l.len, 0);
+  const n = Math.min(24, Math.max(1, Math.ceil(total / 5)));
+  const out: Point[] = [];
+  for (let k = 1; k <= n; k++) {
+    let d = (total * k) / n;
+    const leg = legs.find((l) => (d <= l.len + 1e-9 ? true : ((d -= l.len), false)))!;
+    const f = leg.len ? Math.min(1, d / leg.len) : 1;
+    out.push({ x: leg.a.x + (leg.b.x - leg.a.x) * f, y: leg.a.y + (leg.b.y - leg.a.y) * f });
+  }
+  return out;
 }

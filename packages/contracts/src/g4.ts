@@ -105,6 +105,7 @@ export const LogEntry = z.object({
     /** F5e: a discovery revealed or retracted, an objective assigned or settled; `count` the characters. */
     z.object({ type: z.literal("reveal"), how: z.enum(["revealed", "retracted"]), name: z.string(), count: z.number() }),
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
+    z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative() }),
     /** F6a2: a session's lobby opened, and each player's attendance (null: undone). */
     z.object({ type: z.literal("session-opened"), session: z.number().int().min(1) }),
     z.object({ type: z.literal("attended"), name: z.string(), how: z.enum(["here", "played-for", "kept-out"]).nullable() }),
@@ -250,8 +251,11 @@ export const gameClock = (t: GameTime): string => {
 /** F6b1: what a viewer sees of the run's map (the API's sight): tokens, a player's sight, and the level shown. */
 const Pt = z.object({ x: z.number(), y: z.number() });
 export const Sight = z.object({
-  tokens: z.array(z.object({ id: z.string(), level: z.string(), at: Pt, name: z.string(), of: z.object({ kind: z.enum(["creature", "character"]), id: z.string() }), from: z.enum(["placement", "party"]) })),
-  sight: z.object({ level: z.string(), at: Pt, polygon: z.array(Pt) }).nullable(),
+  tokens: z.array(z.object({ id: z.string(), level: z.string(), at: Pt, name: z.string(), of: z.object({ kind: z.enum(["creature", "character"]), id: z.string() }), from: z.enum(["placement", "party"]),
+    /** F6b2: the route of its last walk and its pace, for screens to play; position: the run event that moved it. */
+    walk: z.object({ path: z.array(Pt), feetPerSecond: z.number(), position: z.number() }).nullable() })),
+  /** A player's: walk is what their character saw at each step of its last walk (the fog clears as it gets there). */
+  sight: z.object({ level: z.string(), at: Pt, polygon: z.array(Pt), walk: z.array(z.object({ at: Pt, polygon: z.array(Pt) })).nullable() }).nullable(),
   level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })) }).nullable(),
 });
 export type Sight = z.infer<typeof Sight>;
