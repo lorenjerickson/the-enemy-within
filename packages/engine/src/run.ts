@@ -54,7 +54,7 @@ export type RunEvent =
   /** F3d2 (decision 9): the GM changed a character's health in the run; `current` and `temporary` are what it is now. */
   | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number }
   /** F4e (D8): the run's tokens, worked out from the placements and the party's start of the version it reads, when it's made or updated. */
-  | { type: "TokensPlaced"; why: "made" | "updated"; tokens: RunToken[] }
+  | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left"; tokens: RunToken[] }
   /**
    * F5a: a discovery the GM made (`made`) or changed in the run, written in the run's layer: `fields` laid over its
    * previous revision there, `gmFields` its GM-only facet (the GM's text), `links` its whole set (what it's on).

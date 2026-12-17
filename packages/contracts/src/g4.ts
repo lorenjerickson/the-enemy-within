@@ -111,7 +111,7 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("check"), name: z.string(), roll: z.string(), total: z.number(), revealed: z.boolean() }),
     z.object({ type: z.literal("objective-state"), how: z.enum(["assigned", "succeeded", "failed"]), name: z.string() }),
     /** F4e: the run's tokens set out from the placements and the party's start, when it's made or updated (GM only). */
-    z.object({ type: z.literal("tokens"), why: z.enum(["made", "updated"]), count: z.number().int().nonnegative() }),
+    z.object({ type: z.literal("tokens"), why: z.enum(["made", "updated", "joined", "left"]), count: z.number().int().nonnegative() }),
     z.object({ type: z.literal("health"), name: z.string(), how: z.enum(["rolled", "damage", "heal", "temporary", "restore"]), amount: z.number(), current: z.number(), temporary: z.number(), rolls: z.array(z.number()) }),
   ]),
 });

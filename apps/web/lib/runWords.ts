@@ -39,7 +39,8 @@ export function logLine(e: LogEntry): string {
     case "corrected": return `Correction: ${w.note}`;
     case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
     case "run-ended": return "The run ended";
-    case "tokens": return `${w.count} token${w.count === 1 ? "" : "s"} set out on the map${w.why === "updated" ? " again, from the new version" : ""}`;
+    case "tokens": return w.why === "joined" ? "A token set out at the party's start for a joining character" : w.why === "left" ? "A leaving character's token taken off the map"
+      : `${w.count} token${w.count === 1 ? "" : "s"} set out on the map${w.why === "updated" ? " again, from the new version" : ""}`;
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
     case "health": {
       const left = `${w.current} health${w.temporary ? ` and ${w.temporary} temporary` : ""}`;

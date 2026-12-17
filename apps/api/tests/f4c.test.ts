@@ -182,6 +182,21 @@ for (const [where, stores] of [
       // F6b1: the GM's sight is every token, with no fog.
       const sight = (await t.call(`${ca}/runs/${run}/sight`, t.loren)).body;
       assert.deepEqual([sight.tokens.length, sight.sight], [5, null], JSON.stringify(sight));
+      // F6b1: a player's character that joins gets a token at the party's start, and sees from it.
+      await t.call(`${ca}/players`, t.loren, { method: "POST", json: { email: "wren@example.test", name: "Wren's player", run: { id: run, mode: "new" } } });
+      const wp = await t.token("email|wren", "wren@example.test");
+      await t.call(`/me/campaigns/${c}/join`, wp, { method: "POST", json: {} });
+      await t.call(`${ca}/my-character/roll`, wp, { method: "POST", json: { creature: hero.id } });
+      const made = await t.call(`${ca}/my-character`, wp, { method: "POST", json: { name: "Wren", creature: hero.id, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null } });
+      assert.ok(made.status < 300, JSON.stringify(made.body));
+      assert.equal((await t.call(`${ca}/my-character/runs/${run}/join`, wp, { method: "POST", json: {} })).status, 200);
+      const hers = (await t.call(`${ca}/runs/${run}/sight`, wp)).body;
+      assert.equal(hers.sight?.at.x, 2.5, JSON.stringify(hers));
+      assert.ok(hers.tokens.some((x: any) => x.name === "Wren" && x.from === "party"), "her own token");
+      assert.ok(hers.tokens.length <= 6);
+      assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 6, "the GM sees her token too");
+      await t.call(`${ca}/my-character/leave`, wp, { method: "POST", json: {} });
+      assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 5, "gone when she leaves");
 
       await add(ca, "placements", { at: { x: 40, y: 40 }, creature: guard.id, name: "Guard 3" });
       await t.call(`${ca}/versions`, t.loren, { method: "POST", json: {} });
@@ -189,7 +204,7 @@ for (const [where, stores] of [
       assert.equal(updated.status, 200, JSON.stringify(updated.body));
       assert.equal(((await t.call(`${ca}/runs/${run}/tokens`, t.loren)).body as unknown[]).length, 6, "the run's tokens set out again from version 2");
       const log = (await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; why?: string; count?: number } }[];
-      assert.deepEqual(log.filter((e) => e.what.type === "tokens").map((e) => `${e.what.why} ${e.what.count}`).sort(), ["made 5", "updated 6"]);
+      assert.deepEqual(log.filter((e) => e.what.type === "tokens").map((e) => `${e.what.why} ${e.what.count}`).sort(), ["joined 6", "left 5", "made 5", "updated 6"]);
     } finally {
       await t.app.close();
       await s.drop();

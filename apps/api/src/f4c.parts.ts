@@ -309,9 +309,15 @@ export const F4C_CONTROLLERS = [WorldPartsController, CampaignPartsController, R
  * character where it's placed, then the campaign's characters with no placement set out in rows 5 ft apart in the
  * party's start. Recorded as a TokensPlaced event when the run is made or updated.
  */
-export async function tokensFor(repos: Pick<Repos, "authoring">, run: RunScope): Promise<RunToken[]> {
-  const [placements, starts, characters, creatures] = await Promise.all(
+export async function tokensFor(repos: Pick<Repos, "authoring" | "scopes">, run: RunScope): Promise<RunToken[]> {
+  const [placements, starts, all, creatures] = await Promise.all(
     (["placement", "party_start", "character", "creature"] as const).map((k) => repos.authoring.list(run, k)));
+  // F6b1: players' characters stand in the party's start only while they're in the run, first joined first.
+  const players = await repos.scopes.prove(run.userId, { worldId: run.worldId, campaignId: run.campaignId }, "gm")
+    .then((cs) => repos.scopes.campaignPlayers(cs as never)).catch(() => []);
+  const playerCharacters = new Set(players.flatMap((p) => (p.characterId ? [p.characterId as string] : [])));
+  const inRun = (await repos.scopes.runPlayers(run).catch(() => [])).map((p) => p.characterId as string);
+  const characters = [...all!.filter((c) => !playerCharacters.has(c.id)), ...inRun.flatMap((id) => all!.filter((c) => c.id === id))];
   const nameOf = (list: FoldedArtifact[], id: string) => String((list.find((x) => x.id === id)?.fields as Record<string, unknown> | undefined)?.name ?? "");
   const tokens: RunToken[] = [];
   const placed = new Set<string>();
@@ -322,21 +328,21 @@ export async function tokensFor(repos: Pick<Repos, "authoring">, run: RunScope):
     const level = pick(p.links, "level")[0];
     if (!of || !level) continue;
     if (character) placed.add(character);
-    tokens.push({ id: p.id, level, at: f.at, name: f.name || nameOf(of.kind === "character" ? characters! : creatures!, of.id), of, from: "placement" });
+    tokens.push({ id: p.id, level, at: f.at, name: f.name || nameOf(of.kind === "character" ? characters : creatures!, of.id), of, from: "placement" });
   }
   const start = starts![0];
   const level = start && pick(start.links, "level")[0];
   if (start && level) {
     const f = start.fields as { a: { x: number; y: number }; b: { x: number; y: number } };
     const x0 = Math.min(f.a.x, f.b.x), y0 = Math.min(f.a.y, f.b.y), across = Math.max(1, Math.floor(Math.abs(f.a.x - f.b.x) / 5));
-    characters!.filter((c) => !placed.has(c.id)).forEach((c, i) =>
-      tokens.push({ id: `party:${c.id}`, level, at: { x: x0 + 2.5 + (i % across) * 5, y: y0 + 2.5 + Math.floor(i / across) * 5 }, name: nameOf(characters!, c.id), of: { kind: "character", id: c.id }, from: "party" }));
+    characters.filter((c) => !placed.has(c.id)).forEach((c, i) =>
+      tokens.push({ id: `party:${c.id}`, level, at: { x: x0 + 2.5 + (i % across) * 5, y: y0 + 2.5 + Math.floor(i / across) * 5 }, name: nameOf(characters, c.id), of: { kind: "character", id: c.id }, from: "party" }));
   }
   return tokens;
 }
 
 /** F4e: records the run's tokens (TokensPlaced) when it's made or updated; nothing when there are none and none before. */
-export async function placeTokens(repos: Pick<Repos, "authoring" | "runs">, run: RunScope, why: "made" | "updated", key: string) {
+export async function placeTokens(repos: Pick<Repos, "authoring" | "runs" | "scopes">, run: RunScope, why: "made" | "updated", key: string) {
   const tokens = await tokensFor(repos, run);
   if (!tokens.length) {
     const before = (await repos.runs.read(run)).map((r) => r.event).filter((e) => e.type === "TokensPlaced");
