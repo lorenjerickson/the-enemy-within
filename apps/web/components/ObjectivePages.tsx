@@ -45,9 +45,9 @@ export async function ObjectivePage({ p, id }: { p: Place; id: string | null }) 
     ? `This is the ${objective.origin}'s objective, so it can't be changed here. Write one of this ${here(p)}'s instead.`
     : null;
   return (
-    <section>
-      <p className="crumbs"><Link href={`${p.base}/objectives`}>{p.campaignName ? `${p.campaignName}: objectives` : "Objectives"}</Link></p>
-      <h2>{objective ? objective.fields.name : "New objective"}</h2>
+    <section className="flex flex-col gap-4">
+      <Link href={`${p.base}/objectives`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All objectives</Link>
+      <h2 className="m-0 text-title text-fg">{objective ? objective.fields.name : "New objective"}</h2>
       <ObjectiveForm key={objective?.id ?? "new"} scope={p.scope} base={p.base} initial={objective} inherited={inherited}
         characters={characters && characters.map((c) => ({ id: c.id, name: c.fields.name }))}
         discoveries={discoveries.map((d) => ({ id: d.id, name: d.fields.name }))}
