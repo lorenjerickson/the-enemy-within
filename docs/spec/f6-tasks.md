@@ -29,8 +29,8 @@ staging before the next starts.
   the Tavern stays in F7). The GM opens a session at the run's game time. Players see it on their home page and check
   in (presence). The GM adds an absent player's character to play for them, or keeps someone out. Then the GM begins
   play, and ends it with a summary of what changed (E1).
-- **F6b. The map in play.** The GM and each player see the level: tokens, fog of war per character, light, darkvision
-  and blindness (E6). The GM acts as any token (E2). Free movement walks by the shortest route, cut short by hazards,
+- **F6b. The map in play.** The GM and each player see the level: tokens, fog of war per character and light (E6;
+  darkvision and blindness in F6c). The GM acts as any token (E2). Free movement walks by the shortest route, cut short by hazards,
   triggers and level links, and played on every screen at the walker's speed (E3). The map is revealed only as the
   walk shows the walker getting there, which designs bug 48 out. "Go to …?" on a level link (E5), pings (E11), and
   standing orders to follow, pursue or evade (E4).
@@ -42,6 +42,8 @@ staging before the next starts.
 - **F6c. Rolls.** Every save or check for a player's character is a roll request the player rolls with 3D dice. It's
   queued first asked, first rolled, and settled by what it's for. The GM can roll for an absent or slow player. Roll
   visibility (Y) decides who sees what (E9). The player's own blind Roll for a check, moved from F5e2, lands here.
+  Darkvision and blindness in a player's sight (moved from F6b1, Loren 2026-12-17) land here too, with the API putting
+  a character's senses together from its creature, profession and gear (engine assemble.ts), which combat needs anyway.
 - **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
   play: set health, add or remove an effect, set allegiance, hide or reveal a token, clear an area, run a console
@@ -248,8 +250,8 @@ campaign and session).
 1. **F6b1. The play screen** (stop before 25%). A player whose character is in the run can open the run's play page
    (today only the GM and spectators can); the page takes Figma's layout for the GM, players and spectators, showing
    the run's level from its tokens (F4e's RunLevelMap grown into the canvas), with who's at the table. Each player sees
-   only what their character can see: fog of war from sight and light (engine visibility.ts and light.ts), darkvision
-   and blindness; the GM sees everything. Tests, BACKLOG, browser check.
+   only what their character can see: fog of war from sight and light (engine visibility.ts and light.ts); the GM sees
+   everything. Tests, BACKLOG, browser check. (Darkvision and blindness moved to F6c, Loren 2026-12-17.)
 2. **F6b2. Free movement.** A player chooses a spot and their token walks the shortest route (movement.ts), played on
    every screen at the walker's speed; the GM moves any token (E2); the fog clears only as the walk gets there (bug 48).
 3. **F6b3. Interrupted movement waits for the GM.** Hazards, triggers, level links and someone coming into view stop
