@@ -61,7 +61,8 @@ export async function proveViewer(repos: Repos, user: UserId, address: { worldId
   try {
     return await repos.scopes.prove(user, address, "gm");
   } catch (asGm) {
-    return repos.scopes.prove(user, address, "spectator").catch(() => {
+    // F6b1: a player whose character is in the run watches it too (sees what's open to them).
+    return repos.scopes.prove(user, address, "spectator").catch(() => repos.scopes.prove(user, address, "player")).catch(() => {
       throw asGm;
     });
   }

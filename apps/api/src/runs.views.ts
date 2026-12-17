@@ -73,7 +73,7 @@ export async function runView(repos: Repos, scope: RunScope): Promise<RunView> {
     id: scope.runId,
     scope: { worldId: scope.worldId, campaignId: scope.campaignId },
     name: state.name,
-    viewer: scope.as === "gm" ? "gm" : "spectator",
+    viewer: scope.as === "gm" ? "gm" : scope.as === "player" ? "player" : "spectator",
     position,
     state: stateView(state),
     log: upTo.map((e) => entry(e, names)).reverse(),

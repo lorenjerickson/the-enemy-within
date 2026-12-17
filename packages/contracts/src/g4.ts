@@ -140,7 +140,7 @@ export const RunView = z.object({
   id: Id,
   scope: ScopeRef,
   name: z.string(),
-  viewer: z.enum(["gm", "spectator"]),
+  viewer: z.enum(["gm", "player", "spectator"]),
   position: Position,
   state: RunState,
   log: z.array(LogEntry),
