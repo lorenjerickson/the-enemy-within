@@ -127,6 +127,13 @@
       "when": 1797453252969,
       "tag": "0017_f6a1_run_players",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797465541431,
+      "tag": "0018_f6a1a_tavern_characters",
+      "breakpoints": true
     }
   ]
 }

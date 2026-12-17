@@ -507,6 +507,45 @@ export const campaignPlayer = pgTable(
 );
 
 /**
+ * F6a1a: a player's character in the Tavern, one of any number per world (Loren, 2026-12-16): its health roll, when it
+ * was made, its stash, and the run it's taking part in now (and that run's campaign), if any. Its sheet is an
+ * artifact per campaign it has played (its loadouts, below).
+ */
+export const playerCharacter = pgTable(
+  "player_character",
+  {
+    worldId: uuid("world_id").notNull().references(() => world.id),
+    id: uuid("id").notNull(),
+    userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+    healthDice: text("health_dice").notNull(),
+    healthRolls: integer("health_rolls").array().notNull(),
+    healthRolledAt: timestamp("health_rolled_at", { withTimezone: true }).notNull(),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull().defaultNow(),
+    stash: jsonb("stash").$type<Record<string, number>>().notNull().default({}),
+    campaignId: uuid("campaign_id"),
+    runId: uuid("run_id"),
+    runJoinedAt: timestamp("run_joined_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.worldId, t.id] })],
+);
+
+/** F6a1a: a Tavern character's sheet in one campaign: the character artifact in that campaign's layer (decision 6). */
+export const characterLoadout = pgTable(
+  "character_loadout",
+  {
+    worldId: uuid("world_id").notNull(),
+    characterId: uuid("character_id").notNull(),
+    campaignId: uuid("campaign_id").notNull(),
+    artifactId: uuid("artifact_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.worldId, t.characterId, t.campaignId] }),
+    foreignKey({ columns: [t.worldId, t.characterId], foreignColumns: [playerCharacter.worldId, playerCharacter.id] }).onDelete("cascade"),
+    foreignKey({ columns: [t.worldId, t.campaignId], foreignColumns: [campaign.worldId, campaign.id] }),
+  ],
+);
+
+/**
  * What a user opened last (F1, A6): the world, campaign and run, each kept until another of its level is opened, so the
  * dashboard can mark and list them first. One row per user, only theirs (row security on app_user_id()).
  */

@@ -23,6 +23,16 @@ export type PlayerPlace = {
   /** F6a1: the run their character is in now, and since when (null: none). */
   runId: RunId | null; runJoinedAt: Date | null;
 };
+/**
+ * F6a1a: a player's character in the Tavern (Loren, 2026-12-16): theirs, in one world, any number per world; in a
+ * campaign only while it takes part in one of its runs. Its sheet is an artifact per campaign it has played (its
+ * loadouts); the first keeps its id.
+ */
+export type TavernCharacter = {
+  worldId: WorldId; worldName: string; id: ArtifactId; userId: UserId; madeAt: Date;
+  campaignId: CampaignId | null; runId: RunId | null; runName: string | null; runJoinedAt: Date | null;
+  loadouts: { campaignId: CampaignId; artifactId: ArtifactId }[];
+};
 /** F6a1: a player whose character is in a run. */
 export type RunPlayer = { userId: UserId; characterId: ArtifactId; joinedAt: Date };
 export type InvitedCampaign = { worldId: WorldId; worldName: string; campaignId: CampaignId; campaignName: string; gmUserId: UserId; invitedAt: Date; joinedAt: Date | null };
@@ -103,6 +113,8 @@ export interface ScopesRepository {
   leaveRun(scope: CampaignScope): Promise<RunId | null>;
   /** F6a1: the run's GM takes a player's character out of the run (no change if it isn't in it). GM only. */
   removeFromRun(scope: RunScope, user: UserId): Promise<ArtifactId | null>;
+  /** F6a1a: the player's Tavern: their characters in every world, newest first. */
+  myTavern(user: UserId): Promise<TavernCharacter[]>;
   /** F6a1: the players whose characters are in the run, first joined first; for its GM and its players. */
   runPlayers(scope: RunScope): Promise<RunPlayer[]>;
   /** The run's GM takes a spectator's admission away (no change if there was none). */

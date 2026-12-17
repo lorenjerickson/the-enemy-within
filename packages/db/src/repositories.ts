@@ -349,6 +349,10 @@ export function postgresRepositories(pool: pg.Pool) {
       await writeRevision(c, s, id, layer, 1, input.fields, null);
       await writeLinks(c, s, layer, id, input.links ?? [], []);
       await c.query("UPDATE campaign_player SET character_id = $3, character_made_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, id]);
+      // F6a1a: it's the player's Tavern character, with this campaign's sheet as its first loadout (the same id).
+      await c.query(`INSERT INTO player_character (world_id, id, user_id, health_dice, health_rolls, health_rolled_at) VALUES ($1, $2, $3, $4, $5, coalesce($6, now()))`,
+        [s.worldId, id, s.userId, p.health_dice, p.health_rolls, p.health_rolled_at]);
+      await c.query("INSERT INTO character_loadout (world_id, character_id, campaign_id, artifact_id) VALUES ($1, $2, $3, $2)", [s.worldId, id, s.campaignId]);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),
     changePlayerCharacter: (s: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[]; stash?: Record<string, number> }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
@@ -380,32 +384,45 @@ export function postgresRepositories(pool: pg.Pool) {
       const p = await myRow(c, s);
       const r = isId(run) ? (await c.query("SELECT status FROM run WHERE id = $1 AND campaign_id = $2", [run, s.campaignId])).rows[0] : undefined;
       if (!r) throw notFound();
-      if (!p.character_id) throw refused("no-character", "Make your character first.");
-      if (p.run_id === run) return placeOf(p);
+      const t = p.character_id ? (await c.query("SELECT run_id FROM player_character WHERE id = $1", [p.character_id])).rows[0] : undefined;
+      if (!t) throw refused("no-character", "Make your character first.");
+      if (t.run_id === run) return placeOf(await myRow(c, s));
       if (r.status === "ended") throw refused("ended", "That run has ended.");
-      if (p.run_id) throw refused("in-a-run", "Your character is in another run: leave it first.");
-      await c.query("UPDATE campaign_player SET run_id = $3, run_joined_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, run]);
+      if (t.run_id) throw refused("in-a-run", "Your character is in another run: leave it first.");
+      await c.query("UPDATE player_character SET campaign_id = $2, run_id = $3, run_joined_at = now() WHERE id = $1", [p.character_id, s.campaignId, run]);
       return placeOf(await myRow(c, s));
     }),
     leaveRun: (s: CampaignScope) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
       const p = await myRow(c, s);
-      if (!p.run_id) return null;
-      const st = (await c.query("SELECT state FROM run_state WHERE run_id = $1", [p.run_id])).rows[0]?.state;
+      const t = p.character_id ? (await c.query("SELECT run_id FROM player_character WHERE id = $1", [p.character_id])).rows[0] : undefined;
+      if (!t?.run_id) return null;
+      const st = (await c.query("SELECT state FROM run_state WHERE run_id = $1", [t.run_id])).rows[0]?.state;
       if (st?.status === "in-session") throw refused("in-session", "You can't leave while a session is being played.");
-      await c.query("UPDATE campaign_player SET run_id = NULL, run_joined_at = NULL WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId]);
-      return p.run_id;
+      await c.query("UPDATE player_character SET campaign_id = NULL, run_id = NULL, run_joined_at = NULL WHERE id = $1", [p.character_id]);
+      return t.run_id;
     }),
     removeFromRun: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
       await asGm(c, s);
       if (!isId(userId)) return null;
-      const r = (await c.query("UPDATE campaign_player SET run_id = NULL, run_joined_at = NULL WHERE campaign_id = $1 AND user_id = $2 AND run_id = $3 RETURNING character_id",
-        [s.campaignId, userId, s.runId])).rows[0];
-      return r?.character_id ?? null;
+      const r = (await c.query("UPDATE player_character SET campaign_id = NULL, run_id = NULL, run_joined_at = NULL WHERE user_id = $1 AND run_id = $2 RETURNING id",
+        [userId, s.runId])).rows[0];
+      if (!r) return null;
+      return (await c.query("SELECT artifact_id FROM character_loadout WHERE character_id = $1 AND campaign_id = $2", [r.id, s.campaignId])).rows[0]?.artifact_id ?? r.id;
     }),
     runPlayers: (s: RunScope) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) =>
-      (await c.query(`SELECT user_id, character_id, run_joined_at FROM campaign_player WHERE campaign_id = $1 AND run_id = $2
-        AND character_id IS NOT NULL AND joined_at IS NOT NULL AND withdrawn_at IS NULL ORDER BY run_joined_at, user_id`, [s.campaignId, s.runId])).rows
+      (await c.query(`SELECT p.user_id, coalesce(l.artifact_id, p.id) AS character_id, p.run_joined_at FROM player_character p
+        LEFT JOIN character_loadout l ON l.character_id = p.id AND l.campaign_id = $1
+        WHERE p.run_id = $2 ORDER BY p.run_joined_at, p.user_id`, [s.campaignId, s.runId])).rows
         .map((r) => ({ userId: r.user_id, characterId: r.character_id, joinedAt: r.run_joined_at }))),
+    myTavern: (user: UserId) => ctx({ userId: user }, async (c) => {
+      const rows = (await c.query("SELECT * FROM my_tavern() ORDER BY made_at DESC, id")).rows;
+      return Promise.all(rows.map(async (r) => {
+        const loadouts = (await withContext(pool, { worldId: r.world_id, userId: user }, async (_, k) =>
+          (await k.query("SELECT campaign_id, artifact_id FROM character_loadout WHERE character_id = $1 ORDER BY campaign_id", [r.id])).rows));
+        return { worldId: r.world_id, worldName: r.world_name, id: r.id, userId: user, madeAt: r.made_at, campaignId: r.campaign_id, runId: r.run_id, runName: r.run_name,
+          runJoinedAt: null, loadouts: loadouts.map((l: any) => ({ campaignId: l.campaign_id, artifactId: l.artifact_id })) };
+      }));
+    }),
     removeSpectator: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
       await asGm(c, s);
       if (isId(userId)) await c.query("DELETE FROM run_spectator WHERE run_id = $1 AND user_id = $2", [s.runId, userId]);
@@ -433,8 +450,7 @@ export function postgresRepositories(pool: pg.Pool) {
           "SELECT 1 FROM campaign_player WHERE campaign_id = $1 AND user_id = $2 AND joined_at IS NOT NULL AND withdrawn_at IS NULL", [address.campaignId, userId])).rowCount;
         // F6a1: a player stands at a run while their character is in it.
         const playsHere = level === "run" && !!(await c.query(
-          "SELECT 1 FROM campaign_player WHERE campaign_id = $1 AND user_id = $2 AND run_id = $3 AND character_id IS NOT NULL AND joined_at IS NOT NULL AND withdrawn_at IS NULL",
-          [address.campaignId, userId, address.runId])).rowCount;
+          "SELECT 1 FROM player_character WHERE user_id = $1 AND run_id = $2", [userId, address.runId])).rowCount;
         const why = actingRefusal(as, { account: me, level, worldGm: w.gm_user_id, admitted, playsHere, joined });
         if (why) {
           // No standing anywhere in this world: it's as if it didn't exist (API-3: existence isn't leaked).
@@ -607,14 +623,15 @@ export function postgresRepositories(pool: pg.Pool) {
     s.as === "player" ? { ...f, gmFields: null, links: f.links.filter((l) => !l.gmOnly) } : f;
   /** F3c2: the scope's own joined row in its campaign (run as the application; the proof checked they've joined). */
   const myRow = async (c: Client, s: CampaignScope) => {
-    const p = (await c.query("SELECT * FROM campaign_player WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId])).rows[0];
+    const p = (await c.query(`SELECT cp.*, pc.run_id AS tavern_run_id, pc.run_joined_at AS tavern_run_joined_at FROM campaign_player cp
+      LEFT JOIN player_character pc ON pc.id = cp.character_id WHERE cp.campaign_id = $1 AND cp.user_id = $2`, [s.campaignId, s.userId])).rows[0];
     if (s.as !== "player" || !p?.joined_at || p.withdrawn_at) throw forbidden("You haven't joined this campaign.");
     return p;
   };
   const placeOf = (p: Record<string, any>): PlayerPlace => ({
     characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null,
     invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null,
-    stash: { ...(p.stash ?? {}) }, runId: p.run_id ?? null, runJoinedAt: p.run_joined_at ?? null,
+    stash: { ...(p.stash ?? {}) }, runId: p.tavern_run_id ?? null, runJoinedAt: p.tavern_run_joined_at ?? null,
   });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {
