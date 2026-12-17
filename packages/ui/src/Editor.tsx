@@ -50,7 +50,7 @@ export function TabbedEditor({ tabs, label, initial, changed, actions, footer }:
         ))}
       </div>
       {(actions ?? footer) && (
-        <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 pb-2">
           {dirty.length > 0 && <Chip tone="amber">Unsaved</Chip>}
           {actions ?? footer}
         </div>

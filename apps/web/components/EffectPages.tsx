@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@wanderlust/ui";
 import { notFound } from "next/navigation";
 import { must } from "../lib/api";
 import { draftsAt, liveUrl, type Place } from "../lib/scope";
@@ -32,9 +33,9 @@ export async function EffectPage({ p, id }: { p: Place; id: string | null }) {
     effect = await must(r);
   }
   return (
-    <section>
-      <p className="crumbs"><Link href={`${p.base}/effects`}>{p.campaignName ? `${p.campaignName}: effects` : "Effects"}</Link></p>
-      <h2>{effect ? effect.fields.name : "New effect"}</h2>
+    <section className="flex flex-col gap-4">
+      <Link href={`${p.base}/effects`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All effects</Link>
+      <h2 className="m-0 text-title text-fg">{effect ? effect.fields.name : "New effect"}</h2>
       <EffectEditor key={effect?.id ?? "new"} scope={p.scope} base={p.base} initial={effect} effects={all.map((e) => e.fields.name)} />
     </section>
   );

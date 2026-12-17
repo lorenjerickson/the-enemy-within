@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@wanderlust/ui";
 import { notFound } from "next/navigation";
 import { must } from "../lib/api";
 import { draftsAt, liveUrl, type Place } from "../lib/scope";
@@ -29,9 +30,9 @@ export async function ActionPage({ p, id }: { p: Place; id: string | null }) {
     action = await must(r);
   }
   return (
-    <section>
-      <p className="crumbs"><Link href={`${p.base}/actions`}>{p.campaignName ? `${p.campaignName}: actions` : "Actions"}</Link></p>
-      <h2>{action ? action.fields.name : "New action"}</h2>
+    <section className="flex flex-col gap-4">
+      <Link href={`${p.base}/actions`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All actions</Link>
+      <h2 className="m-0 text-title text-fg">{action ? action.fields.name : "New action"}</h2>
       <ActionInterview key={action?.id ?? "new"} scope={p.scope} base={p.base} initial={action} effects={effects} />
     </section>
   );

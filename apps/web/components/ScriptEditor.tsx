@@ -155,7 +155,7 @@ export function ScriptEditor({ value, onChange, library, disabled }: {
       <p className="m-0 flex flex-wrap items-center gap-2 text-small text-fg-secondary">
         Run it from any other script with run(&apos;its name&apos;): it runs there, as part of that script.
         {library.length > 0 && (
-          <Select aria-label="Insert a library script" className="w-auto" value="" onChange={(e) => e.target.value && insertRun(e.target.value)}>
+          <Select aria-label="Insert a library script" className="w-auto!" value="" onChange={(e) => e.target.value && insertRun(e.target.value)}>
             <option value="">Insert a library script…</option>
             {library.map((s) => <option key={s.name} value={s.name} title={s.description}>{s.name}</option>)}
           </Select>

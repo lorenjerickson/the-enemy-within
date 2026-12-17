@@ -119,7 +119,7 @@ export function CopiedEffects({ title, list, onChange, effects, owner }: { title
                 <span className="flex flex-wrap items-center gap-2"><strong className="text-label">{ie.effect.name}</strong>{tuned && <Chip tone="amber">Tuned</Chip>}{ie.from && ie.from !== ie.effect.name && <span className="text-small text-fg-secondary">from {ie.from}</span>}</span>
                 <span className="text-small text-fg-secondary">{sentences(ie.effect) || ie.effect.description || "No rules."}</span>
                 {ie.whenUnequipped && <span className="flex flex-wrap items-center gap-2 text-small">When the item is taken off, it
-                  <Select aria-label="When the item is taken off" className="w-auto" value={ie.whenUnequipped} onChange={(e) => put(i, { ...ie, whenUnequipped: e.target.value as ItemEffect["whenUnequipped"] })}>
+                  <Select aria-label="When the item is taken off" className="w-auto!" value={ie.whenUnequipped} onChange={(e) => put(i, { ...ie, whenUnequipped: e.target.value as ItemEffect["whenUnequipped"] })}>
                     <option value="ends">ends</option><option value="runs">runs out its time</option>
                   </Select>
                 </span>}
@@ -134,10 +134,10 @@ export function CopiedEffects({ title, list, onChange, effects, owner }: { title
           })}
         </ul>
       ) : <span className="text-small text-fg-secondary">None.</span>}
-      <Select aria-label="Add an effect" className="md:max-w-xs" value="" onChange={(e) => { const f = library.get(e.target.value); if (f) onChange([...list, { from: f.name, effect: f, ...(owner === "item" ? { whenUnequipped: "ends" as const } : {}) }]); }}>
+      <div className="w-full md:max-w-xs"><Select aria-label="Add an effect" value="" onChange={(e) => { const f = library.get(e.target.value); if (f) onChange([...list, { from: f.name, effect: f, ...(owner === "item" ? { whenUnequipped: "ends" as const } : {}) }]); }}>
         <option value="">Add an effect…</option>
         {effects.map((e) => <option key={e.id} value={e.fields.name}>{e.fields.name}</option>)}
-      </Select>
+      </Select></div>
     </Section>
   );
 }
@@ -189,10 +189,10 @@ export function CopiedActions({ list, onChange, effects, actions, scope, base, o
       ) : <span className="text-small text-fg-secondary">None.</span>}
       {editing === null ? (
         <span className="flex flex-wrap items-center gap-2">
-          <Select aria-label="Add from the Actions tab" className="md:max-w-xs" value="" onChange={(e) => { const a = actions.find((x) => x.id === e.target.value); if (a) set("actions", [...list, { from: a.fields.name, action: a.fields, effects: copiesFor(a.fields) }]); }}>
+          <div className="w-full md:max-w-xs"><Select aria-label="Add from the Actions tab" value="" onChange={(e) => { const a = actions.find((x) => x.id === e.target.value); if (a) set("actions", [...list, { from: a.fields.name, action: a.fields, effects: copiesFor(a.fields) }]); }}>
             <option value="">Add from the Actions tab…</option>
             {actions.map((a) => <option key={a.id} value={a.id}>{a.fields.name}</option>)}
-          </Select>
+          </Select></div>
           <Button icon="plus" onClick={() => setEditing("new")}>Write a new action</Button>
         </span>
       ) : (

@@ -195,10 +195,10 @@ export function RankEditor({ scope, base, url, initial, start: preset, professio
                             {also.map((a) => <li key={a} className="flex items-center gap-2">{rankName(a)} <Button kind="ghost" onClick={() => set("follows", form.follows.filter((f) => f !== a))}>Unlink</Button></li>)}
                           </ul>
                         ) : <span className="text-small text-fg-secondary">No other rank.</span>}
-                        <Select aria-label="Also reached from another rank" className="md:max-w-xs" value="" onChange={(e) => e.target.value && set("follows", [...form.follows, e.target.value])}>
+                        <div className="w-full md:max-w-xs"><Select aria-label="Also reached from another rank" value="" onChange={(e) => e.target.value && set("follows", [...form.follows, e.target.value])}>
                           <option value="">Also after another rank…</option>
                           {before.filter((r) => !form.follows.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.fields.name}</option>)}
-                        </Select>
+                        </Select></div>
                       </div>
                     )}
                   </Section>
@@ -212,12 +212,12 @@ export function RankEditor({ scope, base, url, initial, start: preset, professio
                 <Section title="Modifiers" description="What holding this rank adds.">
                   {form.modifiers.map((m, i) => (
                     <div key={i} className="flex flex-wrap items-center gap-2">
-                      <Select aria-label="What it changes" className="md:max-w-xs" value={m.target} onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}>
+                      <div className="w-full md:max-w-xs"><Select aria-label="What it changes" value={m.target} onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}>
                         {MODIFIER_TARGET_GROUPS.map(([group, opts]) => (
                           <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
                         ))}
-                      </Select>
-                      <Input aria-label="By how much" className="w-28" value={m.value} placeholder="+1 or 1d4" aria-invalid={!isModifierFormula(m.value)}
+                      </Select></div>
+                      <Input aria-label="By how much" className="w-28!" value={m.value} placeholder="+1 or 1d4" aria-invalid={!isModifierFormula(m.value)}
                         onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
                       <Button kind="ghost" onClick={() => set("modifiers", form.modifiers.filter((_, j) => j !== i))}>Remove</Button>
                     </div>
@@ -238,10 +238,10 @@ export function RankEditor({ scope, base, url, initial, start: preset, professio
                         {form.startsWith.map((id) => <li key={id} className="flex items-center gap-2">{itemName(id)} <Button kind="ghost" onClick={() => set("startsWith", form.startsWith.filter((x) => x !== id))}>Remove</Button></li>)}
                       </ul>
                     ) : <span className="text-small text-fg-secondary">None yet.</span>}
-                    <Select aria-label="Add an item it starts with" className="md:max-w-xs" value="" onChange={(e) => e.target.value && set("startsWith", [...form.startsWith, e.target.value])}>
+                    <div className="w-full md:max-w-xs"><Select aria-label="Add an item it starts with" value="" onChange={(e) => e.target.value && set("startsWith", [...form.startsWith, e.target.value])}>
                       <option value="">Add an item…</option>
                       {items.filter((i) => !form.startsWith.includes(i.id)).map((i) => <option key={i.id} value={i.id}>{i.fields.name}</option>)}
-                    </Select>
+                    </Select></div>
                   </Section>
                   <CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="rank" />
                 </>

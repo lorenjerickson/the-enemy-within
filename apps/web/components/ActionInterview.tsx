@@ -46,7 +46,7 @@ function Choices<T extends string>({ value, options, onPick }: { value: T; optio
   );
 }
 const Num = ({ value, onChange, min = 0, step = 1, label }: { value: number; onChange: (n: number) => void; min?: number; step?: number; label: string }) => (
-  <Input type="number" className="w-24" aria-label={label} min={min} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+  <Input type="number" className="w-24!" aria-label={label} min={min} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
 );
 
 /**
@@ -176,7 +176,7 @@ export function ActionInterview({ scope, base, initial, effects, onSave, itemRan
           {at === "targetWho" && (<><p className="m-0 text-label text-fg">Which creatures can be picked?</p>
             <Choices value={a.targetWho} options={[["", "Anyone"], ["enemy", "Enemies"], ["friendly", "Friends"]]} onPick={(targetWho) => set({ targetWho })} /></>)}
           {at === "count" && (<><p className="m-0 text-label text-fg">How many?</p>
-            <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto" value={a.count} onChange={(e) => set({ count: e.target.value as Answers["count"] })}><option value="exactly">Exactly</option><option value="upto">Up to</option></Select>
+            <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto!" value={a.count} onChange={(e) => set({ count: e.target.value as Answers["count"] })}><option value="exactly">Exactly</option><option value="upto">Up to</option></Select>
               <Num label="How many" min={2} value={a.n} onChange={(n) => set({ n: Math.round(n) })} /> creatures</p></>)}
           {at === "range" && (<><p className="m-0 text-label text-fg">How far away can they be?</p>
             {itemRangeFt !== undefined && <label className="flex items-center gap-2"><input type="checkbox" className="tick" checked={a.rangeFt === 0} onChange={(e) => set({ rangeFt: e.target.checked ? 0 : 5 })} /> As far as the item reaches ({itemRangeFt} feet)</label>}
@@ -201,26 +201,26 @@ export function ActionInterview({ scope, base, initial, effects, onSave, itemRan
               ))}
             </div></>)}
           {at === "damage" && (<><p className="m-0 text-label text-fg">How much damage, and of what type?</p>
-            <p className="m-0 flex flex-wrap items-center gap-2"><Input autoFocus className="w-32" aria-label="Damage dice" value={a.damage} onChange={(e) => set({ damage: e.target.value })} placeholder="e.g. 1d8 or 2d6+1" />
-              <Select className="w-auto" aria-label="Damage type" value={a.damageType} onChange={(e) => set({ damageType: e.target.value as Answers["damageType"] })}><option value="">no type</option>{DAMAGE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</Select></p></>)}
+            <p className="m-0 flex flex-wrap items-center gap-2"><Input autoFocus className="w-32!" aria-label="Damage dice" value={a.damage} onChange={(e) => set({ damage: e.target.value })} placeholder="e.g. 1d8 or 2d6+1" />
+              <Select className="w-auto!" aria-label="Damage type" value={a.damageType} onChange={(e) => set({ damageType: e.target.value as Answers["damageType"] })}><option value="">no type</option>{DAMAGE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</Select></p></>)}
           {at === "damageSave" && (<><p className="m-0 text-label text-fg">Can those caught make a save against the damage?</p>
             <Choices value={a.damageSave ? "yes" : "no"} options={[["no", "No", "Everyone caught takes it in full."], ["yes", "Yes", "A save for half or none."]]} onPick={(v) => set({ damageSave: v === "yes" })} />
-            {a.damageSave && <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto" aria-label="Save" value={a.saveAttr} onChange={(e) => set({ saveAttr: e.target.value as Answers["saveAttr"] })}>{ATTRIBUTES.map((x) => <option key={x} value={x}>{cap(x)}</option>)}</Select>
+            {a.damageSave && <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto!" aria-label="Save" value={a.saveAttr} onChange={(e) => set({ saveAttr: e.target.value as Answers["saveAttr"] })}>{ATTRIBUTES.map((x) => <option key={x} value={x}>{cap(x)}</option>)}</Select>
               save, DC <Num label="DC" min={1} value={a.saveDc} onChange={(saveDc) => set({ saveDc: Math.round(saveDc) })} />
-              <Select className="w-auto" aria-label="On a success" value={a.saveHalf ? "half" : "none"} onChange={(e) => set({ saveHalf: e.target.value === "half" })}><option value="half">half damage on a success</option><option value="none">no damage on a success</option></Select></p>}</>)}
+              <Select className="w-auto!" aria-label="On a success" value={a.saveHalf ? "half" : "none"} onChange={(e) => set({ saveHalf: e.target.value === "half" })}><option value="half">half damage on a success</option><option value="none">no damage on a success</option></Select></p>}</>)}
           {at === "toHit" && (<><p className="m-0 text-label text-fg">It needs a successful attack roll. Any bonus to hit?</p>
-            <Input autoFocus className="w-32" aria-label="Bonus to hit" value={a.attackBonus} onChange={(e) => set({ attackBonus: e.target.value })} placeholder="none, or e.g. +2" /></>)}
+            <Input autoFocus className="w-32!" aria-label="Bonus to hit" value={a.attackBonus} onChange={(e) => set({ attackBonus: e.target.value })} placeholder="none, or e.g. +2" /></>)}
           {at === "defend" && (<><p className="m-0 text-label text-fg">How much does it raise {you ? "your" : "their"} defense?</p>
-            <p className="m-0 flex flex-wrap items-center gap-2">+<Input autoFocus className="w-32" aria-label="Defense" value={a.defend} onChange={(e) => set({ defend: e.target.value })} placeholder="e.g. 2" /></p></>)}
+            <p className="m-0 flex flex-wrap items-center gap-2">+<Input autoFocus className="w-32!" aria-label="Defense" value={a.defend} onChange={(e) => set({ defend: e.target.value })} placeholder="e.g. 2" /></p></>)}
           {at === "heal" && (<><p className="m-0 text-label text-fg">How much does it heal?</p>
-            <Input autoFocus className="w-32" aria-label="Healing" value={a.heal} onChange={(e) => set({ heal: e.target.value })} placeholder="e.g. 2d4+2" /></>)}
+            <Input autoFocus className="w-32!" aria-label="Healing" value={a.heal} onChange={(e) => set({ heal: e.target.value })} placeholder="e.g. 2d4+2" /></>)}
           {at === "aid" && (<><p className="m-0 text-label text-fg">Which skill, attribute or roll does it help, and by how much?</p>
-            <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto" aria-label="Helps" value={a.aidTarget} onChange={(e) => set({ aidTarget: e.target.value as ModifierTarget | "" })}><option value="">Pick one…</option>
+            <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto!" aria-label="Helps" value={a.aidTarget} onChange={(e) => set({ aidTarget: e.target.value as ModifierTarget | "" })}><option value="">Pick one…</option>
               {AID_GROUPS.map(([g, opts]) => <optgroup key={g} label={g}>{opts.map(([t, label]) => <option key={t} value={t}>{label}</option>)}</optgroup>)}</Select>
-              +<Input className="w-32" aria-label="By" value={a.aid} onChange={(e) => set({ aid: e.target.value })} placeholder="e.g. 1d4" /></p></>)}
+              +<Input className="w-32!" aria-label="By" value={a.aid} onChange={(e) => set({ aid: e.target.value })} placeholder="e.g. 1d4" /></p></>)}
           {at === "duration" && (<><p className="m-0 text-label text-fg">How long does it last?</p>
             <p className="m-0 flex flex-wrap items-center gap-2"><Num label="How long" min={1} value={a.durationAmount} onChange={(n) => set({ durationAmount: Math.round(n) })} />
-              <Select className="w-auto" aria-label="Unit" value={a.durationUnit} onChange={(e) => set({ durationUnit: e.target.value as Answers["durationUnit"] })}>{DURATION_UNITS.filter(Boolean).map((u) => <option key={u} value={u}>{u}{a.durationAmount > 1 && !u.endsWith("rest") ? "s" : ""}</option>)}</Select></p></>)}
+              <Select className="w-auto!" aria-label="Unit" value={a.durationUnit} onChange={(e) => set({ durationUnit: e.target.value as Answers["durationUnit"] })}>{DURATION_UNITS.filter(Boolean).map((u) => <option key={u} value={u}>{u}{a.durationAmount > 1 && !u.endsWith("rest") ? "s" : ""}</option>)}</Select></p></>)}
           {at === "effects" && (<><p className="m-0 text-label text-fg">Which effects does it apply{a.affects.includes("attack") ? (a.who === "area" ? " to everyone caught" : " on a hit") : ""}?</p>
             <div className="grid gap-2 md:grid-cols-2">
               {effects.map((e) => (

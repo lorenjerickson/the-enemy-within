@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Chip, Icon, Section, buttonClasses } from "@wanderlust/ui";
 import { notFound } from "next/navigation";
 import type { Rank } from "@wanderlust/contracts";
 import { chainOrder } from "@wanderlust/engine/rankCard";
@@ -27,19 +28,20 @@ function Chain({ p, ranks, under }: { p: Place; ranks: Rank[]; under: string | n
   if (!here.length) return null;
   const name = (id: string) => ranks.find((r) => r.id === id)?.fields.name;
   return (
-    <ul className="chain-tree">
+    <ul className={under ? "m-0 flex list-none flex-col gap-2 border-l border-line-subtle py-0 pl-4 pr-0" : "m-0 flex list-none flex-col gap-2 p-0"}>
       {here.map((r) => {
         const also = r.fields.follows.slice(1).map(name).filter(Boolean);
         return (
-          <li key={r.id}>
-            <p>
-              <Link href={`${p.base}/professions/ranks/${r.id}`}><strong>{r.fields.name}</strong></Link>{" "}
-              <span className="muted">{r.card}</span>
-              {also.length > 0 && <span className="muted small"> Also after {also.join(", ")}.</span>}
-              {p.campaignName && r.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
-              {p.campaignName && r.origin === "campaign" && <span className="mark">This campaign&apos;s</span>}
-            </p>
-            <p><Link className="small" href={`${p.base}/professions/ranks/new?profession=${r.fields.profession}&after=${r.id}`}>Add next rank</Link></p>
+          <li key={r.id} className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1 rounded-[8px] border border-line-subtle bg-surface-1 p-3">
+              <span className="flex flex-wrap items-center gap-2">
+                <Link href={`${p.base}/professions/ranks/${r.id}`} className="text-label text-fg no-underline hover:text-amber">{r.fields.name}</Link>
+                {p.campaignName && r.origin === "changed-here" && <Chip tone="amber">Changed here</Chip>}
+                {p.campaignName && r.origin === "campaign" && <Chip tone="teal">This campaign&apos;s</Chip>}
+              </span>
+              <span className="text-small text-fg-secondary">{r.card}{also.length > 0 && ` Also after ${also.join(", ")}.`}</span>
+              <Link className="inline-flex items-center gap-1 self-start text-small text-fg-muted no-underline hover:text-fg" href={`${p.base}/professions/ranks/new?profession=${r.fields.profession}&after=${r.id}`}><Icon name="plus" /> Add next rank</Link>
+            </div>
             <Chain p={p} ranks={ranks} under={r.id} />
           </li>
         );
@@ -61,16 +63,14 @@ export async function ProfessionPage({ p, id }: { p: Place; id: string | null })
     ranks = chainOrder(all.filter((x) => x.fields.profession === id).map((x) => ({ ...x, follows: x.fields.follows })));
   }
   return (
-    <section>
-      <p className="crumbs"><Link href={`${p.base}/professions`}>{p.campaignName ? `${p.campaignName}: professions` : "Professions"}</Link></p>
-      <h2>{profession ? profession.fields.name : "New profession"}</h2>
+    <section className="flex flex-col gap-4">
+      <Link href={`${p.base}/professions`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All professions</Link>
+      <h2 className="m-0 text-title text-fg">{profession ? profession.fields.name : "New profession"}</h2>
       <ProfessionEditor key={profession?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={profession} ranks={ranks.map((r) => r.fields.name)} />
       {profession && (
-        <section className="ranks">
-          <h3>Ranks</h3>
+        <Section title="Ranks" action={<Link className={buttonClasses("secondary")} href={`${p.base}/professions/ranks/new?profession=${profession.id}`}>Add a starting rank</Link>}>
           <Chain p={p} ranks={ranks} under={null} />
-          <p><Link className="button secondary" href={`${p.base}/professions/ranks/new?profession=${profession.id}`}>Add a starting rank</Link></p>
-        </section>
+        </Section>
       )}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </section>
@@ -89,12 +89,9 @@ export async function RankPage({ p, id, profession: given, after }: { p: Place; 
   const profession = professions.find((x) => x.id === (rank?.fields.profession ?? given));
   if (!profession) notFound();
   return (
-    <section>
-      <p className="crumbs">
-        <Link href={`${p.base}/professions`}>{p.campaignName ? `${p.campaignName}: professions` : "Professions"}</Link>
-        {" · "}<Link href={`${p.base}/professions/${profession.id}`}>{profession.fields.name}</Link>
-      </p>
-      <h2>{rank ? rank.fields.name : "New rank"}</h2>
+    <section className="flex flex-col gap-4">
+      <Link href={`${p.base}/professions/${profession.id}`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> {profession.fields.name}</Link>
+      <h2 className="m-0 text-title text-fg">{rank ? rank.fields.name : "New rank"}</h2>
       <RankEditor key={rank?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={rank ?? null}
         start={{ profession: profession.id, follows: after ? [after] : [] }}
         professions={professions} ranks={ranks} items={items} effects={effects} actions={actions} />
