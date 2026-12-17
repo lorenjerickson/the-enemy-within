@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
 import { shortestPath } from "@wanderlust/engine/movement";
@@ -22,6 +22,8 @@ export type Sight = {
   tokens: SeenToken[];
   /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
   sight: { token: string; level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null } | null;
+  /** The GM watching as a character: its name (null when not). */
+  watching: string | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
   level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[] } | null;
 };
@@ -91,31 +93,31 @@ export class SightController {
 
   @Get()
   @Needs({ as: "viewer" })
-  async get(@Req() req: unknown): Promise<Sight> {
+  async get(@Req() req: unknown, @Query("as") watch?: string): Promise<Sight> {
     const scope = signed(req).scope as RunScope;
-    const seen = await this.seen(scope);
+    // F6b2 (map parity J): the GM can watch the map as one character sees it.
+    const watching = scope.as === "gm" && watch ? watch : null;
+    const seen = await this.seen(scope, watching);
     const id = seen.sight?.level ?? seen.tokens[0]?.level;
     if (!id) return { ...seen, level: null };
     const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);
-    // A player is sent only the walls and doors their character can see (a little past the edge of its sight).
-    const poly = seen.sight?.polygon;
-    const near = (p: Point) => !poly || insidePolygon(p, poly) || poly.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1);
-    const walls = structures.filter((s) => s.links.some((l) => l.kind === "level" && l.to === id)).flatMap((s) => {
+    // Map parity F: wall, door and window lines are the GM's (shown with "Show wall lines"); players and spectators
+    // see the map itself and the fog, never the lines.
+    const walls = scope.as !== "gm" ? [] : structures.filter((s) => s.links.some((l) => l.kind === "level" && l.to === id)).flatMap((s) => {
       const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
-      const mid = { x: (f.a.x + f.b.x) / 2, y: (f.a.y + f.b.y) / 2 };
-      return (f.kind === "wall" || f.kind === "door") && (near(f.a) || near(f.b) || near(mid)) ? [{ a: f.a, b: f.b, door: f.kind === "door", open: !!f.open }] : [];
+      return f.kind === "wall" || f.kind === "door" || f.kind === "window" ? [{ a: f.a, b: f.b, door: f.kind === "door", open: !!f.open }] : [];
     });
     const lf = (level?.fields ?? {}) as { name?: string; background?: string };
     return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls } };
   }
 
-  private async seen(scope: RunScope): Promise<Omit<Sight, "level">> {
+  private async seen(scope: RunScope, watching: string | null = null): Promise<Omit<Sight, "level">> {
     const tokens = await tokensOf(this.repos, scope);
-    if (scope.as === "gm") return { tokens, sight: null };
-    if (scope.as !== "player") return { tokens: tokens.filter((t) => t.from === "party"), sight: null };
-    const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
-    const me = mine ? tokens.find((t) => t.of.kind === "character" && t.of.id === mine.character.id) : undefined;
-    if (!me) return { tokens: [], sight: null };
+    if (scope.as === "gm" && !watching) return { tokens, sight: null, watching: null };
+    if (scope.as !== "player" && scope.as !== "gm") return { tokens: tokens.filter((t) => t.from === "party"), sight: null, watching: null };
+    const character = watching ?? (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId)?.character.id;
+    const me = character ? tokens.find((t) => t.of.kind === "character" && t.of.id === character) : undefined;
+    if (!me) return { tokens: watching ? tokens : [], sight: null, watching: null };
     const on = <T extends { links: { kind: string; to: unknown }[] }>(x: T) => x.links.some((l) => l.kind === "level" && l.to === me.level);
     const [structures, lights, level] = await Promise.all([
       this.repos.authoring.list(scope, "structure"), this.repos.authoring.list(scope, "light"), this.repos.authoring.get(scope, "level", me.level as never),
@@ -135,7 +137,7 @@ export class SightController {
     const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, SIGHT_FEET, walls) })) : null;
     // Another token's route is shown only where the character could see all of it; otherwise it's just where it is.
     const shown = tokens.filter(seen).map((t) => t.id === me.id || !t.walk || t.walk.path.every((p) => insidePolygon(p, polygon)) ? t : { ...t, walk: null });
-    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk } };
+    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk }, watching: watching ? me.name : null };
   }
 }
 

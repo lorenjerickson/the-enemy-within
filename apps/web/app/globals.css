@@ -414,3 +414,6 @@ ol.grants { padding-left: 1.25rem; }
 .play-map svg { cursor: crosshair; }
 .play-target circle { fill: none; stroke: var(--color-amber); stroke-width: .3; }
 .play-target circle + circle { fill: var(--color-amber); }
+.play-section { margin-top: 20px; }
+.play-check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 10px; }
+.play-field { display: grid; gap: 4px; font-size: 12px; color: var(--color-fg-muted); }

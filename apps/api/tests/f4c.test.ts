@@ -195,6 +195,12 @@ for (const [where, stores] of [
       assert.ok(hers.tokens.some((x: any) => x.name === "Wren" && x.from === "party"), "her own token");
       assert.ok(hers.tokens.length <= 6);
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 6, "the GM sees her token too");
+      // Map parity F and J: players get no wall lines; the GM can watch as her character.
+      assert.deepEqual(hers.level?.walls, [], "no wall lines for a player");
+      const wrenId = hers.tokens.find((x: any) => x.name === "Wren").of.id as string;
+      const asHer = (await t.call(`${ca}/runs/${run}/sight?as=${wrenId}`, t.loren)).body;
+      assert.deepEqual([asHer.watching, asHer.sight?.token, asHer.tokens.length], ["Wren", hers.sight.token, hers.tokens.length], JSON.stringify(asHer));
+      assert.equal((await t.call(`${ca}/runs/${run}/sight?as=${wrenId}`, wp)).body.watching, null, "only the GM watches as someone");
       // F6b2: free movement. A player moves only their own character, only while a session is on.
       const mine = hers.tokens.find((x: any) => x.name === "Wren").id as string;
       const move = (who: unknown, id: string, to: { x: number; y: number }) => t.call(`${ca}/runs/${run}/sight/tokens/${encodeURIComponent(id)}/move`, who as never, { method: "POST", json: { to } });

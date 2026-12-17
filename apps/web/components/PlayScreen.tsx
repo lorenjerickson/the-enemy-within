@@ -43,6 +43,10 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const [problem, setProblem] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [now, setNow] = useState(0);
+  // Map parity F and J: the GM's "Show wall lines", and watching the map as one character sees it.
+  const [showWalls, setShowWalls] = useState(true);
+  const [watch, setWatch] = useState<string | null>(null);
+  const watching = useRef<string | null>(null);
   const walks = useRef(new Map<string, Walking>());
   const played = useRef(new Set(first.tokens.flatMap((t) => (t.walk ? [`${t.id}@${t.walk.position}`] : []))));
   const svg = useRef<SVGSVGElement | null>(null);
@@ -53,7 +57,7 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
     const stop = c.watchRun(run, () => 0, (u) => {
       if (u.kind === "fresh") setStatus(u.view.state.status);
       else setStatus(u.state.status);
-      void sightOf(run).then((s) => s && setSight(s));
+      void sightOf(run, watching.current ?? undefined).then((s) => s && setSight(s));
     });
     return () => { stop(); c.close(); };
   }, [liveUrl, view.id]);
@@ -76,7 +80,7 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   }, [now]);
 
   const level = sight.level;
-  const mineId = view.viewer === "player" ? sight.sight?.token ?? null : null;
+  const mineId = sight.sight?.token ?? null;
   const placed = sight.tokens.filter((t) => t.level === level?.id).map((t) => {
     const w = walks.current.get(t.id);
     return w ? { ...t, at: along(w, (now - w.start) / 1000).at, walking: along(w, (now - w.start) / 1000).done } : { ...t, walking: null };
@@ -102,12 +106,19 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const atTable = (party?.members.length ?? 0) + spectators.length + 1;
   const canMove = !!mover && (gm || status === "in-session");
 
+  async function watchAs(character: string | null) {
+    watching.current = character;
+    setWatch(character);
+    const s = await sightOf(run, character ?? undefined);
+    if (s) setSight(s);
+  }
+
   function choose(e: MouseEvent<SVGSVGElement>) {
     const m = svg.current?.getScreenCTM();
     if (!m || !canMove) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     const to = { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 };
-    if (fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
+    if (!gm && fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
     setProblem(null);
     setTarget(to);
   }
@@ -125,6 +136,7 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
         <h1>{view.name}</h1>
         <span className={`chip ${gm ? "chip-amber" : "chip-teal"}`}>{gm ? "GM" : view.viewer === "player" ? "Player" : "Spectator"}</span>
         <span className="chip">{state}</span>
+        {sight.watching && <span className="chip chip-teal">Watching as {sight.watching}</span>}
       </header>
       {gm && (
         <aside className="play-left" aria-label="At the table">
@@ -136,6 +148,16 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
             ))}
             {spectators.map((s) => <li key={s}><span className="avatar">{initials(s)}</span><span><strong>{s}</strong><small>Spectator</small></span></li>)}
           </ul>
+          <h2 className="eyebrow play-section">The map</h2>
+          <label className="play-check"><input type="checkbox" checked={showWalls} onChange={(e) => setShowWalls(e.target.checked)} /> Show wall lines</label>
+          {!!party?.members.length && (
+            <label className="play-field">Watch as
+              <select value={watch ?? ""} onChange={(e) => void watchAs(e.target.value || null)}>
+                <option value="">Yourself: everything</option>
+                {party.members.map((m) => <option key={m.character.id} value={m.character.id}>{m.character.name}</option>)}
+              </select>
+            </label>
+          )}
         </aside>
       )}
       <main className="play-map" aria-label={level ? `Map of ${level.name}` : "The map"}>
@@ -146,7 +168,7 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
               {fog && <mask id="play-sight"><rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="white" /><polygon points={fog.map((p) => `${p.x},${p.y}`).join(" ")} fill="black" /></mask>}
             </defs>
             <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="url(#play-grid)" />
-            {level.walls.map((s, i) => <line key={i} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} className={s.door ? (s.open ? "play-door open" : "play-door") : "play-wall"} />)}
+            {gm && showWalls && level.walls.map((s, i) => <line key={i} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} className={s.door ? (s.open ? "play-door open" : "play-door") : "play-wall"} />)}
             {target && <g className="play-target"><circle cx={target.x} cy={target.y} r={1.6} /><circle cx={target.x} cy={target.y} r={0.3} /></g>}
             {tokens.map((t, i) => (
               <g key={t.id} className={`play-token ${t.id === (chosen ?? mineId) ? "picked" : t.from === "party" ? "party" : "other"}`} role="button" aria-label={t.name}

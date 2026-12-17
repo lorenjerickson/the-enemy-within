@@ -405,7 +405,7 @@ export function wanderlustClient(o: ClientOptions) {
     /** F4e: the run's tokens where they start (its GM's). */
     tokens: () => call("GET", `${run(worldId, campaignId, runId)}/tokens`, z.array(RunToken)),
     /** F6b1: what this viewer sees of the run's map. */
-    sight: () => call("GET", `${run(worldId, campaignId, runId)}/sight`, Sight),
+    sight: (as?: string) => call("GET", `${run(worldId, campaignId, runId)}/sight${as ? `?as=${encodeURIComponent(as)}` : ""}`, Sight),
     /** F6b2: walk a token to a spot (the GM any token; a player their own character's). */
     moveToken: (token: string, to: { x: number; y: number }) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move`, Sight, { to }),
     rollHealth: (characterId: string) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health/roll`, Roster, {}),

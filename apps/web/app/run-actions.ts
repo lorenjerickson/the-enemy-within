@@ -45,8 +45,8 @@ export async function newRun(w: string, c: string, _: Outcome, form: FormData): 
 }
 
 /** F6b2: what this viewer sees of the run's map now (the play screen refreshes it on every live change). */
-export async function sightOf(run: RunAddress): Promise<Sight | null> {
-  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).sight();
+export async function sightOf(run: RunAddress, as?: string): Promise<Sight | null> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).sight(as);
   return r.ok ? r.value : null;
 }
 
