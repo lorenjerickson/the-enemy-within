@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Attachable, ATTACHABLE_LABELS, PATH_LABELS, type AttachedName, type Discovery, type ThingCheck } from "@wanderlust/contracts";
 import { isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
 import { must } from "../lib/api";
+import { Icon } from "@wanderlust/ui";
+import { TitleLibrary } from "./TitleLibrary";
 import { draftsAt, type Place } from "../lib/scope";
 import { DiscoveryForm, RevealPanel, RunChecks, grantLine } from "./DiscoveryForm";
 import { api } from "../lib/api";
@@ -16,29 +18,16 @@ const mark = (p: Place, d: Discovery) =>
 const named = (o: { name: string; where: string | null }) => (o.where ? `${o.name} (${o.where})` : o.name);
 
 /** The discoveries here, as cards: name, what it's attached to, and whether it's on a map. */
-export async function DiscoveriesPage({ p }: { p: Place }) {
+export async function DiscoveriesPage({ p, q }: { p: Place; q?: string }) {
   const all = await must(await (await draftsAt(p.scope)).discoveries.list());
   return (
-    <section>
-      {p.scope.runId && <p className="crumbs"><Link href={`/worlds/${p.scope.worldId}/campaigns/${p.scope.campaignId}/runs`}>Runs</Link></p>}
-      {p.scope.runId && <h2>{p.campaignName}: discoveries</h2>}
-      <p className="actions"><Link className="button" href={`${p.base}/discoveries/new`}>Add discovery</Link></p>
-      {all.length ? (
-        <ul className="cards">
-          {all.map((d) => (
-            <li key={d.id}>
-              <Link href={`${p.base}/discoveries/${d.id}`} className="card">
-                <span className="card-body">
-                  <strong>{d.fields.name}</strong>
-                  {d.fields.text && <span className="clamp">{d.fields.text}</span>}
-                  <span className="muted clamp">{d.on.length ? `On ${d.on.map(named).join(", ")}` : "Not attached to anything yet"}{d.spot ? `. On the map of ${d.spot.levelName}.` : ""}</span>
-                  {mark(p, d) && <span className="mark">{mark(p, d)}</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">No discoveries yet. A discovery is something the players can find: a clue, a secret, a rumour. Until they find it, only you see it.</p>}
+    <section className="flex flex-col gap-4">
+      {p.scope.runId && <Link href={`/worlds/${p.scope.worldId}/campaigns/${p.scope.campaignId}/runs`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> Runs</Link>}
+      {p.scope.runId && <h2 className="m-0 text-title text-fg">{p.campaignName}: discoveries</h2>}
+      <TitleLibrary base={p.base} path="discoveries" noun="discovery" plural="discoveries" glyph="eye" q={q} campaign={!!p.scope.campaignId}
+        entries={all.map((d) => ({ id: d.id, name: d.fields.name, description: d.fields.text, mark: mark(p, d),
+          meta: `${d.on.length ? `On ${d.on.map(named).join(", ")}` : "Not attached to anything yet"}${d.spot ? `. On the map of ${d.spot.levelName}` : ""}` }))}
+        empty="A discovery is something the players can find: a clue, a secret, a rumour. Until they find it, only you see it." />
     </section>
   );
 }
