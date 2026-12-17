@@ -32,6 +32,7 @@ const ROW = "m-0 flex flex-wrap items-center gap-x-3 gap-y-2";
 const TICK = "flex flex-wrap items-center gap-2 text-body";
 const MUTED = "text-small text-fg-secondary";
 const LIST = "m-0 flex list-none flex-col gap-2 p-0";
+const CARD = "flex flex-col items-start gap-2 rounded-[8px] border border-line-subtle bg-surface-1 p-3";
 const ROW_ITEM = "flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line-subtle bg-surface-1 px-3 py-2";
 
 export function grantLine(g: Grant, names: Record<string, string>): string {
@@ -127,7 +128,8 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited, choices
     );
   }
   const TAB_KEYS: [string, (keyof typeof form)[]][] = [["overview", ["name", "text", "gmText", "on"]], ["paths", ["paths"]], ["grants", ["grants"]]];
-  const changed = loaded ? TAB_KEYS.filter(([, ks]) => ks.some((k) => JSON.stringify(form[k]) !== JSON.stringify((loaded.fields as Record<string, unknown>)[k as string]))).map(([t]) => t) : [];
+  const was = formOf(loaded, preset);
+  const changed = loaded ? TAB_KEYS.filter(([, ks]) => ks.some((k) => JSON.stringify(form[k]) !== JSON.stringify(was[k]))).map(([t]) => t) : [];
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
@@ -238,8 +240,8 @@ function GrantsEditor({ scope, grants, names, choices, onChange }: {
       <ol className={LIST}>
         {grants.map((g, i) => (
           <li key={i}>
-            <div className={ROW_ITEM}>
-              <strong>{GRANT_LABELS[g.kind]}</strong>
+            <div className={CARD}>
+              <strong className="text-label">{GRANT_LABELS[g.kind]}</strong>
               <GrantFields scope={scope} g={g} names={names} choices={choices} onChange={(x) => put(i, x)} />
               <p className={ROW}>
                 <label className={TICK}>Who receives it <Select className="w-auto!" value={g.to} onChange={(e) => put(i, { ...g, to: e.target.value as Grant["to"] })}>
@@ -428,12 +430,12 @@ function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
   return (
     <Section title="How it&apos;s revealed">
       <p className={MUTED}>You can always reveal it by hand at the table. Add the ways play reveals it, automatically or on a check.</p>
-      <ul>{triggers}</ul>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small text-fg-secondary">{triggers}</ul>
       <ol className={LIST}>
         {paths.map((x, i) => (
           <li key={i}>
-            <div className={ROW_ITEM}>
-              <strong>{PATH_LABELS[x.kind]}</strong>
+            <div className={CARD}>
+              <strong className="text-label">{PATH_LABELS[x.kind]}</strong>
               {x.kind === "npc" && <SubjectPicker scope={scope} label="Whom" kinds={["character"]} none={null} names={names} subject={x.character ? { kind: "character", id: x.character } : null} onChange={(t) => put(i, { ...x, character: t?.id ?? "" })} />}
               {x.kind === "encounter" && <SubjectPicker scope={scope} label="Whom" kinds={["creature", "character"]} none={null} names={names} subject={x.who.id ? x.who : null} onChange={(t) => put(i, { ...x, who: t ? { kind: t.kind as "creature" | "character", id: t.id } : { kind: "creature", id: "" } })} />}
               {x.kind === "interact" && <SubjectPicker scope={scope} label="With" none={null} names={names} subject={x.thing.id ? x.thing : null} onChange={(t) => put(i, { ...x, thing: t ?? { kind: "", id: "" } })} />}
