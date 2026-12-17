@@ -1,5 +1,7 @@
 # Backlog
 
+> **Deprecated 2026-12-17 (Loren).** All work stopped. Every open item below, the green-field plan included, is deprecated and isn't to be picked up. Loren's reason, after a play test (new world, location hierarchy, a level at a leaf location): the experience a GM or player actually has was lost while lifting the old app's features over wholesale, with a dozen basic quality-of-life failures on that one path. Any new work starts from a small use case Loren states (for example "the GM invites a new player to join a campaign by email"), done exactly as stated, judged by the GM's or player's experience, and nothing more. Where things stand: main has F6a and U3c and earlier; branch m/f6 holds F6b1 and F6b2 (the play screen and free movement), committed and tested but unmerged, and left as they are.
+
 All work, done and to do, is tracked here: one row per item, its write-up under [Details](#details) by ID. [docs/productization.md](docs/productization.md) holds the productization strategy only; its work is the **P** rows here.
 
 **IDs:** P0–P7 are the productization phases, P2-1… Phase 2's areas, P2-D… cleanups deferred during Phase 2. Letters are features added from 2026-11-13; 1–13 the code review of 2026-11-06; R1–R19 the playtest notes of 2026-11-25; 20 and up items that had no ID when the backlog became tables (2026-12-03).
