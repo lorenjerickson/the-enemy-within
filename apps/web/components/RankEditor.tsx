@@ -7,6 +7,7 @@ import { MODIFIER_TARGET_GROUPS } from "@wanderlust/engine/modifiers";
 import { afterRemoving, modifierLabel, rankLine, wouldLoop } from "@wanderlust/engine/rankCard";
 import { addRank, getRank, removeRank, revertRank, saveRank } from "../app/professions-actions";
 import { useConfirm } from "./Confirm";
+import { Button, Chip, Field, Input, Section, Select, TabbedEditor, Textarea } from "@wanderlust/ui";
 import { CopiedActions } from "./ItemGear";
 import { useLive } from "./useLive";
 
@@ -128,9 +129,12 @@ export function RankEditor({ scope, base, url, initial, start: preset, professio
   const differs = conflict ? KEYS.filter((k) => k in conflict.mine && !same(conflict.mine[k], conflict.saved.fields[k])) : [];
   const line = rankLine({ modifiers: form.modifiers.filter((m) => isModifierFormula(m.value)), items: form.startsWith.map(itemName), actions: form.actions });
   const [first, ...also] = form.follows;
+  /** Tabs with unsaved changes (the Unsaved dot), against what was loaded. */
+  const TAB_KEYS: [string, Key[]][] = [["overview", ["name", "description", "profession", "follows"]], ["modifiers", ["modifiers"]], ["gear", ["startsWith", "actions"]]];
+  const changed = loaded ? TAB_KEYS.filter(([, ks]) => ks.some((k) => !same(form[k], loaded.fields[k]))).map(([t]) => t) : [];
 
   return (
-    <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
@@ -152,81 +156,108 @@ export function RankEditor({ scope, base, url, initial, start: preset, professio
           </div>
         </section>
       )}
-      <fieldset disabled={busy}>
-        <p className="card-reads"><span className="muted small">On its card:</span> {line}</p>
-        <label>Name <input required value={form.name} placeholder="Like Detective" onChange={(e) => set("name", e.target.value)} /></label>
-        <label>Description <textarea value={form.description} onChange={(e) => set("description", e.target.value)} /></label>
-        <fieldset className="chain">
-          <legend>Where it sits</legend>
-          <label>Profession
-            <select value={form.profession} onChange={(e) => setForm((f) => ({ ...f, profession: e.target.value, follows: [] }))}>
-              {professions.map((p) => <option key={p.id} value={p.id}>{p.fields.name}</option>)}
-            </select>
-          </label>
-          <label>Comes after
-            <select value={first ?? ""} onChange={(e) => set("follows", e.target.value ? [e.target.value, ...also.filter((a) => a !== e.target.value)] : [])}>
-              <option value="">Nothing: it starts the profession</option>
-              {before.map((r) => <option key={r.id} value={r.id}>{r.fields.name}</option>)}
-            </select>
-          </label>
-          {first && (
-            <>
-              <p className="muted small">Also reached from:</p>
-              {also.length ? (
-                <ul className="plain">
-                  {also.map((a) => (
-                    <li key={a}>{rankName(a)} <button type="button" className="secondary small" onClick={() => set("follows", form.follows.filter((f) => f !== a))}>Unlink</button></li>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <TabbedEditor
+          label="Rank"
+          changed={changed}
+          tabs={[
+            {
+              key: "overview",
+              label: "Overview",
+              content: (
+                <>
+                  <p className="m-0 text-small text-fg-secondary">On its card: <span className="text-fg">{line}</span></p>
+                  <Section title="Overview">
+                    <Field id="rank-name" label="Name"><Input id="rank-name" required value={form.name} placeholder="Like Detective" onChange={(e) => set("name", e.target.value)} /></Field>
+                    <Field id="rank-description" label="Description"><Textarea id="rank-description" rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} /></Field>
+                    {loaded?.origin === "changed-here" && <span><Chip tone="amber">Changed in this campaign</Chip></span>}
+                    {scope.campaignId && loaded?.origin === "campaign" && <span><Chip tone="teal">This campaign&apos;s</Chip></span>}
+                  </Section>
+                  <Section title="Where it sits">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Field id="rank-profession" label="Profession">
+                        <Select id="rank-profession" value={form.profession} onChange={(e) => setForm((f) => ({ ...f, profession: e.target.value, follows: [] }))}>
+                          {professions.map((p) => <option key={p.id} value={p.id}>{p.fields.name}</option>)}
+                        </Select>
+                      </Field>
+                      <Field id="rank-after" label="Comes after">
+                        <Select id="rank-after" value={first ?? ""} onChange={(e) => set("follows", e.target.value ? [e.target.value, ...also.filter((a) => a !== e.target.value)] : [])}>
+                          <option value="">Nothing: it starts the profession</option>
+                          {before.map((r) => <option key={r.id} value={r.id}>{r.fields.name}</option>)}
+                        </Select>
+                      </Field>
+                    </div>
+                    {first && (
+                      <div className="flex flex-col gap-2">
+                        <span className="text-label text-fg-secondary">Also reached from</span>
+                        {also.length ? (
+                          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                            {also.map((a) => <li key={a} className="flex items-center gap-2">{rankName(a)} <Button kind="ghost" onClick={() => set("follows", form.follows.filter((f) => f !== a))}>Unlink</Button></li>)}
+                          </ul>
+                        ) : <span className="text-small text-fg-secondary">No other rank.</span>}
+                        <Select aria-label="Also reached from another rank" className="md:max-w-xs" value="" onChange={(e) => e.target.value && set("follows", [...form.follows, e.target.value])}>
+                          <option value="">Also after another rank…</option>
+                          {before.filter((r) => !form.follows.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.fields.name}</option>)}
+                        </Select>
+                      </div>
+                    )}
+                  </Section>
+                </>
+              ),
+            },
+            {
+              key: "modifiers",
+              label: "Modifiers",
+              content: (
+                <Section title="Modifiers" description="What holding this rank adds.">
+                  {form.modifiers.map((m, i) => (
+                    <div key={i} className="flex flex-wrap items-center gap-2">
+                      <Select aria-label="What it changes" className="md:max-w-xs" value={m.target} onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}>
+                        {MODIFIER_TARGET_GROUPS.map(([group, opts]) => (
+                          <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
+                        ))}
+                      </Select>
+                      <Input aria-label="By how much" className="w-28" value={m.value} placeholder="+1 or 1d4" aria-invalid={!isModifierFormula(m.value)}
+                        onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
+                      <Button kind="ghost" onClick={() => set("modifiers", form.modifiers.filter((_, j) => j !== i))}>Remove</Button>
+                    </div>
                   ))}
-                </ul>
-              ) : <p className="muted small">No other rank.</p>}
-              <select aria-label="Also reached from another rank" value="" onChange={(e) => e.target.value && set("follows", [...form.follows, e.target.value])}>
-                <option value="">Also after another rank…</option>
-                {before.filter((r) => !form.follows.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.fields.name}</option>)}
-              </select>
+                  {form.modifiers.some((m) => !isModifierFormula(m.value)) && <span className="text-small text-danger">A number or dice, like +1 or 1d4.</span>}
+                  <span><Button icon="plus" onClick={() => set("modifiers", [...form.modifiers, { target: "attribute:might", value: "+1" }])}>Add modifier</Button></span>
+                </Section>
+              ),
+            },
+            {
+              key: "gear",
+              label: "Starting gear and actions",
+              content: (
+                <>
+                  <Section title="Items it starts with">
+                    {form.startsWith.length ? (
+                      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                        {form.startsWith.map((id) => <li key={id} className="flex items-center gap-2">{itemName(id)} <Button kind="ghost" onClick={() => set("startsWith", form.startsWith.filter((x) => x !== id))}>Remove</Button></li>)}
+                      </ul>
+                    ) : <span className="text-small text-fg-secondary">None yet.</span>}
+                    <Select aria-label="Add an item it starts with" className="md:max-w-xs" value="" onChange={(e) => e.target.value && set("startsWith", [...form.startsWith, e.target.value])}>
+                      <option value="">Add an item…</option>
+                      {items.filter((i) => !form.startsWith.includes(i.id)).map((i) => <option key={i.id} value={i.id}>{i.fields.name}</option>)}
+                    </Select>
+                  </Section>
+                  <CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="rank" />
+                </>
+              ),
+            },
+          ]}
+          actions={
+            <>
+              {note && <span className={note.error ? "text-small text-danger" : "text-small text-success"} role="status">{note.text}</span>}
+              {loaded && <Button kind="danger" onClick={remove}>Remove rank</Button>}
+              {loaded?.origin === "changed-here" && <Button onClick={revert}>Revert to the world&apos;s</Button>}
+              <Button kind="primary" type="submit" disabled={!dirty}>{loaded ? "Save rank" : "Add rank"}</Button>
             </>
-          )}
-        </fieldset>
-        <fieldset className="modifiers">
-          <legend>Modifiers: what holding it adds</legend>
-          {form.modifiers.map((m, i) => (
-            <p key={i} className="inline">
-              <select aria-label="What it changes" value={m.target} onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}>
-                {MODIFIER_TARGET_GROUPS.map(([group, opts]) => (
-                  <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
-                ))}
-              </select>
-              <input aria-label="By how much" className="dice" value={m.value} placeholder="+1 or 1d4" aria-invalid={!isModifierFormula(m.value)}
-                onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
-              <button type="button" className="secondary small" onClick={() => set("modifiers", form.modifiers.filter((_, j) => j !== i))}>Remove</button>
-            </p>
-          ))}
-          {form.modifiers.some((m) => !isModifierFormula(m.value)) && <p className="error small">A number or dice, like +1 or 1d4.</p>}
-          <p><button type="button" className="secondary small" onClick={() => set("modifiers", [...form.modifiers, { target: "attribute:might", value: "+1" }])}>Add modifier</button></p>
-        </fieldset>
-        <fieldset className="starts-with">
-          <legend>Items it starts with</legend>
-          {form.startsWith.length ? (
-            <ul className="plain">
-              {form.startsWith.map((id) => (
-                <li key={id}>{itemName(id)} <button type="button" className="secondary small" onClick={() => set("startsWith", form.startsWith.filter((x) => x !== id))}>Remove</button></li>
-              ))}
-            </ul>
-          ) : <p className="muted small">None yet.</p>}
-          <select aria-label="Add an item it starts with" value="" onChange={(e) => e.target.value && set("startsWith", [...form.startsWith, e.target.value])}>
-            <option value="">Add an item…</option>
-            {items.filter((i) => !form.startsWith.includes(i.id)).map((i) => <option key={i.id} value={i.id}>{i.fields.name}</option>)}
-          </select>
-        </fieldset>
-        <CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="rank" />
-        {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-        {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
-        <p className="actions">
-          <button type="submit" disabled={!dirty}>Save</button>
-          {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world&apos;s</button>}
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove rank</button>}
-        </p>
+          }
+        />
       </fieldset>
-      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
     </form>
   );
 }

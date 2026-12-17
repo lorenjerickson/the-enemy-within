@@ -7,6 +7,7 @@ import { Chip } from "./Chip.tsx";
 // fields changed since the editor opened shows a dot. Every tab stays in the form (hidden, not removed), so Save
 // sends all of it. Save and the other actions sit at the top right, on the tabs' row, with an Unsaved chip while
 // anything has changed (Figma: Save and Cancel top right); they stay inside the form, so its fields go with Save.
+// With one tab there is no tab row: the actions bar alone.
 
 export type EditorTab = { key: string; label: string; content: ReactNode };
 
@@ -28,7 +29,7 @@ export function TabbedEditor({ tabs, label, initial, changed, actions, footer }:
   return (
     <div className="flex flex-col gap-5">
       <div className="sticky top-0 z-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line-subtle bg-canvas pt-1">
-      <div role="tablist" aria-label={label} className="flex gap-[22px]">
+      <div role="tablist" aria-label={label} className="flex gap-[22px]" hidden={tabs.length < 2}>
         {tabs.map((t) => (
           <button
             key={t.key}
