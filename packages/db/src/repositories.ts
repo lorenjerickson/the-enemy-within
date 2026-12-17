@@ -43,6 +43,7 @@ import {
   type CampaignScope,
   type CampaignPlayerRow,
   type PlayerPlace,
+  type RunInvitation,
   type ReadScope,
   type CampaignSummary,
   type InvitedCampaign,
@@ -306,12 +307,15 @@ export function postgresRepositories(pool: pg.Pool) {
       await asGm(c, s);
       return !!(await c.query("UPDATE world SET starter_effects_at = now() WHERE id = $1 AND starter_effects_at IS NULL", [s.worldId])).rowCount;
     }),
-    invitePlayer: (s: CampaignScope, userId: UserId) => scoped(s, async (c) => {
+    invitePlayer: (s: CampaignScope, userId: UserId, toRun?: RunInvitation) => scoped(s, async (c) => {
       await asGm(c, s);
       if (!isId(userId) || !(await byIdIn(c, userId))) throw notFound("No such account.");
+      if (toRun && !(isId(toRun.runId) && (await c.query("SELECT 1 FROM run WHERE id = $1 AND campaign_id = $2", [toRun.runId, s.campaignId])).rowCount)) throw notFound();
       await c.query(`INSERT INTO campaign_player (world_id, campaign_id, user_id, invited_by) VALUES ($1, $2, $3, $4)
         ON CONFLICT (world_id, campaign_id, user_id) DO UPDATE SET invited_by = EXCLUDED.invited_by, invited_at = now(), joined_at = NULL, withdrawn_at = NULL
         WHERE campaign_player.withdrawn_at IS NOT NULL`, [s.worldId, s.campaignId, userId, s.userId]);
+      if (toRun) await c.query("UPDATE campaign_player SET run_id = $3, run_joined_at = now(), character_mode = $4 WHERE campaign_id = $1 AND user_id = $2",
+        [s.campaignId, userId, toRun.runId, toRun.mode]);
     }),
     withdrawPlayer: (s: CampaignScope, userId: UserId) => scoped(s, async (c) => {
       await asGm(c, s);
@@ -324,7 +328,8 @@ export function postgresRepositories(pool: pg.Pool) {
     campaignPlayers: (s: CampaignScope) => scoped(s, async (c) => {
       await asGm(c, s);
       return (await c.query("SELECT * FROM campaign_player WHERE campaign_id = $1 ORDER BY invited_at, user_id", [s.campaignId])).rows
-        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at, characterId: r.character_id, runId: r.run_id, runJoinedAt: r.run_joined_at }));
+        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at, characterId: r.character_id,
+          invitedTo: r.run_id ? { runId: r.run_id, mode: r.character_mode ?? "either", at: r.run_joined_at } : null }));
     }),
     invitedTo: (user: UserId) => ctx({ userId: user }, async (c) =>
       (await c.query("SELECT * FROM my_campaigns() ORDER BY campaign_name")).rows
@@ -389,7 +394,9 @@ export function postgresRepositories(pool: pg.Pool) {
       if (t.run_id === run) return placeOf(await myRow(c, s));
       if (r.status === "ended") throw refused("ended", "That run has ended.");
       if (t.run_id) throw refused("in-a-run", "Your character is in another run: leave it first.");
+      if (p.run_id !== run) throw refused("not-invited", "You haven't been invited to play in that run.");
       await c.query("UPDATE player_character SET campaign_id = $2, run_id = $3, run_joined_at = now() WHERE id = $1", [p.character_id, s.campaignId, run]);
+      await c.query("UPDATE campaign_player SET run_id = NULL, run_joined_at = NULL, character_mode = NULL WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId]);
       return placeOf(await myRow(c, s));
     }),
     leaveRun: (s: CampaignScope) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
@@ -632,6 +639,7 @@ export function postgresRepositories(pool: pg.Pool) {
     characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null,
     invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null,
     stash: { ...(p.stash ?? {}) }, runId: p.tavern_run_id ?? null, runJoinedAt: p.tavern_run_joined_at ?? null,
+    invitedTo: p.run_id ? { runId: p.run_id, mode: p.character_mode ?? "either", at: p.run_joined_at } : null,
   });
   const authoring: UntypedAuthoring = {
     create: (s, input) => scoped(s, async (c) => {

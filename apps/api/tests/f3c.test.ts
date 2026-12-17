@@ -235,10 +235,12 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       await t0.call(`${c}/versions`, loren, { method: "POST", json: {} });
       const r1 = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night one" } })).body.id;
       const r2 = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night two" } })).body.id;
-      await t0.call(`${c}/players`, loren, { method: "POST", json: { email: "ada@example.test", name: "Ada" } });
+      await t0.call(`${c}/players`, loren, { method: "POST", json: { email: "ada@example.test", name: "Ada", run: { id: r1, mode: "new" } } });
       const ada = await t0.token("email|ada", "ada@example.test");
       await t0.call(`/me/campaigns/${cid}/join`, ada, { method: "POST", json: {} });
       const mine = `${c}/my-character`;
+      // F6a1b: she sees only the run she's invited to, and can't join another.
+      assert.deepEqual((await t0.call(`${mine}/runs`, ada)).body.runs.map((r: any) => [r.name, r.invited]), [["Night one", "new"]]);
 
       const early = await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
       assert.deepEqual([early.status, early.body.message], [422, "Make your character first."]);
@@ -249,7 +251,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
 
       const joined = await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
       assert.equal(joined.status, 200, JSON.stringify(joined.body));
-      assert.deepEqual(joined.body.runs.map((r: any) => [r.name, r.mine]), [["Night one", true], ["Night two", false]]);
+      assert.deepEqual(joined.body.runs.map((r: any) => [r.name, r.mine, r.invited]), [["Night one", true, null]]);
       assert.equal((await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} })).status, 200, "joining again changes nothing");
       const second = await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
       assert.deepEqual([second.status, second.body.message], [422, "Your character is in another run: leave it first."]);
@@ -274,8 +276,11 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.equal((await t0.call(`${c}/runs/${r1}/my-party`, ada)).status, 403, "out of the run");
       assert.equal((await t0.call("/me/campaigns/tavern", ada)).body.characters[0].run, null, "back in the Tavern");
 
-      // The GM takes her out of the second run.
-      await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
+      // F6a1b: no joining a run she isn't invited to; the GM invites her to the second, and takes her out of it.
+      const uninvited = await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
+      assert.deepEqual([uninvited.status, uninvited.body.message], [422, "You haven't been invited to play in that run."]);
+      await t0.call(`${c}/players`, loren, { method: "POST", json: { email: "ada@example.test", run: { id: r2, mode: "existing" } } });
+      assert.equal((await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} })).status, 200);
       const adaId = party.members[0].userId;
       assert.deepEqual((await t0.call(`${c}/runs/${r2}/party/${adaId}`, loren, { method: "DELETE" })).body.members, []);
       const log = (await t0.call(`${c}/runs/${r1}`, loren)).body;

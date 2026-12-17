@@ -68,7 +68,7 @@ export class CampaignPlayersController {
   async invite(@Req() req: unknown, @Body() body: unknown): Promise<InvitedPlayer> {
     const s = this.scope(req);
     const me = signed(req).account;
-    const { email, name } = InvitePlayer.parse(body);
+    const { email, name, run } = InvitePlayer.parse(body);
     let account = await this.repos.accounts.byEmail(email);
     let accountInvitation: string | undefined;
     if (account?.removedAt) throw refused("removed", "That account has been removed.");
@@ -80,7 +80,7 @@ export class CampaignPlayersController {
     } else if (!account.roles.includes("player")) {
       await this.repos.accounts.grant(account.id, "player");
     }
-    await this.repos.scopes.invitePlayer(s, account.id);
+    await this.repos.scopes.invitePlayer(s, account.id, run ? { runId: run.id as RunId, mode: run.mode } : undefined);
     const [world, campaign] = await Promise.all([this.repos.scopes.world(s), this.repos.scopes.campaign(s)]);
     let sent = false;
     try {
@@ -398,7 +398,13 @@ export class MyRunsController {
   }
   private async view(s: CampaignScope): Promise<MyRuns> {
     const [place, runs] = await Promise.all([this.repos.scopes.myPlace(s), this.repos.scopes.runs(s)]);
-    return { runs: runs.map((r) => ({ id: r.id, name: r.name, status: r.status, mine: r.id === place.runId })), character: await this.character(s, place) };
+    const me = (await this.repos.scopes.campaignPlayers(s).catch(() => [])).find((p) => p.userId === s.userId);
+    const invited = place.invitedTo ?? me?.invitedTo ?? null;
+    return {
+      runs: runs.filter((r) => r.id === place.runId || r.id === invited?.runId)
+        .map((r) => ({ id: r.id, name: r.name, status: r.status, mine: r.id === place.runId, invited: r.id === invited?.runId ? invited.mode : null })),
+      character: await this.character(s, place),
+    };
   }
   private runScope = (s: CampaignScope, run: RunId) => this.repos.scopes.prove(s.userId, { worldId: s.worldId, campaignId: s.campaignId, runId: run }, "player");
 

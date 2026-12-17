@@ -134,6 +134,13 @@
       "when": 1797465541431,
       "tag": "0018_f6a1a_tavern_characters",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797466552751,
+      "tag": "0019_f6a1b_run_invitations",
+      "breakpoints": true
     }
   ]
 }

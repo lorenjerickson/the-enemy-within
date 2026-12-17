@@ -488,9 +488,13 @@ export const campaignPlayer = pgTable(
     withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
     /** F3c2: their character in this campaign once made (an artifact in the campaign's layer, authored by them). */
     characterId: uuid("character_id"),
-    /** F6a1: the run their character is in now (one at a time), and since when. */
+    /**
+     * F6a1b: the run they're invited to play in (since F6a1a the run a character is in is on the Tavern character),
+     * when, and how their character comes: "existing", "new" or "either". Cleared once their character joins it.
+     */
     runId: uuid("run_id"),
     runJoinedAt: timestamp("run_joined_at", { withTimezone: true }),
+    characterMode: text("character_mode"),
     /** F3c2: their health roll, made once when they pressed Roll: the dice, and each die as it landed. */
     healthDice: text("health_dice"),
     healthRolls: integer("health_rolls").array(),

@@ -33,7 +33,7 @@ import { typedByKind, type FoldedArtifact, type FoldedLink, type LayerEntry, typ
 import { conflict, forbidden, invalid, notFound, refused } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { stampProved, type Acting, type Address, type AuthoringScope, type CampaignScope, type ReadScope, type RunScope, type Scope, type WorldScope } from "./scope.ts";
-import type { CampaignPlayerRow, CampaignSummary, InvitedCampaign, OpenedLast, PlayerPlace, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
+import type { CampaignPlayerRow, CampaignSummary, InvitedCampaign, OpenedLast, PlayerPlace, RunInvitation, RunSummary, ScopesRepository, WorldSummary } from "./scopes.ts";
 
 type User = { id: UserId; email: string; name: string | null; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
 type Layer = { worldId: WorldId; id: LayerId; kind: LayerKind; scopeId: string; parent: LayerId | null };
@@ -209,7 +209,7 @@ export function inMemoryRepositories() {
     return {
       characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null,
       invitedAt: p.invitedAt, joinedAt: p.joinedAt, healthRolledAt: r?.at ?? null, characterMadeAt: made.get(key) ?? null,
-      stash: { ...(stashes.get(key) ?? {}) }, runId: tavernOf(p)?.runId ?? null, runJoinedAt: tavernOf(p)?.runJoinedAt ?? null,
+      stash: { ...(stashes.get(key) ?? {}) }, runId: tavernOf(p)?.runId ?? null, runJoinedAt: tavernOf(p)?.runJoinedAt ?? null, invitedTo: p.invitedTo ? { ...p.invitedTo } : null,
     };
   };
   /** F3c2: the scope's own joined place in its campaign (the proof already checked they've joined). */
@@ -286,13 +286,15 @@ export function inMemoryRepositories() {
     async runs(scope) {
       return [...runs.values()].filter((r) => r.worldId === scope.worldId && r.campaignId === scope.campaignId).map(runSummary).sort((a, b) => a.name.localeCompare(b.name));
     },
-    async invitePlayer(scope: CampaignScope, userId: UserId) {
+    async invitePlayer(scope: CampaignScope, userId: UserId, toRun?: RunInvitation) {
       asGm(scope);
       campaignOf(scope);
       if (!users.get(userId)) throw notFound("No such account.");
       const all = players.get(scope.campaignId) ?? new Map<UserId, CampaignPlayerRow>();
       const was = all.get(userId);
+      if (toRun) { const r = runs.get(toRun.runId); if (!r || r.campaignId !== scope.campaignId || r.worldId !== scope.worldId) throw notFound(); }
       if (!was || was.withdrawnAt) all.set(userId, { userId, invitedBy: scope.userId, invitedAt: new Date(), joinedAt: null, withdrawnAt: null, characterId: null });
+      if (toRun) all.get(userId)!.invitedTo = { ...toRun, at: new Date() };
       players.set(scope.campaignId, all);
     },
     async withdrawPlayer(scope: CampaignScope, userId: UserId) {
@@ -384,7 +386,9 @@ export function inMemoryRepositories() {
       if (t.runId === runId) return placeOf(scope, p);
       if (r.status === "ended") throw refused("ended", "That run has ended.");
       if (t.runId) throw refused("in-a-run", "Your character is in another run: leave it first.");
+      if (p.invitedTo?.runId !== runId) throw refused("not-invited", "You haven't been invited to play in that run.");
       Object.assign(t, { campaignId: scope.campaignId, runId, runJoinedAt: new Date() });
+      p.invitedTo = null;
       return placeOf(scope, p);
     },
     async leaveRun(scope: CampaignScope) {

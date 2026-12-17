@@ -11,7 +11,9 @@ export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; stat
 /** F3c: one of a campaign's players (invited by its GM; joined once they accept; withdrawn if the GM took it back). */
 export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null; characterId?: ArtifactId | null;
   /** F6a1: the run their character is in now (one at a time), and since when. */
-  runId?: RunId | null; runJoinedAt?: Date | null };
+  runId?: RunId | null; runJoinedAt?: Date | null;
+  /** F6a1b: the run they're invited to play in (pending until their character joins it), and how it comes. */
+  invitedTo?: (RunInvitation & { at: Date }) | null };
 /** F3c: a campaign someone is invited to (or has joined), in any world; withdrawn invitations aren't listed. */
 /** F3c2: a joined player's place in a campaign: their character once made, and their health roll (once). */
 export type PlayerPlace = {
@@ -22,6 +24,8 @@ export type PlayerPlace = {
   stash: Record<string, number>;
   /** F6a1: the run their character is in now, and since when (null: none). */
   runId: RunId | null; runJoinedAt: Date | null;
+  /** F6a1b: the run they're invited to play in, pending until their character joins it. */
+  invitedTo: (RunInvitation & { at: Date }) | null;
 };
 /**
  * F6a1a: a player's character in the Tavern (Loren, 2026-12-16): theirs, in one world, any number per world; in a
@@ -33,6 +37,9 @@ export type TavernCharacter = {
   campaignId: CampaignId | null; runId: RunId | null; runName: string | null; runJoinedAt: Date | null;
   loadouts: { campaignId: CampaignId; artifactId: ArtifactId }[];
 };
+/** F6a1b: an invitation to play in one of the campaign's runs, and how the character comes (Loren, 2026-12-16). */
+export type CharacterMode = "existing" | "new" | "either";
+export type RunInvitation = { runId: RunId; mode: CharacterMode };
 /** F6a1: a player whose character is in a run. */
 export type RunPlayer = { userId: UserId; characterId: ArtifactId; joinedAt: Date };
 export type InvitedCampaign = { worldId: WorldId; worldName: string; campaignId: CampaignId; campaignName: string; gmUserId: UserId; invitedAt: Date; joinedAt: Date | null };
@@ -80,7 +87,7 @@ export interface ScopesRepository {
    * F3c: the campaign's GM invites an account to play in it. Inviting again changes nothing, unless it was withdrawn:
    * then it's a new invitation. GM only; not found for no account.
    */
-  invitePlayer(scope: CampaignScope, user: UserId): Promise<void>;
+  invitePlayer(scope: CampaignScope, user: UserId, toRun?: RunInvitation): Promise<void>;
   /** F3c: the GM takes back an invitation not yet accepted; refused ("joined") once they've joined. GM only. */
   withdrawPlayer(scope: CampaignScope, user: UserId): Promise<void>;
   /** F3c: the campaign's players, for its GM, oldest invitation first. */

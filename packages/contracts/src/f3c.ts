@@ -39,7 +39,13 @@ export const CampaignPlayers = z.object({ players: z.array(CampaignPlayer) });
 export type CampaignPlayers = z.infer<typeof CampaignPlayers>;
 
 /** The GM invites someone to the campaign by email, with their name if the account is new. */
-export const InvitePlayer = z.object({ email: z.email().max(320), name: z.string().trim().min(1).max(120).optional() });
+/** F6a1b: optionally to play in one of the campaign's runs, and how their character comes (Loren, 2026-12-16). */
+export const CharacterMode = z.enum(["existing", "new", "either"]);
+export type CharacterMode = z.infer<typeof CharacterMode>;
+export const InvitePlayer = z.object({
+  email: z.email().max(320), name: z.string().trim().min(1).max(120).optional(),
+  run: z.object({ id: z.string(), mode: CharacterMode }).optional(),
+});
 export type InvitePlayer = z.infer<typeof InvitePlayer>;
 
 /** A campaign the signed-in person is invited to or has joined (their home page and the Join page). */
@@ -135,7 +141,8 @@ export const ChangeMyCharacter = z.object({
 export type ChangeMyCharacter = z.infer<typeof ChangeMyCharacter>;
 
 /** F6a1: a campaign's runs as a player sees them: which one their character is in (one at a time). */
-export const MyRun = z.object({ id: z.string(), name: z.string(), status: z.enum(["set-up", "playing", "ended"]), mine: z.boolean() });
+/** F6a1b: the run their character is in (mine), and the run they're invited to play in (invited, with how it comes). */
+export const MyRun = z.object({ id: z.string(), name: z.string(), status: z.enum(["set-up", "playing", "ended"]), mine: z.boolean(), invited: CharacterMode.nullable() });
 export type MyRun = z.infer<typeof MyRun>;
 export const MyRuns = z.object({ runs: z.array(MyRun), character: z.object({ id: z.string(), name: z.string() }).nullable() });
 export type MyRuns = z.infer<typeof MyRuns>;
