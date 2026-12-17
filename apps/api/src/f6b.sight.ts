@@ -1,0 +1,63 @@
+import { Controller, Get, Inject, Req } from "@nestjs/common";
+import type { RunToken } from "@wanderlust/engine/run";
+import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
+import { litAt, type Light } from "@wanderlust/engine/light";
+import type { RunScope } from "@wanderlust/services";
+import { signed } from "./auth/guard.ts";
+import { Needs } from "./auth/needs.ts";
+import { REPOS, type Repos } from "./deps.ts";
+import { partyOf } from "./f3c.players.ts";
+
+/** How far anyone can see in the open, in feet (walls, closed doors and darkness cut it shorter). */
+const SIGHT_FEET = 1000;
+
+/** F6b1: what a viewer sees of the run's map: the tokens, and for a player their character's sight. */
+export type Sight = {
+  tokens: RunToken[];
+  /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
+  sight: { level: string; at: Point; polygon: Point[] } | null;
+};
+
+/** The run's tokens where they are now (the latest TokensPlaced; movement comes with F6b2). */
+export async function tokensOf(repos: Repos, scope: RunScope): Promise<RunToken[]> {
+  const placed = (await repos.runs.read(scope)).map((r) => r.event).filter((e) => e.type === "TokensPlaced");
+  return placed.length ? (placed[placed.length - 1] as { tokens: RunToken[] }).tokens : [];
+}
+
+/**
+ * F6b1 (E6): the GM sees every token; a spectator the party's; a player what their character can see from where it
+ * stands: in line of sight (walls and closed doors block it) and lit (the level's light, or a light that's on and
+ * reaches it). Worked out here, so a player's screen is never sent what their character can't see.
+ */
+@Controller("worlds/:w/campaigns/:c/runs/:r/sight")
+export class SightController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
+  @Get()
+  @Needs({ as: "viewer" })
+  async get(@Req() req: unknown): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    const tokens = await tokensOf(this.repos, scope);
+    if (scope.as === "gm") return { tokens, sight: null };
+    if (scope.as !== "player") return { tokens: tokens.filter((t) => t.from === "party"), sight: null };
+    const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
+    const me = mine ? tokens.find((t) => t.of.kind === "character" && t.of.id === mine.character.id) : undefined;
+    if (!me) return { tokens: [], sight: null };
+    const on = <T extends { links: { kind: string; to: unknown }[] }>(x: T) => x.links.some((l) => l.kind === "level" && l.to === me.level);
+    const [structures, lights, level] = await Promise.all([
+      this.repos.authoring.list(scope, "structure"), this.repos.authoring.list(scope, "light"), this.repos.authoring.get(scope, "level", me.level as never),
+    ]);
+    const walls: Segment[] = structures.filter(on).flatMap((s) => {
+      const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
+      return f.kind === "wall" || (f.kind === "door" && !f.open) ? [{ a: f.a, b: f.b }] : [];
+    });
+    const lit: Light[] = lights.filter(on).map((l) => {
+      const f = l.fields as { kind: string; at: Point; radius: number; angle?: number; spread?: number; on?: boolean };
+      return { kind: f.kind, x: f.at.x, y: f.at.y, radius: f.radius, angle: f.angle ?? 0, spread: f.spread ?? 360, on: f.on ?? true };
+    });
+    const illumination = Number((level?.fields as { illumination?: number } | undefined)?.illumination ?? 1);
+    const polygon = visibilityPolygon(me.at, SIGHT_FEET, walls);
+    const seen = (t: RunToken) => t.id === me.id || (t.level === me.level && insidePolygon(t.at, polygon) && litAt(t.at, illumination, lit, walls));
+    return { tokens: tokens.filter(seen), sight: { level: me.level, at: me.at, polygon } };
+  }
+}

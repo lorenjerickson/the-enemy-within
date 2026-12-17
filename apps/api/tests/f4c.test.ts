@@ -179,6 +179,9 @@ for (const [where, stores] of [
       assert.deepEqual(tokens.map((x) => `${x.name} ${x.from} ${x.at.x},${x.at.y}`).sort(),
         ["Ada placement 30,30", "Bo party 2.5,2.5", "Cy party 7.5,2.5", "Guard 2 placement 20,10", "Guard placement 10,10"]);
       void bo; void cy;
+      // F6b1: the GM's sight is every token, with no fog.
+      const sight = (await t.call(`${ca}/runs/${run}/sight`, t.loren)).body;
+      assert.deepEqual([sight.tokens.length, sight.sight], [5, null], JSON.stringify(sight));
 
       await add(ca, "placements", { at: { x: 40, y: 40 }, creature: guard.id, name: "Guard 3" });
       await t.call(`${ca}/versions`, t.loren, { method: "POST", json: {} });
