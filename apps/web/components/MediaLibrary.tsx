@@ -7,12 +7,13 @@ import { changeMedia, removeMedia } from "../app/media-actions";
 import { KIND_FILTERS, KIND_NAMES, USE_FILTERS } from "../lib/labels";
 import { uploadFile } from "../lib/upload";
 import { useConfirm, usePrompt } from "./Confirm";
+import { Button, Card, CardGrid, EmptyState, LibraryToolbar } from "@wanderlust/ui";
 
 /** One asset as it shows: an image as its picture, audio and video playing in place. */
 export function MediaPreview({ a }: { a: Pick<MediaAsset, "kind" | "url" | "name"> }) {
-  if (a.kind === "image") return <img src={a.url} alt="" className="picture" loading="lazy" />;
-  if (a.kind === "video") return <video src={a.url} className="picture" controls preload="metadata" />;
-  return <span className="picture placeholder media-audio"><audio src={a.url} controls preload="none" aria-label={a.name} /></span>;
+  if (a.kind === "image") return <img src={a.url} alt="" className="size-full object-cover" loading="lazy" />;
+  if (a.kind === "video") return <video src={a.url} className="size-full object-cover" controls preload="metadata" />;
+  return <span className="grid size-full place-items-center p-2"><audio src={a.url} controls preload="none" aria-label={a.name} className="w-full" /></span>;
 }
 
 const usedBySentence = (a: MediaAsset) => {
@@ -65,54 +66,47 @@ export function MediaLibrary({ w, assets, kind, use }: { w: string; assets: Medi
     router.refresh();
   };
 
+  const filters = [
+    { label: "All", href: href(null, use), active: !kind },
+    ...(Object.keys(KIND_FILTERS) as MediaKind[]).map((k) => ({ label: KIND_FILTERS[k], href: href(k, use), active: kind === k })),
+  ];
+  const uses = (Object.keys(USE_FILTERS) as MediaUse[]).map((u) => ({ label: USE_FILTERS[u] ?? u, href: href(kind, use === u ? null : u), active: use === u }));
+  const uploadButton = <Button kind="primary" icon="upload" onClick={() => picker.current?.click()}>Upload</Button>;
   return (
     <section
-      className={over ? "dropzone over" : "dropzone"}
+      aria-label="Media"
+      className={`flex flex-col gap-4 rounded-[8px] outline-offset-4 ${over ? "outline-2 outline-dashed outline-amber" : ""}`}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) void upload(e.dataTransfer.files); }}
     >
-      <nav className="chips" aria-label="Kind">
-        <Link className="chip" aria-current={!kind ? "page" : undefined} href={href(null, use)}>All</Link>
-        {(Object.keys(KIND_FILTERS) as MediaKind[]).map((k) => (
-          <Link key={k} className="chip" aria-current={kind === k ? "page" : undefined} href={href(k, use)}>{KIND_FILTERS[k]}</Link>
-        ))}
-      </nav>
-      <nav className="chips" aria-label="Use">
-        {(Object.keys(USE_FILTERS) as MediaUse[]).map((u) => (
-          <Link key={u} className="chip" aria-current={use === u ? "page" : undefined} href={href(kind, use === u ? null : u)}>{USE_FILTERS[u]}</Link>
-        ))}
-      </nav>
-      <p className="actions">
-        <button type="button" onClick={() => picker.current?.click()}>Upload</button>
-        <span className="muted">or drop files here</span>
-        <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
-      </p>
+      <LibraryToolbar link={Link} filters={filters}>
+        <span className="text-small text-fg-secondary">or drop files here</span>
+        {uploadButton}
+      </LibraryToolbar>
+      <nav aria-label="Use"><LibraryToolbar link={Link} filters={uses} /></nav>
+      <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
       {Object.entries(uploading).map(([key, p]) => (
-        <p key={key} role="status">Uploading {names(key)}: {Math.round(p * 100)}% <progress max={1} value={p} /></p>
+        <p key={key} role="status" className="m-0 flex items-center gap-2 text-small text-fg-secondary">Uploading {names(key)}: {Math.round(p * 100)}% <progress max={1} value={p} /></p>
       ))}
-      {notes.map((n, i) => <p key={i} className={n.error ? "error" : "done"} role="status">{n.text}</p>)}
+      {notes.map((n, i) => <p key={i} className={n.error ? "m-0 text-small text-danger" : "m-0 text-small text-success"} role="status">{n.text}</p>)}
       {!assets.length ? (
-        <p className="muted">{kind || use ? "Nothing matches these filters." : "No media yet. Upload images, audio or video to use in this world."}</p>
+        kind || use
+          ? <EmptyState title="No media matches" glyph="filter">Try another kind or use.</EmptyState>
+          : <EmptyState title="No media yet" glyph="image" action={uploadButton}>Upload images, audio or video to use in this world.</EmptyState>
       ) : (
-        <ul className="cards">
+        <CardGrid label="Media">
           {assets.map((a) => (
-            <li key={a.id}>
-              <div className="card">
-                <MediaPreview a={a} />
-                <span className="card-body">
-                  <strong>{a.name}</strong>
-                  <span className="muted">{KIND_NAMES[a.kind]}, {formatBytes(a.bytes)}</span>
-                  {a.createdBy && <span className="muted">Added by {a.createdBy}</span>}
-                  <span className="actions">
-                    <button type="button" className="secondary small" onClick={() => rename(a)}>Rename</button>
-                    <button type="button" className="danger small" onClick={() => remove(a)}>Remove</button>
-                  </span>
-                </span>
-              </div>
-            </li>
+            <Card
+              key={a.id}
+              title={a.name}
+              art={<MediaPreview a={a} />}
+              meta={`${KIND_NAMES[a.kind]}, ${formatBytes(a.bytes)}`}
+              description={a.createdBy ? `Added by ${a.createdBy}` : undefined}
+              actions={<><Button kind="ghost" onClick={() => rename(a)}>Rename</Button><Button kind="ghost" onClick={() => remove(a)}>Remove</Button></>}
+            />
           ))}
-        </ul>
+        </CardGrid>
       )}
     </section>
   );
