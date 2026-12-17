@@ -1,19 +1,24 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { cx } from "./cx.ts";
+import { Chip } from "./Chip.tsx";
 
 // A tabbed editor (U3, Q6): the same data as one form, its groups as tabs, one Save for the whole of it. A tab whose
 // fields changed since the editor opened shows a dot. Every tab stays in the form (hidden, not removed), so Save
-// sends all of it.
+// sends all of it. Save and the other actions sit at the top right, on the tabs' row, with an Unsaved chip while
+// anything has changed (Figma: Save and Cancel top right); they stay inside the form, so its fields go with Save.
 
 export type EditorTab = { key: string; label: string; content: ReactNode };
 
-export function TabbedEditor({ tabs, label, initial, changed, footer }: {
+export function TabbedEditor({ tabs, label, initial, changed, actions, footer }: {
   tabs: EditorTab[];
   label: string;
   initial?: string;
   /** Tabs with unsaved changes, by key. Without it the editor works it out from input events in each tab. */
   changed?: string[];
+  /** Save, Revert and the like: at the top right, on the tabs' row. */
+  actions?: ReactNode;
+  /** The same as actions (U3a's name). */
   footer?: ReactNode;
 }) {
   const [current, setCurrent] = useState(initial ?? tabs[0]?.key);
@@ -22,7 +27,8 @@ export function TabbedEditor({ tabs, label, initial, changed, footer }: {
   const touch = (key: string) => !touched.includes(key) && setTouched([...touched, key]);
   return (
     <div className="flex flex-col gap-5">
-      <div role="tablist" aria-label={label} className="flex gap-[22px] border-b border-line-subtle">
+      <div className="sticky top-0 z-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line-subtle bg-canvas pt-1">
+      <div role="tablist" aria-label={label} className="flex gap-[22px]">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -42,6 +48,13 @@ export function TabbedEditor({ tabs, label, initial, changed, footer }: {
           </button>
         ))}
       </div>
+      {(actions ?? footer) && (
+        <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+          {dirty.length > 0 && <Chip tone="amber">Unsaved</Chip>}
+          {actions ?? footer}
+        </div>
+      )}
+      </div>
       {tabs.map((t) => (
         <div
           key={t.key}
@@ -56,7 +69,6 @@ export function TabbedEditor({ tabs, label, initial, changed, footer }: {
           {t.content}
         </div>
       ))}
-      {footer && <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-line-subtle bg-canvas py-3">{footer}</div>}
     </div>
   );
 }

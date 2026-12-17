@@ -7,6 +7,7 @@ import { NEW_EFFECT_LIFECYCLE } from "@wanderlust/engine/effects";
 import { addEffect, removeEffect, revertEffect, saveEffect } from "../app/effects-actions";
 import { EffectBuilder } from "./EffectBuilder";
 import { useConfirm } from "./Confirm";
+import { Button, Chip, Field, Input, Section, TabbedEditor, Textarea } from "@wanderlust/ui";
 
 const BLANK = { name: "", description: "", rules: [], duration: { n: 1, unit: "rounds" }, ...NEW_EFFECT_LIFECYCLE } as EffectFields;
 type Part = "name" | "description" | "rules" | "lifecycle";
@@ -80,9 +81,13 @@ export function EffectEditor({ scope, base, initial, effects }: { scope: ScopeRe
       setNote({ text: "Back to the world's." });
     });
 
+  /** Tabs with unsaved changes (the Unsaved dot), against what was loaded. */
+  const changed = loaded ? (["overview", "rules", "lifecycle"] as const).filter((t) =>
+    t === "overview" ? !same([form.name, form.description], [loaded.fields.name, loaded.fields.description])
+    : t === "rules" ? !same(form.rules, loaded.fields.rules) : !same(lifecycleOf(form), lifecycleOf(loaded.fields))) : [];
   const differs = conflict ? PARTS.filter(([p]) => !same(partOf(conflict.mine, p), partOf(conflict.saved.fields, p))) : [];
   return (
-    <form className="item-form effect-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
@@ -104,19 +109,43 @@ export function EffectEditor({ scope, base, initial, effects }: { scope: ScopeRe
           </div>
         </section>
       )}
-      <fieldset disabled={busy}>
-        <label>Name <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} autoFocus={!initial} /></label>
-        <label>Description <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={4000} /></label>
-        <EffectBuilder key={`rules-${generation}`} initial={form.rules} effects={effects} onChange={(rules) => setForm((f) => ({ ...f, rules }))} />
-        <EffectBuilder key={`life-${generation}`} grammar="lifecycle" initial={lifecycleRules(form)} onChange={setLifecycle} />
-        {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-        <p className="actions">
-          <button type="submit" disabled={!dirty}>Save</button>
-          {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world&apos;s</button>}
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
-        </p>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <TabbedEditor
+          label="Effect"
+          changed={changed}
+          tabs={[
+            {
+              key: "overview",
+              label: "Overview",
+              content: (
+                <Section title="Overview">
+                  <Field id="effect-name" label="Name"><Input id="effect-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} autoFocus={!initial} /></Field>
+                  <Field id="effect-description" label="Description"><Textarea id="effect-description" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={4000} /></Field>
+                  {loaded?.origin === "changed-here" && <span><Chip tone="amber">Changed in this campaign</Chip></span>}
+                </Section>
+              ),
+            },
+            {
+              key: "rules",
+              label: "Rules",
+              content: <Section title="Rules" description="What the effect does, as sentences."><EffectBuilder key={`rules-${generation}`} initial={form.rules} effects={effects} onChange={(rules) => setForm((f) => ({ ...f, rules }))} /></Section>,
+            },
+            {
+              key: "lifecycle",
+              label: "How long it lasts",
+              content: <Section title="How long it lasts"><EffectBuilder key={`life-${generation}`} grammar="lifecycle" initial={lifecycleRules(form)} onChange={setLifecycle} /></Section>,
+            },
+          ]}
+          actions={
+            <>
+              {note && <span className={note.error ? "text-small text-danger" : "text-small text-success"} role="status">{note.text}</span>}
+              {loaded && <Button kind="danger" onClick={remove}>Remove</Button>}
+              {loaded?.origin === "changed-here" && <Button onClick={revert}>Revert to the world&apos;s</Button>}
+              <Button kind="primary" type="submit" disabled={!dirty}>{loaded ? "Save effect" : "Add effect"}</Button>
+            </>
+          }
+        />
       </fieldset>
-      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
     </form>
   );
 }
