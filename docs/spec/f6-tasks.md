@@ -232,3 +232,28 @@ Decision 6 answered: the stash keeps a loadout per campaign (recommended; Loren 
 4. *Screens.* The GM's "Invite a player" on a run's Characters page (email, name, how their character comes); the
    admin's invitation (roles, as now); the Join page (choose or make a character); the Tavern as now.
 5. Tests on both stores, the demo, BACKLOG; browser check of the GM's side and the Join page with Loren's own account.
+
+## F6b's tasks (Loren: "start F6b", 2026-12-17; baseline 20% weekly)
+
+F6b is too big for one 5-point budget, so it goes in four parts, each its own budget as with F6a1a/F6a1b, started by
+"on to F6bN" after the one before. The look follows Figma's "Sessions — Exploration and role entry" frames (GM free
+exploration 2873:7424, Player free exploration 2873:7780, Spectator 2873:8056): a top bar (the run's name, a GM or
+Player chip, the state chip "Exploring"), the map filling the middle with areas as labelled dashed outlines and tokens
+as initials in rings (party teal, the selected one amber, others red), zoom and Fit at the bottom right; for the GM a
+left panel (the selected area and its encounter note, "At the table": the GM, each player with their character, the
+spectators) and a right panel (the selected token: Doing, Looking at, Carrying); for a player only the right panel (the
+selected place, "Move here", "Look closer", what they carry); a bottom bar (Log, Connected · N at the table, the
+campaign and session).
+
+1. **F6b1. The play screen** (stop before 25%). A player whose character is in the run can open the run's play page
+   (today only the GM and spectators can); the page takes Figma's layout for the GM, players and spectators, showing
+   the run's level from its tokens (F4e's RunLevelMap grown into the canvas), with who's at the table. Each player sees
+   only what their character can see: fog of war from sight and light (engine visibility.ts and light.ts), darkvision
+   and blindness; the GM sees everything. Tests, BACKLOG, browser check.
+2. **F6b2. Free movement.** A player chooses a spot and their token walks the shortest route (movement.ts), played on
+   every screen at the walker's speed; the GM moves any token (E2); the fog clears only as the walk gets there (bug 48).
+3. **F6b3. Interrupted movement waits for the GM.** Hazards, triggers, level links and someone coming into view stop
+   the walk there and hold it in the GM's queue, in order; the GM carries on, stops it, or steps in; the player sees
+   "Waiting for the GM".
+4. **F6b4. Level links, pings and standing orders.** "Go to …?" on a level link (E5), pings (E11), and follow, pursue
+   or evade (E4).
