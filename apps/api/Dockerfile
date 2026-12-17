@@ -4,7 +4,7 @@
 # Settings come from the environment (Fly secrets; docs/deploying.md); the start refuses with any missing (settings.ts).
 # Migrations: Fly's release command runs `node --experimental-transform-types packages/db/src/migrate.ts` (fly.toml).
 
-FROM node:24-bookworm-slim
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
