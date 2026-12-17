@@ -199,7 +199,7 @@ export function inMemoryRepositories() {
   const rolls = new Map<string, { dice: string; rolls: number[]; at: Date }>(); // F3c2: campaign:user → their health roll
   const made = new Map<string, Date>(); // F3c2b: campaign:user → when they made their character
   /** F6a1a: the Tavern's characters (player_character, character_loadout). */
-  type Tavern = { worldId: WorldId; userId: UserId; madeAt: Date; health: { dice: string; rolls: number[]; at: Date }; campaignId: CampaignId | null; runId: RunId | null; runJoinedAt: Date | null; loadouts: { campaignId: CampaignId; artifactId: ArtifactId }[] };
+  type Tavern = { worldId: WorldId; userId: UserId; madeAt: Date; stash: Record<string, number>; health: { dice: string; rolls: number[]; at: Date }; campaignId: CampaignId | null; runId: RunId | null; runJoinedAt: Date | null; loadouts: { campaignId: CampaignId; artifactId: ArtifactId }[] };
   const tavern = new Map<ArtifactId, Tavern>();
   /** The Tavern character whose loadout in this campaign is the player's character there (F3c's). */
   const tavernOf = (p: CampaignPlayerRow) => (p.characterId ? [...tavern.values()].find((t) => t.loadouts.some((l) => l.artifactId === p.characterId)) : undefined);
@@ -209,7 +209,7 @@ export function inMemoryRepositories() {
     return {
       characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null,
       invitedAt: p.invitedAt, joinedAt: p.joinedAt, healthRolledAt: r?.at ?? null, characterMadeAt: made.get(key) ?? null,
-      stash: { ...(stashes.get(key) ?? {}) }, runId: tavernOf(p)?.runId ?? null, runJoinedAt: tavernOf(p)?.runJoinedAt ?? null, invitedTo: p.invitedTo ? { ...p.invitedTo } : null,
+      stash: { ...(tavernOf(p)?.stash ?? stashes.get(key) ?? {}) }, runId: tavernOf(p)?.runId ?? null, runJoinedAt: tavernOf(p)?.runJoinedAt ?? null, invitedTo: p.invitedTo ? { ...p.invitedTo } : null,
     };
   };
   /** F3c2: the scope's own joined place in its campaign (the proof already checked they've joined). */
@@ -346,7 +346,7 @@ export function inMemoryRepositories() {
       writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
       p.characterId = a.id;
       made.set(`${scope.campaignId}:${scope.userId}`, new Date());
-      tavern.set(a.id, { worldId: scope.worldId, userId: scope.userId, madeAt: new Date(), health: { ...rolls.get(`${scope.campaignId}:${scope.userId}`)! }, campaignId: null, runId: null, runJoinedAt: null, loadouts: [{ campaignId: scope.campaignId, artifactId: a.id }] });
+      tavern.set(a.id, { worldId: scope.worldId, userId: scope.userId, madeAt: new Date(), stash: {}, health: { ...rolls.get(`${scope.campaignId}:${scope.userId}`)! }, campaignId: null, runId: null, runJoinedAt: null, loadouts: [{ campaignId: scope.campaignId, artifactId: a.id }] });
       return fold(scope, a)!;
     },
     async bringCharacter(scope: CampaignScope, id: ArtifactId, input: { fields: ArtifactFields; links?: LinkInput[] } | null) {
@@ -393,7 +393,7 @@ export function inMemoryRepositories() {
       const prev = latestIn(layer.id, a.id);
       revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: base + 1, fields: { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, gmFields: prev?.gmFields ?? null, tombstone: false });
       if (change.links) writeLinks(a.worldId, layer.id, a.id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
-      if (change.stash) stashes.set(`${scope.campaignId}:${scope.userId}`, Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)));
+      if (change.stash) { const t = tavernOf(p); if (t) t.stash = Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)); }
       return forPlayer(scope, fold(scope, a)!);
     },
     async joinCampaign(userId: UserId, campaignId: CampaignId) {

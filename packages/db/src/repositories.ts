@@ -398,8 +398,9 @@ export function postgresRepositories(pool: pg.Pool) {
       const prev = (await c.query("SELECT fields, gm_fields FROM revision WHERE layer_id = $1 AND artifact_id = $2 AND number = $3", [layer, id, base])).rows[0];
       await writeRevision(c, s, id, layer, base + 1, { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, prev?.gm_fields ?? null);
       if (change.links) await writeLinks(c, s, layer, id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
-      if (change.stash) await c.query("UPDATE campaign_player SET stash = $3 WHERE campaign_id = $1 AND user_id = $2",
-        [s.campaignId, s.userId, JSON.stringify(Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)))]);
+      // F6a1b: the Tavern stash is the character's, whichever campaign it's in.
+      if (change.stash) await c.query("UPDATE player_character SET stash = $2 FROM character_loadout l WHERE l.character_id = player_character.id AND l.artifact_id = $1",
+        [id, JSON.stringify(Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)))]);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),
     joinCampaign: (user: UserId, campaign: CampaignId) => ctx({ userId: user }, async (c) => {
@@ -657,7 +658,7 @@ export function postgresRepositories(pool: pg.Pool) {
     s.as === "player" ? { ...f, gmFields: null, links: f.links.filter((l) => !l.gmOnly) } : f;
   /** F3c2: the scope's own joined row in its campaign (run as the application; the proof checked they've joined). */
   const myRow = async (c: Client, s: CampaignScope) => {
-    const p = (await c.query(`SELECT cp.*, pc.run_id AS tavern_run_id, pc.run_joined_at AS tavern_run_joined_at FROM campaign_player cp
+    const p = (await c.query(`SELECT cp.*, pc.run_id AS tavern_run_id, pc.run_joined_at AS tavern_run_joined_at, pc.stash AS tavern_stash FROM campaign_player cp
       LEFT JOIN character_loadout cl ON cl.artifact_id = cp.character_id LEFT JOIN player_character pc ON pc.id = cl.character_id WHERE cp.campaign_id = $1 AND cp.user_id = $2`, [s.campaignId, s.userId])).rows[0];
     if (s.as !== "player" || !p?.joined_at || p.withdrawn_at) throw forbidden("You haven't joined this campaign.");
     return p;
@@ -665,7 +666,7 @@ export function postgresRepositories(pool: pg.Pool) {
   const placeOf = (p: Record<string, any>): PlayerPlace => ({
     characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null,
     invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null,
-    stash: { ...(p.stash ?? {}) }, runId: p.tavern_run_id ?? null, runJoinedAt: p.tavern_run_joined_at ?? null,
+    stash: { ...(p.tavern_stash ?? p.stash ?? {}) }, runId: p.tavern_run_id ?? null, runJoinedAt: p.tavern_run_joined_at ?? null,
     invitedTo: p.run_id ? { runId: p.run_id, mode: p.character_mode ?? "either", at: p.run_joined_at } : null,
   });
   const authoring: UntypedAuthoring = {
