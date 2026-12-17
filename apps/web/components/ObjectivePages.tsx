@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Objective } from "@wanderlust/contracts";
 import { must } from "../lib/api";
+import { Icon } from "@wanderlust/ui";
+import { TitleLibrary } from "./TitleLibrary";
 import { draftsAt, type Place } from "../lib/scope";
 import { DiscoveriesHere } from "./DiscoveryPages";
 import { ObjectiveForm, ObjectiveInRun } from "./ObjectiveForm";
@@ -15,29 +17,16 @@ const mark = (p: Place, o: Objective) =>
 const forWhom = (o: Objective) => (o.fields.party ? "For the whole party" : `For ${o.fields.characters.map((c) => o.names[c] ?? "Gone").join(", ")}`);
 
 /** The objectives here, as cards: name, whom it's for, its deadline. */
-export async function ObjectivesPage({ p }: { p: Place }) {
+export async function ObjectivesPage({ p, q }: { p: Place; q?: string }) {
   const all = await must(await (await draftsAt(p.scope)).objectives.list());
   return (
-    <section>
-      {p.scope.runId && <p className="crumbs"><Link href={`/worlds/${p.scope.worldId}/campaigns/${p.scope.campaignId}/runs`}>Runs</Link></p>}
-      {p.scope.runId && <h2>{p.campaignName}: objectives</h2>}
-      <p className="actions"><Link className="button" href={`${p.base}/objectives/new`}>Add objective</Link></p>
-      {all.length ? (
-        <ul className="cards">
-          {all.map((o) => (
-            <li key={o.id}>
-              <Link href={`${p.base}/objectives/${o.id}`} className="card">
-                <span className="card-body">
-                  <strong>{o.fields.name}</strong>
-                  {o.fields.text && <span className="clamp">{o.fields.text}</span>}
-                  <span className="muted clamp">{forWhom(o)}{o.fields.deadline ? `, within ${o.fields.deadline.amount} ${o.fields.deadline.unit}` : ""}</span>
-                  {mark(p, o) && <span className="mark">{mark(p, o)}</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">No objectives yet. An objective is something the party, or some of its characters, are asked to do.</p>}
+    <section className="flex flex-col gap-4">
+      {p.scope.runId && <Link href={`/worlds/${p.scope.worldId}/campaigns/${p.scope.campaignId}/runs`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> Runs</Link>}
+      {p.scope.runId && <h2 className="m-0 text-title text-fg">{p.campaignName}: objectives</h2>}
+      <TitleLibrary base={p.base} path="objectives" noun="objective" plural="objectives" glyph="flag" q={q} campaign={!!p.scope.campaignId}
+        entries={all.map((o) => ({ id: o.id, name: o.fields.name, description: o.fields.text, mark: mark(p, o),
+          meta: `${forWhom(o)}${o.fields.deadline ? `, within ${o.fields.deadline.amount} ${o.fields.deadline.unit}` : ""}` }))}
+        empty="An objective is something the party, or some of its characters, are asked to do." />
     </section>
   );
 }
@@ -56,9 +45,9 @@ export async function ObjectivePage({ p, id }: { p: Place; id: string | null }) 
     ? `This is the ${objective.origin}'s objective, so it can't be changed here. Write one of this ${here(p)}'s instead.`
     : null;
   return (
-    <section>
-      <p className="crumbs"><Link href={`${p.base}/objectives`}>{p.campaignName ? `${p.campaignName}: objectives` : "Objectives"}</Link></p>
-      <h2>{objective ? objective.fields.name : "New objective"}</h2>
+    <section className="flex flex-col gap-4">
+      <Link href={`${p.base}/objectives`} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All objectives</Link>
+      <h2 className="m-0 text-title text-fg">{objective ? objective.fields.name : "New objective"}</h2>
       <ObjectiveForm key={objective?.id ?? "new"} scope={p.scope} base={p.base} initial={objective} inherited={inherited}
         characters={characters && characters.map((c) => ({ id: c.id, name: c.fields.name }))}
         discoveries={discoveries.map((d) => ({ id: d.id, name: d.fields.name }))}

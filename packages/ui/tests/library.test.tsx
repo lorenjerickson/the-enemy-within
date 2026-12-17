@@ -18,7 +18,15 @@ test("a card with artwork shows its image on a square over the name; one without
 test("cards sit in one grid, a list for assistive technology", () => {
   const g = html(<CardGrid label="Items"><Card title="A" href="/a" /></CardGrid>);
   assert.match(g, /^<ul aria-label="Items" class="[^"]*grid/);
-  assert.match(g, /<li class="min-w-0"><a href="\/a"/);
+  assert.match(g, /<li class="[^"]*min-w-0[^"]*"><a href="\/a"/);
+});
+
+test("a card without a link plays its own artwork and has its buttons outside the card (media)", () => {
+  const m = html(<Card title="Rain" art={<audio src="/r.mp3" />} actions={<button type="button">Rename</button>} />);
+  assert.match(m, /^<li[^>]*><div class="[^"]*">/);
+  assert.doesNotMatch(m, /<a /);
+  assert.match(m, /aspect-square[^"]*"><audio src="\/r.mp3">/);
+  assert.match(m, /<\/div><span class="[^"]*"><button type="button">Rename<\/button><\/span><\/li>$/);
 });
 
 test("the toolbar: a search form on q keeping its other parameters, filter chips with the current one marked", () => {

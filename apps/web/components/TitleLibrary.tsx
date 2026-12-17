@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import type { Origin } from "@wanderlust/contracts";
 import { Card, CardGrid, Chip, EmptyState, LibraryToolbar, buttonClasses, type IconName } from "@wanderlust/ui";
 
-export type TitleEntry = { id: string; name: string; description?: string; origin?: Origin };
+export type TitleEntry = {
+  id: string; name: string; description?: string; origin?: Origin;
+  /** A line under the title (what it's on, whom it's for). */ meta?: string;
+  /** A chip of its own, in place of the campaign's own or changed one. */ mark?: string | null;
+};
 
 /**
  * A library of things without an image (U3, Q5; Loren for U3b: grids of cards with the name and a description): one
@@ -15,7 +19,7 @@ export function TitleLibrary({ entries, base, path, noun, plural, glyph, q, camp
 }) {
   const here = `${base}/${path}`;
   const term = q?.trim().toLowerCase() ?? "";
-  const shown = entries.filter((e) => !term || e.name.toLowerCase().includes(term) || (e.description ?? "").toLowerCase().includes(term));
+  const shown = entries.filter((e) => !term || [e.name, e.description, e.meta].some((t) => (t ?? "").toLowerCase().includes(term)));
   const addLink = add ? <Link className={buttonClasses("primary")} href={`${here}/new`}>Add {noun}</Link> : undefined;
   return (
     <section className="flex flex-col gap-4">
@@ -33,8 +37,10 @@ export function TitleLibrary({ entries, base, path, noun, plural, glyph, q, camp
               href={`${here}/${e.id}`}
               glyph={glyph}
               title={e.name}
+              meta={e.meta}
               description={e.description || undefined}
-              chips={campaign && (e.origin === "campaign" || e.origin === "changed-here") ? <Chip tone={e.origin === "campaign" ? "teal" : "amber"}>{e.origin === "campaign" ? "This campaign's" : "Changed here"}</Chip> : undefined}
+              chips={e.mark !== undefined ? (e.mark ? <Chip tone="teal">{e.mark}</Chip> : undefined)
+                : campaign && (e.origin === "campaign" || e.origin === "changed-here") ? <Chip tone={e.origin === "campaign" ? "teal" : "amber"}>{e.origin === "campaign" ? "This campaign's" : "Changed here"}</Chip> : undefined}
             />
           ))}
         </CardGrid>

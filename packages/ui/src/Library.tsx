@@ -61,7 +61,8 @@ export function CardGrid({ children, label, className }: { children: ReactNode; 
 
 export type CardProps = {
   title: ReactNode;
-  href: string;
+  /** Where the card opens; without it the card is not a link (media: it plays in place). */
+  href?: string;
   /** Under the title: a type, a slot (Figma: Small, text/secondary). */
   meta?: ReactNode;
   /** The card's text: two lines at most. */
@@ -71,6 +72,10 @@ export type CardProps = {
   placeholder?: ReactNode;
   glyph?: IconName;
   chips?: ReactNode;
+  /** Buttons under the card, outside its link (Rename, Remove). */
+  actions?: ReactNode;
+  /** Artwork to show as it is, in place of `image` (a video or audio that plays). */
+  art?: ReactNode;
   link?: LinkComponent;
 };
 
@@ -78,12 +83,13 @@ export type CardProps = {
  * A library card: in a CardGrid. With `image` (or `placeholder`) the artwork sits on a square over the name; without,
  * the card is the name and description on surface/1.
  */
-export function Card({ title, href, meta, description, image, placeholder, glyph, chips, link: Link = "a" }: CardProps) {
-  const art = image !== undefined || placeholder !== undefined;
+export function Card({ title, href, meta, description, image, placeholder, glyph, chips, actions, art: own, link = "a" }: CardProps) {
+  const art = image !== undefined || placeholder !== undefined || own !== undefined;
+  const Body = (href ? link : "div") as LinkComponent;
   return (
-    <li className="min-w-0">
-      <Link
-        href={href}
+    <li className="flex min-w-0 flex-col gap-2">
+      <Body
+        href={href as string}
         className={cx(
           "group flex h-full flex-col gap-1 text-fg no-underline",
           !art && "rounded-[8px] border border-line-subtle bg-surface-1 p-3 hover:border-line hover:bg-surface-2",
@@ -91,7 +97,7 @@ export function Card({ title, href, meta, description, image, placeholder, glyph
       >
         {art && (
           <span className="mb-2 grid aspect-square place-items-center overflow-hidden rounded-[8px] bg-surface-2 text-small text-fg-muted group-hover:ring-1 group-hover:ring-line">
-            {image ? <img src={image} alt="" className="size-full object-cover" /> : placeholder}
+            {own ?? (image ? <img src={image} alt="" className="size-full object-cover" /> : placeholder)}
           </span>
         )}
         <span className="flex min-w-0 items-center gap-2">
@@ -101,7 +107,8 @@ export function Card({ title, href, meta, description, image, placeholder, glyph
         {meta && <span className="truncate text-small text-fg-secondary">{meta}</span>}
         {description && <span className="line-clamp-2 text-small text-fg-secondary">{description}</span>}
         {chips && <span className="mt-1 flex flex-wrap gap-1.5">{chips}</span>}
-      </Link>
+      </Body>
+      {actions && <span className="flex flex-wrap gap-1.5">{actions}</span>}
     </li>
   );
 }
