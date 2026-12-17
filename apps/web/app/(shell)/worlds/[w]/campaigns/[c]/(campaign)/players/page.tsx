@@ -11,12 +11,27 @@ const STATUS = { waiting: "Invited", joined: "Joined", withdrawn: "Withdrawn" } 
  */
 export default async function Players({ params }: { params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params;
-  const { players } = await must(await (await api()).world(w).campaign(c).players.list());
+  const camp = (await api()).world(w).campaign(c);
+  const [{ players }, runs] = await Promise.all([must(await camp.players.list()), must(await camp.runs())]);
+  const open = runs.filter((r) => r.state.status !== "ended");
   return (
     <section>
       <ActionForm action={invitePlayer.bind(null, w, c)} className="inline">
         <input name="email" type="email" placeholder="Their email" aria-label="Their email" required maxLength={320} />
         <input name="name" placeholder="Their name (if they're new)" aria-label="Their name" maxLength={120} />
+        {open.length > 0 && (
+          <>
+            <select name="run" aria-label="Run to play in" defaultValue="">
+              <option value="">No run yet</option>
+              {open.map((r) => <option key={r.id} value={r.id}>To play in {r.name}</option>)}
+            </select>
+            <select name="mode" aria-label="Their character" defaultValue="either">
+              <option value="either">With a character they have or a new one</option>
+              <option value="existing">With a character they have</option>
+              <option value="new">With a new character</option>
+            </select>
+          </>
+        )}
         <button type="submit">Invite to this campaign</button>
       </ActionForm>
       {players.length === 0 && <p className="muted">No players yet. Invite someone by email: the email links to this campaign&apos;s Join page.</p>}

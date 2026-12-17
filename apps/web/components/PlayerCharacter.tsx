@@ -165,7 +165,7 @@ export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; in
     if (r.ok) setView(r.value);
   });
   const leave = async (run: string) => {
-    if (!(await confirm({ title: `Leave ${run}?`, message: `${name} goes back to the Tavern. You can join a run again later.`, confirm: "Leave" }))) return;
+    if (!(await confirm({ title: `Leave ${run}?`, message: `${name} goes back to the Tavern. Your GM can invite you to a run again.`, confirm: "Leave" }))) return;
     start(async () => {
       const r = await leaveRun(w, c);
       setNote(r.ok ? null : r.message);
@@ -176,11 +176,11 @@ export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; in
   return (
     <section aria-label="Runs">
       <h2>Runs</h2>
-      {!open.length ? <p className="muted">This campaign has no runs yet.</p> : (
+      {!open.length ? <p className="muted">You aren&apos;t invited to play in a run of this campaign yet. Your GM sends the invitation.</p> : (
         <ul className="plain">
           {open.map((r) => (
             <li key={r.id}>
-              <strong>{r.name}</strong> <span className="muted">{r.status === "playing" ? "being played" : r.status === "ended" ? "ended" : "not started"}</span>{" "}
+              <strong>{r.name}</strong> <span className="muted">{r.status === "playing" ? "being played" : r.status === "ended" ? "ended" : "not started"}{r.invited ? ", you're invited to play" : ""}</span>{" "}
               {r.mine ? <button type="button" className="secondary small" disabled={busy} onClick={() => void leave(r.name)}>Leave this run</button>
                 : !inRun && r.status !== "ended" && view.character ? <button type="button" className="small" disabled={busy} onClick={() => join(r.id)}>Join with {name}</button> : null}
             </li>

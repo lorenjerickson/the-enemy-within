@@ -12,7 +12,9 @@ const playersPath = (w: string, c: string) => `/worlds/${w}/campaigns/${c}/playe
 export async function invitePlayer(w: string, c: string, _: Outcome, f: FormData): Promise<Outcome> {
   const email = text(f, "email"), name = text(f, "name");
   if (!email) return { error: "Please enter their email address." };
-  const r = await (await api()).world(w).campaign(c).players.invite({ email, ...(name ? { name } : {}) });
+  const run = text(f, "run"), mode = text(f, "mode");
+  const to = run ? { run: { id: run, mode: (mode === "existing" || mode === "new" ? mode : "either") as "existing" | "new" | "either" } } : {};
+  const r = await (await api()).world(w).campaign(c).players.invite({ email, ...(name ? { name } : {}), ...to });
   if (!r.ok) return { error: r.error.error === "invalid" ? "Please check the email address." : r.error.message };
   revalidatePath(playersPath(w, c));
   const who = r.value.player.name ?? r.value.player.email;
