@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { Select } from "@wanderlust/ui";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, placeholder as placeholderText } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -40,21 +41,29 @@ const scriptLanguage = StreamLanguage.define({
   },
 });
 
+// Dark, on the app's theme (U3, Q8): the editor's own surface and lines from the theme's tokens; the highlighting in
+// light tones that read on it.
 const colours = HighlightStyle.define([
-  { tag: tags.keyword, color: "#7c3aed", fontWeight: "600" },
-  { tag: tags.string, color: "#15803d" },
-  { tag: [tags.number, tags.atom], color: "#b45309" },
-  { tag: tags.comment, color: "#6b7280", fontStyle: "italic" },
-  { tag: tags.operator, color: "#475569" },
-  { tag: tags.propertyName, color: "#0369a1" },
+  { tag: tags.keyword, color: "#c4a7ff", fontWeight: "600" },
+  { tag: tags.string, color: "#8fd8a0" },
+  { tag: [tags.number, tags.atom], color: "#f0b35a" },
+  { tag: tags.comment, color: "#8a8796", fontStyle: "italic" },
+  { tag: tags.operator, color: "#c9c4b8" },
+  { tag: tags.propertyName, color: "#86c5ef" },
 ]);
 
 const theme = EditorView.theme({
-  "&": { backgroundColor: "#fff", border: "1px solid #ccc", borderRadius: "6px", fontSize: "13px" },
-  "&.cm-focused": { outline: "2px solid #5b7cfa", outlineOffset: "1px" },
-  ".cm-content": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", minHeight: "12em" },
-  ".cm-gutters": { backgroundColor: "#f4f3f0", border: "none", color: "#888" },
-});
+  "&": { backgroundColor: "var(--color-surface-1)", color: "var(--color-fg)", border: "1px solid var(--color-line)", borderRadius: "6px", fontSize: "13px" },
+  "&.cm-focused": { outline: "2px solid var(--color-amber)", outlineOffset: "1px" },
+  ".cm-content": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", minHeight: "16em", caretColor: "var(--color-fg)" },
+  ".cm-cursor": { borderLeftColor: "var(--color-fg)" },
+  ".cm-gutters": { backgroundColor: "var(--color-surface-2)", border: "none", color: "var(--color-fg-muted)" },
+  ".cm-activeLine": { backgroundColor: "transparent" },
+  ".cm-placeholder": { color: "var(--color-fg-muted)" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": { backgroundColor: "var(--color-amber-tint)" },
+  ".cm-tooltip": { backgroundColor: "var(--color-surface-2)", color: "var(--color-fg)", border: "1px solid var(--color-line)" },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "var(--color-amber-tint)", color: "var(--color-fg)" },
+}, { dark: true });
 
 const syntaxCheck = linter((view) => {
   const error = checkScript(view.state.doc.toString());
@@ -141,15 +150,15 @@ export function ScriptEditor({ value, onChange, library, disabled }: {
   }, []);
 
   return (
-    <div className="script-editor" aria-disabled={disabled}>
+    <div className="flex flex-col gap-2" aria-disabled={disabled}>
       <div ref={host} />
-      <p className="small muted">
+      <p className="m-0 flex flex-wrap items-center gap-2 text-small text-fg-secondary">
         Run it from any other script with run(&apos;its name&apos;): it runs there, as part of that script.
         {library.length > 0 && (
-          <select aria-label="Insert a library script" value="" onChange={(e) => e.target.value && insertRun(e.target.value)}>
+          <Select aria-label="Insert a library script" className="w-auto!" value="" onChange={(e) => e.target.value && insertRun(e.target.value)}>
             <option value="">Insert a library script…</option>
             {library.map((s) => <option key={s.name} value={s.name} title={s.description}>{s.name}</option>)}
-          </select>
+          </Select>
         )}
       </p>
     </div>

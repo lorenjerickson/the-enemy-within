@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
+import { Button, Chip, Field, Input, Section, TabbedEditor, Textarea } from "@wanderlust/ui";
 import { useRouter } from "next/navigation";
 import type { Profession, ProfessionFields, ScopeRef } from "@wanderlust/contracts";
 import { addProfession, getProfession, removeProfession, revertProfession, saveProfession } from "../app/professions-actions";
@@ -97,7 +98,7 @@ export function ProfessionEditor({ scope, base, url, initial, ranks }: {
 
   const differs = conflict ? KEYS.filter((k) => k in conflict.mine && conflict.mine[k] !== conflict.saved.fields[k]) : [];
   return (
-    <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
@@ -119,19 +120,33 @@ export function ProfessionEditor({ scope, base, url, initial, ranks }: {
           </div>
         </section>
       )}
-      <fieldset disabled={busy}>
-        <label>Name <input required value={form.name} placeholder="Like Law Enforcement" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>Description <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-        {!loaded && <label>Starting rank <input required value={firstRank} placeholder="Like Beat Cop" onChange={(e) => setFirstRank(e.target.value)} /></label>}
-        {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-        {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
-        <p className="actions">
-          <button type="submit" disabled={!dirty}>Save</button>
-          {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world&apos;s</button>}
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
-        </p>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <TabbedEditor
+          label="Profession"
+          changed={dirty && loaded ? ["profession"] : []}
+          tabs={[{
+            key: "profession",
+            label: "Profession",
+            content: (
+              <Section title="Overview">
+                <Field id="profession-name" label="Name"><Input id="profession-name" required value={form.name} placeholder="Like Law Enforcement" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                <Field id="profession-description" label="Description"><Textarea id="profession-description" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+                {!loaded && <Field id="profession-first" label="Starting rank"><Input id="profession-first" required value={firstRank} placeholder="Like Beat Cop" onChange={(e) => setFirstRank(e.target.value)} /></Field>}
+                {loaded?.origin === "changed-here" && <span><Chip tone="amber">Changed in this campaign</Chip></span>}
+                {scope.campaignId && loaded?.origin === "campaign" && <span><Chip tone="teal">This campaign&apos;s</Chip></span>}
+              </Section>
+            ),
+          }]}
+          actions={
+            <>
+              {note && <span className={note.error ? "text-small text-danger" : "text-small text-success"} role="status">{note.text}</span>}
+              {loaded && <Button kind="danger" onClick={remove}>Remove</Button>}
+              {loaded?.origin === "changed-here" && <Button onClick={revert}>Revert to the world&apos;s</Button>}
+              <Button kind="primary" type="submit" disabled={!dirty}>{loaded ? "Save profession" : "Add profession"}</Button>
+            </>
+          }
+        />
       </fieldset>
-      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
     </form>
   );
 }
