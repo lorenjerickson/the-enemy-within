@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
+import { Button, Chip, Field, Input, Section, TabbedEditor } from "@wanderlust/ui";
 import { useRouter } from "next/navigation";
 import type { Script, ScriptFields, ScopeRef } from "@wanderlust/contracts";
 import { addScript, getScript, removeScript, revertScript, saveScript } from "../app/scripts-actions";
@@ -103,7 +104,7 @@ export function ScriptForm({ scope, base, url, initial, library, runBy }: {
 
   const differs = conflict ? KEYS.filter((k) => k in conflict.mine && conflict.mine[k] !== conflict.saved.fields[k]) : [];
   return (
-    <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
@@ -125,23 +126,39 @@ export function ScriptForm({ scope, base, url, initial, library, runBy }: {
           </div>
         </section>
       )}
-      <fieldset disabled={busy}>
-        <label>Name <input required value={form.name} placeholder="Like Open the vault" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>What it does (shown when picking it) <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-        <div className="field-block">
-          <span>Script</span>
-          <ScriptEditor key={editorKey} value={form.source} onChange={(source) => setForm((f) => ({ ...f, source }))}
-            library={library} disabled={busy} />
-        </div>
-        {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-        {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
-        <p className="actions">
-          <button type="submit" disabled={!dirty}>Save script</button>
-          {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world&apos;s</button>}
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
-        </p>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <TabbedEditor
+          label="Script"
+          changed={dirty && loaded ? ["script"] : []}
+          tabs={[{
+            key: "script",
+            label: "Script",
+            content: (
+              <>
+                <Section title="Overview">
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Field id="script-name" label="Name"><Input id="script-name" required value={form.name} placeholder="Like Open the vault" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                    <Field id="script-description" label="What it does" hint="Shown when picking it."><Input id="script-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+                  </div>
+                  {loaded?.origin === "changed-here" && <span><Chip tone="amber">Changed in this campaign</Chip></span>}
+                  {scope.campaignId && loaded?.origin === "campaign" && <span><Chip tone="teal">This campaign&apos;s</Chip></span>}
+                </Section>
+                <Section title="Script">
+                  <ScriptEditor key={editorKey} value={form.source} onChange={(source) => setForm((f) => ({ ...f, source }))} library={library} disabled={busy} />
+                </Section>
+              </>
+            ),
+          }]}
+          actions={
+            <>
+              {note && <span className={note.error ? "text-small text-danger" : "text-small text-success"} role="status">{note.text}</span>}
+              {loaded && <Button kind="danger" onClick={remove}>Remove</Button>}
+              {loaded?.origin === "changed-here" && <Button onClick={revert}>Revert to the world&apos;s</Button>}
+              <Button kind="primary" type="submit" disabled={!dirty}>{loaded ? "Save script" : "Add script"}</Button>
+            </>
+          }
+        />
       </fieldset>
-      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
     </form>
   );
 }

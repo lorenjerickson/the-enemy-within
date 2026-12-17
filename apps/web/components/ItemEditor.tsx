@@ -211,7 +211,7 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
               key: "modifiers", label: "Modifiers", content: (
                 <>
                   <Section title="Gear" description="How it's carried, worn and used."><GearFields form={form} set={set} /></Section>
-                  <Section title="While equipped"><EffectsWhileEquipped form={form} set={set} effects={effects} /></Section>
+                  <EffectsWhileEquipped form={form} set={set} effects={effects} />
                   <Section title="Secret effects">
                     <Field id="item-secret" label="Its effects are secret until" hint="Players see an item's effects unless a discovery keeps them secret.">
                       <Select value={form.effectsRevealedBy ?? ""} onChange={(e) => set("effectsRevealedBy", e.target.value || null)}>
@@ -220,7 +220,7 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
                       </Select>
                     </Field>
                   </Section>
-                  <Section title="Actions"><ItemActions form={form} set={set} effects={effects} actions={actions} scope={scope} base={base} /></Section>
+                  <ItemActions form={form} set={set} effects={effects} actions={actions} scope={scope} base={base} />
                 </>
               ),
             },
