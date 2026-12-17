@@ -30,7 +30,10 @@ function inside(all: Location[], id: string): Set<string> {
   return out;
 }
 
-function LocationCards({ p, locations, all, label = "Locations" }: { p: Place; locations: Location[]; all: Location[]; label?: string }) {
+/** A location's artwork: the map of its top level that has one (Figma's Atlas: each card shows its map). */
+const artOf = (maps: Map<string, string | null>, l: Location) => [...l.levels].reverse().map((v) => maps.get(v.id)).find(Boolean) ?? null;
+
+function LocationCards({ p, locations, all, maps, label = "Locations" }: { p: Place; locations: Location[]; all: Location[]; maps: Map<string, string | null>; label?: string }) {
   return (
     <CardGrid label={label}>
       {locations.map((l) => {
@@ -41,9 +44,10 @@ function LocationCards({ p, locations, all, label = "Locations" }: { p: Place; l
             key={l.id}
             link={Link}
             href={`${p.base}/maps/${l.id}`}
-            glyph="map"
+            image={artOf(maps, l)}
+            placeholder={<Icon name="map" className="size-8" />}
             title={l.fields.name}
-            meta={kids.length ? `${levels} · ${kids.length} inside` : levels}
+            meta={[all.find((x) => x.id === l.fields.parent)?.fields.name, levels, kids.length ? `${kids.length} inside` : null].filter(Boolean).join(" · ")}
             description={l.fields.description || undefined}
             chips={p.campaignName && (l.origin === "changed-here" || l.origin === "campaign") ? <Chip tone={l.origin === "campaign" ? "teal" : "amber"}>{l.origin === "campaign" ? "This campaign's" : "Changed here"}</Chip> : undefined}
           />
@@ -58,7 +62,9 @@ function LocationCards({ p, locations, all, label = "Locations" }: { p: Place; l
  * its full name) and Add location.
  */
 export async function MapsPage({ p, q }: { p: Place; q?: string }) {
-  const all = await must(await (await draftsAt(p.scope)).locations.list());
+  const drafts = await draftsAt(p.scope);
+  const all = await must(await drafts.locations.list());
+  const maps = new Map((await must(await drafts.levels.list())).map((v) => [v.id, v.mapUrl ?? null]));
   const top = all.filter((l) => !l.fields.parent || !all.some((x) => x.id === l.fields.parent));
   const term = q?.trim().toLowerCase() ?? "";
   const found = term ? all.filter((l) => `${l.fields.name} ${l.fields.description}`.toLowerCase().includes(term)) : top;
@@ -71,7 +77,7 @@ export async function MapsPage({ p, q }: { p: Place; q?: string }) {
       ) : !found.length ? (
         <EmptyState title="No locations match" glyph="search">Try another search.</EmptyState>
       ) : (
-        <LocationCards p={p} locations={term ? found.map((l) => ({ ...l, fields: { ...l.fields, name: fullName(all, l.id) } })) : found} all={all} />
+        <LocationCards p={p} locations={term ? found.map((l) => ({ ...l, fields: { ...l.fields, name: fullName(all, l.id) } })) : found} all={all} maps={maps} />
       )}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </section>
@@ -87,7 +93,8 @@ export async function LocationPage({ p, id, parent }: { p: Place; id: string | n
   const blocked = id ? new Set([id, ...inside(all, id)]) : new Set<string>();
   const parents = all.filter((l) => !blocked.has(l.id)).map((l) => ({ id: l.id, name: fullName(all, l.id) })).sort((a, b) => a.name.localeCompare(b.name));
   const up = trail(all, location ? location.fields.parent : parent ?? null);
-  const levels = location ? (await must(await drafts.levels.list())).filter((l) => l.fields.location === location.id) : [];
+  const allLevels = location ? await must(await drafts.levels.list()) : [];
+  const levels = location ? allLevels.filter((l) => l.fields.location === location.id) : [];
   const kids = location ? all.filter((l) => l.fields.parent === location.id) : [];
   return (
     <section className="flex flex-col gap-4">
@@ -101,7 +108,7 @@ export async function LocationPage({ p, id, parent }: { p: Place; id: string | n
         <>
           <LevelList scope={p.scope} base={p.base} location={location.id} levels={levels} />
           <Section title={`Inside ${location.fields.name}`} action={<Link className={buttonClasses("secondary")} href={`${p.base}/maps/new?parent=${location.id}`}>Add a location inside</Link>}>
-            {kids.length ? <LocationCards p={p} locations={kids} all={all} label={`Inside ${location.fields.name}`} /> : <span className="text-small text-fg-secondary">Nothing inside it yet.</span>}
+            {kids.length ? <LocationCards p={p} locations={kids} all={all} maps={new Map(allLevels.map((v) => [v.id, v.mapUrl ?? null]))} label={`Inside ${location.fields.name}`} /> : <span className="text-small text-fg-secondary">Nothing inside it yet.</span>}
           </Section>
         </>
       )}
