@@ -7,7 +7,7 @@ import type { Repos } from "./deps.ts";
 
 export const stateView = (s: Folded): RunState => ({
   status: s.status, session: s.session, gameTime: s.gameTime,
-  lobby: s.lobby ? { session: s.lobby.session, open: s.lobby.open, who: Object.entries(s.lobby.who).map(([userId, w]) => ({ userId, name: w.name, how: w.how })) } : null,
+  ...(s.lobby ? { lobby: { session: s.lobby.session, open: s.lobby.open, who: Object.entries(s.lobby.who).map(([userId, w]) => ({ userId, name: w.name, how: w.how })) } } : {}),
 });
 export const cardView = (r: RunListing): RunCard => ({ id: r.id, name: r.name, state: stateView(r.state), image: null });
 

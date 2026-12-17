@@ -366,7 +366,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       await cmd("clock-1-key", { type: "advance-clock", minutes: 90 });
       await cmd("end-1-key", { type: "end-session", summary: "Good night." });
       const view = (await t0.call(run, loren)).body;
-      assert.equal(view.state.lobby, null);
+      assert.equal(view.state.lobby ?? null, null);
       const ended = view.log.find((e: any) => e.what.type === "session-ended");
       assert.equal(ended.what.summary, "Checked in: Wren.\nTime passed: 1 hour 30 minutes.\n\nGood night.");
       assert.match(JSON.stringify(view.log), /"type":"attended","name":"Wren","how":"here"/);

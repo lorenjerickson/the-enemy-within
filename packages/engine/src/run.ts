@@ -131,7 +131,7 @@ export const EMPTY: RunState = { name: "", status: "not-started", session: 0, ga
 export function fold(s: RunState, e: RunEvent): RunState {
   switch (e.type) {
     case "RunCreated": return { name: e.name, status: "not-started", session: 0, gameTime: e.startsAt };
-    case "SessionBegun": return { ...s, status: "in-session", session: e.session, lobby: s.lobby?.open ? { ...s.lobby, open: false } : null };
+    case "SessionBegun": return { ...s, status: "in-session", session: e.session, ...(s.lobby?.open ? { lobby: { ...s.lobby, open: false } } : {}) };
     case "SessionOpened": return { ...s, lobby: { session: e.session, open: true, who: {} } };
     case "Attended": {
       if (!s.lobby) return s;
@@ -140,7 +140,7 @@ export function fold(s: RunState, e: RunEvent): RunState {
       return { ...s, lobby: { ...s.lobby, who } };
     }
     case "ClockAdvanced": return { ...s, gameTime: e.to };
-    case "SessionEnded": return { ...s, status: "between-sessions", lobby: null };
+    case "SessionEnded": { const { lobby: _, ...rest } = s; return { ...rest, status: "between-sessions" }; }
     case "RunEnded": return { ...s, status: "ended" };
     case "RollMade":
     case "Corrected":
