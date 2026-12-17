@@ -3,33 +3,18 @@ import { notFound } from "next/navigation";
 import { must } from "../lib/api";
 import { draftsAt, liveUrl, type Place } from "../lib/scope";
 import { LiveRefresh } from "./LiveRefresh";
+import { TitleLibrary } from "./TitleLibrary";
 import { ScriptForm } from "./ScriptForm";
 
 /** A world's or a campaign's scripts library (F2f), as cards: name, what it does, and the scripts it runs. */
-export async function ScriptsPage({ p }: { p: Place }) {
-  const scripts = await must(await (await draftsAt(p.scope)).scripts.list());
+export async function ScriptsPage({ p, q }: { p: Place; q?: string }) {
+  const list = await must(await (await draftsAt(p.scope)).scripts.list());
   return (
-    <section>
-      <p className="actions"><Link className="button" href={`${p.base}/scripts/new`}>Add script</Link></p>
-      {scripts.length ? (
-        <ul className="cards">
-          {scripts.map((x) => (
-            <li key={x.id}>
-              <Link href={`${p.base}/scripts/${x.id}`} className="card">
-                <span className="card-body">
-                  <strong>{x.fields.name}</strong>
-                  {x.fields.description && <span className="clamp">{x.fields.description}</span>}
-                  <span className="muted clamp">{x.card}</span>
-                  {p.campaignName && x.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
-                  {p.campaignName && x.origin === "campaign" && <span className="mark">This campaign&apos;s</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">No scripts yet. A script written here can be run by name from any other script.</p>}
+    <>
+      <TitleLibrary entries={list.map((x) => ({ id: x.id, name: x.fields.name, description: x.fields.description || x.card, origin: x.origin }))} base={p.base} path="scripts" noun="script" plural="scripts" glyph="terminal" q={q} campaign={!!p.campaignName}
+        empty="A script runs a rule: when something happens, what changes. A script written here can be run by name from any other script." />
       <LiveRefresh url={liveUrl()} scope={p.scope} />
-    </section>
+    </>
   );
 }
 

@@ -4,33 +4,20 @@ import { must } from "../lib/api";
 import { draftsAt, liveUrl, type Place } from "../lib/scope";
 import { EffectEditor } from "./EffectEditor";
 import { LiveRefresh } from "./LiveRefresh";
+import { TitleLibrary } from "./TitleLibrary";
 
 /**
  * A world's or a campaign's effects (F2a), as cards: name and rules as sentences; the card opens it. A world's first
  * look gives it the starter library (the common conditions, ordinary effects to change, copy or delete).
  */
-export async function EffectsPage({ p }: { p: Place }) {
-  const effects = await must(await (await draftsAt(p.scope)).effects.list());
+export async function EffectsPage({ p, q }: { p: Place; q?: string }) {
+  const list = await must(await (await draftsAt(p.scope)).effects.list());
   return (
-    <section>
-      <p className="actions"><Link className="button" href={`${p.base}/effects/new`}>Add effect</Link></p>
-      {effects.length ? (
-        <ul className="cards">
-          {effects.map((e) => (
-            <li key={e.id}>
-              <Link href={`${p.base}/effects/${e.id}`} className="card">
-                <span className="card-body">
-                  <strong>{e.fields.name}</strong>
-                  {e.sentences.length ? <span className="clamp">{e.sentences.join(" ")}</span> : <span className="muted">No rules yet.</span>}
-                  {p.campaignName && e.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">No effects yet.</p>}
+    <>
+      <TitleLibrary entries={list.map((x) => ({ id: x.id, name: x.fields.name, description: x.sentences.join(" ") || "No rules yet.", origin: x.origin }))} base={p.base} path="effects" noun="effect" plural="effects" glyph="zap" q={q} campaign={!!p.campaignName}
+        empty="Effects change what a character or creature can do: a bonus, a penalty, a condition. Items, actions and creatures copy them." />
       <LiveRefresh url={liveUrl()} scope={p.scope} />
-    </section>
+    </>
   );
 }
 

@@ -5,34 +5,19 @@ import { chainOrder } from "@wanderlust/engine/rankCard";
 import { must } from "../lib/api";
 import { draftsAt, liveUrl, type Place } from "../lib/scope";
 import { LiveRefresh } from "./LiveRefresh";
+import { TitleLibrary } from "./TitleLibrary";
 import { ProfessionEditor } from "./ProfessionEditor";
 import { RankEditor } from "./RankEditor";
 
 /** A world's or a campaign's professions (F2e), as cards: name, its ranks in order, and its description. */
-export async function ProfessionsPage({ p }: { p: Place }) {
-  const professions = await must(await (await draftsAt(p.scope)).professions.list());
+export async function ProfessionsPage({ p, q }: { p: Place; q?: string }) {
+  const list = await must(await (await draftsAt(p.scope)).professions.list());
   return (
-    <section>
-      <p className="actions"><Link className="button" href={`${p.base}/professions/new`}>Add profession</Link></p>
-      {professions.length ? (
-        <ul className="cards">
-          {professions.map((x) => (
-            <li key={x.id}>
-              <Link href={`${p.base}/professions/${x.id}`} className="card">
-                <span className="card-body">
-                  <strong>{x.fields.name}</strong>
-                  <span className="clamp">{x.card}</span>
-                  {x.fields.description && <span className="muted clamp">{x.fields.description}</span>}
-                  {p.campaignName && x.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
-                  {p.campaignName && x.origin === "campaign" && <span className="mark">This campaign&apos;s</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">No professions yet.</p>}
+    <>
+      <TitleLibrary entries={list.map((x) => ({ id: x.id, name: x.fields.name, description: x.card || x.fields.description, origin: x.origin }))} base={p.base} path="professions" noun="profession" plural="professions" glyph="user" q={q} campaign={!!p.campaignName}
+        empty="A profession is a calling a character follows, rank by rank." />
       <LiveRefresh url={liveUrl()} scope={p.scope} />
-    </section>
+    </>
   );
 }
 
