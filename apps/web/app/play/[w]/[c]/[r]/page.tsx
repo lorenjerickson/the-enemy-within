@@ -79,7 +79,7 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
         <Link href="/">Home</Link>
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
       </p>
-      <PlayScreen view={view} sight={sight} party={party} spectators={watchers} campaignName={campaignName}
+      <PlayScreen view={view} sight={sight} party={party} spectators={watchers} campaignName={campaignName} liveUrl={liveUrl()}
         log={<RunPage initial={view} liveUrl={liveUrl()} party={view.viewer === "gm" ? party : null} />} />
       {view.viewer === "gm" && <Pin w={w} c={c} r={r} ended={view.state.status === "ended"} />}
       {view.viewer === "gm" && <Watchers w={w} c={c} r={r} />}

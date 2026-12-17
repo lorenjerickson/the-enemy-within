@@ -21,7 +21,7 @@ const SIGHT_FEET = 1000;
 export type Sight = {
   tokens: SeenToken[];
   /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
-  sight: { level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null } | null;
+  sight: { token: string; level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null } | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
   level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[] } | null;
 };
@@ -135,7 +135,7 @@ export class SightController {
     const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, SIGHT_FEET, walls) })) : null;
     // Another token's route is shown only where the character could see all of it; otherwise it's just where it is.
     const shown = tokens.filter(seen).map((t) => t.id === me.id || !t.walk || t.walk.path.every((p) => insidePolygon(p, polygon)) ? t : { ...t, walk: null });
-    return { tokens: shown, sight: { level: me.level, at: me.at, polygon, walk } };
+    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk } };
   }
 }
 

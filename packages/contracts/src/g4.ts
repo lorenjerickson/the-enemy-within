@@ -255,7 +255,7 @@ export const Sight = z.object({
     /** F6b2: the route of its last walk and its pace, for screens to play; position: the run event that moved it. */
     walk: z.object({ path: z.array(Pt), feetPerSecond: z.number(), position: z.number() }).nullable() })),
   /** A player's: walk is what their character saw at each step of its last walk (the fog clears as it gets there). */
-  sight: z.object({ level: z.string(), at: Pt, polygon: z.array(Pt), walk: z.array(z.object({ at: Pt, polygon: z.array(Pt) })).nullable() }).nullable(),
+  sight: z.object({ token: z.string(), level: z.string(), at: Pt, polygon: z.array(Pt), walk: z.array(z.object({ at: Pt, polygon: z.array(Pt) })).nullable() }).nullable(),
   level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })) }).nullable(),
 });
 export type Sight = z.infer<typeof Sight>;

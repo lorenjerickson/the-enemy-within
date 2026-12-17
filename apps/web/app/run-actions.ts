@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Accepted, Command, RunAddress } from "@wanderlust/contracts";
+import type { Accepted, Command, RunAddress, Sight } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import type { Outcome } from "./actions";
 
@@ -42,4 +42,16 @@ export async function newRun(w: string, c: string, _: Outcome, form: FormData): 
   const r = await (await api()).world(w).campaign(c).newRun(String(form.get("name") ?? ""));
   if (!r.ok) return { error: r.error.error === "invalid" ? "Give the run a name." : r.error.message };
   redirect(`/play/${w}/${c}/${r.value.id}`);
+}
+
+/** F6b2: what this viewer sees of the run's map now (the play screen refreshes it on every live change). */
+export async function sightOf(run: RunAddress): Promise<Sight | null> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).sight();
+  return r.ok ? r.value : null;
+}
+
+/** F6b2: walks a token to a spot on the map. */
+export async function moveToken(run: RunAddress, token: string, to: { x: number; y: number }): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).moveToken(token, to);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }

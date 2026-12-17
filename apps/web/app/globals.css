@@ -409,4 +409,8 @@ ol.grants { padding-left: 1.25rem; }
 .play-facts dt { color: var(--color-fg-muted); }
 .play-bottom { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 14px; font-size: 12px; border-top: 1px solid var(--color-line-subtle); background: var(--color-surface-1); }
 .play-where { margin-left: auto; }
-.play-log { border: 1px solid var(--color-line-subtle); border-top: 0; padding: 14px; background: var(--color-surface-1); }
+.play-log { grid-column: 1 / -1; border-top: 1px solid var(--color-line-subtle); padding: 14px; background: var(--color-surface-1); }
+.play { grid-template-rows: 44px minmax(480px, calc(100vh - 160px)) 32px auto; height: auto; }
+.play-map svg { cursor: crosshair; }
+.play-target circle { fill: none; stroke: var(--color-amber); stroke-width: .3; }
+.play-target circle + circle { fill: var(--color-amber); }
