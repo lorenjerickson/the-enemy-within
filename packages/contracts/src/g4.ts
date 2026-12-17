@@ -246,3 +246,12 @@ export const gameClock = (t: GameTime): string => {
   const m = Math.floor((t % 86400) / 60);
   return `Day ${day}, ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
+
+/** F6b1: what a viewer sees of the run's map (the API's sight): tokens, a player's sight, and the level shown. */
+const Pt = z.object({ x: z.number(), y: z.number() });
+export const Sight = z.object({
+  tokens: z.array(z.object({ id: z.string(), level: z.string(), at: Pt, name: z.string(), of: z.object({ kind: z.enum(["creature", "character"]), id: z.string() }), from: z.enum(["placement", "party"]) })),
+  sight: z.object({ level: z.string(), at: Pt, polygon: z.array(Pt) }).nullable(),
+  level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })) }).nullable(),
+});
+export type Sight = z.infer<typeof Sight>;

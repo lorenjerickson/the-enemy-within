@@ -16,6 +16,8 @@ export type Sight = {
   tokens: RunToken[];
   /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
   sight: { level: string; at: Point; polygon: Point[] } | null;
+  /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
+  level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[] } | null;
 };
 
 /** The run's tokens where they are now (the latest TokensPlaced; movement comes with F6b2). */
@@ -38,6 +40,23 @@ export class SightController {
   @Needs({ as: "viewer" })
   async get(@Req() req: unknown): Promise<Sight> {
     const scope = signed(req).scope as RunScope;
+    const seen = await this.seen(scope);
+    const id = seen.sight?.level ?? seen.tokens[0]?.level;
+    if (!id) return { ...seen, level: null };
+    const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);
+    // A player is sent only the walls and doors their character can see (a little past the edge of its sight).
+    const poly = seen.sight?.polygon;
+    const near = (p: Point) => !poly || insidePolygon(p, poly) || poly.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1);
+    const walls = structures.filter((s) => s.links.some((l) => l.kind === "level" && l.to === id)).flatMap((s) => {
+      const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
+      const mid = { x: (f.a.x + f.b.x) / 2, y: (f.a.y + f.b.y) / 2 };
+      return (f.kind === "wall" || f.kind === "door") && (near(f.a) || near(f.b) || near(mid)) ? [{ a: f.a, b: f.b, door: f.kind === "door", open: !!f.open }] : [];
+    });
+    const lf = (level?.fields ?? {}) as { name?: string; background?: string };
+    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls } };
+  }
+
+  private async seen(scope: RunScope): Promise<Omit<Sight, "level">> {
     const tokens = await tokensOf(this.repos, scope);
     if (scope.as === "gm") return { tokens, sight: null };
     if (scope.as !== "player") return { tokens: tokens.filter((t) => t.from === "party"), sight: null };
