@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "../lib/api";
-import type { BringCharacter, ChangeMyCharacter, MakeCharacter, MyCharacter, MyRuns } from "@wanderlust/contracts";
+import type { BringCharacter, ChangeMyCharacter, MakeCharacter, MyCharacter, MyRuns, Party } from "@wanderlust/contracts";
 import type { Outcome } from "./actions";
 
 /** F3c1's server actions: the GM invites and withdraws a campaign's players; a player joins a campaign. */
@@ -84,4 +84,10 @@ export async function leaveRun(w: string, c: string): Promise<Made<MyRuns>> {
   revalidatePath(`/tavern/${c}`);
   revalidatePath("/tavern");
   return r;
+}
+
+/** F6a2: the player checks in to their run's open session. */
+export async function checkIn(w: string, c: string, runId: string): Promise<Made<Party>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.checkIn(runId);
+  return r.ok ? r : { ok: false, message: r.error.message };
 }

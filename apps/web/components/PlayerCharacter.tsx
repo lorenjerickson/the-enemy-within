@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import type { ChangeMyCharacter, EquipSlot, Gear, MakeOptions, MyCharacter, MyRuns, Party } from "@wanderlust/contracts";
-import { changeMyCharacter, joinRun, leaveRun } from "../app/players-actions";
+import { changeMyCharacter, checkIn, joinRun, leaveRun } from "../app/players-actions";
 import { GearPanel } from "./GearPanel";
 import { useConfirm } from "./Confirm";
 
@@ -173,6 +173,9 @@ export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; in
     });
   };
   const inRun = view.runs.find((r) => r.mine);
+  // F6a2: the run's session lobby, and which party member is this player (their character's in the party).
+  const [lobby, setLobby] = useState(party?.lobby ?? null);
+  const me = party?.members.find((m) => m.character.id === view.character?.id)?.userId ?? null;
   return (
     <section aria-label="Runs">
       <h2>Runs</h2>
@@ -186,6 +189,17 @@ export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; in
             </li>
           ))}
         </ul>
+      )}
+      {inRun && lobby?.open && (
+        <p role="status">
+          <strong>Session {lobby.session} of {inRun.name} is open.</strong>{" "}
+          {lobby.who.find((x) => x.userId === me)?.how === "here" ? <span className="muted">You&apos;ve checked in.</span>
+            : <button type="button" className="small" disabled={busy} onClick={() => start(async () => {
+                const r = await checkIn(w, c, inRun.id);
+                setNote(r.ok ? null : r.message);
+                if (r.ok) setLobby(r.value.lobby ?? null);
+              })}>Check in</button>}
+        </p>
       )}
       {inRun && party && (
         <>

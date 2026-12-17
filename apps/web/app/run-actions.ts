@@ -15,6 +15,12 @@ export async function doCommand(run: RunAddress, command: Command, key: string):
   return { ok: false, message: r.error.error === "invalid" ? "Please check what you entered." : r.error.message };
 }
 
+/** F6a2: the GM plays for an absent player this session, keeps them out, or undoes it. */
+export async function setAttendance(run: RunAddress, userId: string, how: "played-for" | "kept-out" | null): Promise<{ ok: boolean; message?: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).attend(userId, how);
+  return r.ok ? { ok: true } : { ok: false, message: r.error.message };
+}
+
 /** The run's GM lets an account with the spectator role watch the run, or stops them (bound with the run). */
 export async function admitSpectator(run: RunAddress, _: Outcome, form: FormData): Promise<Outcome> {
   const userId = String(form.get("userId") ?? "");

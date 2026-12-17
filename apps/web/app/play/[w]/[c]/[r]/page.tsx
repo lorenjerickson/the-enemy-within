@@ -67,7 +67,7 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
         <Link href="/">Home</Link>
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
       </p>
-      <RunPage initial={view} liveUrl={liveUrl()} />
+      <RunPage initial={view} liveUrl={liveUrl()} party={view.viewer === "gm" ? await must(await (await api()).world(w).campaign(c).run(r).party()) : null} />
       {view.viewer === "gm" && <Pin w={w} c={c} r={r} ended={view.state.status === "ended"} />}
       {view.viewer === "gm" && <Watchers w={w} c={c} r={r} />}
     </main>

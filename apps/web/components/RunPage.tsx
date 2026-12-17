@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live, type Live } from "@wanderlust/client";
-import type { Command, LogEntry, Pace, PlaybackSpan, RunAddress, RunState, RunView } from "@wanderlust/contracts";
-import { doCommand } from "../app/run-actions";
+import type { Command, LogEntry, Pace, Party, PlaybackSpan, RunAddress, RunState, RunView } from "@wanderlust/contracts";
+import { doCommand, setAttendance } from "../app/run-actions";
 import { logLine, statusLine } from "../lib/runWords";
 import { useConfirm, usePrompt } from "./Confirm";
 
@@ -24,7 +24,7 @@ const PACES: [Pace, string][] = [["as-it-happened", "As it happened"], ["4x", "4
  * is sent once with a key chosen for that click; the page shows nothing as done until the update arrives, so every
  * screen, this one too, shows a change the same way. Playback shows the film in place of the live log.
  */
-export function RunPage({ initial, liveUrl }: { initial: RunView; liveUrl: string }) {
+export function RunPage({ initial, liveUrl, party }: { initial: RunView; liveUrl: string; party?: Party | null }) {
   const confirm = useConfirm();
   const prompt = usePrompt();
   const [view, setView] = useState(initial);
@@ -100,8 +100,11 @@ export function RunPage({ initial, liveUrl }: { initial: RunView; liveUrl: strin
       {open && (
         <fieldset className="controls" disabled={pending}>
           <div className="row">
+            {view.state.status !== "in-session" && !view.state.lobby?.open && (
+              <button type="button" className="secondary" onClick={() => send({ type: "open-session" })}>Open session {view.state.session + 1}</button>
+            )}
             {view.state.status !== "in-session"
-              ? <button type="button" onClick={() => send({ type: "begin-session" })}>Begin session</button>
+              ? <button type="button" onClick={() => send({ type: "begin-session" })}>{view.state.lobby?.open ? "Begin play" : "Begin session"}</button>
               : <button type="button" onClick={async () => {
                   const summary = await prompt({ title: `End session ${view.state.session}?`, label: "Summary", confirm: "End session", maxLength: 4000 });
                   if (summary !== null) await send({ type: "end-session", summary });
@@ -110,6 +113,34 @@ export function RunPage({ initial, liveUrl }: { initial: RunView; liveUrl: strin
               if (await confirm({ title: `End ${view.name}?`, message: "No more play can be recorded in it.", confirm: "End run", danger: true })) await send({ type: "end-run" });
             }}>End run</button>
           </div>
+          {view.state.lobby?.open && party && (
+            <section aria-label="Lobby">
+              <h2>Session {view.state.lobby.session} is open</h2>
+              {!party.members.length ? <p className="muted">No players&apos; characters are in this run yet.</p> : (
+                <ul className="plain">
+                  {party.members.map((m) => {
+                    const how = view.state.lobby!.who.find((x) => x.userId === m.userId)?.how ?? null;
+                    const attend = async (to: "played-for" | "kept-out" | null) => {
+                      setPending(true);
+                      const r = await setAttendance(run, m.userId, to);
+                      setPending(false);
+                      setError(r.ok ? null : r.message ?? "That didn't work.");
+                    };
+                    return (
+                      <li key={m.userId}>
+                        <strong>{m.character.name}</strong> <span className="muted">played by {m.player}: {how === "here" ? "checked in" : how === "played-for" ? "you play for them" : how === "kept-out" ? "sitting this one out" : "not here yet"}</span>{" "}
+                        {how === null && <>
+                          <button type="button" className="small" onClick={() => attend("played-for")}>Play for {m.character.name}</button>{" "}
+                          <button type="button" className="small secondary" onClick={() => attend("kept-out")}>Keep {m.character.name} out</button>
+                        </>}
+                        {(how === "played-for" || how === "kept-out") && <button type="button" className="small secondary" onClick={() => attend(null)}>Undo</button>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
           <form className="row" onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);

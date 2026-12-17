@@ -315,6 +315,8 @@ export function wanderlustClient(o: ClientOptions) {
         bring: (choice: BringCharacter) => call("POST", `${base}/my-character/bring`, MyCharacter, choice),
         /** F6a1: the party of the run their character is in. */
         party: (runId: string) => call("GET", `${base}/runs/${id(runId)}/my-party`, Party),
+        /** F6a2: checks in to the run's open session. */
+        checkIn: (runId: string) => call("POST", `${base}/runs/${id(runId)}/my-party/check-in`, Party, {}),
       },
     };
   }
@@ -398,6 +400,8 @@ export function wanderlustClient(o: ClientOptions) {
     /** F6a1: the run's party (its players' characters), and the GM taking one out. */
     party: () => call("GET", `${run(worldId, campaignId, runId)}/party`, Party),
     takeOut: (userId: string) => call("DELETE", `${run(worldId, campaignId, runId)}/party/${id(userId)}`, Party),
+    /** F6a2: the GM plays for an absent player this session, keeps them out, or undoes it (null). */
+    attend: (userId: string, how: "played-for" | "kept-out" | null) => call("PUT", `${run(worldId, campaignId, runId)}/party/${id(userId)}/attendance`, Party, { how }),
     /** F4e: the run's tokens where they start (its GM's). */
     tokens: () => call("GET", `${run(worldId, campaignId, runId)}/tokens`, z.array(RunToken)),
     rollHealth: (characterId: string) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health/roll`, Roster, {}),
