@@ -13,6 +13,11 @@ export async function invitePlayer(w: string, c: string, _: Outcome, f: FormData
   const email = text(f, "email"), name = text(f, "name");
   if (!email) return { error: "Please enter their email address." };
   const run = text(f, "run"), mode = text(f, "mode");
+  if (run.startsWith("watch:")) {
+    const w2 = await (await api()).inviteWatcher(w, c, run.slice(6), { email, ...(name ? { name } : {}) });
+    if (!w2.ok) return { error: w2.error.error === "invalid" ? "Please check the email address." : w2.error.message };
+    return { done: w2.value.sent ? `Invited ${name || email} to watch. The email is on its way.` : `Invited ${name || email} to watch, but the email didn't go out: they'll see the run on their home page.` };
+  }
   const to = run ? { run: { id: run, mode: (mode === "existing" || mode === "new" ? mode : "either") as "existing" | "new" | "either" } } : {};
   const r = await (await api()).world(w).campaign(c).players.invite({ email, ...(name ? { name } : {}), ...to });
   if (!r.ok) return { error: r.error.error === "invalid" ? "Please check the email address." : r.error.message };

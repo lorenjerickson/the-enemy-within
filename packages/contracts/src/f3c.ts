@@ -172,3 +172,7 @@ export const Bringable = z.object({
 export type Bringable = z.infer<typeof Bringable>;
 export const BringCharacter = z.object({ character: Id, creature: Id, profession: Id.nullable() });
 export type BringCharacter = z.infer<typeof BringCharacter>;
+
+/** F6a1b: an invitation to watch a run, by email (the account is made if it's new). */
+export const InviteWatcher = z.object({ email: z.email().max(320), name: z.string().trim().min(1).max(120).optional() });
+export type InviteWatcher = z.infer<typeof InviteWatcher>;

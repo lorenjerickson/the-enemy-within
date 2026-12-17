@@ -290,6 +290,13 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.match(words, /"type":"party","how":"left","name":"Wren","taken":false/);
       assert.match(JSON.stringify((await t0.call(`${c}/runs/${r2}`, loren)).body), /"how":"left","name":"Wren","taken":true/);
 
+      // F6a1b: the one invitation also lets someone new watch a run.
+      const watch = await t0.call(`${c}/runs/${r1}/spectators/invite`, loren, { method: "POST", json: { email: "cy@example.test", name: "Cy" } });
+      assert.deepEqual([watch.status, watch.body.sent], [201, true], JSON.stringify(watch.body));
+      assert.match((t0.mailer as Outbox).sent.at(-1)!.subject, /invited you to watch Night one/);
+      const cy = await t0.token("email|cy", "cy@example.test");
+      await t0.call("/me", cy);
+      assert.equal((await t0.call(`${c}/runs/${r1}`, cy)).status, 200, "Cy watches");
       // F6a1b: Wren is brought into another campaign of the world. Its own creature isn't there, so she chooses one.
       const sewer = (await t0.call(`${c}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Sewer rat", health: "2d6", playable: true, equipment: { "main hand": null } } } })).body;
       assert.ok(sewer.id, JSON.stringify(sewer));

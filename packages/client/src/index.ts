@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AreaCounts, Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
-  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MyTavern, Party, Bringable, type BringCharacter} from "@wanderlust/contracts";
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MyTavern, Party, Bringable, type BringCharacter, type InviteWatcher} from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -502,6 +502,8 @@ export function wanderlustClient(o: ClientOptions) {
     grant: (userId: string, role: Role) => call("PUT", `/admin/users/${id(userId)}/roles/${role}`, UserRow),
     revoke: (userId: string, role: Role) => call("DELETE", `/admin/users/${id(userId)}/roles/${role}`, UserRow),
     spectators: (w: string, c: string, r: string) => call("GET", `${run(w, c, r)}/spectators`, Spectators),
+    /** F6a1b: invites someone by email to watch the run. */
+    inviteWatcher: (w: string, c: string, r: string, who: InviteWatcher) => call("POST", `${run(w, c, r)}/spectators/invite`, z.object({ sent: z.boolean() }), who),
     admitSpectator: (w: string, c: string, r: string, userId: string) => call("PUT", `${run(w, c, r)}/spectators/${id(userId)}`, null),
     dismissSpectator: (w: string, c: string, r: string, userId: string) => call("DELETE", `${run(w, c, r)}/spectators/${id(userId)}`, null),
   };

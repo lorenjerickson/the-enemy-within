@@ -24,6 +24,7 @@ export default async function Players({ params }: { params: Promise<{ w: string;
             <select name="run" aria-label="Run to play in" defaultValue="">
               <option value="">No run yet</option>
               {open.map((r) => <option key={r.id} value={r.id}>To play in {r.name}</option>)}
+              {open.map((r) => <option key={`watch-${r.id}`} value={`watch:${r.id}`}>To watch {r.name}</option>)}
             </select>
             <select name="mode" aria-label="Their character" defaultValue="either">
               <option value="either">With a character they have or a new one</option>

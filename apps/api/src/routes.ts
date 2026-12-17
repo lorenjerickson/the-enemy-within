@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req } from "@nestjs/common";
-import { CreateInvitation, CreateWorld, Rename, Role, type Invitation as InvitationView, type Me, type UserRow, type Users } from "@wanderlust/contracts";
+import { CreateInvitation, CreateWorld, InviteWatcher, Rename, Role, type Invitation as InvitationView, type Me, type UserRow, type Users } from "@wanderlust/contracts";
 import type { UserId } from "@wanderlust/domain";
 import {
   grantRefusal, has, notFound, refused, revokeRefusal, suggestSecondAdmin,
@@ -9,7 +9,7 @@ import { signed } from "./auth/guard.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { Needs } from "./auth/needs.ts";
 import { MAILER, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
-import { invitationMail } from "./mail/invitation.ts";
+import { invitationMail, watchInvitationMail } from "./mail/invitation.ts";
 import type { Mailer } from "./mail/mailer.ts";
 
 /** The G2 calls (packages/contracts/src/g2.ts; docs/spec/g2-api.md). The guard has already checked who and where. */
@@ -145,7 +145,46 @@ export class UsersController {
 
 @Controller("worlds/:w/campaigns/:c/runs/:r/spectators")
 export class SpectatorsController {
-  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(RunsGateway) private readonly runs: RunsGateway) {}
+  constructor(
+    @Inject(REPOS) private readonly repos: Repos, @Inject(RunsGateway) private readonly runs: RunsGateway,
+    @Inject(MAILER) private readonly mailer: Mailer, @Inject(SETTINGS) private readonly settings: Settings,
+  ) {}
+
+  /**
+   * F6a1b: the one invitation, to watch: by email, the account made first if it's new (as a spectator) or given the
+   * spectator role, then let watch the run, with an email linking to it.
+   */
+  @Post("invite")
+  @Needs({ changes: true })
+  async invite(@Req() req: unknown, @Body() body: unknown): Promise<{ sent: boolean }> {
+    const { scope, account: me } = signed(req) as { scope: RunScope; account: Account };
+    const { email, name } = InviteWatcher.parse(body);
+    let account = await this.repos.accounts.byEmail(email);
+    let invitation: string | undefined;
+    if (account?.removedAt) throw refused("removed", "That account has been removed.");
+    if (!account) {
+      const inv = await this.repos.accounts.invite(me.id, email, ["spectator"], name ?? null);
+      invitation = inv.id;
+      account = await this.repos.accounts.byId(inv.userId);
+      if (!account) throw notFound();
+    } else if (!account.roles.includes("spectator")) {
+      await this.repos.accounts.grant(account.id, "spectator");
+    }
+    await this.admit(req, account.id);
+    const [world, campaign, runName] = await Promise.all([this.repos.scopes.world(scope), this.repos.scopes.campaign(scope),
+      this.repos.runs.current(scope).then((c) => c.state.name, () => "a run")]);
+    try {
+      await this.mailer.send(watchInvitationMail({
+        to: account.email, gmName: me.name ?? me.email, runName, campaignName: campaign.name, worldName: world.name,
+        link: `${this.settings.appBaseUrl.replace(/\/$/, "")}/play/${scope.worldId}/${scope.campaignId}/${scope.runId}`,
+      }));
+      if (invitation) await this.repos.accounts.markSent(invitation as never);
+      return { sent: true };
+    } catch (e) {
+      console.warn(`Watch invitation to ${account.email} not sent: ${e instanceof Error ? e.message : String(e)}`);
+      return { sent: false };
+    }
+  }
 
   @Get()
   async list(@Req() req: unknown) {

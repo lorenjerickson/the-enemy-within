@@ -29,3 +29,15 @@ export function campaignInvitationMail(o: { to: string; gmName: string; campaign
     + `<p>No password needed: we'll email you a code each time.</p>`;
   return { to: o.to, subject, text, html };
 }
+
+/** F6a1b: an invitation to watch a run (the account is made first if it's new, as a spectator). */
+export function watchInvitationMail(o: { to: string; gmName: string; runName: string; campaignName: string; worldName: string; link: string }): Mail {
+  const what = `${o.runName}, a run of ${o.campaignName} in ${o.worldName}`;
+  const subject = `${o.gmName} invited you to watch ${o.runName}`;
+  const text = `${o.gmName} has invited you to watch ${what}, on Wanderlust.\n\n`
+    + `Watch here, signing in with this email address: ${o.link}\n\nNo password needed: we'll email you a code each time.\n`;
+  const html = `<p>${escape(o.gmName)} has invited you to watch ${escape(what)}, on Wanderlust.</p>`
+    + `<p>Watch here, signing in with this email address: <a href="${escape(o.link)}">${escape(o.link)}</a></p>`
+    + `<p>No password needed: we'll email you a code each time.</p>`;
+  return { to: o.to, subject, text, html };
+}
