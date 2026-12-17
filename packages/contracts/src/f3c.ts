@@ -144,3 +144,13 @@ export const PartyMember = z.object({ userId: z.string(), player: z.string(), ch
 export type PartyMember = z.infer<typeof PartyMember>;
 export const Party = z.object({ members: z.array(PartyMember) });
 export type Party = z.infer<typeof Party>;
+
+/** F6a1a: the player's Tavern: each of their characters, in every world, with the run it's taking part in, if any. */
+export const TavernEntry = z.object({
+  id: z.string(), name: z.string(), worldId: z.string(), worldName: z.string(),
+  run: z.object({ id: z.string(), name: z.string(), campaignId: z.string() }).nullable(),
+  campaigns: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+export type TavernEntry = z.infer<typeof TavernEntry>;
+export const MyTavern = z.object({ characters: z.array(TavernEntry) });
+export type MyTavern = z.infer<typeof MyTavern>;

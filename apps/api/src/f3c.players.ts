@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
   ChangeMyCharacter, InvitePlayer, MakeCharacter, RollHealth, type HistoryEntry, type OwnFields, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
-  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type Party,
+  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type MyTavern, type Party,
 } from "@wanderlust/contracts";
 import type { RunEvent } from "@wanderlust/engine/run";
 import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
@@ -120,6 +120,32 @@ export class MyCampaignsController {
         invitedAt: r.invitedAt.toISOString(), joinedAt: r.joinedAt?.toISOString() ?? null,
       })),
     };
+  }
+
+  /**
+   * F6a1a: the signed-in person's Tavern: their characters in every world, each with the run it's in and the campaigns
+   * it has played (its loadouts), named as each campaign has it.
+   */
+  @Get("tavern")
+  async tavern(@Req() req: unknown): Promise<MyTavern> {
+    const me = signed(req).account.id;
+    const [rows, invited] = await Promise.all([this.repos.scopes.myTavern(me), this.repos.scopes.invitedTo(me)]);
+    const campaignName = new Map(invited.map((i) => [i.campaignId as string, i.campaignName]));
+    const characters = await Promise.all(rows.map(async (t) => {
+      const home = t.loadouts.find((l) => l.campaignId === t.campaignId) ?? t.loadouts[0];
+      let name = "A character";
+      if (home) {
+        const at = await this.repos.scopes.prove(me, { worldId: t.worldId, campaignId: home.campaignId }, "player").catch(() => null);
+        const f = at ? await this.repos.authoring.get(at, "character", home.artifactId) : null;
+        if (f) name = String(f.fields.name);
+      }
+      return {
+        id: t.id as string, name, worldId: t.worldId as string, worldName: t.worldName,
+        run: t.runId && t.campaignId ? { id: t.runId as string, name: t.runName ?? "a run", campaignId: t.campaignId as string } : null,
+        campaigns: t.loadouts.map((l) => ({ id: l.campaignId as string, name: campaignName.get(l.campaignId) ?? "a campaign" })),
+      };
+    }));
+    return { characters };
   }
 
   /** The campaigns the signed-in person is invited to or has joined, in any world. */

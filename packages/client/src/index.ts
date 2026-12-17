@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AreaCounts, Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
-  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, Party} from "@wanderlust/contracts";
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MyTavern, Party} from "@wanderlust/contracts";
 
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
@@ -487,6 +487,8 @@ export function wanderlustClient(o: ClientOptions) {
     setMyName: (name: string) => call("PUT", "/me/name", Me, { name }),
     /** F3c1: the campaigns the signed-in person is invited to or has joined, in any world; joining one. */
     myCampaigns: () => call("GET", "/me/campaigns", MyCampaigns),
+    /** F6a1a: the player's Tavern: their characters in every world, and the run each is in. */
+    myTavern: () => call("GET", "/me/campaigns/tavern", MyTavern),
     joinCampaign: (campaignId: string) => call("POST", `/me/campaigns/${id(campaignId)}/join`, MyCampaigns, {}),
     createWorld: (world: CreateWorld) => call("POST", "/worlds", WorldSummary, world),
     campaigns: (worldId: string) => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignSummary)),

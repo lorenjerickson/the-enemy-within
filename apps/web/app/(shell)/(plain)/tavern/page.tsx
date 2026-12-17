@@ -4,13 +4,14 @@ import { api, must } from "../../../../lib/api";
 import { auth0 } from "../../../../lib/auth0";
 
 /**
- * The Tavern (F3c2b): the player's characters, one per campaign they've joined, across worlds. Each sits here, in no
- * run, until play (F3d).
+ * The Tavern (F3c2b): the player's characters across worlds. F6a1a: each is theirs in its world, in the Tavern unless
+ * it's taking part in a run (shown).
  */
 export default async function Tavern() {
   if (!(await auth0.getSession())) redirect(`/auth/login?returnTo=${encodeURIComponent("/tavern")}`);
   const client = await api();
-  const { campaigns } = await must(await client.myCampaigns());
+  const [{ campaigns }, tavern] = await Promise.all([must(await client.myCampaigns()), must(await client.myTavern())]);
+  const inRun = new Map(tavern.characters.map((t) => [t.id, t.run]));
   const joined = campaigns.filter((m) => m.status === "joined");
   const rows = await Promise.all(joined.map(async (m) => {
     const here = client.world(m.worldId).campaign(m.campaignId).myCharacter;
@@ -38,6 +39,7 @@ export default async function Tavern() {
                     <span className="muted">{c.rank ? `${c.rank.name}, ${c.creatureName}` : c.creatureName}</span>
                     <span>{m.campaignName} <span className="muted">in {m.worldName}</span></span>
                     {mine.health && <span className="muted">Health {mine.health.total}</span>}
+                    <span className="muted">{inRun.get(c.id) ? `In ${inRun.get(c.id)!.name}` : "In the Tavern"}</span>
                   </span>
                 </Link>
               </li>

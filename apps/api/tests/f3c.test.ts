@@ -253,6 +253,8 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.equal((await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} })).status, 200, "joining again changes nothing");
       const second = await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
       assert.deepEqual([second.status, second.body.message], [422, "Your character is in another run: leave it first."]);
+      const tavern = (await t0.call("/me/campaigns/tavern", ada)).body.characters;
+      assert.deepEqual(tavern.map((x: any) => [x.name, x.worldName, x.run?.name ?? null, x.campaigns.map((k: any) => k.name)]), [["Wren", "Valdris", "Night one", ["Undercity"]]]);
       const party = (await t0.call(`${c}/runs/${r1}/my-party`, ada)).body;
       assert.deepEqual(party.members.map((m: any) => [m.player, m.character.name]), [["Ada", "Wren"]]);
       assert.deepEqual((await t0.call(`${c}/runs/${r1}/party`, loren)).body.members.map((m: any) => m.character.name), ["Wren"]);
@@ -270,6 +272,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const left = await t0.call(`${mine}/leave`, ada, { method: "POST", json: {} });
       assert.deepEqual([left.status, left.body.runs.some((r: any) => r.mine)], [200, false]);
       assert.equal((await t0.call(`${c}/runs/${r1}/my-party`, ada)).status, 403, "out of the run");
+      assert.equal((await t0.call("/me/campaigns/tavern", ada)).body.characters[0].run, null, "back in the Tavern");
 
       // The GM takes her out of the second run.
       await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
