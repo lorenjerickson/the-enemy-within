@@ -62,11 +62,13 @@ export function PlayScreen({ view, sight, party, spectators, campaignName, log }
             </defs>
             <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="url(#play-grid)" />
             {level.walls.map((s, i) => <line key={i} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} className={s.door ? (s.open ? "play-door open" : "play-door") : "play-wall"} />)}
-            {tokens.map((t) => (
+            {tokens.map((t, i) => (
               <g key={t.id} className={`play-token ${t.id === chosen ? "picked" : t.from === "party" ? "party" : "other"}`} onClick={() => setChosen(t.id)} role="button" aria-label={t.name}>
                 <circle cx={t.at.x} cy={t.at.y} r={2.2} />
                 <text x={t.at.x} y={t.at.y + 0.6} textAnchor="middle" className="play-initials">{initials(t.name)}</text>
-                <text x={t.at.x} y={t.at.y + 4.6} textAnchor="middle" className="play-name">{t.name}</text>
+                <title>{t.name}</title>
+                {/* A name under each token, unless an earlier one stands within 8 ft (then it shows when picked). */}
+                {(t.id === chosen || !tokens.slice(0, i).some((o) => Math.hypot(o.at.x - t.at.x, o.at.y - t.at.y) < 8)) && <text x={t.at.x} y={t.at.y + 4.6} textAnchor="middle" className="play-name">{t.name}</text>}
               </g>
             ))}
             {sight.sight && <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} className="play-fog" mask="url(#play-sight)" />}
