@@ -236,6 +236,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const r1 = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night one" } })).body.id;
       const r2 = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night two" } })).body.id;
       await t0.call(`${c}/players`, loren, { method: "POST", json: { email: "ada@example.test", name: "Ada", run: { id: r1, mode: "new" } } });
+      assert.match((t0.mailer as Outbox).sent.at(-1)!.text, /play in Night one, a run of Undercity in Valdris, with a new character, on Wanderlust/);
       const ada = await t0.token("email|ada", "ada@example.test");
       await t0.call(`/me/campaigns/${cid}/join`, ada, { method: "POST", json: {} });
       const mine = `${c}/my-character`;

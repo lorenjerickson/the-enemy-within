@@ -17,11 +17,14 @@ export function invitationMail(o: { to: string; gmName: string; roles: string[];
 }
 
 /** F3c: an invitation to play in a campaign, with its Join page (the account is made first if it's new). */
-export function campaignInvitationMail(o: { to: string; gmName: string; campaignName: string; worldName: string; link: string }): Mail {
-  const subject = `${o.gmName} invited you to play in ${o.campaignName}`;
-  const text = `${o.gmName} has invited you to play in ${o.campaignName}, a campaign in ${o.worldName}, on Wanderlust.\n\n`
+/** F6a1b: with the run they're invited to play in, and how their character comes, when the invitation names one. */
+const HOW = { existing: "with one of your characters", new: "with a new character", either: "with one of your characters or a new one" } as const;
+export function campaignInvitationMail(o: { to: string; gmName: string; campaignName: string; worldName: string; link: string; run?: { name: string; mode: keyof typeof HOW } }): Mail {
+  const what = o.run ? `${o.run.name}, a run of ${o.campaignName} in ${o.worldName}, ${HOW[o.run.mode]}` : `${o.campaignName}, a campaign in ${o.worldName}`;
+  const subject = `${o.gmName} invited you to play in ${o.run ? o.run.name : o.campaignName}`;
+  const text = `${o.gmName} has invited you to play in ${what}, on Wanderlust.\n\n`
     + `Join here, signing in with this email address: ${o.link}\n\nNo password needed: we'll email you a code each time.\n`;
-  const html = `<p>${escape(o.gmName)} has invited you to play in ${escape(o.campaignName)}, a campaign in ${escape(o.worldName)}, on Wanderlust.</p>`
+  const html = `<p>${escape(o.gmName)} has invited you to play in ${escape(what)}, on Wanderlust.</p>`
     + `<p>Join here, signing in with this email address: <a href="${escape(o.link)}">${escape(o.link)}</a></p>`
     + `<p>No password needed: we'll email you a code each time.</p>`;
   return { to: o.to, subject, text, html };

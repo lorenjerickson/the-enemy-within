@@ -88,6 +88,7 @@ export class CampaignPlayersController {
       await this.mailer.send(campaignInvitationMail({
         to: account.email, gmName: me.name ?? me.email, campaignName: campaign.name, worldName: world.name,
         link: joinLink(this.settings.appBaseUrl, s.campaignId),
+        ...(run ? { run: { name: (await this.repos.scopes.runs(s)).find((r) => r.id === run.id)?.name ?? "a run", mode: run.mode } } : {}),
       }));
       if (accountInvitation) await this.repos.accounts.markSent(accountInvitation as never);
       sent = true;
