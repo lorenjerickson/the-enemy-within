@@ -6,6 +6,7 @@ import { draftsAt, liveUrl, worldAudio, worldImages, type Place } from "../lib/s
 import { LevelEditor } from "./LevelEditor";
 import { LevelList, LocationForm } from "./LocationForm";
 import { LiveRefresh } from "./LiveRefresh";
+import { Card, CardGrid, Chip, EmptyState, Icon, LibraryToolbar, Section, buttonClasses } from "@wanderlust/ui";
 import { DiscoveriesHere } from "./DiscoveryPages";
 
 /**
@@ -29,39 +30,49 @@ function inside(all: Location[], id: string): Set<string> {
   return out;
 }
 
-function LocationCards({ p, locations, all }: { p: Place; locations: Location[]; all: Location[] }) {
+function LocationCards({ p, locations, all, label = "Locations" }: { p: Place; locations: Location[]; all: Location[]; label?: string }) {
   return (
-    <ul className="cards">
+    <CardGrid label={label}>
       {locations.map((l) => {
         const kids = all.filter((x) => x.fields.parent === l.id);
+        const levels = l.levels.length ? `${l.levels.length} ${l.levels.length === 1 ? "level" : "levels"}` : "No levels yet";
         return (
-          <li key={l.id}>
-            <Link href={`${p.base}/maps/${l.id}`} className="card">
-              <span className="card-body">
-                <strong>{l.fields.name}</strong>
-                {l.fields.description && <span className="clamp">{l.fields.description}</span>}
-                <span className="muted clamp">{l.levels.length ? `Levels: ${[...l.levels].reverse().map((v) => v.name).join(", ")}` : "No levels yet"}</span>
-                {kids.length > 0 && <span className="muted clamp">Inside: {kids.map((k) => k.fields.name).join(", ")}</span>}
-                {p.campaignName && l.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
-                {p.campaignName && l.origin === "campaign" && <span className="mark">This campaign&apos;s</span>}
-              </span>
-            </Link>
-          </li>
+          <Card
+            key={l.id}
+            link={Link}
+            href={`${p.base}/maps/${l.id}`}
+            glyph="map"
+            title={l.fields.name}
+            meta={kids.length ? `${levels} · ${kids.length} inside` : levels}
+            description={l.fields.description || undefined}
+            chips={p.campaignName && (l.origin === "changed-here" || l.origin === "campaign") ? <Chip tone={l.origin === "campaign" ? "teal" : "amber"}>{l.origin === "campaign" ? "This campaign's" : "Changed here"}</Chip> : undefined}
+          />
         );
       })}
-    </ul>
+    </CardGrid>
   );
 }
 
-/** The top-level locations as cards; each shows its levels and what's inside it. */
-export async function MapsPage({ p }: { p: Place }) {
+/**
+ * The Atlas (U3c): the top-level locations as cards, with search (a search finds a location at any depth, shown with
+ * its full name) and Add location.
+ */
+export async function MapsPage({ p, q }: { p: Place; q?: string }) {
   const all = await must(await (await draftsAt(p.scope)).locations.list());
   const top = all.filter((l) => !l.fields.parent || !all.some((x) => x.id === l.fields.parent));
+  const term = q?.trim().toLowerCase() ?? "";
+  const found = term ? all.filter((l) => `${l.fields.name} ${l.fields.description}`.toLowerCase().includes(term)) : top;
+  const add = <Link className={buttonClasses("primary")} href={`${p.base}/maps/new`}>Add location</Link>;
   return (
-    <section>
-      <p className="actions"><Link className="button" href={`${p.base}/maps/new`}>Add location</Link></p>
-      {top.length ? <LocationCards p={p} locations={top} all={all} />
-        : <p className="muted">No locations yet. A location is a place with maps: a town, an inn, a forest. Each of its levels is one map.</p>}
+    <section className="flex flex-col gap-4">
+      <LibraryToolbar link={Link} search={{ placeholder: "Search locations", value: q, action: `${p.base}/maps` }}>{add}</LibraryToolbar>
+      {!all.length ? (
+        <EmptyState title="No locations yet" glyph="map" action={add}>A location is a place with maps: a town, an inn, a forest. Each of its levels is one map.</EmptyState>
+      ) : !found.length ? (
+        <EmptyState title="No locations match" glyph="search">Try another search.</EmptyState>
+      ) : (
+        <LocationCards p={p} locations={term ? found.map((l) => ({ ...l, fields: { ...l.fields, name: fullName(all, l.id) } })) : found} all={all} />
+      )}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </section>
   );
@@ -79,19 +90,19 @@ export async function LocationPage({ p, id, parent }: { p: Place; id: string | n
   const levels = location ? (await must(await drafts.levels.list())).filter((l) => l.fields.location === location.id) : [];
   const kids = location ? all.filter((l) => l.fields.parent === location.id) : [];
   return (
-    <section>
-      <p className="crumbs">
-        <Link href={`${p.base}/maps`}>{p.campaignName ? `${p.campaignName}: maps` : "Maps"}</Link>
-        {up.map((l) => <span key={l.id}> › <Link href={`${p.base}/maps/${l.id}`}>{l.fields.name}</Link></span>)}
-      </p>
-      <h2>{location ? location.fields.name : "New location"}</h2>
+    <section className="flex flex-col gap-4">
+      <nav aria-label="Where it is" className="flex flex-wrap items-center gap-1 text-small text-fg-muted">
+        <Link href={`${p.base}/maps`} className="inline-flex items-center gap-1 text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All locations</Link>
+        {up.map((l) => <span key={l.id} className="inline-flex items-center gap-1"><Icon name="chevR" /><Link href={`${p.base}/maps/${l.id}`} className="text-fg-muted no-underline hover:text-fg">{l.fields.name}</Link></span>)}
+      </nav>
+      <h2 className="m-0 text-title text-fg">{location ? location.fields.name : "New location"}</h2>
       <LocationForm key={location?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={location ?? null} parents={parents} parent={parent ?? null} />
       {location && (
         <>
           <LevelList scope={p.scope} base={p.base} location={location.id} levels={levels} />
-          <h3>Inside {location.fields.name}</h3>
-          <p className="actions"><Link className="button secondary" href={`${p.base}/maps/new?parent=${location.id}`}>Add a location inside</Link></p>
-          {kids.length > 0 && <LocationCards p={p} locations={kids} all={all} />}
+          <Section title={`Inside ${location.fields.name}`} action={<Link className={buttonClasses("secondary")} href={`${p.base}/maps/new?parent=${location.id}`}>Add a location inside</Link>}>
+            {kids.length ? <LocationCards p={p} locations={kids} all={all} label={`Inside ${location.fields.name}`} /> : <span className="text-small text-fg-secondary">Nothing inside it yet.</span>}
+          </Section>
         </>
       )}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
