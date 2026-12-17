@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
+import { Button, Card, CardGrid, Chip, Field, Icon, Input, Section, Select, TabbedEditor, Textarea } from "@wanderlust/ui";
 import { useRouter } from "next/navigation";
 import type { Level, Location, LocationFields, ScopeRef } from "@wanderlust/contracts";
 import { addLevel, addLocation, getLocation, removeLocation, revertLocation, saveLocation } from "../app/maps-actions";
@@ -96,7 +97,7 @@ export function LocationForm({ scope, base, url, initial, parents, parent }: {
 
   const nameOf = (id: string | null | undefined) => (id ? parents.find((p) => p.id === id)?.name ?? "A location" : "(Top level)");
   return (
-    <form className="item-form" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }} aria-busy={busy}>
       {conflict && (
         <section className="note" role="alert">
           <p><strong>{conflict.saved.fields.name} was changed while you were editing.</strong></p>
@@ -118,24 +119,40 @@ export function LocationForm({ scope, base, url, initial, parents, parent }: {
           </div>
         </section>
       )}
-      <fieldset disabled={busy}>
-        <label>Name <input required value={form.name} placeholder="Like The Sleeping Dog" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>Description <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-        <label>Inside
-          <select value={form.parent ?? ""} onChange={(e) => setForm({ ...form, parent: e.target.value || null })}>
-            <option value="">(Top level)</option>
-            {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        {loaded?.origin === "changed-here" && <p className="mark">Changed in this campaign</p>}
-        {scope.campaignId && loaded?.origin === "campaign" && <p className="mark">This campaign&apos;s</p>}
-        <p className="actions">
-          <button type="submit" disabled={!dirty}>{loaded ? "Save" : "Add location"}</button>
-          {loaded?.origin === "changed-here" && <button type="button" className="secondary" onClick={revert}>Revert to the world&apos;s</button>}
-          {loaded && <button type="button" className="danger" onClick={remove}>Remove</button>}
-        </p>
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <TabbedEditor
+          label="Location"
+          changed={dirty && loaded ? ["location"] : []}
+          tabs={[{
+            key: "location",
+            label: "Location",
+            content: (
+              <Section title="Overview">
+                <Field id="location-name" label="Name"><Input id="location-name" required value={form.name} placeholder="Like The Sleeping Dog" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                <Field id="location-description" label="Description"><Textarea id="location-description" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+                <div className="md:max-w-md">
+                  <Field id="location-parent" label="Inside">
+                    <Select id="location-parent" value={form.parent ?? ""} onChange={(e) => setForm({ ...form, parent: e.target.value || null })}>
+                      <option value="">(Top level)</option>
+                      {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </Select>
+                  </Field>
+                </div>
+                {loaded?.origin === "changed-here" && <span><Chip tone="amber">Changed in this campaign</Chip></span>}
+                {scope.campaignId && loaded?.origin === "campaign" && <span><Chip tone="teal">This campaign&apos;s</Chip></span>}
+              </Section>
+            ),
+          }]}
+          actions={
+            <>
+              {note && <span className={note.error ? "text-small text-danger" : "text-small text-success"} role="status">{note.text}</span>}
+              {loaded && <Button kind="danger" onClick={remove}>Remove</Button>}
+              {loaded?.origin === "changed-here" && <Button onClick={revert}>Revert to the world&apos;s</Button>}
+              <Button kind="primary" type="submit" disabled={!dirty}>{loaded ? "Save location" : "Add location"}</Button>
+            </>
+          }
+        />
       </fieldset>
-      {note && <p className={note.error ? "error" : "done"} role="status">{note.text}</p>}
     </form>
   );
 }
@@ -164,30 +181,28 @@ export function LevelList({ scope, base, location, levels }: {
     });
   };
   const top = [...levels].reverse();
+  const perspective = (l: (typeof levels)[number]) => (l.fields.perspective === "scenic" ? "Scenic" : l.fields.perspective === "portrait" ? "Side-on" : "Overhead");
   return (
-    <section aria-busy={busy}>
-      <h3>Levels</h3>
-      {top.length ? (
-        <ol className="levels">
-          {top.map((l) => (
-            <li key={l.id}>
-              <a href={`${base}/maps/levels/${l.id}`} className="level-name">{l.fields.name}</a>
-              <span className="muted">{l.fields.perspective === "scenic" ? "Scenic" : l.fields.perspective === "portrait" ? "Side-on" : "Overhead"}
-                {l.mapUrl ? (l.fields.pixelsPerFoot ? "" : " · scale not set") : " · no map image"}</span>
-              {scope.campaignId && l.origin === "changed-here" && <span className="mark">Changed in this campaign</span>}
-              {scope.campaignId && l.origin === "campaign" && <span className="mark">This campaign&apos;s</span>}
-              <span className="actions end">
-                <button type="button" className="secondary small" disabled={busy} onClick={() => add({ next: l.id, side: "above" }, l.fields.name)}>Add above</button>
-                <button type="button" className="secondary small" disabled={busy} onClick={() => add({ next: l.id, side: "below" }, l.fields.name)}>Add below</button>
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="actions"><span className="muted">No levels yet. A level is one map: a floor, a cellar, a clearing.</span>
-          <button type="button" disabled={busy} onClick={() => add(null)}>Add level</button></p>
-      )}
-      {note && <p className="error" role="status">{note}</p>}
+    <section aria-busy={busy} className="flex flex-col gap-3">
+      <Section title="Levels" description="Top to bottom, as the building reads. Each level is one map." action={top.length ? undefined : <Button onClick={() => add(null)} disabled={busy}>Add level</Button>}>
+        {top.length ? (
+          <CardGrid label="Levels">
+            {top.map((l) => (
+              <Card
+                key={l.id}
+                href={`${base}/maps/levels/${l.id}`}
+                image={l.mapUrl ?? null}
+                placeholder={<Icon name="map" className="size-8" />}
+                title={l.fields.name}
+                meta={`${perspective(l)}${l.mapUrl ? (l.fields.pixelsPerFoot ? "" : " · scale not set") : " · no map image"}`}
+                chips={scope.campaignId && (l.origin === "changed-here" || l.origin === "campaign") ? <Chip tone={l.origin === "campaign" ? "teal" : "amber"}>{l.origin === "campaign" ? "This campaign's" : "Changed here"}</Chip> : undefined}
+                actions={<><Button kind="ghost" disabled={busy} onClick={() => add({ next: l.id, side: "above" }, l.fields.name)}>Add above</Button><Button kind="ghost" disabled={busy} onClick={() => add({ next: l.id, side: "below" }, l.fields.name)}>Add below</Button></>}
+              />
+            ))}
+          </CardGrid>
+        ) : <span className="text-small text-fg-secondary">No levels yet. A level is one map: a floor, a cellar, a clearing.</span>}
+      </Section>
+      {note && <p className="m-0 text-small text-danger" role="status">{note}</p>}
     </section>
   );
 }
