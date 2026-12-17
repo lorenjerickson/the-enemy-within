@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
 import {
   ChangeMyCharacter, InvitePlayer, MakeCharacter, RollHealth, type HistoryEntry, type OwnFields, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
-  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type MyTavern, type Party, Bringable, BringCharacter,
+  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type MyTavern, type Party, Bringable, BringCharacter, SetAttendance,
 } from "@wanderlust/contracts";
-import type { RunEvent } from "@wanderlust/engine/run";
+import { decide, type Attendance, type RunCommand, type RunEvent } from "@wanderlust/engine/run";
 import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
 import { creatureLine } from "@wanderlust/engine/creatureCard";
 import { rollEach, totalOf } from "@wanderlust/engine/dice";
@@ -12,6 +12,7 @@ import {
   invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace, type RunScope, newId,
 } from "@wanderlust/services";
 import { PICTURES } from "./f2d.creatures.ts";
+import { stateView } from "./runs.views.ts";
 import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, storedOf } from "./f3a.characters.ts";
 import { itemView } from "./authoring.routes.ts";
 import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";
@@ -430,7 +431,9 @@ export async function partyOf(repos: Repos, s: RunScope): Promise<Party> {
     const [a, c] = await Promise.all([repos.accounts.byId(r.userId), repos.authoring.get(at, "character", r.characterId)]);
     return { userId: r.userId, player: a?.name ?? a?.email ?? "A player", character: { id: r.characterId as string, name: String(c?.fields.name ?? "Their character") }, joinedAt: r.joinedAt.toISOString() };
   }));
-  return { members };
+  // F6a2: the session's lobby (or who's attending the session being played), for its players too.
+  const { state } = await repos.runs.current(s);
+  return { members, lobby: stateView(state as never).lobby ?? null };
 }
 
 /** F6a1: run events the API decided, appended in the run's queue and sent to its screens. */
@@ -505,14 +508,36 @@ export class MyRunsController {
   }
 }
 
+/** F6a2: a command decided by the run's rules against its state (a refusal is thrown), then published. */
+export async function commandInRun(repos: Repos, queue: RunQueue, gateway: RunsGateway, s: RunScope, command: RunCommand) {
+  const appended = await queue.run(s.runId, s.userId, command.type, () =>
+    repos.runs.append(s, { idempotencyKey: newId(), decide: (st) => decide(st, command, () => 1) }));
+  await gateway.published(s, appended);
+}
+
 /** F6a1: the party, for a player whose character is in the run. */
 @Controller("worlds/:w/campaigns/:c/runs/:r/my-party")
 @Needs({ as: "player" })
 export class MyPartyController {
-  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+  constructor(
+    @Inject(REPOS) private readonly repos: Repos,
+    @Inject(RUN_QUEUE) private readonly queue: RunQueue,
+    @Inject(RunsGateway) private readonly gateway: RunsGateway,
+  ) {}
   @Get()
   get(@Req() req: unknown) {
     return partyOf(this.repos, signed(req).scope as RunScope);
+  }
+
+  /** F6a2: the player checks in to the open session (their character's in the run). */
+  @Post("check-in")
+  @HttpCode(200)
+  async checkIn(@Req() req: unknown): Promise<Party> {
+    const s = signed(req).scope as RunScope;
+    const me = (await partyOf(this.repos, s)).members.find((m) => m.userId === s.userId);
+    if (!me) throw notFound();
+    await commandInRun(this.repos, this.queue, this.gateway, s, { type: "attend", player: s.userId, name: me.character.name, how: "here" });
+    return partyOf(this.repos, s);
   }
 }
 
@@ -527,6 +552,18 @@ export class RunPartyController {
   @Get()
   get(@Req() req: unknown) {
     return partyOf(this.repos, signed(req).scope as RunScope);
+  }
+
+  /** F6a2: the GM plays for an absent player this session, keeps them out, or undoes either (how: null). */
+  @Put(":user/attendance")
+  @Needs({ changes: true })
+  async attend(@Req() req: unknown, @Param("user") user: string, @Body() body: unknown): Promise<Party> {
+    const s = signed(req).scope as RunScope;
+    const { how } = SetAttendance.parse(body);
+    const m = (await partyOf(this.repos, s)).members.find((x) => x.userId === user);
+    if (!m) throw notFound();
+    await commandInRun(this.repos, this.queue, this.gateway, s, { type: "attend", player: user, name: m.character.name, how: how as Attendance | null });
+    return partyOf(this.repos, s);
   }
 
   @Delete(":user")

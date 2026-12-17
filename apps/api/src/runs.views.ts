@@ -5,7 +5,10 @@ import type { UserId } from "@wanderlust/domain";
 import type { Appended, Recorded, RunListing, RunScope } from "@wanderlust/services";
 import type { Repos } from "./deps.ts";
 
-export const stateView = (s: Folded): RunState => ({ status: s.status, session: s.session, gameTime: s.gameTime });
+export const stateView = (s: Folded): RunState => ({
+  status: s.status, session: s.session, gameTime: s.gameTime,
+  lobby: s.lobby ? { session: s.lobby.session, open: s.lobby.open, who: Object.entries(s.lobby.who).map(([userId, w]) => ({ userId, name: w.name, how: w.how })) } : null,
+});
 export const cardView = (r: RunListing): RunCard => ({ id: r.id, name: r.name, state: stateView(r.state), image: null });
 
 const what = (e: RunEvent): LogEntry["what"] => {
@@ -30,6 +33,8 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "RevealRetracted": return { type: "reveal", how: "retracted", name: e.name, count: e.from.length };
     case "RunJoined": return { type: "party", how: "joined", name: e.name, taken: false };
     case "RunLeft": return { type: "party", how: "left", name: e.name, taken: e.by !== null };
+    case "SessionOpened": return { type: "session-opened", session: e.session };
+    case "Attended": return { type: "attended", name: e.name, how: e.how };
     case "CheckRolled": return { type: "check", name: e.name, roll: e.roll, total: e.total, revealed: !!e.reveal };
     case "ObjectiveAssigned": return { type: "objective-state", how: "assigned", name: e.name };
     case "ObjectiveSettled": return { type: "objective-state", how: e.outcome, name: e.name };

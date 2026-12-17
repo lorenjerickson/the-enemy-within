@@ -32,6 +32,8 @@ export const DiceExpression = z.string().trim().min(1).max(60);
 /** G4's commands, all the GM's, acting as no actor (EV28). Tier 2 adds the rest of G0c section 13. */
 export const Command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("begin-session") }),
+  /** F6a2: opens the next session's lobby, where players check in. */
+  z.object({ type: z.literal("open-session") }),
   z.object({ type: z.literal("advance-clock"), minutes: z.number().int().min(1).max(60 * 24 * 365) }),
   z.object({ type: z.literal("roll"), expression: DiceExpression, visibility: Visibility }),
   z.object({ type: z.literal("correct"), note: z.string().trim().min(1).max(2000), visibility: Visibility }),
@@ -103,6 +105,9 @@ export const LogEntry = z.object({
     /** F5e: a discovery revealed or retracted, an objective assigned or settled; `count` the characters. */
     z.object({ type: z.literal("reveal"), how: z.enum(["revealed", "retracted"]), name: z.string(), count: z.number() }),
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
+    /** F6a2: a session's lobby opened, and each player's attendance (null: undone). */
+    z.object({ type: z.literal("session-opened"), session: z.number().int().min(1) }),
+    z.object({ type: z.literal("attended"), name: z.string(), how: z.enum(["here", "played-for", "kept-out"]).nullable() }),
     z.object({ type: z.literal("check"), name: z.string(), roll: z.string(), total: z.number(), revealed: z.boolean() }),
     z.object({ type: z.literal("objective-state"), how: z.enum(["assigned", "succeeded", "failed"]), name: z.string() }),
     /** F4e: the run's tokens set out from the placements and the party's start, when it's made or updated (GM only). */
@@ -118,6 +123,11 @@ export const RunState = z.object({
   /** The session in progress, or the last one held; 0 before the first. */
   session: z.number().int().nonnegative(),
   gameTime: GameTime,
+  /** F6a2: the next session's lobby while open, then who attended the session in progress; null between them. */
+  lobby: z.object({
+    session: z.number().int().min(1), open: z.boolean(),
+    who: z.array(z.object({ userId: z.string(), name: z.string(), how: z.enum(["here", "played-for", "kept-out"]) })),
+  }).nullable().optional(),
 });
 export type RunState = z.infer<typeof RunState>;
 

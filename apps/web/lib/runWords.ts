@@ -28,6 +28,8 @@ export function logLine(e: LogEntry): string {
   switch (w.type) {
     case "run-created": return "Run created";
     case "session-begun": return `Session ${w.session} began`;
+    case "session-opened": return `Session ${w.session} opened: players check in`;
+    case "attended": return w.how === "here" ? `${w.name} checked in` : w.how === "played-for" ? `${w.name} is played by the GM this session` : w.how === "kept-out" ? `${w.name} sits this session out` : `${w.name}'s check-in was undone`;
     case "clock-advanced": return `The clock advanced ${duration(w.seconds)} to ${gameClock(w.to)}`;
     case "rolled": {
       const parts = w.dice.map((d, i) => `${i === 0 ? (d.sign < 0 ? "-" : "") : d.sign < 0 ? "- " : "+ "}${d.rolled}`);

@@ -321,3 +321,58 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
     }
   });
 }
+
+/** F6a2: the GM opens a session's lobby; the player checks in; the GM plays for them or undoes it; the summary. */
+for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
+  test(`F6a2 ${where}: a session's lobby, check-in, playing for a player, and the session's summary`, async () => {
+    const s = await stores();
+    const t0 = await setUp([], undefined, s.repos);
+    try {
+      const loren = await t0.token("email|loren", "loren@example.test");
+      await t0.call("/me", loren);
+      const wid = (await t0.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id;
+      const w = `/worlds/${wid}`;
+      const rat = (await t0.call(`${w}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Cave rat", health: "2d6", playable: true, equipment: { "main hand": null } } } })).body;
+      await t0.call(`${w}/versions`, loren, { method: "POST", json: {} });
+      const cid = (await t0.call(`${w}/campaigns`, loren, { method: "POST", json: { name: "Undercity" } })).body.id;
+      const c = `${w}/campaigns/${cid}`;
+      await t0.call(`${c}/versions`, loren, { method: "POST", json: {} });
+      const r1 = (await t0.call(`${c}/runs`, loren, { method: "POST", json: { name: "Night one" } })).body.id;
+      await t0.call(`${c}/players`, loren, { method: "POST", json: { email: "ada@example.test", name: "Ada", run: { id: r1, mode: "new" } } });
+      const ada = await t0.token("email|ada", "ada@example.test");
+      await t0.call(`/me/campaigns/${cid}/join`, ada, { method: "POST", json: {} });
+      const mine = `${c}/my-character`;
+      await t0.call(`${mine}/roll`, ada, { method: "POST", json: { creature: rat.id } });
+      await t0.call(mine, ada, { method: "POST", json: { name: "Wren", creature: rat.id, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null } });
+      await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
+      const cmd = (key: string, command: unknown) => t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: key, command } });
+      const run = `${c}/runs/${r1}`;
+
+      const early = await t0.call(`${run}/my-party/check-in`, ada, { method: "POST", json: {} });
+      assert.deepEqual([early.status, early.body.message], [422, "There's no session open to check in to."]);
+      assert.equal((await cmd("open-1-key", { type: "open-session" })).status, 200);
+      assert.deepEqual((await t0.call(`${run}/my-party`, ada)).body.lobby, { session: 1, open: true, who: [] }, "the player sees the session open");
+      assert.equal((await cmd("open-2-key", { type: "open-session" })).status, 422, "open already");
+      assert.equal((await t0.call(`${run}/my-party/check-in`, ada, { method: "POST", json: {} })).status, 200);
+      const adaId = (await t0.call(`${run}/party`, loren)).body.members[0].userId;
+      assert.equal((await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: "played-for" } })).status, 200);
+      assert.deepEqual((await t0.call(run, loren)).body.state.lobby.who.map((x: any) => [x.name, x.how]), [["Wren", "played-for"]]);
+      await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: null } });
+      assert.deepEqual((await t0.call(run, loren)).body.state.lobby.who, [], "undone");
+      await t0.call(`${run}/my-party/check-in`, ada, { method: "POST", json: {} });
+
+      await cmd("begin-1-key", { type: "begin-session" });
+      assert.equal((await t0.call(run, loren)).body.state.lobby.open, false, "the lobby closes when play begins");
+      await cmd("clock-1-key", { type: "advance-clock", minutes: 90 });
+      await cmd("end-1-key", { type: "end-session", summary: "Good night." });
+      const view = (await t0.call(run, loren)).body;
+      assert.equal(view.state.lobby, null);
+      const ended = view.log.find((e: any) => e.what.type === "session-ended");
+      assert.equal(ended.what.summary, "Checked in: Wren.\nTime passed: 1 hour 30 minutes.\n\nGood night.");
+      assert.match(JSON.stringify(view.log), /"type":"attended","name":"Wren","how":"here"/);
+    } finally {
+      await t0.app.close();
+      await s.drop();
+    }
+  });
+}

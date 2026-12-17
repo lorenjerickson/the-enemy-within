@@ -9,7 +9,16 @@ export type Visibility = "open" | "gm";
 export type Status = "not-started" | "in-session" | "between-sessions" | "ended";
 
 /** The run's state: what's projected and snapshotted. */
-export type RunState = { name: string; status: Status; session: number; gameTime: number };
+export type RunState = {
+  name: string; status: Status; session: number; gameTime: number;
+  /**
+   * F6a2: the next session's lobby while it's open, then who attended the session being played (cleared when it ends):
+   * each player in the party who checked in, is played for by the GM, or is kept out.
+   */
+  lobby?: Lobby | null;
+};
+export type Attendance = "here" | "played-for" | "kept-out";
+export type Lobby = { session: number; open: boolean; who: Record<string, { name: string; how: Attendance }> };
 
 /** One die in a roll, in the order the expression names them, with its sign. */
 export type RolledDie = { sides: number; rolled: number; sign: 1 | -1 };
@@ -22,6 +31,10 @@ export type RunEvent =
   | { type: "RollMade"; expression: string; dice: RolledDie[]; modifier: number; total: number; visibility: Visibility }
   | { type: "Corrected"; note: string; visibility: Visibility }
   | { type: "SessionEnded"; session: number; summary: string }
+  /** F6a2: the GM opened the next session's lobby. */
+  | { type: "SessionOpened"; session: number }
+  /** F6a2: a player checked in, or the GM played for an absent one or kept them out; null undoes it. */
+  | { type: "Attended"; player: string; name: string; how: Attendance | null }
   | { type: "RunEnded" }
   /**
    * F1 (G0c EV37): the run's campaign pin moved, from which version to which, with what conflicted. Each conflict
@@ -89,6 +102,10 @@ export type RebasedConflict = { kind: string; id: string; name: string; reason: 
 
 export type RunCommand =
   | { type: "begin-session" }
+  /** F6a2: opens the next session's lobby. */
+  | { type: "open-session" }
+  /** F6a2: given by the API (who and their character's name), never as a client sends it. */
+  | { type: "attend"; player: string; name: string; how: Attendance | null }
   | { type: "advance-clock"; minutes: number }
   | { type: "roll"; expression: string; visibility: Visibility }
   | { type: "correct"; note: string; visibility: Visibility }
@@ -99,7 +116,7 @@ export type RunCommand =
   /** Given by the API when a run is made or updated, never by a client. */
   | { type: "place-tokens"; why: "made" | "updated"; tokens: RunToken[] };
 
-export type Refusal = "not-dice" | "session-in-progress" | "no-session" | "run-ended";
+export type Refusal = "not-dice" | "session-in-progress" | "no-session" | "run-ended" | "lobby-open" | "no-lobby";
 export type Decision = { ok: true; events: RunEvent[] } | { ok: false; reason: Refusal; message: string };
 
 /** The version of these rules: a projection or snapshot built by another is rebuilt, not trusted (EV22). */
@@ -114,9 +131,16 @@ export const EMPTY: RunState = { name: "", status: "not-started", session: 0, ga
 export function fold(s: RunState, e: RunEvent): RunState {
   switch (e.type) {
     case "RunCreated": return { name: e.name, status: "not-started", session: 0, gameTime: e.startsAt };
-    case "SessionBegun": return { ...s, status: "in-session", session: e.session };
+    case "SessionBegun": return { ...s, status: "in-session", session: e.session, lobby: s.lobby?.open ? { ...s.lobby, open: false } : null };
+    case "SessionOpened": return { ...s, lobby: { session: e.session, open: true, who: {} } };
+    case "Attended": {
+      if (!s.lobby) return s;
+      const who = { ...s.lobby.who };
+      if (e.how) who[e.player] = { name: e.name, how: e.how }; else delete who[e.player];
+      return { ...s, lobby: { ...s.lobby, who } };
+    }
     case "ClockAdvanced": return { ...s, gameTime: e.to };
-    case "SessionEnded": return { ...s, status: "between-sessions" };
+    case "SessionEnded": return { ...s, status: "between-sessions", lobby: null };
     case "RunEnded": return { ...s, status: "ended" };
     case "RollMade":
     case "Corrected":
@@ -186,6 +210,14 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
     case "begin-session":
       if (s.status === "in-session") return no("session-in-progress", "A session is already in progress.");
       return { ok: true, events: [{ type: "SessionBegun", session: s.session + 1 }] };
+    case "open-session":
+      if (s.status === "in-session") return no("session-in-progress", "A session is already in progress.");
+      if (s.lobby?.open) return no("lobby-open", `Session ${s.lobby.session} is open already.`);
+      return { ok: true, events: [{ type: "SessionOpened", session: s.session + 1 }] };
+    case "attend":
+      if (!s.lobby?.open) return no("no-lobby", "There's no session open to check in to.");
+      if ((s.lobby.who[c.player]?.how ?? null) === c.how) return { ok: true, events: [] };
+      return { ok: true, events: [{ type: "Attended", player: c.player, name: c.name, how: c.how }] };
     case "end-session":
       if (s.status !== "in-session") return no("no-session", "There's no session in progress.");
       return { ok: true, events: [{ type: "SessionEnded", session: s.session, summary: c.summary.trim() }] };

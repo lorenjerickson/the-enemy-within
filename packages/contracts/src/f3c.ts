@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RunState } from "./g4.ts";
 import { Character } from "./f3a.ts";
 import { Gear } from "./f3b.ts";
 import { Item } from "./g3.ts";
@@ -149,7 +150,7 @@ export type MyRuns = z.infer<typeof MyRuns>;
 /** F6a1: the players whose characters are in a run, first joined first (for its GM and its players). */
 export const PartyMember = z.object({ userId: z.string(), player: z.string(), character: z.object({ id: z.string(), name: z.string() }), joinedAt: z.string() });
 export type PartyMember = z.infer<typeof PartyMember>;
-export const Party = z.object({ members: z.array(PartyMember) });
+export const Party = z.object({ members: z.array(PartyMember), /** F6a2 */ lobby: RunState.shape.lobby });
 export type Party = z.infer<typeof Party>;
 
 /** F6a1a: the player's Tavern: each of their characters, in every world, with the run it's taking part in, if any. */
@@ -176,3 +177,7 @@ export type BringCharacter = z.infer<typeof BringCharacter>;
 /** F6a1b: an invitation to watch a run, by email (the account is made if it's new). */
 export const InviteWatcher = z.object({ email: z.email().max(320), name: z.string().trim().min(1).max(120).optional() });
 export type InviteWatcher = z.infer<typeof InviteWatcher>;
+
+/** F6a2: the GM plays for an absent player this session, or keeps them out; null undoes it. */
+export const SetAttendance = z.object({ how: z.enum(["played-for", "kept-out"]).nullable() });
+export type SetAttendance = z.infer<typeof SetAttendance>;
