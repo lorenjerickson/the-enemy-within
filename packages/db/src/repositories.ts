@@ -360,6 +360,33 @@ export function postgresRepositories(pool: pg.Pool) {
       await c.query("INSERT INTO character_loadout (world_id, character_id, campaign_id, artifact_id) VALUES ($1, $2, $3, $2)", [s.worldId, id, s.campaignId]);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),
+    bringCharacter: (s: CampaignScope, tid: ArtifactId, input: { fields: ArtifactFields; links?: LinkInput[] } | null) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+      const p = await myRow(c, s);
+      if (p.character_id) throw refused("made", "You've made your character in this campaign already.");
+      const t = isId(tid) ? (await c.query("SELECT * FROM player_character WHERE id = $1 AND user_id = $2", [tid, s.userId])).rows[0] : undefined;
+      if (!t) throw notFound();
+      if (t.run_id) throw refused("in-a-run", "That character is in another run: leave it first.");
+      let id = (await c.query("SELECT artifact_id FROM character_loadout WHERE character_id = $1 AND campaign_id = $2", [tid, s.campaignId])).rows[0]?.artifact_id as ArtifactId | undefined;
+      if (!id) {
+        if (!input) throw refused("choose", "Choose what your character is in this campaign.");
+        checkFields("character", input.fields);
+        await checkLinks(c, s, input.links);
+        const { layer } = await stackOf(c, s);
+        id = newId<ArtifactId>();
+        await c.query("INSERT INTO artifact (world_id, id, kind, origin_layer_id, author_user_id, author_role) VALUES ($1, $2, 'character', $3, $4, 'player')",
+          [s.worldId, id, layer, s.userId]);
+        await writeRevision(c, s, id, layer, 1, input.fields, null);
+        await writeLinks(c, s, layer, id, input.links ?? [], []);
+        await c.query("INSERT INTO character_loadout (world_id, character_id, campaign_id, artifact_id) VALUES ($1, $2, $3, $4)", [s.worldId, tid, s.campaignId, id]);
+      }
+      await c.query(`UPDATE campaign_player SET character_id = $3, character_made_at = $4, health_dice = $5, health_rolls = $6, health_rolled_at = $7
+        WHERE campaign_id = $1 AND user_id = $2`, [s.campaignId, s.userId, id, t.made_at, t.health_dice, t.health_rolls, t.health_rolled_at]);
+      return forPlayer(s, (await getIn(c, s, id))!);
+    }),
+    tavernHealth: (s: CampaignScope, tid: ArtifactId) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+      const t = isId(tid) ? (await c.query("SELECT health_dice, health_rolls FROM player_character WHERE id = $1 AND user_id = $2", [tid, s.userId])).rows[0] : undefined;
+      return t ? { dice: t.health_dice as string, rolls: t.health_rolls as number[] } : null;
+    }),
     changePlayerCharacter: (s: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[]; stash?: Record<string, number> }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
       const p = await myRow(c, s);
       if (!p.character_id || p.character_id !== id) throw forbidden("That isn't your character.");
@@ -389,23 +416,23 @@ export function postgresRepositories(pool: pg.Pool) {
       const p = await myRow(c, s);
       const r = isId(run) ? (await c.query("SELECT status FROM run WHERE id = $1 AND campaign_id = $2", [run, s.campaignId])).rows[0] : undefined;
       if (!r) throw notFound();
-      const t = p.character_id ? (await c.query("SELECT run_id FROM player_character WHERE id = $1", [p.character_id])).rows[0] : undefined;
+      const t = p.character_id ? (await c.query("SELECT p.id, p.run_id FROM player_character p JOIN character_loadout l ON l.character_id = p.id WHERE l.artifact_id = $1", [p.character_id])).rows[0] : undefined;
       if (!t) throw refused("no-character", "Make your character first.");
       if (t.run_id === run) return placeOf(await myRow(c, s));
       if (r.status === "ended") throw refused("ended", "That run has ended.");
       if (t.run_id) throw refused("in-a-run", "Your character is in another run: leave it first.");
       if (p.run_id !== run) throw refused("not-invited", "You haven't been invited to play in that run.");
-      await c.query("UPDATE player_character SET campaign_id = $2, run_id = $3, run_joined_at = now() WHERE id = $1", [p.character_id, s.campaignId, run]);
+      await c.query("UPDATE player_character SET campaign_id = $2, run_id = $3, run_joined_at = now() WHERE id = $1", [t.id, s.campaignId, run]);
       await c.query("UPDATE campaign_player SET run_id = NULL, run_joined_at = NULL, character_mode = NULL WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId]);
       return placeOf(await myRow(c, s));
     }),
     leaveRun: (s: CampaignScope) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
       const p = await myRow(c, s);
-      const t = p.character_id ? (await c.query("SELECT run_id FROM player_character WHERE id = $1", [p.character_id])).rows[0] : undefined;
+      const t = p.character_id ? (await c.query("SELECT p.id, p.run_id FROM player_character p JOIN character_loadout l ON l.character_id = p.id WHERE l.artifact_id = $1", [p.character_id])).rows[0] : undefined;
       if (!t?.run_id) return null;
       const st = (await c.query("SELECT state FROM run_state WHERE run_id = $1", [t.run_id])).rows[0]?.state;
       if (st?.status === "in-session") throw refused("in-session", "You can't leave while a session is being played.");
-      await c.query("UPDATE player_character SET campaign_id = NULL, run_id = NULL, run_joined_at = NULL WHERE id = $1", [p.character_id]);
+      await c.query("UPDATE player_character SET campaign_id = NULL, run_id = NULL, run_joined_at = NULL WHERE id = $1", [t.id]);
       return t.run_id;
     }),
     removeFromRun: (s: RunScope, userId: UserId) => scoped(s, async (c) => {
@@ -631,7 +658,7 @@ export function postgresRepositories(pool: pg.Pool) {
   /** F3c2: the scope's own joined row in its campaign (run as the application; the proof checked they've joined). */
   const myRow = async (c: Client, s: CampaignScope) => {
     const p = (await c.query(`SELECT cp.*, pc.run_id AS tavern_run_id, pc.run_joined_at AS tavern_run_joined_at FROM campaign_player cp
-      LEFT JOIN player_character pc ON pc.id = cp.character_id WHERE cp.campaign_id = $1 AND cp.user_id = $2`, [s.campaignId, s.userId])).rows[0];
+      LEFT JOIN character_loadout cl ON cl.artifact_id = cp.character_id LEFT JOIN player_character pc ON pc.id = cl.character_id WHERE cp.campaign_id = $1 AND cp.user_id = $2`, [s.campaignId, s.userId])).rows[0];
     if (s.as !== "player" || !p?.joined_at || p.withdrawn_at) throw forbidden("You haven't joined this campaign.");
     return p;
   };

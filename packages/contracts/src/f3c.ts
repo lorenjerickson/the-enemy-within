@@ -161,3 +161,14 @@ export const TavernEntry = z.object({
 export type TavernEntry = z.infer<typeof TavernEntry>;
 export const MyTavern = z.object({ characters: z.array(TavernEntry) });
 export type MyTavern = z.infer<typeof MyTavern>;
+
+/**
+ * F6a1b: the player's Tavern characters in this world they can bring into a campaign (decision 6): its loadout here
+ * (back), or what it keeps here (its creature and profession only if this campaign has them; null to choose again).
+ */
+export const Bringable = z.object({
+  characters: z.array(z.object({ id: z.string(), name: z.string(), back: z.boolean(), creature: z.string().nullable(), profession: z.string().nullable() })),
+});
+export type Bringable = z.infer<typeof Bringable>;
+export const BringCharacter = z.object({ character: Id, creature: Id, profession: Id.nullable() });
+export type BringCharacter = z.infer<typeof BringCharacter>;

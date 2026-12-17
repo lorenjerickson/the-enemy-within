@@ -199,10 +199,10 @@ export function inMemoryRepositories() {
   const rolls = new Map<string, { dice: string; rolls: number[]; at: Date }>(); // F3c2: campaign:user → their health roll
   const made = new Map<string, Date>(); // F3c2b: campaign:user → when they made their character
   /** F6a1a: the Tavern's characters (player_character, character_loadout). */
-  type Tavern = { worldId: WorldId; userId: UserId; madeAt: Date; campaignId: CampaignId | null; runId: RunId | null; runJoinedAt: Date | null; loadouts: { campaignId: CampaignId; artifactId: ArtifactId }[] };
+  type Tavern = { worldId: WorldId; userId: UserId; madeAt: Date; health: { dice: string; rolls: number[]; at: Date }; campaignId: CampaignId | null; runId: RunId | null; runJoinedAt: Date | null; loadouts: { campaignId: CampaignId; artifactId: ArtifactId }[] };
   const tavern = new Map<ArtifactId, Tavern>();
   /** The Tavern character whose loadout in this campaign is the player's character there (F3c's). */
-  const tavernOf = (p: CampaignPlayerRow) => (p.characterId ? tavern.get(p.characterId) : undefined);
+  const tavernOf = (p: CampaignPlayerRow) => (p.characterId ? [...tavern.values()].find((t) => t.loadouts.some((l) => l.artifactId === p.characterId)) : undefined);
   const stashes = new Map<string, Record<string, number>>(); // Tavern stash: campaign:user → item → count
   const placeOf = (scope: CampaignScope, p: CampaignPlayerRow): PlayerPlace => {
     const key = `${scope.campaignId}:${scope.userId}`, r = rolls.get(key);
@@ -346,8 +346,39 @@ export function inMemoryRepositories() {
       writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
       p.characterId = a.id;
       made.set(`${scope.campaignId}:${scope.userId}`, new Date());
-      tavern.set(a.id, { worldId: scope.worldId, userId: scope.userId, madeAt: new Date(), campaignId: null, runId: null, runJoinedAt: null, loadouts: [{ campaignId: scope.campaignId, artifactId: a.id }] });
+      tavern.set(a.id, { worldId: scope.worldId, userId: scope.userId, madeAt: new Date(), health: { ...rolls.get(`${scope.campaignId}:${scope.userId}`)! }, campaignId: null, runId: null, runJoinedAt: null, loadouts: [{ campaignId: scope.campaignId, artifactId: a.id }] });
       return fold(scope, a)!;
+    },
+    async bringCharacter(scope: CampaignScope, id: ArtifactId, input: { fields: ArtifactFields; links?: LinkInput[] } | null) {
+      const p = myRow(scope);
+      if (p.characterId) throw refused("made", "You've made your character in this campaign already.");
+      const t = tavern.get(id);
+      if (!t || t.userId !== scope.userId || t.worldId !== scope.worldId) throw notFound();
+      if (t.runId) throw refused("in-a-run", "That character is in another run: leave it first.");
+      const key = `${scope.campaignId}:${scope.userId}`;
+      const back = t.loadouts.find((l) => l.campaignId === scope.campaignId);
+      let a: Artifact;
+      if (back) a = artifacts.get(back.artifactId)!;
+      else {
+        if (!input) throw refused("choose", "Choose what your character is in this campaign.");
+        checkFields("character", input.fields);
+        checkLinks(scope, input.links);
+        const layer = layerOf(scope);
+        a = { worldId: scope.worldId, id: newId<ArtifactId>(), kind: "character", origin: layer.id, author: scope.userId, authorRole: "player" };
+        checkName(a, nameOf(input.fields));
+        artifacts.set(a.id, a);
+        revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: 1, fields: { ...input.fields }, gmFields: null, tombstone: false });
+        writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
+        t.loadouts.push({ campaignId: scope.campaignId, artifactId: a.id });
+      }
+      p.characterId = a.id;
+      rolls.set(key, { ...t.health, rolls: [...t.health.rolls] });
+      made.set(key, t.madeAt);
+      return fold(scope, a)!;
+    },
+    async tavernHealth(scope: CampaignScope, id: ArtifactId) {
+      const t = tavern.get(id);
+      return t && t.userId === scope.userId && t.worldId === scope.worldId ? { dice: t.health.dice, rolls: [...t.health.rolls] } : null;
     },
     async changePlayerCharacter(scope: CampaignScope, id: ArtifactId, base: number, change: { fields?: ArtifactFields; links?: LinkInput[]; stash?: Record<string, number> }) {
       const p = myRow(scope);

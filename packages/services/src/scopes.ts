@@ -106,6 +106,14 @@ export interface ScopesRepository {
    */
   createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
   /**
+   * F6a1b: brings one of the player's Tavern characters in this world (not taking part in a campaign) into this
+   * campaign as their character here, keeping its health roll: its loadout here if it has played this campaign, else a
+   * new one made from `input` (its sheet with the old campaign's own content taken off, the player's choices added).
+   */
+  bringCharacter(scope: CampaignScope, character: ArtifactId, input: { fields: ArtifactFields; links?: LinkInput[] } | null): Promise<FoldedArtifact>;
+  /** F6a1b: the health roll a Tavern character keeps (the player's own, in this world). */
+  tavernHealth(scope: CampaignScope, character: ArtifactId): Promise<{ dice: string; rolls: number[] } | null>;
+  /**
    * F3c2b: the player changes their own character (none other: forbidden), over revision `base` (conflict if it moved
    * on). The fields given replace theirs; the links given replace the visible ones, and the GM's own links stay.
    */

@@ -288,6 +288,25 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.match(words, /"type":"party","how":"joined","name":"Wren"/);
       assert.match(words, /"type":"party","how":"left","name":"Wren","taken":false/);
       assert.match(JSON.stringify((await t0.call(`${c}/runs/${r2}`, loren)).body), /"how":"left","name":"Wren","taken":true/);
+
+      // F6a1b: Wren is brought into another campaign of the world. Its own creature isn't there, so she chooses one.
+      const sewer = (await t0.call(`${c}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Sewer rat", health: "2d6", playable: true, equipment: { "main hand": null } } } })).body;
+      assert.ok(sewer.id, JSON.stringify(sewer));
+      const cid2 = (await t0.call(`${w}/campaigns`, loren, { method: "POST", json: { name: "Overcity" } })).body.id;
+      const c2 = `${w}/campaigns/${cid2}`;
+      await t0.call(`${c2}/versions`, loren, { method: "POST", json: {} });
+      const r3 = (await t0.call(`${c2}/runs`, loren, { method: "POST", json: { name: "Dawn" } })).body.id;
+      await t0.call(`${c2}/players`, loren, { method: "POST", json: { email: "ada@example.test", run: { id: r3, mode: "existing" } } });
+      await t0.call(`/me/campaigns/${cid2}/join`, ada, { method: "POST", json: {} });
+      const bringable = (await t0.call(`${c2}/my-character/bring`, ada)).body.characters;
+      assert.deepEqual(bringable.map((x: any) => [x.name, x.back, x.creature, x.profession]), [["Wren", false, rat.id, null]], "the world's creature comes along");
+      const brought = await t0.call(`${c2}/my-character/bring`, ada, { method: "POST", json: { character: bringable[0].id, creature: rat.id, profession: null } });
+      assert.equal(brought.status, 201, JSON.stringify(brought.body));
+      assert.equal(brought.body.character.fields.name, "Wren");
+      assert.equal((await t0.call(`${c2}/my-character/runs/${r3}/join`, ada, { method: "POST", json: {} })).status, 200);
+      const tavern2 = (await t0.call("/me/campaigns/tavern", ada)).body.characters;
+      assert.deepEqual(tavern2.map((x: any) => [x.name, x.run?.name ?? null, x.campaigns.length]), [["Wren", "Dawn", 2]], "one character, two loadouts");
+      assert.deepEqual((await t0.call(`${c2}/runs/${r3}/party`, loren)).body.members.map((m: any) => m.character.name), ["Wren"]);
     } finally {
       await t0.app.close();
       await s.drop();

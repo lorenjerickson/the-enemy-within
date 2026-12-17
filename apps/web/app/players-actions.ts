@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "../lib/api";
-import type { ChangeMyCharacter, MakeCharacter, MyCharacter, MyRuns } from "@wanderlust/contracts";
+import type { BringCharacter, ChangeMyCharacter, MakeCharacter, MyCharacter, MyRuns } from "@wanderlust/contracts";
 import type { Outcome } from "./actions";
 
 /** F3c1's server actions: the GM invites and withdraws a campaign's players; a player joins a campaign. */
@@ -43,6 +43,14 @@ export async function rollHealth(w: string, c: string, creature: string): Promis
 }
 export async function makeCharacter(w: string, c: string, choices: MakeCharacter): Promise<Made<MyCharacter>> {
   const r = await (await api()).world(w).campaign(c).myCharacter.make(choices);
+  if (!r.ok) return { ok: false, message: r.error.message };
+  revalidatePath(`/join/${c}`);
+  return r;
+}
+
+/** F6a1b: the player brings one of their Tavern characters into this campaign. */
+export async function bringCharacter(w: string, c: string, choice: BringCharacter): Promise<Made<MyCharacter>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.bring(choice);
   if (!r.ok) return { ok: false, message: r.error.message };
   revalidatePath(`/join/${c}`);
   return r;

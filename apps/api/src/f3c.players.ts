@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
   ChangeMyCharacter, InvitePlayer, MakeCharacter, RollHealth, type HistoryEntry, type OwnFields, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
-  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type MyTavern, type Party,
+  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type MyTavern, type Party, Bringable, BringCharacter,
 } from "@wanderlust/contracts";
 import type { RunEvent } from "@wanderlust/engine/run";
 import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
@@ -11,6 +11,7 @@ import { fromEquipment, put, whyNot, type Gear } from "@wanderlust/engine/gear";
 import {
   invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace, type RunScope, newId,
 } from "@wanderlust/services";
+import { PICTURES } from "./f2d.creatures.ts";
 import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, storedOf } from "./f3a.characters.ts";
 import { itemView } from "./authoring.routes.ts";
 import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";
@@ -297,11 +298,75 @@ export class MyCharacterController {
     const s = this.scope(req);
     const m = MakeCharacter.parse(body);
     const place = await this.repos.scopes.myPlace(s);
+    await this.repos.scopes.createPlayerCharacter(s, await this.sheetOf(s, m, place.healthDice && place.healthRolls ? { dice: place.healthDice } : null));
+    return this.mine(s);
+  }
+
+  /**
+   * F6a1b: the player's Tavern characters in this world they can bring here (not in a run): each with what it keeps of
+   * its sheet in this campaign (its creature and profession only if this campaign has them), or its loadout here if it
+   * has played this campaign before.
+   */
+  @Get("bring")
+  async bringable(@Req() req: unknown): Promise<Bringable> {
+    const s = this.scope(req);
+    const [tavern, playable, w] = await Promise.all([this.repos.scopes.myTavern(s.userId), this.playable(s), campaignWorld(this.repos, s)]);
+    const out: Bringable["characters"] = [];
+    for (const t of tavern.filter((x) => x.worldId === s.worldId && !x.runId)) {
+      const back = t.loadouts.some((l) => l.campaignId === s.campaignId);
+      const sheet = await this.oldSheet(s, t.loadouts[0]!);
+      if (!sheet) continue;
+      const creature = playable.some((c) => c.id === sheet.creature) ? sheet.creature : null;
+      const rank = sheet.rank ? w.ranks.find((r) => r.id === sheet.rank) : undefined;
+      const profession = (rank?.links.find((l) => l.kind === "profession")?.to as string | undefined) ?? null;
+      out.push({ id: t.id, name: sheet.name, back, creature, profession: profession && w.professions.some((p) => p.id === profession) ? profession : null });
+    }
+    return { characters: out };
+  }
+
+  /** F6a1b: brings a Tavern character here (decision 6): its loadout back, or its sheet without the old campaign's own content. */
+  @Post("bring")
+  async bring(@Req() req: unknown, @Body() body: unknown): Promise<MyCharacter> {
+    const s = this.scope(req);
+    const b = BringCharacter.parse(body);
+    const t = (await this.repos.scopes.myTavern(s.userId)).find((x) => x.id === b.character && x.worldId === s.worldId);
+    if (!t) throw notFound();
+    if (t.loadouts.some((l) => l.campaignId === s.campaignId)) {
+      await this.repos.scopes.bringCharacter(s, t.id, null);
+      return this.mine(s);
+    }
+    const sheet = await this.oldSheet(s, t.loadouts[0]!);
+    if (!sheet) throw notFound();
+    const health = await this.repos.scopes.tavernHealth(s, t.id);
+    const images = new Set((await listMedia(this.repos.authoring, this.repos.media, s, { kind: "image" })).map((i) => i.id as string));
+    const img = (v: unknown) => (typeof v === "string" && images.has(v) ? v : null);
+    const m = MakeCharacter.parse({
+      name: sheet.name, creature: b.creature, profession: b.profession,
+      description: String(sheet.own.description ?? ""), background: String(sheet.own.background ?? ""),
+      image: img(sheet.own.image), tokenOverhead: img(sheet.own.tokenOverhead), tokenSide: img(sheet.own.tokenSide),
+    });
+    await this.repos.scopes.bringCharacter(s, t.id, await this.sheetOf(s, m, health));
+    return this.mine(s);
+  }
+
+  /** A Tavern character's sheet in the campaign it was made in (read as its player there). */
+  private async oldSheet(s: CampaignScope, l: { campaignId: CampaignId; artifactId: ArtifactId }) {
+    const at = await this.repos.scopes.prove(s.userId, { worldId: s.worldId, campaignId: l.campaignId }, "player").catch(() => null);
+    const f = at ? await this.repos.authoring.get(at, "character", l.artifactId) : null;
+    if (!f) return null;
+    const fields = f.fields as Record<string, unknown>;
+    const to = (kind: string) => (f.links.find((k) => k.kind === kind)?.to as string | undefined) ?? null;
+    const own: Record<string, unknown> = { ...fields, image: to(PICTURES.image), tokenOverhead: to(PICTURES.tokenOverhead), tokenSide: to(PICTURES.tokenSide) };
+    return { name: String(fields.name), creature: to("creature"), rank: to("rank"), own };
+  }
+
+  /** The sheet a player makes (F3c2a): checked against this campaign's content, with its first rank's starting gear. */
+  private async sheetOf(s: CampaignScope, m: MakeCharacter, health: { dice: string } | null) {
     const c = (await this.playable(s)).find((x) => x.id === m.creature);
     const problems: string[] = [];
     if (!c) problems.push("Choose one of the creatures you can start as.");
-    if (!place.healthRolls) problems.push("Roll your health first.");
-    else if (c && place.healthDice !== c.fields.health) problems.push(`You rolled health for ${place.healthDice}; choose a creature with those dice.`);
+    if (!health) problems.push("Roll your health first.");
+    else if (c && health.dice !== c.fields.health) problems.push(`You rolled health for ${health.dice}; choose a creature with those dice.`);
     const w = await campaignWorld(this.repos, s);
     let rank: string | null = null;
     let gear: Gear | null = null;
@@ -323,11 +388,7 @@ export class MyCharacterController {
       ...(m.image ? { image: m.image } : {}), ...(m.tokenOverhead ? { tokenOverhead: m.tokenOverhead } : {}), ...(m.tokenSide ? { tokenSide: m.tokenSide } : {}),
       ...(gear ? { gear } : {}),
     };
-    await this.repos.scopes.createPlayerCharacter(s, {
-      fields: { name: m.name, ...storedOf(own, Object.keys(own)) } as never,
-      links: linksOf(c.id, rank, own as never) as never,
-    });
-    return this.mine(s);
+    return { fields: { name: m.name, ...storedOf(own, Object.keys(own)) } as never, links: linksOf(c.id, rank, own as never) as never };
   }
 }
 
