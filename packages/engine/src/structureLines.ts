@@ -8,7 +8,8 @@
 export type Point = { x: number; y: number };
 export type Line = { a: Point; b: Point };
 export type Piece = Line & { id: string; kind: "wall" | "door" | "window" | "link" };
-import { visibilityPolygon } from "./visibility.ts";
+import { blocks, visibilityPolygon, type Blocked, type Blocking } from "./visibility.ts";
+export { blocks, type Blocked, type Blocking };
 
 /** Feet kept to a twentieth. */
 export const toFeet = (v: number) => Math.round(v * 20) / 20;
@@ -78,9 +79,9 @@ export function endAt(pieces: Piece[], p: Point, tol: number): { id: string; end
   return hit ? { id: hit.id, end: hit.end } : null;
 }
 
-/** What stops light and sight on a level (F4c): walls and closed doors. */
-export function blockers(pieces: (Line & { kind: string; open?: boolean })[]): Line[] {
-  return pieces.filter((p) => p.kind === "wall" || (p.kind === "door" && !p.open)).map(({ a, b }) => ({ a, b }));
+/** The lines on a level that stop `what` (F4c; F4b2: by their flags). Light by default. */
+export function blockers(pieces: (Line & Blocking)[], what: Blocked = "light"): Line[] {
+  return pieces.filter((p) => blocks(p, what)).map(({ a, b }) => ({ a, b }));
 }
 
 /**

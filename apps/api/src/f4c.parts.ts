@@ -4,9 +4,10 @@ import {
   CreateAmbient, CreateControl, CreateLight, CreateMapEffect, CreateNote, CreateSound, CreateTile, EFFECT_DEFAULTS, IF_MATCH, LIGHT_DEFAULTS,
   NOTE_DEFAULTS, SOUND_DEFAULTS, ChangeHazard, ChangeTerrain, ChangeTrigger, CreateHazard, CreateTerrain, CreateTrigger, HAZARD_DEFAULTS, STEP_LABELS, STEP_TARGET, TERRAIN_DEFAULTS, TRIGGER_DEFAULTS, type TriggerStep, ChangePartyStart, ChangePlacement, CreatePartyStart, CreatePlacement, PLACEMENT_DEFAULTS,
   ChangeDiscoverySpot, CreateDiscoverySpot,
-  type Light, type LightFields, type MapEffect, type MapEffectFields, type ScopeRef, type Tile, type TileFields,
+  type Light, type LightFields, type MapEffect, type MapEffectFields, type ScopeRef, type StructureFields, type Tile, type TileFields,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
+import { flagsOf } from "./f4b.structures.ts";
 import {
   VIEW_SECONDS, command, getMedia, invalid, mediaKey, notFound,
   type AuthoringScope, type CampaignScope, type FoldedArtifact, type FoldedLink, type ObjectStore, type RunScope, type WorldScope,
@@ -164,7 +165,7 @@ class PartsRoutes {
         const kind = STEP_TARGET[st.do];
         if (!kind) continue;
         const target = st.target ? await this.repos.authoring.get(s, kind as PartKind, st.target as ArtifactId) : null;
-        if (!target || (kind === "structure" && (target.fields as Record<string, unknown>).kind !== "door"))
+        if (!target || (kind === "structure" && !flagsOf(target.fields as Record<string, unknown>, (target.fields as { kind: StructureFields["kind"] }).kind).opens))
           throw invalid(`"${STEP_LABELS[st.do]}" needs ${kind === "structure" ? "a door" : kind === "map_effect" ? "a map effect" : `a ${kind}`} of this world's: choose one.`);
       }
     }

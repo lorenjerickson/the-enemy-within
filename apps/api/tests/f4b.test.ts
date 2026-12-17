@@ -9,6 +9,7 @@ import type { BrokenStructure, Level, Location, Structure } from "@wanderlust/co
 import { freshDatabase } from "@wanderlust/db/fresh";
 import { postgresRepositories } from "@wanderlust/db";
 import { setUp } from "./helpers.ts";
+import { structureFields } from "../src/f4b.structures.ts";
 
 type Stores = () => Promise<{ repos?: Parameters<typeof setUp>[2]; drop: () => Promise<void> }>;
 const inMemory: Stores = async () => ({ drop: async () => {} });
@@ -16,6 +17,13 @@ const onPostgres: Stores = async () => {
   const db = await freshDatabase();
   return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() };
 };
+
+test("F4b2: a piece saved before its flags were stored reads as its kind always behaved", () => {
+  const old = (kind: string, more: Record<string, unknown> = {}) => structureFields({ fields: { kind, a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, ...more }, links: [] } as never);
+  const f = (x: ReturnType<typeof old>) => [x.blocksMovement, x.blocksSight, x.blocksLight, x.opens];
+  assert.deepEqual([f(old("wall")), f(old("window")), f(old("door")), f(old("link"))], [[true, true, true, false], [true, false, false, false], [true, true, true, true], [false, false, false, false]]);
+  assert.deepEqual(f(old("door", { blocksSight: false })), [true, false, true, true], "a stored flag wins over the kind's");
+});
 
 for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
   async function inn() {
@@ -31,6 +39,29 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
     const ground = await level("Ground floor"), cellar = await level("Cellar");
     return { ...t, loren, at, place, ground, cellar };
   }
+
+  test(`${where}: F4b2: a piece takes its kind's flags; a cell door is drawn with its own; flags change; a trigger can open anything that opens`, async () => {
+    const t = await inn();
+    try {
+      const draw = (fields: Record<string, unknown>) => t.call(`${t.at}/structures`, t.loren, { method: "POST", json: { fields } });
+      const flagsOf = (x: Structure) => [x.fields.blocksMovement, x.fields.blocksSight, x.fields.blocksLight, x.fields.opens];
+      const wall = (await draw({ kind: "wall", level: t.ground.id, a: { x: 0, y: 0 }, b: { x: 20, y: 0 } })).body as Structure;
+      const window = (await draw({ kind: "window", level: t.ground.id, a: { x: 0, y: 5 }, b: { x: 5, y: 5 } })).body as Structure;
+      assert.deepEqual([flagsOf(wall), flagsOf(window)], [[true, true, true, false], [true, false, false, false]]);
+      const cell = await draw({ kind: "door", level: t.ground.id, a: { x: 20, y: 0 }, b: { x: 25, y: 0 }, blocksSight: false, blocksLight: false });
+      assert.equal(cell.status, 201, JSON.stringify(cell.body));
+      assert.deepEqual(flagsOf(cell.body as Structure), [true, false, false, true], "a cell door: shut to people, seen and lit through, opens");
+      const curtain = await t.call(`${t.at}/structures/${wall.id}`, t.loren, { method: "PATCH", ifMatch: wall.revision, json: { fields: { blocksMovement: false } } });
+      assert.deepEqual([curtain.status, flagsOf(curtain.body as Structure)], [200, [false, true, true, false]]);
+      const trigger = (target: string) => t.call(`${t.at}/triggers`, t.loren, { method: "POST", json: { fields: { level: t.ground.id, shape: { kind: "thing", at: { x: 2, y: 2 } }, steps: [{ do: "open-door", target }] } } });
+      const onCell = await trigger((cell.body as Structure).id);
+      assert.equal(onCell.status, 201, `a cell door opens, so a trigger may open it: ${JSON.stringify(onCell.body)}`);
+      const onWindow = await trigger(window.id);
+      assert.deepEqual([onWindow.status, onWindow.body.message], [400, `"Open a door" needs a door of this world's: choose one.`]);
+    } finally {
+      await t.app.close();
+    }
+  });
 
   test(`${where}: walls, a locked door and a link down; a wall broken in two; the link back; a busy level isn't removed`, async () => {
     const t = await inn();

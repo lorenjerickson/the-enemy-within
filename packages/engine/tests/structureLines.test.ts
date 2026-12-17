@@ -36,8 +36,8 @@ test("the piece under a point is the nearest line, else a link holding it; an en
 
 test("F4c: a lamp lights round it but not past a wall or a closed door; a cone lights only the way it faces", () => {
   const walls = blockers([
-    { kind: "wall", a: { x: 20, y: -50 }, b: { x: 20, y: 50 } },
-    { kind: "door", open: true, a: { x: -50, y: 20 }, b: { x: 50, y: 20 } },
+    { blocksMovement: true, blocksSight: true, blocksLight: true, opens: false, a: { x: 20, y: -50 }, b: { x: 20, y: 50 } },
+    { blocksMovement: true, blocksSight: true, blocksLight: true, opens: true, open: true, a: { x: -50, y: 20 }, b: { x: 50, y: 20 } },
   ]);
   const lamp = litArea({ kind: "point", at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 360 }, walls);
   assert.ok(insidePolygon({ x: 10, y: 0 }, lamp) && insidePolygon({ x: 0, y: 25 }, lamp));

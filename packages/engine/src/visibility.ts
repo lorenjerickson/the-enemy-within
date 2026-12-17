@@ -41,10 +41,23 @@ export function visibilityPolygon(origin: Point, radius: number, walls: Segment[
   });
 }
 
-/** Structure pieces that block light and sound: walls and closed doors. */
-export function blockingSegments(structures: { kind: string; x1: number; y1: number; x2: number; y2: number; open: boolean }[]): Segment[] {
+/** F4b2: what a structure does: its flags, and whether it's open now (its run's state, or the map's). */
+export type Blocking = { blocksMovement: boolean; blocksSight: boolean; blocksLight: boolean; opens: boolean; open?: boolean };
+export type Blocked = "movement" | "sight" | "light";
+
+/**
+ * F4b2: whether a structure stops movement, sight or light. Read from its flags alone, never its kind; one that opens
+ * and is open stops nothing, whatever its flags say.
+ */
+export function blocks(s: Blocking, what: Blocked): boolean {
+  if (s.opens && s.open) return false;
+  return what === "movement" ? s.blocksMovement : what === "sight" ? s.blocksSight : s.blocksLight;
+}
+
+/** Structure pieces that block sight (F4b2: by their flags, see `blocks`). */
+export function blockingSegments(structures: ({ x1: number; y1: number; x2: number; y2: number } & Blocking)[], what: Blocked = "sight"): Segment[] {
   return structures
-    .filter((s) => s.kind === "wall" || (s.kind === "door" && !s.open))
+    .filter((s) => blocks(s, what))
     .map((s) => ({ a: { x: s.x1, y: s.y1 }, b: { x: s.x2, y: s.y2 } }));
 }
 
@@ -58,9 +71,9 @@ export function insidePolygon(p: Point, poly: Point[]): boolean {
   return inside;
 }
 
-/** What stops movement: walls, closed doors and windows (windows let sight and light through, but not people). */
-export function movementBlockers(structures: { kind: string; x1: number; y1: number; x2: number; y2: number; open: boolean }[]): Segment[] {
+/** What stops movement (F4b2: by the flags; a window stops people but not sight or light). */
+export function movementBlockers(structures: ({ x1: number; y1: number; x2: number; y2: number } & Blocking)[]): Segment[] {
   return structures
-    .filter((s) => s.kind === "wall" || s.kind === "window" || (s.kind === "door" && !s.open))
+    .filter((s) => blocks(s, "movement"))
     .map((s) => ({ a: { x: s.x1, y: s.y1 }, b: { x: s.x2, y: s.y2 } }));
 }

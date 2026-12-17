@@ -68,7 +68,7 @@ export function LightAndEffects({ parts, walls, perFoot, view, illumination, str
   parts: Parts; walls: Structure[]; perFoot: number; view: { width: number; height: number }; illumination: number;
   stroke: number; font: number; chosen: Chosen; placing: { a: Point; b: Point } | null; markers: boolean;
 }) {
-  const stops = blockers(walls.map((w) => ({ kind: w.fields.kind, open: w.fields.open, a: w.fields.a, b: w.fields.b })));
+  const stops = blockers(walls.map((w) => ({ ...w.fields, a: w.fields.a, b: w.fields.b })), "light");
   const lit = parts.lights.filter((l) => l.fields.on).map((l) => ({ l, area: litArea(l.fields, stops).map((p) => `${p.x * perFoot},${p.y * perFoot}`).join(" ") }));
   const dark = (1 - illumination) * 0.7;
   const gap = font * 1.2;

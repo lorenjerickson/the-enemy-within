@@ -46,7 +46,7 @@ test("a location reads with its levels; removing one names its revision", async 
 test("F4b: a wall is broken at a point, sent at its revision, and answers both pieces; a level's structures are listed", async () => {
   const piece = (id: string, a: { x: number; y: number }, b: { x: number; y: number }) => ({
     id, revision: 2, origin: "world", leadsToName: null, linkBack: false,
-    fields: { kind: "wall", level: ground, a, b, name: "", open: false, locked: false, lockDc: 15, leadsTo: null },
+    fields: { kind: "wall", level: ground, a, b, name: "", open: false, locked: false, lockDc: 15, leadsTo: null, blocksMovement: true, blocksSight: true, blocksLight: true, opens: false },
   });
   const wall = piece(inn, { x: 0, y: 0 }, { x: 20, y: 0 });
   const { api, seen } = recording([
