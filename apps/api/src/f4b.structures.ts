@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import {
-  BreakStructure, ChangeStructure, CreateStructure, IF_MATCH, STRUCTURE_DEFAULTS,
+  BreakStructure, ChangeStructure, CreateStructure, IF_MATCH, STRUCTURE_DEFAULTS, kindFlags, type StructureFlags,
   type BrokenStructure, type ScopeRef, type Structure, type StructureFields,
 } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
@@ -17,7 +17,7 @@ import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
  * location, and answers whether that level has a link back. A line breaks in two at a point on it.
  */
 
-const STORED = ["kind", "a", "b", "name", "open", "locked", "lockDc"] as const;
+const STORED = ["kind", "a", "b", "name", "open", "locked", "lockDc", "blocksMovement", "blocksSight", "blocksLight", "opens"] as const;
 const pick = (links: FoldedLink[], kind: string) => links.filter((l) => l.kind === kind).map((l) => l.to as string);
 const origin = (f: { overlaid: boolean; origin: string }) => (f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world") as Structure["origin"];
 const ifMatch = (req: unknown): number => {
@@ -28,12 +28,21 @@ const ifMatch = (req: unknown): number => {
 const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: s.level === "campaign" ? s.campaignId : null });
 const WHAT: Record<StructureFields["kind"], string> = { wall: "wall", door: "door", window: "window", link: "level link" };
 
+/** F4b2: a stored piece's flags, those it has none of read from its kind (kindFlags). */
+export function flagsOf(raw: Record<string, unknown>, kind: StructureFields["kind"]): StructureFlags {
+  const start = kindFlags(kind);
+  const one = (k: keyof StructureFlags) => (typeof raw[k] === "boolean" ? (raw[k] as boolean) : start[k]);
+  return { blocksMovement: one("blocksMovement"), blocksSight: one("blocksSight"), blocksLight: one("blocksLight"), opens: one("opens") };
+}
+
 export function structureFields(f: FoldedArtifact<"structure">): StructureFields {
   const raw = f.fields as Record<string, unknown>;
   const or = <K extends keyof typeof STRUCTURE_DEFAULTS>(k: K) => (raw[k] ?? STRUCTURE_DEFAULTS[k]) as StructureFields[K];
   return {
     kind: f.fields.kind, level: pick(f.links, "level")[0] ?? "", a: f.fields.a, b: f.fields.b,
     name: or("name"), open: or("open"), locked: or("locked"), lockDc: or("lockDc"), leadsTo: pick(f.links, "leads-to")[0] ?? null,
+    // F4b2: a piece saved before its flags were stored reads as its kind always behaved (the read is the migration).
+    ...flagsOf(raw, f.fields.kind),
   };
 }
 const linksOf = (f: StructureFields) => [
@@ -95,7 +104,7 @@ class StructuresRoutes {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const s = this.scope(req);
     const { fields: given } = CreateStructure.parse(body);
-    const f: StructureFields = { ...STRUCTURE_DEFAULTS, ...given };
+    const f: StructureFields = { ...STRUCTURE_DEFAULTS, ...kindFlags(given.kind), ...given };
     await this.check(s, f);
     const made = await this.repos.authoring.create(s, { kind: "structure", fields: Object.fromEntries(STORED.map((k) => [k, f[k]])) as never, links: linksOf(f) });
     this.announce(s, made.id, made.base);

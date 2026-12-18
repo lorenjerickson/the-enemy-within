@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useTransition, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { AreaShape, EffectLook, Level, LevelFields, Perspective, ScopeRef, Structure } from "@wanderlust/contracts";
+import { STRUCTURE_PRESETS, type AreaShape, type EffectLook, type Level, type LevelFields, type Perspective, type ScopeRef, type Structure } from "@wanderlust/contracts";
 import { feetBetween, feetLabel, mapFeet, markerDiameter, scaleFromMarker, type Point } from "@wanderlust/engine/mapScale";
 import { endAt, pieceAt, snapEnd, straighten, toFeet, type Piece } from "@wanderlust/engine/structureLines";
 import {
@@ -9,7 +9,7 @@ import {
   revertStructure, savePart, saveLevel, saveStructure, type PartKey,
 } from "../app/maps-actions";
 import { AreasOnMap, AreasPanel, shiftShape, onShape, LightAndEffects, PartsPanel, PlacementsAndStart, PlacementsPanel, SpotsOnMap, SpotsPanel, type Placeable, type CastMember, SoundsAndNotes, SoundsPanel, TileShapes, box, type Chosen, type Choice, type PartImage, type PartKind, type PartTool, type Parts } from "./MapParts";
-import { StructureShapes, StructuresPanel, WHAT, type Tool } from "./Structures";
+import { StructureShapes, StructuresPanel, WHAT, toolFields, type Tool } from "./Structures";
 import { useConfirm } from "./Confirm";
 import { useLive } from "./useLive";
 
@@ -90,7 +90,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   const [pieces, setPieces] = useState<Structure[]>(structures);
   const [tool, setTool] = useState<Tool | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [drawing, setDrawing] = useState<{ kind: Tool["kind"]; a: Point; b: Point } | null>(null);
+  const [drawing, setDrawing] = useState<{ kind: Tool["kind"]; a: Point; b: Point; seeThrough?: boolean } | null>(null);
   const [parts, setParts] = useState<Parts>(initialParts);
   const [partTool, setPartTool] = useState<PartTool | null>(null);
   const [chosen, setChosen] = useState<Chosen>(null);
@@ -267,7 +267,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     }
     const a = tool!.kind === "link" ? rounded(p) : snapEnd(p, lines(), tol);
     drag.current = { kind: "draw", start: a, to: a };
-    setDrawing({ kind: tool!.kind, a, b: a });
+    setDrawing({ kind: tool!.kind, a, b: a, seeThrough: tool!.preset ? !STRUCTURE_PRESETS[tool!.preset].blocksSight : false });
   };
   const drawUp = (e: PointerEvent<SVGSVGElement>, a: Point, to: Point) => {
     setDrawing(null);
@@ -278,7 +278,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
     if (e.shiftKey && tool.kind !== "link") b = rounded(straighten(a, b));
     if (b.x === a.x && b.y === a.y) return;
     start(async () => {
-      const r = await addStructure(scope, { kind: tool.kind, level: loaded.id, a, b, ...(tool.kind === "link" ? { leadsTo: tool.leadsTo } : {}) });
+      const r = await addStructure(scope, { ...toolFields(tool), level: loaded.id, a, b, ...(tool.kind === "link" ? { leadsTo: tool.leadsTo } : {}) });
       if (!r.ok) return setNote({ text: r.message, error: true });
       put(r.value);
       setSelected(null); // so the next drag from its end draws on from there
@@ -655,7 +655,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
                 : form.perspective === "scenic" ? <span className="muted">A scenic map has nothing to measure.</span>
                 : !form.pixelsPerFoot ? <span className="error">Set this map&apos;s scale first.</span>
                 : partTool ? <span className="muted">Placing: {partTool.kind === "effect" ? "a map effect" : `a ${partTool.kind}`}.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>
-                : tool ? <span className="muted">Drawing: {WHAT[tool.kind].toLowerCase()}.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>
+                : tool ? <span className="muted">Drawing: {(tool.preset ? STRUCTURE_PRESETS[tool.preset].label : WHAT[tool.kind]).toLowerCase()}.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>
                 : <span className="muted">Drag across the map to measure.{size && ` The map is ${feetLabel(size.width)} by ${feetLabel(size.height)}.`}</span>}
               {src && form.perspective !== "scenic" && <button type="button" className="secondary" onClick={startScale} disabled={!image}>{form.pixelsPerFoot ? "Change scale" : "Set scale"}</button>}
             </p>
@@ -671,7 +671,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
           onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart}
           onAddAmbient={addAmbient} onAddControl={addControl} />
         <AreasPanel can={cannot} tool={partTool} parts={parts} chosen={chosen} busy={busy} onCopy={copyHazard}
-          targets={{ doors: pieces.filter((x) => x.fields.kind === "door").map((x, i) => ({ id: x.id, name: x.fields.name || `Door ${i + 1}` })), scripts, effects, audio, discoveries: discoveries.map((d) => ({ id: d.id, name: d.name })) }}
+          targets={{ doors: pieces.filter((x) => x.fields.kind !== "link" && x.fields.opens).map((x, i) => ({ id: x.id, name: x.fields.name || `Door ${i + 1}` })), scripts, effects, audio, discoveries: discoveries.map((d) => ({ id: d.id, name: d.name })) }}
           onTool={(t) => { setPartTool(t); setLine(null); if (t) { setMode("measure"); setTool(null); setSelected(null); } }}
           onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart} />
         <PlacementsPanel can={cannot} tool={partTool} cast={cast} parts={parts} chosen={chosen} busy={busy} campaign={!!scope.campaignId}

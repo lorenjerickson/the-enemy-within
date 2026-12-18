@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clearPath, crosses, pointToSegment, reachableSquares, routeTo, shortestPath, squareKey, squareRoute } from "../src/movement.ts";
-import { blockingSegments, insidePolygon, movementBlockers, visibilityPolygon, type Segment } from "../src/visibility.ts";
+import { blocks, blockingSegments, insidePolygon, movementBlockers, visibilityPolygon, type Segment } from "../src/visibility.ts";
 import { areaFires, areaPolygon, caughtBy, describeArea, inArea, placeArea } from "../src/aoe.ts";
 
 const wall = (x1: number, y1: number, x2: number, y2: number): Segment => ({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
@@ -72,15 +72,30 @@ test("visibility: a wall hides what's behind it", () => {
   assert.ok(!insidePolygon({ x: 11, y: 0 }, visibilityPolygon({ x: 0, y: 0 }, 10, [])), "beyond the radius");
 });
 
-test("which structures block sight versus movement", () => {
+// F4b2: the flags today's kinds start with (contracts' kindFlags), written out so the engine test stands alone.
+const WALL = { blocksMovement: true, blocksSight: true, blocksLight: true, opens: false };
+const DOOR = { blocksMovement: true, blocksSight: true, blocksLight: true, opens: true };
+const WINDOW = { blocksMovement: true, blocksSight: false, blocksLight: false, opens: false };
+
+test("which structures block sight versus movement (F4b2: by their flags, as the kinds always did)", () => {
   const s = [
-    { kind: "wall", x1: 0, y1: 0, x2: 1, y2: 0, open: false },
-    { kind: "door", x1: 1, y1: 0, x2: 2, y2: 0, open: false },
-    { kind: "door", x1: 2, y1: 0, x2: 3, y2: 0, open: true },
-    { kind: "window", x1: 3, y1: 0, x2: 4, y2: 0, open: false },
+    { ...WALL, x1: 0, y1: 0, x2: 1, y2: 0, open: false },
+    { ...DOOR, x1: 1, y1: 0, x2: 2, y2: 0, open: false },
+    { ...DOOR, x1: 2, y1: 0, x2: 3, y2: 0, open: true },
+    { ...WINDOW, x1: 3, y1: 0, x2: 4, y2: 0, open: false },
   ];
   assert.equal(blockingSegments(s).length, 2, "wall + closed door");
   assert.equal(movementBlockers(s).length, 3, "wall + closed door + window");
+});
+
+test("F4b2: blocks() reads only the flags; whatever opens and is open blocks nothing", () => {
+  const cell = { blocksMovement: true, blocksSight: false, blocksLight: false, opens: true };
+  assert.ok(blocks({ ...cell, open: false }, "movement") && !blocks({ ...cell, open: false }, "sight") && !blocks({ ...cell, open: false }, "light"), "a shut cell door: no passing, but seen and lit through");
+  assert.ok(!blocks({ ...cell, open: true }, "movement"), "an open cell door lets people through");
+  const curtain = { blocksMovement: false, blocksSight: true, blocksLight: true, opens: false };
+  assert.ok(!blocks(curtain, "movement") && blocks(curtain, "sight") && blocks(curtain, "light"), "a curtain hides but doesn't stop");
+  assert.ok(blocks({ ...curtain, open: true }, "sight"), "open means nothing for what doesn't open");
+  for (const what of ["movement", "sight", "light"] as const) assert.ok(!blocks({ ...WALL, opens: true, open: true }, what), `an open door blocks no ${what}, whatever its other flags`);
 });
 
 test("areas: circle around the aim, cone and line from the actor", () => {
