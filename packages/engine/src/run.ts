@@ -58,6 +58,14 @@ export type RunEvent =
   /** F6b2: a token walked a route (its first point where it was, its last where it stopped), at a pace, moved by whom. */
   | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string }
   /**
+   * F6b3: a walk cut short (by a trigger or hazard it entered, a level link it reached, or someone coming into view) is
+   * held for the GM where it stopped; `to` is where it was going. The GM's only (a hidden trap's name is in it).
+   */
+  | { type: "WalkHeld"; hold: string; token: string; name: string; level: string; at: { x: number; y: number }; to: { x: number; y: number };
+      cause: { kind: "trigger" | "hazard" | "link" | "seen"; id: string | null; name: string }; by: string }
+  /** F6b3: the GM settled a hold: carry on (the rest is walked), stop there, or step in (with the GM's note). */
+  | { type: "HoldSettled"; hold: string; token: string; name: string; how: "carry-on" | "stop" | "step-in"; note: string }
+  /**
    * F5a: a discovery the GM made (`made`) or changed in the run, written in the run's layer: `fields` laid over its
    * previous revision there, `gmFields` its GM-only facet (the GM's text), `links` its whole set (what it's on).
    */
@@ -153,6 +161,8 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "CharacterHealthSet":
     case "TokensPlaced":
     case "TokenMoved":
+    case "WalkHeld":
+    case "HoldSettled":
     case "RunDiscoveryWritten":
     case "RunDiscoveryRemoved":
     case "RunObjectiveWritten":
@@ -174,7 +184,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "HoldSettled" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");

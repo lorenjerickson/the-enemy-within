@@ -438,9 +438,10 @@ export async function partyOf(repos: Repos, s: RunScope): Promise<Party> {
 }
 
 /** F6a1: run events the API decided, appended in the run's queue and sent to its screens. */
-export async function recordInRun(repos: Repos, queue: RunQueue, gateway: RunsGateway, s: RunScope, event: RunEvent) {
-  const appended = await queue.run(s.runId, s.userId, event.type, () =>
-    repos.runs.append(s, { idempotencyKey: newId(), decide: () => ({ ok: true, events: [event] }) }));
+export async function recordInRun(repos: Repos, queue: RunQueue, gateway: RunsGateway, s: RunScope, event: RunEvent | RunEvent[]) {
+  const events = Array.isArray(event) ? event : [event];
+  const appended = await queue.run(s.runId, s.userId, events[0]!.type, () =>
+    repos.runs.append(s, { idempotencyKey: newId(), decide: () => ({ ok: true, events }) }));
   await gateway.published(s, appended);
 }
 

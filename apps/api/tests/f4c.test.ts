@@ -160,6 +160,9 @@ for (const [where, stores] of [
       await add(t.at, "placements", { at: { x: 20, y: 10 }, creature: guard.id, name: "Guard 2" });
       assert.equal((await add(t.at, "placements", { at: { x: 1, y: 1 } })).status, 400, "a placement of nothing is refused");
       assert.equal((await add(t.at, "party-start", { a: { x: 0, y: 0 }, b: { x: 0, y: 5 } })).status, 400, "a party's start with no width is refused");
+      // F6b3: a pressure plate across the east of the room (once), and a hazard in the south.
+      assert.equal((await add(t.at, "triggers", { name: "Pressure plate", shape: { kind: "rect", a: { x: 40, y: 0 }, b: { x: 45, y: 30 } } })).status, 201);
+      assert.equal((await add(t.at, "hazards", { name: "Spike pit", shape: { kind: "rect", a: { x: 0, y: 35 }, b: { x: 15, y: 40 } } })).status, 201);
       await t.call(`${t.at}/versions`, t.loren, { method: "POST", json: {} });
 
       const c = (await t.call(`${t.at}/campaigns`, t.loren, { method: "POST", json: { name: "Shadows" } })).body.id as string;
@@ -218,6 +221,24 @@ for (const [where, stores] of [
       const moves = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "moved");
       assert.deepEqual(moves.map((e) => e.what.name), ["Guard", "Wren"]);
       assert.equal(((await t.call(`${ca}/runs/${run}`, wp)).body.log as { what: { type: string } }[]).filter((e) => e.what.type === "moved").length, 0, "moves are the GM's to read in the log");
+      // F6b3: a walk cut short is held for the GM; the player waits; the GM settles each in the order they happened.
+      const held = await move(wp, mine, { x: 60, y: 5 });
+      assert.equal(held.status, 200, JSON.stringify(held.body));
+      assert.ok(held.body.sight.at.x >= 40 && held.body.sight.at.x <= 45, `stopped on the plate: ${JSON.stringify(held.body.sight.at)}`);
+      assert.deepEqual(held.body.holds.map((h: any) => [h.name, h.cause]), [["Wren", null]], "she sees her own hold, not why");
+      assert.deepEqual([(await move(wp, mine, { x: 60, y: 5 })).body.message], ["Waiting for the GM."]);
+      const guard2 = (await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens.find((x: any) => x.name === "Guard 2");
+      const pit = await move(t.loren, guard2.id, { x: 5, y: 42 });
+      assert.deepEqual(pit.body.holds.map((h: any) => [h.name, h.cause.kind, h.cause.name]), [["Wren", "trigger", "Pressure plate"], ["Guard 2", "hazard", "Spike pit"]], "in the order they happened");
+      const settle = (who: unknown, id: string, how: string, note = "") => t.call(`${ca}/runs/${run}/sight/holds/${id}/settle`, who as never, { method: "POST", json: { how, note } });
+      assert.equal((await settle(wp, pit.body.holds[0].id, "carry-on")).status, 422, "only the GM settles");
+      const on = await settle(t.loren, pit.body.holds[0].id, "carry-on");
+      assert.deepEqual([on.status, on.body.tokens.find((x: any) => x.name === "Wren").at, on.body.holds.length], [200, { x: 60, y: 5 }, 1], "she carries on; a once plate doesn't hold her again");
+      const stepped = await settle(t.loren, pit.body.holds[1].id, "step-in", "The guard falls in.");
+      assert.deepEqual([stepped.status, stepped.body.holds, stepped.body.tokens.find((x: any) => x.name === "Guard 2").at.y < 42], [200, [], true], "stepped in: he stays where he stopped");
+      assert.equal((await settle(t.loren, pit.body.holds[1].id, "stop")).status, 422, "settled already");
+      const words = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; how?: string; note?: string } }[]).filter((e) => e.what.type === "held" || e.what.type === "settled").map((e) => e.what.how ?? e.what.type);
+      assert.deepEqual(words.sort(), ["carry-on", "held", "held", "step-in"]);
       await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-end", command: { type: "end-session", summary: "" } } });
       assert.equal((await t.call(`${ca}/my-character/leave`, wp, { method: "POST", json: {} })).status, 200);
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 5, "gone when she leaves");
