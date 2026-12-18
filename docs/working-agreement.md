@@ -14,6 +14,16 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 - Game system is bespoke — borrow D&D conventions only where Loren says so.
 - Players always roll their own saves and checks (Loren, 2026-11-26): rolling the dice is pivotal to the experience; never take it from them. The server rolls only for the GM's creatures (and characters the GM plays).
 
+## One item at a time (Loren, 2026-12-18; this section wins over everything below)
+
+- **One backlog item and one branch at a time.** Nothing else is started, planned in code or branched until the item
+  in hand is merged into main. No parallel threads on separate branches.
+- **In-progress work first.** What's under Approved in BACKLOG.md is finished before anything under Proposed starts.
+- **A detailed summary before each Proposed item.** What will be done, what the GM or player will see, what's left
+  out, and how it will be checked. Loren approves it before any work begins; the row then moves to Approved.
+- BACKLOG.md's sections: **Approved** (to finish, in order), **Proposed** (ranked; none started without approval),
+  **Done**.
+
 ## The green-field plan (Loren, 2026-12-08; this section wins over everything below)
 
 The work is [the green-field plan](greenfield-plan.md): a clean backend (NestJS, PostgreSQL, an event-sourced run)
