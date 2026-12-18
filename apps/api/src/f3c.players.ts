@@ -13,6 +13,7 @@ import {
 } from "@wanderlust/services";
 import { PICTURES } from "./f2d.creatures.ts";
 import { stateView } from "./runs.views.ts";
+import { partyTokenChange } from "./f6b.sight.ts";
 import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, storedOf } from "./f3a.characters.ts";
 import { itemView } from "./authoring.routes.ts";
 import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";
@@ -487,7 +488,10 @@ export class MyRunsController {
     if (was.runId !== place.runId) {
       const c = (await this.character(s, place))!;
       const me = signed(req).account;
-      await recordInRun(this.repos, this.queue, this.gateway, await this.runScope(s, r as RunId), { type: "RunJoined", character: c.id, name: c.name, player: me.id });
+      const rs = await this.runScope(s, r as RunId);
+      await recordInRun(this.repos, this.queue, this.gateway, rs, { type: "RunJoined", character: c.id, name: c.name, player: me.id });
+      const placed = await partyTokenChange(this.repos, rs, c, "joined");
+      if (placed) await recordInRun(this.repos, this.queue, this.gateway, rs, placed);
     }
     return this.view(s);
   }
@@ -502,7 +506,11 @@ export class MyRunsController {
       const rs = await this.runScope(s, place.runId);
       const left = await this.repos.scopes.leaveRun(s);
       const c = (await this.character(s, place))!;
-      if (left) await recordInRun(this.repos, this.queue, this.gateway, rs, { type: "RunLeft", character: c.id, name: c.name, player: s.userId, by: null });
+      if (left) {
+        const gone = await partyTokenChange(this.repos, rs, c, "left");
+        await recordInRun(this.repos, this.queue, this.gateway, rs, { type: "RunLeft", character: c.id, name: c.name, player: s.userId, by: null });
+        if (gone) await recordInRun(this.repos, this.queue, this.gateway, rs, gone);
+      }
     }
     return this.view(s);
   }
@@ -572,7 +580,11 @@ export class RunPartyController {
     const s = signed(req).scope as RunScope;
     const before = (await partyOf(this.repos, s)).members.find((m) => m.userId === user);
     const taken = await this.repos.scopes.removeFromRun(s, user as UserId);
-    if (taken && before) await recordInRun(this.repos, this.queue, this.gateway, s, { type: "RunLeft", character: before.character.id, name: before.character.name, player: user, by: s.userId });
+    if (taken && before) {
+      const gone = await partyTokenChange(this.repos, s, before.character, "left");
+      await recordInRun(this.repos, this.queue, this.gateway, s, { type: "RunLeft", character: before.character.id, name: before.character.name, player: user, by: s.userId });
+      if (gone) await recordInRun(this.repos, this.queue, this.gateway, s, gone);
+    }
     return partyOf(this.repos, s);
   }
 }

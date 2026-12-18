@@ -105,13 +105,14 @@ export const LogEntry = z.object({
     /** F5e: a discovery revealed or retracted, an objective assigned or settled; `count` the characters. */
     z.object({ type: z.literal("reveal"), how: z.enum(["revealed", "retracted"]), name: z.string(), count: z.number() }),
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
+    z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative() }),
     /** F6a2: a session's lobby opened, and each player's attendance (null: undone). */
     z.object({ type: z.literal("session-opened"), session: z.number().int().min(1) }),
     z.object({ type: z.literal("attended"), name: z.string(), how: z.enum(["here", "played-for", "kept-out"]).nullable() }),
     z.object({ type: z.literal("check"), name: z.string(), roll: z.string(), total: z.number(), revealed: z.boolean() }),
     z.object({ type: z.literal("objective-state"), how: z.enum(["assigned", "succeeded", "failed"]), name: z.string() }),
     /** F4e: the run's tokens set out from the placements and the party's start, when it's made or updated (GM only). */
-    z.object({ type: z.literal("tokens"), why: z.enum(["made", "updated"]), count: z.number().int().nonnegative() }),
+    z.object({ type: z.literal("tokens"), why: z.enum(["made", "updated", "joined", "left"]), count: z.number().int().nonnegative() }),
     z.object({ type: z.literal("health"), name: z.string(), how: z.enum(["rolled", "damage", "heal", "temporary", "restore"]), amount: z.number(), current: z.number(), temporary: z.number(), rolls: z.array(z.number()) }),
   ]),
 });
@@ -140,7 +141,7 @@ export const RunView = z.object({
   id: Id,
   scope: ScopeRef,
   name: z.string(),
-  viewer: z.enum(["gm", "spectator"]),
+  viewer: z.enum(["gm", "player", "spectator"]),
   position: Position,
   state: RunState,
   log: z.array(LogEntry),
@@ -246,3 +247,17 @@ export const gameClock = (t: GameTime): string => {
   const m = Math.floor((t % 86400) / 60);
   return `Day ${day}, ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
+
+/** F6b1: what a viewer sees of the run's map (the API's sight): tokens, a player's sight, and the level shown. */
+const Pt = z.object({ x: z.number(), y: z.number() });
+export const Sight = z.object({
+  tokens: z.array(z.object({ id: z.string(), level: z.string(), at: Pt, name: z.string(), of: z.object({ kind: z.enum(["creature", "character"]), id: z.string() }), from: z.enum(["placement", "party"]),
+    /** F6b2: the route of its last walk and its pace, for screens to play; position: the run event that moved it. */
+    walk: z.object({ path: z.array(Pt), feetPerSecond: z.number(), position: z.number() }).nullable() })),
+  /** A player's: walk is what their character saw at each step of its last walk (the fog clears as it gets there). */
+  sight: z.object({ token: z.string(), level: z.string(), at: Pt, polygon: z.array(Pt), walk: z.array(z.object({ at: Pt, polygon: z.array(Pt) })).nullable() }).nullable(),
+  /** F6b2: the GM watching as a character: its name. */
+  watching: z.string().nullable(),
+  level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })) }).nullable(),
+});
+export type Sight = z.infer<typeof Sight>;

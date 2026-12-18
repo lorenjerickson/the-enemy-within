@@ -1,0 +1,1473 @@
+{
+  "title": "Before the Fall",
+  "setting": "London, 1890–1920",
+  "notes": [
+    "Roll health once per person. Might measures strength and Intellect measures reasoning. Speed gives the featured mode in feet per second.",
+    "Choose one action at a time. Allow 2 seconds for an action in a confrontation and 5 ft of reach unless specified. An attribute followed by a number calls for a save against that difficulty. Success avoids the listed harm. Use a person’s own score when they attempt a save themselves.",
+    "For a stand-alone game, roll a d20 plus half the difference between the attribute and 10, rounding down. Meet or beat the difficulty. At zero health the creature is out of the scene."
+  ],
+  "trails": [
+    {
+      "title": "Alive on Friday",
+      "order": [
+        "z",
+        "a",
+        "h",
+        "e"
+      ],
+      "lead": "Start with the unopened pay packets. Check the order for certificates, ask who bought the hospital sweets and find out who commissioned the portraits."
+    },
+    {
+      "title": "A bed kept warm",
+      "order": [
+        "f",
+        "b",
+        "p",
+        "x"
+      ],
+      "lead": "Trace a knock from the boiler house to the closed ward. Follow a laundry ticket and a watch repair slip to a benefit performance with four extra bars."
+    },
+    {
+      "title": "Three borrowed faces",
+      "order": [
+        "q",
+        "m",
+        "s",
+        "n"
+      ],
+      "lead": "Match a padded hat to a barber’s appointment. Take the photograph to court and find the seamstress who altered a visitor’s coat."
+    }
+  ],
+  "entries": [
+    {
+      "id": "a",
+      "base": "Telegraph clerk",
+      "occupation": "Telegraph clerk",
+      "counterpart": {
+        "name": "The Dead Letter Stag",
+        "mutation": "Antlered nerves",
+        "guide": "../the-unclaimed/index.html#a"
+      },
+      "name": "Edwin Pike",
+      "haunt": "Downing Street Telegraph Office",
+      "description": "Edwin removes his round spectacles before squeezing past the sorting racks. A broken lens once cost him a week’s wages. He wears a handsome oxblood waistcoat with one pocket sewn shut around a sovereign for emergencies. He can tell which clerk is sending by the spacing of the words, and has lately taken to copying odd phrases onto his detachable cuffs.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 16,
+        "wisdom": 14,
+        "charisma": 10,
+        "fortitude": 10,
+        "sanity": 12,
+        "agility": 13
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Duck behind the desk",
+          "effect": "Drops behind a solid counter. Anyone on the other side must come round it to reach him."
+        },
+        {
+          "use": "combat",
+          "name": "Call the watch",
+          "effect": "If the alarm pull is within reach, rings the yard bell. A porter on duty arrives in two rounds."
+        },
+        {
+          "use": "exploration",
+          "name": "Read the hand",
+          "effect": "Compares two transmissions as they arrive. A distinctive pause can identify a familiar operator, but a written transcript loses it."
+        },
+        {
+          "use": "exploration",
+          "name": "Request a repeat",
+          "effect": "With a working line and a message number, asks the sending office to repeat a doubtful word. The exchange goes in the log."
+        }
+      ],
+      "hook": "An order for blank death certificates carries tomorrow’s date. Edwin wants someone else to hear the repeat before he reports his supervisor.",
+      "art": {
+        "portrait": "a-portrait.png",
+        "overhead": "a-overhead.png",
+        "side": "a-side.png"
+      }
+    },
+    {
+      "id": "b",
+      "base": "Laundry forewoman",
+      "occupation": "Laundry forewoman",
+      "counterpart": {
+        "name": "Mother Monday",
+        "mutation": "Bellows lungs",
+        "guide": "../the-unclaimed/index.html#b"
+      },
+      "name": "Ruth Bell",
+      "haunt": "Parish steam laundry",
+      "description": "Ruth twists her grey hair tight before the first copper boils. Her indigo sleeves stay rolled until the last woman is paid. She learned her letters from laundry marks and can sort an entire ward’s linen by the repairs. On Mondays she keeps two places at the long table for women looking for work, even when there is only one vacancy.",
+      "health": "1d10",
+      "attributes": {
+        "might": 14,
+        "intellect": 12,
+        "wisdom": 16,
+        "charisma": 14,
+        "fortitude": 15,
+        "sanity": 14,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Make a screen",
+          "effect": "Snaps a wet sheet up between two people within 5 ft. It blocks their view of each other until she drops it or one steps around."
+        },
+        {
+          "use": "combat",
+          "name": "Shoulder through",
+          "effect": "An adjacent blocker makes Might 12 or steps aside 5 ft, leaving room for one worker to pass."
+        },
+        {
+          "use": "exploration",
+          "name": "Sort the bundles",
+          "effect": "In ten minutes, separates a mixed delivery by ward and identifies any missing numbers against her tally."
+        },
+        {
+          "use": "exploration",
+          "name": "Muster the shift",
+          "effect": "At the yard whistle she calls the roll from memory. She knows who traded shifts and who left a coat behind."
+        }
+      ],
+      "hook": "Six tickets came back from a ward that sends no washing. Ruth has kept the bundle tied until a witness can see it opened.",
+      "art": {
+        "portrait": "b-portrait.png",
+        "overhead": "b-overhead.png",
+        "side": "b-side.png"
+      }
+    },
+    {
+      "id": "c",
+      "base": "Vigil keeper",
+      "occupation": "Vigil keeper",
+      "counterpart": {
+        "name": "The Farthing Vigil",
+        "mutation": "Candleflesh",
+        "guide": "../the-unclaimed/index.html#c"
+      },
+      "name": "Agnes Shaw",
+      "haunt": "Chapel of rest",
+      "description": "Agnes has sat beside the parish dead for thirty years. Her black bonnet is older than most of the constables who come to take statements. She brings a cushion for the mourner and a plain chair for herself. Each evening she rubs a thumb over the nick in her wedding band and winds the little clock her husband made.",
+      "health": "1d6",
+      "attributes": {
+        "might": 7,
+        "intellect": 12,
+        "wisdom": 16,
+        "charisma": 14,
+        "fortitude": 10,
+        "sanity": 16,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 3
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Summon the sexton",
+          "effect": "Sounds the handbell twice. If the sexton is in the next room, he comes to the chapel door next round."
+        },
+        {
+          "use": "combat",
+          "name": "Close the curtain",
+          "effect": "Pulls the heavy mourning drape across the alcove. A pursuer must draw it aside or go round to see who is behind it."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep the book",
+          "effect": "Records arrivals by the chapel clock, noting visitors who decline to sign. She will read an entry aloud to a relative."
+        },
+        {
+          "use": "exploration",
+          "name": "Sit through the night",
+          "effect": "Stays with a frightened witness for one watch and can later distinguish their own words from suggestions made by visitors."
+        }
+      ],
+      "hook": "A family paid for two nights of vigil. The coffin was taken away between them and came back with the handles on the other side.",
+      "art": {
+        "portrait": "c-portrait.png",
+        "overhead": "c-overhead.png",
+        "side": "c-side.png"
+      }
+    },
+    {
+      "id": "d",
+      "base": "Railway porter",
+      "occupation": "Railway porter",
+      "counterpart": {
+        "name": "The Left Luggage Man",
+        "mutation": "Double spine",
+        "guide": "../the-unclaimed/index.html#d"
+      },
+      "name": "Arthur Dell",
+      "haunt": "Terminus cloakroom",
+      "description": "Arthur polishes the buttons on his green coat with the same rag he uses on brass trunk corners. His apologetic smile has saved more tips than punctual trains ever did. He has a careful way of asking permission before touching a passenger’s things, even when a supervisor orders him to shift them. He is saving for a handcart of his own.",
+      "health": "1d10",
+      "attributes": {
+        "might": 16,
+        "intellect": 10,
+        "wisdom": 13,
+        "charisma": 12,
+        "fortitude": 15,
+        "sanity": 13,
+        "agility": 11
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Clear a lane",
+          "effect": "Calls the platform warning and pushes an empty trolley 10 ft along a clear aisle. Anyone in its path makes Agility 11 or steps 5 ft aside."
+        },
+        {
+          "use": "combat",
+          "name": "Brace the door",
+          "effect": "Plants his boots against the threshold. A person on the far side needs Might 13 to push it open this turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Balance the load",
+          "effect": "With a trolley and a clear route, moves two heavy trunks at walking pace. Stairs require a second pair of hands."
+        },
+        {
+          "use": "exploration",
+          "name": "Reconcile tickets",
+          "effect": "Matches numbered stubs to parcels and checks the collection times in the book. Duplicate numbers stand out immediately."
+        }
+      ],
+      "hook": "Two men have brought the same ticket. The trunk between them is ticking and Arthur recognises the sound of a travelling clock packed in straw.",
+      "art": {
+        "portrait": "d-portrait.png",
+        "overhead": "d-overhead.png",
+        "side": "d-side.png"
+      }
+    },
+    {
+      "id": "e",
+      "base": "Photographer",
+      "occupation": "Photographer",
+      "counterpart": {
+        "name": "The Plate Widow",
+        "mutation": "Eyelid blooms",
+        "guide": "../the-unclaimed/index.html#e"
+      },
+      "name": "Leela Sen",
+      "haunt": "Daylight portrait studio",
+      "description": "Leela gathers her long black braid over one shoulder before she ducks under the focusing cloth. A narrow gold border on her mustard sari catches enough light to spoil a plate, so she pins it back with a plain clip. She counts to three in a voice so steady that even a nervous sitter tends to look straight at her on the last beat.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 16,
+        "wisdom": 15,
+        "charisma": 13,
+        "fortitude": 11,
+        "sanity": 14,
+        "agility": 13
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Break the sightline",
+          "effect": "Swings the studio backdrop across its rail. It hides one person behind it until someone changes position."
+        },
+        {
+          "use": "combat",
+          "name": "Slip the crowd",
+          "effect": "Ducks through the narrow space behind the posing chairs and moves 5 ft. A pursuer carrying a bulky object must put it down or go round."
+        },
+        {
+          "use": "exploration",
+          "name": "Make a likeness",
+          "effect": "With daylight, a prepared plate and a still sitter, takes a portrait. Developing it in the darkroom takes half an hour."
+        },
+        {
+          "use": "exploration",
+          "name": "Read a negative",
+          "effect": "Under a lens, spots scraped emulsion, a second exposure or a retouched face. She needs the original plate to be sure."
+        }
+      ],
+      "hook": "A commission for twenty-six portraits arrived with the mount cards already printed. Each has a birth date and a blank space after a dash.",
+      "art": {
+        "portrait": "e-portrait.png",
+        "overhead": "e-overhead.png",
+        "side": "e-side.png"
+      }
+    },
+    {
+      "id": "f",
+      "base": "Boiler stoker",
+      "occupation": "Boiler stoker",
+      "counterpart": {
+        "name": "The Cinder Husband",
+        "mutation": "Furnace jaw",
+        "guide": "../the-unclaimed/index.html#f"
+      },
+      "name": "Tom Vale",
+      "haunt": "Hospital boiler house",
+      "description": "A pale band circles Tom’s finger under the coal dust. He takes off his wedding ring for work and buttons it into his shirt pocket beside a letter from his wife. Bald, broad and soft spoken, he knows the wards upstairs by the hours they ask for hot water. He keeps the quietest corner of the boiler house free for orderlies on their break.",
+      "health": "1d10",
+      "attributes": {
+        "might": 16,
+        "intellect": 10,
+        "wisdom": 13,
+        "charisma": 11,
+        "fortitude": 16,
+        "sanity": 13,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Cover a retreat",
+          "effect": "Steps between a nearby companion and a pursuer in a narrow passage. The pursuer must pass Might 13 to get by this turn."
+        },
+        {
+          "use": "combat",
+          "name": "Haul clear",
+          "effect": "Moves a willing or helpless neighbour 5 ft away from danger. A heavier adult requires help."
+        },
+        {
+          "use": "exploration",
+          "name": "Trace a complaint",
+          "effect": "Checks the shift log against the ward calls and tells which floors were still occupied after lights out."
+        },
+        {
+          "use": "exploration",
+          "name": "Pass the word",
+          "effect": "Uses the agreed knock for an orderly. A staffed ward answers on the pipe within a minute."
+        }
+      ],
+      "hook": "Someone answers from the closed ward every night. Tom wants the party upstairs while he makes the next call.",
+      "art": {
+        "portrait": "f-portrait.png",
+        "overhead": "f-overhead.png",
+        "side": "f-side.png"
+      }
+    },
+    {
+      "id": "g",
+      "base": "Mudlark",
+      "occupation": "Mudlark",
+      "counterpart": {
+        "name": "The Widow of Low Water",
+        "mutation": "Gill fans",
+        "guide": "../the-unclaimed/index.html#g"
+      },
+      "name": "Nell Frost",
+      "haunt": "Thames ferry steps",
+      "description": "Nell knots her red hair under the collar of a second-hand yellow oilskin. At low water she walks the shingle with her eyes a yard ahead of her boots, sorting the glint of brass from the shine of broken bottles. Since her husband died she has sold everything of his except the wedding band. She turns it round her finger whenever the rent collector calls.",
+      "health": "1d8",
+      "attributes": {
+        "might": 12,
+        "intellect": 12,
+        "wisdom": 16,
+        "charisma": 11,
+        "fortitude": 14,
+        "sanity": 13,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Pick a footing",
+          "effect": "Moves 10 ft across exposed slick stones she knows. Anyone rushing after her makes Agility 12 or falls prone."
+        },
+        {
+          "use": "combat",
+          "name": "Give a hand",
+          "effect": "Helps one neighbour climb from the mud onto the lowest ferry step. Both must have a free hand."
+        },
+        {
+          "use": "exploration",
+          "name": "Work the tide",
+          "effect": "Consults the tide board and points out a safe period to search a particular patch of bank."
+        },
+        {
+          "use": "exploration",
+          "name": "Sort the take",
+          "effect": "Spreads a bucket of finds on a cloth and sorts probable metals by colour and weight. A dealer must confirm anything valuable."
+        }
+      ],
+      "hook": "The ring has to go to the pawnshop today. Nell offers the party a share of a find if they will keep the ticket out of her landlord’s hands.",
+      "art": {
+        "portrait": "g-portrait.png",
+        "overhead": "g-overhead.png",
+        "side": "g-side.png"
+      }
+    },
+    {
+      "id": "h",
+      "base": "Confectioner",
+      "occupation": "Confectioner",
+      "counterpart": {
+        "name": "Mr Sixpence a Pound",
+        "mutation": "Hive skull",
+        "guide": "../the-unclaimed/index.html#h"
+      },
+      "name": "Silas Webb",
+      "haunt": "Refinery sweet shop",
+      "description": "Silas curls his moustache with a sugar-dusted thumb and sells the broken pieces by weight at the end of the day. His brown apron has a separate pocket for every denomination except the farthing, which he gives back in peppermint. He has a good ear for gossip and a bad habit of extending credit to anyone who calls him Mr Webb.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 14,
+        "wisdom": 12,
+        "charisma": 15,
+        "fortitude": 11,
+        "sanity": 12,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Drop the shutter",
+          "effect": "Pulls the serving hatch closed if nobody is leaning through it. Reopening it from his side takes an action."
+        },
+        {
+          "use": "combat",
+          "name": "Scatter the queue",
+          "effect": "Calls out the rear exit and opens the shop gate. Two willing bystanders beside him may move 5 ft towards it."
+        },
+        {
+          "use": "exploration",
+          "name": "Weigh short",
+          "effect": "Checks a parcel on his counter scales against the stated weight. He can demonstrate the discrepancy in front of a witness."
+        },
+        {
+          "use": "exploration",
+          "name": "Trace an order",
+          "effect": "Matches distinctive twists of paper to a packer and checks their daybook for the buyer."
+        }
+      ],
+      "hook": "A hospital order paid for six hundred sweets in individual wrappers. The invoice calls them medicinal lozenges. Silas has never made such a thing.",
+      "art": {
+        "portrait": "h-portrait.png",
+        "overhead": "h-overhead.png",
+        "side": "h-side.png"
+      }
+    },
+    {
+      "id": "i",
+      "base": "Contortionist",
+      "occupation": "Contortionist",
+      "counterpart": {
+        "name": "The Last Encore",
+        "mutation": "Inverted joints",
+        "guide": "../the-unclaimed/index.html#i"
+      },
+      "name": "Ada Tripp",
+      "haunt": "Music hall stage",
+      "description": "Ada keeps her hair short enough to clear the catches on the scenery. The knees of her burgundy costume are darned in three shades of red, each the best match she could find on tour. She rehearses every entrance in daylight and makes the stagehands show her the way down before she will climb anything. Offstage she hates being asked to perform for free.",
+      "health": "1d8",
+      "attributes": {
+        "might": 11,
+        "intellect": 12,
+        "wisdom": 14,
+        "charisma": 15,
+        "fortitude": 13,
+        "sanity": 14,
+        "agility": 18
+      },
+      "movement": {
+        "mode": "climb",
+        "feetPerSecond": 7
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Slip a hold",
+          "effect": "An Agility 12 save lets her twist free of a single ordinary grip and move 5 ft. She cannot do this while carrying someone."
+        },
+        {
+          "use": "combat",
+          "name": "Take the rail",
+          "effect": "Vaults a waist-high barrier with a clear landing and moves 5 ft beyond it. A blocked landing stops her."
+        },
+        {
+          "use": "exploration",
+          "name": "Walk the wings",
+          "effect": "Leads a small party through backstage passages during a scene change without crossing the audience’s view."
+        },
+        {
+          "use": "exploration",
+          "name": "Find the double",
+          "effect": "Examines a stage illusion from the wings and points out where a second performer could enter or leave."
+        }
+      ],
+      "hook": "Her partner missed the matinee, yet the manager paid both halves of the act. Ada wants to know who signed the other receipt.",
+      "art": {
+        "portrait": "i-portrait.png",
+        "overhead": "i-overhead.png",
+        "side": "i-side.png"
+      }
+    },
+    {
+      "id": "j",
+      "base": "Pawnbroker",
+      "occupation": "Pawnbroker",
+      "counterpart": {
+        "name": "The Two Appraisers",
+        "mutation": "Jaw palms",
+        "guide": "../the-unclaimed/index.html#j"
+      },
+      "name": "Alec Moss",
+      "haunt": "Limehouse pawnshop",
+      "description": "Alec’s grey moustache is trimmed with the same care he gives the figures in his pledge book. He saves his plum coat for the counter and keeps his ink-stained cuffs out of sight. One hand holds the goods while the other writes down the customer’s exact words. He can be remarkably generous if no one else is present to see it.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 15,
+        "wisdom": 15,
+        "charisma": 14,
+        "fortitude": 10,
+        "sanity": 12,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Shut the grille",
+          "effect": "Slides the counter grille into place if the track is clear. It blocks reaching hands until opened from inside."
+        },
+        {
+          "use": "combat",
+          "name": "Offer terms",
+          "effect": "Offers an angry customer their property back. If they accept, he spends his turn handing it over and they can leave together."
+        },
+        {
+          "use": "exploration",
+          "name": "Make an appraisal",
+          "effect": "With a lens and scales, estimates a small object’s value and notes signs of repair. Hidden contents remain uncertain."
+        },
+        {
+          "use": "exploration",
+          "name": "Redeem a pledge",
+          "effect": "Checks a ticket against the ledger and fetches the matching parcel if it is still on the shelf."
+        }
+      ],
+      "hook": "A red-haired widow’s ring is listed twice under two different dates. One ticket is in Alec’s own hand. He will open the safe for a discreet witness.",
+      "art": {
+        "portrait": "j-portrait.png",
+        "overhead": "j-overhead.png",
+        "side": "j-side.png"
+      }
+    },
+    {
+      "id": "k",
+      "base": "Salvage diver",
+      "occupation": "Salvage diver",
+      "counterpart": {
+        "name": "The Man in the Green Hood",
+        "mutation": "Kelp hair",
+        "guide": "../the-unclaimed/index.html#k"
+      },
+      "name": "Isaac Green",
+      "haunt": "Salvage barge",
+      "description": "Isaac’s grey beard is clipped short where his diving collar sits. One gold tooth flashes when a new tender asks how long he can hold his breath. He insists on learning a man’s name before trusting him with the other end of a line. On deck he leaves his brass helmet on an upturned crate and draws wrecks in chalk on the boards.",
+      "health": "1d10",
+      "attributes": {
+        "might": 15,
+        "intellect": 13,
+        "wisdom": 16,
+        "charisma": 11,
+        "fortitude": 16,
+        "sanity": 15,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Steady a shipmate",
+          "effect": "Catches an adjacent stumbling person by the coat if he has a hand free. Neither can move farther this turn."
+        },
+        {
+          "use": "combat",
+          "name": "Shelter behind the hatch",
+          "effect": "Steps down the companionway out of sight of the deck. Anyone following must descend single file."
+        },
+        {
+          "use": "exploration",
+          "name": "Survey a wreck",
+          "effect": "With a fitted suit, surface air crew and time at slack water, examines one section of a hull and sketches what he saw afterwards."
+        },
+        {
+          "use": "exploration",
+          "name": "Read a signal",
+          "effect": "Recognises the crew’s agreed line signals and can distinguish a repeated request from random movement in a steady current."
+        }
+      ],
+      "hook": "A salvage contract lists a lighter by its old registration. Isaac remembers seeing that number on a vessel still carrying freight last Thursday.",
+      "art": {
+        "portrait": "k-portrait.png",
+        "overhead": "k-overhead.png",
+        "side": "k-side.png"
+      }
+    },
+    {
+      "id": "l",
+      "base": "Lacemaker",
+      "occupation": "Lacemaker",
+      "counterpart": {
+        "name": "The Bone Milliner",
+        "mutation": "Lace bones",
+        "guide": "../the-unclaimed/index.html#l"
+      },
+      "name": "Ellen Voss",
+      "haunt": "Spitalfields workroom",
+      "description": "Ellen pins her silver hair high so it never falls among the bobbins. The ivory collar on her teal dress is the last piece her sister finished, and she mends it only by window light. Her workroom pays by the inch. Each Thursday she invites the newest hand to measure the finished lengths and say the total out loud.",
+      "health": "1d6",
+      "attributes": {
+        "might": 8,
+        "intellect": 15,
+        "wisdom": 15,
+        "charisma": 12,
+        "fortitude": 10,
+        "sanity": 14,
+        "agility": 12
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Shield the table",
+          "effect": "Tips a padded lace pillow upright to protect a seated neighbour. It absorbs the next 1 damage from a thrown object this turn."
+        },
+        {
+          "use": "combat",
+          "name": "Call the floor",
+          "effect": "Bangs the partition and calls a worker by name. If present next door, that worker opens the connecting door next round."
+        },
+        {
+          "use": "exploration",
+          "name": "Identify a pattern",
+          "effect": "Compares a sample with her order cards. A rare border can narrow a commission to one household."
+        },
+        {
+          "use": "exploration",
+          "name": "Copy a trim",
+          "effect": "With thread, bobbins and a quiet evening, reproduces a few inches of edging for a repair or disguise."
+        }
+      ],
+      "hook": "A funeral order includes collars measured for twenty-six specific necks. Ellen is wearing one of the sample sizes and knows who supplied the measurements.",
+      "art": {
+        "portrait": "l-portrait.png",
+        "overhead": "l-overhead.png",
+        "side": "l-side.png"
+      }
+    },
+    {
+      "id": "m",
+      "base": "Barber",
+      "occupation": "Barber",
+      "counterpart": {
+        "name": "The Backward Barber",
+        "mutation": "Mirror skin",
+        "guide": "../the-unclaimed/index.html#m"
+      },
+      "name": "Len Crow",
+      "haunt": "Pentonville shaving rooms",
+      "description": "Len smooths a stray black curl behind his ear before asking a customer how much to take off. His striped waistcoat is the smartest thing in a room full of cracked tiles. A second mirror gives him a clear view of the waiting bench and the door. He keeps a scrap of every newspaper in which a regular’s name appears.",
+      "health": "1d8",
+      "attributes": {
+        "might": 11,
+        "intellect": 13,
+        "wisdom": 14,
+        "charisma": 15,
+        "fortitude": 12,
+        "sanity": 13,
+        "agility": 14
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Turn the chair",
+          "effect": "Pivots an empty barber chair across a narrow gap. Someone forcing past it this turn spends 5 ft of extra movement."
+        },
+        {
+          "use": "combat",
+          "name": "Watch the door",
+          "effect": "Uses the wall mirror to warn a seated customer of an approach from behind. They can stand before the newcomer reaches them."
+        },
+        {
+          "use": "exploration",
+          "name": "Change a likeness",
+          "effect": "In half an hour, alters a willing client’s hair and sideburns enough to complicate a casual description."
+        },
+        {
+          "use": "exploration",
+          "name": "Place a regular",
+          "effect": "Checks a dated clipping against the appointment slate to recall who shared the waiting bench that day."
+        }
+      ],
+      "hook": "Three clients have asked to be shaved exactly like the same man in a photograph. The fourth customer is the man himself.",
+      "art": {
+        "portrait": "m-portrait.png",
+        "overhead": "m-overhead.png",
+        "side": "m-side.png"
+      }
+    },
+    {
+      "id": "n",
+      "base": "Seamstress",
+      "occupation": "Seamstress",
+      "counterpart": {
+        "name": "The Red Baster",
+        "mutation": "Needle quills",
+        "guide": "../the-unclaimed/index.html#n"
+      },
+      "name": "Lin Fong",
+      "haunt": "Dockside alteration room",
+      "description": "Lin wears her navy jacket buttoned to the throat and keeps a twist of red thread in the cuff for temporary seams. She inherited the business from her aunt along with a book of measurements dating back twenty years. Dockers leave notes in the linings of work clothes because they know she always checks the pockets before returning a coat.",
+      "health": "1d8",
+      "attributes": {
+        "might": 11,
+        "intellect": 15,
+        "wisdom": 16,
+        "charisma": 11,
+        "fortitude": 12,
+        "sanity": 14,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Slip the sleeve",
+          "effect": "If grabbed by a loose outer garment, leaves it in the other person’s hands and steps 5 ft away."
+        },
+        {
+          "use": "combat",
+          "name": "Open the passage",
+          "effect": "Sweeps the hanging coats to one side so a companion can use the narrow passage behind the rack."
+        },
+        {
+          "use": "exploration",
+          "name": "Find a change",
+          "effect": "Examines the stitching of a garment for fresh work, letting out, hidden pockets or a transferred label."
+        },
+        {
+          "use": "exploration",
+          "name": "Baste a fit",
+          "effect": "With ten minutes and a willing wearer, makes a borrowed uniform look convincing at a distance. Close inspection reveals the red thread."
+        }
+      ],
+      "hook": "A constable has paid to have a civilian coat let out to fit over his uniform. In the lining Lin found a telegram addressed to a clerk on Downing Street.",
+      "art": {
+        "portrait": "n-portrait.png",
+        "overhead": "n-overhead.png",
+        "side": "n-side.png"
+      }
+    },
+    {
+      "id": "o",
+      "base": "Parish rector",
+      "occupation": "Parish rector",
+      "counterpart": {
+        "name": "The Rector of Hollow Men",
+        "mutation": "Organ pipes",
+        "guide": "../the-unclaimed/index.html#o"
+      },
+      "name": "Joel Gale",
+      "haunt": "Church organ loft",
+      "description": "Joel leans forward to hear a quiet voice and often forgets to straighten again. His white collar is always a little crooked. As a young curate he played the organ whenever the parish could not pay a musician, and he still goes upstairs to practise after evensong. His most reliable congregation consists of three women who come to help with the accounts.",
+      "health": "1d6",
+      "attributes": {
+        "might": 8,
+        "intellect": 15,
+        "wisdom": 16,
+        "charisma": 17,
+        "fortitude": 10,
+        "sanity": 15,
+        "agility": 9
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Ask for quiet",
+          "effect": "Calls a parishioner by name. A willing listener can break off the quarrel and move 5 ft to his side."
+        },
+        {
+          "use": "combat",
+          "name": "Lead the way out",
+          "effect": "Holds open a familiar side door and guides two nearby bystanders through it before following."
+        },
+        {
+          "use": "exploration",
+          "name": "Check the register",
+          "effect": "Finds a recorded baptism, marriage or burial by name and year. Later alterations can be compared with the clerk’s copy."
+        },
+        {
+          "use": "exploration",
+          "name": "Find a witness",
+          "effect": "Uses the seating plan and choir rota to identify who would have seen the vestry door during a particular service."
+        }
+      ],
+      "hook": "Someone has left a burial form for a man Joel married this morning. The groom is upstairs helping him tune the organ.",
+      "art": {
+        "portrait": "o-portrait.png",
+        "overhead": "o-overhead.png",
+        "side": "o-side.png"
+      }
+    },
+    {
+      "id": "p",
+      "base": "Ward nurse",
+      "occupation": "Ward nurse",
+      "counterpart": {
+        "name": "The Second Mother",
+        "mutation": "Pouch gestation",
+        "guide": "../the-unclaimed/index.html#p"
+      },
+      "name": "Dorothy Linn",
+      "haunt": "Charity infirmary",
+      "description": "Dorothy pins her watch upside down on her green dress so she can read it at a glance. A watchmaker in Clerkenwell taught her to check it against the public clock every morning. She calls patients by their surnames because the beds change more often than the people do. Her neatest handwriting is reserved for corrections to the admissions book.",
+      "health": "1d8",
+      "attributes": {
+        "might": 11,
+        "intellect": 15,
+        "wisdom": 17,
+        "charisma": 13,
+        "fortitude": 13,
+        "sanity": 16,
+        "agility": 12
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Clear the bedside",
+          "effect": "Wheels an empty screen between a patient and a disturbance. It blocks sight until moved and offers no protection from a blow."
+        },
+        {
+          "use": "combat",
+          "name": "Assist a withdrawal",
+          "effect": "Supports a willing injured person on level ground. Together they move 5 ft without the patient needing a free hand."
+        },
+        {
+          "use": "exploration",
+          "name": "Compare the charts",
+          "effect": "Checks dated observations and bed transfers for entries copied across patients. She can identify the reporting nurse by initials."
+        },
+        {
+          "use": "exploration",
+          "name": "Time a round",
+          "effect": "Using her watch and the duty sheet, reconstructs the interval between two ward visits to the nearest five minutes."
+        }
+      ],
+      "hook": "Every watch sent to the Clerkenwell repairer carries the same pencilled time on its ticket. Dorothy’s still runs perfectly and she never sent it away.",
+      "art": {
+        "portrait": "p-portrait.png",
+        "overhead": "p-overhead.png",
+        "side": "p-side.png"
+      }
+    },
+    {
+      "id": "q",
+      "base": "Hatter",
+      "occupation": "Hatter",
+      "counterpart": {
+        "name": "The Felt King",
+        "mutation": "Quicksilver limbs",
+        "guide": "../the-unclaimed/index.html#q"
+      },
+      "name": "Samuel Clay",
+      "haunt": "Hatters’ drying loft",
+      "description": "Samuel’s own black top hat is soft at the brim from years of greeting customers. He wears it with a russet waistcoat and refuses his assistant’s suggestions that it might be time for a replacement. His fitting book records the tilt of a customer’s hat as carefully as its size. He says the difference is where a man’s vanity lives.",
+      "health": "1d8",
+      "attributes": {
+        "might": 11,
+        "intellect": 14,
+        "wisdom": 14,
+        "charisma": 15,
+        "fortitude": 12,
+        "sanity": 13,
+        "agility": 13
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Block the aisle",
+          "effect": "Pulls a light stack of empty hatboxes across a narrow passage. Clearing them takes one action."
+        },
+        {
+          "use": "combat",
+          "name": "Step aside",
+          "effect": "Moves behind a fitting stand when approached from the front. A pursuer must circle it to close the last 5 ft."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a measure",
+          "effect": "Checks a hat against a customer’s recorded measurements and notes packing that would let a smaller head wear it."
+        },
+        {
+          "use": "exploration",
+          "name": "Dress the part",
+          "effect": "Selects a plausible hat for a visitor’s intended trade and district from available stock. It will not fool an acquaintance."
+        }
+      ],
+      "hook": "A customer has ordered three copies of his favourite hat, each padded to a different size. The assistant remembers delivering the first to a barber.",
+      "art": {
+        "portrait": "q-portrait.png",
+        "overhead": "q-overhead.png",
+        "side": "q-side.png"
+      }
+    },
+    {
+      "id": "r",
+      "base": "Cemetery gardener",
+      "occupation": "Cemetery gardener",
+      "counterpart": {
+        "name": "The Parish Orchard",
+        "mutation": "Root feet",
+        "guide": "../the-unclaimed/index.html#r"
+      },
+      "name": "Martha Reed",
+      "haunt": "Cemetery greenhouse",
+      "description": "Martha wears a maroon dress faded almost brown at the hem and a wool shawl pinned clear of her hands. Damp soil always seems to find its way into her grey curls. She keeps the grounds by the old parish map, pencilling in each change herself. She can tell which families have moved away by the spring bulbs that go undivided.",
+      "health": "1d10",
+      "attributes": {
+        "might": 14,
+        "intellect": 12,
+        "wisdom": 17,
+        "charisma": 12,
+        "fortitude": 15,
+        "sanity": 15,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Take the wicket",
+          "effect": "Slips through a narrow garden gate and pulls it closed. Anyone following spends an action lifting the latch."
+        },
+        {
+          "use": "combat",
+          "name": "Lead to shelter",
+          "effect": "Guides one companion 10 ft behind a dense hedge along a path hidden from the main walk."
+        },
+        {
+          "use": "exploration",
+          "name": "Read the beds",
+          "effect": "Compares soil colour, tool marks and disturbed roots to distinguish a recent digging from an old patch of subsidence."
+        },
+        {
+          "use": "exploration",
+          "name": "Locate a plot",
+          "effect": "Uses her annotated map to trace a renumbered grave or find where the former boundary ran."
+        }
+      ],
+      "hook": "A row of fresh cuts runs across the old boundary towards the hospital wall. The sexton’s book shows no work ordered there.",
+      "art": {
+        "portrait": "r-portrait.png",
+        "overhead": "r-overhead.png",
+        "side": "r-side.png"
+      }
+    },
+    {
+      "id": "s",
+      "base": "Barrister",
+      "occupation": "Barrister",
+      "counterpart": {
+        "name": "Counsel for Both Sides",
+        "mutation": "Split face",
+        "guide": "../the-unclaimed/index.html#s"
+      },
+      "name": "Horace Fitch",
+      "haunt": "Assize court",
+      "description": "Horace smooths the white bands below his chin before he asks a question he already knows the answer to. He has a long clean-shaven face, a carefully powdered wig and a private terror of losing his place. Two ribbons divide his briefs, one for his case and one for the strongest case against it. He welcomes a contradiction in private.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 17,
+        "wisdom": 14,
+        "charisma": 17,
+        "fortitude": 11,
+        "sanity": 13,
+        "agility": 11
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Call the usher",
+          "effect": "In court, points out a disturbance to the duty usher, who approaches next round if free."
+        },
+        {
+          "use": "combat",
+          "name": "Ask for terms",
+          "effect": "Offers to record a grievance in front of witnesses. If both sides agree, each gets one uninterrupted sentence while he takes notes."
+        },
+        {
+          "use": "exploration",
+          "name": "Test a statement",
+          "effect": "Sets two written accounts side by side and identifies a claim that can be checked independently."
+        },
+        {
+          "use": "exploration",
+          "name": "Trace a filing",
+          "effect": "With access to the court clerk and the cause book, finds the solicitor who lodged a petition and its filing date."
+        }
+      ],
+      "hook": "A petition for twenty-six declarations of death lacks a single date of disappearance. Horace needs someone to visit the first name before the hearing.",
+      "art": {
+        "portrait": "s-portrait.png",
+        "overhead": "s-overhead.png",
+        "side": "s-side.png"
+      }
+    },
+    {
+      "id": "t",
+      "base": "Opera singer",
+      "occupation": "Opera singer",
+      "counterpart": {
+        "name": "The Silent Prima Donna",
+        "mutation": "Throat hands",
+        "guide": "../the-unclaimed/index.html#t"
+      },
+      "name": "Clara Marr",
+      "haunt": "Opera dressing room",
+      "description": "Clara removes one pearl earring when she warms up so she can hear the accompanist without the little click against her jaw. Her auburn hair is pinned high above a violet gown, and her dressing table is littered with pencil stubs. She writes disputed lyrics in the margin of her score where the manager cannot quietly exchange a loose page.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 13,
+        "wisdom": 15,
+        "charisma": 18,
+        "fortitude": 13,
+        "sanity": 13,
+        "agility": 12
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Project a warning",
+          "effect": "Calls a short warning across a noisy hall. Anyone in earshot who understands it can turn to face the disturbance."
+        },
+        {
+          "use": "combat",
+          "name": "Drop the curtain",
+          "effect": "Gives the rehearsed emergency cue. If the stage crew are present, the curtain descends next round, breaking sight across the stage."
+        },
+        {
+          "use": "exploration",
+          "name": "Hold the room",
+          "effect": "With an accompanist and a receptive audience, keeps attention onstage for a short song while a companion crosses the wings."
+        },
+        {
+          "use": "exploration",
+          "name": "Recall a change",
+          "effect": "Compares the sung version of a line with her annotated score and names the rehearsal when it changed."
+        }
+      ],
+      "hook": "A verse thanking the hospital governors has been added without her consent. Its first letters spell the name of a nurse.",
+      "art": {
+        "portrait": "t-portrait.png",
+        "overhead": "t-overhead.png",
+        "side": "t-side.png"
+      }
+    },
+    {
+      "id": "u",
+      "base": "Undertaker",
+      "occupation": "Undertaker",
+      "counterpart": {
+        "name": "The Black Canopy",
+        "mutation": "Umbrella ribs",
+        "guide": "../the-unclaimed/index.html#u"
+      },
+      "name": "Abel Snow",
+      "haunt": "Cemetery gates",
+      "description": "Abel is tall enough to spot the last carriage over the shoulders of a crowd. Rain beads on his long grey sideburns and the brim of his black top hat. He notes every passenger before he closes a carriage door because a family once left an elderly aunt behind. A folded umbrella under his arm means he is willing to talk.",
+      "health": "1d8",
+      "attributes": {
+        "might": 12,
+        "intellect": 13,
+        "wisdom": 15,
+        "charisma": 14,
+        "fortitude": 13,
+        "sanity": 15,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Make a passage",
+          "effect": "Signals two willing bearers to stand apart. One companion can move 5 ft through the gap before the line reforms."
+        },
+        {
+          "use": "combat",
+          "name": "Offer cover",
+          "effect": "Opens his umbrella to shield a nearby face from onlookers on one side until he moves or lowers it."
+        },
+        {
+          "use": "exploration",
+          "name": "Reconstruct a route",
+          "effect": "Consults the procession order and coach receipts to trace stops between the chapel and the gate."
+        },
+        {
+          "use": "exploration",
+          "name": "Count the mourners",
+          "effect": "Matches carriage seats to his passenger list and identifies an extra rider or a missing return fare."
+        }
+      ],
+      "hook": "One carriage came back with wet clay on the seats. The driver says it never left the paved road and Abel will vouch for every passenger but one.",
+      "art": {
+        "portrait": "u-portrait.png",
+        "overhead": "u-overhead.png",
+        "side": "u-side.png"
+      }
+    },
+    {
+      "id": "v",
+      "base": "Glass inspector",
+      "occupation": "Glass inspector",
+      "counterpart": {
+        "name": "The Claret Sister",
+        "mutation": "Vitreous veins",
+        "guide": "../the-unclaimed/index.html#v"
+      },
+      "name": "Vera King",
+      "haunt": "Glassworks annealing room",
+      "description": "Vera has cut her black hair level with her jaw to keep it out of her eyes. At the inspection bench she turns each bottle twice, once against a pale card and once against the crimson sleeve of her dress. She rejects more glass than the other inspectors. The women packing the crates insist on her mark before they will put their names to a shipment.",
+      "health": "1d8",
+      "attributes": {
+        "might": 11,
+        "intellect": 16,
+        "wisdom": 15,
+        "charisma": 11,
+        "fortitude": 13,
+        "sanity": 13,
+        "agility": 13
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Warn of glass",
+          "effect": "Spots a clear path through a spill and directs one ally 5 ft along it. The path must be visible from her position."
+        },
+        {
+          "use": "combat",
+          "name": "Roll the screen",
+          "effect": "Moves the workshop screen across the inspection bay. Anyone on the far side must step around it to see her bench."
+        },
+        {
+          "use": "exploration",
+          "name": "Match a batch",
+          "effect": "Compares mould seams and maker’s marks against retained samples to narrow down the shift that produced a bottle."
+        },
+        {
+          "use": "exploration",
+          "name": "Check the tally",
+          "effect": "Reconciles rejected bottles with the returns ledger. She can show which crates left without inspection."
+        }
+      ],
+      "hook": "A shipment of hospital tonic carries her inspection mark. Vera has the matching batch of empty bottles still sealed in the returns cage.",
+      "art": {
+        "portrait": "v-portrait.png",
+        "overhead": "v-overhead.png",
+        "side": "v-side.png"
+      }
+    },
+    {
+      "id": "w",
+      "base": "Cabman",
+      "occupation": "Cabman",
+      "counterpart": {
+        "name": "The Knacker’s Cab",
+        "mutation": "Wheel wrists",
+        "guide": "../the-unclaimed/index.html#w"
+      },
+      "name": "Alf Finch",
+      "haunt": "Hackney carriage yard",
+      "description": "Alf pushes a greasy flat cap up with the back of his wrist whenever he thinks a fare is lying. He rolls his striped sleeves to the same height and combs his brown moustache between journeys. He knows half the night porters in London by their boots. A young mare called Button gets the first apple of every shift.",
+      "health": "1d10",
+      "attributes": {
+        "might": 15,
+        "intellect": 11,
+        "wisdom": 15,
+        "charisma": 13,
+        "fortitude": 15,
+        "sanity": 12,
+        "agility": 12
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Get aboard",
+          "effect": "Helps an adjacent willing passenger into a stationary cab and closes the door. Boarding requires an empty seat."
+        },
+        {
+          "use": "combat",
+          "name": "Hold the horse",
+          "effect": "On a Wisdom 11 save, settles his startled mare long enough for one passenger to get clear before the cab moves."
+        },
+        {
+          "use": "exploration",
+          "name": "Read a journey",
+          "effect": "Uses the fare book, road closures and time of day to decide whether a claimed journey was possible."
+        },
+        {
+          "use": "exploration",
+          "name": "Ask at the rank",
+          "effect": "Spends a quarter hour comparing notes with other drivers about an unusual passenger or carriage. He needs a place and approximate time."
+        }
+      ],
+      "hook": "A hospital van has been using his cab number at night. Alf wants a witness at the rank while he goes to protest the fines.",
+      "art": {
+        "portrait": "w-portrait.png",
+        "overhead": "w-overhead.png",
+        "side": "w-side.png"
+      }
+    },
+    {
+      "id": "x",
+      "base": "Orchestral percussionist",
+      "occupation": "Orchestral percussionist",
+      "counterpart": {
+        "name": "The Interval",
+        "mutation": "Xylophonic ribs",
+        "guide": "../the-unclaimed/index.html#x"
+      },
+      "name": "Walter Price",
+      "haunt": "Orchestra pit",
+      "description": "Walter ties his red bow by touch and keeps his silver hair cropped close. In the pit he counts the long rests with one thumb against the side of his forefinger. Years of deputising at short notice have taught him to mark the exits before he unpacks his music. His favourite pupils are the ones who can bear to wait for their entrance.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 14,
+        "wisdom": 17,
+        "charisma": 13,
+        "fortitude": 12,
+        "sanity": 15,
+        "agility": 14
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Sound the stop",
+          "effect": "Plays the company’s stop signal on the nearest drum. The musicians fall quiet if they hear it, allowing a warning to carry."
+        },
+        {
+          "use": "combat",
+          "name": "Mind the drop",
+          "effect": "Catches the sleeve of a willing person about to step backwards into the pit and guides them 5 ft along the lip."
+        },
+        {
+          "use": "exploration",
+          "name": "Place a noise",
+          "effect": "Checks the running order in his part book to say which passage could have masked a particular sound."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep a cue",
+          "effect": "Counts a rehearsed interval and gives a discreet nod to someone who can see him, even during a loud performance."
+        }
+      ],
+      "hook": "An extra four bars appear in every part except Clara’s. Walter saw a stagehand cross to the private boxes during those bars at rehearsal.",
+      "art": {
+        "portrait": "x-portrait.png",
+        "overhead": "x-overhead.png",
+        "side": "x-side.png"
+      }
+    },
+    {
+      "id": "y",
+      "base": "Baker",
+      "occupation": "Baker",
+      "counterpart": {
+        "name": "The Daily Bread",
+        "mutation": "Yeast blisters",
+        "guide": "../the-unclaimed/index.html#y"
+      },
+      "name": "Bess Lane",
+      "haunt": "Co-operative bakehouse",
+      "description": "Bess tucks ginger curls under a floury cap and writes each oven time on the slate before she takes off her apron. Her freckles show through the dust by the end of the morning rush. She keeps a weekly tally of loaves returned uneaten and sends a neighbour round to check on anyone who misses two deliveries. She always goes herself on Sundays.",
+      "health": "1d10",
+      "attributes": {
+        "might": 13,
+        "intellect": 12,
+        "wisdom": 14,
+        "charisma": 14,
+        "fortitude": 15,
+        "sanity": 13,
+        "agility": 11
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Shut the half-door",
+          "effect": "Closes the lower half of the shop door to slow a rush. A pursuer spends an action opening it or passes Agility 12 to vault it."
+        },
+        {
+          "use": "combat",
+          "name": "Back way out",
+          "effect": "Leads one companion 10 ft along the delivery aisle to the yard if the racks are in their usual places."
+        },
+        {
+          "use": "exploration",
+          "name": "Trace a loaf",
+          "effect": "Recognises the scoring pattern of her own shift and checks a delivery slip against the count on her slate."
+        },
+        {
+          "use": "exploration",
+          "name": "Make the rounds",
+          "effect": "Takes a basket along the usual route and discreetly asks after a missing customer. A full circuit takes an hour."
+        }
+      ],
+      "hook": "Every household on one landing returned yesterday’s bread. Today the door numbers have been painted out and a hospital orderly is collecting the basket.",
+      "art": {
+        "portrait": "y-portrait.png",
+        "overhead": "y-overhead.png",
+        "side": "y-side.png"
+      }
+    },
+    {
+      "id": "z",
+      "base": "Galvanising worker",
+      "occupation": "Galvanising worker",
+      "counterpart": {
+        "name": "The White Rust Queen",
+        "mutation": "Zinc armour",
+        "guide": "../the-unclaimed/index.html#z"
+      },
+      "name": "Florence North",
+      "haunt": "Galvanising yard",
+      "description": "Florence has closely cropped hair and a square chin that rises a fraction whenever the foreman says the books balance. Her leather apron is patched at the waist where she leans against the counting bench. The crew chose her to check the Friday envelopes after she spotted a short payment by the weight of the coins. She makes everyone count their own twice.",
+      "health": "1d10",
+      "attributes": {
+        "might": 16,
+        "intellect": 13,
+        "wisdom": 15,
+        "charisma": 14,
+        "fortitude": 16,
+        "sanity": 14,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Stand together",
+          "effect": "Calls an adjacent willing colleague to her side. While both hold a narrow opening, a pursuer needs Might 14 to force a way through."
+        },
+        {
+          "use": "combat",
+          "name": "Lift clear",
+          "effect": "With a second adult, shifts a fallen crate off a trapped neighbour. Both helpers spend their action and need firm footing."
+        },
+        {
+          "use": "exploration",
+          "name": "Check the pay",
+          "effect": "Compares the envelopes with the shift slate and flags deductions, duplicate names or pay assigned to absent workers."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a vote",
+          "effect": "Gathers the crew at a break and asks who will put their name to a statement. The foreman’s presence makes some abstain."
+        }
+      ],
+      "hook": "Unopened pay packets hang on the gate for workers who are plainly on shift. Florence wants a clerk to record their names before the foreman takes them down.",
+      "art": {
+        "portrait": "z-portrait.png",
+        "overhead": "z-overhead.png",
+        "side": "z-side.png"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1343 @@
+{
+  "title": "The Unclaimed",
+  "setting": "London, 1890–1920",
+  "notes": [
+    "Roll health once per mutant. Might measures strength and Intellect measures reasoning. Speed gives the featured mode in feet per second.",
+    "Choose one action at a time. Allow 2 seconds for a combat action and 5 ft of reach unless specified. An attribute followed by a number calls for a save against that difficulty. Success avoids the listed harm.",
+    "For a stand-alone game, roll a d20 plus half the difference between the attribute and 10, rounding down. Meet or beat the difficulty. At zero health the creature is out of the scene."
+  ],
+  "trails": [
+    {
+      "title": "The petition",
+      "order": [
+        "z",
+        "a",
+        "s",
+        "n"
+      ],
+      "lead": "Collect a pay packet at the galvanising yard. Trace the death notice to the court, then let the seamstress feel who is signing for the missing."
+    },
+    {
+      "title": "A bed kept warm",
+      "order": [
+        "f",
+        "b",
+        "p",
+        "x"
+      ],
+      "lead": "Follow the tapping from the boiler house to the laundry. Take a stopped watch to the nurse and bring the musician to the ward above."
+    },
+    {
+      "title": "The wedding band",
+      "order": [
+        "j",
+        "g",
+        "k",
+        "w"
+      ],
+      "lead": "Redeem the ring, find its owner under the ferry and follow the diver’s line. The cabman knows where the cargo went ashore."
+    }
+  ],
+  "entries": [
+    {
+      "id": "a",
+      "base": "Antlered nerves",
+      "mutation": "Antlered nerves",
+      "name": "The Dead Letter Stag",
+      "haunt": "Downing Street Telegraph Office",
+      "description": "Edwin Pike still takes off his spectacles to get through a doorway. The rest of his head takes rather longer. His skull has forked into a rack of copper nerves, carrying the halves of his face apart as the tines grow. Blue sparks jump the gap where his forehead was. A telegram makes the little teeth along the branches chatter. The night he received his own death notice, he tore up the office floor looking for the sender.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 17,
+        "wisdom": 14,
+        "charisma": 9,
+        "fortitude": 11,
+        "sanity": 7,
+        "agility": 13
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Cross the lines",
+          "effect": "One person within 15 ft touching metal makes Fortitude 12 or takes 1d4 electrical and lets go."
+        },
+        {
+          "use": "combat",
+          "name": "Overload",
+          "effect": "Once per scene, every listener within 10 ft makes Intellect 12 or spends their next action speaking the same string of numbers."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a wire",
+          "effect": "Stands still for a minute to recite traffic on the nearest line. Two simultaneous messages come out interleaved."
+        },
+        {
+          "use": "exploration",
+          "name": "Request a repeat",
+          "effect": "Say “Pike, take this down” and he offers a cuff for dictation. He can send one sentence to the last office he heard."
+        }
+      ],
+      "hook": "His death notice was transmitted from a room in Scotland Yard that has no telegraph key. Edwin wants a living witness at each end before he answers it.",
+      "art": {
+        "portrait": "a-portrait.png",
+        "overhead": "a-overhead.png",
+        "side": "a-side.png"
+      }
+    },
+    {
+      "id": "b",
+      "base": "Bellows lungs",
+      "mutation": "Bellows lungs",
+      "name": "Mother Monday",
+      "haunt": "Parish steam laundry",
+      "description": "Ruth Bell takes one breath at the beginning of a shift and lets it out in instalments. Her ribs have opened like the doors of a cabinet. Between them, vast red lungs expand in wet pleats, each with a row of mouths along its hem. At full pressure her grey head all but disappears into the folds. Shut the steam off too quickly and the mouths scream in the voices of the women lost in the washhouse.",
+      "health": "1d10",
+      "attributes": {
+        "might": 16,
+        "intellect": 11,
+        "wisdom": 15,
+        "charisma": 14,
+        "fortitude": 17,
+        "sanity": 10,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Scalding sigh",
+          "effect": "Creatures in a 10 ft cone make Agility 12 or take 1d4 heat. Cold air replaces steam after a second use."
+        },
+        {
+          "use": "combat",
+          "name": "Draw in",
+          "effect": "Loose cloth and one person within 10 ft slide to her side unless the person passes Might 13. A tied line holds fast."
+        },
+        {
+          "use": "exploration",
+          "name": "Clear the room",
+          "effect": "Inhales a roomful of smoke in ten seconds. She needs an open window to vent it safely."
+        },
+        {
+          "use": "exploration",
+          "name": "Air a grievance",
+          "effect": "Hand her a marked laundry ticket and she breathes the owner’s last words at the washhouse into the matching sheet."
+        }
+      ],
+      "hook": "Someone is buying back every ticket from the fatal shift. Ruth offers the last bundle to anyone who will deliver the messages in person.",
+      "art": {
+        "portrait": "b-portrait.png",
+        "overhead": "b-overhead.png",
+        "side": "b-side.png"
+      }
+    },
+    {
+      "id": "c",
+      "base": "Candleflesh",
+      "mutation": "Candleflesh",
+      "name": "The Farthing Vigil",
+      "haunt": "Chapel of rest",
+      "description": "For thirty years Agnes Shaw sat up with the dead. Now she burns beside them. The left side of her face has run down her black gown in thick ivory ropes. An eye peers from the wax at her waist, following every movement of the snuffer. She presses her softening hands into her husband’s death mask each night. When the candles in her fingers catch, his lips begin to move.",
+      "health": "1d8",
+      "attributes": {
+        "might": 8,
+        "intellect": 13,
+        "wisdom": 16,
+        "charisma": 15,
+        "fortitude": 10,
+        "sanity": 14,
+        "agility": 7
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 3
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Seal the fingers",
+          "effect": "Agility 12 or hot wax binds one hand closed for one turn and deals 1d3 heat."
+        },
+        {
+          "use": "combat",
+          "name": "Douse the chapel",
+          "effect": "Once per vigil, draws all open flames within 20 ft into her crown. Anyone watching makes Fortitude 11 or loses sight for one turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a likeness",
+          "effect": "Cups a face for a minute and keeps its impression in her palms until warm again. Cool water sets it for a day."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep watch",
+          "effect": "Given a name, burns one wick until its owner next draws breath. A living sleeper snuffs it almost at once."
+        }
+      ],
+      "hook": "A coffin is due for burial at dawn. Its occupant’s wick goes out every forty seconds, and the undertaker has begun paying for extra candles.",
+      "art": {
+        "portrait": "c-portrait.png",
+        "overhead": "c-overhead.png",
+        "side": "c-side.png"
+      }
+    },
+    {
+      "id": "d",
+      "base": "Double spine",
+      "mutation": "Double spine",
+      "name": "The Left Luggage Man",
+      "haunt": "Terminus cloakroom",
+      "description": "Arthur Dell’s spine has come unfastened like a cheap travelling case. Two humps of vertebrae grind together, trapping his head sideways between them. His four arms bend twice between cuff and shoulder. Offer a claim slip and the upper hands surrender the parcel while the lower pair fight to keep it. Arthur apologises throughout, even when the parcel is a person.",
+      "health": "1d12",
+      "attributes": {
+        "might": 18,
+        "intellect": 10,
+        "wisdom": 12,
+        "charisma": 8,
+        "fortitude": 16,
+        "sanity": 8,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Check a coat",
+          "effect": "Might 13 or the lower hands hold the target by their clothes. Shed the garment or spend an action to get free."
+        },
+        {
+          "use": "combat",
+          "name": "Return to sender",
+          "effect": "Push a held target 10 ft into clear space, releasing them. Agility 12 or land prone and take 1d4 crushing."
+        },
+        {
+          "use": "exploration",
+          "name": "Balance the load",
+          "effect": "Carries two adults upstairs at walking pace if each holds a matching numbered slip."
+        },
+        {
+          "use": "exploration",
+          "name": "Sort by memory",
+          "effect": "Blindfolded, matches a handle to the last hand that carried it. Identical gloves confuse the lower pair."
+        }
+      ],
+      "hook": "There are two claims on a trunk addressed to the morgue. Ask Arthur to weigh it and he whispers that it has been getting lighter with every breath.",
+      "art": {
+        "portrait": "d-portrait.png",
+        "overhead": "d-overhead.png",
+        "side": "d-side.png"
+      }
+    },
+    {
+      "id": "e",
+      "base": "Eyelid blooms",
+      "mutation": "Eyelid blooms",
+      "name": "The Plate Widow",
+      "haunt": "Photographer’s skylight",
+      "description": "Leela Sen still counts to three before she looks at anyone. Above the counting lips, her head has opened into a bouquet of fleshy pink eyelids. Each flower blinks at a different age. One shows the room when the wallpaper was new. Another has seen the building come down. A single black braid hangs from the mass. At the sight of a flash the flowers whip round to bury their lashes in the photographer’s eyes.",
+      "health": "1d8",
+      "attributes": {
+        "might": 8,
+        "intellect": 16,
+        "wisdom": 17,
+        "charisma": 12,
+        "fortitude": 10,
+        "sanity": 9,
+        "agility": 14
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Burn in",
+          "effect": "A watcher within 20 ft makes Wisdom 13 or sees an old version of the room and cannot distinguish present targets until their next turn."
+        },
+        {
+          "use": "combat",
+          "name": "Scatter pollen",
+          "effect": "One creature within 5 ft makes Fortitude 11 or takes 1d3 irritation damage and must blink away tears before moving."
+        },
+        {
+          "use": "exploration",
+          "name": "Expose yesterday",
+          "effect": "Offer a sitter’s name and keep still for three counts. One iris shows their last visit to this room."
+        },
+        {
+          "use": "exploration",
+          "name": "Catch a future",
+          "effect": "A bud opens on one possible consequence of moving an object. Pluck it and that eye never opens again."
+        }
+      ],
+      "hook": "Leela sees a constable collecting a portrait tomorrow. The sitter has been dead for ten years and is waiting patiently on the stairs.",
+      "art": {
+        "portrait": "e-portrait.png",
+        "overhead": "e-overhead.png",
+        "side": "e-side.png"
+      }
+    },
+    {
+      "id": "f",
+      "base": "Furnace jaw",
+      "mutation": "Furnace jaw",
+      "name": "The Cinder Husband",
+      "haunt": "Hospital boiler house",
+      "description": "Tom Vale’s wedding ring has melted round one of his teeth. His lower jaw now reaches his belt, a cage of black bars around a fire so bright that his cheeks shine like cracked porcelain. His wife knows his moods by the colour on the ceiling. She brings him coal wrapped in old love letters. When the pipes upstairs go cold, he stops recognising her and starts looking for something dry enough to burn.",
+      "health": "1d12",
+      "attributes": {
+        "might": 17,
+        "intellect": 9,
+        "wisdom": 13,
+        "charisma": 10,
+        "fortitude": 18,
+        "sanity": 8,
+        "agility": 9
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Grate bite",
+          "effect": "Agility 13 or take 1d6 heat. A cold jaw deals only 1d3 crushing."
+        },
+        {
+          "use": "combat",
+          "name": "Rake the fire",
+          "effect": "Once per feeding, coughs embers over a 5 ft patch within 15 ft. The first person crossing it this round takes 1d4 heat."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep up steam",
+          "effect": "Heats a cold water tank in ten minutes by humming against its side. Afterwards he needs fuel."
+        },
+        {
+          "use": "exploration",
+          "name": "Read the ashes",
+          "effect": "Feed him a folded note and he repeats the words in the writer’s cadence. His wife’s handwriting quiets him immediately."
+        }
+      ],
+      "hook": "The ward above was closed last winter. Tom keeps the beds warm because every evening someone taps the pipes for more heat.",
+      "art": {
+        "portrait": "f-portrait.png",
+        "overhead": "f-overhead.png",
+        "side": "f-side.png"
+      }
+    },
+    {
+      "id": "g",
+      "base": "Gill fans",
+      "mutation": "Gill fans",
+      "name": "The Widow of Low Water",
+      "haunt": "Thames ferry piles",
+      "description": "The first man to find Nell Frost thought a red anemone had caught a woman by the chin. Then the two fans opened and a hundred fingerlike gills began to pick the lice from his coat. Her head is pinched between them, red hair waving like an afterthought. She pawned her wedding band the morning she drowned and still searches every passing hand for it.",
+      "health": "1d10",
+      "attributes": {
+        "might": 13,
+        "intellect": 12,
+        "wisdom": 17,
+        "charisma": 8,
+        "fortitude": 15,
+        "sanity": 9,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "swim",
+        "feetPerSecond": 14
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Drag for gold",
+          "effect": "One swimmer within 10 ft makes Might 13 or is drawn 5 ft towards her and loses a loose trinket."
+        },
+        {
+          "use": "combat",
+          "name": "Close the fans",
+          "effect": "An adjacent target makes Agility 12 or takes 1d4 crushing and is blinded by gill threads until they withdraw at least 5 ft."
+        },
+        {
+          "use": "exploration",
+          "name": "Taste the mud",
+          "effect": "Filters a handful of silt and spits out a bead of every metal present. Gold makes her weep."
+        },
+        {
+          "use": "exploration",
+          "name": "Find a crossing",
+          "effect": "A brass ring buys a guided swim through the piles at slack tide. Pull away early and she takes the ring finger for a second fare."
+        }
+      ],
+      "hook": "A pawnbroker offers the party a ring engraved with Nell’s name. He wants the mud under the ferry tested before the police drag it.",
+      "art": {
+        "portrait": "g-portrait.png",
+        "overhead": "g-overhead.png",
+        "side": "g-side.png"
+      }
+    },
+    {
+      "id": "h",
+      "base": "Hive skull",
+      "mutation": "Hive skull",
+      "name": "Mr Sixpence a Pound",
+      "haunt": "Sugar refinery",
+      "description": "Silas Webb still twists his moustache with a sugar-dusted thumb. Above it the face is all holes. Amber cells descend from a swollen crown into his cheeks, and each time a grub turns over it knocks a milk tooth loose. The bees sell sweets in his voice. Ask for credit and the whole head changes pitch.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 15,
+        "wisdom": 13,
+        "charisma": 14,
+        "fortitude": 12,
+        "sanity": 6,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Open shop",
+          "effect": "A swarm fills a 10 ft radius for one round. Anyone who moves inside it makes Fortitude 12 or takes 1d4 stinging damage."
+        },
+        {
+          "use": "combat",
+          "name": "Stick the scales",
+          "effect": "Spits a clot of honey at one target within 15 ft. Agility 12 or one foot sticks fast until freed with an action."
+        },
+        {
+          "use": "exploration",
+          "name": "Weigh a secret",
+          "effect": "Whisper into a cell and it seals over. Warm the wax later and a dozen voices repeat the confidence together."
+        },
+        {
+          "use": "exploration",
+          "name": "Follow the sugar",
+          "effect": "Sends a bee after a sweet from his own counter. He can taste the air around it for an hour."
+        }
+      ],
+      "hook": "The teeth under the counter are stamped with the same little crown as the charity hospital’s dental plates. Silas will trade the daybook for a night without the buzzing.",
+      "art": {
+        "portrait": "h-portrait.png",
+        "overhead": "h-overhead.png",
+        "side": "h-side.png"
+      }
+    },
+    {
+      "id": "i",
+      "base": "Inverted joints",
+      "mutation": "Inverted joints",
+      "name": "The Last Encore",
+      "haunt": "Music hall flies",
+      "description": "Ada Tripp’s knees come through the trap first, followed by the soles of her boots and the back of her smile. Her pelvis rides above her head. Each arm has acquired another backward hinge, so that from the gallery she looks like a cricket trying to get out of a human suit. She waits for applause. Silence means the act has failed and she must try again on somebody else.",
+      "health": "1d8",
+      "attributes": {
+        "might": 12,
+        "intellect": 14,
+        "wisdom": 16,
+        "charisma": 11,
+        "fortitude": 12,
+        "sanity": 7,
+        "agility": 19
+      },
+      "movement": {
+        "mode": "climb",
+        "feetPerSecond": 12
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Fold the partner",
+          "effect": "Agility 14 or take 1d4 crushing and fall prone. A prone target can clap to make her release them at once."
+        },
+        {
+          "use": "combat",
+          "name": "Miss a step",
+          "effect": "Once a round, after an attack misses her, folds through a gap at least a foot wide and crawls up to 10 ft."
+        },
+        {
+          "use": "exploration",
+          "name": "Take the flies",
+          "effect": "Crosses a ceiling on the backs of her hands, carrying a rope or a whispered message."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a bow",
+          "effect": "Three measured claps bring her down to the stage for a minute. She will answer questions if addressed by her billing."
+        }
+      ],
+      "hook": "The playbill lists a double act. Ada insists the other half of her is still on the far side of the mirror in the dressing room.",
+      "art": {
+        "portrait": "i-portrait.png",
+        "overhead": "i-overhead.png",
+        "side": "i-side.png"
+      }
+    },
+    {
+      "id": "j",
+      "base": "Jaw palms",
+      "mutation": "Jaw palms",
+      "name": "The Two Appraisers",
+      "haunt": "Limehouse pawnshop",
+      "description": "Alec Moss has a neat grey moustache above an unbroken expanse of chin. His mouths have migrated to his palms and grown fat on the trade. The fingers creep about on either side of the lips like the legs of a crab. The left mouth offers a price. The right describes exactly how the article was stolen. He keeps that hand in his pocket when respectable customers call.",
+      "health": "1d10",
+      "attributes": {
+        "might": 15,
+        "intellect": 14,
+        "wisdom": 12,
+        "charisma": 13,
+        "fortitude": 14,
+        "sanity": 8,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Take a pledge",
+          "effect": "Agility 13 or a palm bites for 1d4 piercing and retains a small held item. An empty hand can be pulled free without further harm."
+        },
+        {
+          "use": "combat",
+          "name": "Haggle",
+          "effect": "One listener within 15 ft makes Wisdom 12 or loses their next action trying to answer both mouths at once. Deafening one palm ends it."
+        },
+        {
+          "use": "exploration",
+          "name": "Assay",
+          "effect": "Licks an object and names its materials in order of value. Plating leaves a bitter taste."
+        },
+        {
+          "use": "exploration",
+          "name": "Redeem",
+          "effect": "On receipt of the original ticket, coughs up a pledged item small enough to swallow, even if it was sold years ago."
+        }
+      ],
+      "hook": "The right hand has begun accusing the left of taking wedding rings from the river dead. Alec offers to close the shop and come quietly if somebody will hold them apart.",
+      "art": {
+        "portrait": "j-portrait.png",
+        "overhead": "j-overhead.png",
+        "side": "j-side.png"
+      }
+    },
+    {
+      "id": "k",
+      "base": "Kelp hair",
+      "mutation": "Kelp hair",
+      "name": "The Man in the Green Hood",
+      "haunt": "Sunken lighter",
+      "description": "Isaac Green went down to clear a fouled propeller. Now his diving suit hangs empty at the neck except for a boiling mass of olive fronds. They pour out of his ears, nostrils and eye sockets, combing the wreck for daylight. One brown eye and a row of gold teeth occasionally line up into the face on his licence. Two tugs on a lifeline still mean home.",
+      "health": "1d10",
+      "attributes": {
+        "might": 15,
+        "intellect": 13,
+        "wisdom": 16,
+        "charisma": 8,
+        "fortitude": 16,
+        "sanity": 11,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "swim",
+        "feetPerSecond": 9
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Foul the line",
+          "effect": "A target in water within 15 ft makes Agility 13 or is caught by the ankle. One action untangles it. Struggling instead deals 1d4 crushing."
+        },
+        {
+          "use": "combat",
+          "name": "Make a forest",
+          "effect": "Once per dive, fills a 10 ft radius with drifting blades that block sight until the end of his next turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Read the tide",
+          "effect": "Lays his fronds against a hull and picks out a current passing through any opening, however small."
+        },
+        {
+          "use": "exploration",
+          "name": "Answer the tender",
+          "effect": "Two tugs bring him to the far end of a line. He carries up one object or one helpless diver before retreating."
+        }
+      ],
+      "hook": "A tug on Isaac’s line gets a reply from beneath the riverbed. He will show the opening if promised that the salvage belongs to the crew.",
+      "art": {
+        "portrait": "k-portrait.png",
+        "overhead": "k-overhead.png",
+        "side": "k-side.png"
+      }
+    },
+    {
+      "id": "l",
+      "base": "Lace bones",
+      "mutation": "Lace bones",
+      "name": "The Bone Milliner",
+      "haunt": "Spitalfields workroom",
+      "description": "Ellen Voss used to make collars so light they could be sent in a letter. Now a lacework of ivory bone grows out through her shoulder blades and loops back into her cheeks, pinning her smile open. Every broken loop heals in a more intricate pattern. She sleeps standing in an empty wardrobe and wakes whenever someone nearby snaps a thread.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 16,
+        "wisdom": 14,
+        "charisma": 12,
+        "fortitude": 13,
+        "sanity": 9,
+        "agility": 11
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Catch a sleeve",
+          "effect": "A target within 5 ft makes Agility 12 or is snagged. Spending an action frees the cloth. Tearing loose costs 1d3 slashing."
+        },
+        {
+          "use": "combat",
+          "name": "Open the ruff",
+          "effect": "Expands to block a doorway up to 8 ft wide for one round. A creature forcing through takes 1d4 piercing."
+        },
+        {
+          "use": "exploration",
+          "name": "Copy a pattern",
+          "effect": "Traces a raised surface with a growing loop and produces a delicate bone negative in an hour."
+        },
+        {
+          "use": "exploration",
+          "name": "Make an alteration",
+          "effect": "Given a garment and the wearer’s name, unpicks every later alteration to reveal the original seams and hidden pockets."
+        }
+      ],
+      "hook": "A constable’s tunic contains a folded warrant stitched in before the cloth was cut. Ellen recognises the stitch as her own and asks what year it is.",
+      "art": {
+        "portrait": "l-portrait.png",
+        "overhead": "l-overhead.png",
+        "side": "l-side.png"
+      }
+    },
+    {
+      "id": "m",
+      "base": "Mirror skin",
+      "mutation": "Mirror skin",
+      "name": "The Backward Barber",
+      "haunt": "Pentonville shaving rooms",
+      "description": "Len Crow’s face shattered the first time he saw himself in the new silvered glass. Each shard now wears a different instant of his scream. Look closely at the sharp planes of his arms and you can see what is happening behind you, a fraction too soon. One ear remains whole. He tucks a black curl behind it before asking how much the customer wants taken off.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 14,
+        "wisdom": 15,
+        "charisma": 13,
+        "fortitude": 11,
+        "sanity": 8,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Close shave",
+          "effect": "Agility 13 or take 1d4 slashing. A target standing before a mirror also sees Len’s scream and cannot speak for one turn."
+        },
+        {
+          "use": "combat",
+          "name": "Borrow the glare",
+          "effect": "Turns a bright light on one creature within 20 ft. Fortitude 12 or its next attack strikes only a reflection."
+        },
+        {
+          "use": "exploration",
+          "name": "Show the back",
+          "effect": "Stand between Len and a mirror to see the next ten seconds behind you. Changing your stance changes the reflection."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep the customer",
+          "effect": "An unpolished facet holds the face of the last person to sit in his chair. Lather brings the image out."
+        }
+      ],
+      "hook": "Every facet shows a different client until midnight. Then all of them show the same uniformed man standing behind the viewer.",
+      "art": {
+        "portrait": "m-portrait.png",
+        "overhead": "m-overhead.png",
+        "side": "m-side.png"
+      }
+    },
+    {
+      "id": "n",
+      "base": "Needle quills",
+      "mutation": "Needle quills",
+      "name": "The Red Baster",
+      "haunt": "Dockside alteration room",
+      "description": "Lin Fong has to enter rooms sideways. A thicket of steel needles grows from her back, each threaded with a red cord that runs beneath the skin of her face. When she bends over her work the cords draw tight and gather her features into a rosette. Someone once cut one to help. For three days she could feel the man’s fingers as if they were her own.",
+      "health": "1d10",
+      "attributes": {
+        "might": 12,
+        "intellect": 16,
+        "wisdom": 15,
+        "charisma": 8,
+        "fortitude": 14,
+        "sanity": 9,
+        "agility": 13
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Pin the hem",
+          "effect": "A target within 10 ft makes Agility 13 or is pinned to a nearby surface by the clothing. An action removes the quill."
+        },
+        {
+          "use": "combat",
+          "name": "Gather",
+          "effect": "Draws a pinned target 5 ft towards her, dealing 1d4 piercing and pulling the quill free."
+        },
+        {
+          "use": "exploration",
+          "name": "Baste a passage",
+          "effect": "Stitches a loose line across a room. She feels the number and pace of anyone who brushes it, until dawn."
+        },
+        {
+          "use": "exploration",
+          "name": "Share a hand",
+          "effect": "With permission, loops red thread round a wrist. For a minute she feels what that hand touches, even through a wall."
+        }
+      ],
+      "hook": "Lin has spent a week feeling a stranger write the same address over and over. The handwriting belongs to a dead clerk at Downing Street.",
+      "art": {
+        "portrait": "n-portrait.png",
+        "overhead": "n-overhead.png",
+        "side": "n-side.png"
+      }
+    },
+    {
+      "id": "o",
+      "base": "Organ pipes",
+      "mutation": "Organ pipes",
+      "name": "The Rector of Hollow Men",
+      "haunt": "Disused organ loft",
+      "description": "The parish still hears the Reverend Joel Gale breathe between verses. A bank of brass throats towers over his shoulders, each pipe ending in a puckered pair of lips. His bald face has sunk into the collar of his cassock, eyes closed against the draught. He can preach an entire funeral service in harmony. He cannot stop the congregation answering from inside him.",
+      "health": "1d10",
+      "attributes": {
+        "might": 12,
+        "intellect": 14,
+        "wisdom": 16,
+        "charisma": 17,
+        "fortitude": 14,
+        "sanity": 6,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 3
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Full swell",
+          "effect": "Everyone in a 15 ft cone makes Fortitude 13 or takes 1d4 sonic and slides 5 ft away."
+        },
+        {
+          "use": "combat",
+          "name": "Sing the response",
+          "effect": "One listener within 20 ft makes Sanity 12 or can only repeat Joel’s last words for one turn. Works once per listener."
+        },
+        {
+          "use": "exploration",
+          "name": "Call the roll",
+          "effect": "Speak a parishioner’s name during a rest. A matching pipe sings the last hymn they heard here."
+        },
+        {
+          "use": "exploration",
+          "name": "Sound the nave",
+          "effect": "A low note makes hollow walls vibrate. Stopping the lowest pipe with a glove buys a minute of silence."
+        }
+      ],
+      "hook": "A voice in the bass register is asking for a solicitor. The rector’s burial register says its owner is still alive.",
+      "art": {
+        "portrait": "o-portrait.png",
+        "overhead": "o-overhead.png",
+        "side": "o-side.png"
+      }
+    },
+    {
+      "id": "p",
+      "base": "Pouch gestation",
+      "mutation": "Pouch gestation",
+      "name": "The Second Mother",
+      "haunt": "Clerkenwell watch room",
+      "description": "Nurse Dorothy Linn broods clocks under her green coat. Amber pouches sag from her arms and belly, each holding a wet little tangle of brass spring, blinking eye and impatient fingers. She writes the due time of each on her cuff. Touch one before it opens and every hand in the cluster reaches out through its membrane.",
+      "health": "1d10",
+      "attributes": {
+        "might": 11,
+        "intellect": 15,
+        "wisdom": 14,
+        "charisma": 13,
+        "fortitude": 15,
+        "sanity": 9,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Wind tight",
+          "effect": "A creature within 5 ft makes Might 12 or the fingers seize one wrist until it spends an action unwinding them."
+        },
+        {
+          "use": "combat",
+          "name": "Premature alarm",
+          "effect": "One ripe pouch rings. Listeners within 10 ft make Fortitude 12 or take 1d3 sonic and lose their next movement. The pouch falls quiet."
+        },
+        {
+          "use": "exploration",
+          "name": "Incubate",
+          "effect": "Carries a stopped pocket watch for an hour. It emerges running backwards to the moment it stopped."
+        },
+        {
+          "use": "exploration",
+          "name": "Mind the hour",
+          "effect": "A hatched hand crawls to its original owner and tugs their sleeve at a time Dorothy chooses. It lasts until sunrise."
+        }
+      ],
+      "hook": "All the watches from the infirmary stopped together. One hand has walked straight to a sealed laundry copper and is knocking from the outside.",
+      "art": {
+        "portrait": "p-portrait.png",
+        "overhead": "p-overhead.png",
+        "side": "p-side.png"
+      }
+    },
+    {
+      "id": "q",
+      "base": "Quicksilver limbs",
+      "mutation": "Quicksilver limbs",
+      "name": "The Felt King",
+      "haunt": "Hatters’ drying loft",
+      "description": "Samuel Clay keeps his best hat jammed low to hold what is left of his face in place. Silver runs from under the brim, down one dark cheek and into the puddle where his arms end. The puddle divides into dozens of long fingers. They measure every head within reach, sometimes from the inside of the ear. A polite request for a fitting restores his professional manners.",
+      "health": "1d8",
+      "attributes": {
+        "might": 12,
+        "intellect": 13,
+        "wisdom": 10,
+        "charisma": 14,
+        "fortitude": 11,
+        "sanity": 6,
+        "agility": 17
+      },
+      "movement": {
+        "mode": "flow",
+        "feetPerSecond": 8
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Take the size",
+          "effect": "One target within 10 ft makes Might 12 or a silver loop deals 1d4 crushing and holds them until Samuel moves or they spend an action slipping free."
+        },
+        {
+          "use": "combat",
+          "name": "Pour away",
+          "effect": "Once per scene, lets a blow pass through one liquid arm, reducing damage by 4. He needs a turn to gather it again."
+        },
+        {
+          "use": "exploration",
+          "name": "Feel the floor",
+          "effect": "Flows a fingertip beneath a closed door and describes the shoes on the other side."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep the measure",
+          "effect": "Returns the exact circumference of any head he has touched. He remembers which hats concealed a second lining."
+        }
+      ],
+      "hook": "A hat left at the loft fits precisely three men. Samuel insists they all came in wearing the same face.",
+      "art": {
+        "portrait": "q-portrait.png",
+        "overhead": "q-overhead.png",
+        "side": "q-side.png"
+      }
+    },
+    {
+      "id": "r",
+      "base": "Root feet",
+      "mutation": "Root feet",
+      "name": "The Parish Orchard",
+      "haunt": "Cemetery greenhouse",
+      "description": "Two hundred yards of graveyard soil rise and fall with Martha Reed’s breathing. Her feet have divided into great knotted roots, each tip carrying a yellow toenail. Bark pries her jaw open into a hollow where robins nest. A strand of grey hair and a maroon dress still show through the trunk. She becomes violent when a spade touches an unmarked grave.",
+      "health": "1d12",
+      "attributes": {
+        "might": 18,
+        "intellect": 12,
+        "wisdom": 17,
+        "charisma": 9,
+        "fortitude": 18,
+        "sanity": 12,
+        "agility": 5
+      },
+      "movement": {
+        "mode": "root",
+        "feetPerSecond": 2
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Heave",
+          "effect": "One creature on soil within 15 ft makes Agility 13 or falls prone and takes 1d4 crushing."
+        },
+        {
+          "use": "combat",
+          "name": "Put down roots",
+          "effect": "Until her next turn she cannot move or be moved. Everyone within 5 ft must pass Might 13 to leave."
+        },
+        {
+          "use": "exploration",
+          "name": "Read a burial",
+          "effect": "Tastes the soil for a minute and counts coffins, empty spaces and recent disturbances down to 10 ft."
+        },
+        {
+          "use": "exploration",
+          "name": "Offer shelter",
+          "effect": "Give her a name for an unmarked plot and she opens a hollow among her roots big enough to hide one adult."
+        }
+      ],
+      "hook": "A line of empty coffins runs from the chapel to the hospital wall. Martha asks the party to find names for what walks through them at night.",
+      "art": {
+        "portrait": "r-portrait.png",
+        "overhead": "r-overhead.png",
+        "side": "r-side.png"
+      }
+    },
+    {
+      "id": "s",
+      "base": "Split face",
+      "mutation": "Split face",
+      "name": "Counsel for Both Sides",
+      "haunt": "Empty assize court",
+      "description": "Horace Fitch won his last case and appealed it before leaving the room. His face has been pulling apart ever since. Two profiles strain in opposite directions under the split wig, joined by glistening cheek fibres and a single row of teeth that passes from mouth to mouth as each takes the floor. He fears a unanimous verdict more than death.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 18,
+        "wisdom": 14,
+        "charisma": 17,
+        "fortitude": 11,
+        "sanity": 5,
+        "agility": 11
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Objection",
+          "effect": "Once per scene, one speaker within 20 ft makes Charisma 13 or chokes on the opposite of what they meant to say and loses their action."
+        },
+        {
+          "use": "combat",
+          "name": "Cross examination",
+          "effect": "Both faces address one target within 10 ft. Sanity 12 or take 1d4 psychic and retreat 5 ft."
+        },
+        {
+          "use": "exploration",
+          "name": "Argue the facts",
+          "effect": "Given a written accusation, each mouth identifies a different fact that would undermine it. Neither can invent evidence."
+        },
+        {
+          "use": "exploration",
+          "name": "Adjourn",
+          "effect": "Ring the court bell and both faces fall asleep for a minute. The shared teeth continue to grind out a name."
+        }
+      ],
+      "hook": "The city petitions to declare twenty-six people dead. Horace appears for both the city and the missing, and his two signatures are on the same affidavit.",
+      "art": {
+        "portrait": "s-portrait.png",
+        "overhead": "s-overhead.png",
+        "side": "s-side.png"
+      }
+    },
+    {
+      "id": "t",
+      "base": "Throat hands",
+      "mutation": "Throat hands",
+      "name": "The Silent Prima Donna",
+      "haunt": "Opera dressing room",
+      "description": "Clara Marr can still sing a high clear note through tightly shut lips. Below her chin her throat swells into a second, toothless mouth. Pale arms unfold from it and begin to conduct. The small hands have their own opinions about tempo. When Clara tries to speak they cover her face and feel along her jaw for a way to close it.",
+      "health": "1d8",
+      "attributes": {
+        "might": 11,
+        "intellect": 13,
+        "wisdom": 16,
+        "charisma": 18,
+        "fortitude": 10,
+        "sanity": 8,
+        "agility": 14
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Cut off",
+          "effect": "One target within 5 ft makes Agility 13 or the hands smother their voice until they spend an action pushing free."
+        },
+        {
+          "use": "combat",
+          "name": "Crescendo",
+          "effect": "After a turn of uninterrupted singing, shatters thin glass within 15 ft. Anyone beside the glass makes Agility 12 or takes 1d4 slashing."
+        },
+        {
+          "use": "exploration",
+          "name": "Sign the score",
+          "effect": "The hands spell out the words Clara has been forbidden to sing. Reading from behind a mirror reverses their order."
+        },
+        {
+          "use": "exploration",
+          "name": "Take direction",
+          "effect": "A steady beat on a tabletop occupies every hand for a minute, allowing Clara to speak privately."
+        }
+      ],
+      "hook": "Clara can name the doctor who examined the missing workers. Her hands are spelling out a warning about the person taking notes.",
+      "art": {
+        "portrait": "t-portrait.png",
+        "overhead": "t-overhead.png",
+        "side": "t-side.png"
+      }
+    },
+    {
+      "id": "u",
+      "base": "Umbrella ribs",
+      "mutation": "Umbrella ribs",
+      "name": "The Black Canopy",
+      "haunt": "Cemetery gates",
+      "description": "The mourners have learnt to count the fingertips round the edge before stepping under Mr Abel Snow’s umbrella. His ribs have turned inside out, raising a great tent of black skin over a dangling head and a pair of grey sideburns. Whenever someone shelters beneath him he acquires another fingertip. Rain on the membrane sounds like people trying to get out.",
+      "health": "1d12",
+      "attributes": {
+        "might": 16,
+        "intellect": 12,
+        "wisdom": 13,
+        "charisma": 11,
+        "fortitude": 17,
+        "sanity": 9,
+        "agility": 9
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Shut fast",
+          "effect": "Everyone under the 5 ft canopy makes Agility 13 or takes 1d4 crushing and is enclosed until he opens or they spend an action pushing out."
+        },
+        {
+          "use": "combat",
+          "name": "Catch the wind",
+          "effect": "Opens the canopy and sails 15 ft with a strong gust. A creature where he lands makes Might 12 or falls prone."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep off the rain",
+          "effect": "Admits a mourner carrying a funeral card. Beneath the canopy, outside sounds vanish and the fingertips whisper the names of previous guests."
+        },
+        {
+          "use": "exploration",
+          "name": "Trace the procession",
+          "effect": "In rain he walks the most recent funeral route backwards without missing a turn. A dry threshold stops him."
+        }
+      ],
+      "hook": "A new fingertip wears a signet ring. The family will pay for its return, but Abel begs the party to ask the finger first.",
+      "art": {
+        "portrait": "u-portrait.png",
+        "overhead": "u-overhead.png",
+        "side": "u-side.png"
+      }
+    },
+    {
+      "id": "v",
+      "base": "Vitreous veins",
+      "mutation": "Vitreous veins",
+      "name": "The Claret Sister",
+      "haunt": "Glassworks annealing room",
+      "description": "Vera King’s circulation has outgrown her skin. Great loops of clear glass rise over her shoulders and swing at her elbows, carrying scarlet liquid with each slow beat. Her head has blown out into a bulb. One eye looks enormous through it. She works the night shift alone because a startled heartbeat can send a crack all the way round the room.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 17,
+        "wisdom": 13,
+        "charisma": 11,
+        "fortitude": 10,
+        "sanity": 8,
+        "agility": 12
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Swing a loop",
+          "effect": "One target within 10 ft makes Agility 12 or takes 1d4 crushing. On a miss Vera must steady the glass before using this again."
+        },
+        {
+          "use": "combat",
+          "name": "Red lens",
+          "effect": "In strong light, one watcher within 15 ft makes Fortitude 12 or sees only pulsing red for one turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Distil a sample",
+          "effect": "Draws a drop of liquid into an empty loop. Colours separate over a minute, revealing whether two samples came from the same batch."
+        },
+        {
+          "use": "exploration",
+          "name": "Listen through glass",
+          "effect": "Rest a bottle against her wrist and she hears speech at the other end of any continuous glass pipe it touches."
+        }
+      ],
+      "hook": "Vera recognises the tonic given to every missing worker. The same batch is being served at a testimonial dinner for the hospital governors.",
+      "art": {
+        "portrait": "v-portrait.png",
+        "overhead": "v-overhead.png",
+        "side": "v-side.png"
+      }
+    },
+    {
+      "id": "w",
+      "base": "Wheel wrists",
+      "mutation": "Wheel wrists",
+      "name": "The Knacker’s Cab",
+      "haunt": "Hackney carriage yard",
+      "description": "Alf Finch runs on all fours with the collar of his striped shirt cutting up beneath his ears. His hands have spread into cartwheels of bone and wood. Fingers pull taut between rim and hub, and each revolution bends his thumbs the wrong way. A moustache and a greasy cap survive the lengthening of his face. He still pulls up for a raised hand unless he hears a whip.",
+      "health": "1d12",
+      "attributes": {
+        "might": 18,
+        "intellect": 10,
+        "wisdom": 14,
+        "charisma": 8,
+        "fortitude": 17,
+        "sanity": 8,
+        "agility": 14
+      },
+      "movement": {
+        "mode": "roll",
+        "feetPerSecond": 20
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Run down",
+          "effect": "After rolling 15 ft straight, one target makes Agility 13 or takes 1d6 crushing and falls prone."
+        },
+        {
+          "use": "combat",
+          "name": "Slew round",
+          "effect": "Swerves through a 5 ft arc. An adjacent creature makes Might 12 or is pushed 10 ft to the side."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a fare",
+          "effect": "A coin laid flat on a hub buys an escort along streets he knew in life. He stops at the first set of stairs."
+        },
+        {
+          "use": "exploration",
+          "name": "Read the ruts",
+          "effect": "Rolls over tracks to report the weight of a carriage and where it stopped to take on passengers."
+        }
+      ],
+      "hook": "An empty hospital van left deep ruts going uphill and shallow ones coming down. Alf refuses to follow unless someone rides beside him and keeps talking.",
+      "art": {
+        "portrait": "w-portrait.png",
+        "overhead": "w-overhead.png",
+        "side": "w-side.png"
+      }
+    },
+    {
+      "id": "x",
+      "base": "Xylophonic ribs",
+      "mutation": "Xylophonic ribs",
+      "name": "The Interval",
+      "haunt": "Orchestra pit",
+      "description": "Walter Price can no longer sit down between pieces. His ribs have grown into graduated rosewood bars, doubling the length of his trunk and lifting his red bow tie high above the pit. Teeth chatter in the dark slots between the bars. His lips move a count of four before each new phrase. Miss the fourth beat and the teeth take it from somebody’s pulse.",
+      "health": "1d10",
+      "attributes": {
+        "might": 12,
+        "intellect": 16,
+        "wisdom": 17,
+        "charisma": 14,
+        "fortitude": 13,
+        "sanity": 10,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Strike a chord",
+          "effect": "One listener within 15 ft makes Fortitude 12 or takes 1d4 sonic and drops what they are holding."
+        },
+        {
+          "use": "combat",
+          "name": "Steal the beat",
+          "effect": "Once per scene, a target within 10 ft makes Sanity 13 or loses their next move. Walter moves 10 ft immediately."
+        },
+        {
+          "use": "exploration",
+          "name": "Play a pulse",
+          "effect": "Touches a wrist and plays its rhythm back. He can recognise the same person by heartbeat years later."
+        },
+        {
+          "use": "exploration",
+          "name": "Rest four bars",
+          "effect": "A companion counting in time stills the teeth. In that quiet he can pick out a single heartbeat beneath a floor."
+        }
+      ],
+      "hook": "Walter hears the same pulse in every bed in the closed ward. Ask him to play it and the hospital clock answers.",
+      "art": {
+        "portrait": "x-portrait.png",
+        "overhead": "x-overhead.png",
+        "side": "x-side.png"
+      }
+    },
+    {
+      "id": "y",
+      "base": "Yeast blisters",
+      "mutation": "Yeast blisters",
+      "name": "The Daily Bread",
+      "haunt": "Co-operative bakehouse",
+      "description": "By morning only a freckled eye and a twist of ginger hair show where Bess Lane’s face sank into the dough. Pale blisters rise over each other in slow, damp waves. Tiny hands keep surfacing to dust the apron with flour. The blister nearest her heart swells when someone says they are hungry. She tries to tear it off and give it to them.",
+      "health": "1d10",
+      "attributes": {
+        "might": 13,
+        "intellect": 11,
+        "wisdom": 14,
+        "charisma": 12,
+        "fortitude": 15,
+        "sanity": 8,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "ooze",
+        "feetPerSecond": 3
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Overprove",
+          "effect": "Expands 5 ft in every direction until her next turn. Anyone caught makes Might 12 or is stuck until the dough subsides."
+        },
+        {
+          "use": "combat",
+          "name": "Burst the crust",
+          "effect": "One adjacent target makes Fortitude 12 or takes 1d3 sour burns and coughs too hard to speak for one turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Raise a print",
+          "effect": "Presses her bulk against a floor, lifting an exact impression of tracks in loose flour. Strong heat spoils the print."
+        },
+        {
+          "use": "exploration",
+          "name": "Share the starter",
+          "effect": "A spoonful of her dough rises near another piece from the same batch. A cold cellar keeps it dormant."
+        }
+      ],
+      "hook": "Relief loaves are rising again in sealed cupboards across the parish. The flour merchant wants the ovens lit before anyone can trace the deliveries.",
+      "art": {
+        "portrait": "y-portrait.png",
+        "overhead": "y-overhead.png",
+        "side": "y-side.png"
+      }
+    },
+    {
+      "id": "z",
+      "base": "Zinc armour",
+      "mutation": "Zinc armour",
+      "name": "The White Rust Queen",
+      "haunt": "Galvanising yard",
+      "description": "Florence North’s foreman still hangs her wages on the gate. Blue plates have driven through her shoulders and piled up around her bald head until only a pleading strip of face remains. Her lips are soldered shut. She talks by scraping one immense knuckle over the other, leaving words in white dust. She knows exactly how many men the foreman sent back inside.",
+      "health": "1d12",
+      "attributes": {
+        "might": 18,
+        "intellect": 13,
+        "wisdom": 14,
+        "charisma": 15,
+        "fortitude": 19,
+        "sanity": 11,
+        "agility": 6
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 3
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Close ranks",
+          "effect": "Pulls the plates together until her next turn, reducing each hit by 3. She cannot see or move while sealed."
+        },
+        {
+          "use": "combat",
+          "name": "Stamp the floor",
+          "effect": "Creatures within 5 ft on the same hard surface make Agility 13 or fall prone and take 1d4 crushing."
+        },
+        {
+          "use": "exploration",
+          "name": "Write in rust",
+          "effect": "Scratches a message on dark cloth. A name written this way shows through any number of layers until washed."
+        },
+        {
+          "use": "exploration",
+          "name": "Hold the roof",
+          "effect": "Braces a failing lintel for a minute while others pass. She will stay longer only if the foreman comes back for the last worker."
+        }
+      ],
+      "hook": "The unopened pay packets contain a roll of the dead, revised every Friday. Ada has marked tomorrow’s additions in white.",
+      "art": {
+        "portrait": "z-portrait.png",
+        "overhead": "z-overhead.png",
+        "side": "z-side.png"
+      }
+    }
+  ]
+}

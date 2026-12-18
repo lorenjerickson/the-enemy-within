@@ -352,6 +352,9 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.deepEqual([early.status, early.body.message], [422, "There's no session open to check in to."]);
       assert.equal((await cmd("open-1-key", { type: "open-session" })).status, 200);
       assert.deepEqual((await t0.call(`${run}/my-party`, ada)).body.lobby, { session: 1, open: true, who: [] }, "the player sees the session open");
+      // F6b1: a player in the run views it, as a player.
+      const seen = await t0.call(run, ada);
+      assert.deepEqual([seen.status, seen.body.viewer, seen.body.state.lobby?.open], [200, "player", true], JSON.stringify(seen.body));
       assert.equal((await cmd("open-2-key", { type: "open-session" })).status, 422, "open already");
       assert.equal((await t0.call(`${run}/my-party/check-in`, ada, { method: "POST", json: {} })).status, 200);
       const adaId = (await t0.call(`${run}/party`, loren)).body.members[0].userId;

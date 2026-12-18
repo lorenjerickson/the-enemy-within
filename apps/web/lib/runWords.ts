@@ -39,7 +39,8 @@ export function logLine(e: LogEntry): string {
     case "corrected": return `Correction: ${w.note}`;
     case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
     case "run-ended": return "The run ended";
-    case "tokens": return `${w.count} token${w.count === 1 ? "" : "s"} set out on the map${w.why === "updated" ? " again, from the new version" : ""}`;
+    case "tokens": return w.why === "joined" ? "A token set out at the party's start for a joining character" : w.why === "left" ? "A leaving character's token taken off the map"
+      : `${w.count} token${w.count === 1 ? "" : "s"} set out on the map${w.why === "updated" ? " again, from the new version" : ""}`;
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
     case "health": {
       const left = `${w.current} health${w.temporary ? ` and ${w.temporary} temporary` : ""}`;
@@ -53,6 +54,7 @@ export function logLine(e: LogEntry): string {
     }
     case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
     case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
+    case "moved": return `${w.name} moved ${w.feet} ft`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;
     case "objective-state": return w.how === "assigned" ? `Assigned the objective ${w.name}` : `The objective ${w.name} ${w.how}`;

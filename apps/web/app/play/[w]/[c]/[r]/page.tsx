@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api, must } from "../../../../../lib/api";
 import { liveUrl } from "../../../../../lib/scope";
+import { PlayScreen } from "../../../../../components/PlayScreen";
 import { RunPage } from "../../../../../components/RunPage";
 import { ActionForm } from "../../../../../components/ActionForm";
 import { admitSpectator, dismissSpectator } from "../../../../run-actions";
@@ -61,13 +62,25 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
   if (!got.ok && (got.error.error === "not-found" || got.error.error === "forbidden")) notFound();
   const view = await must(got);
   if (view.viewer === "gm") await noteOpened({ worldId: w, campaignId: c, runId: r });
+  // F6b1: the play screen: what this viewer sees of the map, who's at the table.
+  const client = await api();
+  const runApi = client.world(w).campaign(c).run(r);
+  const [sight, party] = await Promise.all([
+    must(await runApi.sight()),
+    view.viewer === "spectator" ? Promise.resolve(null) : must(await (view.viewer === "gm" ? runApi.party() : client.world(w).campaign(c).myCharacter.party(r))),
+  ]);
+  const watchers = view.viewer === "gm"
+    ? await (async () => { const [ids, users] = await Promise.all([must(await client.spectators(w, c, r)), must(await client.users())]); return users.users.filter((u) => ids.userIds.includes(u.id)).map((u) => u.name ?? u.email); })()
+    : [];
+  const campaignName = (await client.myCampaigns().then((x) => (x.ok ? x.value.campaigns.find((k) => k.campaignId === c)?.campaignName : undefined)).catch(() => undefined)) ?? "";
   return (
     <main className="wide">
       <p className="crumbs">
         <Link href="/">Home</Link>
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
       </p>
-      <RunPage initial={view} liveUrl={liveUrl()} party={view.viewer === "gm" ? await must(await (await api()).world(w).campaign(c).run(r).party()) : null} />
+      <PlayScreen view={view} sight={sight} party={party} spectators={watchers} campaignName={campaignName} liveUrl={liveUrl()}
+        log={<RunPage initial={view} liveUrl={liveUrl()} party={view.viewer === "gm" ? party : null} />} />
       {view.viewer === "gm" && <Pin w={w} c={c} r={r} ended={view.state.status === "ended"} />}
       {view.viewer === "gm" && <Watchers w={w} c={c} r={r} />}
     </main>

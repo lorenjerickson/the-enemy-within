@@ -1,0 +1,1317 @@
+{
+  "title": "The Night Shift",
+  "setting": "London, 1890–1920",
+  "notes": [
+    "Roll health once per animal. Might measures strength and Intellect measures reasoning. Speed gives the featured mode in feet per second.",
+    "Choose one action at a time. Allow 2 seconds for a combat action and 5 ft of reach unless specified. An attribute followed by a number calls for a save against that difficulty. Success avoids the listed harm.",
+    "For a stand-alone game, roll a d20 plus half the difference between the attribute and 10, rounding down. Meet or beat the difficulty. At zero health the creature is out of the scene."
+  ],
+  "trails": [
+    {
+      "title": "The seventh prisoner",
+      "order": [
+        "r",
+        "m",
+        "b",
+        "c"
+      ],
+      "lead": "A stuttering clock rings a prison bell. Count the pulses below, recover the key and hear what the gaoler told a bird."
+    },
+    {
+      "title": "The missing dispatch",
+      "order": [
+        "p",
+        "h",
+        "g",
+        "w"
+      ],
+      "lead": "Piece together the reflected telegram, read the marks at the siding and whistle down the missing tube. The pressroom nest holds the suppressed line."
+    },
+    {
+      "title": "The water upstairs",
+      "order": [
+        "v",
+        "n",
+        "t",
+        "i"
+      ],
+      "lead": "Follow the glow against the flow. Check the laundry, listen beneath the cot and let a bee lead the way to the hidden ward."
+    }
+  ],
+  "entries": [
+    {
+      "id": "a",
+      "base": "Adder",
+      "name": "The Lamplighter’s Wicking",
+      "haunt": "Gasworks towpath",
+      "description": "Every third lamp on the towpath burns honey yellow even after the man with the pole has been round. Look up through the glass and a black coil tightens against the mantle. The amber beads along this yard-long adder’s spine fill with stolen light. When it swallows, the shadows of midges can be seen tumbling from bead to bead.",
+      "health": "1d6",
+      "attributes": {
+        "might": 7,
+        "intellect": 6,
+        "wisdom": 14,
+        "charisma": 4,
+        "fortitude": 10,
+        "sanity": 8,
+        "agility": 16
+      },
+      "movement": {
+        "mode": "crawl",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Pinprick",
+          "effect": "Ankle bite, Agility 12 or take 1d4 piercing and leave luminous footprints for a minute."
+        },
+        {
+          "use": "combat",
+          "name": "Spend the wick",
+          "effect": "Once after feeding, dazzle everyone looking at it within 10 ft. Fortitude 11 or lose sight until the end of their next turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Snuff the round",
+          "effect": "Drinks one lamp dark each minute. The warmest dark pane marks its last stop."
+        },
+        {
+          "use": "exploration",
+          "name": "Brood",
+          "effect": "Coils round neglected eggs wherever a steady light shines. A shaded lantern will carry the family away."
+        }
+      ],
+      "hook": "A missing lamplighter’s boots are still walking his route. Follow the prints before the beads go out.",
+      "art": {
+        "portrait": "a-portrait.png",
+        "overhead": "a-overhead.png",
+        "side": "a-side.png"
+      }
+    },
+    {
+      "id": "b",
+      "base": "Badger",
+      "name": "The Fileback",
+      "haunt": "Railway cutting",
+      "description": "At dawn a low striped beast comes backwards out of the embankment, combing its shoulders against the sleepers. Rust-red bristles stand up in a fan when a train approaches. Each bristle is a bundle of iron filings rooted in the skin. The cubs learn the sound of their mother by the particular jingle of her coat.",
+      "health": "1d10",
+      "attributes": {
+        "might": 16,
+        "intellect": 7,
+        "wisdom": 13,
+        "charisma": 5,
+        "fortitude": 16,
+        "sanity": 11,
+        "agility": 10
+      },
+      "movement": {
+        "mode": "dig",
+        "feetPerSecond": 3
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Shoulder through",
+          "effect": "Might 13 or take 1d4 crushing and slide 5 ft sideways."
+        },
+        {
+          "use": "combat",
+          "name": "Raise hackles",
+          "effect": "Until its next turn, anyone touching its back takes 1 piercing. It must stand still."
+        },
+        {
+          "use": "exploration",
+          "name": "Sift the spoil",
+          "effect": "Rolls in loose soil, lifting buried iron to its coat. Brass and gold stay behind."
+        },
+        {
+          "use": "exploration",
+          "name": "Call the litter",
+          "effect": "Rattles at the sett entrance. Hidden cubs scratch back through the nearest hollow wall."
+        }
+      ],
+      "hook": "A widow recognises a numbered iron key in the fan. Her husband was the last man locked into the collapsed works.",
+      "art": {
+        "portrait": "b-portrait.png",
+        "overhead": "b-overhead.png",
+        "side": "b-side.png"
+      }
+    },
+    {
+      "id": "c",
+      "base": "Crow",
+      "name": "The Second Witness",
+      "haunt": "Scotland Yard roof",
+      "description": "One beak calls for scraps. The small ivory bill beneath it speaks in the voice of the last person who fed the bird. Between meals the two bills argue over single words. The crows nest above the interview rooms and carry away little twists of paper to line the nest, favouring pages that smell of fresh ink.",
+      "health": "1d6",
+      "attributes": {
+        "might": 6,
+        "intellect": 16,
+        "wisdom": 14,
+        "charisma": 14,
+        "fortitude": 8,
+        "sanity": 7,
+        "agility": 16
+      },
+      "movement": {
+        "mode": "fly",
+        "feetPerSecond": 22
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Double peck",
+          "effect": "Agility 12 or take 1d4 piercing. A held morsel is snatched on a failure."
+        },
+        {
+          "use": "combat",
+          "name": "Countermand",
+          "effect": "One listener within 30 ft hears a familiar voice call a halt. Wisdom 12 or stop moving until their next turn. Works once per listener."
+        },
+        {
+          "use": "exploration",
+          "name": "Give evidence",
+          "effect": "Repeats the last sentence heard while eating, including pauses and background sounds. Feeding overwrites it."
+        },
+        {
+          "use": "exploration",
+          "name": "File away",
+          "effect": "Folds a wet document into a tight wad and flies it to the roof."
+        }
+      ],
+      "hook": "A magistrate orders the birds fed before an inquest. One still has the gaoler’s confession in its throat.",
+      "art": {
+        "portrait": "c-portrait.png",
+        "overhead": "c-overhead.png",
+        "side": "c-side.png"
+      }
+    },
+    {
+      "id": "d",
+      "base": "Donkey",
+      "name": "The Blue Listener",
+      "haunt": "Costers’ yard",
+      "description": "A coster holds a newspaper up behind his donkey’s tall ears. Through the blue membranes the print trembles whenever a cart moves two streets away. Fine veins divide the skin like leaded windows. Years of sleeping over a buried telegraph conduit have taught this patient beast to sort the noises of London by depth.",
+      "health": "1d10",
+      "attributes": {
+        "might": 16,
+        "intellect": 9,
+        "wisdom": 17,
+        "charisma": 9,
+        "fortitude": 15,
+        "sanity": 13,
+        "agility": 9
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 5
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Panic kick",
+          "effect": "A target behind it makes Agility 13 or takes 1d6 crushing."
+        },
+        {
+          "use": "combat",
+          "name": "Ring the panes",
+          "effect": "A bray sets glass singing within 15 ft. Fortitude 11 or drop one fragile object onto the ground."
+        },
+        {
+          "use": "exploration",
+          "name": "Sound the paving",
+          "effect": "Stops over a hollow and angles both ears towards the closest open end."
+        },
+        {
+          "use": "exploration",
+          "name": "Remember the cart",
+          "effect": "Follows a distinctive wheel squeak through fog for half a mile. A smear of grease on the axle defeats it."
+        }
+      ],
+      "hook": "The animal refuses to cross a new courtyard. Beneath the flags someone has been wheeling a hospital trolley in circles.",
+      "art": {
+        "portrait": "d-portrait.png",
+        "overhead": "d-overhead.png",
+        "side": "d-side.png"
+      }
+    },
+    {
+      "id": "e",
+      "base": "Eel",
+      "name": "The Farthing Current",
+      "haunt": "Thames landing stage",
+      "description": "Ferrymen count the blue hoops on this long black eel to reckon how much fare money they will lose tonight. Each hoop lights as the animal takes a charge from the river cables. Coins stick flat to its wet sides, and in the dark the row of little royal profiles seems to swim under its own power.",
+      "health": "1d8",
+      "attributes": {
+        "might": 10,
+        "intellect": 8,
+        "wisdom": 12,
+        "charisma": 5,
+        "fortitude": 12,
+        "sanity": 8,
+        "agility": 17
+      },
+      "movement": {
+        "mode": "swim",
+        "feetPerSecond": 16
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Wet contact",
+          "effect": "One wet target within 5 ft makes Fortitude 12 or takes 1d4 electrical. One lit hoop goes dark."
+        },
+        {
+          "use": "combat",
+          "name": "Slip the hand",
+          "effect": "Sheds a sleeve of slime to escape a grasp and swim 10 ft, once per scene."
+        },
+        {
+          "use": "exploration",
+          "name": "Collect toll",
+          "effect": "Sweeps loose coins along the mud into a cache under the steps, sorted by size."
+        },
+        {
+          "use": "exploration",
+          "name": "Test the line",
+          "effect": "Swims towards a working submerged cable. Its rings light in sequence from snout to tail."
+        }
+      ],
+      "hook": "Every penny from a sealed relief box turns up in the cache. The box itself is still heavy.",
+      "art": {
+        "portrait": "e-portrait.png",
+        "overhead": "e-overhead.png",
+        "side": "e-side.png"
+      }
+    },
+    {
+      "id": "f",
+      "base": "Fox",
+      "name": "The Fork in the Fog",
+      "haunt": "Baker Street mews",
+      "description": "Two white brushes go round opposite sides of a cab and one red fox emerges. In thick fog each tail casts the likeness of a whole animal. The trick lasts only while the tips stay white. Scullery maids recognise the true visitor by the sound of a cracked hind claw ticking on the cobbles.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 15,
+        "wisdom": 15,
+        "charisma": 12,
+        "fortitude": 10,
+        "sanity": 9,
+        "agility": 17
+      },
+      "movement": {
+        "mode": "run",
+        "feetPerSecond": 19
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Hamstring feint",
+          "effect": "Agility 13 or take 1d4 slashing and move at half speed through the next turn."
+        },
+        {
+          "use": "combat",
+          "name": "Split the chase",
+          "effect": "In fog, one pursuer within 20 ft makes Wisdom 13 or follows a false brush 10 ft towards open ground."
+        },
+        {
+          "use": "exploration",
+          "name": "Lay two trails",
+          "effect": "Drags a separate scent on each tail and leaves both on gateposts at a fork."
+        },
+        {
+          "use": "exploration",
+          "name": "Wash the tips",
+          "effect": "Seeks clean laundry water after a crossing. A dab of soot on each brush spoils the apparitions until washed."
+        }
+      ],
+      "hook": "Two witnesses place the same stolen glove at opposite ends of the mews. The laundress has its mate.",
+      "art": {
+        "portrait": "f-portrait.png",
+        "overhead": "f-overhead.png",
+        "side": "f-side.png"
+      }
+    },
+    {
+      "id": "g",
+      "base": "Goose",
+      "name": "The Union Bellows",
+      "haunt": "Pneumatic sorting office",
+      "description": "The porters used to keep a goose to warn of strangers. Now they set their watches by the folds of its crimson throat. Every labouring stroke of the post compressors fills another pleat. At full stretch the bird waddles backwards, eyes watering, until somebody opens a sorting hatch and gives it a place to discharge.",
+      "health": "1d8",
+      "attributes": {
+        "might": 12,
+        "intellect": 8,
+        "wisdom": 13,
+        "charisma": 15,
+        "fortitude": 13,
+        "sanity": 14,
+        "agility": 11
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Cuff",
+          "effect": "Might 12 or take 1d4 crushing and turn to face the bird."
+        },
+        {
+          "use": "combat",
+          "name": "Blow down",
+          "effect": "Once inflated, empties a 15 ft line. Might 13 or fall prone. Loose paper travels the full distance."
+        },
+        {
+          "use": "exploration",
+          "name": "Take pressure",
+          "effect": "Inflates in a minute beside a running compressor, briefly slowing the post."
+        },
+        {
+          "use": "exploration",
+          "name": "Deliver by ear",
+          "effect": "Answers a whistled tube note by crying into the matching hatch. A listener at the far end hears the call."
+        }
+      ],
+      "hook": "One tube answers with a human whistle. The office plan shows it ending in solid masonry.",
+      "art": {
+        "portrait": "g-portrait.png",
+        "overhead": "g-overhead.png",
+        "side": "g-side.png"
+      }
+    },
+    {
+      "id": "h",
+      "base": "Hare",
+      "name": "The Mourning Aerial",
+      "haunt": "Cemetery siding",
+      "description": "A pair of black fronds between the long ears unfolds at the first turn of a telegraph key. With its feet planted on damp earth the hare receives a message as a series of tiny shocks. It sleeps in hollows worn smooth by generations of nervous heels. The fresh hollows all point towards the same unmarked grave.",
+      "health": "1d6",
+      "attributes": {
+        "might": 6,
+        "intellect": 10,
+        "wisdom": 17,
+        "charisma": 6,
+        "fortitude": 9,
+        "sanity": 6,
+        "agility": 19
+      },
+      "movement": {
+        "mode": "run",
+        "feetPerSecond": 28
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Drum roll",
+          "effect": "One target within 5 ft makes Fortitude 11 or takes 1d3 crushing and cannot hear for one turn."
+        },
+        {
+          "use": "combat",
+          "name": "Break cover",
+          "effect": "Leaps 15 ft over a low obstacle. A watcher who passes Wisdom 13 spots its landing in cover."
+        },
+        {
+          "use": "exploration",
+          "name": "Take dictation",
+          "effect": "Taps the strongest nearby transmission into soft earth. Long and short marks last until rain."
+        },
+        {
+          "use": "exploration",
+          "name": "Go to ground",
+          "effect": "Folds its fronds and lies flat during electrical silence. A stopped key buys a quiet approach."
+        }
+      ],
+      "hook": "A clerk recognises his own dismissal in the marks. It bears tomorrow’s date.",
+      "art": {
+        "portrait": "h-portrait.png",
+        "overhead": "h-overhead.png",
+        "side": "h-side.png"
+      }
+    },
+    {
+      "id": "i",
+      "base": "Ivy bee",
+      "name": "The Rent Collector",
+      "haunt": "Tenement air bricks",
+      "description": "A thumb-sized green bee wears an amber comb like a bustle. Each cell holds a different smell from the rooms along its round. The colony developed in a wall steeped in cheap furniture polish. At dusk it comes to collect a little wax from every household, even those whose tenants left months ago.",
+      "health": "1d4",
+      "attributes": {
+        "might": 4,
+        "intellect": 12,
+        "wisdom": 14,
+        "charisma": 7,
+        "fortitude": 7,
+        "sanity": 12,
+        "agility": 16
+      },
+      "movement": {
+        "mode": "fly",
+        "feetPerSecond": 14
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Distrain",
+          "effect": "Fortitude 11 or take 1d3 piercing and smell strongly of polish until washed."
+        },
+        {
+          "use": "combat",
+          "name": "Stop a vent",
+          "effect": "Seals a thumb-sized opening within reach in wax. One action picks it clear."
+        },
+        {
+          "use": "exploration",
+          "name": "Inventory",
+          "effect": "Visits rooms in a fixed order, pausing at hidden air bricks. Fresh wax draws it out early."
+        },
+        {
+          "use": "exploration",
+          "name": "Pay in kind",
+          "effect": "Trades a full scent cell for a shaving of beeswax. Warm fingers release the captured odour."
+        }
+      ],
+      "hook": "The landlord swears the top floor is empty. Its cell smells of hot soup and carbolic soap.",
+      "art": {
+        "portrait": "i-portrait.png",
+        "overhead": "i-overhead.png",
+        "side": "i-side.png"
+      }
+    },
+    {
+      "id": "j",
+      "base": "Jellyfish",
+      "name": "The Drowned Signature",
+      "haunt": "Dock impound basin",
+      "description": "A red palm spreads inside a bell the size of a dinner plate. At high water it presses against the dock windows like a man asking to be let in. The print grows from the nerves of the bell and changes whenever a swimmer touches it. The dredgers know one specimen by a conspicuously absent little finger.",
+      "health": "1d6",
+      "attributes": {
+        "might": 5,
+        "intellect": 7,
+        "wisdom": 14,
+        "charisma": 10,
+        "fortitude": 8,
+        "sanity": 5,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "drift",
+        "feetPerSecond": 2
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Trailing thread",
+          "effect": "Within 10 ft in water, Fortitude 12 or take 1d4 burning and release any grip."
+        },
+        {
+          "use": "combat",
+          "name": "False distress",
+          "effect": "One onlooker within 20 ft makes Wisdom 11 or spends their next movement approaching the bank, stopping at the edge."
+        },
+        {
+          "use": "exploration",
+          "name": "Take an impression",
+          "effect": "Copies a touching palm until the following high tide. The old outline then dissolves."
+        },
+        {
+          "use": "exploration",
+          "name": "Stamp the glass",
+          "effect": "Leaves its print in red mucus on a smooth submerged surface. Cold water preserves it."
+        }
+      ],
+      "hook": "The print matches a dock official who signed his pension papers in front of witnesses an hour after he drowned.",
+      "art": {
+        "portrait": "j-portrait.png",
+        "overhead": "j-overhead.png",
+        "side": "j-side.png"
+      }
+    },
+    {
+      "id": "k",
+      "base": "Kingfisher",
+      "name": "The Cutwater Glazier",
+      "haunt": "Canal glassworks",
+      "description": "A blue streak crosses the canal and a rainbow opens underneath it. Years of feeding in the glassworks outflow have left the bird with a long crystal bill. It sights fish by splitting the reflected sky into fine bands. Under a bridge it watches the bands for the minute breaks made by a swimmer drawing breath.",
+      "health": "1d6",
+      "attributes": {
+        "might": 6,
+        "intellect": 11,
+        "wisdom": 16,
+        "charisma": 8,
+        "fortitude": 8,
+        "sanity": 12,
+        "agility": 18
+      },
+      "movement": {
+        "mode": "fly",
+        "feetPerSecond": 26
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Prism dive",
+          "effect": "After flying 10 ft, strikes one target at the surface. Agility 13 or take 1d4 piercing."
+        },
+        {
+          "use": "combat",
+          "name": "Turn the sun",
+          "effect": "In direct light, one target within 20 ft makes Agility 12 or loses sight of distant objects for one turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Read the ripple",
+          "effect": "Hovers over underwater movement, tracking it even beneath murky water."
+        },
+        {
+          "use": "exploration",
+          "name": "Score a pane",
+          "effect": "Cuts a circular groove in thin window glass to reach a bright lure. A cloth over the lure stops it."
+        }
+      ],
+      "hook": "A locked counting house has a round hole in the skylight. On the desk lies a single wet minnow.",
+      "art": {
+        "portrait": "k-portrait.png",
+        "overhead": "k-overhead.png",
+        "side": "k-side.png"
+      }
+    },
+    {
+      "id": "l",
+      "base": "Lobster",
+      "name": "The China Porter",
+      "haunt": "Hotel scullery",
+      "description": "The night cook hears two plates kiss in the empty washroom. A lobster as long as his arm is turning the crockery with one immense porcelain claw. Blue veins run just beneath the glaze. Fed on kitchen scraps and chips of dinner service, it has learnt the vibration of a sound plate and takes the cracked ones for its burrow.",
+      "health": "1d10",
+      "attributes": {
+        "might": 15,
+        "intellect": 9,
+        "wisdom": 11,
+        "charisma": 6,
+        "fortitude": 17,
+        "sanity": 12,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "walk",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Serve cold",
+          "effect": "Might 13 or take 1d4 crushing and be held until the porter moves or the target spends an action pulling free."
+        },
+        {
+          "use": "combat",
+          "name": "Under cover",
+          "effect": "Raises the white claw. Reduce the next hit from in front by 3 damage before its next turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Test the service",
+          "effect": "Taps every vessel in reach and sets aside anything with a crack or false bottom."
+        },
+        {
+          "use": "exploration",
+          "name": "Mend the shell",
+          "effect": "Clamps a matching shard against a chip for ten minutes to regain 1d4 health once per night."
+        }
+      ],
+      "hook": "The missing ambassador’s soup tureen rings hollow. The porter will exchange it for a cracked blue saucer.",
+      "art": {
+        "portrait": "l-portrait.png",
+        "overhead": "l-overhead.png",
+        "side": "l-side.png"
+      }
+    },
+    {
+      "id": "m",
+      "base": "Mole",
+      "name": "The Brass Sexton",
+      "haunt": "Scotland Yard lower cells",
+      "description": "Below the last occupied landing, five bright scratches appear each morning on a different door. A mole the size of a terrier works the old mortar with broad brass-coloured hands. Its pink nose has opened into a sensitive star that reads a pulse through brick. When a pulse stops it carefully fills in the passage behind it.",
+      "health": "1d8",
+      "attributes": {
+        "might": 13,
+        "intellect": 10,
+        "wisdom": 16,
+        "charisma": 4,
+        "fortitude": 14,
+        "sanity": 10,
+        "agility": 9
+      },
+      "movement": {
+        "mode": "dig",
+        "feetPerSecond": 4
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Undermine",
+          "effect": "One creature standing on loose ground above it makes Agility 12 or falls prone and takes 1d3 crushing."
+        },
+        {
+          "use": "combat",
+          "name": "Shutter",
+          "effect": "Pulls loose earth across a 3 ft passage. Clearing it takes two actions."
+        },
+        {
+          "use": "exploration",
+          "name": "Count the living",
+          "effect": "Taps once for each distinct heartbeat behind a wall when offered a still palm."
+        },
+        {
+          "use": "exploration",
+          "name": "Follow the quiet",
+          "effect": "Digs towards a slowing pulse, abandoning the task if loud footsteps drown it out."
+        }
+      ],
+      "hook": "The official returns list six inmates below. The sexton taps seven times, then begins to dig under the clerk’s stool.",
+      "art": {
+        "portrait": "m-portrait.png",
+        "overhead": "m-overhead.png",
+        "side": "m-side.png"
+      }
+    },
+    {
+      "id": "n",
+      "base": "Newt",
+      "name": "The Lucifer’s Clerk",
+      "haunt": "Match factory washhouse",
+      "description": "A line of tiny green ribs moves beneath the suds. Phosphor has settled in the bones of a translucent newt, making its skeleton legible through a folded shirt. Laundry girls hold it to the light to count the dark gaps between its vertebrae. Each gap records a week when the factory stopped letting waste into the wash.",
+      "health": "1d4",
+      "attributes": {
+        "might": 4,
+        "intellect": 9,
+        "wisdom": 12,
+        "charisma": 5,
+        "fortitude": 8,
+        "sanity": 9,
+        "agility": 13
+      },
+      "movement": {
+        "mode": "swim",
+        "feetPerSecond": 7
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Cold flare",
+          "effect": "One adjacent watcher makes Fortitude 11 or sees only a green afterimage until the end of their next turn."
+        },
+        {
+          "use": "combat",
+          "name": "Leave a tail",
+          "effect": "Once per week, sheds a wriggling luminous tail to break a hold and move 5 ft."
+        },
+        {
+          "use": "exploration",
+          "name": "Read the rinse",
+          "effect": "Its bones brighten in contaminated water and dim in clean water within a minute."
+        },
+        {
+          "use": "exploration",
+          "name": "Trace a seam",
+          "effect": "Crawls along the wettest seam in a wall, leaving a glowing trail for ten minutes."
+        }
+      ],
+      "hook": "The factory closed six weeks ago. A hatchling has six bright bands and the washhouse floor is warm.",
+      "art": {
+        "portrait": "n-portrait.png",
+        "overhead": "n-overhead.png",
+        "side": "n-side.png"
+      }
+    },
+    {
+      "id": "o",
+      "base": "Owl",
+      "name": "The Double Watch",
+      "haunt": "Underground night platform",
+      "description": "The station master pays a boy to paint over the eyes on the posters. It makes little difference. A barn owl with four orange eyes roosts in the clock case, its upper pair watching the platform while the lower pair follows movements in yesterday’s dust. Its pellets contain punched tickets folded lengthwise like tiny ledgers.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 14,
+        "wisdom": 18,
+        "charisma": 10,
+        "fortitude": 11,
+        "sanity": 12,
+        "agility": 17
+      },
+      "movement": {
+        "mode": "fly",
+        "feetPerSecond": 24
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Silent stoop",
+          "effect": "From above, Agility 13 or take 1d4 slashing and lose one loose item."
+        },
+        {
+          "use": "combat",
+          "name": "Hold the gaze",
+          "effect": "One creature within 15 ft meeting both pairs makes Sanity 12 or relives its last step, moving 5 ft back if safe."
+        },
+        {
+          "use": "exploration",
+          "name": "Read yesterday",
+          "effect": "Follows a day-old trail across undisturbed dust. Sweeping a strip breaks the trail."
+        },
+        {
+          "use": "exploration",
+          "name": "Change watch",
+          "effect": "Shuts one pair of eyes at each chime. For a minute it sees only the past or only the present, alternately."
+        }
+      ],
+      "hook": "At midnight it follows passengers through a tiled wall where the oldest timetable still shows a connection.",
+      "art": {
+        "portrait": "o-portrait.png",
+        "overhead": "o-overhead.png",
+        "side": "o-side.png"
+      }
+    },
+    {
+      "id": "p",
+      "base": "Pigeon",
+      "name": "The Looking-Glass Post",
+      "haunt": "Downing Street Telegraph Office",
+      "description": "When the clerks lean over the sill to throw crumbs, a dozen little copies of their faces tilt up to meet them. This pigeon grows silver scales across its crop, a legacy of the photographic rooms upstairs. Each scale keeps the last bright thing it saw. A flock departing at dawn carries whole pages away in pieces.",
+      "health": "1d6",
+      "attributes": {
+        "might": 6,
+        "intellect": 13,
+        "wisdom": 14,
+        "charisma": 11,
+        "fortitude": 10,
+        "sanity": 10,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "fly",
+        "feetPerSecond": 20
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Flash the crop",
+          "effect": "In lamplight, one watcher within 15 ft makes Wisdom 12 or loses track of the bird until it lands."
+        },
+        {
+          "use": "combat",
+          "name": "Window rush",
+          "effect": "Agility 11 or take 1d3 crushing and drop one sheet of paper."
+        },
+        {
+          "use": "exploration",
+          "name": "Expose a plate",
+          "effect": "Holds still before a bright page for ten seconds to capture a reversed fragment."
+        },
+        {
+          "use": "exploration",
+          "name": "Develop",
+          "effect": "In darkness the fragment appears on the nearest pale wall. A fresh exposure erases it."
+        }
+      ],
+      "hook": "One reflected dispatch bears the signature of a clerk who cannot write. Another bird has the hand that signed it.",
+      "art": {
+        "portrait": "p-portrait.png",
+        "overhead": "p-overhead.png",
+        "side": "p-side.png"
+      }
+    },
+    {
+      "id": "q",
+      "base": "Quail",
+      "name": "The Penny Seal",
+      "haunt": "Probate registry",
+      "description": "A cupboard in the registry ticks softly as red drops harden on the head of a small brown quail. The bird came in a hamper of game and escaped into the warm shelving. It eats the seals from old wills. When it settles to sleep the soft wax of its crest takes a perfect impression of whatever lies above it.",
+      "health": "1d4",
+      "attributes": {
+        "might": 5,
+        "intellect": 8,
+        "wisdom": 13,
+        "charisma": 7,
+        "fortitude": 8,
+        "sanity": 7,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "run",
+        "feetPerSecond": 9
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Hot scatter",
+          "effect": "Shakes hot wax at one face within 5 ft. Agility 11 or take 1d3 burning and spend an action clearing one eye."
+        },
+        {
+          "use": "combat",
+          "name": "Flush",
+          "effect": "Bursts 10 ft from cover. One startled neighbour must pass Wisdom 11 to follow immediately."
+        },
+        {
+          "use": "exploration",
+          "name": "Lift a seal",
+          "effect": "Warms and removes a wax seal in a minute, leaving the paper fibres intact."
+        },
+        {
+          "use": "exploration",
+          "name": "Make a copy",
+          "effect": "Nests under a raised design and carries its impression until the next warm meal."
+        }
+      ],
+      "hook": "Three wills bear the same perfect crest. Only one includes the print of a tiny feather.",
+      "art": {
+        "portrait": "q-portrait.png",
+        "overhead": "q-overhead.png",
+        "side": "q-side.png"
+      }
+    },
+    {
+      "id": "r",
+      "base": "Rat",
+      "name": "The Copper Runner",
+      "haunt": "Dynamo vault",
+      "description": "The watchman has learnt to tell the ordinary rats by their noise. This one takes a moment to braid its copper tail round a pipe before crossing the floor, and every clock in the vault misses a beat. Under its nest lies a tidy heap of coloured insulation, stripped and sorted by taste.",
+      "health": "1d6",
+      "attributes": {
+        "might": 7,
+        "intellect": 17,
+        "wisdom": 11,
+        "charisma": 9,
+        "fortitude": 10,
+        "sanity": 8,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "climb",
+        "feetPerSecond": 8
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Tail lash",
+          "effect": "Within 5 ft, Agility 12 or take 1d4 electrical and release a metal object."
+        },
+        {
+          "use": "combat",
+          "name": "Black interval",
+          "effect": "Beside a live conduit, extinguishes the room’s electric lights until its next turn. Once per scene."
+        },
+        {
+          "use": "exploration",
+          "name": "Bridge the break",
+          "effect": "Spans a hand-wide gap in an old bell circuit with its tail, sounding the far bell."
+        },
+        {
+          "use": "exploration",
+          "name": "Sort the scraps",
+          "effect": "Carries a coloured scrap to the matching pile. Follow a marked scrap to find the nest."
+        }
+      ],
+      "hook": "A bell rings in the Yard whenever a vault clock stalls. Its label reads “Condemned landing”.",
+      "art": {
+        "portrait": "r-portrait.png",
+        "overhead": "r-overhead.png",
+        "side": "r-side.png"
+      }
+    },
+    {
+      "id": "s",
+      "base": "Snail",
+      "name": "The Banked Fire",
+      "haunt": "Coal merchant’s cellar",
+      "description": "A single orange spark crawls against the draught in a cold grate. The snail behind it has built a spiral of hard coal round a slow red fire. A palm held near the opening feels the even warmth of a sleeping cat. In winter whole streets pass the same animal from hearth to hearth in a chipped teacup.",
+      "health": "1d6",
+      "attributes": {
+        "might": 6,
+        "intellect": 5,
+        "wisdom": 12,
+        "charisma": 4,
+        "fortitude": 16,
+        "sanity": 13,
+        "agility": 4
+      },
+      "movement": {
+        "mode": "crawl",
+        "feetPerSecond": 1
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Spit clinker",
+          "effect": "One target within 10 ft makes Agility 11 or takes 1d4 burning."
+        },
+        {
+          "use": "combat",
+          "name": "Bank down",
+          "effect": "Withdraws until its next turn, reducing each hit by 2 damage. Water forces it out."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep the heat",
+          "effect": "Warms a small room overnight on a handful of coal and leaves an exact spiral of ash."
+        },
+        {
+          "use": "exploration",
+          "name": "Find a draught",
+          "effect": "Crawls towards incoming air, even through a painted-over grille. A saucer of water turns it aside."
+        }
+      ],
+      "hook": "Each hearth on the street has gone cold except one in a cellar that was bricked up last spring.",
+      "art": {
+        "portrait": "s-portrait.png",
+        "overhead": "s-overhead.png",
+        "side": "s-side.png"
+      }
+    },
+    {
+      "id": "t",
+      "base": "Toad",
+      "name": "The Violet Matron",
+      "haunt": "Infirmary laundry",
+      "description": "The night nurse hangs two purple stockings on the line as a warning. Beneath them sits a toad with a pair of violet sacs as big as plums. The sacs fill with the sweet vapour from the infirmary wash and empty with a little sigh. In the hush that follows, even the mice lie down together.",
+      "health": "1d8",
+      "attributes": {
+        "might": 9,
+        "intellect": 10,
+        "wisdom": 13,
+        "charisma": 12,
+        "fortitude": 14,
+        "sanity": 9,
+        "agility": 8
+      },
+      "movement": {
+        "mode": "jump",
+        "feetPerSecond": 6
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Bedtime",
+          "effect": "Once per full sac, exhales in a 5 ft radius. Fortitude 12 or become drowsy and lose the next move."
+        },
+        {
+          "use": "combat",
+          "name": "Take the dose",
+          "effect": "Flicks its tongue 10 ft. Agility 12 or surrender a small held object and take 1 crushing."
+        },
+        {
+          "use": "exploration",
+          "name": "Make the rounds",
+          "effect": "Hops from bed to bed, pausing longest beside the most restless sleeper."
+        },
+        {
+          "use": "exploration",
+          "name": "Air the linen",
+          "effect": "Draws vapour from a damp sheet for ten minutes to refill one sac. Open windows prevent refilling."
+        }
+      ],
+      "hook": "The matron spends every round by an empty cot. Under its mattress a speaking tube carries the sounds of a struggle.",
+      "art": {
+        "portrait": "t-portrait.png",
+        "overhead": "t-overhead.png",
+        "side": "t-side.png"
+      }
+    },
+    {
+      "id": "u",
+      "base": "Urchin",
+      "name": "The Ivory Compass",
+      "haunt": "Marine specimen room",
+      "description": "The curator’s prize sea urchin arrived in Thames water with one green eye staring through a forest of ivory spines. Put a hand to the tank and the needles turn to follow the blood in the wrist. The eye closes when the tide turns, yet the spines continue to point at the nearest warm body through wood or glass.",
+      "health": "1d6",
+      "attributes": {
+        "might": 5,
+        "intellect": 11,
+        "wisdom": 16,
+        "charisma": 6,
+        "fortitude": 13,
+        "sanity": 12,
+        "agility": 5
+      },
+      "movement": {
+        "mode": "crawl",
+        "feetPerSecond": 1
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Bristle",
+          "effect": "Until its next turn, the first creature to touch it takes 1d4 piercing."
+        },
+        {
+          "use": "combat",
+          "name": "Fix the eye",
+          "effect": "One watcher within 10 ft makes Sanity 11 or feels submerged and cannot speak until their next turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a bearing",
+          "effect": "Points at the closest warm body within 20 ft. A hot bottle can draw the spines off course."
+        },
+        {
+          "use": "exploration",
+          "name": "Tell the tide",
+          "effect": "Shuts its eye for exactly one minute at slack water, even inland."
+        }
+      ],
+      "hook": "The spines all point through the floor of the locked museum. The curator insists the room below contains only wax models.",
+      "art": {
+        "portrait": "u-portrait.png",
+        "overhead": "u-overhead.png",
+        "side": "u-side.png"
+      }
+    },
+    {
+      "id": "v",
+      "base": "Vole",
+      "name": "The Wick Reader",
+      "haunt": "Unmapped parish well",
+      "description": "Water drawn after dark contains a few pale hairs that shine for a moment on the lip of the bucket. Their owner, a round brown water vole, sits halfway down the shaft. Its long white whiskers glow where they touch water moving through the brickwork. It combs them with both paws and drinks only from the unlit tips.",
+      "health": "1d6",
+      "attributes": {
+        "might": 6,
+        "intellect": 11,
+        "wisdom": 16,
+        "charisma": 9,
+        "fortitude": 10,
+        "sanity": 8,
+        "agility": 15
+      },
+      "movement": {
+        "mode": "swim",
+        "feetPerSecond": 11
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Blind turn",
+          "effect": "Flashes its whiskers against a nearby face. Agility 12 or lose sight of the vole until the next turn."
+        },
+        {
+          "use": "combat",
+          "name": "Tow under",
+          "effect": "In water, Might 11 or be pulled 5 ft and take 1d3 crushing against the bank."
+        },
+        {
+          "use": "exploration",
+          "name": "Survey a leak",
+          "effect": "Sweeps its face along a wall and lights the outline of each fresh seep."
+        },
+        {
+          "use": "exploration",
+          "name": "Choose a cup",
+          "effect": "Samples still water with its whiskers and drinks from the least mineralised vessel first."
+        }
+      ],
+      "hook": "The brightest whisker points up the shaft. Something is pumping water from the parish well into the roofs.",
+      "art": {
+        "portrait": "v-portrait.png",
+        "overhead": "v-overhead.png",
+        "side": "v-side.png"
+      }
+    },
+    {
+      "id": "w",
+      "base": "Weasel",
+      "name": "The Black Compositor",
+      "haunt": "Fleet Street pressroom",
+      "description": "Long enough to lie across a newspaper column, this weasel leaves black handprints even on clean linen. The glands in its paws absorb fresh ink, type and all. In sleep it runs through the day’s edition and prints a broken copy on its bedding. Compositors keep it away from the corrections tray with a saucer of cream.",
+      "health": "1d6",
+      "attributes": {
+        "might": 7,
+        "intellect": 15,
+        "wisdom": 13,
+        "charisma": 8,
+        "fortitude": 9,
+        "sanity": 7,
+        "agility": 18
+      },
+      "movement": {
+        "mode": "run",
+        "feetPerSecond": 17
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Strike out",
+          "effect": "Swipes a face. Agility 13 or take 1d3 slashing and lose the ability to read until wiped clean."
+        },
+        {
+          "use": "combat",
+          "name": "Run the forme",
+          "effect": "Leaves a slick 10 ft track. The first creature crossing this turn makes Agility 12 or slips prone."
+        },
+        {
+          "use": "exploration",
+          "name": "Lift a line",
+          "effect": "Walks over wet print and carries off a sentence, leaving a white track through the page."
+        },
+        {
+          "use": "exploration",
+          "name": "Set in sleep",
+          "effect": "Reprints the last lifted line across its nest in paw-sized fragments. Cream makes it sleepy."
+        }
+      ],
+      "hook": "Tomorrow’s obituary column has a white gap. The editor pays twice for the nest if it reaches him unopened.",
+      "art": {
+        "portrait": "w-portrait.png",
+        "overhead": "w-overhead.png",
+        "side": "w-side.png"
+      }
+    },
+    {
+      "id": "x",
+      "base": "X-ray tetra",
+      "name": "The Second Hand",
+      "haunt": "Watchmaker’s aquarium",
+      "description": "A South American import came upriver in a jar packed between crates of watch parts. Inside its clear flanks, golden vertebrae now mesh like the wheels of a clock. The little fish swims one circuit every minute and falters whenever a nearby mechanism misses a beat. Its keeper has stopped winding the clocks in the front room.",
+      "health": "1d4",
+      "attributes": {
+        "might": 3,
+        "intellect": 13,
+        "wisdom": 14,
+        "charisma": 5,
+        "fortitude": 7,
+        "sanity": 11,
+        "agility": 16
+      },
+      "movement": {
+        "mode": "swim",
+        "feetPerSecond": 9
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Skip a beat",
+          "effect": "Once per scene, one observer within 10 ft makes Sanity 12 or loses their next movement as the fish seems to jump ahead."
+        },
+        {
+          "use": "combat",
+          "name": "Snap shut",
+          "effect": "A hand in its water makes Agility 11 or takes 1d3 piercing and recoils from the tank."
+        },
+        {
+          "use": "exploration",
+          "name": "Keep time",
+          "effect": "Paces exact minutes in still water. A disturbance resets the circuit to its starting point."
+        },
+        {
+          "use": "exploration",
+          "name": "Find the fault",
+          "effect": "Breaks formation beside a faulty clock within 10 ft, jerking each time the fault recurs."
+        }
+      ],
+      "hook": "Every night the fish stalls in perfect time with the dynamo vault. The watchmaker sold its twin to a prison chaplain.",
+      "art": {
+        "portrait": "x-portrait.png",
+        "overhead": "x-overhead.png",
+        "side": "x-side.png"
+      }
+    },
+    {
+      "id": "y",
+      "base": "Yellowhammer",
+      "name": "The Pitch Clerk",
+      "haunt": "Music hall flies",
+      "description": "A yellow head looks down from the rigging at the exact moment a singer draws breath. The bird’s black tail has grown into two stiff prongs that hum at a single pitch. Raised in the rafters above the orchestra, it courts by finding a room’s most resonant note and holding it until the gas globes begin to sing.",
+      "health": "1d6",
+      "attributes": {
+        "might": 5,
+        "intellect": 12,
+        "wisdom": 16,
+        "charisma": 13,
+        "fortitude": 8,
+        "sanity": 10,
+        "agility": 16
+      },
+      "movement": {
+        "mode": "fly",
+        "feetPerSecond": 21
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "High C",
+          "effect": "Everyone within 10 ft who can hear makes Fortitude 12 or takes 1d3 sonic and cannot hear for one turn."
+        },
+        {
+          "use": "combat",
+          "name": "Drop the note",
+          "effect": "Cancels one audible call within 20 ft by matching its pitch. It cannot sing again until its next turn."
+        },
+        {
+          "use": "exploration",
+          "name": "Tune the house",
+          "effect": "Sweeps through a scale. A hidden cavity answers with a sustained hum."
+        },
+        {
+          "use": "exploration",
+          "name": "Take a cue",
+          "effect": "Reproduces a whistled stage cue after exactly eight beats. A soft hood quiets it."
+        }
+      ],
+      "hook": "The bird gives the cue for a trapdoor that vanished in the refit. Something beneath the stalls applauds.",
+      "art": {
+        "portrait": "y-portrait.png",
+        "overhead": "y-overhead.png",
+        "side": "y-side.png"
+      }
+    },
+    {
+      "id": "z",
+      "base": "Zebra",
+      "name": "The Loose Mourner",
+      "haunt": "Menagerie goods platform",
+      "description": "A travelling menagerie lost its striped mare between the van and the ramp. Witnesses saw only a gust of funeral ribbons. In the smoke of the goods yard the black bands of her hide peel free at one end and stream behind her. When frightened she winds them round the nearest upright and waits for the train to pass.",
+      "health": "1d10",
+      "attributes": {
+        "might": 17,
+        "intellect": 10,
+        "wisdom": 14,
+        "charisma": 12,
+        "fortitude": 16,
+        "sanity": 7,
+        "agility": 16
+      },
+      "movement": {
+        "mode": "run",
+        "feetPerSecond": 30
+      },
+      "actions": [
+        {
+          "use": "combat",
+          "name": "Platform rush",
+          "effect": "After a straight 15 ft run, one target makes Agility 13 or takes 1d6 crushing and falls prone."
+        },
+        {
+          "use": "combat",
+          "name": "Weed of mourning",
+          "effect": "One target within 10 ft makes Might 13 or is tethered until it spends an action unwinding the stripe or the mare bolts."
+        },
+        {
+          "use": "exploration",
+          "name": "Dress the rail",
+          "effect": "Leaves a loose band tied at each stop. It curls towards the mare for the next hour."
+        },
+        {
+          "use": "exploration",
+          "name": "Stand for the groom",
+          "effect": "A familiar two-note whistle draws her out of smoke. Given oats, she permits one person to lead her."
+        }
+      ],
+      "hook": "A black ribbon tied to the condemned landing rail points towards the royal carriage. The groom begs for ten minutes before the police arrive.",
+      "art": {
+        "portrait": "z-portrait.png",
+        "overhead": "z-overhead.png",
+        "side": "z-side.png"
+      }
+    }
+  ]
+}

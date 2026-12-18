@@ -367,3 +367,53 @@ ol.grants { padding-left: 1.25rem; }
 .check-bands table { border-collapse: collapse; margin: 0.25rem 0 0.75rem; }
 .check-bands th, .check-bands td { text-align: left; padding: 0.2rem 0.75rem 0.2rem 0; }
 }
+
+/* F6b1: the play screen (Figma "Session · GM / Player free exploration"). */
+.play { display: grid; grid-template-columns: 0 1fr 300px; grid-template-rows: 44px 1fr 32px; height: calc(100vh - 120px); min-height: 520px; background: var(--color-canvas); border: 1px solid var(--color-line-subtle); }
+.play-gm { grid-template-columns: 260px 1fr 300px; }
+.play-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--color-line-subtle); background: var(--color-surface-1); }
+.play-top h1 { font-size: 15px; margin: 0 6px 0 0; }
+.play .chip { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--color-surface-3); color: var(--color-fg-secondary); }
+.play .chip-amber { background: var(--color-amber-tint); color: var(--color-amber); }
+.play .chip-teal { background: var(--color-teal-tint); color: var(--color-teal); }
+.play-left, .play-right { background: var(--color-surface-1); padding: 14px; overflow: auto; }
+.play-left { border-right: 1px solid var(--color-line-subtle); }
+.play-player .play-left { display: none; }
+.play-right { border-left: 1px solid var(--color-line-subtle); }
+.play-right h2 { font-size: 14px; margin: 0; }
+.play .eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-fg-muted); margin: 0 0 8px; }
+.play .people li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--color-line-subtle); }
+.play .people small { display: block; color: var(--color-fg-muted); font-size: 12px; }
+.play .avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--color-surface-3); color: var(--color-fg-secondary); }
+.play .avatar.amber { background: var(--color-amber-tint); color: var(--color-amber); }
+.play .avatar.teal { background: var(--color-teal-tint); color: var(--color-teal); }
+.play-map { position: relative; overflow: hidden; background: var(--color-map-ground); }
+.play-map svg { width: 100%; height: 100%; display: block; }
+.play-gridline { fill: none; stroke: var(--color-map-grid); stroke-width: .08; }
+.play-wall { stroke: var(--color-fg-secondary); stroke-width: .5; stroke-linecap: round; }
+.play-door { stroke: var(--color-amber); stroke-width: .6; }
+.play-door.open { stroke-dasharray: 1 1; }
+.play-token { cursor: pointer; }
+.play-token circle { fill: var(--color-surface-1); stroke-width: .35; stroke: var(--color-danger); }
+.play-token.party circle { stroke: var(--color-teal); }
+.play-token.picked circle { stroke: var(--color-amber); }
+.play-initials { font-size: 1.6px; fill: var(--color-fg); font-weight: 600; }
+.play-token.party .play-initials { fill: var(--color-teal); }
+.play-token.other .play-initials { fill: var(--color-danger); }
+.play-name { font-size: 1.4px; fill: var(--color-fg-secondary); }
+.play-fog { fill: var(--color-canvas); opacity: .92; }
+.play-level { position: absolute; left: 12px; bottom: 6px; margin: 0; font-size: 12px; font-weight: 600; }
+.play-zoom { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 4px; }
+.play-empty { padding: 24px; }
+.play-facts { display: grid; grid-template-columns: 90px 1fr; gap: 6px 8px; font-size: 13px; margin-top: 12px; }
+.play-facts dt { color: var(--color-fg-muted); }
+.play-bottom { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 14px; font-size: 12px; border-top: 1px solid var(--color-line-subtle); background: var(--color-surface-1); }
+.play-where { margin-left: auto; }
+.play-log { grid-column: 1 / -1; border-top: 1px solid var(--color-line-subtle); padding: 14px; background: var(--color-surface-1); }
+.play { grid-template-rows: 44px minmax(480px, calc(100vh - 160px)) 32px auto; height: auto; }
+.play-map svg { cursor: crosshair; }
+.play-target circle { fill: none; stroke: var(--color-amber); stroke-width: .3; }
+.play-target circle + circle { fill: var(--color-amber); }
+.play-section { margin-top: 20px; }
+.play-check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 10px; }
+.play-field { display: grid; gap: 4px; font-size: 12px; color: var(--color-fg-muted); }
