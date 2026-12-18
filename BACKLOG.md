@@ -30,7 +30,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [69](#item-69) | Parity check: authoring, characters and session tools against the old app | Green-field | Proposed (Tier 2: lost in the refactor) | 2026-12-18 | Only maps were ever compared with the old app (the map comparison, 2026-12-16). Do the same for the world and campaign editors, characters and gear, the GM's session pages and the player's screens: each thing the old app does, whether the new app does it, and where it is planned. Every gap found becomes a row here. |
-| [70](#item-70) | The play test's problems on the GM's first path | Green-field | Proposed (Tier 2: lost in the refactor) | 2026-12-18 | Loren's play test, 2026-12-17: a new world, a location hierarchy, a level at a leaf location, with about a dozen basic quality-of-life failures. They aren't written down anywhere yet: Loren to list them, each as a small use case. |
+| [70](#item-70) | The play test's problems on the GM's first path | Green-field | Proposed (Tier 2: lost in the refactor) | 2026-12-18 | Loren's play test, 2026-12-17 (a new world, a location hierarchy, a level at a leaf location): 13 problems, from the GM's dashboard to the map editor. Listed under Details; 8, 11 and part of 13 are what U3d's one map screen is for. |
 | [54](#item-54) | Design review: discoveries and what the GM knows versus what players know or can learn | Green-field | Proposed (Tier 1) | 2026-12-09 | Loren (G0a review, J5): the current discovery definition is too narrow and needs a thorough design review; most things should support GM knowledge versus player knowledge, including what a skill roll can reveal. Feeds G0b.  |
 | [60](#item-60) | Items placed on a level's map | Green-field | Proposed (Tier 2: before play relies on maps (ideally with F6b)) | 2026-12-17 | Loren (U3d plan comment, "worrisome"): items can't be placed on a level today: there's no data (no item placement kind) and no engine support (picking up, dropping, what a token sees), so the U3d map editor leaves Figma's Items group out. Needs an item placement in the world and campaign layers, its tokens in a run, sight like any token, and pick up / drop in play.  |
 | [62](#item-62) | Explored areas remembered in the fog | Green-field | Proposed (Tier 2: lost in the refactor) | 2026-12-18 | Old app: the fog kept what each character had already seen, shaded (run_sightings). New app: only what they see now. Agreed for F6b on 2026-12-16 (map comparison H), never written into F6's plan. |
@@ -213,7 +213,21 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 <a id="item-70"></a>
 ### 70. The play test's problems on the GM's first path
 
-2026-12-18 · Proposed. Loren's play test, 2026-12-17: a new world, a location hierarchy, a level at a leaf location, with about a dozen basic quality-of-life failures. They aren't written down anywhere yet: Loren to list them, each as a small use case.
+2026-12-18 · Proposed. Loren's play test, 2026-12-17: a new world, a location hierarchy, a level at a leaf location. Loren's notes (2026-12-18), with where each stands:
+
+1. The GM's dashboard lists several worlds and campaigns; the layout is confusing, and the call to create a new world is buried halfway down the page.
+2. Creating a world only adds it to the list, instead of taking the GM into defining it.
+3. In the world editor, the tiles duplicate the left navigation. It needs a real overview page, or to open the most relevant view for where the world's definition stands.
+4. No thought for the GM's workflow: a menu of choices, and the GM is left to navigate the complexity.
+5. Creating a location gives nothing useful once it's made.
+6. Creating "levels" feels wrong: a location has a map, which has levels. (Loren: this contradicts what was agreed earlier, but seeing it in practice gives a different impression.) A model and wording change, to settle first.
+7. Add level (map) opens a modal, which no other feature does. Ask for the map's name on the editing screen instead.
+8. The map editor makes you scroll to reach functions that change the map above. U3d's one map screen puts the tools beside the map.
+9. The GM should upload a map image right there, not leave for the media library, upload, and come back.
+10. The media library gives uploaded images no classification, so an uploaded image can't be used as a map.
+11. A map change's details aren't shown next to the map itself. U3d's tools panel.
+12. "Comes in" for a trigger means "enters" (`packages/contracts/src/f4c.ts`, the trigger's `enter` label). Use "Enters", and check the other trigger wording.
+13. Many map changes are listed but can't be created yet. Show only what can be made, or say what's coming; U3d's groups to be checked against it.
 
 <a id="item-62"></a>
 ### 62. Explored areas remembered in the fog
