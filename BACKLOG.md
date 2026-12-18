@@ -64,6 +64,9 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 |---|---|---|---|---|---|
 | [F3](#item-f3) | Characters as instances; inventory | Green-field | 2026-12-08 | 2026-12-15 | Done 2026-12-15: the GM's characters (F3a), gear redesigned (F3b, 44), players' characters and the Tavern (F3c), characters and health in a run (F3d); all merged and checked on staging. Campaign, player and run characters over their creature; inventory and equipment redesigned simpler (44). |
 | [44](#item-44) | Simplify inventory and equipment management | Feature | 2026-12-04 | 2026-12-14 | Done in F3 (F3b). Today: the GM fills containers on the character's page (campaign editor); in play, Move… menus on the sheet out of combat and Refit (bonus action) in rounds. Clumsy (Loren); to be reworked. |
+| [AZ28](#item-az28) | Before the Fall | Art | 2026-12-13 | 2026-12-13 | Human counterparts for AZ27, linked by name and letter. |
+| [AZ27](#item-az27) | The Unclaimed | Art | 2026-12-13 | 2026-12-13 | 26 formerly human Londoners indexed by mutation with portraits and both token views. |
+| [AZ26](#item-az26) | The Night Shift bestiary | Art | 2026-12-13 | 2026-12-13 | 26 illustrated London mutants with overhead and profile tokens. |
 | [F2](#item-f2) | The catalogue | Green-field | 2026-12-08 | 2026-12-13 | Items (with rarity and quality, 25), creatures, effects, actions, professions and ranks, scripts. |
 | [25](#item-25) | Item rarity and quality | Feature | 2026-11-28 | 2026-12-13 | Done in F2. Today one rarity field mixes two ideas (unique, legendary, epic, fine, common, ramshackle). Split it: rarity (common, uncommon, rare, legendary,… |
 | [G4](#item-g4) | Event-sourced live play | Green-field | 2026-12-08 | 2026-12-12 | Required (Loren): everything that happens in a run is an event; the event store is the run's only record, its state a projection rebuilt by replaying it, and a whole run can be played back like a film (45); nothing polls (12). Built on NestJS's CQRS module, with the event store in PostgreSQL. **Task list approved by Loren 2026-12-11: [docs/spec/g4-tasks.md](docs/spec/g4-tasks.md); branch `m/g4`.** All 12 tasks done 2026-12-11 (commits b21dd9a…b3bab97): contracts (Loren approved; a die is `{sides, rolled}`), the event store in memory and on PostgreSQL (migration 0005: stream, event, event_touch, event_witness, snapshot, run_state; append-only grants, RLS, player_event view), the run's pure rules in engine/src/run.ts (game time in seconds, G0d D3), commands through @nestjs/cqrs 11 and a per-run queue (cap 20, 30 per person per 10 s, 50 ms budget logged; busy refused), the run room with `since` and fresh views past 100 missed, playback on the server (paces as-it-happened/4x/16x/step), the typed client (`run.do` keeps one key across retries; `live().watchRun`, `playBack`), screens (campaign Runs tab with cards, run page at /play/w/c/r for the GM or an admitted spectator, the app's dialog now also asks for words). Checked: pnpm test 12/12; typecheck all but the known stale legacy .next; web build; api:demo's run story; e2e on PostgreSQL; browser journeys as GM in two tabs (live, double click rolls once, hidden roll, correction, end session with summary, playback with step/16x/stop, a refusal, End run). Not checked in a browser: the spectator view (no second signed-in account; covered by tests and the demo). Store's "time to revisit" signs: none (its own code is about 300 lines across services, memory and PostgreSQL). Usage: weekly 18% → 19%. Review fixes: spectator invitations, admitting spectators on the run page, a spectator's runs (with state) on the home page, a Watch now / Later banner. **Merged to main 2026-12-12 (Loren); Loren pushes.** Deferred: GM-only events don't change state in G4, so a spectator's playback folds only what they see, which must be revisited when hidden events change state (F3/F6); the hard 5 s limit on a command (EV8a) isn't enforced yet (needs a statement timeout; G7). Thin slice: run, sessions, clock, GM rolls (open or GM-only), corrections, playback; spectators filtered. Usage baseline weekly 18% (stop at 23%). |
@@ -182,10 +185,20 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 
 ## Details
 
+<a id="item-az28"></a>
+### AZ28. Before the Fall
+
+2026-12-13 · Done. [Before the Fall](ai/generated/before-the-fall/README.md) pairs 26 ordinary Londoners with AZ27. Verified names, 104 trade and confrontation actions, GM links, disclosures, token transparency and framing. Corrected reversed head orientation including Joel Gale and visually reviewed the full set. Chrome decoded all 78 images. House rules remain unplaytested.
+
+<a id="item-az27"></a>
+### AZ27. The Unclaimed
+
+2026-12-13 · Done. [The Unclaimed](ai/generated/the-unclaimed/README.md) includes 26 body horror encounters, three investigation trails, an offline guide and JSON catalogue. Checked the alphabet, attributes, 104 actions, all 78 image links and browser decoding. Reviewed the art and verified transparency and framing on 52 tokens. House rules remain unplaytested.
+
 <a id="item-az26"></a>
 ### AZ26. Night shift bestiary
 
-2026-12-13 · In progress. [The Night Shift](ai/generated/night-shift/README.md) has all 26 entries and portraits, including ten underwater revisions. Finish and inspect transparent overhead and profile tokens, then check the offline guide and JSON links.
+2026-12-13 · Done. [The Night Shift](ai/generated/night-shift/README.md) includes an offline guide and JSON catalogue, 26 portraits (10 underwater) and 52 transparent tokens. Checked A–Z coverage, seven attributes and four actions per entry, link targets, token alpha and framing. Chrome decoded all 78 images. The optional encounter rules remain unplaytested.
 
 <a id="item-g0"></a>
 ### G0. The specification
