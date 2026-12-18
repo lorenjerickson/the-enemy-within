@@ -13,7 +13,7 @@ import {
 } from "@wanderlust/services";
 import { PICTURES } from "./f2d.creatures.ts";
 import { stateView } from "./runs.views.ts";
-import { partyTokenChange } from "./f6b.sight.ts";
+import { partyTokenChange } from "./f6b.tokens.ts";
 import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, storedOf } from "./f3a.characters.ts";
 import { itemView } from "./authoring.routes.ts";
 import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";

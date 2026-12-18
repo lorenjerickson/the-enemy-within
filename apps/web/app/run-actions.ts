@@ -55,3 +55,9 @@ export async function moveToken(run: RunAddress, token: string, to: { x: number;
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).moveToken(token, to);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
+
+/** F6b3: the GM settles a held walk: carry on, stop there, or step in with a note. */
+export async function settleHold(run: RunAddress, hold: string, how: "carry-on" | "stop" | "step-in", note = ""): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).settleHold(hold, { how, note });
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}

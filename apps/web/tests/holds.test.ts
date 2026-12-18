@@ -1,0 +1,15 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { holdReason, logLine } from "../lib/runWords.ts";
+
+test("F6b3: why a walk was held, and the log's lines for holds and how the GM settled them", () => {
+  assert.equal(holdReason({ kind: "trigger", name: "Pressure plate" }), "set off the trigger Pressure plate");
+  assert.equal(holdReason({ kind: "hazard", name: "Spike pit" }), "entered the hazard Spike pit");
+  assert.equal(holdReason({ kind: "link", name: "Cellar" }), "reached the way to Cellar");
+  assert.equal(holdReason({ kind: "seen", name: "Guard and Guard 2" }), "saw Guard and Guard 2");
+  const line = (what: unknown) => logLine({ what } as never);
+  assert.equal(line({ type: "held", name: "Wren", cause: { kind: "trigger", name: "Pressure plate" } }), "Wren was held for you: set off the trigger Pressure plate");
+  assert.equal(line({ type: "settled", name: "Wren", how: "carry-on", note: "" }), "Wren carried on");
+  assert.equal(line({ type: "settled", name: "Wren", how: "stop", note: "" }), "Wren stopped there");
+  assert.equal(line({ type: "settled", name: "Guard", how: "step-in", note: "The guard falls in." }), "You stepped in for Guard: The guard falls in.");
+});
