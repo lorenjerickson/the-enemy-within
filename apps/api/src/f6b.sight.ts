@@ -5,7 +5,7 @@ import { shortestPath } from "@wanderlust/engine/movement";
 import { firstStop } from "@wanderlust/engine/walkStops";
 import type { TrapArea, Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
-import { AnswerLink, SettleHold } from "@wanderlust/contracts";
+import { AnswerLink, PingAt, SettleHold } from "@wanderlust/contracts";
 import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
 import { litAt, type Light } from "@wanderlust/engine/light";
 import { newId, refused, type RunScope } from "@wanderlust/services";
@@ -36,7 +36,12 @@ export type Sight = {
   holds: { id: string; token: string; name: string; at: Point; cause: { kind: Cause["kind"]; name: string } | null }[];
   /** F6b4a: "Go to …?" not answered yet (a player gets their own, the GM every one); `to` is the level's name. */
   offers: { id: string; token: string; name: string; to: string; party: boolean }[];
+  /** F6b4b: pings on the level shown from the last few seconds (who, the GM's or the viewer's own, where, how many ms ago). */
+  pings: { id: string; name: string; gm: boolean; mine: boolean; at: Point; ago: number }[];
 };
+
+/** F6b4b: how long a ping shows, in milliseconds. */
+export const PING_MS = 3000;
 type Held = Extract<RunEvent, { type: "WalkHeld" }>;
 type Cause = Held["cause"];
 
@@ -134,6 +139,28 @@ export class SightController {
   }
 
   /**
+   * F6b4b (E11), as the old app had it: the GM or a player pings a spot on the level they're shown, while a session is
+   * on (spectators watch). A player only where their character can see (new: the old app let them ping into the fog).
+   * Everyone shown that level sees it for a few seconds, with the pinger's name.
+   */
+  @Post("pings")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async ping(@Req() req: unknown, @Body() body: unknown): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    const { at } = PingAt.parse(body);
+    const shown = await this.get(req);
+    if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't ping.");
+    if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can ping when the GM begins the session.");
+    if (!shown.level) throw refused("no-level", "There's no map to ping yet.");
+    if (scope.as === "player" && (!shown.sight || !insidePolygon(at, shown.sight.polygon))) throw refused("unseen", "Your character can't see that spot.");
+    const a = await this.repos.accounts.byId(scope.userId);
+    const name = a?.name ?? a?.email.split("@")[0] ?? (scope.as === "gm" ? "GM" : "A player");
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "Pinged", ping: newId(), level: shown.level.id, at, name, gm: scope.as === "gm", by: scope.userId });
+    return this.get(req);
+  }
+
+  /**
    * F6b4a (E5): the answer to "Go to …?". Go puts the token on the other level, on the link there that leads back (its
    * first 5 ft square), or at the same spot when there's none; Stay leaves it on the link. A player answers for their
    * own character while the session is on; the GM for any token.
@@ -191,7 +218,7 @@ export class SightController {
     const watching = scope.as === "gm" && watch ? watch : null;
     const seen = await this.seen(scope, watching);
     const id = seen.sight?.level ?? seen.tokens[0]?.level;
-    if (!id) return { ...seen, level: null, holds: await this.holds(scope), offers: await this.offers(scope) };
+    if (!id) return { ...seen, level: null, holds: await this.holds(scope), offers: await this.offers(scope), pings: [] };
     const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);
     // Map parity F: wall, door and window lines are the GM's (shown with "Show wall lines"); players and spectators
     // see the map itself and the fog, never the lines.
@@ -200,7 +227,17 @@ export class SightController {
       return f.kind === "wall" || f.kind === "door" || f.kind === "window" ? [{ a: f.a, b: f.b, door: f.kind === "door", open: !!f.open }] : [];
     });
     const lf = (level?.fields ?? {}) as { name?: string; background?: string };
-    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls }, holds: await this.holds(scope), offers: await this.offers(scope) };
+    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls }, holds: await this.holds(scope), offers: await this.offers(scope), pings: await this.pings(scope, id) };
+  }
+
+  /** F6b4b: the pings on a level from the last PING_MS, oldest first. */
+  private async pings(scope: RunScope, level: string): Promise<Sight["pings"]> {
+    const now = Date.now();
+    return (await this.repos.runs.read({ ...scope, as: "gm" } as RunScope)).flatMap((r) => {
+      const ago = now - r.recordedAt.getTime();
+      const e = r.event;
+      return e.type === "Pinged" && e.level === level && ago < PING_MS ? [{ id: e.ping, name: e.name, gm: e.gm, mine: e.by === scope.userId, at: e.at, ago: Math.max(0, ago) }] : [];
+    });
   }
 
   /** F6b4a: the open "Go to …?" offers: the GM's every one; a player's their own character's. */
@@ -221,7 +258,7 @@ export class SightController {
     return all.filter((h) => h.token === `party:${character}`).map((h) => ({ id: h.hold, token: h.token, name: h.name, at: h.at, cause: null }));
   }
 
-  private async seen(scope: RunScope, watching: string | null = null): Promise<Omit<Sight, "level" | "holds" | "offers">> {
+  private async seen(scope: RunScope, watching: string | null = null): Promise<Omit<Sight, "level" | "holds" | "offers" | "pings">> {
     const tokens = await tokensOf(this.repos, scope);
     if (scope.as === "gm" && !watching) return { tokens, sight: null, watching: null };
     if (scope.as !== "player" && scope.as !== "gm") return { tokens: tokens.filter((t) => t.from === "party"), sight: null, watching: null };

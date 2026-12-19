@@ -27,6 +27,7 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "TokensPlaced": return { type: "tokens", why: e.why, count: e.tokens.length };
     case "WalkHeld": return { type: "held", name: e.name, cause: { kind: e.cause.kind, name: e.cause.name } };
     case "HoldSettled": return { type: "settled", name: e.name, how: e.how, note: e.note };
+    case "Pinged": return { type: "pinged", name: e.name };
     case "LevelLinkOffered": return { type: "level-link", name: e.name, how: "reached", to: e.toName };
     case "LevelLinkTaken": return { type: "level-link", name: e.name, how: "went", to: e.toName };
     case "LevelLinkDeclined": return { type: "level-link", name: e.name, how: "stayed", to: e.toName };

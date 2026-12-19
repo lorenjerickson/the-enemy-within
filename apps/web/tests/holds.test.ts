@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { holdReason, logLine } from "../lib/runWords.ts";
+import { holdReason, logLine, pingWords } from "../lib/runWords.ts";
 
 test("F6b3: why a walk was held, and the log's lines for holds and how the GM settled them", () => {
   assert.equal(holdReason({ kind: "trigger", name: "Pressure plate" }), "set off the trigger Pressure plate");
@@ -19,4 +19,9 @@ test("F6b4a: the log's lines for a level link reached, and Go or Stay", () => {
   assert.equal(line({ type: "level-link", name: "Wren", how: "reached", to: "Cellar" }), "Wren reached the way to Cellar");
   assert.equal(line({ type: "level-link", name: "Wren", how: "went", to: "Cellar" }), "Wren went to Cellar");
   assert.equal(line({ type: "level-link", name: "Wren", how: "stayed", to: "Cellar" }), "Wren stayed");
+});
+
+test("F6b4b: a ping in the log, and as a screen reader says it on the map", () => {
+  assert.equal(logLine({ what: { type: "pinged", name: "Wren" } } as never), "Wren pinged a spot");
+  assert.equal(pingWords("GM"), "GM pinged here");
 });
