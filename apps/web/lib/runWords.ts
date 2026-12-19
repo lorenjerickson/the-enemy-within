@@ -55,6 +55,8 @@ export function logLine(e: LogEntry): string {
     case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
     case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
     case "moved": return `${w.name} moved ${w.feet} ft`;
+    case "held": return `${w.name} was held for you: ${holdReason(w.cause)}`;
+    case "settled": return w.how === "carry-on" ? `${w.name} carried on` : w.how === "stop" ? `${w.name} stopped there` : `You stepped in for ${w.name}${w.note ? `: ${w.note}` : ""}`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;
     case "objective-state": return w.how === "assigned" ? `Assigned the objective ${w.name}` : `The objective ${w.name} ${w.how}`;
@@ -66,3 +68,13 @@ export function logLine(e: LogEntry): string {
 /** "Plays version 3", and "Version 4 is available" when there's a newer one (F1 wording). */
 export const pinWords = (pinned: number | null, latest: number | null) =>
   [pinned ? `Plays version ${pinned}` : "Plays no published version", latest && latest !== pinned ? `Version ${latest} is available` : ""].filter(Boolean).join(" · ");
+
+/** F6b3: why a walk was held, as the GM reads it ("set off the trigger Pressure plate"). */
+export function holdReason(c: { kind: "trigger" | "hazard" | "link" | "seen"; name: string }): string {
+  switch (c.kind) {
+    case "trigger": return `set off the trigger ${c.name}`;
+    case "hazard": return `entered the hazard ${c.name}`;
+    case "link": return `reached the way to ${c.name}`;
+    case "seen": return `saw ${c.name}`;
+  }
+}

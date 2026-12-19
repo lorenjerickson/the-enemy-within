@@ -257,5 +257,18 @@ campaign and session).
 3. **F6b3. Interrupted movement waits for the GM.** Hazards, triggers, level links and someone coming into view stop
    the walk there and hold it in the GM's queue, in order; the GM carries on, stops it, or steps in; the player sees
    "Waiting for the GM".
+   F6b3's tasks (2026-12-18; baseline 23% weekly, stop before 28%):
+   1. Engine: `walkStops.ts` finds where a walk is first cut short, from the rules there already: a trigger or hazard
+      it enters (traps.ts `firedByStep`: who it's for, once or every time), a level link it reaches (levelLinks.ts
+      `linkEntered`), or, for a party token, a token not of the party coming into view (visibility.ts and light.ts).
+      It returns the stop, the walk up to it and the rest. Engine tests.
+   2. API: a move cut short records `TokenMoved` (to the stop) and `WalkHeld` (the hold, its cause, where it was going),
+      the GM's only; a held token can't be moved again until the GM settles it. The GM settles a hold (`HoldSettled`):
+      carry on (the rest is walked from there, and may be held again), stop there, or step in with a note (encounters
+      and scripts in play are F6d/F6e). The sight gives the GM the unsettled holds in the order they happened, and a
+      player only their own, without its cause. The log names each. API tests.
+   3. Play screen: the GM's queue of holds in the left panel (who, why, Carry on, Stop there, Step in with a note); a
+      held player sees "Waiting for the GM". Browser check as the GM and as a player.
+   4. BACKLOG; commits on m/f6b3, not merged.
 4. **F6b4. Level links, pings and standing orders.** "Go to …?" on a level link (E5), pings (E11), and follow, pursue
    or evade (E4).

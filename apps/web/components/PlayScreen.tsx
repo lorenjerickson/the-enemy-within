@@ -4,7 +4,8 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
 import type { Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
-import { moveToken, sightOf } from "../app/run-actions";
+import { moveToken, settleHold, sightOf } from "../app/run-actions";
+import { holdReason } from "../lib/runWords";
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 const GRID = 5;
@@ -30,6 +31,8 @@ const lengthOf = (path: Point[]) => path.slice(1).reduce((n, p, i) => n + Math.h
  * selected token or place), and a bottom bar. A player sees only what their character sees (the server's sight).
  * F6b2: live; choosing a spot and "Move here" walks the token there, played on every screen at its walking pace, and
  * a player's fog clears only as their character gets there.
+ * F6b3: a walk cut short waits for the GM: the GM's queue of held walks in the left panel, settled one by one (carry
+ * on, stop there, step in with a note); a held player sees "Waiting for the GM".
  */
 export function PlayScreen({ view, sight: first, party, spectators, campaignName, liveUrl, log }: {
   view: RunView; sight: Sight; party: Party | null; spectators: string[]; campaignName: string; liveUrl: string; log: ReactNode;
@@ -46,6 +49,8 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   // Map parity F and J: the GM's "Show wall lines", and watching the map as one character sees it.
   const [showWalls, setShowWalls] = useState(true);
   const [watch, setWatch] = useState<string | null>(null);
+  const [stepping, setStepping] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const watching = useRef<string | null>(null);
   const walks = useRef(new Map<string, Walking>());
   const played = useRef(new Set(first.tokens.flatMap((t) => (t.walk ? [`${t.id}@${t.walk.position}`] : []))));
@@ -104,7 +109,8 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const playedBy = (characterId: string) => party?.members.find((m) => m.character.id === characterId)?.player ?? null;
   const state = status === "in-session" ? "Exploring" : view.state.lobby?.open ? "Lobby" : status === "ended" ? "Ended" : "Between sessions";
   const atTable = (party?.members.length ?? 0) + spectators.length + 1;
-  const canMove = !!mover && (gm || status === "in-session");
+  const held = (id: string | null) => !!id && sight.holds.some((h) => h.token === id);
+  const canMove = !!mover && !held(mover) && (gm || status === "in-session");
 
   async function watchAs(character: string | null) {
     watching.current = character;
@@ -121,6 +127,14 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
     if (!gm && fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
     setProblem(null);
     setTarget(to);
+  }
+  async function settle(hold: string, how: "carry-on" | "stop" | "step-in") {
+    const r = await settleHold(run, hold, how, how === "step-in" ? note : "");
+    if (!r.ok) return setProblem(r.message);
+    setProblem(null);
+    setStepping(null);
+    setNote("");
+    setSight(r.value);
   }
   async function go() {
     if (!mover || !target) return;
@@ -148,6 +162,33 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
             ))}
             {spectators.map((s) => <li key={s}><span className="avatar">{initials(s)}</span><span><strong>{s}</strong><small>Spectator</small></span></li>)}
           </ul>
+          {!!sight.holds.length && (
+            <>
+              <h2 className="eyebrow play-section">Waiting for you</h2>
+              <ol className="plain play-holds">
+                {sight.holds.map((h, i) => (
+                  <li key={h.id}>
+                    <p><strong>{h.name}</strong> {h.cause ? holdReason(h.cause) : ""}</p>
+                    {i === 0 && (stepping === h.id ? (
+                      <div className="play-step-in">
+                        <label className="play-field">What happens
+                          <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+                        </label>
+                        <button type="button" className="small" onClick={() => void settle(h.id, "step-in")}>Done</button>
+                        <button type="button" className="link" onClick={() => setStepping(null)}>Cancel</button>
+                      </div>
+                    ) : (
+                      <div className="play-hold-actions">
+                        <button type="button" className="small" onClick={() => void settle(h.id, "carry-on")}>Carry on</button>
+                        <button type="button" className="small secondary" onClick={() => void settle(h.id, "stop")}>Stop there</button>
+                        <button type="button" className="small secondary" onClick={() => setStepping(h.id)}>Step in</button>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
           <h2 className="eyebrow play-section">The map</h2>
           <label className="play-check"><input type="checkbox" checked={showWalls} onChange={(e) => setShowWalls(e.target.checked)} /> Show wall lines</label>
           {!!party?.members.length && (
@@ -201,12 +242,13 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
         ) : picked ? (
           <>
             <h2>{picked.name}{picked.of.kind === "character" && playedBy(picked.of.id) ? ` · ${playedBy(picked.of.id)}` : ""}</h2>
-            <p className="muted">{picked.walking != null ? "Walking" : status === "in-session" ? "Free movement" : "Waiting for the session"}</p>
-            <dl className="play-facts"><dt>Doing</dt><dd>{picked.walking != null ? "Walking" : status === "in-session" ? "Exploring" : "Resting"}</dd><dt>On</dt><dd>{level?.name}</dd></dl>
+            <p className="muted">{picked.walking != null ? "Walking" : held(picked.id) ? "Waiting for the GM" : status === "in-session" ? "Free movement" : "Waiting for the session"}</p>
+            <dl className="play-facts"><dt>Doing</dt><dd>{picked.walking != null ? "Walking" : held(picked.id) ? "Stopped" : status === "in-session" ? "Exploring" : "Resting"}</dd><dt>On</dt><dd>{level?.name}</dd></dl>
             {canMove && picked.id === mover && <p className="muted">Choose a spot on the map to move to.</p>}
           </>
         ) : <p className="muted">Choose a token on the map to see it here.</p>}
         {!gm && mineId && status !== "in-session" && <p className="muted">You can move when the GM begins the session.</p>}
+        {!gm && held(mineId) && picked?.walking == null && <p className="play-waiting" role="status">Waiting for the GM</p>}
         {problem && <p className="error" role="alert">{problem}</p>}
       </aside>
       <footer className="play-bottom">

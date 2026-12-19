@@ -106,6 +106,9 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("reveal"), how: z.enum(["revealed", "retracted"]), name: z.string(), count: z.number() }),
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
     z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative() }),
+    /** F6b3: a walk held for the GM (why), and how the GM settled it. */
+    z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
+    z.object({ type: z.literal("settled"), name: z.string(), how: z.enum(["carry-on", "stop", "step-in"]), note: z.string() }),
     /** F6a2: a session's lobby opened, and each player's attendance (null: undone). */
     z.object({ type: z.literal("session-opened"), session: z.number().int().min(1) }),
     z.object({ type: z.literal("attended"), name: z.string(), how: z.enum(["here", "played-for", "kept-out"]).nullable() }),
@@ -250,6 +253,7 @@ export const gameClock = (t: GameTime): string => {
 
 /** F6b1: what a viewer sees of the run's map (the API's sight): tokens, a player's sight, and the level shown. */
 const Pt = z.object({ x: z.number(), y: z.number() });
+const HoldCause = z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() });
 export const Sight = z.object({
   tokens: z.array(z.object({ id: z.string(), level: z.string(), at: Pt, name: z.string(), of: z.object({ kind: z.enum(["creature", "character"]), id: z.string() }), from: z.enum(["placement", "party"]),
     /** F6b2: the route of its last walk and its pace, for screens to play; position: the run event that moved it. */
@@ -259,5 +263,13 @@ export const Sight = z.object({
   /** F6b2: the GM watching as a character: its name. */
   watching: z.string().nullable(),
   level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })) }).nullable(),
+  /**
+   * F6b3: walks held for the GM, in the order they happened: the GM gets every one with its cause, a player only their
+   * own character's, without it (a hidden trap stays hidden).
+   */
+  holds: z.array(z.object({ id: z.string(), token: z.string(), name: z.string(), at: Pt, cause: HoldCause.nullable() })),
 });
 export type Sight = z.infer<typeof Sight>;
+/** F6b3: how the GM settles a held walk. */
+export const SettleHold = z.object({ how: z.enum(["carry-on", "stop", "step-in"]), note: z.string().trim().max(2000).default("") });
+export type SettleHold = z.infer<typeof SettleHold>;
