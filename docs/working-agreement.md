@@ -29,6 +29,8 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
   legacy/apps and legacy/packages before any task list is written. A slice's summary lists the old behaviour and says,
   for each part, same or different and why. A difference ships only if Loren approved it. The same goes for the map
   editor and placement.
+- **Behaviour from the old app, look from the documented design** (Loren, 2026-12-19). Where the old app's styling and
+  the documented look and feel (Figma, [visual-design.md](visual-design.md)) differ, the documented look is preferred.
 
 ## The green-field plan (Loren, 2026-12-08; this section wins over everything below)
 

@@ -108,3 +108,16 @@ Totals: 31 bugs, 17 approved (one in part), 6 known losses (rows 61–64), 1 sam
 51. Arriving on the link back. **Same.**
 52. The GM answering for a present player's character. Old: only the token being acted as; a GM watching a player can't
     act. **Bug.**
+
+## Fixing them: F6P in slices (approved 2026-12-19)
+
+1. Getting to the table (3, 4, 5, 6, 11, 16). 2. Your attendance and sessions (7, 8, 9, 10, 28). 3. Session summaries
+(12, 13). 4. The map in play (17, 18, 20, 29). 5. Walking (31–35). 6. Walks cut short (23, 44, 45). 7. Level links
+(48–50). 8. You and tokens (36, 37, 52). 9. Placing the party (38).
+
+Slice 1's differences from the old app, as Loren decided (2026-12-19):
+- (a) A player can have different characters in different runs at once, so the prompt and the home page line name the
+  run and the character: "Session 3 of Undercity is waiting for Wren" / "… is under way for Wren"; one prompt per run.
+- (b) Approved: presence is kept by the API, not written to the run's events every 3 seconds; who was present is
+  recorded once, when the GM begins.
+- (c) Approved: the pages take the documented look (U1 parts), not the old app's logo and styling.
