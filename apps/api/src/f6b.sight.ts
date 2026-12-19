@@ -5,7 +5,7 @@ import { shortestPath } from "@wanderlust/engine/movement";
 import { firstStop } from "@wanderlust/engine/walkStops";
 import type { TrapArea, Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
-import { SettleHold } from "@wanderlust/contracts";
+import { AnswerLink, SettleHold } from "@wanderlust/contracts";
 import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
 import { litAt, type Light } from "@wanderlust/engine/light";
 import { newId, refused, type RunScope } from "@wanderlust/services";
@@ -34,6 +34,8 @@ export type Sight = {
   level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[] } | null;
   /** F6b3: walks held for the GM, in order (a player gets only their own, without its cause). */
   holds: { id: string; token: string; name: string; at: Point; cause: { kind: Cause["kind"]; name: string } | null }[];
+  /** F6b4a: "Go to …?" not answered yet (a player gets their own, the GM every one); `to` is the level's name. */
+  offers: { id: string; token: string; name: string; to: string; party: boolean }[];
 };
 type Held = Extract<RunEvent, { type: "WalkHeld" }>;
 type Cause = Held["cause"];
@@ -46,6 +48,24 @@ export async function holdsOf(repos: Repos, scope: RunScope): Promise<Held[]> {
     else if (r.event.type === "HoldSettled") held.delete(r.event.hold);
   }
   return [...held.values()];
+}
+
+type Offered = Extract<RunEvent, { type: "LevelLinkOffered" }>;
+
+/**
+ * F6b4a: the "Go to …?" offers not answered yet, in order. An offer ends when it's answered, or when its token walks
+ * on (walking on is staying), or leaves the run.
+ */
+export async function offersOf(repos: Repos, scope: RunScope): Promise<Offered[]> {
+  const open = new Map<string, Offered>();
+  const present = new Set((await tokensOf(repos, scope)).map((t) => t.id));
+  for (const r of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) {
+    const e = r.event;
+    if (e.type === "LevelLinkOffered") open.set(e.offer, e);
+    else if (e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined") open.delete(e.offer);
+    else if (e.type === "TokenMoved") for (const [k, o] of open) if (o.token === e.token) open.delete(k);
+  }
+  return [...open.values()].filter((o) => present.has(o.token));
 }
 
 /**
@@ -113,7 +133,43 @@ export class SightController {
     return this.get(req);
   }
 
-  /** F6b3: a walk as events: where it went, cut short (and held) where the engine's rules say (walkStops.ts). */
+  /**
+   * F6b4a (E5): the answer to "Go to …?". Go puts the token on the other level, on the link there that leads back (its
+   * first 5 ft square), or at the same spot when there's none; Stay leaves it on the link. A player answers for their
+   * own character while the session is on; the GM for any token.
+   */
+  @Post("offers/:offer/answer")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async answer(@Req() req: unknown, @Param("offer") id: string, @Body() body: unknown): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    const { go } = AnswerLink.parse(body);
+    if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't move tokens.");
+    const offer = (await offersOf(this.repos, scope)).find((o) => o.offer === id);
+    if (!offer) throw refused("no-offer", "That's been answered already.");
+    if (scope.as === "player") {
+      const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
+      if (!mine || offer.token !== `party:${mine.character.id}`) throw refused("not-yours", "You can move only your own character.");
+      if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can move when the GM begins the session.");
+    }
+    const base = { offer: offer.offer, token: offer.token, name: offer.name, toName: offer.toName, by: scope.userId };
+    if (!go) {
+      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkDeclined", ...base });
+      return this.get(req);
+    }
+    const token = (await tokensOf(this.repos, scope)).find((t) => t.id === offer.token)!;
+    const back = (await this.repos.authoring.list(scope, "structure")).find((s) =>
+      (s.fields as { kind?: string }).kind === "link" && s.links.some((l) => l.kind === "level" && l.to === offer.to) && s.links.some((l) => l.kind === "leads-to" && l.to === offer.level));
+    const f = back?.fields as { a: Point; b: Point } | undefined;
+    const at = f ? { x: Math.min(f.a.x, f.b.x) + 2.5, y: Math.min(f.a.y, f.b.y) + 2.5 } : token.at;
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkTaken", ...base, from: offer.level, to: offer.to, at });
+    return this.get(req);
+  }
+
+  /**
+   * F6b3: a walk as events: where it went, cut short (and held) where the engine's rules say (walkStops.ts). F6b4a: one
+   * cut short by a level link isn't held; it asks "Go to …?" instead (Loren, 2026-12-19).
+   */
   private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point): Promise<RunEvent[]> {
     const stop = await stopOf(this.repos, scope, token, path);
     const moved: RunEvent = {
@@ -121,6 +177,9 @@ export class SightController {
       feetPerSecond: await walkingPace(this.repos, scope, token), by: scope.userId,
     };
     if (!stop) return [moved];
+    if (stop.cause.kind === "link" && stop.leadsTo) {
+      return [moved, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId }];
+    }
     return [moved, { type: "WalkHeld", hold: newId(), token: token.id, name: token.name, level: token.level, at: stop.at, to, cause: stop.cause, by: scope.userId }];
   }
 
@@ -132,7 +191,7 @@ export class SightController {
     const watching = scope.as === "gm" && watch ? watch : null;
     const seen = await this.seen(scope, watching);
     const id = seen.sight?.level ?? seen.tokens[0]?.level;
-    if (!id) return { ...seen, level: null, holds: await this.holds(scope) };
+    if (!id) return { ...seen, level: null, holds: await this.holds(scope), offers: await this.offers(scope) };
     const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);
     // Map parity F: wall, door and window lines are the GM's (shown with "Show wall lines"); players and spectators
     // see the map itself and the fog, never the lines.
@@ -141,7 +200,16 @@ export class SightController {
       return f.kind === "wall" || f.kind === "door" || f.kind === "window" ? [{ a: f.a, b: f.b, door: f.kind === "door", open: !!f.open }] : [];
     });
     const lf = (level?.fields ?? {}) as { name?: string; background?: string };
-    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls }, holds: await this.holds(scope) };
+    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls }, holds: await this.holds(scope), offers: await this.offers(scope) };
+  }
+
+  /** F6b4a: the open "Go to …?" offers: the GM's every one; a player's their own character's. */
+  private async offers(scope: RunScope): Promise<Sight["offers"]> {
+    const all = (await offersOf(this.repos, scope)).map((o) => ({ id: o.offer, token: o.token, name: o.name, to: o.toName, party: o.token.startsWith("party:") }));
+    if (scope.as === "gm") return all;
+    if (scope.as !== "player") return [];
+    const character = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId)?.character.id;
+    return all.filter((o) => o.token === `party:${character}`);
   }
 
   /** F6b3: the GM's queue of held walks; a player's own hold, without why (it may be a hidden trap). */
@@ -153,7 +221,7 @@ export class SightController {
     return all.filter((h) => h.token === `party:${character}`).map((h) => ({ id: h.hold, token: h.token, name: h.name, at: h.at, cause: null }));
   }
 
-  private async seen(scope: RunScope, watching: string | null = null): Promise<Omit<Sight, "level" | "holds">> {
+  private async seen(scope: RunScope, watching: string | null = null): Promise<Omit<Sight, "level" | "holds" | "offers">> {
     const tokens = await tokensOf(this.repos, scope);
     if (scope.as === "gm" && !watching) return { tokens, sight: null, watching: null };
     if (scope.as !== "player" && scope.as !== "gm") return { tokens: tokens.filter((t) => t.from === "party"), sight: null, watching: null };
@@ -208,7 +276,7 @@ const WHO = { everyone: "", players: "party", creatures: "hostile" } as const;
  * on someone coming in (who it's for; once, by the walks it has held already), a level link it reaches, or, for a
  * party token, a creature coming into view. Null when nothing does.
  */
-async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Point[]): Promise<{ at: Point; done: Point[]; cause: Cause } | null> {
+async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Point[]): Promise<{ at: Point; done: Point[]; cause: Cause; leadsTo: string | null } | null> {
   const [tokens, events, triggers, hazards, levels, sight] = await Promise.all([
     tokensOf(repos, scope), repos.runs.read({ ...scope, as: "gm" } as RunScope),
     repos.authoring.list(scope, "trigger"), repos.authoring.list(scope, "hazard"), repos.authoring.list(scope, "level"), sightOn(repos, scope, token.level),
@@ -228,21 +296,21 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
       firedFor: firedFor(t.id), cause: { kind, id: t.id as string, name: String(f.name || "with no name") } }] : [];
   });
   const levelName = new Map(levels.map((l) => [l.id as string, String((l.fields as { name?: string }).name ?? "")]));
-  const links: (LevelLink & { cause: Cause })[] = sight.structures.flatMap((s, i) => {
+  const links: (LevelLink & { cause: Cause; leadsTo: string })[] = sight.structures.flatMap((s, i) => {
     const f = s.fields as { kind: string; a: Point; b: Point };
     const to = s.links.find((l) => l.kind === "leads-to")?.to as string | undefined;
     if (f.kind !== "link" || !to) return [];
     const x1 = Math.min(f.a.x, f.b.x) / 5, y1 = Math.min(f.a.y, f.b.y) / 5;
     return [{ id: i, kind: "staircase", x1, y1, x2: Math.max(x1, Math.max(f.a.x, f.b.x) / 5 - 1), y2: Math.max(y1, Math.max(f.a.y, f.b.y) / 5 - 1), targetLevelId: 0,
-      cause: { kind: "link", id: s.id as string, name: levelName.get(to) || "another level" } }];
+      cause: { kind: "link", id: s.id as string, name: levelName.get(to) || "another level" }, leadsTo: to }];
   });
   const others = tokens.filter((t) => t.id !== token.id && t.level === token.level && t.from !== "party");
   const sees = token.from === "party" ? (at: Point) => { const p = visibilityPolygon(at, SIGHT_FEET, sight.walls); return others.filter((t) => sight.sees(at, t.at, p)).map((t) => t.name); } : undefined;
   const stop = firstStop(path, { zones, links, token: index.get(token.id) ?? 0, side: token.from === "party" ? "party" : "hostile", sees });
   if (!stop) return null;
-  const cause: Cause = stop.cause.kind === "zone" ? stop.cause.zone.cause : stop.cause.kind === "link" ? (stop.cause.link as LevelLink & { cause: Cause }).cause
-    : { kind: "seen", id: null, name: stop.cause.who.join(" and ") };
-  return { at: stop.at, done: stop.done, cause };
+  const link = stop.cause.kind === "link" ? stop.cause.link as LevelLink & { cause: Cause; leadsTo: string } : null;
+  const cause: Cause = stop.cause.kind === "zone" ? stop.cause.zone.cause : stop.cause.kind === "link" ? link!.cause : { kind: "seen", id: null, name: stop.cause.who.join(" and ") };
+  return { at: stop.at, done: stop.done, cause, leadsTo: link?.leadsTo ?? null };
 }
 
 /** The level's walls and closed doors (what blocks sight and walking), in feet. */

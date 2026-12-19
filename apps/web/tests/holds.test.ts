@@ -13,3 +13,10 @@ test("F6b3: why a walk was held, and the log's lines for holds and how the GM se
   assert.equal(line({ type: "settled", name: "Wren", how: "stop", note: "" }), "Wren stopped there");
   assert.equal(line({ type: "settled", name: "Guard", how: "step-in", note: "The guard falls in." }), "You stepped in for Guard: The guard falls in.");
 });
+
+test("F6b4a: the log's lines for a level link reached, and Go or Stay", () => {
+  const line = (what: unknown) => logLine({ what } as never);
+  assert.equal(line({ type: "level-link", name: "Wren", how: "reached", to: "Cellar" }), "Wren reached the way to Cellar");
+  assert.equal(line({ type: "level-link", name: "Wren", how: "went", to: "Cellar" }), "Wren went to Cellar");
+  assert.equal(line({ type: "level-link", name: "Wren", how: "stayed", to: "Cellar" }), "Wren stayed");
+});

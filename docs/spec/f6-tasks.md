@@ -272,3 +272,16 @@ campaign and session).
    4. BACKLOG; commits on m/f6b3, not merged.
 4. **F6b4. Level links, pings and standing orders.** "Go to …?" on a level link (E5), pings (E11), and follow, pursue
    or evade (E4).
+   F6b4 goes in three parts, one branch each (Loren, 2026-12-19): F6b4a level links, F6b4b pings, F6b4c standing orders.
+   F6b4a's tasks (Loren: "on to F6b4a", 2026-12-19; baseline 24% weekly, stop before 29%). Loren chose that "Go to …?"
+   replaces the GM's hold for level links: the GM sees the answer only in the log; triggers, hazards and someone
+   coming into view still hold.
+   1. API: a walk cut short by a level link records `TokenMoved` (to the link) and `LevelLinkOffered` (the link, the
+      level it leads to), not `WalkHeld`. The offer is open until it's answered or the token walks on (walking on is
+      staying). Go (`LevelLinkTaken`) puts the token on the other level, on the link there that leads back (its first
+      5 ft square), or at the same spot when there's none; Stay is `LevelLinkDeclined`. A player answers for their own
+      character, the GM for any token. The sight gives a player their own open offer and the GM every open one. The
+      log names each answer. API tests.
+   2. Play screen: a player stopped on a link sees "Go to [level]?" with Go and Stay; the GM sees the creatures' offers
+      in the left panel with the same buttons. After Go a player's map is the other level. Wording tests.
+   3. BACKLOG; checks (deploy.yml's check steps); commits on m/f6b4a, not merged.

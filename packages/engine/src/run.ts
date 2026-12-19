@@ -66,6 +66,15 @@ export type RunEvent =
   /** F6b3: the GM settled a hold: carry on (the rest is walked), stop there, or step in (with the GM's note). */
   | { type: "HoldSettled"; hold: string; token: string; name: string; how: "carry-on" | "stop" | "step-in"; note: string }
   /**
+   * F6b4a (E5): a walk reached a level link and stopped on it; whoever moves the token is asked "Go to …?". `link` is
+   * the link's structure, `to` the level it leads to. Open until answered, or until the token walks on (that's staying).
+   */
+  | { type: "LevelLinkOffered"; offer: string; token: string; name: string; level: string; link: string; to: string; toName: string; by: string }
+  /** F6b4a: the offer taken: the token is on level `to`, at `at` (the link there that leads back, else the same spot). */
+  | { type: "LevelLinkTaken"; offer: string; token: string; name: string; from: string; to: string; toName: string; at: { x: number; y: number }; by: string }
+  /** F6b4a: the offer turned down: the token stays on the link. */
+  | { type: "LevelLinkDeclined"; offer: string; token: string; name: string; toName: string; by: string }
+  /**
    * F5a: a discovery the GM made (`made`) or changed in the run, written in the run's layer: `fields` laid over its
    * previous revision there, `gmFields` its GM-only facet (the GM's text), `links` its whole set (what it's on).
    */
@@ -163,6 +172,9 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "TokenMoved":
     case "WalkHeld":
     case "HoldSettled":
+    case "LevelLinkOffered":
+    case "LevelLinkTaken":
+    case "LevelLinkDeclined":
     case "RunDiscoveryWritten":
     case "RunDiscoveryRemoved":
     case "RunObjectiveWritten":
@@ -184,7 +196,8 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "HoldSettled" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "HoldSettled" ||
+  e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");

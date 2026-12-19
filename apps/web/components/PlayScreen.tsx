@@ -4,7 +4,7 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
 import type { Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
-import { moveToken, settleHold, sightOf } from "../app/run-actions";
+import { answerLink, moveToken, settleHold, sightOf } from "../app/run-actions";
 import { holdReason } from "../lib/runWords";
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
@@ -111,6 +111,9 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const atTable = (party?.members.length ?? 0) + spectators.length + 1;
   const held = (id: string | null) => !!id && sight.holds.some((h) => h.token === id);
   const canMove = !!mover && !held(mover) && (gm || status === "in-session");
+  // F6b4a: "Go to …?" for the picked token (the GM's any; a player's their own), and the creatures' for the GM.
+  const offer = sight.offers.find((o) => o.token === (gm ? picked?.id : mineId)) ?? null;
+  const creatureOffers = gm ? sight.offers.filter((o) => !o.party) : [];
 
   async function watchAs(character: string | null) {
     watching.current = character;
@@ -134,6 +137,12 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
     setProblem(null);
     setStepping(null);
     setNote("");
+    setSight(r.value);
+  }
+  async function answer(id: string, go: boolean) {
+    const r = await answerLink(run, id, go);
+    if (!r.ok) return setProblem(r.message);
+    setProblem(null);
     setSight(r.value);
   }
   async function go() {
@@ -162,7 +171,7 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
             ))}
             {spectators.map((s) => <li key={s}><span className="avatar">{initials(s)}</span><span><strong>{s}</strong><small>Spectator</small></span></li>)}
           </ul>
-          {!!sight.holds.length && (
+          {!!(sight.holds.length || creatureOffers.length) && (
             <>
               <h2 className="eyebrow play-section">Waiting for you</h2>
               <ol className="plain play-holds">
@@ -184,6 +193,15 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
                         <button type="button" className="small secondary" onClick={() => setStepping(h.id)}>Step in</button>
                       </div>
                     ))}
+                  </li>
+                ))}
+                {creatureOffers.map((o) => (
+                  <li key={o.id}>
+                    <p><strong>{o.name}</strong> reached the way to {o.to}. Go to {o.to}?</p>
+                    <div className="play-hold-actions">
+                      <button type="button" className="small" onClick={() => void answer(o.id, true)}>Go</button>
+                      <button type="button" className="small secondary" onClick={() => void answer(o.id, false)}>Stay</button>
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -249,6 +267,13 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
         ) : <p className="muted">Choose a token on the map to see it here.</p>}
         {!gm && mineId && status !== "in-session" && <p className="muted">You can move when the GM begins the session.</p>}
         {!gm && held(mineId) && picked?.walking == null && <p className="play-waiting" role="status">Waiting for the GM</p>}
+        {offer && tokens.find((t) => t.id === offer.token)?.walking == null && (
+          <div className="play-offer" role="group" aria-label={`Go to ${offer.to}?`}>
+            <p><strong>Go to {offer.to}?</strong></p>
+            <button type="button" className="small" onClick={() => void answer(offer.id, true)}>Go</button>
+            <button type="button" className="small secondary" onClick={() => void answer(offer.id, false)}>Stay</button>
+          </div>
+        )}
         {problem && <p className="error" role="alert">{problem}</p>}
       </aside>
       <footer className="play-bottom">
