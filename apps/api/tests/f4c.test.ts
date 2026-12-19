@@ -268,6 +268,21 @@ for (const [where, stores] of [
       assert.deepEqual([below.level.id, below.level.name, below.offers], [cellar.id, "Cellar", []], "her map is the cellar");
       const linkWords = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; how?: string; to?: string } }[]).filter((e) => e.what.type === "level-link").map((e) => `${e.what.how} ${e.what.to}`);
       assert.deepEqual(linkWords.sort(), ["reached Cellar", "reached Cellar", "reached Cellar", "stayed Cellar", "went Cellar"]);
+      // F6b4b: pings. Wren pings a spot she can see in the cellar; the GM, shown the ground floor, pings there.
+      const ping = (who: unknown, at: { x: number; y: number }) => t.call(`${ca}/runs/${run}/sight/pings`, who as never, { method: "POST", json: { at } });
+      assert.deepEqual([(await ping(wp, { x: 5000, y: 5000 })).body.message], ["Your character can't see that spot."]);
+      const pinged = await ping(wp, { x: 20, y: 20 });
+      assert.equal(pinged.status, 200, JSON.stringify(pinged.body));
+      assert.deepEqual(pinged.body.pings.map((p: any) => [p.name, p.at, p.ago < 3000]), [["Wren", { x: 20, y: 20 }, true]], "she sees her ping");
+      const gmPinged = await ping(t.loren, { x: 30, y: 30 });
+      assert.equal(gmPinged.body.level.id, t.ground.id);
+      assert.deepEqual(gmPinged.body.pings.map((p: any) => p.name), ["GM"], "the GM sees the ground floor's pings, not the cellar's");
+      assert.deepEqual((await t.call(`${ca}/runs/${run}/sight?as=${wrenId}`, t.loren)).body.pings.map((p: any) => p.name), ["Wren"], "watching as her, the cellar's");
+      assert.deepEqual((await t.call(`${ca}/runs/${run}/sight`, wp)).body.pings.map((p: any) => p.name), ["Wren"], "she doesn't see the GM's on another level");
+      const pingWords = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "pinged").map((e) => e.what.name);
+      assert.deepEqual(pingWords.sort(), ["GM", "Wren"]);
+      await new Promise((r) => setTimeout(r, 3100));
+      assert.deepEqual((await t.call(`${ca}/runs/${run}/sight`, wp)).body.pings, [], "gone after 3 seconds");
       await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-end", command: { type: "end-session", summary: "" } } });
       assert.equal((await t.call(`${ca}/my-character/leave`, wp, { method: "POST", json: {} })).status, 200);
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 5, "gone when she leaves");

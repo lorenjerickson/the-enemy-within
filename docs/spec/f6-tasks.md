@@ -285,3 +285,11 @@ campaign and session).
    2. Play screen: a player stopped on a link sees "Go to [level]?" with Go and Stay; the GM sees the creatures' offers
       in the left panel with the same buttons. After Go a player's map is the other level. Wording tests.
    3. BACKLOG; checks (deploy.yml's check steps); commits on m/f6b4a, not merged.
+   F6b4b's tasks (Loren: "on to F6b4b", 2026-12-19; baseline 24% weekly, stop before 29%):
+   1. API: `POST sight/pings` records `Pinged` (the level, the spot, the pinger's name: a player's character, "GM", or
+      a spectator's name). A player can ping only a spot their character can see; the GM and spectators anywhere on
+      the level they're shown. The sight gives every viewer the pings on the level they're shown from the last 3
+      seconds, with how long ago. The GM's log names each. API tests.
+   2. Play screen: a Ping button beside zoom; then a click on the map pings there. Each ping shows as a pulsing ring
+      with the pinger's name, for what's left of its 3 seconds, on every screen showing that level. Wording tests.
+   3. BACKLOG; checks; commits on m/f6b4b, not merged.

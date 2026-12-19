@@ -4,8 +4,11 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
 import type { Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
-import { answerLink, moveToken, settleHold, sightOf } from "../app/run-actions";
-import { holdReason } from "../lib/runWords";
+import { answerLink, moveToken, pingSpot, settleHold, sightOf } from "../app/run-actions";
+import { holdReason, pingWords } from "../lib/runWords";
+
+/** F6b4b: how long a ping shows, in milliseconds (as the API keeps them). */
+const PING_MS = 3000;
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 const GRID = 5;
@@ -51,6 +54,9 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const [watch, setWatch] = useState<string | null>(null);
   const [stepping, setStepping] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  // F6b4b: Ping mode (the next click on the map pings), and the rings showing, each until its 3 seconds are up.
+  const [pinging, setPinging] = useState(false);
+  const [rings, setRings] = useState<{ id: string; name: string; at: Point; until: number }[]>([]);
   const watching = useRef<string | null>(null);
   const walks = useRef(new Map<string, Walking>());
   const played = useRef(new Set(first.tokens.flatMap((t) => (t.walk ? [`${t.id}@${t.walk.position}`] : []))));
@@ -73,7 +79,18 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
       walks.current.set(t.id, { path: t.walk.path, feetPerSecond: t.walk.feetPerSecond, start: performance.now(), length: lengthOf(t.walk.path) });
     }
     if (walks.current.size) setNow(performance.now());
+    const t = Date.now();
+    setRings((was) => {
+      const fresh = sight.pings.filter((p) => !was.some((r) => r.id === p.id)).map((p) => ({ id: p.id, name: p.name, at: p.at, until: t + PING_MS - p.ago }));
+      return fresh.length ? [...was.filter((r) => r.until > t), ...fresh] : was;
+    });
   }, [sight]);
+  useEffect(() => {
+    if (!rings.length) return;
+    const next = Math.max(0, Math.min(...rings.map((r) => r.until)) - Date.now());
+    const f = setTimeout(() => setRings((was) => was.filter((r) => r.until > Date.now())), next + 20);
+    return () => clearTimeout(f);
+  }, [rings]);
   useEffect(() => {
     if (!walks.current.size) return;
     const f = requestAnimationFrame(() => {
@@ -124,9 +141,10 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
 
   function choose(e: MouseEvent<SVGSVGElement>) {
     const m = svg.current?.getScreenCTM();
-    if (!m || !canMove) return;
+    if (!m || !(canMove || pinging)) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     const to = { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 };
+    if (pinging) return void ping(to);
     if (!gm && fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
     setProblem(null);
     setTarget(to);
@@ -137,6 +155,14 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
     setProblem(null);
     setStepping(null);
     setNote("");
+    setSight(r.value);
+  }
+  async function ping(at: Point) {
+    setPinging(false);
+    if (!gm && fog && !insidePolygon(at, fog)) return setProblem("Your character can't see that spot.");
+    const r = await pingSpot(run, at);
+    if (!r.ok) return setProblem(r.message);
+    setProblem(null);
     setSight(r.value);
   }
   async function answer(id: string, go: boolean) {
@@ -240,10 +266,19 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
               </g>
             ))}
             {fog && <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} className="play-fog" mask="url(#play-sight)" />}
+            {rings.map((r) => (
+              <g key={r.id} className="play-ping" aria-label={pingWords(r.name)}>
+                <circle cx={r.at.x} cy={r.at.y} r={3} />
+                <circle cx={r.at.x} cy={r.at.y} r={3} className="play-ping-pulse" />
+                <text x={r.at.x} y={r.at.y - 4} textAnchor="middle" className="play-name">{r.name}</text>
+              </g>
+            ))}
           </svg>
         )}
         {level && <p className="play-level">{level.name}</p>}
+        {pinging && <p className="play-pinging" role="status">Choose a spot to ping.</p>}
         <div className="play-zoom">
+          {level && <button type="button" className={`small ${pinging ? "" : "secondary"}`} aria-pressed={pinging} onClick={() => setPinging((v) => !v)}>Ping</button>}
           <button type="button" className="small secondary" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z / 1.25))}>−</button>
           <button type="button" className="small secondary" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>+</button>
           <button type="button" className="small secondary" onClick={() => setZoom(1)}>Fit</button>

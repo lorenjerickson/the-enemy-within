@@ -57,6 +57,7 @@ export function logLine(e: LogEntry): string {
     case "moved": return `${w.name} moved ${w.feet} ft`;
     case "held": return `${w.name} was held for you: ${holdReason(w.cause)}`;
     case "settled": return w.how === "carry-on" ? `${w.name} carried on` : w.how === "stop" ? `${w.name} stopped there` : `You stepped in for ${w.name}${w.note ? `: ${w.note}` : ""}`;
+    case "pinged": return `${w.name} pinged a spot`;
     case "level-link": return w.how === "reached" ? `${w.name} reached the way to ${w.to}` : w.how === "went" ? `${w.name} went to ${w.to}` : `${w.name} stayed`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;
@@ -69,6 +70,9 @@ export function logLine(e: LogEntry): string {
 /** "Plays version 3", and "Version 4 is available" when there's a newer one (F1 wording). */
 export const pinWords = (pinned: number | null, latest: number | null) =>
   [pinned ? `Plays version ${pinned}` : "Plays no published version", latest && latest !== pinned ? `Version ${latest} is available` : ""].filter(Boolean).join(" · ");
+
+/** F6b4b: a ping on the map, as a screen reader says it. */
+export const pingWords = (name: string) => `${name} pinged here`;
 
 /** F6b3: why a walk was held, as the GM reads it ("set off the trigger Pressure plate"). */
 export function holdReason(c: { kind: "trigger" | "hazard" | "link" | "seen"; name: string }): string {

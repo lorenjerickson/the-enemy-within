@@ -110,6 +110,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
     z.object({ type: z.literal("settled"), name: z.string(), how: z.enum(["carry-on", "stop", "step-in"]), note: z.string() }),
     /** F6b4a: a level link reached ("Go to …?" asked), and the answer: went to the level, or stayed. */
+    /** F6b4b: someone pinged a spot. */
+    z.object({ type: z.literal("pinged"), name: z.string() }),
     z.object({ type: z.literal("level-link"), name: z.string(), how: z.enum(["reached", "went", "stayed"]), to: z.string() }),
     /** F6a2: a session's lobby opened, and each player's attendance (null: undone). */
     z.object({ type: z.literal("session-opened"), session: z.number().int().min(1) }),
@@ -272,11 +274,16 @@ export const Sight = z.object({
   holds: z.array(z.object({ id: z.string(), token: z.string(), name: z.string(), at: Pt, cause: HoldCause.nullable() })),
   /** F6b4a: "Go to …?" offers not answered yet: a player gets their own character's, the GM every one. `to` is the level's name. */
   offers: z.array(z.object({ id: z.string(), token: z.string(), name: z.string(), to: z.string(), party: z.boolean() })),
+  /** F6b4b: pings on the level shown from the last few seconds: who, where, and how many milliseconds ago. */
+  pings: z.array(z.object({ id: z.string(), name: z.string(), at: Pt, ago: z.number() })),
 });
 export type Sight = z.infer<typeof Sight>;
 /** F6b3: how the GM settles a held walk. */
 export const SettleHold = z.object({ how: z.enum(["carry-on", "stop", "step-in"]), note: z.string().trim().max(2000).default("") });
 export type SettleHold = z.infer<typeof SettleHold>;
+/** F6b4b: a spot to ping, in feet. */
+export const PingAt = z.object({ at: z.object({ x: z.number().finite(), y: z.number().finite() }) });
+export type PingAt = z.infer<typeof PingAt>;
 /** F6b4a: the answer to "Go to …?". */
 export const AnswerLink = z.object({ go: z.boolean() });
 export type AnswerLink = z.infer<typeof AnswerLink>;

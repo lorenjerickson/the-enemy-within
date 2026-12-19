@@ -74,6 +74,8 @@ export type RunEvent =
   | { type: "LevelLinkTaken"; offer: string; token: string; name: string; from: string; to: string; toName: string; at: { x: number; y: number }; by: string }
   /** F6b4a: the offer turned down: the token stays on the link. */
   | { type: "LevelLinkDeclined"; offer: string; token: string; name: string; toName: string; by: string }
+  /** F6b4b (E11): a spot pinged on a level, shown to everyone looking at it for a few seconds; `name` who pinged it. */
+  | { type: "Pinged"; ping: string; level: string; at: { x: number; y: number }; name: string; by: string }
   /**
    * F5a: a discovery the GM made (`made`) or changed in the run, written in the run's layer: `fields` laid over its
    * previous revision there, `gmFields` its GM-only facet (the GM's text), `links` its whole set (what it's on).
@@ -175,6 +177,7 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "LevelLinkOffered":
     case "LevelLinkTaken":
     case "LevelLinkDeclined":
+    case "Pinged":
     case "RunDiscoveryWritten":
     case "RunDiscoveryRemoved":
     case "RunObjectiveWritten":
@@ -197,7 +200,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
 export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "HoldSettled" ||
-  e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
+  e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
