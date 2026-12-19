@@ -414,11 +414,15 @@ ol.grants { padding-left: 1.25rem; }
 .play-map svg { cursor: crosshair; }
 .play-target circle { fill: none; stroke: var(--color-amber); stroke-width: .3; }
 .play-target circle + circle { fill: var(--color-amber); }
-.play-ping circle { fill: none; stroke: var(--color-amber); stroke-width: .5; }
-.play-ping-pulse { transform-box: fill-box; transform-origin: center; animation: play-ping 1s ease-out infinite; }
-@keyframes play-ping { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .play-ping-pulse { animation: none; } }
-.play-pinging { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 6px; background: var(--color-amber); color: #1b2129; font-weight: 600; }
+.play-ping { --ping: #60a5fa; pointer-events: none; animation: play-ping-fade 3000ms linear forwards; }
+.play-ping.gm { --ping: #facc15; }
+.play-ping-ring { fill: none; stroke: var(--ping); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: play-ping-grow 1000ms linear 3; }
+.play-ping-dot { fill: var(--ping); }
+.play-ping-name { fill: var(--ping); font-weight: 700; stroke: rgba(0, 0, 0, .7); paint-order: stroke; font-family: sans-serif; }
+@keyframes play-ping-grow { from { transform: scale(.15); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+@keyframes play-ping-fade { from { opacity: 1; } to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .play-ping-ring { animation: none; transform: scale(.5); } }
+.play-map svg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .play-section { margin-top: 20px; }
 .play-check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 10px; }
 .play-field { display: grid; gap: 4px; font-size: 12px; color: var(--color-fg-muted); }

@@ -36,8 +36,8 @@ export type Sight = {
   holds: { id: string; token: string; name: string; at: Point; cause: { kind: Cause["kind"]; name: string } | null }[];
   /** F6b4a: "Go to …?" not answered yet (a player gets their own, the GM every one); `to` is the level's name. */
   offers: { id: string; token: string; name: string; to: string; party: boolean }[];
-  /** F6b4b: pings on the level shown from the last few seconds (who, where, how many ms ago). */
-  pings: { id: string; name: string; at: Point; ago: number }[];
+  /** F6b4b: pings on the level shown from the last few seconds (who, the GM's or the viewer's own, where, how many ms ago). */
+  pings: { id: string; name: string; gm: boolean; mine: boolean; at: Point; ago: number }[];
 };
 
 /** F6b4b: how long a ping shows, in milliseconds. */
@@ -139,8 +139,9 @@ export class SightController {
   }
 
   /**
-   * F6b4b (E11): ping a spot on the level the viewer is shown. A player only where their character can see; the GM and
-   * spectators anywhere on it. Everyone shown that level sees it for a few seconds.
+   * F6b4b (E11), as the old app had it: the GM or a player pings a spot on the level they're shown, while a session is
+   * on (spectators watch). A player only where their character can see (new: the old app let them ping into the fog).
+   * Everyone shown that level sees it for a few seconds, with the pinger's name.
    */
   @Post("pings")
   @HttpCode(200)
@@ -149,16 +150,13 @@ export class SightController {
     const scope = signed(req).scope as RunScope;
     const { at } = PingAt.parse(body);
     const shown = await this.get(req);
+    if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't ping.");
+    if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can ping when the GM begins the session.");
     if (!shown.level) throw refused("no-level", "There's no map to ping yet.");
-    let name = "GM";
-    if (scope.as === "player") {
-      if (!shown.sight || !insidePolygon(at, shown.sight.polygon)) throw refused("unseen", "Your character can't see that spot.");
-      name = shown.tokens.find((t) => t.id === shown.sight!.token)?.name ?? "A player";
-    } else if (scope.as !== "gm") {
-      const a = await this.repos.accounts.byId(scope.userId);
-      name = a?.name ?? "A spectator";
-    }
-    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "Pinged", ping: newId(), level: shown.level.id, at, name, by: scope.userId });
+    if (scope.as === "player" && (!shown.sight || !insidePolygon(at, shown.sight.polygon))) throw refused("unseen", "Your character can't see that spot.");
+    const a = await this.repos.accounts.byId(scope.userId);
+    const name = a?.name ?? a?.email.split("@")[0] ?? (scope.as === "gm" ? "GM" : "A player");
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "Pinged", ping: newId(), level: shown.level.id, at, name, gm: scope.as === "gm", by: scope.userId });
     return this.get(req);
   }
 
@@ -237,7 +235,8 @@ export class SightController {
     const now = Date.now();
     return (await this.repos.runs.read({ ...scope, as: "gm" } as RunScope)).flatMap((r) => {
       const ago = now - r.recordedAt.getTime();
-      return r.event.type === "Pinged" && r.event.level === level && ago < PING_MS ? [{ id: r.event.ping, name: r.event.name, at: r.event.at, ago: Math.max(0, ago) }] : [];
+      const e = r.event;
+      return e.type === "Pinged" && e.level === level && ago < PING_MS ? [{ id: e.ping, name: e.name, gm: e.gm, mine: e.by === scope.userId, at: e.at, ago: Math.max(0, ago) }] : [];
     });
   }
 

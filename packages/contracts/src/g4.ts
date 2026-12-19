@@ -274,8 +274,11 @@ export const Sight = z.object({
   holds: z.array(z.object({ id: z.string(), token: z.string(), name: z.string(), at: Pt, cause: HoldCause.nullable() })),
   /** F6b4a: "Go to …?" offers not answered yet: a player gets their own character's, the GM every one. `to` is the level's name. */
   offers: z.array(z.object({ id: z.string(), token: z.string(), name: z.string(), to: z.string(), party: z.boolean() })),
-  /** F6b4b: pings on the level shown from the last few seconds: who, where, and how many milliseconds ago. */
-  pings: z.array(z.object({ id: z.string(), name: z.string(), at: Pt, ago: z.number() })),
+  /**
+   * F6b4b: pings on the level shown from the last few seconds: who (and whether it's the GM, or the viewer's own),
+   * where, and how many milliseconds ago.
+   */
+  pings: z.array(z.object({ id: z.string(), name: z.string(), gm: z.boolean(), mine: z.boolean(), at: Pt, ago: z.number() })),
 });
 export type Sight = z.infer<typeof Sight>;
 /** F6b3: how the GM settles a held walk. */

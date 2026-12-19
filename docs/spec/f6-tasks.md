@@ -286,10 +286,12 @@ campaign and session).
       in the left panel with the same buttons. After Go a player's map is the other level. Wording tests.
    3. BACKLOG; checks (deploy.yml's check steps); commits on m/f6b4a, not merged.
    F6b4b's tasks (Loren: "on to F6b4b", 2026-12-19; baseline 24% weekly, stop before 29%):
-   1. API: `POST sight/pings` records `Pinged` (the level, the spot, the pinger's name: a player's character, "GM", or
-      a spectator's name). A player can ping only a spot their character can see; the GM and spectators anywhere on
-      the level they're shown. The sight gives every viewer the pings on the level they're shown from the last 3
+   1. API: `POST sight/pings` records `Pinged` (the level, the spot, the pinger's name, whether it's the GM), while a
+      session is on; spectators can't (as the old app). A player can ping only a spot their character can see; the GM
+      anywhere on the level they're shown. The sight gives every viewer the pings on the level they're shown from the last 3
       seconds, with how long ago. The GM's log names each. API tests.
-   2. Play screen: a Ping button beside zoom; then a click on the map pings there. Each ping shows as a pulsing ring
-      with the pinger's name, for what's left of its 3 seconds, on every screen showing that level. Wording tests.
+   2. Play screen, as the old app's map (MapView.tsx, mapOverlays.ts drawPings): press and hold 500 ms without moving
+      (over 6 px or letting go cancels) pings there. Two rings growing 6 to 40 px each second, a 4 px dot, the name 14 px
+      above (one's own "You"), the GM's yellow and players' blue, constant on screen, for what's left of 3 seconds.
+      (First built as a Ping button and a click; Loren asked why it differed from the old app, 2026-12-19.)
    3. BACKLOG; checks; commits on m/f6b4b, not merged.

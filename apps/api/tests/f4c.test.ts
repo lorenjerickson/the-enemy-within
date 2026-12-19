@@ -273,17 +273,22 @@ for (const [where, stores] of [
       assert.deepEqual([(await ping(wp, { x: 5000, y: 5000 })).body.message], ["Your character can't see that spot."]);
       const pinged = await ping(wp, { x: 20, y: 20 });
       assert.equal(pinged.status, 200, JSON.stringify(pinged.body));
-      assert.deepEqual(pinged.body.pings.map((p: any) => [p.name, p.at, p.ago < 3000]), [["Wren", { x: 20, y: 20 }, true]], "she sees her ping");
+      const her = pinged.body.pings.map((p: any) => [p.gm, p.mine, p.at, p.ago < 3000]);
+      assert.deepEqual(her, [[false, true, { x: 20, y: 20 }, true]], "she sees her own ping at once");
+      const herName = pinged.body.pings[0].name as string;
+      assert.ok(herName && herName !== "Wren", `the player's name, not her character's: ${herName}`);
       const gmPinged = await ping(t.loren, { x: 30, y: 30 });
       assert.equal(gmPinged.body.level.id, t.ground.id);
-      assert.deepEqual(gmPinged.body.pings.map((p: any) => p.name), ["GM"], "the GM sees the ground floor's pings, not the cellar's");
-      assert.deepEqual((await t.call(`${ca}/runs/${run}/sight?as=${wrenId}`, t.loren)).body.pings.map((p: any) => p.name), ["Wren"], "watching as her, the cellar's");
-      assert.deepEqual((await t.call(`${ca}/runs/${run}/sight`, wp)).body.pings.map((p: any) => p.name), ["Wren"], "she doesn't see the GM's on another level");
-      const pingWords = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "pinged").map((e) => e.what.name);
-      assert.deepEqual(pingWords.sort(), ["GM", "Wren"]);
+      assert.deepEqual(gmPinged.body.pings.map((p: any) => [p.gm, p.mine]), [[true, true]], "the GM sees the ground floor's pings, not the cellar's");
+      const watched = (await t.call(`${ca}/runs/${run}/sight?as=${wrenId}`, t.loren)).body.pings;
+      assert.deepEqual(watched.map((p: any) => [p.name, p.gm, p.mine]), [[herName, false, false]], "watching as her, the cellar's");
+      assert.deepEqual((await t.call(`${ca}/runs/${run}/sight`, wp)).body.pings.map((p: any) => p.name), [herName], "she doesn't see the GM's on another level");
+      const pingWords = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "pinged").length;
+      assert.equal(pingWords, 2);
       await new Promise((r) => setTimeout(r, 3100));
       assert.deepEqual((await t.call(`${ca}/runs/${run}/sight`, wp)).body.pings, [], "gone after 3 seconds");
       await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-end", command: { type: "end-session", summary: "" } } });
+      assert.deepEqual([(await t.call(`${ca}/runs/${run}/sight/pings`, t.loren, { method: "POST", json: { at: { x: 30, y: 30 } } })).body.message], ["You can ping when the GM begins the session."]);
       assert.equal((await t.call(`${ca}/my-character/leave`, wp, { method: "POST", json: {} })).status, 200);
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 5, "gone when she leaves");
 

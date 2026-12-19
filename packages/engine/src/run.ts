@@ -74,8 +74,11 @@ export type RunEvent =
   | { type: "LevelLinkTaken"; offer: string; token: string; name: string; from: string; to: string; toName: string; at: { x: number; y: number }; by: string }
   /** F6b4a: the offer turned down: the token stays on the link. */
   | { type: "LevelLinkDeclined"; offer: string; token: string; name: string; toName: string; by: string }
-  /** F6b4b (E11): a spot pinged on a level, shown to everyone looking at it for a few seconds; `name` who pinged it. */
-  | { type: "Pinged"; ping: string; level: string; at: { x: number; y: number }; name: string; by: string }
+  /**
+   * F6b4b (E11): a spot pinged on a level, shown to everyone looking at it for a few seconds; `name` the pinger's
+   * name (as the old app had it), `gm` whether the GM pinged.
+   */
+  | { type: "Pinged"; ping: string; level: string; at: { x: number; y: number }; name: string; gm: boolean; by: string }
   /**
    * F5a: a discovery the GM made (`made`) or changed in the run, written in the run's layer: `fields` laid over its
    * previous revision there, `gmFields` its GM-only facet (the GM's text), `links` its whole set (what it's on).
