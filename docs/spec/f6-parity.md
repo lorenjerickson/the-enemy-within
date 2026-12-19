@@ -1,0 +1,110 @@
+# F6 against the old app (2026-12-19)
+
+What F6 has built (F6a to F6b4a), compared with the old app's code, because the old app is the functional spec
+([working agreement](../working-agreement.md), "One item at a time"). Pings (F6b4b) were matched to the old app first
+and aren't listed. Nothing here is fixed yet.
+
+Classes: **bug** (unintended: nothing records Loren approving it), **approved** (where Loren approved it), **known
+loss** (a Proposed row already). "Old" is legacy/apps/web unless named; "plan" is [f6-tasks.md](f6-tasks.md). A
+difference the plan describes without saying it departs from the old app counts as a bug.
+
+Totals: 31 bugs, 17 approved (one in part), 6 known losses (rows 61–64), 1 same, 2 with nothing to compare.
+
+## F6a: joining, invitations, lobby, check-in, begin and end
+
+1. One invitation, joining by invitation, characters in the Tavern. Old: invite by email on Campaign › Players, "In the
+   party" with "Played by". **Approved** (plan, Invitations and F6a1 reworked).
+2. Leaving a run; the GM's "Take NAME out of the run". The old app had no runs. **Approved** (plan F6a).
+3. Telling players a session is open. Old: a prompt on every page, checked every 10 s ("Session N is waiting for you" /
+   "is under way", Not now, Join; lobby/JoinPrompt.tsx). New: one line on the Tavern character page, not live, not on
+   home. **Bug.**
+4. Presence. Old: automatic while the lobby or play page is open, lapsing 15 s after (gameSessions.ts). New: a Check in
+   button for the whole session. **Bug.**
+5. No player lobby and no way to the play screen. Old: "Waiting for everyone to join. The GM will begin the session.",
+   who's present, then sent to play when the GM begins. New: no player page links to play. **Bug.**
+6. A player kept out. Old: "The GM has left you out of this session." and play sends them back. New: they can check in
+   again (overriding the GM), open play and move. **Bug.**
+7. The GM's attendance list. Old: every player: "here", "not here yet", "GM plays", "here (GM was playing)", "left out";
+   Add (GM plays), Remove (even someone present), Let in. New: different wording; "Keep out" only before a status is
+   set; Undo. **Bug.**
+8. Attendance during play. Old: from the Session tool while playing. New: only while the lobby is open. **Bug.**
+9. Playing for an absent player. Old: "Play as NAME" switched the GM to them, "Back to GM". New: attendance only. **Bug**
+   (in part: rolling for them is F6c).
+10. Opening a session. Old: "Start new session" ends a running one (with summary) and always opens a lobby. New: refused
+    while one is on; Begin works with no lobby. **Bug.**
+11. Beginning. Old: takes the GM and the lobby's players to the full-screen play page. New: moves nobody. **Bug.**
+12. The summary. Old: headed sections from snapshots (Time; Discoveries "revealed to A and B"; Objectives; Characters
+    "health 10 to 4", "fell", conditions; Timers, Triggers, Flags; lib/sessionLog.ts). New: one line each ("Checked in:",
+    "Revealed:", "Health: NAME 4"…). **Bug** for content and wording; the GM's own words **approved** (plan F6a).
+13. Where summaries are read. Old: a Sessions page (date, "began at", lobby / in progress badges, headed summary). New:
+    the log line only. **Bug.**
+14. Ending asks "End session N?" with a Summary field; old ended at once. **Approved** (plan F6a).
+
+## F6b1: the play screen, fog and light
+
+15. Layout from Figma. **Approved** (decision 3).
+16. Play before a session begins. Old: players to the lobby, the GM to Sessions. New: the map with a chip. **Bug.**
+17. The map image. Old: background, map image and tiles. New: colour and grid only. **Bug.**
+18. Pan and zoom. Old: drag to pan, wheel to zoom. New: −, +, Fit; no pan. **Bug.**
+19. Explored areas remembered. **Known loss, row 62.**
+20. Sight range. Old: 500 grid units (~2,500 ft, lib/sight.ts); new 1,000 ft. **Bug** (minor).
+21. Darkvision and blindness. **Approved**: in F6c.
+22. Token art: **approved** (U3d). Skull at 0 HP, hidden ring, allegiance: **known loss, row 64.**
+23. Others' walks. Old: a token walking into view shown partway, frame by frame. New: its route only if all of it is
+    seen, else it jumps; a token seen only partway along one's own walk is never shown. **Bug.**
+24. Wall lines for the GM only. **Approved** (map parity F).
+25. The level the GM sees, no switching. **Known loss, row 63.**
+26. Sound. **Known loss, row 61.**
+27. Spectators: the old app had none.
+28. "At the table" lists and counts the whole party, present or not; old listed presence. **Bug** (minor).
+29. Empty-map wording. Old: "No current map: mark the party start area on a location's map (Tokens layer)." and "The
+    session has begun. The GM is placing you on the map…". New: other wording. **Bug.**
+
+## F6b2: free movement, the GM moving tokens, watching
+
+30. Walks played everywhere at pace; fog clears as it goes (bug 48). **Approved.**
+31. Starting a walk. Old: Move on in the Actions panel ("Move: click anywhere you've seen to walk there"), then one click
+    walks. New: click, then "This spot · N ft away", Move here / Cancel. **Bug.**
+32. Where one may walk. Old: anywhere seen now or before, by a route through seen spots. New: only in sight now, routes
+    through unseen places. Remembered spots: **known loss, row 62**; routes through the unseen: **bug.**
+33. Running (a Run toggle, running speed). New walks only. **Bug.**
+34. Windows and impassable hazards block walking in the old app (engine movementBlockers, creatureChanges). New: walls and
+    closed doors only. **Bug.**
+35. Refusal wording. Old: "Only during a session", "You haven't seen that spot", "You can't get there", "You're not on
+    the map yet". New: other wording. **Bug.**
+36. The GM moving a token. Old: hold 350 ms on it, drag and drop, moved at once (no route, no traps), or act as it and
+    walk. New: pick, spot, Move here; walks its route, can be held. **Bug.**
+37. The GM as a token. Old: click a token to act as it; a creature through its own eyes; a present player watch-only
+    ("Watching NAME (they're playing: look, don't touch)", "Back to GM"). New: "Watch as" party characters. Party:
+    **approved** (map parity J); a creature's eyes: **bug.**
+
+## Token placement in a run
+
+38. Setting out the party. Old: at the first session the GM clicks inside the start area for each ("Place the party.
+    Click inside the green start area to place NAME (player)."). New: automatic, 5 ft apart, including the GM's own
+    characters. **Bug.**
+39. A leaving character's token is taken off: nothing to compare.
+40. Updating a run's version sets every token back to its start. Old behaviour **not verified.**
+
+## F6b3: walks cut short
+
+41. Holds wait for the GM; the player sees "Waiting for the GM". **Approved** (2026-12-16).
+42. Someone coming into view stops a party walk (the old app didn't). **Approved** (2026-12-16).
+43. What a stop applies. Old: the trap's damage, save and effects, and "You activated a trap (X)! Roll your DEX save."
+    New: nothing; the GM steps in. **Approved deferral** (F6c–F6e).
+44. Which triggers and hazards stop. Old: only a trigger with a stop outcome or a hazard set to stop; others go off and
+    the walk goes on (play/walk.ts). New: every one entered stops; the hazard's `stops` is ignored. **Bug.**
+45. End-of-move triggers and hazards (old checked where a walk ended). New: enter only. **Bug.**
+46. Script triggers stopping a walk. **Approved deferral** (F6d).
+
+## F6b4a: "Go to …?"
+
+47. It replaces the GM's hold. **Approved** (2026-12-19).
+48. How it's asked. Old: a dialog "Go to X?" with "Stay here" and "Go to X"; log "NAME went to X" only. New: a box with
+    Go and Stay; extra log lines "reached the way to X", "stayed". **Bug** (wording).
+49. Stay. Old: steps the token back off the link to where it came from. New: leaves it on the link. **Bug.**
+50. No link back. Old: refused, "The way to X isn't finished: the GM needs to draw its way back", and logged "NAME
+    couldn't go to X: it has no level link back here". New: arrives at the same spot. **Bug.**
+51. Arriving on the link back. **Same.**
+52. The GM answering for a present player's character. Old: only the token being acted as; a GM watching a player can't
+    act. **Bug.**
