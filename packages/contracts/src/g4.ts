@@ -109,6 +109,8 @@ export const LogEntry = z.object({
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
     z.object({ type: z.literal("settled"), name: z.string(), how: z.enum(["carry-on", "stop", "step-in"]), note: z.string() }),
+    /** F6b4a: a level link reached ("Go to …?" asked), and the answer: went to the level, or stayed. */
+    z.object({ type: z.literal("level-link"), name: z.string(), how: z.enum(["reached", "went", "stayed"]), to: z.string() }),
     /** F6a2: a session's lobby opened, and each player's attendance (null: undone). */
     z.object({ type: z.literal("session-opened"), session: z.number().int().min(1) }),
     z.object({ type: z.literal("attended"), name: z.string(), how: z.enum(["here", "played-for", "kept-out"]).nullable() }),
@@ -268,8 +270,13 @@ export const Sight = z.object({
    * own character's, without it (a hidden trap stays hidden).
    */
   holds: z.array(z.object({ id: z.string(), token: z.string(), name: z.string(), at: Pt, cause: HoldCause.nullable() })),
+  /** F6b4a: "Go to …?" offers not answered yet: a player gets their own character's, the GM every one. `to` is the level's name. */
+  offers: z.array(z.object({ id: z.string(), token: z.string(), name: z.string(), to: z.string(), party: z.boolean() })),
 });
 export type Sight = z.infer<typeof Sight>;
 /** F6b3: how the GM settles a held walk. */
 export const SettleHold = z.object({ how: z.enum(["carry-on", "stop", "step-in"]), note: z.string().trim().max(2000).default("") });
 export type SettleHold = z.infer<typeof SettleHold>;
+/** F6b4a: the answer to "Go to …?". */
+export const AnswerLink = z.object({ go: z.boolean() });
+export type AnswerLink = z.infer<typeof AnswerLink>;

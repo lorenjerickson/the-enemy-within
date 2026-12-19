@@ -28,7 +28,7 @@ async function inn(repos?: Parameters<typeof setUp>[2]) {
     objects.upload(ticket.url, new Uint8Array(4), contentType);
     return (await t.call(`${at}/media`, loren, { method: "POST", json: { assetId: ticket.assetId } })).body as { id: string };
   };
-  return { ...t, loren, at, w, ground, rug, upload };
+  return { ...t, loren, at, w, ground, place: place.id, rug, upload };
 }
 
 test("a rug tile, a lamp, a cone and fog on a level; a tile's image is in use; a bad one is refused; a busy level isn't removed", async () => {
@@ -163,6 +163,11 @@ for (const [where, stores] of [
       // F6b3: a pressure plate across the east of the room (once), and a hazard in the south.
       assert.equal((await add(t.at, "triggers", { name: "Pressure plate", shape: { kind: "rect", a: { x: 40, y: 0 }, b: { x: 45, y: 30 } } })).status, 201);
       assert.equal((await add(t.at, "hazards", { name: "Spike pit", shape: { kind: "rect", a: { x: 0, y: 35 }, b: { x: 15, y: 40 } } })).status, 201);
+      // F6b4a: stairs down to a cellar in the east, and the way back up there.
+      const cellar = (await t.call(`${t.at}/levels`, t.loren, { method: "POST", json: { fields: { name: "Cellar", location: t.place }, place: null } })).body as Level;
+      const stairs = await add(t.at, "structures", { kind: "link", a: { x: 60, y: 20 }, b: { x: 65, y: 25 }, leadsTo: cellar.id });
+      assert.equal(stairs.status, 201, JSON.stringify(stairs.body));
+      assert.equal((await t.call(`${t.at}/structures`, t.loren, { method: "POST", json: { fields: { level: cellar.id, kind: "link", a: { x: 10, y: 10 }, b: { x: 15, y: 15 }, leadsTo: t.ground.id } } })).status, 201);
       await t.call(`${t.at}/versions`, t.loren, { method: "POST", json: {} });
 
       const c = (await t.call(`${t.at}/campaigns`, t.loren, { method: "POST", json: { name: "Shadows" } })).body.id as string;
@@ -239,6 +244,30 @@ for (const [where, stores] of [
       assert.equal((await settle(t.loren, pit.body.holds[1].id, "stop")).status, 422, "settled already");
       const words = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; how?: string; note?: string } }[]).filter((e) => e.what.type === "held" || e.what.type === "settled").map((e) => e.what.how ?? e.what.type);
       assert.deepEqual(words.sort(), ["carry-on", "held", "held", "step-in"]);
+      // F6b4a: reaching the stairs asks "Go to Cellar?" (no hold); Stay, walking on, and Go.
+      const reached = await move(wp, mine, { x: 62.5, y: 40 });
+      assert.equal(reached.status, 200, JSON.stringify(reached.body));
+      assert.ok(reached.body.sight.at.y >= 20 && reached.body.sight.at.y <= 25, `stopped on the stairs: ${JSON.stringify(reached.body.sight.at)}`);
+      assert.deepEqual([reached.body.holds, reached.body.offers.map((o: any) => [o.name, o.to, o.party])], [[], [["Wren", "Cellar", true]]], "asked, not held");
+      const gmSees = (await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.offers;
+      assert.deepEqual(gmSees.map((o: any) => o.name), ["Wren"], "the GM sees it too");
+      const answer = (who: unknown, id: string, go: boolean) => t.call(`${ca}/runs/${run}/sight/offers/${id}/answer`, who as never, { method: "POST", json: { go } });
+      const stayed = await answer(wp, gmSees[0].id, false);
+      assert.deepEqual([stayed.status, stayed.body.offers, stayed.body.sight.level], [200, [], reached.body.sight.level], "she stays");
+      assert.equal((await answer(wp, gmSees[0].id, true)).status, 422, "answered already");
+      assert.deepEqual((await move(wp, mine, { x: 62.5, y: 40 })).body.offers, [], "walking off the stairs from on them asks nothing");
+      const again = await move(wp, mine, { x: 62.5, y: 22.5 });
+      assert.equal(again.body.offers.length, 1, "coming onto them again asks again");
+      assert.deepEqual((await move(wp, mine, { x: 62.5, y: 40 })).body.offers, [], "walking on is staying");
+      const third = (await move(wp, mine, { x: 62.5, y: 22.5 })).body.offers[0];
+      const went = await answer(t.loren, third.id, true);
+      assert.equal(went.status, 200, "the GM answers for any token");
+      const wrenNow = went.body.tokens.find((x: any) => x.name === "Wren");
+      assert.deepEqual([wrenNow.level, wrenNow.at, wrenNow.walk], [cellar.id, { x: 12.5, y: 12.5 }, null], "on the cellar's stairs up");
+      const below = (await t.call(`${ca}/runs/${run}/sight`, wp)).body;
+      assert.deepEqual([below.level.id, below.level.name, below.offers], [cellar.id, "Cellar", []], "her map is the cellar");
+      const linkWords = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; how?: string; to?: string } }[]).filter((e) => e.what.type === "level-link").map((e) => `${e.what.how} ${e.what.to}`);
+      assert.deepEqual(linkWords.sort(), ["reached Cellar", "reached Cellar", "reached Cellar", "stayed Cellar", "went Cellar"]);
       await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-end", command: { type: "end-session", summary: "" } } });
       assert.equal((await t.call(`${ca}/my-character/leave`, wp, { method: "POST", json: {} })).status, 200);
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 5, "gone when she leaves");

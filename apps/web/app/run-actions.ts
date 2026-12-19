@@ -56,6 +56,12 @@ export async function moveToken(run: RunAddress, token: string, to: { x: number;
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 
+/** F6b4a: answer "Go to …?" on a level link (a player for their own character, the GM for any token). */
+export async function answerLink(run: RunAddress, offer: string, go: boolean): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).answerLink(offer, go);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
 /** F6b3: the GM settles a held walk: carry on, stop there, or step in with a note. */
 export async function settleHold(run: RunAddress, hold: string, how: "carry-on" | "stop" | "step-in", note = ""): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).settleHold(hold, { how, note });

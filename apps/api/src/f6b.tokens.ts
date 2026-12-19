@@ -8,7 +8,7 @@ import type { Repos } from "./deps.ts";
 /** A token as a viewer gets it: where it is now, and the route of its last walk (F6b2), for screens to play. */
 export type SeenToken = RunToken & { walk: { path: Point[]; feetPerSecond: number; position: number } | null };
 
-/** The run's tokens where they are now: the latest TokensPlaced, then each TokenMoved since (F6b2). */
+/** The run's tokens where they are now: the latest TokensPlaced, then each TokenMoved (F6b2) and level link taken (F6b4a) since. */
 export async function tokensOf(repos: Repos, scope: RunScope): Promise<SeenToken[]> {
   // These events are the GM's (they show hidden creatures), so they're read as the run's GM; callers filter what's shown.
   const events = await repos.runs.read({ ...scope, as: "gm" } as RunScope);
@@ -20,6 +20,9 @@ export async function tokensOf(repos: Repos, scope: RunScope): Promise<SeenToken
       tokens = e.tokens.map((t) => (e.why === "joined" || e.why === "left") && before.has(t.id) ? before.get(t.id)! : { ...t, walk: null });
     } else if (e.type === "TokenMoved") {
       tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.level, at: e.path[e.path.length - 1]!, walk: { path: e.path, feetPerSecond: e.feetPerSecond, position: r.position } } : t);
+    } else if (e.type === "LevelLinkTaken") {
+      // F6b4a: taking a level link puts the token on the other level, with no walk to play there.
+      tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.to, at: e.at, walk: null } : t);
     }
   }
   return tokens;

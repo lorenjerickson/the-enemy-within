@@ -410,6 +410,8 @@ export function wanderlustClient(o: ClientOptions) {
     moveToken: (token: string, to: { x: number; y: number }) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move`, Sight, { to }),
     /** F6b3: the GM settles a held walk: carry on, stop there, or step in with a note. */
     settleHold: (hold: string, settle: { how: "carry-on" | "stop" | "step-in"; note?: string }) => call("POST", `${run(worldId, campaignId, runId)}/sight/holds/${encodeURIComponent(hold)}/settle`, Sight, settle),
+    /** F6b4a: answer "Go to …?" on a level link: go, or stay. */
+    answerLink: (offer: string, go: boolean) => call("POST", `${run(worldId, campaignId, runId)}/sight/offers/${encodeURIComponent(offer)}/answer`, Sight, { go }),
     rollHealth: (characterId: string) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health/roll`, Roster, {}),
     changeHealth: (characterId: string, change: ChangeHealth) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health`, Roster, change),
     /** F1: the campaign version it plays, and the latest. */
