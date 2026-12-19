@@ -23,6 +23,12 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
   out, and how it will be checked. Loren approves it before any work begins; the row then moves to Approved.
 - BACKLOG.md's sections: **Approved** (to finish, in order), **Proposed** (ranked; none started without approval),
   **Done**.
+- **The old app is the functional spec** (Loren, 2026-12-18: it was functionally mature and lacked only a common
+  domain model and a sufficient architecture; 2026-12-19, on pings first built as a button). For every feature the old
+  app had, its behaviour (how it's started, what it shows, the rules, the wording) is the baseline, read from
+  legacy/apps and legacy/packages before any task list is written. A slice's summary lists the old behaviour and says,
+  for each part, same or different and why. A difference ships only if Loren approved it. The same goes for the map
+  editor and placement.
 
 ## The green-field plan (Loren, 2026-12-08; this section wins over everything below)
 
