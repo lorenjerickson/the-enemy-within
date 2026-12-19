@@ -32,7 +32,7 @@ export function s3SettingsFromEnv(env = process.env): S3Settings | null {
 }
 
 const client = (s: S3Settings, endpoint: string) =>
-  new S3Client({ endpoint, region: s.region, forcePathStyle: true, credentials: { accessKeyId: s.accessKeyId, secretAccessKey: s.secretAccessKey } });
+  new S3Client({ endpoint, region: s.region, forcePathStyle: true, requestChecksumCalculation: "WHEN_REQUIRED", responseChecksumValidation: "WHEN_REQUIRED", credentials: { accessKeyId: s.accessKeyId, secretAccessKey: s.secretAccessKey } });
 
 /** The bucket as an ObjectStore. `origins`: the web app's addresses, allowed to upload from the browser. */
 export async function s3Objects(s: S3Settings, origins: string[]): Promise<ObjectStore> {
