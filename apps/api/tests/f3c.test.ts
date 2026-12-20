@@ -384,7 +384,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const view = (await t0.call(run, loren)).body;
       assert.equal(view.state.lobby ?? null, null);
       const ended = view.log.find((e: any) => e.what.type === "session-ended");
-      assert.equal(ended.what.summary, "Checked in: Wren.\nTime passed: 1 hour 30 minutes.\n\nGood night.");
+      assert.equal(ended.what.summary, "Good night.", "F6P3: the GM's words; what changed is in the session's sections");
       assert.match(JSON.stringify(view.log), /"type":"attended","name":"Wren","how":"here"/);
       // F6P1: kept out of session 2, she can't play in it.
       await cmd("open-2b-key", { type: "open-session" });
@@ -400,6 +400,16 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const third = (await t0.call(run, loren)).body;
       assert.deepEqual([third.state.status, third.state.lobby.session, third.state.lobby.open], ["between-sessions", 3, true]);
       assert.match(JSON.stringify(third.log.find((e: any) => e.what.type === "session-ended")), /Short night\./);
+      // F6P3 (the old app's Sessions page): the latest first, with when each started and began, and their summaries.
+      const listed = await t0.call(`${run}/sessions`, loren);
+      assert.deepEqual(listed.body.sessions.map((x: any) => [x.session, !!x.beganAt, !!x.endedAt, x.gameTime]), [[3, false, false, 34200], [2, true, true, 34200], [1, true, true, 28800]]);
+      assert.deepEqual(listed.body.sessions[2].sections, [
+        { heading: "Time", lines: ["Day 1, 08:00 to Day 1, 09:30 (1 h 30 m of game time)."] },
+        { heading: "Attendance", lines: ["Checked in: Wren."] },
+      ]);
+      assert.deepEqual([listed.body.sessions[2].notes, listed.body.sessions[1].notes], ["Good night.", "Short night."]);
+      assert.deepEqual(listed.body.sessions[1].sections, [{ heading: "Time", lines: ["No game time passed (Day 1, 09:30)."] }], "let in again, she's no longer listed as sitting out");
+      assert.equal((await t0.call(`${run}/sessions`, ada)).status, 422, "the GM's only");
     } finally {
       await t0.app.close();
       await s.drop();

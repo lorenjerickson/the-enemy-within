@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live, type Live } from "@wanderlust/client";
 import type { Command, LogEntry, Pace, Party, PlaybackSpan, RunAddress, RunState, RunView } from "@wanderlust/contracts";
-import { doCommand, partyNow } from "../app/run-actions";
-import { GM_LOBBY } from "../lib/sessionWords";
-import { Attendance } from "./Attendance";
+import { doCommand } from "../app/run-actions";
+import Link from "next/link";
+import { StartSession, sessionHref } from "./SessionButtons";
 import { logLine, statusLine } from "../lib/runWords";
 import { useConfirm, usePrompt } from "./Confirm";
 
@@ -26,7 +26,7 @@ const PACES: [Pace, string][] = [["as-it-happened", "As it happened"], ["4x", "4
  * is sent once with a key chosen for that click; the page shows nothing as done until the update arrives, so every
  * screen, this one too, shows a change the same way. Playback shows the film in place of the live log.
  */
-export function RunPage({ initial, liveUrl, party: first }: { initial: RunView; liveUrl: string; party?: Party | null }) {
+export function RunPage({ initial, liveUrl }: { initial: RunView; liveUrl: string; party?: Party | null }) {
   const confirm = useConfirm();
   const prompt = usePrompt();
   const [view, setView] = useState(initial);
@@ -38,17 +38,7 @@ export function RunPage({ initial, liveUrl, party: first }: { initial: RunView; 
   const conn = useRef<Live | null>(null);
   const run: RunAddress = { worldId: initial.scope.worldId, campaignId: initial.scope.campaignId, runId: initial.id };
   const gm = view.viewer === "gm";
-  // F6P1: who's present comes from their open lobby or play page, so the GM's list asks again every 3 seconds, as the
-  // old app's sessions page refreshed.
-  const [party, setParty] = useState(first ?? null);
-  const lobbyOpen = !!view.state.lobby?.open;
-  useEffect(() => {
-    if (!gm || !first || !lobbyOpen) return;
-    const tick = () => void partyNow(run).then((p) => p && setParty(p));
-    tick();
-    const timer = setInterval(tick, 3000);
-    return () => clearInterval(timer);
-  }, [gm, lobbyOpen, view.position]); // eslint-disable-line react-hooks/exhaustive-deps
+  // F6P3: the lobby's attendance list is on the session's page now (as in the old app).
 
   useEffect(() => {
     const c = live({ baseUrl: liveUrl, token: () => getAccessToken() });
@@ -113,16 +103,10 @@ export function RunPage({ initial, liveUrl, party: first }: { initial: RunView; 
       {open && (
         <fieldset className="controls" disabled={pending}>
           <div className="row">
-            {/* F6P2, as the old app: "Start new session" opens a lobby (ending a running session first); play begins there. */}
-            {!view.state.lobby?.open && (
-              <button type="button" className="secondary" onClick={async () => {
-                if (view.state.status !== "in-session") return void send({ type: "open-session" });
-                const summary = await prompt({ title: `End session ${view.state.session}?`, message: "Starting a new session ends the running one.", label: "Summary", confirm: "End it and start", maxLength: 4000 });
-                if (summary !== null) await send({ type: "open-session", summary });
-              }}>Start new session</button>
-            )}
-            {view.state.status === "in-session" && <span className="muted small">ends the running session</span>}
-            {view.state.lobby?.open && <button type="button" onClick={() => send({ type: "begin-session" })}>Begin session</button>}
+            {/* F6P3, as the old app: "Start new session" goes to the new session's page, where its lobby and Begin are. */}
+            <StartSession run={run} state={view.state} />
+            {view.state.lobby?.open && <Link className="button" href={sessionHref(run, view.state.lobby.session)}>Session {view.state.lobby.session} lobby</Link>}
+            <Link className="button secondary" href={`/worlds/${run.worldId}/campaigns/${run.campaignId}/runs/${run.runId}/sessions`}>Sessions</Link>
             {view.state.status === "in-session" && (
               <button type="button" onClick={async () => {
                 const summary = await prompt({ title: `End session ${view.state.session}?`, label: "Summary", confirm: "End session", maxLength: 4000 });
@@ -133,13 +117,6 @@ export function RunPage({ initial, liveUrl, party: first }: { initial: RunView; 
               if (await confirm({ title: `End ${view.name}?`, message: "No more play can be recorded in it.", confirm: "End run", danger: true })) await send({ type: "end-run" });
             }}>End run</button>
           </div>
-          {view.state.lobby?.open && party && (
-            <section aria-label="Lobby">
-              <h2>Session {view.state.lobby.session} <span className="chip">lobby</span></h2>
-              <p className="muted">{GM_LOBBY}</p>
-              <Attendance run={run} party={party} manage onDone={setError} />
-            </section>
-          )}
           <form className="row" onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);

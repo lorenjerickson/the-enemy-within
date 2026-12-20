@@ -30,7 +30,8 @@ export type RunEvent =
   | { type: "ClockAdvanced"; seconds: number; to: number }
   | { type: "RollMade"; expression: string; dice: RolledDie[]; modifier: number; total: number; visibility: Visibility }
   | { type: "Corrected"; note: string; visibility: Visibility }
-  | { type: "SessionEnded"; session: number; summary: string }
+  /** F6P3: `summary` is the GM's words; `sections` what the session changed, as the old app summarised it. */
+  | { type: "SessionEnded"; session: number; summary: string; sections?: { heading: string; lines: string[] }[] }
   /** F6a2: the GM opened the next session's lobby. */
   | { type: "SessionOpened"; session: number }
   /** F6a2: a player checked in, or the GM played for an absent one or kept them out; null undoes it. */
@@ -131,13 +132,13 @@ export type RunCommand =
    */
   | { type: "begin-session"; present?: { player: string; name: string }[] }
   /** F6a2: opens the next session's lobby. */
-  | { type: "open-session"; summary?: string }
+  | { type: "open-session"; summary?: string; sections?: { heading: string; lines: string[] }[] }
   /** F6a2: given by the API (who and their character's name), never as a client sends it. */
   | { type: "attend"; player: string; name: string; how: Attendance | null }
   | { type: "advance-clock"; minutes: number }
   | { type: "roll"; expression: string; visibility: Visibility }
   | { type: "correct"; note: string; visibility: Visibility }
-  | { type: "end-session"; summary: string }
+  | { type: "end-session"; summary: string; sections?: { heading: string; lines: string[] }[] }
   | { type: "end-run" }
   /** Given by the API's update route, never by a client: it works out the conflicts from the versions first. */
   | { type: "rebase"; from: number | null; to: number; conflicts: RebasedConflict[] }
@@ -255,7 +256,7 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
       // F6P2 (the old app's "Start new session"): a running session ends first, with its summary.
       if (s.lobby?.open) return no("lobby-open", `Session ${s.lobby.session} is open already.`);
       return { ok: true, events: [
-        ...(s.status === "in-session" ? [{ type: "SessionEnded", session: s.session, summary: (c.summary ?? "").trim() } as RunEvent] : []),
+        ...(s.status === "in-session" ? [{ type: "SessionEnded", session: s.session, summary: (c.summary ?? "").trim(), ...(c.sections ? { sections: c.sections } : {}) } as RunEvent] : []),
         { type: "SessionOpened", session: s.session + 1 },
       ] };
     case "attend":
@@ -265,7 +266,7 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
       return { ok: true, events: [{ type: "Attended", player: c.player, name: c.name, how: c.how }] };
     case "end-session":
       if (s.status !== "in-session") return no("no-session", "There's no session in progress.");
-      return { ok: true, events: [{ type: "SessionEnded", session: s.session, summary: c.summary.trim() }] };
+      return { ok: true, events: [{ type: "SessionEnded", session: s.session, summary: c.summary.trim(), ...(c.sections ? { sections: c.sections } : {}) }] };
     case "advance-clock":
       return { ok: true, events: [{ type: "ClockAdvanced", seconds: c.minutes * 60, to: s.gameTime + c.minutes * 60 }] };
     case "roll": {

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import { CommandBus, CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
-import { CommandRequest, CreateRun, type Accepted, type RunCard, type RunView } from "@wanderlust/contracts";
+import { CommandRequest, CreateRun, type Accepted, type RunCard, type RunSession, type RunSessions, type RunView } from "@wanderlust/contracts";
 import { placeTokens } from "./f4c.parts.ts";
 import type { RunEvent, RunToken } from "@wanderlust/engine/run";
 import { command, createRun, refused, type Appended, type CampaignScope, type RunScope } from "@wanderlust/services";
@@ -11,6 +11,7 @@ import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { PRESENCE, Presence } from "./presence.ts";
 import { partyOf } from "./f3c.players.ts";
+import { summarize } from "@wanderlust/engine/sessionSummary";
 import { cardView, runView } from "./runs.views.ts";
 
 /**
@@ -28,36 +29,6 @@ export class IssueRunCommand {
  * F6a2: what changed in the session being played (since it began): who the GM played for or kept out, discoveries
  * revealed, objectives settled, health changed and game time passed, in a line each.
  */
-export function sessionSummary(events: RunEvent[]): string {
-  let from = -1;
-  events.forEach((e, i) => { if (e.type === "SessionBegun") from = i; });
-  if (from < 0) return "";
-  const these = events.slice(from + 1);
-  const lobby: RunEvent[] = [];
-  for (let i = from - 1; i >= 0 && events[i]!.type !== "SessionEnded"; i--) if (events[i]!.type === "Attended") lobby.unshift(events[i]!);
-  const last = new Map<string, string>();
-  for (const e of lobby) if (e.type === "Attended") last.set(e.player, e.how ? `${e.how}:${e.name}` : "");
-  const names = (how: string) => [...last.values()].filter((v) => v.startsWith(`${how}:`)).map((v) => v.slice(how.length + 1));
-  const list = (xs: string[]) => [...new Set(xs)].join(", ");
-  const lines: string[] = [];
-  if (names("here").length) lines.push(`Checked in: ${list(names("here"))}.`);
-  if (names("played-for").length) lines.push(`Played by the GM: ${list(names("played-for"))}.`);
-  if (names("kept-out").length) lines.push(`Sat out: ${list(names("kept-out"))}.`);
-  const revealed = these.flatMap((e) => (e.type === "DiscoveryRevealed" ? [e.name] : []));
-  if (revealed.length) lines.push(`Revealed: ${list(revealed)}.`);
-  const settled = these.flatMap((e) => (e.type === "ObjectiveSettled" ? [`${e.name} (${e.outcome})`] : []));
-  if (settled.length) lines.push(`Objectives: ${list(settled)}.`);
-  const health = new Map<string, number>();
-  for (const e of these) if (e.type === "CharacterHealthSet") health.set(e.name, e.current);
-  if (health.size) lines.push(`Health: ${[...health].map(([n, h]) => `${n} ${h}`).join(", ")}.`);
-  const seconds = these.reduce((n, e) => n + (e.type === "ClockAdvanced" ? e.seconds : 0), 0);
-  if (seconds) {
-    const h = Math.floor(seconds / 3600), m = Math.round((seconds % 3600) / 60);
-    lines.push(`Time passed: ${[h ? `${h} hour${h === 1 ? "" : "s"}` : "", m ? `${m} minute${m === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ")}.`);
-  }
-  return lines.join("\n");
-}
-
 @CommandHandler(IssueRunCommand)
 export class IssueRunCommandHandler implements ICommandHandler<IssueRunCommand, Appended> {
   constructor(
@@ -67,13 +38,23 @@ export class IssueRunCommandHandler implements ICommandHandler<IssueRunCommand, 
     @Inject(PRESENCE) private readonly presence: Presence,
   ) {}
 
+  /** F6P3: the session's summary sections, naming the run's characters. */
+  private async sections(scope: RunScope) {
+    const events = (await this.repos.runs.read(scope)).map((r) => r.event);
+    const names = new Map<string, string>();
+    for (const e of events) if (e.type === "RunCharacterWritten" && e.fields.name) names.set(e.id, String(e.fields.name));
+    for (const m of (await partyOf(this.repos, scope)).members) names.set(m.character.id, m.character.name);
+    return summarize(events, names);
+  }
+
   async execute({ scope, request: asked }: IssueRunCommand): Promise<Appended> {
     // F6a2: a session's summary starts with what changed while it was played; the GM's words follow.
     // F6P1: as play begins, who has the lobby or play page open is recorded as attending (never what a screen sent).
     const c = asked.command;
     const ending = c.type === "end-session" || (c.type === "open-session" && (await this.repos.runs.current(scope)).state.status === "in-session");
+    // F6P3: the ended session keeps what it changed, in the old app's sections; the GM's words are its summary (Notes).
     let request = ending && (c.type === "end-session" || c.type === "open-session")
-      ? { ...asked, command: { ...c, summary: [sessionSummary((await this.repos.runs.read(scope)).map((r) => r.event)), (c.summary ?? "").trim()].filter(Boolean).join("\n\n") } }
+      ? { ...asked, command: { ...c, summary: (c.summary ?? "").trim(), sections: await this.sections(scope) } as never }
       : asked;
     if (request.command.type === "begin-session") {
       const party = await partyOf(this.repos, scope, this.presence);
@@ -117,6 +98,23 @@ export class RunsController {
   @Needs({ as: "viewer" })
   async view(@Req() req: unknown): Promise<RunView> {
     return runView(this.repos, signed(req).scope as RunScope);
+  }
+
+  /** F6P3 (the old app's Sessions page): the run's sessions, the latest first, for its GM. */
+  @Get(":r/sessions")
+  @Needs({ as: "viewer" })
+  async sessions(@Req() req: unknown): Promise<RunSessions> {
+    const scope = signed(req).scope as RunScope;
+    if (scope.as !== "gm") throw refused("gm-only", "Only the run's GM sees its sessions.");
+    const by = new Map<number, RunSession>();
+    const of = (n: number, at: Date, gameTime: number) => by.get(n) ?? by.set(n, { session: n, startedAt: at.toISOString(), beganAt: null, endedAt: null, gameTime, sections: [], notes: "" }).get(n)!;
+    for (const r of await this.repos.runs.read(scope)) {
+      const e = r.event;
+      if (e.type === "SessionOpened") of(e.session, r.recordedAt, r.gameTime);
+      if (e.type === "SessionBegun") of(e.session, r.recordedAt, r.gameTime).beganAt = r.recordedAt.toISOString();
+      if (e.type === "SessionEnded") Object.assign(of(e.session, r.recordedAt, r.gameTime), { endedAt: r.recordedAt.toISOString(), sections: e.sections ?? [], notes: e.summary });
+    }
+    return { sessions: [...by.values()].sort((a, b) => b.session - a.session) };
   }
 
   /** F4e: the run's tokens where they start (the latest TokensPlaced), for its GM. */
