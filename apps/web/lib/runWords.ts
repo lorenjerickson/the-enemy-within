@@ -22,6 +22,12 @@ export function duration(seconds: number) {
 }
 
 /** One log line, as the viewer sees it. */
+/** F6P7: whether an entry is shown in the log: the old app's had no line for reaching a level link or staying. */
+export const inLog = (e: LogEntry) => !(e.what.type === "level-link" && (e.what.how === "reached" || e.what.how === "stayed"));
+
+/** F6P7: the old "Go to …?" dialog's words. */
+export const linkWords = (to: string) => ({ title: `Go to ${to}?`, stay: "Stay here", go: `Go to ${to}` });
+
 export function logLine(e: LogEntry): string {
   const who = e.by ?? "The GM";
   const w = e.what;
@@ -60,6 +66,7 @@ export function logLine(e: LogEntry): string {
     case "went-off": return w.kind === "trigger" ? `⚡ ${w.what} (activated by ${w.name}).` : `${w.name} activates ${w.what}.`;
     case "settled": return w.how === "carry-on" ? `${w.name} carried on` : w.how === "stop" ? `${w.name} stopped there` : `You stepped in for ${w.name}${w.note ? `: ${w.note}` : ""}`;
     case "pinged": return `${w.name} pinged a spot`;
+    // F6P7 (the old app): the log says only "went to"; reaching and staying aren't shown (inLog).
     case "level-link": return w.how === "reached" ? `${w.name} reached the way to ${w.to}` : w.how === "went" ? `${w.name} went to ${w.to}` : `${w.name} stayed`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;

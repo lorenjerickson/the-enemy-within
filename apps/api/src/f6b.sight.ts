@@ -201,14 +201,19 @@ export class SightController {
       if (await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
     }
     const base = { offer: offer.offer, token: offer.token, name: offer.name, toName: offer.toName, by: scope.userId };
+    const token = (await tokensOf(this.repos, scope)).find((t) => t.id === offer.token)!;
     if (!go) {
-      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkDeclined", ...base });
+      // F6P7 (the old app): Stay steps them back off the link to where they came from.
+      const back = offer.back;
+      const step: RunEvent[] = back && token && Math.hypot(back.x - token.at.x, back.y - token.at.y) >= 0.1
+        ? [{ type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: [token.at, back], feetPerSecond: await walkingPace(this.repos, scope, token), by: scope.userId }] : [];
+      await recordInRun(this.repos, this.queue, this.gateway, scope, [{ type: "LevelLinkDeclined", ...base }, ...step]);
       return this.sightFor(scope);
     }
-    const token = (await tokensOf(this.repos, scope)).find((t) => t.id === offer.token)!;
     const back = (await this.repos.authoring.list(scope, "structure")).find((s) =>
       (s.fields as { kind?: string }).kind === "link" && s.links.some((l) => l.kind === "level" && l.to === offer.to) && s.links.some((l) => l.kind === "leads-to" && l.to === offer.level));
     const f = back?.fields as { a: Point; b: Point } | undefined;
+    // F6P7: with no link back there it arrives at the same spot (Loren, 2026-12-20: not a requirement, unlike the old app).
     const at = f ? { x: Math.min(f.a.x, f.b.x) + 2.5, y: Math.min(f.a.y, f.b.y) + 2.5 } : token.at;
     await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkTaken", ...base, from: offer.level, to: offer.to, at });
     return this.sightFor(scope);
@@ -229,7 +234,7 @@ export class SightController {
       zone: { kind: w.zone.kind, id: w.zone.id, name: w.zone.name }, when: w.when, by: scope.userId }));
     if (!stop) return [moved, ...wentOff];
     if (stop.cause.kind === "link" && stop.leadsTo) {
-      return [moved, ...wentOff, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId }];
+      return [moved, ...wentOff, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId, back: backFrom(stop.done) }];
     }
     return [moved, ...wentOff, { type: "WalkHeld", hold: newId(), token: token.id, name: token.name, level: token.level, at: stop.at, to, cause: stop.cause, by: scope.userId }];
   }
@@ -480,6 +485,17 @@ export function viewerAt(walk: { path: Point[]; feetPerSecond: number; startedAt
     }
     return of(at);
   };
+}
+
+/** F6P7: where a walk was one check (2.5 ft) before it stopped: outside the level link it stopped on. */
+export function backFrom(done: Point[]): Point {
+  let left = 2.5;
+  for (let i = done.length - 1; i > 0; i--) {
+    const a = done[i - 1]!, b = done[i]!, len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len >= left) { const k = (len - left) / len; return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; }
+    left -= len;
+  }
+  return done[0]!;
 }
 
 /** F6P6: the zones a walk comes into along `path` (feet), each once, checked every 2.5 ft as firstStop does. */

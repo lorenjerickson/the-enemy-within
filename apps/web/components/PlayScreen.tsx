@@ -12,7 +12,7 @@ import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/
 import { along, lengthOf, type Walking } from "../lib/walkView";
 import { pressTile, tileLabel, tileNote, tileTitle, type WalkMode } from "../lib/actionWords";
 import { imHere } from "../app/players-actions";
-import { holdReason, pingWords } from "../lib/runWords";
+import { holdReason, linkWords, pingWords } from "../lib/runWords";
 
 /** F6b4b, as the old app had them: press and hold this long (without moving) to ping; how long a ping shows (ms). */
 const HOLD_MS = 500;
@@ -475,11 +475,14 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
         {!gm && mineId && status !== "in-session" && <p className="muted">Only during a session</p>}
         {!gm && held(mineId) && picked?.walking == null && <p className="play-waiting" role="status">Waiting for the GM</p>}
         {offer && tokens.find((t) => t.id === offer.token)?.walking == null && (
-          <div className="play-offer" role="group" aria-label={`Go to ${offer.to}?`}>
-            <p><strong>Go to {offer.to}?</strong></p>
-            <button type="button" className="small" onClick={() => void answer(offer.id, true)}>Go</button>
-            <button type="button" className="small secondary" onClick={() => void answer(offer.id, false)}>Stay</button>
-          </div>
+          // F6P7 (the old app): a dialog over the map, "Go to X?" with "Stay here" and "Go to X", in the app's dialog look.
+          <dialog open className="confirm play-link" aria-labelledby="play-link-title">
+            <h2 id="play-link-title">{linkWords(offer.to).title}</h2>
+            <p className="actions end">
+              <button type="button" className="secondary" onClick={() => void answer(offer.id, false)}>{linkWords(offer.to).stay}</button>
+              <button type="button" autoFocus onClick={() => void answer(offer.id, true)}>{linkWords(offer.to).go}</button>
+            </p>
+          </dialog>
         )}
         {problem && <p className="error" role="alert">{problem}</p>}
       </aside>

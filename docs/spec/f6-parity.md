@@ -228,3 +228,11 @@ and the F6P behaviour below is its spec. The system stream takes movement and si
 | How far anyone sees | `SIGHT_FEET` | 2,500 ft (the old 500 squares), cut by walls, closed doors and light (F6P4). |
 | What stops a walk | `stopOf`, `passedBy` | A trigger with a Stop step or a hazard set to stop holds the walk for the GM; others go off as the walker passes and are logged; end-of-move triggers go off where a walk ends (F6P6). |
 | How often a trigger or hazard fires | `stopOf` (`firedFor`) | Once (then spent, for anyone) or every time; the old "once for each creature" is deferred (F6P6). |
+| Reaching a level link | `stopOf`, `answer` (offers) | The walker stops on it and is asked "Go to X?" with "Stay here" and "Go to X"; Stay steps them back to where they were just before it; the log says only "NAME went to X" (F6P7). It stays a choice under the system (Loren, 2026-12-20: "this still needs to be a choice under the new system"). |
+
+Slice 7's decisions (Loren, 2026-12-20): approved (a) the "Go to X?" dialog in the app's own dialog design, with the old
+words; (b) who answers stays as today until slice 8 (the walker's player, or the GM for any token). Item 50 dropped:
+"in some map levels there won't be a link back don't treat this as a requirement", so Go with no link back arrives at
+the same spot on the other level, as today (a difference from the old app's refusal, approved). Slice 7 builds the old
+dialog ("Go to X?", "Stay here", "Go to X"), Stay stepping back to where the walker was just before the link, and the
+log showing only "NAME went to X". It defers nothing new; level links are on "To become system rules".
