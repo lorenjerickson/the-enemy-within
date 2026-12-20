@@ -160,6 +160,11 @@ sent to the open session's page, or Sessions, until play begins.
 Slice 5's decisions (Loren, 2026-12-20): approved (a) the Actions panel holds only Move and Run for now; (b) only
 hazards that start active block walking; (c) the old refusals for side-on maps and encounters are left out. Loren:
 "don't let the deferred work get lost". Each is in the Deferred list below, and copied into where it now belongs.
+Slice 5 builds: a player's Actions panel with the old Move ("free") and Run tiles and their hover words, one on at a
+time, and one click walks (or runs) there; routes only through what the walker sees now; Run at the creature's running
+speed ("No running speed" without one); windows, Impassable terrain and hazards that start active, and Deep ones for
+non-swimmers block walking (sight unchanged); the old refusals "Only during a session", "You haven't seen that spot",
+"You can't get there", "You're not on the map yet", "You can't move", "You can't run". It defers nothing new.
 
 ## Deferred (every F6P deferral, and where it now belongs)
 
