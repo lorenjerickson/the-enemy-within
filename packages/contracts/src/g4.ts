@@ -108,6 +108,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative() }),
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
+    /** F6P6: a trigger or hazard went off as someone walked (the GM's log). */
+    z.object({ type: z.literal("went-off"), name: z.string(), kind: z.enum(["trigger", "hazard"]), what: z.string() }),
     z.object({ type: z.literal("settled"), name: z.string(), how: z.enum(["carry-on", "stop", "step-in"]), note: z.string() }),
     /** F6b4a: a level link reached ("Go to …?" asked), and the answer: went to the level, or stayed. */
     /** F6b4b: someone pinged a spot. */
@@ -261,7 +263,11 @@ const HoldCause = z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"])
 export const Sight = z.object({
   tokens: z.array(z.object({ id: z.string(), level: z.string(), at: Pt, name: z.string(), of: z.object({ kind: z.enum(["creature", "character"]), id: z.string() }), from: z.enum(["placement", "party"]),
     /** F6b2: the route of its last walk and its pace, for screens to play; position: the run event that moved it. */
-    walk: z.object({ path: z.array(Pt), feetPerSecond: z.number(), position: z.number() }).nullable() })),
+    walk: z.object({ path: z.array(Pt), feetPerSecond: z.number(), position: z.number(),
+      /** F6P6 (the old replay): for a player, another token's walk only where their character sees it: `skip` feet walked
+       * out of sight before `path` starts, `seen` the stretches (feet along `path`) in sight (null: all of it), and
+       * `gone` when it ends out of sight (then `at` is where it was last seen, and it isn't shown once the walk ends). */
+      skip: z.number().default(0), seen: z.array(z.tuple([z.number(), z.number()])).nullable().default(null), gone: z.boolean().default(false) }).nullable() })),
   /** A player's: walk is what their character saw at each step of its last walk (the fog clears as it gets there). */
   sight: z.object({ token: z.string(), level: z.string(), at: Pt, polygon: z.array(Pt), walk: z.array(z.object({ at: Pt, polygon: z.array(Pt) })).nullable(),
     /** F6P5: the player's character's speeds, ft/s (the Move and Run tiles). */

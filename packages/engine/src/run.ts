@@ -62,6 +62,8 @@ export type RunEvent =
    * F6b3: a walk cut short (by a trigger or hazard it entered, a level link it reached, or someone coming into view) is
    * held for the GM where it stopped; `to` is where it was going. The GM's only (a hidden trap's name is in it).
    */
+  /** F6P6 (the old play/walk.ts): a trigger or hazard went off as a token walked through it (or where its walk ended) without stopping it. */
+  | { type: "WentOff"; token: string; name: string; level: string; zone: { kind: "trigger" | "hazard"; id: string; name: string }; when: "enter" | "end-move"; by: string }
   | { type: "WalkHeld"; hold: string; token: string; name: string; level: string; at: { x: number; y: number }; to: { x: number; y: number };
       cause: { kind: "trigger" | "hazard" | "link" | "seen"; id: string | null; name: string }; by: string }
   /** F6b3: the GM settled a hold: carry on (the rest is walked), stop there, or step in (with the GM's note). */
@@ -181,6 +183,7 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "TokensPlaced":
     case "TokenMoved":
     case "WalkHeld":
+    case "WentOff":
     case "HoldSettled":
     case "LevelLinkOffered":
     case "LevelLinkTaken":
@@ -207,7 +210,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "HoldSettled" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" ||

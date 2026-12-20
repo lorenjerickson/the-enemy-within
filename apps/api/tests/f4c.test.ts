@@ -161,8 +161,12 @@ for (const [where, stores] of [
       assert.equal((await add(t.at, "placements", { at: { x: 1, y: 1 } })).status, 400, "a placement of nothing is refused");
       assert.equal((await add(t.at, "party-start", { a: { x: 0, y: 0 }, b: { x: 0, y: 5 } })).status, 400, "a party's start with no width is refused");
       // F6b3: a pressure plate across the east of the room (once), and a hazard in the south.
-      assert.equal((await add(t.at, "triggers", { name: "Pressure plate", shape: { kind: "rect", a: { x: 40, y: 0 }, b: { x: 45, y: 30 } } })).status, 201);
-      assert.equal((await add(t.at, "hazards", { name: "Spike pit", shape: { kind: "rect", a: { x: 0, y: 35 }, b: { x: 15, y: 40 } } })).status, 201);
+      // F6P6: only a trigger with a Stop step, or a hazard set to stop, cuts a walk short; a creaky board on the way just
+      // goes off, and a rug by the far wall goes off where a walk ends on it.
+      assert.equal((await add(t.at, "triggers", { name: "Pressure plate", shape: { kind: "rect", a: { x: 40, y: 0 }, b: { x: 45, y: 30 } }, steps: [{ do: "stop", target: null }] })).status, 201);
+      assert.equal((await add(t.at, "hazards", { name: "Spike pit", shape: { kind: "rect", a: { x: 0, y: 35 }, b: { x: 15, y: 40 } }, stops: true })).status, 201);
+      assert.equal((await add(t.at, "triggers", { name: "Creaky board", shape: { kind: "rect", a: { x: 30, y: 0 }, b: { x: 33, y: 30 } } })).status, 201);
+      assert.equal((await add(t.at, "triggers", { name: "Rug", shape: { kind: "rect", a: { x: 55, y: 0 }, b: { x: 65, y: 10 } }, fires: ["end-move"] })).status, 201);
       // F6b4a: stairs down to a cellar in the east, and the way back up there.
       const cellar = (await t.call(`${t.at}/levels`, t.loren, { method: "POST", json: { fields: { name: "Cellar", location: t.place }, place: null } })).body as Level;
       const stairs = await add(t.at, "structures", { kind: "link", a: { x: 60, y: 20 }, b: { x: 65, y: 25 }, leadsTo: cellar.id });
@@ -270,6 +274,10 @@ for (const [where, stores] of [
       assert.equal((await settle(t.loren, pit.body.holds[1].id, "stop")).status, 422, "settled already");
       const words = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; how?: string; note?: string } }[]).filter((e) => e.what.type === "held" || e.what.type === "settled").map((e) => e.what.how ?? e.what.type);
       assert.deepEqual(words.sort(), ["carry-on", "held", "held", "step-in"]);
+      // F6P6: the board went off as she passed and the rug where her walk ended; the GM's log, in the old words.
+      const offs = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string; kind?: string; what?: string } }[]).filter((e) => e.what.type === "went-off").map((e) => `${e.what.kind} ${e.what.what} ${e.what.name}`);
+      assert.deepEqual(offs.sort(), ["trigger Creaky board Wren", "trigger Rug Wren"]);
+      assert.equal(((await t.call(`${ca}/runs/${run}`, wp)).body.log as { what: { type: string } }[]).filter((e) => e.what.type === "went-off").length, 0, "the GM's only");
       // F6b4a: reaching the stairs asks "Go to Cellar?" (no hold); Stay, walking on, and Go.
       const reached = await move(wp, mine, { x: 62.5, y: 40 });
       assert.equal(reached.status, 200, JSON.stringify(reached.body));
