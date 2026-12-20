@@ -54,7 +54,7 @@ export const LevelFields = z.object({
   /** Overall light, 0 (dark) to 1 (full). */
   illumination: z.number().min(0).max(1),
   /** SYS3: the map's size in feet, as the editor works it out from the image and its scale (none until it's saved). Sight reaches to its far corner. */
-  mapFeet: z.object({ width: z.number().positive().max(1_000_000), height: z.number().positive().max(1_000_000) }).nullable(),
+  mapFeet: z.object({ width: z.number().positive().max(1_000_000), height: z.number().positive().max(1_000_000) }).nullable().default(null),
 });
 export type LevelFields = z.infer<typeof LevelFields>;
 
