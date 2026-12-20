@@ -1,0 +1,79 @@
+# SYS. Today's rules run from the Turn of the Century bundle: plan (for Loren's review)
+
+BACKLOG's SYS: the system bundle is the one item in progress until today's rules run from it. Then F6c onward is written as system rules. Design: proposal A (typed kinds and sentence rules), plus two things from C: the event-storm overview, and given/when/then tests.
+
+Nothing here is built until Loren approves this plan.
+
+## Where it starts
+
+- **The bundle and an interpreter exist** on branch `system-bundle-dry-run`, with `main` merged in on 2026-12-20. They live in `packages/engine/src/system/`: `turn-of-the-century-v1.json`, `interpreter.ts` and `engineAdapter.ts`.
+  - On seeded cases, two parts match today's engine: the attack chain (5,000 attacks) and the end-of-round effect tick with concentration (5,000 ticks).
+  - All 253 engine tests pass, and so do the type check and deps.
+- **Not for production yet.** Expressions are compiled with `new Function`.
+- **What "today's rules" means for the new app.** `apps/api` and `apps/web` don't run combat yet; that's F6c. The rules they do run today are:
+  - **Characters:** the attribute list, skills by attribute, the modifier (`f5e.reveals.ts:290`, a check's bonus), the health roll (`rollEach`, at least 1), health changes (`changeHealth`: damage takes temporary health first, heal up to the maximum, temporary health is set, restore fills), down at 0 (`f3a.characters.ts`, `f3c.players.ts`), and the equip slot list.
+  - **Walking and sight,** the F6P list in [To become system rules](f6-parity.md#to-become-system-rules):
+    - what blocks walking;
+    - speeds;
+    - 2,500 ft sight;
+    - what stops a walk;
+    - once or every time;
+    - level links, which stay a Go/Stay choice.
+- **Sources** (Loren, 2026-12-20): rules are taken only from `apps/*` and `packages/*`, never from `legacy/*`. The one exception is the three Hide rules already in the bundle, plus the `worsen(mode)` formula. For SYS, today's behaviour in the new app is the spec, so there's no old-app comparison.
+
+## Slices
+
+Each slice is merged into `main`, one at a time, on this one branch. Before each merge, the type check, tests, deps and build all pass.
+
+### SYS1. A safe loader, and the bundle on main
+
+- A small expression parser replaces `new Function`. It accepts the bundle's language (arithmetic, comparisons, `and` / `or` / `not`, `?:`, `??`, `?.`, lists, objects, arrow functions, calls) and calls only the system's formulas and the platform functions the bundle declares under `requiresPlatform.functions`. There are no globals, assignments or loops. An unknown name is a load error, not a runtime one.
+- Loading a bundle checks it whole. The checks are today's three scripts, turned into one load step:
+  - every emitted event is declared;
+  - every required role is filled;
+  - every input kind exists;
+  - every expression parses;
+  - every name is known.
+- `system-bundle-dry-run` merges into `main` with this. The current comparison tests stay; they are the regression net.
+- **What the GM or player sees:** nothing changes.
+- **Checked by:** the parser's own tests, including a hostile-bundle test (a formula that tries `globalThis`, `constructor` or `process` is refused), and the existing 5,000-case comparisons, which still pass.
+
+### SYS2. Characters from the bundle
+
+- `apps/api` asks the loaded system instead of importing constants and functions:
+  - a check's bonus becomes the bundle's `skillMod` or `attrMod`;
+  - the health roll becomes its `health` roll type;
+  - damage, heal, temporary and restore become rules, recorded as today's `CharacterHealthSet`;
+  - "down" becomes `isDown`.
+- The web editors take the attribute list and the slot list from the system, through the API, instead of from `@wanderlust/engine/attributes`.
+- How gear fits (hands, stacking, containers) stays in the engine as a platform mechanism. Only the slot list is the system's.
+- **What the GM or player sees:** nothing changes. Same numbers, same words.
+- **Checked by:** the API's existing character, player and check tests, unchanged, plus given/when/then specs in the bundle for each health case.
+
+### SYS3. Walking and sight from the bundle
+
+- **What blocks walking:** the platform keeps the geometry (walls, closed doors; windows let sight through). The system says which terrain traits block (`routesAvoid`), and which need a speed (`movesWith: swimming` for Deep).
+- **Speeds:** walking, running and swimming come from the creature's movement, in ft/s. With no creature, the defaults are 5 and 10. A creature whose movement is set but has no running speed is refused, with "You can't run". All of it is system data and one formula, which replace `speedsOf` and `walkingPace`.
+- **How far anyone sees:** 2,500 ft becomes a system number. The platform still cuts it by walls, doors and light.
+- **What stops a walk, and how often a trigger or hazard fires:** the system declares that a trigger with a Stop step, or a hazard set to stop, holds the walk for the GM. Others fire as the walker passes, and end-of-move triggers fire where the walk ends. Each fires once (then it's spent, for anyone) or every time. The triggers themselves stay world content, as agreed.
+- **Level links:** reaching one stops the walk and asks "Go to X?", with Stay and Go. It stays a choice. The bundle declares it as a `StepPlanned`-style choice event, and the API keeps today's dialog.
+- **What the GM or player sees:** nothing changes. Same routes, same refusals, same log words.
+- **Checked by:** the API's F6P walking, sight and link tests, unchanged.
+
+### SYS4. Done: nothing in the apps hard-codes a rule
+
+- An import test, like the engine's purity test, fails if `apps/` imports a rule constant or rule function directly. Examples are `ATTRIBUTES`, `modifier`, `changeHealth` and `SIGHT_FEET`. They come from the loaded system instead.
+- BACKLOG: SYS done. F6c starts, written as system rules. The attack chain, the tick and Hide already exist in the bundle and are checked against the engine, ready for F6c to run.
+- **What the GM or player sees:** nothing changes.
+
+## Left out
+
+- **The editing surface** for systems (proposal A's sentence-rule builder and the event-storm canvas): later, after F6c.
+- **The rules nothing runs yet:** Dodge, areas, triggers on effects, Hide, the effect landing save. They stay in the bundle, and F6c runs them as it builds encounters. The four interpreter steps they need (`spend`, `reject`, `replace`, `save?`) come with F6c.
+- **Importing and exporting systems** between servers.
+- **House rules** as a world overlay.
+- **Changing terrain** (freezing, thawing, burning through): wanted later (Loren).
+
+## One thing to note, not part of SYS
+
+`f5e.reveals.ts:294` has the server roll a player's check (`serverDie(20)`). The working agreement says players always roll their own. SYS2 keeps today's behaviour. If you want it changed, it would be its own item.
