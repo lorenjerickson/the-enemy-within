@@ -32,6 +32,7 @@ import { F3C_CONTROLLERS } from "./f3c.players.ts";
 import { SightController } from "./f6b.sight.ts";
 import type { ObjectStore } from "@wanderlust/services";
 import { QUEUE_DEFAULTS, RUN_QUEUE, RunQueue, type QueueSettings } from "./runs.queue.ts";
+import { PRESENCE, Presence } from "./presence.ts";
 
 @Controller("health")
 @Needs({ public: true })
@@ -42,7 +43,7 @@ class HealthController {
   }
 }
 
-export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null };
+export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null; presence?: Presence };
 
 /** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
@@ -55,6 +56,7 @@ export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
       IssueRunCommandHandler,
       { provide: RUN_QUEUE, useValue: new RunQueue({ ...QUEUE_DEFAULTS, ...deps.queue }) },
       { provide: REPOS, useValue: deps.repos },
+      { provide: PRESENCE, useValue: deps.presence ?? new Presence() },
       { provide: VERIFY, useValue: deps.verify },
       { provide: OBJECTS, useValue: deps.objects ?? null },
       { provide: SETTINGS, useValue: deps.settings },

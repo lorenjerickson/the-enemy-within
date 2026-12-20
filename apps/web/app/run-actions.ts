@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Accepted, Command, RunAddress, Sight } from "@wanderlust/contracts";
+import type { Accepted, Command, RunAddress, Sight, Party } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import type { Outcome } from "./actions";
 
@@ -19,6 +19,12 @@ export async function doCommand(run: RunAddress, command: Command, key: string):
 export async function setAttendance(run: RunAddress, userId: string, how: "played-for" | "kept-out" | null): Promise<{ ok: boolean; message?: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).attend(userId, how);
   return r.ok ? { ok: true } : { ok: false, message: r.error.message };
+}
+
+/** F6P1: the run's party for its GM, with who's present now (asked again every few seconds while the lobby is open). */
+export async function partyNow(run: RunAddress): Promise<Party | null> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).party();
+  return r.ok ? r.value : null;
 }
 
 /** The run's GM lets an account with the spectator role watch the run, or stops them (bound with the run). */

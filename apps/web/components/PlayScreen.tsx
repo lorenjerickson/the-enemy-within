@@ -5,6 +5,7 @@ import { live } from "@wanderlust/client";
 import type { Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
 import { answerLink, moveToken, pingSpot, settleHold, sightOf } from "../app/run-actions";
+import { imHere } from "../app/players-actions";
 import { holdReason, pingWords } from "../lib/runWords";
 
 /** F6b4b, as the old app had them: press and hold this long (without moving) to ping; how long a ping shows (ms). */
@@ -64,6 +65,14 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const played = useRef(new Set(first.tokens.flatMap((t) => (t.walk ? [`${t.id}@${t.walk.position}`] : []))));
   const svg = useRef<SVGSVGElement | null>(null);
 
+  // F6P1 (the old play page's check-in): a player is present while their play screen is open.
+  useEffect(() => {
+    if (view.viewer !== "player") return;
+    const tick = () => void imHere(run.worldId, run.campaignId!, run.runId);
+    tick();
+    const timer = setInterval(tick, 3000);
+    return () => clearInterval(timer);
+  }, [view.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Live: every change to the run brings this viewer's sight again; a new walk is played from where it started.
   useEffect(() => {
     const c = live({ baseUrl: liveUrl, token: () => getAccessToken() });

@@ -1,7 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
 import type { ChangeMyCharacter, EquipSlot, Gear, MakeOptions, MyCharacter, MyRuns, Party } from "@wanderlust/contracts";
-import { changeMyCharacter, checkIn, joinRun, leaveRun } from "../app/players-actions";
+import { changeMyCharacter, joinRun, leaveRun } from "../app/players-actions";
+import { homeLine, lobbyHref } from "../lib/sessionWords";
+import Link from "next/link";
 import { GearPanel } from "./GearPanel";
 import { useConfirm } from "./Confirm";
 
@@ -190,15 +192,11 @@ export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; in
           ))}
         </ul>
       )}
-      {inRun && lobby?.open && (
+      {inRun && lobby && (
         <p role="status">
-          <strong>Session {lobby.session} of {inRun.name} is open.</strong>{" "}
-          {lobby.who.find((x) => x.userId === me)?.how === "here" ? <span className="muted">You&apos;ve checked in.</span>
-            : <button type="button" className="small" disabled={busy} onClick={() => start(async () => {
-                const r = await checkIn(w, c, inRun.id);
-                setNote(r.ok ? null : r.message);
-                if (r.ok) setLobby(r.value.lobby ?? null);
-              })}>Check in</button>}
+          {/* F6P1: the old home page's line and Join; presence comes from the lobby or play page being open. */}
+          <strong>{homeLine({ session: lobby.session, runName: inRun.name, character: name, began: !lobby.open })}</strong>{" "}
+          <Link href={lobbyHref({ worldId: w, campaignId: c, runId: inRun.id })} className="button small">Join</Link>
         </p>
       )}
       {inRun && party && (

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
 import {
   ChangeMyCharacter, InvitePlayer, MakeCharacter, RollHealth, type HistoryEntry, type OwnFields, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
-  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type MyTavern, type Party, Bringable, BringCharacter, SetAttendance,
+  type MakeOptions, type MyCampaigns, type MyCharacter, type MyRuns, type MySessions, type MyTavern, type Party, Bringable, BringCharacter, SetAttendance,
 } from "@wanderlust/contracts";
 import { decide, type Attendance, type RunCommand, type RunEvent } from "@wanderlust/engine/run";
 import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
@@ -22,6 +22,7 @@ import { Needs } from "./auth/needs.ts";
 import { MAILER, OBJECTS, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
 import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
 import { RunsGateway } from "./runs.gateway.ts";
+import { PRESENCE, Presence } from "./presence.ts";
 import { campaignInvitationMail } from "./mail/invitation.ts";
 import type { Mailer } from "./mail/mailer.ts";
 
@@ -112,7 +113,31 @@ export class CampaignPlayersController {
 
 @Controller("me/campaigns")
 export class MyCampaignsController {
-  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(PRESENCE) private readonly presence: Presence) {}
+
+  /**
+   * F6P1 (the old app's waitingSession, for the join prompt and the home page): the runs the player's characters are
+   * in whose session is open or under way, earliest opened first.
+   */
+  @Get("sessions")
+  async sessions(@Req() req: unknown): Promise<MySessions> {
+    const me = signed(req).account.id;
+    const found = await Promise.all((await this.tavern(req)).characters.flatMap((ch) => (ch.run ? [{ ch, run: ch.run }] : [])).map(async ({ ch, run }) => {
+      const s = await this.repos.scopes.prove(me, { worldId: ch.worldId as never, campaignId: run.campaignId as never, runId: run.id as never }, "player").catch(() => null);
+      if (!s) return null;
+      const rs = s as unknown as RunScope;
+      const [{ state }, events] = await Promise.all([this.repos.runs.current(rs), this.repos.runs.read(rs)]);
+      const st = state as { status: string; session: number; lobby?: { session: number; open: boolean; who: Record<string, { how: string }> } | null };
+      if (!st.lobby?.open && st.status !== "in-session") return null;
+      const opened = events.filter((r) => r.event.type === "SessionOpened" || r.event.type === "SessionBegun").at(-1)?.recordedAt.getTime() ?? 0;
+      return { opened, session: {
+        worldId: ch.worldId, campaignId: run.campaignId, runId: run.id, runName: run.name, character: ch.name,
+        session: st.status === "in-session" ? st.session : st.lobby!.session, began: st.status === "in-session",
+        present: this.presence.present(run.id).includes(me), keptOut: st.lobby?.who[me]?.how === "kept-out",
+      } };
+    }));
+    return { sessions: found.filter((x) => !!x).sort((a, b) => a!.opened - b!.opened).map((x) => x!.session) };
+  }
 
   private async view(user: UserId): Promise<MyCampaigns> {
     const rows = await this.repos.scopes.invitedTo(user);
@@ -424,7 +449,7 @@ function startingGear(equipment: Partial<Record<EquipSlot, string | null>>, item
 }
 
 /** F6a1: the run's party: its players' characters, first joined first, with each player's name. */
-export async function partyOf(repos: Repos, s: RunScope): Promise<Party> {
+export async function partyOf(repos: Repos, s: RunScope, presence?: Presence): Promise<Party> {
   const rows = await repos.scopes.runPlayers(s);
   // A player's character is the campaign's (made after the run's version, maybe), read there as whoever asks.
   const at = await repos.scopes.prove(s.userId, { worldId: s.worldId, campaignId: s.campaignId }, s.as);
@@ -434,7 +459,16 @@ export async function partyOf(repos: Repos, s: RunScope): Promise<Party> {
   }));
   // F6a2: the session's lobby (or who's attending the session being played), for its players too.
   const { state } = await repos.runs.current(s);
-  return { members, lobby: stateView(state as never).lobby ?? null };
+  const lobby = stateView(state as never).lobby ?? null;
+  const out = new Set((lobby?.who ?? []).filter((x) => x.how === "kept-out").map((x) => x.userId));
+  const present = (presence?.present(s.runId) ?? []).filter((u) => !out.has(u) && members.some((m) => m.userId === u));
+  return { members, lobby, present };
+}
+
+/** F6P1: whether the GM kept this player out of the session (the old app: "The GM has left you out of this session."). */
+export async function keptOut(repos: Repos, s: RunScope): Promise<boolean> {
+  const { state } = await repos.runs.current(s);
+  return (state as { lobby?: { who: Record<string, { how: string }> } | null }).lobby?.who[s.userId]?.how === "kept-out";
 }
 
 /** F6a1: run events the API decided, appended in the run's queue and sent to its screens. */
@@ -528,25 +562,24 @@ export async function commandInRun(repos: Repos, queue: RunQueue, gateway: RunsG
 @Controller("worlds/:w/campaigns/:c/runs/:r/my-party")
 @Needs({ as: "player" })
 export class MyPartyController {
-  constructor(
-    @Inject(REPOS) private readonly repos: Repos,
-    @Inject(RUN_QUEUE) private readonly queue: RunQueue,
-    @Inject(RunsGateway) private readonly gateway: RunsGateway,
-  ) {}
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(PRESENCE) private readonly presence: Presence) {}
   @Get()
   get(@Req() req: unknown) {
-    return partyOf(this.repos, signed(req).scope as RunScope);
+    return partyOf(this.repos, signed(req).scope as RunScope, this.presence);
   }
 
-  /** F6a2: the player checks in to the open session (their character's in the run). */
-  @Post("check-in")
+  /**
+   * F6P1 (the old app's checkIn): the player's lobby or play page checks in every few seconds while it's open, so they
+   * count as present (for 15 s after). Nothing is written to the run; screens showing who's here ask again every few
+   * seconds, as the old app's pages did.
+   */
+  @Post("presence")
   @HttpCode(200)
-  async checkIn(@Req() req: unknown): Promise<Party> {
+  async here(@Req() req: unknown): Promise<Party> {
     const s = signed(req).scope as RunScope;
-    const me = (await partyOf(this.repos, s)).members.find((m) => m.userId === s.userId);
-    if (!me) throw notFound();
-    await commandInRun(this.repos, this.queue, this.gateway, s, { type: "attend", player: s.userId, name: me.character.name, how: "here" });
-    return partyOf(this.repos, s);
+    if (!(await partyOf(this.repos, s)).members.some((m) => m.userId === s.userId)) throw notFound();
+    this.presence.mark(s.runId, s.userId);
+    return partyOf(this.repos, s, this.presence);
   }
 }
 
@@ -557,10 +590,11 @@ export class RunPartyController {
     @Inject(REPOS) private readonly repos: Repos,
     @Inject(RUN_QUEUE) private readonly queue: RunQueue,
     @Inject(RunsGateway) private readonly gateway: RunsGateway,
+    @Inject(PRESENCE) private readonly presence: Presence,
   ) {}
   @Get()
   get(@Req() req: unknown) {
-    return partyOf(this.repos, signed(req).scope as RunScope);
+    return partyOf(this.repos, signed(req).scope as RunScope, this.presence);
   }
 
   /** F6a2: the GM plays for an absent player this session, keeps them out, or undoes either (how: null). */
@@ -572,7 +606,7 @@ export class RunPartyController {
     const m = (await partyOf(this.repos, s)).members.find((x) => x.userId === user);
     if (!m) throw notFound();
     await commandInRun(this.repos, this.queue, this.gateway, s, { type: "attend", player: user, name: m.character.name, how: how as Attendance | null });
-    return partyOf(this.repos, s);
+    return partyOf(this.repos, s, this.presence);
   }
 
   @Delete(":user")
@@ -586,7 +620,7 @@ export class RunPartyController {
       await recordInRun(this.repos, this.queue, this.gateway, s, { type: "RunLeft", character: before.character.id, name: before.character.name, player: user, by: s.userId });
       if (gone) await recordInRun(this.repos, this.queue, this.gateway, s, gone);
     }
-    return partyOf(this.repos, s);
+    return partyOf(this.repos, s, this.presence);
   }
 }
 

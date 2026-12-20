@@ -125,7 +125,11 @@ export type RunLink = { kind: string; to: string; gmOnly?: boolean };
 export type RebasedConflict = { kind: string; id: string; name: string; reason: "changed-both" | "removed-upstream"; fields: string[] };
 
 export type RunCommand =
-  | { type: "begin-session" }
+  /**
+   * F6P1: `present`, filled in by the API (never the GM's screen), is who had the lobby or play page open as play
+   * began: each is recorded once as attending ("here"), unless the GM already played for them or kept them out.
+   */
+  | { type: "begin-session"; present?: { player: string; name: string }[] }
   /** F6a2: opens the next session's lobby. */
   | { type: "open-session" }
   /** F6a2: given by the API (who and their character's name), never as a client sends it. */
@@ -241,7 +245,10 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
   switch (c.type) {
     case "begin-session":
       if (s.status === "in-session") return no("session-in-progress", "A session is already in progress.");
-      return { ok: true, events: [{ type: "SessionBegun", session: s.session + 1 }] };
+      return { ok: true, events: [
+        ...(s.lobby?.open ? (c.present ?? []).filter((p) => !s.lobby!.who[p.player]).map((p): RunEvent => ({ type: "Attended", player: p.player, name: p.name, how: "here" })) : []),
+        { type: "SessionBegun", session: s.session + 1 },
+      ] };
     case "open-session":
       if (s.status === "in-session") return no("session-in-progress", "A session is already in progress.");
       if (s.lobby?.open) return no("lobby-open", `Session ${s.lobby.session} is open already.`);
