@@ -326,13 +326,14 @@ export class SightController {
     const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, SIGHT_FEET, walls) })) : null;
     // F6P6 (the old replay, parity 23): another token's walk only along the stretches the character sees, from where it
     // stands or from anywhere along its own last walk; one that walks out of sight is shown until it leaves view.
-    const views = [{ from: me.at, polygon }, ...(walk ?? []).map((w) => ({ from: w.at, polygon: w.polygon }))];
-    const inView = (p: Point) => views.some((v) => sees(v.from, p, v.polygon));
+    // Judged moment by moment, as the old replay: from where the character was when the other token was at each point.
+    const viewer = viewerAt(me.walk, me.at, (at) => visibilityPolygon(at, SIGHT_FEET, walls));
     const shown = tokens.flatMap((t) => {
       if (t.id === me.id) return [t];
       const end = seen(t);
       if (!t.walk || t.level !== me.level) return end ? [{ ...t, walk: null }] : [];
-      const cut = seenStretches(t.walk.path, inView);
+      const w = t.walk, start = w.startedAt ?? 0;
+      const cut = seenStretches(w.path, (p, d) => { const v = viewer(start + (d / w.feetPerSecond) * 1000); return sees(v.from, p, v.polygon); });
       if (!cut) return end ? [{ ...t, walk: null }] : [];
       return [{ ...t, at: end ? t.at : cut.lastSeen, walk: { ...t.walk, path: cut.path, skip: cut.skip, seen: cut.seen, gone: !end } }];
     });
@@ -434,7 +435,7 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
  * points, the feet walked before it (`skip`), the seen stretches along the cut path (null when all of it is seen), and
  * where it was last seen. Null when none of it is.
  */
-export function seenStretches(path: Point[], inView: (p: Point) => boolean): { path: Point[]; skip: number; seen: [number, number][] | null; lastSeen: Point } | null {
+export function seenStretches(path: Point[], inView: (p: Point, feet: number) => boolean): { path: Point[]; skip: number; seen: [number, number][] | null; lastSeen: Point } | null {
   const pts: { d: number; p: Point }[] = [{ d: 0, p: path[0]! }];
   let total = 0;
   for (let i = 1; i < path.length; i++) {
@@ -442,7 +443,7 @@ export function seenStretches(path: Point[], inView: (p: Point) => boolean): { p
     for (let k = 1; k <= n; k++) pts.push({ d: total + (len * k) / n, p: { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n } });
     total += len;
   }
-  const flags = pts.map((x) => inView(x.p));
+  const flags = pts.map((x) => inView(x.p, x.d));
   if (!flags.some(Boolean)) return null;
   if (flags.every(Boolean)) return { path, skip: 0, seen: null, lastSeen: path[path.length - 1]! };
   const first = flags.indexOf(true), last = flags.lastIndexOf(true);
@@ -456,6 +457,29 @@ export function seenStretches(path: Point[], inView: (p: Point) => boolean): { p
   }
   const cut = pts.slice(first, last + 1).map((x) => x.p);
   return { path: cut.length > 1 ? cut : [cut[0]!, cut[0]!], skip, seen: ranges, lastSeen: pts[last]!.p };
+}
+
+/**
+ * F6P6: where a viewer was at a moment (ms), and what they saw from there: before their last walk began, its start;
+ * during it, the point it had reached (to the nearest 5 ft); after it, where they stand. Views are worked out once each.
+ */
+export function viewerAt(walk: { path: Point[]; feetPerSecond: number; startedAt?: number } | null, at: Point, view: (p: Point) => Point[]): (ms: number) => { from: Point; polygon: Point[] } {
+  const cache = new Map<string, { from: Point; polygon: Point[] }>();
+  const of = (p: Point) => { const k = `${p.x},${p.y}`; let v = cache.get(k); if (!v) cache.set(k, (v = { from: p, polygon: view(p) })); return v; };
+  if (!walk || walk.path.length < 2 || walk.startedAt === undefined) return () => of(at);
+  const legs = walk.path.slice(1).map((p, i) => ({ a: walk.path[i]!, b: p, len: Math.hypot(p.x - walk.path[i]!.x, p.y - walk.path[i]!.y) }));
+  const total = legs.reduce((n, l) => n + l.len, 0);
+  return (ms) => {
+    const d = ((ms - walk.startedAt!) / 1000) * walk.feetPerSecond;
+    if (d <= 0) return of(walk.path[0]!);
+    if (d >= total) return of(at);
+    let left = Math.round(d / 5) * 5;
+    for (const l of legs) {
+      if (left <= l.len) { const k = l.len ? left / l.len : 0; return of({ x: l.a.x + (l.b.x - l.a.x) * k, y: l.a.y + (l.b.y - l.a.y) * k }); }
+      left -= l.len;
+    }
+    return of(at);
+  };
 }
 
 /** F6P6: the zones a walk comes into along `path` (feet), each once, checked every 2.5 ft as firstStop does. */

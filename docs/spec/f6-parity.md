@@ -174,8 +174,9 @@ passing walker and auras (F6d), followers moving alongside (F6b4c); (c) those li
 others go off and the walk carries on; end-of-move triggers and hazards where a walk ends; another token's walk shown
 only along the stretches the character sees.
 Built (F6P6): a `WentOff` event and the GM's log lines; "once" keeps its meaning as now (once for anyone); another
-token's walk is judged seen from where the player's character stands or from anywhere along its own last walk (not
-second by second against it); hazards can't catch at the end of a move yet (the hazard editor has no such moment).
+token's walk is judged moment by moment, from where the player's character was (along its own last walk, timed by
+when each walk was recorded) when the other token was at each point (Loren, 2026-12-20: "Match the old app"); hazards
+can't catch at the end of a move yet (the hazard editor has no such moment).
 
 ## Deferred (every F6P deferral, and where it now belongs)
 

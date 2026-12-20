@@ -6,7 +6,8 @@ import type { Repos } from "./deps.ts";
 /** The run's tokens (F6b1, F6b2), apart from the sight routes so the players' routes can use them without a cycle. */
 
 /** A token as a viewer gets it: where it is now, and the route of its last walk (F6b2), for screens to play. */
-export type SeenToken = RunToken & { walk: { path: Point[]; feetPerSecond: number; position: number } | null };
+/** startedAt (F6P6): when the walk was recorded (ms), to time two walks against each other. */
+export type SeenToken = RunToken & { walk: { path: Point[]; feetPerSecond: number; position: number; startedAt?: number } | null };
 
 /** The run's tokens where they are now: the latest TokensPlaced, then each TokenMoved (F6b2) and level link taken (F6b4a) since. */
 export async function tokensOf(repos: Repos, scope: RunScope): Promise<SeenToken[]> {
@@ -19,7 +20,7 @@ export async function tokensOf(repos: Repos, scope: RunScope): Promise<SeenToken
       const before = new Map(tokens.map((t) => [t.id, t]));
       tokens = e.tokens.map((t) => (e.why === "joined" || e.why === "left") && before.has(t.id) ? before.get(t.id)! : { ...t, walk: null });
     } else if (e.type === "TokenMoved") {
-      tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.level, at: e.path[e.path.length - 1]!, walk: { path: e.path, feetPerSecond: e.feetPerSecond, position: r.position } } : t);
+      tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.level, at: e.path[e.path.length - 1]!, walk: { path: e.path, feetPerSecond: e.feetPerSecond, position: r.position, startedAt: new Date(r.recordedAt).getTime() } } : t);
     } else if (e.type === "LevelLinkTaken") {
       // F6b4a: taking a level link puts the token on the other level, with no walk to play there.
       tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.to, at: e.at, walk: null } : t);
