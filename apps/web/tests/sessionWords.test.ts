@@ -24,3 +24,10 @@ test("F6P2: the GM's attendance buttons and words, as the old app's", () => {
   assert.equal(GM_LOBBY, "Waiting for the players to join. They join from their home page. Mark anyone who can't make it as GM plays, then use Play as in the game to play for them.");
   assert.equal(NONE_PLAYED, "None. Add absent players in the session's lobby list.");
 });
+
+test("F6P3: when a session started, as the old pages wrote it", async () => {
+  const { formatDate, formatDay } = await import("../lib/sessionWords.ts");
+  const at = new Date(2026, 11, 20, 15, 10).toISOString();
+  assert.equal(formatDate(at), "Sun, Dec 20, 2026, 3:10 PM");
+  assert.equal(formatDay(at), "December 20, 2026");
+});

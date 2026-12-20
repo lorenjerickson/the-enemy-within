@@ -290,3 +290,16 @@ export type PingAt = z.infer<typeof PingAt>;
 /** F6b4a: the answer to "Go to …?". */
 export const AnswerLink = z.object({ go: z.boolean() });
 export type AnswerLink = z.infer<typeof AnswerLink>;
+
+/** F6P3 (the old app's Sessions page): a session of a run, for its GM: when it started, began and ended, and its summary. */
+export const RunSession = z.object({
+  session: z.number(), startedAt: z.string(), beganAt: z.string().nullable(), endedAt: z.string().nullable(),
+  /** Game time when it started (seconds), for "began at". */
+  gameTime: z.number(),
+  sections: z.array(z.object({ heading: z.string(), lines: z.array(z.string()) })),
+  /** The GM's words (and, for a session ended before F6P3, the whole one-line summary). */
+  notes: z.string(),
+});
+export type RunSession = z.infer<typeof RunSession>;
+export const RunSessions = z.object({ sessions: z.array(RunSession) });
+export type RunSessions = z.infer<typeof RunSessions>;

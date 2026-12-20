@@ -135,3 +135,14 @@ in the lobby and in "At the table" during play, which counts those here; a playe
 lobby; "Players you play" with Play as, the banner with Play as for the others and Back to GM; the API lets the GM play
 as a player only while marked GM plays, and their moves, pings and answers count as that player's. Begin already leaves
 the GM on the play screen, where the new app keeps the GM's lobby.
+
+Slice 3's decisions (Loren, 2026-12-20): approved (a) an "Attendance" section (checked in, played by the GM, sat out,
+counting changes made during play), (b) the GM's words in a "Notes" section, last, (c) the old sections for conditions,
+timers, triggers and flags left out until each feature is built, (d) sessions ended before F6P3 keep their one-line text
+under Notes. Rejected (e): "sessions is for enumerating sessions, a dedicated session page is for the current session",
+so the old shape stays: the Sessions page lists sessions (an ended one opens to its summary and has "Open session"), and
+each session has its own page, as the old run/[run]/(gm)/sessions/[id] page: "Sessions / Session N", the day it started,
+a lobby or ended badge; in the lobby Begin session (to the play screen), the GM's line and every player's attendance,
+refreshed every 3 seconds; a running session's page goes to the play screen; an ended one shows its Summary. The old
+page's CalendarPanel and ScriptConsole land with F6d, its TriggersPanel with item 66. "Start new session" goes to the
+new session's page; the play screen links to the lobby while it's open, and to Sessions.

@@ -39,3 +39,10 @@ export function attendanceButtons(how: "here" | "played-for" | "kept-out" | null
 
 /** F6P2: the old app's "Players you play" when there are none. */
 export const NONE_PLAYED = "None. Add absent players in the session's lobby list.";
+
+/** F6P3: when a session started, as the old Sessions page wrote it ("Sun, Dec 20, 2026, 3:10 AM"). */
+export const formatDate = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** F6P3: the day a session started, as the old session page wrote it ("December 20, 2026"). */
+export const formatDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
