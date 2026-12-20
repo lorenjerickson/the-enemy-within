@@ -22,6 +22,19 @@ export function duration(seconds: number) {
 }
 
 /** One log line, as the viewer sees it. */
+/** F6P7: whether an entry is shown in the log: the old app's had no line for reaching a level link or staying. */
+export const inLog = (e: LogEntry) => !(e.what.type === "level-link" && (e.what.how === "reached" || e.what.how === "stayed"));
+
+/** F6P9: the old "Place the party" prompt's words. */
+export const placeLine = (c: { name: string; player: string }) => `Click inside the green start area to place ${c.name} (${c.player}).`;
+
+/** F6P8: the old acting-as bar's words. */
+export const actingLine = (a: { name: string; how: "playing" | "watching" }) =>
+  a.how === "watching" ? `Watching ${a.name} (they're playing: look, don't touch)` : `Playing as ${a.name}`;
+
+/** F6P7: the old "Go to …?" dialog's words. */
+export const linkWords = (to: string) => ({ title: `Go to ${to}?`, stay: "Stay here", go: `Go to ${to}` });
+
 export function logLine(e: LogEntry): string {
   const who = e.by ?? "The GM";
   const w = e.what;
@@ -39,7 +52,7 @@ export function logLine(e: LogEntry): string {
     case "corrected": return `Correction: ${w.note}`;
     case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
     case "run-ended": return "The run ended";
-    case "tokens": return w.why === "joined" ? "A token set out at the party's start for a joining character" : w.why === "left" ? "A leaving character's token taken off the map"
+    case "tokens": return w.why === "placed" ? `${w.name} was placed` : w.why === "joined" ? "A token set out at the party's start for a joining character" : w.why === "left" ? "A leaving character's token taken off the map"
       : `${w.count} token${w.count === 1 ? "" : "s"} set out on the map${w.why === "updated" ? " again, from the new version" : ""}`;
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
     case "health": {
@@ -54,12 +67,13 @@ export function logLine(e: LogEntry): string {
     }
     case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
     case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
-    case "moved": return `${w.name} moved ${w.feet} ft`;
+    case "moved": return w.put ? `${w.name} was moved` : `${w.name} moved ${w.feet} ft`;
     case "held": return `${w.name} was held for you: ${holdReason(w.cause)}`;
     // F6P6: the old GM log lines (mapTriggers.ts, hazards.ts); what it did comes with F6d.
     case "went-off": return w.kind === "trigger" ? `⚡ ${w.what} (activated by ${w.name}).` : `${w.name} activates ${w.what}.`;
     case "settled": return w.how === "carry-on" ? `${w.name} carried on` : w.how === "stop" ? `${w.name} stopped there` : `You stepped in for ${w.name}${w.note ? `: ${w.note}` : ""}`;
     case "pinged": return `${w.name} pinged a spot`;
+    // F6P7 (the old app): the log says only "went to"; reaching and staying aren't shown (inLog).
     case "level-link": return w.how === "reached" ? `${w.name} reached the way to ${w.to}` : w.how === "went" ? `${w.name} went to ${w.to}` : `${w.name} stayed`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;

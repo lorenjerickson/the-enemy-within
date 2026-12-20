@@ -201,7 +201,7 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 5 (a) | Actions tiles Follow, Pursue, Evade (standing orders) | F6b4c |
 | Slice 5 (b) | Dormant hazards set off, and hazards switched on or off in play, blocking walking | F6d (triggers and scripts), F6e |
 | Slice 5 (c) | "In an encounter, movement is limited" (walking refused in an encounter) | F6e |
-| Slice 5 | The GM's own walking (one click, as the token acted as) | F6P slice 8 |
+| Slice 5 | The GM's own walking (one click, as the token acted as) | Done in F6P slice 8 (2026-12-20) |
 | Slice 6 (a) | A trigger's steps when it goes off (doors, lights, effects, hazards on or off, reveal), and a hazard's damage and effects | F6d |
 | Slice 6 (a) | The walker's save and "You activated a trap (X)! …" when something goes off | F6c |
 | Slice 6 (b) | Harm every 6 seconds while standing in a hazard ("still burning…") | F6d |
@@ -210,4 +210,43 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 6 (b) | Followers, pursuers and evaders moving alongside a walk | F6b4c |
 | Slice 6 (c) | Players told what went off (the lines are the GM's for now) | F6c, F6d |
 | Slice 6 | Hazards catching where a move ends (the hazard editor offers no end-of-move moment) | F6d |
+| Slice 8 | In an encounter, clicking someone who plans this round (on the map or in the turn order) opens their planning | F6e |
+| Slice 6 (Loren: "Defer it, merge now") | The old "once for each creature" choice (its Trap preset's), beside once and every time, in the trigger and hazard editors | U3d |
+| Slice 6 | Walks honouring "once for each creature" | F6d |
 | Slice 4 (c), 5 (c) | Side-on maps: no fog, "Not on side-on maps yet" | Descoped (Loren), not deferred |
+
+## To become system rules
+
+Loren, 2026-12-20: a second stream is writing the rules as a system bundle (branch `system-bundle-dry-run`,
+packages/engine/src/system/). F6P has hard-coded these in the API's play code (apps/api/src/f6b.sight.ts), where the
+bundle, written from the engine package, can't see them. Each moves into the bundle when the system work reaches it,
+and the F6P behaviour below is its spec. The system stream takes movement and sight from apps/api as well as the engine.
+
+| Rule | Where it is now | F6P behaviour (the spec) |
+|---|---|---|
+| What blocks walking | `walkBlockersOn` | Walls, closed doors and windows (windows let sight through); the edges of terrain, and of hazards that start active, marked Impassable; Deep ones for a creature with no swimming speed (F6P5). The bundle's terrain trait property "routes avoid" is the match. |
+| Speeds | `speedsOf`, `walkingPace` | Walking, running and swimming from the creature's movement, in ft/s; no creature: 5 and 10 ft/s; movement set without running: Run refused, "You can't run" (F6P5). |
+| How far anyone sees | `SIGHT_FEET` | 2,500 ft (the old 500 squares), cut by walls, closed doors and light (F6P4). |
+| What stops a walk | `stopOf`, `passedBy` | A trigger with a Stop step or a hazard set to stop holds the walk for the GM; others go off as the walker passes and are logged; end-of-move triggers go off where a walk ends (F6P6). |
+| How often a trigger or hazard fires | `stopOf` (`firedFor`) | Once (then spent, for anyone) or every time; the old "once for each creature" is deferred (F6P6). |
+| Reaching a level link | `stopOf`, `answer` (offers) | The walker stops on it and is asked "Go to X?" with "Stay here" and "Go to X"; Stay steps them back to where they were just before it; the log says only "NAME went to X" (F6P7). It stays a choice under the system (Loren, 2026-12-20: "this still needs to be a choice under the new system"). |
+
+Slice 7's decisions (Loren, 2026-12-20): approved (a) the "Go to X?" dialog in the app's own dialog design, with the old
+words; (b) who answers stays as today until slice 8 (the walker's player, or the GM for any token). Item 50 dropped:
+"in some map levels there won't be a link back don't treat this as a requirement", so Go with no link back arrives at
+the same spot on the other level, as today (a difference from the old app's refusal, approved). Slice 7 builds the old
+dialog ("Go to X?", "Stay here", "Go to X"), Stay stepping back to where the walker was just before the link, and the
+log showing only "NAME went to X". It defers nothing new; level links are on "To become system rules".
+
+Slice 8's decisions (Loren, 2026-12-20): approved (a) "Move here" goes, "if this only means a GM moving a token": the
+GM moves a token by holding and dragging it, or by acting as it and clicking; players keep their own Move and Run;
+(b) "Watch as" stays beside clicking a token; (c) the acting-as bar follows the documented design, with the old words.
+
+Slice 9's decisions (Loren, 2026-12-20: "slice 9 is approved, continue"): approved (a) the "Place the party" prompt in
+any session whenever a player's character has no token (the old app asked only in the first session); (b) runs under
+way keep their tokens; (c) the prompt in the documented design, with the old words. Slice 9 builds: no character set
+out automatically (when a run is made or a player joins; the GM's own characters are placed in the map editor); for the
+GM in a session, the start's level, the green start area and "Place the party. Click inside the green start area to
+place NAME (PLAYER).", a button for each still to place; a click inside places them, kept wholly inside the area ("NAME
+was placed" in the GM's log); outside: "Click inside the green start area."; updating a run's version keeps placed
+characters where they are. It defers nothing new.

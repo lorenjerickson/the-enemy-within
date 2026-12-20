@@ -15,6 +15,7 @@ import {
 import type { RunToken } from "@wanderlust/engine/run";
 import type { z } from "zod";
 import { signed } from "./auth/guard.ts";
+import { tokensOf } from "./f6b.tokens.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, OBJECTS, REPOS, type Drafts, type Repos } from "./deps.ts";
 
@@ -331,20 +332,22 @@ export async function tokensFor(repos: Pick<Repos, "authoring" | "scopes">, run:
     if (character) placed.add(character);
     tokens.push({ id: p.id, level, at: f.at, name: f.name || nameOf(of.kind === "character" ? characters : creatures!, of.id), of, from: "placement" });
   }
-  const start = starts![0];
-  const level = start && pick(start.links, "level")[0];
-  if (start && level) {
-    const f = start.fields as { a: { x: number; y: number }; b: { x: number; y: number } };
-    const x0 = Math.min(f.a.x, f.b.x), y0 = Math.min(f.a.y, f.b.y), across = Math.max(1, Math.floor(Math.abs(f.a.x - f.b.x) / 5));
-    characters.filter((c) => !placed.has(c.id)).forEach((c, i) =>
-      tokens.push({ id: `party:${c.id}`, level, at: { x: x0 + 2.5 + (i % across) * 5, y: y0 + 2.5 + Math.floor(i / across) * 5 }, name: nameOf(characters, c.id), of: { kind: "character", id: c.id }, from: "party" }));
-  }
+  // F6P9 (the old app): the party isn't set out in its start: the GM places each player's character there in play.
+  void starts; void characters;
   return tokens;
 }
 
 /** F4e: records the run's tokens (TokensPlaced) when it's made or updated; nothing when there are none and none before. */
 export async function placeTokens(repos: Pick<Repos, "authoring" | "runs" | "scopes">, run: RunScope, why: "made" | "updated", key: string) {
   const tokens = await tokensFor(repos, run);
+  // F6P9: updating a run keeps the party's characters the GM has placed (still in the run) where they are.
+  if (why === "updated") {
+    const inRun = new Set((await repos.scopes.runPlayers(run).catch(() => [])).map((p) => p.characterId as string));
+    for (const t of await tokensOf(repos as Repos, run)) {
+      if (t.from !== "party" || t.of.kind !== "character" || !inRun.has(t.of.id) || tokens.some((x) => x.id === t.id)) continue;
+      tokens.push({ id: t.id, level: t.level, at: t.at, name: t.name, of: t.of, from: t.from });
+    }
+  }
   if (!tokens.length) {
     const before = (await repos.runs.read(run)).map((r) => r.event).filter((e) => e.type === "TokensPlaced");
     if (!before.length || !(before[before.length - 1] as { tokens: RunToken[] }).tokens.length) return null;

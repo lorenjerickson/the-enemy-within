@@ -18,15 +18,20 @@ import { keptOut, partyOf, recordInRun } from "./f3c.players.ts";
 
 /** F6P1: what a player the GM kept out is told when they try to play (the old app's lobby wording). */
 const LEFT_OUT = "The GM has left you out of this session.";
-import { tokensOf, type SeenToken } from "./f6b.tokens.ts";
+import { inStart, tokensOf, toPlace, type SeenToken } from "./f6b.tokens.ts";
 
 
 /** F6P5: `run` walks at the token's running speed (the old Run tile). */
+const PlaceAt = z.object({ character: z.string().min(1), at: z.object({ x: z.number().finite(), y: z.number().finite() }) });
 const MoveTo = z.object({ to: z.object({ x: z.number().finite(), y: z.number().finite() }), run: z.boolean().optional() });
 
 /** How far anyone can see in the open, in feet (walls, closed doors and darkness cut it shorter). */
 /** F6P4: how far anyone sees, as the old app (500 grid squares of 5 ft, lib/sight.ts). */
 const SIGHT_FEET = 2500;
+
+/** F6P8 (the old app): the GM acting as a token: a creature they play, or a present player's character they watch. */
+export type Acting = { token: string; name: string; how: "playing" | "watching"; playAs: string | null };
+export const ACTING_WORDS = { watching: "They're playing: look, don't touch." } as const;
 
 /** F6b1: what a viewer sees of the run's map: the tokens, and for a player their character's sight. */
 export type Sight = {
@@ -35,6 +40,10 @@ export type Sight = {
   sight: { token: string; level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null; speeds: { walking: number; running: number } | null } | null;
   /** The GM watching as a character: its name (null when not). */
   watching: string | null;
+  /** F6P8: the GM acting as a token (the old app's click on a token). */
+  acting: Acting | null;
+  /** F6P9: for the GM in a session, the party's start area and the players' characters still to place. */
+  place: { level: string; a: Point; b: Point; who: { character: string; name: string; player: string }[] } | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
   level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[]; map: { url: string; pixelsPerFoot: number } | null; tiles: { url: string; x: number; y: number; width: number; height: number; rotation: number }[] } | null;
   /** F6b3: walks held for the GM, in order (a player gets only their own, without its cause). */
@@ -99,10 +108,14 @@ export class SightController {
   @Post("tokens/:token/move")
   @HttpCode(200)
   @Needs({ as: "viewer" })
-  async move(@Req() req: unknown, @Param("token") id: string, @Body() body: unknown, @Query("playing") playing?: string): Promise<Sight> {
+  async move(@Req() req: unknown, @Param("token") id: string, @Body() body: unknown, @Query("playing") playing?: string, @Query("acting") acting?: string): Promise<Sight> {
     const scope = await this.acting(req, playing);
     const { to, run } = MoveTo.parse(body);
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === id);
+    // F6P8 (the old app): acting as a creature, the GM walks it as a player walks: to what it sees, by what it sees.
+    const actor = await this.actor(scope, acting);
+    if (actor?.how === "watching") throw refused("watching", ACTING_WORDS.watching);
+    if (actor && actor.token !== id) throw refused("not-yours", `You're playing as ${actor.name}.`);
     // F6P5: the old app's refusals and route rules: a player walks only during a session, to a spot their character
     // sees, by a route through what they see; windows, Impassable places and (for those who can't swim) Deep ones block.
     let inSight: (p: Point) => boolean = () => true;
@@ -120,6 +133,10 @@ export class SightController {
       if (!seen) throw refused("not-on-map", WALK_WORDS.notOnMap);
       if (!insidePolygon(to, seen.polygon)) throw refused("unseen", WALK_WORDS.unseen);
       inSight = (p) => insidePolygon(p, seen.polygon);
+    } else if (actor) {
+      const seen = (await this.seen(scope, null, actor)).sight!;
+      if (!insidePolygon(to, seen.polygon)) throw refused("unseen", WALK_WORDS.unseen);
+      inSight = (p) => insidePolygon(p, seen.polygon);
     }
     if (!token) throw refused("no-token", "That token isn't on the map.");
     if ((await holdsOf(this.repos, scope)).some((h) => h.token === token.id)) {
@@ -131,8 +148,25 @@ export class SightController {
     const walls = await walkBlockersOn(this.repos, scope, token.level, speeds.swimming > 0);
     const path = shortestPath(token.at, to, walls, inSight);
     if (!path) throw refused("no-route", WALK_WORDS.noRoute);
-    if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.sightFor(scope);
+    if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.sightFor(scope, undefined, acting);
     await recordInRun(this.repos, this.queue, this.gateway, scope, await this.walk(scope, token, path, to, pace));
+    return this.sightFor(scope, undefined, acting);
+  }
+
+  /** F6P8 (the old app's hold and drag): the GM puts a token down at once: no route, no traps, no walk to play. */
+  @Post("tokens/:token/put")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async put(@Req() req: unknown, @Param("token") id: string, @Body() body: unknown): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    if (scope.as !== "gm") throw refused("not-gm", "Only the GM moves tokens by dragging.");
+    const { to } = MoveTo.parse(body);
+    const token = (await tokensOf(this.repos, scope)).find((t) => t.id === id);
+    if (!token) throw refused("no-token", "That token isn't on the map.");
+    if ((await holdsOf(this.repos, scope)).some((h) => h.token === token.id)) throw refused("held", "This walk is waiting for you: settle it first.");
+    if (Math.hypot(to.x - token.at.x, to.y - token.at.y) >= 0.1) {
+      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: [token.at, to], feetPerSecond: 0, by: scope.userId, put: true });
+    }
     return this.sightFor(scope);
   }
 
@@ -165,8 +199,9 @@ export class SightController {
   @Post("pings")
   @HttpCode(200)
   @Needs({ as: "viewer" })
-  async ping(@Req() req: unknown, @Body() body: unknown, @Query("playing") playing?: string): Promise<Sight> {
+  async ping(@Req() req: unknown, @Body() body: unknown, @Query("playing") playing?: string, @Query("acting") acting?: string): Promise<Sight> {
     const scope = await this.acting(req, playing);
+    if ((await this.actor(scope, acting))?.how === "watching") throw refused("watching", ACTING_WORDS.watching);
     const { at } = PingAt.parse(body);
     const shown = await this.sightFor(scope);
     if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't ping.");
@@ -188,12 +223,19 @@ export class SightController {
   @Post("offers/:offer/answer")
   @HttpCode(200)
   @Needs({ as: "viewer" })
-  async answer(@Req() req: unknown, @Param("offer") id: string, @Body() body: unknown, @Query("playing") playing?: string): Promise<Sight> {
+  async answer(@Req() req: unknown, @Param("offer") id: string, @Body() body: unknown, @Query("playing") playing?: string, @Query("acting") acting?: string): Promise<Sight> {
     const scope = await this.acting(req, playing);
     const { go } = AnswerLink.parse(body);
     if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't move tokens.");
     const offer = (await offersOf(this.repos, scope)).find((o) => o.offer === id);
     if (!offer) throw refused("no-offer", "That's been answered already.");
+    if (scope.as === "gm") {
+      // F6P8 (the old app): the GM answers only for the token they act as; a present player's is theirs.
+      const actor = await this.actor(scope, acting);
+      if (!actor) throw offer.token.startsWith("party:") ? refused("theirs", `That's for ${offer.name}'s player to answer.`) : refused("act-as", `Act as ${offer.name} to answer for them.`);
+      if (actor?.how === "watching") throw refused("watching", ACTING_WORDS.watching);
+      if (actor && actor.token !== offer.token) throw refused("not-yours", `You're playing as ${actor.name}.`);
+    }
     if (scope.as === "player") {
       const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
       if (!mine || offer.token !== `party:${mine.character.id}`) throw refused("not-yours", "You can move only your own character.");
@@ -201,17 +243,22 @@ export class SightController {
       if (await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
     }
     const base = { offer: offer.offer, token: offer.token, name: offer.name, toName: offer.toName, by: scope.userId };
-    if (!go) {
-      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkDeclined", ...base });
-      return this.sightFor(scope);
-    }
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === offer.token)!;
+    if (!go) {
+      // F6P7 (the old app): Stay steps them back off the link to where they came from.
+      const back = offer.back;
+      const step: RunEvent[] = back && token && Math.hypot(back.x - token.at.x, back.y - token.at.y) >= 0.1
+        ? [{ type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: [token.at, back], feetPerSecond: await walkingPace(this.repos, scope, token), by: scope.userId }] : [];
+      await recordInRun(this.repos, this.queue, this.gateway, scope, [{ type: "LevelLinkDeclined", ...base }, ...step]);
+      return this.sightFor(scope, undefined, acting);
+    }
     const back = (await this.repos.authoring.list(scope, "structure")).find((s) =>
       (s.fields as { kind?: string }).kind === "link" && s.links.some((l) => l.kind === "level" && l.to === offer.to) && s.links.some((l) => l.kind === "leads-to" && l.to === offer.level));
     const f = back?.fields as { a: Point; b: Point } | undefined;
+    // F6P7: with no link back there it arrives at the same spot (Loren, 2026-12-20: not a requirement, unlike the old app).
     const at = f ? { x: Math.min(f.a.x, f.b.x) + 2.5, y: Math.min(f.a.y, f.b.y) + 2.5 } : token.at;
     await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkTaken", ...base, from: offer.level, to: offer.to, at });
-    return this.sightFor(scope);
+    return this.sightFor(scope, undefined, acting);
   }
 
   /**
@@ -229,15 +276,15 @@ export class SightController {
       zone: { kind: w.zone.kind, id: w.zone.id, name: w.zone.name }, when: w.when, by: scope.userId }));
     if (!stop) return [moved, ...wentOff];
     if (stop.cause.kind === "link" && stop.leadsTo) {
-      return [moved, ...wentOff, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId }];
+      return [moved, ...wentOff, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId, back: backFrom(stop.done) }];
     }
     return [moved, ...wentOff, { type: "WalkHeld", hold: newId(), token: token.id, name: token.name, level: token.level, at: stop.at, to, cause: stop.cause, by: scope.userId }];
   }
 
   @Get()
   @Needs({ as: "viewer" })
-  async get(@Req() req: unknown, @Query("as") watch?: string, @Query("playing") playing?: string): Promise<Sight> {
-    return this.sightFor(await this.acting(req, playing), watch);
+  async get(@Req() req: unknown, @Query("as") watch?: string, @Query("playing") playing?: string, @Query("acting") acting?: string): Promise<Sight> {
+    return this.sightFor(await this.acting(req, playing), watch, acting);
   }
 
   /**
@@ -255,11 +302,54 @@ export class SightController {
     return { ...scope, as: "player", userId: playing as never };
   }
 
-  private async sightFor(scope: RunScope, watch?: string): Promise<Sight> {
+  /** F6P9 (the old app): who's still to be placed in the party's start, for the GM during a session (the GM's own
+   * characters aren't the party's: they're placed on the map in the editor). */
+  private async place(scope: RunScope): Promise<Sight["place"]> {
+    if (scope.as !== "gm") return null;
+    if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") return null;
+    const p = await toPlace(this.repos, scope, (await partyOf(this.repos, scope)).members);
+    return p && { level: p.level, a: p.a, b: p.b, who: p.who };
+  }
+
+  /** F6P9 (the old app's "Place the party"): the GM clicks inside the green start area to place a character there. */
+  @Post("place")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async placeOne(@Req() req: unknown, @Body() body: unknown): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    if (scope.as !== "gm") throw refused("not-gm", "Only the GM places the party.");
+    const { character, at } = PlaceAt.parse(body);
+    if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You place the party once the session begins.");
+    const members = (await partyOf(this.repos, scope)).members;
+    const p = await toPlace(this.repos, scope, members);
+    const who = p?.who.find((w) => w.character === character);
+    if (!p || !who) throw refused("placed", "They're on the map already.");
+    const spot = inStart(at, p.a, p.b);
+    if (!spot) throw refused("outside", "Click inside the green start area.");
+    const token: RunToken = { id: `party:${character}`, level: p.level, at: spot, name: who.name, of: { kind: "character", id: character }, from: "party" };
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "TokensPlaced", why: "placed", name: who.name, tokens: [...p.tokens.map((t) => ({ id: t.id, level: t.level, at: t.at, name: t.name, of: t.of, from: t.from })), token] });
+    return this.sightFor(scope);
+  }
+
+  /** F6P8 (the old app): who the GM is acting as: a creature (played, through its eyes) or a party character (watched;
+   * playAs when the GM plays for that player this session, as "Play as"). */
+  private async actor(scope: RunScope, acting?: string): Promise<Acting | null> {
+    if (scope.as !== "gm" || !acting) return null;
+    const token = (await tokensOf(this.repos, scope)).find((t) => t.id === acting);
+    if (!token) throw refused("no-token", "That token isn't on the map.");
+    if (token.of.kind !== "character") return { token: token.id, name: token.name, how: "playing", playAs: null };
+    const member = (await partyOf(this.repos, scope)).members.find((m) => m.character.id === token.of.id);
+    const st = (await this.repos.runs.current(scope)).state as { status: string; session: number; lobby?: { session: number; who: Record<string, { how: string }> } | null };
+    const playedFor = !!member && st.status === "in-session" && st.lobby?.session === st.session && st.lobby.who[member.userId]?.how === "played-for";
+    return { token: token.id, name: token.name, how: "watching", playAs: playedFor ? member!.userId : null };
+  }
+
+  private async sightFor(scope: RunScope, watch?: string, acting?: string): Promise<Sight> {
     // F6b2 (map parity J): the GM can watch the map as one character sees it.
-    const watching = scope.as === "gm" && watch ? watch : null;
-    const seen = await this.seen(scope, watching);
-    const id = seen.sight?.level ?? seen.tokens[0]?.level;
+    const watching = scope.as === "gm" && watch && !acting ? watch : null;
+    const seen0 = await this.seen(scope, watching, await this.actor(scope, acting));
+    const seen = { ...seen0, place: await this.place(scope) };
+    const id = seen.sight?.level ?? (seen.place && !seen0.acting && !watching ? seen.place.level : seen.tokens[0]?.level);
     if (!id) return { ...seen, level: null, holds: await this.holds(scope), offers: await this.offers(scope), pings: [] };
     const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);
     // Map parity F: wall, door and window lines are the GM's (shown with "Show wall lines"); players and spectators
@@ -312,13 +402,13 @@ export class SightController {
     return all.filter((h) => h.token === `party:${character}`).map((h) => ({ id: h.hold, token: h.token, name: h.name, at: h.at, cause: null }));
   }
 
-  private async seen(scope: RunScope, watching: string | null = null): Promise<Omit<Sight, "level" | "holds" | "offers" | "pings">> {
+  private async seen(scope: RunScope, watching: string | null = null, actor: Acting | null = null): Promise<Omit<Sight, "level" | "holds" | "offers" | "pings" | "place">> {
     const tokens = await tokensOf(this.repos, scope);
-    if (scope.as === "gm" && !watching) return { tokens, sight: null, watching: null };
-    if (scope.as !== "player" && scope.as !== "gm") return { tokens: tokens.filter((t) => t.from === "party"), sight: null, watching: null };
+    if (scope.as === "gm" && !watching && !actor) return { tokens, sight: null, watching: null, acting: null };
+    if (scope.as !== "player" && scope.as !== "gm") return { tokens: tokens.filter((t) => t.from === "party"), sight: null, watching: null, acting: null };
     const character = watching ?? (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId)?.character.id;
-    const me = character ? tokens.find((t) => t.of.kind === "character" && t.of.id === character) : undefined;
-    if (!me) return { tokens: watching ? tokens : [], sight: null, watching: null };
+    const me = actor ? tokens.find((t) => t.id === actor.token) : character ? tokens.find((t) => t.of.kind === "character" && t.of.id === character) : undefined;
+    if (!me) return { tokens: watching ? tokens : [], sight: null, watching: null, acting: null };
     const { walls, sees } = await sightOn(this.repos, scope, me.level);
     const polygon = visibilityPolygon(me.at, SIGHT_FEET, walls);
     const seen = (t: RunToken) => t.id === me.id || (t.level === me.level && sees(me.at, t.at, polygon));
@@ -338,8 +428,8 @@ export class SightController {
       return [{ ...t, at: end ? t.at : cut.lastSeen, walk: { ...t.walk, path: cut.path, skip: cut.skip, seen: cut.seen, gone: !end } }];
     });
     // F6P5: the player's own speeds, for the Move and Run tiles ("No running speed").
-    const speeds = watching ? null : await speedsOf(this.repos, scope, me).then(({ walking, running }) => ({ walking, running }));
-    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk, speeds }, watching: watching ? me.name : null };
+    const speeds = watching || actor?.how === "watching" ? null : await speedsOf(this.repos, scope, me).then(({ walking, running }) => ({ walking, running }));
+    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk, speeds }, watching: watching ? me.name : null, acting: actor };
   }
 }
 
@@ -480,6 +570,17 @@ export function viewerAt(walk: { path: Point[]; feetPerSecond: number; startedAt
     }
     return of(at);
   };
+}
+
+/** F6P7: where a walk was one check (2.5 ft) before it stopped: outside the level link it stopped on. */
+export function backFrom(done: Point[]): Point {
+  let left = 2.5;
+  for (let i = done.length - 1; i > 0; i--) {
+    const a = done[i - 1]!, b = done[i]!, len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len >= left) { const k = (len - left) / len; return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; }
+    left -= len;
+  }
+  return done[0]!;
 }
 
 /** F6P6: the zones a walk comes into along `path` (feet), each once, checked every 2.5 ft as firstStop does. */

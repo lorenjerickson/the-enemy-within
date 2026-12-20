@@ -55,9 +55,11 @@ export type RunEvent =
   /** F3d2 (decision 9): the GM changed a character's health in the run; `current` and `temporary` are what it is now. */
   | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number }
   /** F4e (D8): the run's tokens, worked out from the placements and the party's start of the version it reads, when it's made or updated. */
-  | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left"; tokens: RunToken[] }
+  /** placed (F6P9, the old app): the GM placed a party character in the start area; name is theirs. */
+  | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left" | "placed"; tokens: RunToken[]; name?: string }
   /** F6b2: a token walked a route (its first point where it was, its last where it stopped), at a pace, moved by whom. */
-  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string }
+  /** put (F6P8, the old app's drag): the GM put it there at once: no route, no traps, no walk to play. */
+  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string; put?: boolean }
   /**
    * F6b3: a walk cut short (by a trigger or hazard it entered, a level link it reached, or someone coming into view) is
    * held for the GM where it stopped; `to` is where it was going. The GM's only (a hidden trap's name is in it).
@@ -72,7 +74,8 @@ export type RunEvent =
    * F6b4a (E5): a walk reached a level link and stopped on it; whoever moves the token is asked "Go to …?". `link` is
    * the link's structure, `to` the level it leads to. Open until answered, or until the token walks on (that's staying).
    */
-  | { type: "LevelLinkOffered"; offer: string; token: string; name: string; level: string; link: string; to: string; toName: string; by: string }
+  /** back (F6P7): where the walker was just before coming onto the link; Stay steps them back there (the old app). */
+  | { type: "LevelLinkOffered"; offer: string; token: string; name: string; level: string; link: string; to: string; toName: string; by: string; back?: { x: number; y: number } }
   /** F6b4a: the offer taken: the token is on level `to`, at `at` (the link there that leads back, else the same spot). */
   | { type: "LevelLinkTaken"; offer: string; token: string; name: string; from: string; to: string; toName: string; at: { x: number; y: number }; by: string }
   /** F6b4a: the offer turned down: the token stays on the link. */
