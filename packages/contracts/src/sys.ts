@@ -7,5 +7,7 @@ export const SystemSummary = z.object({
   name: z.string(),
   attributes: z.array(z.string()),
   skillsByAttribute: z.record(z.string(), z.array(z.string())),
+  /** SYS2b: the bundle itself (data), so a screen can run the system's rules where it must answer at once (gear). */
+  bundle: z.record(z.string(), z.unknown()),
 });
 export type SystemSummary = z.infer<typeof SystemSummary>;

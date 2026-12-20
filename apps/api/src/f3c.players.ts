@@ -7,7 +7,7 @@ import { decide, type Attendance, type RunCommand, type RunEvent } from "@wander
 import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
 import { creatureLine } from "@wanderlust/engine/creatureCard";
 import { theSystem } from "./system.ts";
-import { fromEquipment, put, whyNot, type Gear } from "@wanderlust/engine/gear";
+import { fromEquipment, put, type Gear } from "@wanderlust/engine/gear";
 import {
   invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace, type RunScope, newId,
 } from "@wanderlust/services";
@@ -442,7 +442,7 @@ function startingGear(equipment: Partial<Record<EquipSlot, string | null>>, item
       ...slots.map((slot) => ({ slot })),
       ...slots.filter((slot) => g[slot]).map((slot) => ({ slot, into: [] as number[] })),
     ];
-    const at = places.find((t) => !whyNot(g, slots, items, id, 1, t));
+    const at = places.find((t) => !theSystem.whyNot(g, slots, items, id, 1, t));
     if (at) g = put(g, items, one, at);
   }
   return g;

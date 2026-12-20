@@ -54,7 +54,7 @@ Each slice is merged into `main`, one at a time, on this one branch. Before each
 The working agreement wins (Loren, 2026-12-20). On a closer read, the API already keeps it: the GM's Roll is refused for a player's character ("Wren is a player's character: their player rolls their checks", `f5e.reveals.ts:276`, tested in `f3c.test.ts`), and `serverDie(20)` rolls only for the GM's own characters, which the agreement allows. What's missing is the player's side: a check waiting for its player, their Roll button, and blind checks. That's play-screen work, and the code already marks it for F6c, so it goes there instead of SYS:
 
 - **A player's character:** the GM asks, the check waits for its player, the player clicks Roll.
-- **Blind checks:** the player still clicks Roll, but only the GM sees the dice and the total; the player sees only what it reveals.
+- **Blind checks:** declared on the check when it's written, a Blind box (Loren, 2026-12-20), so every ask for that check is blind. The player still clicks Roll, but only the GM sees the dice and the total; the player sees only what it reveals.
 - **Checked by:** a player's check can only be rolled by its player; a blind roll's dice and total aren't in the player's view.
 
 ### SYS2b. Equipment from the bundle
@@ -69,7 +69,7 @@ Equipment is the system's, not the platform's (Loren, 2026-12-20). In D&D it wor
   - what counts as worn or wielded;
   - the refusal words.
 
-  Today's `gear.ts` rules (`whyNot`, `gearProblems`, `targets`) become system rules. They need the interpreter's `reject` step, which this slice brings forward from F6c.
+  Today's `gear.ts` rules (`whyNot`, `gearProblems`, `targets`) become system rules. Done as: `whyNot` is the bundle's `gear.place` rule (its refusals in the system's words), and `gearProblems` checks with it. `targets` only lists the places in someone's gear, so it stays with possession, as do `put`, `take` and `move`. They need the interpreter's `reject` step, which this slice brings forward from F6c.
 - **What the GM or player sees:** nothing changes. Same slots, same refusals, same words.
 - **Checked by:** the engine's gear tests and the API's gear tests, unchanged. A seeded comparison also runs `whyNot` against the bundle across random gear, items and targets.
 

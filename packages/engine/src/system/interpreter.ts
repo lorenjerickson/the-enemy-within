@@ -17,13 +17,13 @@ import { validateBundle } from "./validate.ts";
 export type Bundle = {
   system: { id: string; version: string; requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
   kinds?: Record<string, unknown>;
-  lists?: unknown; time?: unknown; round?: unknown; progression?: unknown;
+  lists?: unknown; time?: unknown; round?: unknown; progression?: unknown; equipment?: unknown;
   dice?: { rollTypes?: Record<string, { result?: string }> };
   formulas: Record<string, { expr: string }>;
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
 };
-type Step = { emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string; from?: string | Record<string, string>; optional?: boolean }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[]; template?: boolean };
 export type Event = { type: string; [field: string]: unknown };
@@ -57,7 +57,11 @@ export class BundleError extends Error {
   constructor(readonly problems: string[]) { super(`The system bundle has ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.join("\n")}`); }
 }
 
-export type Run = { events: Event[]; fired: string[]; unbound: string[] }; // unbound: rules that heard an event that doesn't carry their inputs
+/** A rule's refusal: the rule, what it refuses, and the words (its `say`, filled in). */
+export type Rejection = { rule: string; what: string; say: string };
+export type Run = { events: Event[]; fired: string[]; unbound: string[]; rejected: Rejection | null };
+/** Thrown by a reject step, caught where the handling began: a refusal stops everything the event led to. */
+class Rejected { constructor(readonly r: Rejection) {} } // unbound: rules that heard an event that doesn't carry their inputs
 
 export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?: number; fold?: (e: Event) => void } = {}) {
   const depthCap = opts.depthCap ?? 50;
@@ -71,7 +75,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     sum: (xs: number[]) => xs.reduce((a, b) => a + b, 0), fold: <T, U>(init: U, xs: T[], f: (v: U, x: T) => U) => xs.reduce(f, init),
     clamp: (v: number, o: { min?: number; max?: number }) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v)),
     roll, kept: (faces: number[], mode: string) => (mode === "advantage" ? Math.max(faces[0], faces[1]) : mode === "disadvantage" ? Math.min(faces[0], faces[1]) : faces[0]),
-    lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression,
+    lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression, equipment: bundle.equipment,
     ...platform,
   };
   // Formulas: "name(a, b)" → a function over the shared scope, so formulas can call each other.
@@ -82,8 +86,10 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     base[m[1]] = (...args: unknown[]) => run((k) => { const i = params.indexOf(k); return i >= 0 ? args[i] : outer(k); });
   }
   const evaluate = (expr: string, scope: Scope) => compile(expr)(lookupIn(scope));
+  /** Words with {expressions} in them, filled in. */
+  const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => String(evaluate(x, scope) ?? ""));
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "onPass", "onFail", "emit", "with", "note"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "onPass", "onFail", "emit", "with", "note"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -129,6 +135,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
             if (s.if && !evaluate(s.if, here)) continue;
             if (s.forEach) { for (const x of evaluate(s.forEach, here) as unknown[]) run(s.do ?? [], { ...here, [s.as!]: x }); continue; }
             for (const [k, x] of Object.entries(s.let ?? {})) here[k] = evaluate(x, here);
+            if (s.reject) throw new Rejected({ rule: r.id, what: s.reject, say: s.say ? fill(s.say, here) : "" });
             if (s.set) here[s.set] = evaluate(s.to!, here);
             if (s.throw) here.thrown = { faces: [roll("1d20"), roll("1d20")] }; // d20Test: two dice, every mode
             if (s.save) {
@@ -145,8 +152,13 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         run(steps, scope);
       }
     };
-    visit(first, 0);
-    return { events: out, fired, unbound };
+    try {
+      visit(first, 0);
+    } catch (e) {
+      if (e instanceof Rejected) return { events: out, fired, unbound, rejected: e.r };
+      throw e;
+    }
+    return { events: out, fired, unbound, rejected: null };
   }
   /**
    * A roll of one of the system's roll types: the platform throws the formula's dice (each face kept, signed as the

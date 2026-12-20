@@ -52,11 +52,12 @@ export function placeName(g: Gear, list: GearItem[], t: Target): string {
   return `the ${nameOf(items, box.item)} ${parent ? `in the ${nameOf(items, parent.item)}` : `on the ${t.slot}`}`;
 }
 
-const sameOrInside = (from: At, t: Target) =>
+/** Whether `t` is the stack at `from`, or inside it. */
+export const sameOrInside = (from: At, t: Target) =>
   t.into !== undefined && from.slot === t.slot && from.path.length <= t.into.length && from.path.every((p, i) => t.into![i] === p);
 
 /** A target's container path read after the stack at `from` has gone (an earlier sibling's going moves later ones up). */
-function shifted(from: At, slot: EquipSlot, into: number[]): number[] {
+export function shifted(from: At, slot: EquipSlot, into: number[]): number[] {
   if (from.slot !== slot || !from.path.length) return into;
   const depth = from.path.length - 1;
   const sameParent = into.length > depth && from.path.slice(0, depth).every((p, i) => into[i] === p);
@@ -169,14 +170,32 @@ export function stacks(g: Gear): { at: At; stack: Stack; depth: number }[] {
   return out;
 }
 
+/** Why an item can't go somewhere, or null: `whyNot`'s shape, so a host can give the system's rule instead (SYS2b). */
+export type WhyNot = (g: Gear, slots: EquipSlot[], list: GearItem[], itemId: string, count: number, t: Target, from?: At) => string | null;
+
+/**
+ * The possession side of gear, for a system's equipment rules (SYS2b): where a stack is, the gear without one, whether a
+ * place is inside a stack, and a path once a stack has left. Nothing here says what may go where.
+ */
+export const possession = {
+  stackAt: (g: Gear, slot: EquipSlot, path: number[]) => stackAt(g, { slot, path }) ?? null,
+  without: (g: Gear, from: At) => take(g, from).gear,
+  inside: (from: At, t: Target) => sameOrInside(from, t),
+  shifted: (from: At, slot: EquipSlot, into: number[]) => shifted(from, slot, into),
+};
+
 /** What's wrong with a whole gear, as the API refuses it: everything checked as if put in, in order. */
-export function gearProblems(g: Gear, slots: EquipSlot[], list: GearItem[]): string[] {
+const tooBig = (item: GearItem, count: number) => (count > most(item) ? `A stack of ${item.name} holds at most ${most(item)}.` : null);
+/** The rules gearProblems checks with: today's, or a system's (SYS2b). */
+export type GearRules = { whyNot: WhyNot; tooBig: (item: GearItem, count: number) => string | null };
+
+export function gearProblems(g: Gear, slots: EquipSlot[], list: GearItem[], rules: GearRules = { whyNot, tooBig }): string[] {
   const problems: string[] = [];
   let built: Gear = {};
   const add = (s: Stack, t: Target) => {
     const item = list.find((i) => i.id === s.item);
-    const why = item && s.count > most(item) ? `A stack of ${item.name} holds at most ${most(item)}.` : whyNot(built, slots, list, s.item, s.count, t);
-    if (why) return void problems.push(why);
+    const no = (item && rules.tooBig(item, s.count)) || rules.whyNot(built, slots, list, s.item, s.count, t);
+    if (no) return void problems.push(no);
     built = put(built, list, { ...s, contents: [] }, t);
     const here = t.into ? [...t.into, stackAt(built, { slot: t.slot, path: t.into })!.contents.length - 1] : [];
     for (const c of s.contents) add(c, { slot: t.slot, into: here });

@@ -8,11 +8,11 @@
  * - every name an expression uses is known where it is used: a formula's parameters, the system's formulas, the
  *   platform functions the bundle declares under `requiresPlatform.functions`, and, in a rule, the fields and roles of
  *   the events it hears, its inputs, its lets and what its steps set (`thrown` after a throw, `saved` and `saveTotal`
- *   after a save, a forEach's `as` inside it), and the bundle's own data (`lists`, `time`, `round`, `progression`).
+ *   after a save, a forEach's `as` inside it), and the bundle's own data (`lists`, `time`, `round`, `progression`, `equipment`).
  */
 import { freeNames, parse } from "./expr.ts";
 
-type Step = { emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
@@ -25,7 +25,7 @@ type BundleLike = {
 };
 
 /** Names the interpreter itself gives every expression: the dice functions it runs, and the bundle's own data. */
-export const INTERPRETER_NAMES = ["roll", "kept", "lists", "time", "round", "progression"];
+export const INTERPRETER_NAMES = ["roll", "kept", "lists", "time", "round", "progression", "equipment"];
 
 /** The platform functions a bundle declares: "name(args)" keys, or bare names in a list. */
 export function declaredPlatformFunctions(b: BundleLike): string[] {
@@ -96,6 +96,8 @@ export function validateBundle(b: BundleLike): string[] {
           names.add("saved"); names.add("saveTotal");
           steps(`${p}.onPass`, s.onPass, new Set(names)); steps(`${p}.onFail`, s.onFail, new Set(names));
         }
+        // A refusal's words: each {expression} in them is checked like any other.
+        if (s.reject && s.say) for (const m of s.say.matchAll(/\{([^{}]+)\}/g)) at(`${p}.say`, m[1], names);
         if (s.emit) {
           const e = b.events[s.emit];
           if (!e) problems.push(`${r.id}: emits undeclared ${s.emit}`);

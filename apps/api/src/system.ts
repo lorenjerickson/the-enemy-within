@@ -3,22 +3,26 @@ import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { loadSystem, type Platform } from "@wanderlust/engine/system/interpreter";
+import { possession, type GearRules } from "@wanderlust/engine/gear";
+import { equipmentRules } from "@wanderlust/engine/system/equipment";
 
 /**
  * SYS2: the game system the API runs, loaded once from its bundle (Turn of the Century). The API asks it instead of
  * importing rules: the attributes and skills, a check's bonus, the health roll, health changes and when a character is
  * down. A bundle that fails its checks stops the API at start, naming every problem.
  *
- * The platform side, for characters: their attributes and their health in the run. Characters carry no effects or gear
- * modifiers in a run yet, so every modifier list is empty.
+ * The platform side, for characters: their attributes and their health in the run, and possession (who holds what,
+ * inside what) for the equipment rules (SYS2b). Characters carry no effects or gear modifiers in a run yet, so every
+ * modifier list is empty.
  */
 type Health = { max: number; current: number; temporary: number };
 type Being = { name: string; attributes: Record<string, number>; statuses: never[]; mods: never[]; items: never[]; concentratingOn: never[]; health: Health };
 
-const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], alive: (c: unknown) => (c as Being).health.current > 0 };
+const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], alive: (c: unknown) => (c as Being).health.current > 0, ...possession };
 const sys = loadSystem(turnOfTheCentury, platform);
 const being = (attributes: Record<string, number> = {}, health: Health = { max: 0, current: 0, temporary: 0 }): Being =>
   ({ name: "", attributes, statuses: [], mods: [], items: [], concentratingOn: [], health });
+const equipment = equipmentRules(sys);
 const lists = sys.lists as { attribute: { values: string[] }; skill: { byAttribute: Record<string, string[]> } };
 
 export const theSystem = {
@@ -52,15 +56,19 @@ export const theSystem = {
     if (!changed) throw new Error(`The system answered a health change (${how}) with no new health.`);
     return { current: changed.current as number, temporary: changed.temporary as number };
   },
+  /** SYS2b: why an item can't go to a place in someone's gear, in the system's words, or null when it can. */
+  whyNot: equipment.whyNot,
+  /** SYS2b: the system's equipment rules, as gearProblems takes them. */
+  gearRules: (): GearRules => equipment,
   /** At 0 health a character is down (the system's isDown). */
   isDown: (h: Health): boolean => sys.formula("isDown")(being({}, h)),
 };
 
-/** SYS2: what the screens need of the system: its name, attributes and skills (the editors' lists). */
+/** SYS2: what the screens need of the system: its name, attributes and skills (the editors' lists), and its bundle, so the gear panel runs the same equipment rules at once (SYS2b). */
 @Controller("system")
 export class SystemController {
   @Get()
   summary(): SystemSummary {
-    return { id: theSystem.id, name: theSystem.name, attributes: theSystem.attributes(), skillsByAttribute: theSystem.skillsByAttribute() };
+    return { id: theSystem.id, name: theSystem.name, attributes: theSystem.attributes(), skillsByAttribute: theSystem.skillsByAttribute(), bundle: turnOfTheCentury };
   }
 }

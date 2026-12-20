@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
 import type { EquipSlot, Gear, Item } from "@wanderlust/contracts";
-import { gearProblems, move, put, stackAt, stacks, take, targets, whyNot, type At, type GearItem, type Target } from "@wanderlust/engine/gear";
+import { gearProblems, move, put, stackAt, stacks, take, targets, type At, type GearItem, type Target } from "@wanderlust/engine/gear";
+import { useGearRules } from "./System";
 
 /**
  * A character's gear (F3b; BACKLOG 44): each slot its creature has and what's in it, every container with its
@@ -37,13 +38,15 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange, cat
   /** A new gear (it becomes its own), or undefined to use the creature's again. */
   onChange: (g: Gear | undefined) => void;
 }) {
+  const rules = useGearRules();
+  const whyNot = rules.whyNot;
   const list = items.map(gearItemOf);
   const name = (id: string) => list.find((i) => i.id === id)?.name ?? "An item no longer here";
   const [picked, setPicked] = useState<Picked | null>(null);
   const [choosing, setChoosing] = useState<{ target: Target; name: string } | null>(null);
   const chooser = useRef<HTMLDialogElement>(null);
   const places = targets(gear, slots, list);
-  const problems = gearProblems(gear, slots, list);
+  const problems = gearProblems(gear, slots, list, rules);
 
   const go = (p: Picked, t: Target) => {
     onChange(p.from ? move(gear, list, p.from, t) : put(gear, list, { item: p.item, count: p.count, contents: [] }, t));

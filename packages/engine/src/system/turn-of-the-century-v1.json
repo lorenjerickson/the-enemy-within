@@ -42,6 +42,12 @@
           "unspent(c, budget)": "an action, bonus action or reaction not yet used this round",
           "keptUpBy(c)": "what c keeps up by concentrating, on everyone: {subject, effect}"
         },
+        "possession": {
+          "stackAt(gear, slot, path)": "the stack at a place in someone's gear, or none",
+          "without(gear, from)": "the gear with the stack at from taken out",
+          "inside(from, target)": "whether target is the stack at from, or inside it",
+          "shifted(from, slot, into)": "a container's path once the stack at from has left (later siblings move up)"
+        },
         "perception": {
           "sees(viewer, target)": "line of sight, light, darkvision, blindness and invisibility as the senses modifiers set them",
           "inView(c, of)": "any creature of `of` sees c",
@@ -749,6 +755,29 @@
       "expr": "attributesOf(skill).length ? max(attributesOf(skill).map(a => attrMod(c, a))) : 0",
       "source": "packages/engine/src/attributes.ts"
     },
+    "most(item)": {
+      "expr": "item.maxStack ?? 1",
+      "note": "How many of an item one stack holds.",
+      "source": "packages/engine/src/gear.ts:24"
+    },
+    "stackTooBig(item, count)": {
+      "expr": "count > most(item) ? 'A stack of ' + item.name + ' holds at most ' + most(item) + '.' : none",
+      "note": "A stack already in someone's gear holding more than a stack can.",
+      "source": "packages/engine/src/gear.ts:178"
+    },
+    "sizeOf(item)": {
+      "expr": "equipment.sizes[item.size ?? 'medium']",
+      "source": "packages/engine/src/gear.ts:20"
+    },
+    "nameOf(items, id)": {
+      "expr": "items.find(i => i.id == id)?.name ?? 'an item no longer here'",
+      "source": "packages/engine/src/gear.ts:27"
+    },
+    "room(box, item, count, capacity)": {
+      "expr": "item.capacity ? (box.contents.length < capacity ? count : 0) : min(count, sum(box.contents.filter(s => s.item == item.id).map(s => max(0, most(item) - s.count))) + (capacity - box.contents.length) * most(item))",
+      "note": "How many of an item fit in a container: onto its stacks of it with room, then in new stacks while there's room for them. A container takes containers one each.",
+      "source": "packages/engine/src/gear.ts:70"
+    },
     "attributesOf(skill)": {
       "expr": "lists.attribute.values.filter(a => skill in lists.skill.byAttribute[a])",
       "note": "A skill listed under several attributes uses the best of them (skillMod).",
@@ -1241,6 +1270,19 @@
       }
     ]
   },
+  "equipment": {
+    "note": "Equipment is the system's (Loren, 2026-12-20). The platform keeps only possession: who holds what, inside what. Whether an item can go somewhere, and the words when it can't, are the gear.place rule.",
+    "hands": [
+      "main hand",
+      "off hand"
+    ],
+    "sizes": {
+      "small": 1,
+      "medium": 2,
+      "large": 3
+    },
+    "source": "packages/engine/src/gear.ts"
+  },
   "round": {
     "budget": {
       "action": 1,
@@ -1575,6 +1617,27 @@
       },
       "fields": {},
       "say": "{subject} is down."
+    },
+    "ItemPlaceAsked": {
+      "roles": {},
+      "fields": {
+        "gear": "gear",
+        "slots": "list<equipSlot>",
+        "items": "list<item>",
+        "item": "id",
+        "count": "int",
+        "target": "{slot, into?}",
+        "from": "{slot, path}?"
+      },
+      "note": "Whether count of an item can go to a place in someone's gear (from: where it moves from; none: new from the catalogue)."
+    },
+    "ItemPlaceAllowed": {
+      "roles": {},
+      "fields": {
+        "item": "id",
+        "count": "int",
+        "target": "{slot, into?}"
+      }
     },
     "HealingGiven": {
       "roles": {
@@ -2333,6 +2396,93 @@
       "source": "packages/engine/src/health.ts:31"
     },
     {
+      "id": "gear.place",
+      "when": "ItemPlaceAsked",
+      "inputs": {},
+      "let": {
+        "it": "items.find(i => i.id == item) ?? none",
+        "after": "from ? without(gear, from) : gear",
+        "intoSlot": "target.into == none",
+        "other": "target.into == none and target.slot in equipment.hands ? after[equipment.hands.find(h => h != target.slot)] : none",
+        "otherItem": "other ? items.find(i => i.id == other.item) : none",
+        "into": "target.into == none ? none : from ? shifted(from, target.slot, target.into) : target.into",
+        "box": "into == none ? none : stackAt(after, target.slot, into)",
+        "boxItem": "box ? items.find(i => i.id == box.item) : none"
+      },
+      "then": [
+        {
+          "if": "it == none",
+          "reject": "place",
+          "say": "That item isn't in this campaign."
+        },
+        {
+          "if": "not (target.slot in slots)",
+          "reject": "place",
+          "say": "It has no {target.slot}."
+        },
+        {
+          "if": "from and inside(from, target)",
+          "reject": "place",
+          "say": "The {it.name} can't go inside itself."
+        },
+        {
+          "if": "intoSlot and not (target.slot in it.slots)",
+          "reject": "place",
+          "say": "The {it.name} doesn't go on the {target.slot}."
+        },
+        {
+          "if": "intoSlot and after[target.slot]",
+          "reject": "place",
+          "say": "The {target.slot} has the {nameOf(items, after[target.slot].item)}."
+        },
+        {
+          "if": "intoSlot and count > most(it)",
+          "reject": "place",
+          "say": "A stack of {it.name} holds at most {most(it)}."
+        },
+        {
+          "if": "intoSlot and it.hands == 2 and other",
+          "reject": "place",
+          "say": "Both hands are full."
+        },
+        {
+          "if": "intoSlot and otherItem?.hands == 2",
+          "reject": "place",
+          "say": "The {otherItem.name} takes both hands."
+        },
+        {
+          "if": "not intoSlot and box == none",
+          "reject": "place",
+          "say": "That container isn't there."
+        },
+        {
+          "if": "not intoSlot and not boxItem?.capacity",
+          "reject": "place",
+          "say": "The {nameOf(items, box.item)} isn't a container."
+        },
+        {
+          "if": "not intoSlot and it.capacity and sizeOf(it) >= sizeOf(boxItem)",
+          "reject": "place",
+          "say": "Only smaller containers go in the {boxItem.name}."
+        },
+        {
+          "if": "not intoSlot and room(box, it, count, boxItem.capacity) < count",
+          "reject": "place",
+          "say": "The {boxItem.name} is full."
+        },
+        {
+          "emit": "ItemPlaceAllowed",
+          "with": {
+            "item": "item",
+            "count": "count",
+            "target": "target"
+          }
+        }
+      ],
+      "note": "The first refusal that holds is the answer (a reject stops the rule). The two hands are the system's (equipment.hands); a container holds only smaller containers, so nesting ends.",
+      "source": "packages/engine/src/gear.ts:79-106"
+    },
+    {
       "id": "health.down",
       "when": "HealthChanged",
       "inputs": {
@@ -2910,7 +3060,7 @@
       "then": [
         {
           "reject": "step",
-          "say": "'No cover: nowhere {hider} can get out of sight.'"
+          "say": "No cover: nowhere {hider.name} can get out of sight."
         }
       ],
       "else": [

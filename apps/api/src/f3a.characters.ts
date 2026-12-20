@@ -379,7 +379,7 @@ export async function checkOwn(repos: Repos, s: ReadScope, creature: string, ran
   if (own.gear && theCreature) {
     const items = (await repos.authoring.list(s, "item")).map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> }));
     const slots = Object.keys(creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment) as EquipSlot[];
-    problems.push(...gearProblems(own.gear, slots, items).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
+    problems.push(...gearProblems(own.gear, slots, items, theSystem.gearRules()).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
   }
   if (rank && !(await repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");
   if (own.health !== undefined) problems.push(...creatureProblems({ health: own.health }));
