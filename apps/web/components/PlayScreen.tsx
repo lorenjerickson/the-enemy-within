@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
 import { NONE_PLAYED } from "../lib/sessionWords";
 import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/mapWords";
+import { along, lengthOf, type Walking } from "../lib/walkView";
 import { pressTile, tileLabel, tileNote, tileTitle, type WalkMode } from "../lib/actionWords";
 import { imHere } from "../app/players-actions";
 import { holdReason, pingWords } from "../lib/runWords";
@@ -19,20 +20,6 @@ const PING_MS = 3000;
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 const GRID = 5;
-type Walking = { path: Point[]; feetPerSecond: number; start: number; length: number };
-
-/** Where a walk has got to after `seconds`, and how far along it is (0 to 1). */
-function along(w: Walking, seconds: number): { at: Point; done: number } {
-  let d = Math.min(w.length, seconds * w.feetPerSecond);
-  const done = w.length ? d / w.length : 1;
-  for (let i = 1; i < w.path.length; i++) {
-    const a = w.path[i - 1]!, b = w.path[i]!, len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (d <= len) return { at: { x: a.x + (b.x - a.x) * (len ? d / len : 1), y: a.y + (b.y - a.y) * (len ? d / len : 1) }, done };
-    d -= len;
-  }
-  return { at: w.path[w.path.length - 1]!, done: 1 };
-}
-const lengthOf = (path: Point[]) => path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y), 0);
 
 /**
  * F6b1: the play screen, as Figma's "Session · GM free exploration" and "Player free exploration" frames lay it out:
@@ -120,7 +107,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     for (const t of sight.tokens) {
       if (!t.walk || played.current.has(`${t.id}@${t.walk.position}`)) continue;
       played.current.add(`${t.id}@${t.walk.position}`);
-      walks.current.set(t.id, { path: t.walk.path, feetPerSecond: t.walk.feetPerSecond, start: performance.now(), length: lengthOf(t.walk.path) });
+      walks.current.set(t.id, { path: t.walk.path, feetPerSecond: t.walk.feetPerSecond, start: performance.now(), length: lengthOf(t.walk.path), skip: t.walk.skip, seen: t.walk.seen });
     }
     if (walks.current.size) setNow(performance.now());
     const t = Date.now();
@@ -147,9 +134,12 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
 
   const level = sight.level;
   const mineId = sight.sight?.token ?? null;
-  const placed = sight.tokens.filter((t) => t.level === level?.id).map((t) => {
+  type Placed = Sight["tokens"][number] & { walking: number | null };
+  const placed = sight.tokens.filter((t) => t.level === level?.id).flatMap((t): Placed[] => {
     const w = walks.current.get(t.id);
-    return w ? { ...t, at: along(w, (now - w.start) / 1000).at, walking: along(w, (now - w.start) / 1000).done } : { ...t, walking: null };
+    if (!w) return t.walk?.gone ? [] : [{ ...t, walking: null }]; // F6P6: walked out of sight: gone once its walk is over
+    const a = along(w, (now - w.start) / 1000);
+    return a.shown ? [{ ...t, at: a.at, walking: a.done }] : [];
   });
   // A player's fog while their character walks: what it saw from the last step it has reached.
   const mine = placed.find((t) => t.id === mineId);

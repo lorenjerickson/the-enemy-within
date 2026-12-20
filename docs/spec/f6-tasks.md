@@ -57,7 +57,7 @@ staging before the next starts.
   session summary sections for conditions, timers, triggers and flags. From F6P6: a trigger's steps when it goes off
   without stopping the walk (doors, lights, effects, hazards on or off, reveal) and a hazard's damage and effects; harm
   every 6 seconds in a hazard; hidden tokens given away by a passing walker; auras brought up to date by a walk; the
-  walker told what went off.
+  walker told what went off; hazards catching where a move ends (an end-of-move moment for hazards); walks honouring "once for each creature".
 - **F6e. Encounters and planning.** An encounter on a level, with initiative and a turn order for ties (F1).
   Simultaneous planning on a 6-second timeline per token (F2), all the step kinds (F3), plan dice and the 30-second
   countdown for the last planner (F4).

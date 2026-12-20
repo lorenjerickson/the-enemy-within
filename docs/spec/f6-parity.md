@@ -173,6 +173,10 @@ passing walker and auras (F6d), followers moving alongside (F6b4c); (c) those li
 (a)'s pieces arrive. Slice 6 builds: only a trigger with a Stop step or a hazard set to stop cuts a walk short; the
 others go off and the walk carries on; end-of-move triggers and hazards where a walk ends; another token's walk shown
 only along the stretches the character sees.
+Built (F6P6): a `WentOff` event and the GM's log lines; "once" keeps its meaning as now (once for anyone); another
+token's walk is judged moment by moment, from where the player's character was (along its own last walk, timed by
+when each walk was recorded) when the other token was at each point (Loren, 2026-12-20: "Match the old app"); hazards
+can't catch at the end of a move yet (the hazard editor has no such moment).
 
 ## Deferred (every F6P deferral, and where it now belongs)
 
@@ -205,4 +209,7 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 6 (b) | Auras brought up to date by a walk | F6d |
 | Slice 6 (b) | Followers, pursuers and evaders moving alongside a walk | F6b4c |
 | Slice 6 (c) | Players told what went off (the lines are the GM's for now) | F6c, F6d |
+| Slice 6 | Hazards catching where a move ends (the hazard editor offers no end-of-move moment) | F6d |
+| Slice 6 (Loren: "Defer it, merge now") | The old "once for each creature" choice (its Trap preset's), beside once and every time, in the trigger and hazard editors | U3d |
+| Slice 6 | Walks honouring "once for each creature" | F6d |
 | Slice 4 (c), 5 (c) | Side-on maps: no fog, "Not on side-on maps yet" | Descoped (Loren), not deferred |

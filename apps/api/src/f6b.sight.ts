@@ -3,7 +3,7 @@ import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
 import { shortestPath } from "@wanderlust/engine/movement";
 import { firstStop } from "@wanderlust/engine/walkStops";
-import type { TrapArea, Zone } from "@wanderlust/engine/traps";
+import { firedByStep, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
 import { AnswerLink, PingAt, SettleHold } from "@wanderlust/contracts";
 import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
@@ -219,16 +219,19 @@ export class SightController {
    * cut short by a level link isn't held; it asks "Go to …?" instead (Loren, 2026-12-19).
    */
   private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point, pace?: number): Promise<RunEvent[]> {
-    const stop = await stopOf(this.repos, scope, token, path);
+    const found = await stopOf(this.repos, scope, token, path);
+    const stop = found?.cause ? { ...found, cause: found.cause } : null;
     const moved: RunEvent = {
       type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: stop ? stop.done : path,
       feetPerSecond: pace ?? await walkingPace(this.repos, scope, token), by: scope.userId,
     };
-    if (!stop) return [moved];
+    const wentOff: RunEvent[] = (found?.wentOff ?? []).map((w) => ({ type: "WentOff", token: token.id, name: token.name, level: token.level,
+      zone: { kind: w.zone.kind, id: w.zone.id, name: w.zone.name }, when: w.when, by: scope.userId }));
+    if (!stop) return [moved, ...wentOff];
     if (stop.cause.kind === "link" && stop.leadsTo) {
-      return [moved, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId }];
+      return [moved, ...wentOff, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId }];
     }
-    return [moved, { type: "WalkHeld", hold: newId(), token: token.id, name: token.name, level: token.level, at: stop.at, to, cause: stop.cause, by: scope.userId }];
+    return [moved, ...wentOff, { type: "WalkHeld", hold: newId(), token: token.id, name: token.name, level: token.level, at: stop.at, to, cause: stop.cause, by: scope.userId }];
   }
 
   @Get()
@@ -321,8 +324,19 @@ export class SightController {
     const seen = (t: RunToken) => t.id === me.id || (t.level === me.level && sees(me.at, t.at, polygon));
     // F6b2 (bug 48): along the character's last walk, what it saw at each step, so the fog clears only as it gets there.
     const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, SIGHT_FEET, walls) })) : null;
-    // Another token's route is shown only where the character could see all of it; otherwise it's just where it is.
-    const shown = tokens.filter(seen).map((t) => t.id === me.id || !t.walk || t.walk.path.every((p) => insidePolygon(p, polygon)) ? t : { ...t, walk: null });
+    // F6P6 (the old replay, parity 23): another token's walk only along the stretches the character sees, from where it
+    // stands or from anywhere along its own last walk; one that walks out of sight is shown until it leaves view.
+    // Judged moment by moment, as the old replay: from where the character was when the other token was at each point.
+    const viewer = viewerAt(me.walk, me.at, (at) => visibilityPolygon(at, SIGHT_FEET, walls));
+    const shown = tokens.flatMap((t) => {
+      if (t.id === me.id) return [t];
+      const end = seen(t);
+      if (!t.walk || t.level !== me.level) return end ? [{ ...t, walk: null }] : [];
+      const w = t.walk, start = w.startedAt ?? 0;
+      const cut = seenStretches(w.path, (p, d) => { const v = viewer(start + (d / w.feetPerSecond) * 1000); return sees(v.from, p, v.polygon); });
+      if (!cut) return end ? [{ ...t, walk: null }] : [];
+      return [{ ...t, at: end ? t.at : cut.lastSeen, walk: { ...t.walk, path: cut.path, skip: cut.skip, seen: cut.seen, gone: !end } }];
+    });
     // F6P5: the player's own speeds, for the Move and Run tiles ("No running speed").
     const speeds = watching ? null : await speedsOf(this.repos, scope, me).then(({ walking, running }) => ({ walking, running }));
     return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk, speeds }, watching: watching ? me.name : null };
@@ -366,24 +380,28 @@ const WHO = { everyone: "", players: "party", creatures: "hostile" } as const;
  * on someone coming in (who it's for; once, by the walks it has held already), a level link it reaches, or, for a
  * party token, a creature coming into view. Null when nothing does.
  */
-async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Point[]): Promise<{ at: Point; done: Point[]; cause: Cause; leadsTo: string | null } | null> {
+type WentOff = { zone: Cause & { kind: "trigger" | "hazard"; id: string }; when: "enter" | "end-move" };
+async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Point[]): Promise<{ at: Point; done: Point[]; cause: Cause | null; leadsTo: string | null; wentOff: WentOff[] } | null> {
   const [tokens, events, triggers, hazards, levels, sight] = await Promise.all([
     tokensOf(repos, scope), repos.runs.read({ ...scope, as: "gm" } as RunScope),
     repos.authoring.list(scope, "trigger"), repos.authoring.list(scope, "hazard"), repos.authoring.list(scope, "level"), sightOn(repos, scope, token.level),
   ]);
   const index = new Map(tokens.map((t, i) => [t.id, i + 1]));
-  const firedFor = (id: string) => events.flatMap((r) => (r.event.type === "WalkHeld" && r.event.cause.id === id ? [index.get(r.event.token) ?? 0] : []));
+  const firedFor = (id: string) => events.flatMap((r) => ((r.event.type === "WalkHeld" && r.event.cause.id === id) || (r.event.type === "WentOff" && r.event.zone.id === id) ? [index.get(r.event.token) ?? 0] : []));
   const onLevel = (x: { links: { kind: string; to: unknown }[] }) => x.links.some((l) => l.kind === "level" && l.to === token.level);
-  type Z = Zone & { cause: Cause };
+  type Z = Zone & { cause: Cause; stops: boolean };
   const zones: Z[] = [
-    ...triggers.filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; fires?: string[]; whom?: keyof typeof WHO; once?: boolean }, kind: "trigger" as const })),
-    ...hazards.filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; catches?: string[]; whom?: keyof typeof WHO; once?: boolean }, kind: "hazard" as const })),
+    ...triggers.filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; fires?: string[]; whom?: keyof typeof WHO; once?: boolean; steps?: { do: string }[] }, kind: "trigger" as const })),
+    ...hazards.filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; catches?: string[]; whom?: keyof typeof WHO; once?: boolean; stops?: boolean }, kind: "hazard" as const })),
   ].flatMap(({ t, f, kind }) => {
+    // F6P6 (the old play/walk.ts): a trigger stops the walk only with a Stop step, a hazard only when set to stop.
+    const stops = kind === "trigger" ? ((f as { steps?: { do: string }[] }).steps ?? []).some((x) => x.do === "stop") : Boolean((f as { stops?: boolean }).stops);
     const area = areaOf(f.shape);
     const when = kind === "trigger" ? (f as { fires?: string[] }).fires ?? ["enter"] : (f as { catches?: string[] }).catches ?? ["enter"];
     const once = f.once ?? kind === "trigger";
-    return area ? [{ area, firesWhen: when.includes("enter") ? ["enter" as const] : [], who: WHO[f.whom ?? "everyone"] ?? "", often: once ? "once" as const : "always" as const,
-      firedFor: firedFor(t.id), cause: { kind, id: t.id as string, name: String(f.name || "with no name") } }] : [];
+    const firesWhen = [...(when.includes("enter") ? ["enter" as const] : []), ...(when.includes("end-move") ? ["end" as const] : [])];
+    return area ? [{ area, firesWhen, who: WHO[f.whom ?? "everyone"] ?? "", often: once ? "once" as const : "always" as const,
+      firedFor: firedFor(t.id), cause: { kind, id: t.id as string, name: String(f.name || "with no name") }, stops }] : [];
   });
   const levelName = new Map(levels.map((l) => [l.id as string, String((l.fields as { name?: string }).name ?? "")]));
   const links: (LevelLink & { cause: Cause; leadsTo: string })[] = sight.structures.flatMap((s, i) => {
@@ -396,11 +414,89 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
   });
   const others = tokens.filter((t) => t.id !== token.id && t.level === token.level && t.from !== "party");
   const sees = token.from === "party" ? (at: Point) => { const p = visibilityPolygon(at, SIGHT_FEET, sight.walls); return others.filter((t) => sight.sees(at, t.at, p)).map((t) => t.name); } : undefined;
-  const stop = firstStop(path, { zones, links, token: index.get(token.id) ?? 0, side: token.from === "party" ? "party" : "hostile", sees });
-  if (!stop) return null;
+  const me = index.get(token.id) ?? 0, side = token.from === "party" ? "party" as const : "hostile" as const;
+  const stop = firstStop(path, { zones: zones.filter((z) => z.stops), links, token: me, side, sees });
+  // F6P6: the others go off as the walk passes (up to where it stops), and, where it ends, those for ending a move there.
+  const asOff = (z: Z, when: WentOff["when"]): WentOff => ({ zone: z.cause as WentOff["zone"], when });
+  const wentOff: WentOff[] = passedBy(stop ? stop.done : path, zones.filter((z) => !z.stops), me, side).map((z) => asOff(z, "enter"));
+  if (!stop) {
+    const end = path[path.length - 1]!;
+    const gone = new Set<string | null>(wentOff.map((w) => w.zone.id));
+    for (const z of firedWhereStanding(zones.filter((x) => !gone.has(x.cause.id)), me, side, { x: end.x / 5, y: end.y / 5 }, "end")) wentOff.push(asOff(z, "end-move"));
+  }
+  if (!stop) return wentOff.length ? { at: path[path.length - 1]!, done: path, cause: null, leadsTo: null, wentOff } : null;
   const link = stop.cause.kind === "link" ? stop.cause.link as LevelLink & { cause: Cause; leadsTo: string } : null;
   const cause: Cause = stop.cause.kind === "zone" ? stop.cause.zone.cause : stop.cause.kind === "link" ? link!.cause : { kind: "seen", id: null, name: stop.cause.who.join(" and ") };
-  return { at: stop.at, done: stop.done, cause, leadsTo: link?.leadsTo ?? null };
+  return { at: stop.at, done: stop.done, cause, leadsTo: link?.leadsTo ?? null, wentOff };
+}
+
+/**
+ * F6P6: the stretches of a walk (feet) a viewer sees, checked every 2.5 ft: the path cut to the first and last seen
+ * points, the feet walked before it (`skip`), the seen stretches along the cut path (null when all of it is seen), and
+ * where it was last seen. Null when none of it is.
+ */
+export function seenStretches(path: Point[], inView: (p: Point, feet: number) => boolean): { path: Point[]; skip: number; seen: [number, number][] | null; lastSeen: Point } | null {
+  const pts: { d: number; p: Point }[] = [{ d: 0, p: path[0]! }];
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!, b = path[i]!, len = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(len / 2.5));
+    for (let k = 1; k <= n; k++) pts.push({ d: total + (len * k) / n, p: { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n } });
+    total += len;
+  }
+  const flags = pts.map((x) => inView(x.p, x.d));
+  if (!flags.some(Boolean)) return null;
+  if (flags.every(Boolean)) return { path, skip: 0, seen: null, lastSeen: path[path.length - 1]! };
+  const first = flags.indexOf(true), last = flags.lastIndexOf(true);
+  const skip = pts[first]!.d;
+  const ranges: [number, number][] = [];
+  for (let i = first; i <= last; i++) {
+    if (!flags[i]) continue;
+    const r = ranges[ranges.length - 1];
+    if (r && flags[i - 1]) r[1] = pts[i]!.d - skip;
+    else ranges.push([pts[i]!.d - skip, pts[i]!.d - skip]);
+  }
+  const cut = pts.slice(first, last + 1).map((x) => x.p);
+  return { path: cut.length > 1 ? cut : [cut[0]!, cut[0]!], skip, seen: ranges, lastSeen: pts[last]!.p };
+}
+
+/**
+ * F6P6: where a viewer was at a moment (ms), and what they saw from there: before their last walk began, its start;
+ * during it, the point it had reached (to the nearest 5 ft); after it, where they stand. Views are worked out once each.
+ */
+export function viewerAt(walk: { path: Point[]; feetPerSecond: number; startedAt?: number } | null, at: Point, view: (p: Point) => Point[]): (ms: number) => { from: Point; polygon: Point[] } {
+  const cache = new Map<string, { from: Point; polygon: Point[] }>();
+  const of = (p: Point) => { const k = `${p.x},${p.y}`; let v = cache.get(k); if (!v) cache.set(k, (v = { from: p, polygon: view(p) })); return v; };
+  if (!walk || walk.path.length < 2 || walk.startedAt === undefined) return () => of(at);
+  const legs = walk.path.slice(1).map((p, i) => ({ a: walk.path[i]!, b: p, len: Math.hypot(p.x - walk.path[i]!.x, p.y - walk.path[i]!.y) }));
+  const total = legs.reduce((n, l) => n + l.len, 0);
+  return (ms) => {
+    const d = ((ms - walk.startedAt!) / 1000) * walk.feetPerSecond;
+    if (d <= 0) return of(walk.path[0]!);
+    if (d >= total) return of(at);
+    let left = Math.round(d / 5) * 5;
+    for (const l of legs) {
+      if (left <= l.len) { const k = l.len ? left / l.len : 0; return of({ x: l.a.x + (l.b.x - l.a.x) * k, y: l.a.y + (l.b.y - l.a.y) * k }); }
+      left -= l.len;
+    }
+    return of(at);
+  };
+}
+
+/** F6P6: the zones a walk comes into along `path` (feet), each once, checked every 2.5 ft as firstStop does. */
+function passedBy<Z extends Zone>(path: Point[], zones: Z[], token: number, side: "party" | "hostile"): Z[] {
+  const out: Z[] = [];
+  const g = (p: Point) => ({ x: p.x / 5, y: p.y / 5 });
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!, b = path[i]!;
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2.5));
+    let from = a;
+    for (let k = 1; k <= n; k++) {
+      const to = { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
+      for (const z of firedByStep(zones.filter((x) => !out.includes(x)), token, side, g(from), g(to))) out.push(z);
+      from = to;
+    }
+  }
+  return out;
 }
 
 /** The level's walls and closed doors (what blocks sight and walking), in feet. */

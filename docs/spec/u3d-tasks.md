@@ -194,4 +194,5 @@ initials only as a fallback (I, task 8); hover names and auto-pan (K); and the L
 deferral in Q5. The GM shows or hides each layer, players never get GM-only layers, and the choice is saved for each
 level. Side-on maps are descoped, and the grid stays dropped.
 Picked up from F6P (docs/spec/f6-parity.md, Deferred, parity 22): the same token art on the play screen's tokens, for the
-GM, players and spectators (F6P4 left the play screen with initials).
+GM, players and spectators (F6P4 left the play screen with initials). From F6P6 (Loren, 2026-12-20): the trigger and hazard
+editors offer the old app's three choices, once (then spent), once for each creature, and every time.
