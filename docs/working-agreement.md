@@ -21,6 +21,8 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 - **In-progress work first.** What's under Approved in BACKLOG.md is finished before anything under Proposed starts.
 - **A detailed summary before each Proposed item.** What will be done, what the GM or player will see, what's left
   out, and how it will be checked. Loren approves it before any work begins; the row then moves to Approved.
+- **The order now** (Loren, 2026-12-20): F6P's slices 7–9, then the system bundle (SYS) until today's rules run from
+  it, then F6c onward written as system rules.
 - BACKLOG.md's sections: **Approved** (to finish, in order), **Proposed** (ranked; none started without approval),
   **Done**.
 - **The old app is the functional spec** (Loren, 2026-12-18: it was functionally mature and lacked only a common
