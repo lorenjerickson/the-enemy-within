@@ -53,6 +53,8 @@ export const LevelFields = z.object({
   background: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   /** Overall light, 0 (dark) to 1 (full). */
   illumination: z.number().min(0).max(1),
+  /** SYS3: the map's size in feet, as the editor works it out from the image and its scale (none until it's saved). Sight reaches to its far corner. */
+  mapFeet: z.object({ width: z.number().positive().max(1_000_000), height: z.number().positive().max(1_000_000) }).nullable(),
 });
 export type LevelFields = z.infer<typeof LevelFields>;
 
@@ -65,7 +67,7 @@ export type Level = z.infer<typeof Level>;
 
 /** A new level goes above or below one of its location's levels (or is the first). */
 export const CreateLevel = z.object({
-  fields: LevelFields.omit({ position: true }).partial({ description: true, perspective: true, figureHeight: true, map: true, pixelsPerFoot: true, background: true, illumination: true }),
+  fields: LevelFields.omit({ position: true }).partial({ description: true, perspective: true, figureHeight: true, map: true, pixelsPerFoot: true, background: true, illumination: true, mapFeet: true }),
   place: z.object({ next: Id, side: z.enum(["above", "below"]) }).nullable(),
 });
 export type CreateLevel = z.infer<typeof CreateLevel>;
@@ -74,5 +76,5 @@ export type ChangeLevel = z.infer<typeof ChangeLevel>;
 
 /** What a new level starts with when the GM doesn't say. */
 export const LEVEL_DEFAULTS = {
-  description: "", perspective: "overhead", figureHeight: 6, map: null, pixelsPerFoot: null, background: "#1f2937", illumination: 1,
+  description: "", perspective: "overhead", figureHeight: 6, map: null, pixelsPerFoot: null, background: "#1f2937", illumination: 1, mapFeet: null,
 } as const satisfies Partial<LevelFields>;

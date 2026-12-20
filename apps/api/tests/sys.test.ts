@@ -62,3 +62,11 @@ test("SYS3: speeds, the walking pace, what blocks a walk and what holds one, fro
   assert.equal(theSystem.zoneOnce("trigger", { once: false }), false);
   assert.deepEqual(theSystem.walkWords(), { cantMove: "You can't move", cantRun: "You can't run" });
 });
+
+test("SYS3: sight rays reach the map's far corner, with no system limit", async () => {
+  const { rayFeet } = await import("../src/f6b.sight.ts");
+  assert.equal(rayFeet({ width: 300, height: 400 }, []), 500, "a saved map size: its diagonal");
+  assert.equal(rayFeet({ width: 6000, height: 8000 }, []), 10000, "past today's 2,500 ft on a big map");
+  assert.equal(Math.round(rayFeet(null, [])), 141, "no size saved, nothing on it: the 100 ft square");
+  assert.equal(rayFeet(null, [{ x: -50, y: 0 }, { x: 250, y: 400 }]), 500, "no size saved: past everything on the level");
+});

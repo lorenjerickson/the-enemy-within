@@ -28,7 +28,6 @@ const MoveTo = z.object({ to: z.object({ x: z.number().finite(), y: z.number().f
 
 /** How far anyone can see in the open, in feet (walls, closed doors and darkness cut it shorter). */
 /** F6P4: how far anyone sees, as the old app (500 grid squares of 5 ft, lib/sight.ts). */
-const SIGHT_FEET = 2500;
 
 /** F6P8 (the old app): the GM acting as a token: a creature they play, or a present player's character they watch. */
 export type Acting = { token: string; name: string; how: "playing" | "watching"; playAs: string | null };
@@ -410,15 +409,15 @@ export class SightController {
     const character = watching ?? (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId)?.character.id;
     const me = actor ? tokens.find((t) => t.id === actor.token) : character ? tokens.find((t) => t.of.kind === "character" && t.of.id === character) : undefined;
     if (!me) return { tokens: watching ? tokens : [], sight: null, watching: null, acting: null };
-    const { walls, sees } = await sightOn(this.repos, scope, me.level);
-    const polygon = visibilityPolygon(me.at, SIGHT_FEET, walls);
+    const { walls, sees, ray } = await sightOn(this.repos, scope, me.level, tokens);
+    const polygon = visibilityPolygon(me.at, ray, walls);
     const seen = (t: RunToken) => t.id === me.id || (t.level === me.level && sees(me.at, t.at, polygon));
     // F6b2 (bug 48): along the character's last walk, what it saw at each step, so the fog clears only as it gets there.
-    const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, SIGHT_FEET, walls) })) : null;
+    const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, ray, walls) })) : null;
     // F6P6 (the old replay, parity 23): another token's walk only along the stretches the character sees, from where it
     // stands or from anywhere along its own last walk; one that walks out of sight is shown until it leaves view.
     // Judged moment by moment, as the old replay: from where the character was when the other token was at each point.
-    const viewer = viewerAt(me.walk, me.at, (at) => visibilityPolygon(at, SIGHT_FEET, walls));
+    const viewer = viewerAt(me.walk, me.at, (at) => visibilityPolygon(at, ray, walls));
     const shown = tokens.flatMap((t) => {
       if (t.id === me.id) return [t];
       const end = seen(t);
@@ -435,7 +434,7 @@ export class SightController {
 }
 
 /** A level's sight rules (E6): its walls and closed doors, and whether a spot is seen from another (in line, and lit). */
-async function sightOn(repos: Repos, scope: RunScope, levelId: string) {
+async function sightOn(repos: Repos, scope: RunScope, levelId: string, tokens: { level: string; at: Point }[] = []) {
   const on = <T extends { links: { kind: string; to: unknown }[] }>(x: T) => x.links.some((l) => l.kind === "level" && l.to === levelId);
   const [structures, lights, level] = await Promise.all([
     repos.authoring.list(scope, "structure"), repos.authoring.list(scope, "light"), repos.authoring.get(scope, "level", levelId as never),
@@ -449,8 +448,22 @@ async function sightOn(repos: Repos, scope: RunScope, levelId: string) {
     return { kind: f.kind, x: f.at.x, y: f.at.y, radius: f.radius, angle: f.angle ?? 0, spread: f.spread ?? 360, on: f.on ?? true };
   });
   const illumination = Number((level?.fields as { illumination?: number } | undefined)?.illumination ?? 1);
-  const sees = (from: Point, at: Point, polygon = visibilityPolygon(from, SIGHT_FEET, walls)) => insidePolygon(at, polygon) && litAt(at, illumination, lit, walls);
-  return { walls, sees, structures: structures.filter(on) };
+  // SYS3: no sight limit: rays reach the map's far corner, and walls, doors and light do the rest.
+  const ray = rayFeet((level?.fields as { mapFeet?: { width: number; height: number } | null } | undefined)?.mapFeet ?? null,
+    [...walls.flatMap((w) => [w.a, w.b]), ...lit.map((l) => ({ x: l.x, y: l.y })), ...tokens.filter((t) => t.level === levelId).map((t) => t.at)]);
+  const sees = (from: Point, at: Point, polygon = visibilityPolygon(from, ray, walls)) => insidePolygon(at, polygon) && litAt(at, illumination, lit, walls);
+  return { walls, sees, ray, structures: structures.filter(on) };
+}
+
+/**
+ * SYS3 (Loren, 2026-12-20: no sight limit, the rays as long as the map): how far sight rays reach on a level, in feet.
+ * To the far corner of its map, its size as the level editor saved it with the scale. A level not saved since has
+ * none: then past everything on it (walls, lights, tokens) and the 100 ft square a level with no image draws.
+ */
+export function rayFeet(mapFeet: { width: number; height: number } | null, on: Point[]): number {
+  if (mapFeet) return Math.hypot(mapFeet.width, mapFeet.height);
+  const xs = [0, 100, ...on.map((p) => p.x)], ys = [0, 100, ...on.map((p) => p.y)];
+  return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
 }
 
 /** A stored area (feet) as the engine's zones have it (grid units, 1 = 5 ft); a thing at a spot has none. */
@@ -475,7 +488,7 @@ type WentOff = { zone: Cause & { kind: "trigger" | "hazard"; id: string }; when:
 async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Point[]): Promise<{ at: Point; done: Point[]; cause: Cause | null; leadsTo: string | null; wentOff: WentOff[] } | null> {
   const [tokens, events, triggers, hazards, levels, sight] = await Promise.all([
     tokensOf(repos, scope), repos.runs.read({ ...scope, as: "gm" } as RunScope),
-    repos.authoring.list(scope, "trigger"), repos.authoring.list(scope, "hazard"), repos.authoring.list(scope, "level"), sightOn(repos, scope, token.level),
+    repos.authoring.list(scope, "trigger"), repos.authoring.list(scope, "hazard"), repos.authoring.list(scope, "level"), sightOn(repos, scope, token.level, await tokensOf(repos, scope)),
   ]);
   const index = new Map(tokens.map((t, i) => [t.id, i + 1]));
   const firedFor = (id: string) => events.flatMap((r) => ((r.event.type === "WalkHeld" && r.event.cause.id === id) || (r.event.type === "WentOff" && r.event.zone.id === id) ? [index.get(r.event.token) ?? 0] : []));
@@ -504,7 +517,7 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
       cause: { kind: "link", id: s.id as string, name: levelName.get(to) || "another level" }, leadsTo: to }];
   });
   const others = tokens.filter((t) => t.id !== token.id && t.level === token.level && t.from !== "party");
-  const sees = token.from === "party" ? (at: Point) => { const p = visibilityPolygon(at, SIGHT_FEET, sight.walls); return others.filter((t) => sight.sees(at, t.at, p)).map((t) => t.name); } : undefined;
+  const sees = token.from === "party" ? (at: Point) => { const p = visibilityPolygon(at, sight.ray, sight.walls); return others.filter((t) => sight.sees(at, t.at, p)).map((t) => t.name); } : undefined;
   const me = index.get(token.id) ?? 0, side = token.from === "party" ? "party" as const : "hostile" as const;
   const stop = firstStop(path, { zones: zones.filter((z) => z.stops), links, token: me, side, sees });
   // F6P6: the others go off as the walk passes (up to where it stops), and, where it ends, those for ending a move there.

@@ -23,7 +23,7 @@ import { partsOn } from "./f4c.parts.ts";
  * answered with a signed address to show it.
  */
 
-const STORED = ["name", "description", "position", "perspective", "figureHeight", "pixelsPerFoot", "background", "illumination"] as const;
+const STORED = ["name", "description", "position", "perspective", "figureHeight", "pixelsPerFoot", "background", "illumination", "mapFeet"] as const;
 
 const pick = (links: FoldedLink[], kind: string) => links.filter((l) => l.kind === kind).map((l) => l.to as string);
 const origin = (f: { overlaid: boolean; origin: string }) => (f.overlaid ? "changed-here" : f.origin === "campaign" ? "campaign" : "world") as Level["origin"];
@@ -45,7 +45,7 @@ function levelFields(f: FoldedArtifact<"level">): LevelFields {
   return {
     name: f.fields.name, description: or("description"), location: pick(f.links, "location")[0] ?? "",
     position: (raw.position as number | undefined) ?? 0, perspective: or("perspective"), figureHeight: or("figureHeight"),
-    map: pick(f.links, "map")[0] ?? null, pixelsPerFoot: or("pixelsPerFoot"), background: or("background"), illumination: or("illumination"),
+    map: pick(f.links, "map")[0] ?? null, pixelsPerFoot: or("pixelsPerFoot"), background: or("background"), illumination: or("illumination"), mapFeet: or("mapFeet"),
   };
 }
 

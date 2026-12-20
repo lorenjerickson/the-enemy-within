@@ -26,7 +26,7 @@ type Editable = Omit<LevelFields, "location" | "position">;
 const KEYS: (keyof Editable)[] = ["name", "description", "perspective", "figureHeight", "map", "pixelsPerFoot", "background", "illumination"];
 const LABELS: Record<keyof Editable, string> = {
   name: "Name", description: "Description", perspective: "Seen", figureHeight: "Figure height", map: "Map image",
-  pixelsPerFoot: "Scale", background: "Background", illumination: "Light",
+  pixelsPerFoot: "Scale", background: "Background", illumination: "Light", mapFeet: "Map size",
 };
 const PERSPECTIVES: [Perspective, string][] = [["overhead", "From above"], ["portrait", "Side-on"], ["scenic", "Scenic (a picture, nothing to measure)"]];
 const editable = (f: LevelFields): Editable => Object.fromEntries(KEYS.map((k) => [k, f[k]])) as Editable;
@@ -120,7 +120,10 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   const save = (over: Level = loaded, mine?: Partial<Editable>) =>
     start(async () => {
       setNote(null);
-      const wanted = mine ?? changes();
+      // SYS3: the map's size in feet goes with every save that changes it, so sight reaches to its far corner.
+      const had = over.fields.mapFeet;
+      const resized = size && (!had || had.width !== size.width || had.height !== size.height) ? { mapFeet: size } : {};
+      const wanted = { ...(mine ?? changes()), ...resized };
       const r = await saveLevel(scope, over, wanted);
       if (r.ok) {
         setLoaded(r.value);
