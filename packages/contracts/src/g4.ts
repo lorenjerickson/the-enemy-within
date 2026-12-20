@@ -121,7 +121,7 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("check"), name: z.string(), roll: z.string(), total: z.number(), revealed: z.boolean() }),
     z.object({ type: z.literal("objective-state"), how: z.enum(["assigned", "succeeded", "failed"]), name: z.string() }),
     /** F4e: the run's tokens set out from the placements and the party's start, when it's made or updated (GM only). */
-    z.object({ type: z.literal("tokens"), why: z.enum(["made", "updated", "joined", "left"]), count: z.number().int().nonnegative() }),
+    z.object({ type: z.literal("tokens"), why: z.enum(["made", "updated", "joined", "left", "placed"]), count: z.number().int().nonnegative(), name: z.string().default("") }),
     z.object({ type: z.literal("health"), name: z.string(), how: z.enum(["rolled", "damage", "heal", "temporary", "restore"]), amount: z.number(), current: z.number(), temporary: z.number(), rolls: z.array(z.number()) }),
   ]),
 });
@@ -277,6 +277,8 @@ export const Sight = z.object({
   /** F6P8 (the old app): the GM acting as a token: a creature they play (through its eyes), or a present player's
    * character they watch (look, don't touch); playAs: that player's id when the GM plays for them (Play as). */
   acting: z.object({ token: z.string(), name: z.string(), how: z.enum(["playing", "watching"]), playAs: z.string().nullable() }).nullable().default(null),
+  /** F6P9 (the old app): for the GM in a session, the party's start area and the players' characters still to place. */
+  place: z.object({ level: z.string(), a: Pt, b: Pt, who: z.array(z.object({ character: z.string(), name: z.string(), player: z.string() })) }).nullable().default(null),
   level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })),
     /** F6P4 (the old play map): the level's map image, to its scale (image pixels per foot), and its tiles, in feet. */
     map: z.object({ url: z.string(), pixelsPerFoot: z.number() }).nullable().default(null),

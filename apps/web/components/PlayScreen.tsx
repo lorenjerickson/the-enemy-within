@@ -4,7 +4,7 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
 import type { Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
-import { answerLink, moveToken, partyNow, pingSpot, putToken, settleHold, sightOf } from "../app/run-actions";
+import { answerLink, moveToken, partyNow, pingSpot, placeCharacter, putToken, settleHold, sightOf } from "../app/run-actions";
 import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
 import { NONE_PLAYED } from "../lib/sessionWords";
@@ -12,7 +12,7 @@ import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/
 import { along, lengthOf, type Walking } from "../lib/walkView";
 import { pressTile, tileLabel, tileNote, tileTitle, type WalkMode } from "../lib/actionWords";
 import { imHere } from "../app/players-actions";
-import { actingLine, holdReason, linkWords, pingWords } from "../lib/runWords";
+import { actingLine, holdReason, linkWords, pingWords, placeLine } from "../lib/runWords";
 
 /** F6b4b, as the old app had them: press and hold this long (without moving) to ping; how long a ping shows (ms). */
 const HOLD_MS = 500;
@@ -72,6 +72,8 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   // F6P8: the token the GM is holding to lift, then the one lifted and where it's dragged (dropped there at once).
   const lift = useRef<{ timer: ReturnType<typeof setTimeout>; id: string } | null>(null);
   const [lifted, setLifted] = useState<{ id: string; at: Point } | null>(null);
+  // F6P9 (the old app): who the GM places next in the party's start (first still to place unless they chose another).
+  const [placingId, setPlacingId] = useState<string | null>(null);
   const dropped = useRef(false);
   const [rings, setRings] = useState<{ id: string; name: string; gm: boolean; at: Point; until: number }[]>([]);
   const watching = useRef<string | null>(null);
@@ -197,6 +199,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   const atTable = (party?.present.length ?? 0) + spectators.length + 1;
   const held = (id: string | null) => !!id && sight.holds.some((h) => h.token === id);
   const watchingOnly = sight.acting?.how === "watching";
+  const placing = acts ? (sight.place?.who.find((c) => c.character === placingId) ?? sight.place?.who[0] ?? null) : null;
   const canMove = !!mover && !held(mover) && !watchingOnly && (acts || status === "in-session");
   // F6b4a: "Go to …?" for the picked token (the GM's any; a player's their own), and the creatures' for the GM.
   // F6P8 (the old app, parity 52): the GM answers only as the token they act as, never for a present player.
@@ -303,6 +306,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     if (panned.current) { panned.current = false; return; } // a drag panned: nor is this
     if (dropped.current) { dropped.current = false; return; } // a token was dropped: nor is this
     const to = spotOf(e);
+    if (to && placing) return void place(placing.character, to);
     if (!to || !canMove) return;
     if (!acts) {
       if (!mode) return; // a player walks with Move (or Run) on
@@ -333,6 +337,13 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     setProblem(null);
     setSight(r.value);
   }
+  async function place(character: string, at: Point) {
+    const r = await placeCharacter(run, character, at);
+    if (!r.ok) return setProblem(r.message);
+    setProblem(null);
+    setPlacingId(null);
+    setSight(r.value);
+  }
   async function walkTo(to: Point, running: boolean) {
     if (!mover) return;
     const r = await moveToken(run, mover, to, playing?.userId, running, acting ?? undefined);
@@ -348,6 +359,15 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
         <span className={`chip ${gm ? "chip-amber" : "chip-teal"}`}>{gm ? "GM" : view.viewer === "player" ? "Player" : "Spectator"}</span>
         <span className="chip">{state}</span>
         {sight.watching && <span className="chip chip-teal">Watching as {sight.watching}</span>}
+        {placing && sight.place && (
+          // F6P9 (the old app): "Place the party." over the map, a button for each still to place.
+          <span className="play-place row" role="status">
+            <span><strong>Place the party.</strong> {placeLine(placing)}</span>
+            {sight.place.who.map((c) => (
+              <button key={c.character} type="button" className={`small${c.character === placing.character ? "" : " secondary"}`} aria-pressed={c.character === placing.character} onClick={() => setPlacingId(c.character)}>{c.name}</button>
+            ))}
+          </span>
+        )}
         {sight.acting && (
           <span className="play-acting row" role="status">
             <span className={`chip ${sight.acting.how === "watching" ? "chip-amber" : "chip-teal"}`}>{actingLine(sight.acting)}</span>
@@ -453,6 +473,10 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
             ))}
             <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="url(#play-grid)" />
             {gm && showWalls && level.walls.map((s, i) => <line key={i} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} className={s.door ? (s.open ? "play-door open" : "play-door") : "play-wall"} />)}
+            {placing && sight.place && sight.place.level === level.id && (
+              <rect className="play-start" x={Math.min(sight.place.a.x, sight.place.b.x)} y={Math.min(sight.place.a.y, sight.place.b.y)}
+                width={Math.abs(sight.place.a.x - sight.place.b.x)} height={Math.abs(sight.place.a.y - sight.place.b.y)} />
+            )}
             {target && <g className="play-target"><circle cx={target.x} cy={target.y} r={1.6} /><circle cx={target.x} cy={target.y} r={0.3} /></g>}
             {(lifted ? tokens.map((t) => (t.id === lifted.id ? { ...t, at: lifted.at } : t)) : tokens).map((t, i) => (
               <g key={t.id} data-token={t.id} className={`play-token ${t.id === (chosen ?? mineId) ? "picked" : t.from === "party" ? "party" : "other"}${lifted?.id === t.id ? " lifted" : ""}`} role="button" aria-label={t.name}

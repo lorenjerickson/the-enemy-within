@@ -18,7 +18,7 @@ export async function tokensOf(repos: Repos, scope: RunScope): Promise<SeenToken
     const e = r.event;
     if (e.type === "TokensPlaced") {
       const before = new Map(tokens.map((t) => [t.id, t]));
-      tokens = e.tokens.map((t) => (e.why === "joined" || e.why === "left") && before.has(t.id) ? before.get(t.id)! : { ...t, walk: null });
+      tokens = e.tokens.map((t) => (e.why === "joined" || e.why === "left" || e.why === "placed") && before.has(t.id) ? before.get(t.id)! : { ...t, walk: null });
     } else if (e.type === "TokenMoved" && e.put) {
       tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.level, at: e.path[e.path.length - 1]!, walk: null } : t);
     } else if (e.type === "TokenMoved") {
@@ -39,17 +39,29 @@ export async function partyTokenChange(repos: Repos, run: RunScope, character: {
   const now = await tokensOf(repos, run);
   const has = now.some((t) => t.of.kind === "character" && t.of.id === character.id);
   if (how === "left") return has ? { type: "TokensPlaced", why: "left", tokens: now.filter((t) => !(t.of.kind === "character" && t.of.id === character.id)) } : null;
-  if (has) return null;
+  // F6P9 (the old app): a joining character isn't set out; the GM places them in the start area (toPlace).
+  return null;
+}
+
+
+/** F6P9 (the old app): in a session, the party's start and the players' characters with no token yet, for the GM. */
+export async function toPlace(repos: Repos, run: RunScope, members: { userId: string; player: string; character: { id: string; name: string } }[]) {
   const start = (await repos.authoring.list(run, "party_start"))[0];
   const level = start?.links.find((l) => l.kind === "level")?.to as string | undefined;
   if (!start || !level) return null;
+  const now = await tokensOf(repos, run);
+  const who = members.filter((m) => !now.some((t) => t.of.kind === "character" && t.of.id === m.character.id))
+    .map((m) => ({ character: m.character.id, name: m.character.name, player: m.player }))
+    .sort((x, y) => x.player.localeCompare(y.player) || x.name.localeCompare(y.name));
+  if (!who.length) return null;
   const f = start.fields as { a: Point; b: Point };
-  const x0 = Math.min(f.a.x, f.b.x), y0 = Math.min(f.a.y, f.b.y), across = Math.max(1, Math.floor(Math.abs(f.a.x - f.b.x) / 5));
-  const taken = new Set(now.filter((t) => t.level === level).map((t) => `${t.at.x},${t.at.y}`));
-  let i = 0;
-  const spot = () => ({ x: x0 + 2.5 + (i % across) * 5, y: y0 + 2.5 + Math.floor(i / across) * 5 });
-  while (taken.has(`${spot().x},${spot().y}`)) i++;
-  const token: RunToken = { id: `party:${character.id}`, level, at: spot(), name: character.name, of: { kind: "character", id: character.id }, from: "party" };
-  return { type: "TokensPlaced", why: "joined", tokens: [...now, token] };
+  return { level, a: f.a, b: f.b, who, tokens: now };
 }
 
+/** F6P9 (the old app): where a token placed at `at` stands, kept wholly inside the start area (null: outside it). */
+export function inStart(at: Point, a: Point, b: Point): Point | null {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  if (at.x < x0 || at.x > x1 || at.y < y0 || at.y > y1) return null;
+  const keep = (v: number, lo: number, hi: number) => (hi - lo < 5 ? (lo + hi) / 2 : Math.min(Math.max(v, lo + 2.5), hi - 2.5));
+  return { x: keep(at.x, x0, x1), y: keep(at.y, y0, y1) };
+}

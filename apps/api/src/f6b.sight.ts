@@ -18,10 +18,11 @@ import { keptOut, partyOf, recordInRun } from "./f3c.players.ts";
 
 /** F6P1: what a player the GM kept out is told when they try to play (the old app's lobby wording). */
 const LEFT_OUT = "The GM has left you out of this session.";
-import { tokensOf, type SeenToken } from "./f6b.tokens.ts";
+import { inStart, tokensOf, toPlace, type SeenToken } from "./f6b.tokens.ts";
 
 
 /** F6P5: `run` walks at the token's running speed (the old Run tile). */
+const PlaceAt = z.object({ character: z.string().min(1), at: z.object({ x: z.number().finite(), y: z.number().finite() }) });
 const MoveTo = z.object({ to: z.object({ x: z.number().finite(), y: z.number().finite() }), run: z.boolean().optional() });
 
 /** How far anyone can see in the open, in feet (walls, closed doors and darkness cut it shorter). */
@@ -41,6 +42,8 @@ export type Sight = {
   watching: string | null;
   /** F6P8: the GM acting as a token (the old app's click on a token). */
   acting: Acting | null;
+  /** F6P9: for the GM in a session, the party's start area and the players' characters still to place. */
+  place: { level: string; a: Point; b: Point; who: { character: string; name: string; player: string }[] } | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
   level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[]; map: { url: string; pixelsPerFoot: number } | null; tiles: { url: string; x: number; y: number; width: number; height: number; rotation: number }[] } | null;
   /** F6b3: walks held for the GM, in order (a player gets only their own, without its cause). */
@@ -299,6 +302,35 @@ export class SightController {
     return { ...scope, as: "player", userId: playing as never };
   }
 
+  /** F6P9 (the old app): who's still to be placed in the party's start, for the GM during a session (the GM's own
+   * characters aren't the party's: they're placed on the map in the editor). */
+  private async place(scope: RunScope): Promise<Sight["place"]> {
+    if (scope.as !== "gm") return null;
+    if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") return null;
+    const p = await toPlace(this.repos, scope, (await partyOf(this.repos, scope)).members);
+    return p && { level: p.level, a: p.a, b: p.b, who: p.who };
+  }
+
+  /** F6P9 (the old app's "Place the party"): the GM clicks inside the green start area to place a character there. */
+  @Post("place")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async placeOne(@Req() req: unknown, @Body() body: unknown): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    if (scope.as !== "gm") throw refused("not-gm", "Only the GM places the party.");
+    const { character, at } = PlaceAt.parse(body);
+    if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You place the party once the session begins.");
+    const members = (await partyOf(this.repos, scope)).members;
+    const p = await toPlace(this.repos, scope, members);
+    const who = p?.who.find((w) => w.character === character);
+    if (!p || !who) throw refused("placed", "They're on the map already.");
+    const spot = inStart(at, p.a, p.b);
+    if (!spot) throw refused("outside", "Click inside the green start area.");
+    const token: RunToken = { id: `party:${character}`, level: p.level, at: spot, name: who.name, of: { kind: "character", id: character }, from: "party" };
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "TokensPlaced", why: "placed", name: who.name, tokens: [...p.tokens.map((t) => ({ id: t.id, level: t.level, at: t.at, name: t.name, of: t.of, from: t.from })), token] });
+    return this.sightFor(scope);
+  }
+
   /** F6P8 (the old app): who the GM is acting as: a creature (played, through its eyes) or a party character (watched;
    * playAs when the GM plays for that player this session, as "Play as"). */
   private async actor(scope: RunScope, acting?: string): Promise<Acting | null> {
@@ -315,8 +347,9 @@ export class SightController {
   private async sightFor(scope: RunScope, watch?: string, acting?: string): Promise<Sight> {
     // F6b2 (map parity J): the GM can watch the map as one character sees it.
     const watching = scope.as === "gm" && watch && !acting ? watch : null;
-    const seen = await this.seen(scope, watching, await this.actor(scope, acting));
-    const id = seen.sight?.level ?? seen.tokens[0]?.level;
+    const seen0 = await this.seen(scope, watching, await this.actor(scope, acting));
+    const seen = { ...seen0, place: await this.place(scope) };
+    const id = seen.sight?.level ?? (seen.place && !seen0.acting && !watching ? seen.place.level : seen.tokens[0]?.level);
     if (!id) return { ...seen, level: null, holds: await this.holds(scope), offers: await this.offers(scope), pings: [] };
     const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);
     // Map parity F: wall, door and window lines are the GM's (shown with "Show wall lines"); players and spectators
@@ -369,7 +402,7 @@ export class SightController {
     return all.filter((h) => h.token === `party:${character}`).map((h) => ({ id: h.hold, token: h.token, name: h.name, at: h.at, cause: null }));
   }
 
-  private async seen(scope: RunScope, watching: string | null = null, actor: Acting | null = null): Promise<Omit<Sight, "level" | "holds" | "offers" | "pings">> {
+  private async seen(scope: RunScope, watching: string | null = null, actor: Acting | null = null): Promise<Omit<Sight, "level" | "holds" | "offers" | "pings" | "place">> {
     const tokens = await tokensOf(this.repos, scope);
     if (scope.as === "gm" && !watching && !actor) return { tokens, sight: null, watching: null, acting: null };
     if (scope.as !== "player" && scope.as !== "gm") return { tokens: tokens.filter((t) => t.from === "party"), sight: null, watching: null, acting: null };

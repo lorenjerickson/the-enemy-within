@@ -25,6 +25,9 @@ export function duration(seconds: number) {
 /** F6P7: whether an entry is shown in the log: the old app's had no line for reaching a level link or staying. */
 export const inLog = (e: LogEntry) => !(e.what.type === "level-link" && (e.what.how === "reached" || e.what.how === "stayed"));
 
+/** F6P9: the old "Place the party" prompt's words. */
+export const placeLine = (c: { name: string; player: string }) => `Click inside the green start area to place ${c.name} (${c.player}).`;
+
 /** F6P8: the old acting-as bar's words. */
 export const actingLine = (a: { name: string; how: "playing" | "watching" }) =>
   a.how === "watching" ? `Watching ${a.name} (they're playing: look, don't touch)` : `Playing as ${a.name}`;
@@ -49,7 +52,7 @@ export function logLine(e: LogEntry): string {
     case "corrected": return `Correction: ${w.note}`;
     case "session-ended": return `Session ${w.session} ended${w.summary ? `: ${w.summary}` : ""}`;
     case "run-ended": return "The run ended";
-    case "tokens": return w.why === "joined" ? "A token set out at the party's start for a joining character" : w.why === "left" ? "A leaving character's token taken off the map"
+    case "tokens": return w.why === "placed" ? `${w.name} was placed` : w.why === "joined" ? "A token set out at the party's start for a joining character" : w.why === "left" ? "A leaving character's token taken off the map"
       : `${w.count} token${w.count === 1 ? "" : "s"} set out on the map${w.why === "updated" ? " again, from the new version" : ""}`;
     case "rebased": return `Updated to version ${w.to}${w.conflicts ? `. Conflicts: your own version is kept (${w.conflicts})` : ""}`;
     case "health": {

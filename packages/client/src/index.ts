@@ -415,6 +415,8 @@ export function wanderlustClient(o: ClientOptions) {
     /** F6P3: the run's sessions, the latest first (its GM only). */
     sessions: () => call("GET", `${run(worldId, campaignId, runId)}/sessions`, RunSessions),
     moveToken: (token: string, to: { x: number; y: number }, playing?: string, running?: boolean, acting?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move${actAs(playing, acting)}`, Sight, running ? { to, run: true } : { to }),
+    /** F6P9: the GM places a party character in the start area (the old "Place the party"). */
+    placeCharacter: (character: string, at: { x: number; y: number }) => call("POST", `${run(worldId, campaignId, runId)}/sight/place`, Sight, { character, at }),
     /** F6P8: the GM puts a token down at once (the old hold and drag). */
     putToken: (token: string, to: { x: number; y: number }) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/put`, Sight, { to }),
     /** F6b3: the GM settles a held walk: carry on, stop there, or step in with a note. */
