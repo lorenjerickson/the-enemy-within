@@ -62,6 +62,12 @@ export async function moveToken(run: RunAddress, token: string, to: { x: number;
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 
+/** F6P9: the GM places a party character inside the green start area (the old "Place the party"). */
+export async function placeCharacter(run: RunAddress, character: string, at: { x: number; y: number }): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).placeCharacter(character, at);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
 /** F6P8: the GM puts a token down at once (the old hold and drag: no route, no traps). */
 export async function putToken(run: RunAddress, token: string, to: { x: number; y: number }): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).putToken(token, to);

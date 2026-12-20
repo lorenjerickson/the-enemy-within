@@ -241,3 +241,12 @@ log showing only "NAME went to X". It defers nothing new; level links are on "To
 Slice 8's decisions (Loren, 2026-12-20): approved (a) "Move here" goes, "if this only means a GM moving a token": the
 GM moves a token by holding and dragging it, or by acting as it and clicking; players keep their own Move and Run;
 (b) "Watch as" stays beside clicking a token; (c) the acting-as bar follows the documented design, with the old words.
+
+Slice 9's decisions (Loren, 2026-12-20: "slice 9 is approved, continue"): approved (a) the "Place the party" prompt in
+any session whenever a player's character has no token (the old app asked only in the first session); (b) runs under
+way keep their tokens; (c) the prompt in the documented design, with the old words. Slice 9 builds: no character set
+out automatically (when a run is made or a player joins; the GM's own characters are placed in the map editor); for the
+GM in a session, the start's level, the green start area and "Place the party. Click inside the green start area to
+place NAME (PLAYER).", a button for each still to place; a click inside places them, kept wholly inside the area ("NAME
+was placed" in the GM's log); outside: "Click inside the green start area."; updating a run's version keeps placed
+characters where they are. It defers nothing new.

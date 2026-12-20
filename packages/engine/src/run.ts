@@ -55,7 +55,8 @@ export type RunEvent =
   /** F3d2 (decision 9): the GM changed a character's health in the run; `current` and `temporary` are what it is now. */
   | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number }
   /** F4e (D8): the run's tokens, worked out from the placements and the party's start of the version it reads, when it's made or updated. */
-  | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left"; tokens: RunToken[] }
+  /** placed (F6P9, the old app): the GM placed a party character in the start area; name is theirs. */
+  | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left" | "placed"; tokens: RunToken[]; name?: string }
   /** F6b2: a token walked a route (its first point where it was, its last where it stopped), at a pace, moved by whom. */
   /** put (F6P8, the old app's drag): the GM put it there at once: no route, no traps, no walk to play. */
   | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string; put?: boolean }

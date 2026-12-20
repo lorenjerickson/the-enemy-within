@@ -24,7 +24,7 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "RunCharacterWritten": return { type: "character", how: e.made ? "made" : "changed", name: typeof e.fields.name === "string" ? e.fields.name : null };
     case "RunCharacterGivenBack": return { type: "character", how: "given-back", name: null };
     case "CharacterHealthRolled": return { type: "health", name: e.name, how: "rolled", amount: e.max, current: e.max, temporary: 0, rolls: e.rolls };
-    case "TokensPlaced": return { type: "tokens", why: e.why, count: e.tokens.length };
+    case "TokensPlaced": return { type: "tokens", why: e.why, count: e.tokens.length, name: e.name ?? "" };
     case "WalkHeld": return { type: "held", name: e.name, cause: { kind: e.cause.kind, name: e.cause.name } };
     case "WentOff": return { type: "went-off", name: e.name, kind: e.zone.kind, what: e.zone.name };
     case "HoldSettled": return { type: "settled", name: e.name, how: e.how, note: e.note };
