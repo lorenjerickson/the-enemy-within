@@ -60,6 +60,19 @@ export const theSystem = {
   whyNot: equipment.whyNot,
   /** SYS2b: the system's equipment rules, as gearProblems takes them. */
   gearRules: (): GearRules => equipment,
+  /** SYS3: a creature's speeds in ft/s, from its movement (none set: the system's defaults). */
+  speeds: (movement: unknown): { walking: number; running: number; swimming: number } => ({
+    walking: sys.formula("speedOf")(movement ?? null, "walking"), running: sys.formula("speedOf")(movement ?? null, "running"), swimming: sys.formula("speedOf")(movement ?? null, "swimming"),
+  }),
+  /** SYS3: how fast a walk plays out, in ft/s (never 0). */
+  walkingPace: (movement: unknown): number => sys.formula("walkingPace")(movement ?? null),
+  /** SYS3: whether terrain with these traits blocks a walker with these speeds. */
+  blocksWalking: (traits: string[] | undefined, speeds: Record<string, number>): boolean => sys.formula("blocksWalking")(traits ?? [], speeds),
+  /** SYS3: whether a trigger or hazard holds a walk for the GM, and whether it goes off only once. */
+  zoneStops: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneStops")(kind, zone),
+  zoneOnce: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneOnce")(kind, zone),
+  /** SYS3: the system's walking refusals. */
+  walkWords: () => (turnOfTheCentury.moving as { words: { cantMove: string; cantRun: string } }).words,
   /** At 0 health a character is down (the system's isDown). */
   isDown: (h: Health): boolean => sys.formula("isDown")(being({}, h)),
 };

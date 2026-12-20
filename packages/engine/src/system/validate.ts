@@ -8,7 +8,7 @@
  * - every name an expression uses is known where it is used: a formula's parameters, the system's formulas, the
  *   platform functions the bundle declares under `requiresPlatform.functions`, and, in a rule, the fields and roles of
  *   the events it hears, its inputs, its lets and what its steps set (`thrown` after a throw, `saved` and `saveTotal`
- *   after a save, a forEach's `as` inside it), and the bundle's own data (`lists`, `time`, `round`, `progression`, `equipment`).
+ *   after a save, a forEach's `as` inside it), and the bundle's own data (`lists`, `time`, `round`, `progression`, `equipment`, `moving`).
  */
 import { freeNames, parse } from "./expr.ts";
 
@@ -25,7 +25,7 @@ type BundleLike = {
 };
 
 /** Names the interpreter itself gives every expression: the dice functions it runs, and the bundle's own data. */
-export const INTERPRETER_NAMES = ["roll", "kept", "lists", "time", "round", "progression", "equipment"];
+export const INTERPRETER_NAMES = ["roll", "kept", "lists", "time", "round", "progression", "equipment", "moving"];
 
 /** The platform functions a bundle declares: "name(args)" keys, or bare names in a list. */
 export function declaredPlatformFunctions(b: BundleLike): string[] {

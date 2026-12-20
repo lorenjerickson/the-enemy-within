@@ -39,3 +39,26 @@ test("health from the system: changes, down, and a reason for a bad amount", () 
   assert.equal(theSystem.isDown({ max: 20, current: 0, temporary: 0 }), true);
   assert.equal(theSystem.isDown(h), false);
 });
+
+test("SYS3: speeds, the walking pace, what blocks a walk and what holds one, from the system", () => {
+  assert.deepEqual(theSystem.speeds(undefined), { walking: 5, running: 10, swimming: 0 }, "no movement set: the defaults");
+  const m = { walking: { value: 30, dist: "ft", per: "round" }, swimming: { value: 2, dist: "m", per: "s" } };
+  assert.deepEqual(theSystem.speeds(m), { walking: 5, running: 0, swimming: 2 * 3.28084 }, "movement set: a speed it doesn't list is 0");
+  assert.equal(theSystem.walkingPace(m), 5);
+  assert.equal(theSystem.walkingPace({ walking: { value: 0, dist: "ft", per: "s" } }), 5, "a walk still plays out");
+  assert.equal(theSystem.walkingPace({ walking: { value: 60, dist: "ft", per: "min" } }), 1);
+  const dry = { walking: 5, running: 10, swimming: 0 }, wet = { ...dry, swimming: 3 };
+  assert.equal(theSystem.blocksWalking(["impassable"], wet), true);
+  assert.equal(theSystem.blocksWalking(["deep"], dry), true);
+  assert.equal(theSystem.blocksWalking(["deep"], wet), false);
+  assert.equal(theSystem.blocksWalking(["difficult", "frozen"], dry), false);
+  assert.equal(theSystem.blocksWalking(undefined, dry), false);
+  assert.equal(theSystem.zoneStops("trigger", { steps: [{ do: "say" }, { do: "stop" }] }), true);
+  assert.equal(theSystem.zoneStops("trigger", { steps: [{ do: "say" }] }), false);
+  assert.equal(theSystem.zoneStops("hazard", { stops: true }), true);
+  assert.equal(theSystem.zoneStops("hazard", {}), false);
+  assert.equal(theSystem.zoneOnce("trigger", {}), true);
+  assert.equal(theSystem.zoneOnce("hazard", {}), false);
+  assert.equal(theSystem.zoneOnce("trigger", { once: false }), false);
+  assert.deepEqual(theSystem.walkWords(), { cantMove: "You can't move", cantRun: "You can't run" });
+});

@@ -1,3 +1,4 @@
+import { theSystem } from "./system.ts";
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
@@ -145,7 +146,7 @@ export class SightController {
     const speeds = await speedsOf(this.repos, scope, token);
     const pace = run ? speeds.running : speeds.walking;
     if (pace <= 0) throw refused(run ? "cant-run" : "cant-move", run ? WALK_WORDS.cantRun : WALK_WORDS.cantMove);
-    const walls = await walkBlockersOn(this.repos, scope, token.level, speeds.swimming > 0);
+    const walls = await walkBlockersOn(this.repos, scope, token.level, speeds);
     const path = shortestPath(token.at, to, walls, inSight);
     if (!path) throw refused("no-route", WALK_WORDS.noRoute);
     if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.sightFor(scope, undefined, acting);
@@ -185,7 +186,7 @@ export class SightController {
     if (!hold) throw refused("no-hold", "That walk isn't waiting any more.");
     const settled: RunEvent = { type: "HoldSettled", hold: hold.hold, token: hold.token, name: hold.name, how, note: how === "step-in" ? note : "" };
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === hold.token);
-    const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await walkBlockersOn(this.repos, scope, token.level, (await speedsOf(this.repos, scope, token)).swimming > 0), () => true) : null;
+    const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await walkBlockersOn(this.repos, scope, token.level, await speedsOf(this.repos, scope, token)), () => true) : null;
     const going = token && path && path.length >= 2 && Math.hypot(hold.to.x - token.at.x, hold.to.y - token.at.y) >= 0.1;
     await recordInRun(this.repos, this.queue, this.gateway, scope, going ? [settled, ...await this.walk(scope, token, path, hold.to)] : [settled]);
     return this.sightFor(signed(req).scope as RunScope);
@@ -485,10 +486,10 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
     ...hazards.filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; catches?: string[]; whom?: keyof typeof WHO; once?: boolean; stops?: boolean }, kind: "hazard" as const })),
   ].flatMap(({ t, f, kind }) => {
     // F6P6 (the old play/walk.ts): a trigger stops the walk only with a Stop step, a hazard only when set to stop.
-    const stops = kind === "trigger" ? ((f as { steps?: { do: string }[] }).steps ?? []).some((x) => x.do === "stop") : Boolean((f as { stops?: boolean }).stops);
+    const stops = theSystem.zoneStops(kind, f); // SYS3: the system says what holds a walk
     const area = areaOf(f.shape);
     const when = kind === "trigger" ? (f as { fires?: string[] }).fires ?? ["enter"] : (f as { catches?: string[] }).catches ?? ["enter"];
-    const once = f.once ?? kind === "trigger";
+    const once = theSystem.zoneOnce(kind, f);
     const firesWhen = [...(when.includes("enter") ? ["enter" as const] : []), ...(when.includes("end-move") ? ["end" as const] : [])];
     return area ? [{ area, firesWhen, who: WHO[f.whom ?? "everyone"] ?? "", often: once ? "once" as const : "always" as const,
       firedFor: firedFor(t.id), cause: { kind, id: t.id as string, name: String(f.name || "with no name") }, stops }] : [];
@@ -605,7 +606,7 @@ function passedBy<Z extends Zone>(path: Point[], zones: Z[], token: number, side
 /** F6P5: the old app's walking refusals (play/actions.ts). */
 export const WALK_WORDS = {
   noSession: "Only during a session", notOnMap: "You're not on the map yet", unseen: "You haven't seen that spot",
-  noRoute: "You can't get there", cantMove: "You can't move", cantRun: "You can't run",
+  noRoute: "You can't get there", ...theSystem.walkWords(),
 } as const;
 
 /**
@@ -613,14 +614,16 @@ export const WALK_WORDS = {
  * let sight through, not people), and the edges of terrain and of hazards that start active marked Impassable, or Deep
  * for someone who can't swim. Dormant hazards set off, and hazards switched in play, come with F6d and F6e.
  */
-export async function walkBlockersOn(repos: Repos, scope: RunScope, level: string, swims: boolean): Promise<Segment[]> {
+export async function walkBlockersOn(repos: Repos, scope: RunScope, level: string, walker: Record<string, number> | boolean): Promise<Segment[]> {
+  // The walker's speeds (true / false: whether it swims, and walks).
+  const speeds = typeof walker === "boolean" ? { walking: 5, running: 10, swimming: walker ? 5 : 0 } : walker;
   const onLevel = (f: { links: { kind: string; to: string }[] }) => f.links.some((l) => l.kind === "level" && l.to === level);
   const [structures, terrain, hazards] = await Promise.all([repos.authoring.list(scope, "structure"), repos.authoring.list(scope, "terrain"), repos.authoring.list(scope, "hazard")]);
   const lines = structures.filter(onLevel).flatMap((s) => {
     const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
     return f.kind === "wall" || f.kind === "window" || (f.kind === "door" && !f.open) ? [{ a: f.a, b: f.b }] : [];
   });
-  const blocks = (traits: string[] | undefined) => (traits ?? []).includes("impassable") || (!swims && (traits ?? []).includes("deep"));
+  const blocks = (traits: string[] | undefined) => theSystem.blocksWalking(traits, speeds); // SYS3: the system's terrain rules
   const areas = [
     ...terrain.filter(onLevel).map((t) => t.fields as { shape?: Shape; traits?: string[] }),
     ...hazards.filter(onLevel).map((h) => h.fields as { shape?: Shape; traits?: string[]; start?: string }).filter((h) => (h.start ?? "active") === "active"),
@@ -648,25 +651,15 @@ export async function speedsOf(repos: Repos, scope: RunScope, t: RunToken): Prom
   let creature = t.of.kind === "character" ? null : t.of.id;
   if (t.of.kind === "character") creature = ((await repos.authoring.get(scope, "character", t.of.id as never))?.links.find((l) => l.kind === "creature")?.to as string | undefined) ?? null;
   const c = creature ? await repos.authoring.get(scope, "creature", creature as never) : null;
-  const m = (c?.fields as { movement?: Record<string, { value: number; dist: string; per: string } | undefined> } | undefined)?.movement;
-  const fps = (k: string, fallback: number) => {
-    const v = m?.[k];
-    return v ? (v.value * (FEET[v.dist] ?? 1)) / (SECONDS[v.per] ?? 1) : m ? 0 : fallback;
-  };
-  return { walking: fps("walking", 5), running: fps("running", 10), swimming: fps("swimming", 0) };
+  return theSystem.speeds((c?.fields as { movement?: unknown } | undefined)?.movement); // SYS3: the system's speeds
 }
-
-const FEET: Record<string, number> = { ft: 1, yd: 3, m: 3.28084, mi: 5280, km: 3280.84 };
-const SECONDS: Record<string, number> = { s: 1, round: 6, min: 60, h: 3600 };
 
 /** How fast a token walks, in ft/s: its creature's (a character's through its creature), else 5 ft/s. */
 export async function walkingPace(repos: Repos, scope: RunScope, t: RunToken): Promise<number> {
   let creature = t.of.kind === "creature" ? t.of.id : null;
   if (t.of.kind === "character") creature = ((await repos.authoring.get(scope, "character", t.of.id as never))?.links.find((l) => l.kind === "creature")?.to as string | undefined) ?? null;
   const c = creature ? await repos.authoring.get(scope, "creature", creature as never) : null;
-  const w = (c?.fields as { movement?: { walking?: { value: number; dist: string; per: string } } } | undefined)?.movement?.walking;
-  const pace = w ? (w.value * (FEET[w.dist] ?? 1)) / (SECONDS[w.per] ?? 1) : 5;
-  return pace > 0 ? pace : 5;
+  return theSystem.walkingPace((c?.fields as { movement?: unknown } | undefined)?.movement); // SYS3
 }
 
 /** Points every 5 ft along a route (at most 24, ending where it stops), for what's seen on the way. */

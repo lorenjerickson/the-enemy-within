@@ -755,6 +755,34 @@
       "expr": "attributesOf(skill).length ? max(attributesOf(skill).map(a => attrMod(c, a))) : 0",
       "source": "packages/engine/src/attributes.ts"
     },
+    "speedOf(movement, kind)": {
+      "expr": "movement == none ? (moving.defaults[kind] ?? 0) : movement[kind] ? movement[kind].value * (moving.feetPer[movement[kind].dist] ?? 1) / (moving.secondsPer[movement[kind].per] ?? 1) : 0",
+      "source": "apps/api/src/f6b.sight.ts:647"
+    },
+    "walkingPace(movement)": {
+      "expr": "movement?.walking and speedOf(movement, 'walking') > 0 ? speedOf(movement, 'walking') : moving.defaults.walking",
+      "note": "How fast a walk plays out: never 0, so a token that can't walk still moves when the GM moves it.",
+      "source": "apps/api/src/f6b.sight.ts:663"
+    },
+    "traitProp(trait, prop)": {
+      "expr": "lists.terrainTrait.traits[trait] == none ? none : lists.terrainTrait.traits[trait].set?.[prop] ?? (lists.terrainTrait.traits[trait].extends ? traitProp(lists.terrainTrait.traits[trait].extends, prop) : none)",
+      "note": "A terrain trait's property, through what it extends."
+    },
+    "blocksWalking(traits, speeds)": {
+      "expr": "(traits ?? []).some(t => traitProp(t, 'routesAvoid') or (traitProp(t, 'movesWith') != none and not (speeds[traitProp(t, 'movesWith')] > 0)))",
+      "note": "Routes go around terrain that routesAvoid, and terrain that needs a speed the walker hasn't (Deep, for someone who can't swim).",
+      "source": "apps/api/src/f6b.sight.ts:616-630"
+    },
+    "zoneStops(kind, zone)": {
+      "expr": "kind == 'trigger' ? (zone.steps ?? []).some(x => x.do == 'stop') : zone.stops == true",
+      "note": "A trigger holds a walk for the GM only with a Stop step; a hazard only when set to stop. The others go off as the walker passes.",
+      "source": "apps/api/src/f6b.sight.ts:490"
+    },
+    "zoneOnce(kind, zone)": {
+      "expr": "zone.once ?? kind == 'trigger'",
+      "note": "Whether it goes off once (then it's spent, for anyone it's for) or every time: a trigger once unless set, a hazard every time.",
+      "source": "apps/api/src/f6b.sight.ts:493"
+    },
     "most(item)": {
       "expr": "item.maxStack ?? 1",
       "note": "How many of an item one stack holds.",
@@ -1270,6 +1298,32 @@
       }
     ]
   },
+  "moving": {
+    "note": "Speeds in ft/s, from a creature's movement (a value, a distance unit and a time unit). With no movement set, the defaults; with movement set, a speed it doesn't list is 0.",
+    "defaults": {
+      "walking": 5,
+      "running": 10,
+      "swimming": 0
+    },
+    "feetPer": {
+      "ft": 1,
+      "yd": 3,
+      "m": 3.28084,
+      "mi": 5280,
+      "km": 3280.84
+    },
+    "secondsPer": {
+      "s": 1,
+      "round": 6,
+      "min": 60,
+      "h": 3600
+    },
+    "words": {
+      "cantMove": "You can't move",
+      "cantRun": "You can't run"
+    },
+    "source": "apps/api/src/f6b.sight.ts:606-671"
+  },
   "equipment": {
     "note": "Equipment is the system's (Loren, 2026-12-20). The platform keeps only possession: who holds what, inside what. Whether an item can go somewhere, and the words when it can't, are the gear.place rule.",
     "hands": [
@@ -1617,6 +1671,20 @@
       },
       "fields": {},
       "say": "{subject} is down."
+    },
+    "LevelLinkReached": {
+      "roles": {
+        "walker": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "to": "level",
+        "choices": "list<enum(go, stay)>"
+      },
+      "note": "A choice, not a step: reaching a level link stops the walk and asks the walker's player (or the GM) Go or Stay (Loren, 2026-12-20).",
+      "say": "Go to {to.name}?"
     },
     "ItemPlaceAsked": {
       "roles": {},

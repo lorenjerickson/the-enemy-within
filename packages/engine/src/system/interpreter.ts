@@ -17,7 +17,7 @@ import { validateBundle } from "./validate.ts";
 export type Bundle = {
   system: { id: string; version: string; requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
   kinds?: Record<string, unknown>;
-  lists?: unknown; time?: unknown; round?: unknown; progression?: unknown; equipment?: unknown;
+  lists?: unknown; time?: unknown; round?: unknown; progression?: unknown; equipment?: unknown; moving?: unknown;
   dice?: { rollTypes?: Record<string, { result?: string }> };
   formulas: Record<string, { expr: string }>;
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
@@ -75,7 +75,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     sum: (xs: number[]) => xs.reduce((a, b) => a + b, 0), fold: <T, U>(init: U, xs: T[], f: (v: U, x: T) => U) => xs.reduce(f, init),
     clamp: (v: number, o: { min?: number; max?: number }) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v)),
     roll, kept: (faces: number[], mode: string) => (mode === "advantage" ? Math.max(faces[0], faces[1]) : mode === "disadvantage" ? Math.min(faces[0], faces[1]) : faces[0]),
-    lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression, equipment: bundle.equipment,
+    lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression, equipment: bundle.equipment, moving: bundle.moving,
     ...platform,
   };
   // Formulas: "name(a, b)" → a function over the shared scope, so formulas can call each other.
