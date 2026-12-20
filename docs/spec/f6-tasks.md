@@ -47,6 +47,17 @@ staging before the next starts.
   Picked up from F6P (docs/spec/f6-parity.md, Deferred): the GM rolling for an absent player's character; a stopped
   walk's trap save ("You activated a trap (X)! Roll your DEX save."); the walker's save, and telling them, when a
   trigger or hazard goes off as they walk past (F6P6).
+  **Approved (Loren, 2026-12-20), in four slices, each summarised first:** F6c1 roll requests and players' checks
+  (m/f6c1), F6c2 roll visibility Y (m/f6c2), F6c3 saves on walking (m/f6c3), F6c4 senses in sight (m/f6c4). Written as
+  system rules: the interpreter gains `save?` (ask whoever plays the token and wait; the GM's creatures roll at once),
+  `replace` and `spend`. A request is identified by its source (what asked, the moment, the token), never the
+  attribute: two sources asking the same save are two rolls; only a repeat ask from the same source replaces an
+  unrolled one (Loren; the old app's rolls.ts:69 matched the whole action). Decisions: (a) where the bundle has no rule
+  yet, it's written into the bundle from the old app's code, the functional spec ("approved"); (b) a trap's damage,
+  halved or avoided, lands with its save in F6c3, its effects stay in F6d ("makes sense"); (c) roll visibility is new,
+  the default as today (the GM and the roller see the result); blind is a setting on the check: "the player still makes
+  the roll (clicks the button) but they never see the dice or the result"; (d) initiative, roll-offs and saves during a
+  round stay in F6e ("okay").
 - **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
   play: set health, add or remove an effect, set allegiance, hide or reveal a token, clear an area, run a console
