@@ -121,3 +121,17 @@ Slice 1's differences from the old app, as Loren decided (2026-12-19):
 - (b) Approved: presence is kept by the API, not written to the run's events every 3 seconds; who was present is
   recorded once, when the GM begins.
 - (c) Approved: the pages take the documented look (U1 parts), not the old app's logo and styling.
+
+Slice 2's differences from the old app, as Loren approved (2026-12-20):
+- (a) The attendance list shows the run's party (players whose character is in this run), not every campaign player.
+- (b) The GM's lobby line points at Play as: "Waiting for the players to join. They join from their home page. Mark
+  anyone who can't make it as GM plays, then use Play as in the game to play for them."
+- (c) "Start new session" asks for the GM's summary words for the session it ends, as End session does.
+- (d) The "Playing as NAME" banner is on the play screen only (where Play as is offered).
+
+Slice 2's tasks (F6P2): Begin only from an open lobby; "Start new session" ends a running session (with its summary)
+and opens the next lobby; attendance set during play; the old states, dots and buttons (Add (GM plays), Remove, Let in)
+in the lobby and in "At the table" during play, which counts those here; a player removed during play goes to their
+lobby; "Players you play" with Play as, the banner with Play as for the others and Back to GM; the API lets the GM play
+as a player only while marked GM plays, and their moves, pings and answers count as that player's. Begin already leaves
+the GM on the play screen, where the new app keeps the GM's lobby.

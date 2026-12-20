@@ -21,6 +21,7 @@ test("the record is append-only for the application, and each world sees only it
     const gm = (await r.accounts.create("gm-append@example.test", ["gm"])).id;
     const world = await r.scopes.createWorld(gm, "Appendable");
     const { scope: run } = await createRun(r.runs, await r.scopes.createCampaign(world, "C"), "R");
+    await command(r.runs, run, "k-append-0", { type: "open-session" });
     await command(r.runs, run, "k-append-1", { type: "begin-session" });
     const other = await r.scopes.createWorld(gm, "Elsewhere");
     await withContext(db.pool, { worldId: world.worldId, userId: gm, as: "gm" }, async (_, c) => {
@@ -29,7 +30,7 @@ test("the record is append-only for the application, and each world sees only it
         await assert.rejects(c.query(sql), /permission denied/, sql);
         await c.query("ROLLBACK TO SAVEPOINT s");
       }
-      assert.equal((await c.query("SELECT count(*)::int AS n FROM event")).rows[0].n, 2);
+      assert.equal((await c.query("SELECT count(*)::int AS n FROM event")).rows[0].n, 3);
     });
     await withContext(db.pool, { worldId: other.worldId, userId: gm, as: "gm" }, async (_, c) => {
       for (const t of ["stream", "event", "run_state", "snapshot"]) assert.equal((await c.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n, 0, t);

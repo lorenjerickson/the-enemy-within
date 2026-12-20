@@ -6,7 +6,8 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
 import type { Party, RunAddress, RunState } from "@wanderlust/contracts";
 import { imHere } from "../app/players-actions";
-import { lobbyLine, presenceState } from "../lib/sessionWords";
+import { lobbyLine } from "../lib/sessionWords";
+import { Attendance } from "./Attendance";
 
 /**
  * F6P1, as the old app's run lobby: a player waiting for the session to begin. They're present while this page is open
@@ -41,18 +42,7 @@ export function Lobby({ run, me, initial, state, liveUrl }: { run: RunAddress; m
     <>
       <h1>Session {session}</h1>
       <p className={keptOut ? "note" : "muted"} role="status">{lobbyLine(keptOut)}</p>
-      <ul className="plain lobby-players">
-        {party.members.map((m) => {
-          const how = party.lobby?.who.find((x) => x.userId === m.userId)?.how ?? null;
-          const here = party.present.includes(m.userId);
-          return (
-            <li key={m.userId} className="row">
-              <span className={`lobby-dot ${how === "kept-out" ? "out" : here ? "here" : how === "played-for" ? "gm" : ""}`} aria-hidden />
-              <strong>{m.player}</strong> <span className="muted">{m.character.name}</span> <span className="chip">{presenceState(how, here)}</span>
-            </li>
-          );
-        })}
-      </ul>
+      <Attendance run={run} party={party} manage={false} />
     </>
   );
 }

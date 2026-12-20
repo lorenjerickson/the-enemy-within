@@ -70,8 +70,8 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
     view.viewer === "spectator" ? Promise.resolve(null) : must(await (view.viewer === "gm" ? runApi.party() : client.world(w).campaign(c).myCharacter.party(r))),
   ]);
   // F6P1 (the old play page): a player goes to the lobby until the GM begins, and back to it if the GM left them out.
-  if (view.viewer === "player") {
-    const me = await must(await client.me());
+  const me = view.viewer === "player" ? await must(await client.me()) : null;
+  if (me) {
     const keptOut = party?.lobby?.who.find((x) => x.userId === me.id)?.how === "kept-out";
     if (view.state.status !== "in-session" || keptOut) redirect(`/lobby/${w}/${c}/${r}`);
   }
@@ -85,7 +85,7 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
         <Link href="/">Home</Link>
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
       </p>
-      <PlayScreen view={view} sight={sight} party={party} spectators={watchers} campaignName={campaignName} liveUrl={liveUrl()}
+      <PlayScreen view={view} sight={sight} party={party} spectators={watchers} campaignName={campaignName} liveUrl={liveUrl()} me={me?.id}
         log={<RunPage initial={view} liveUrl={liveUrl()} party={view.viewer === "gm" ? party : null} />} />
       {view.viewer === "gm" && <Pin w={w} c={c} r={r} ended={view.state.status === "ended"} />}
       {view.viewer === "gm" && <Watchers w={w} c={c} r={r} />}

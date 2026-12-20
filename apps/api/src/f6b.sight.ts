@@ -96,8 +96,8 @@ export class SightController {
   @Post("tokens/:token/move")
   @HttpCode(200)
   @Needs({ as: "viewer" })
-  async move(@Req() req: unknown, @Param("token") id: string, @Body() body: unknown): Promise<Sight> {
-    const scope = signed(req).scope as RunScope;
+  async move(@Req() req: unknown, @Param("token") id: string, @Body() body: unknown, @Query("playing") playing?: string): Promise<Sight> {
+    const scope = await this.acting(req, playing);
     const { to } = MoveTo.parse(body);
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === id);
     if (scope.as !== "gm") {
@@ -116,9 +116,9 @@ export class SightController {
     const walls = await blockingOn(this.repos, scope, token.level);
     const path = shortestPath(token.at, to, walls, () => true);
     if (!path) throw refused("no-route", "There's no way through to there.");
-    if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.get(req);
+    if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.sightFor(scope);
     await recordInRun(this.repos, this.queue, this.gateway, scope, await this.walk(scope, token, path, to));
-    return this.get(req);
+    return this.sightFor(scope);
   }
 
   /**
@@ -139,7 +139,7 @@ export class SightController {
     const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await blockingOn(this.repos, scope, token.level), () => true) : null;
     const going = token && path && path.length >= 2 && Math.hypot(hold.to.x - token.at.x, hold.to.y - token.at.y) >= 0.1;
     await recordInRun(this.repos, this.queue, this.gateway, scope, going ? [settled, ...await this.walk(scope, token, path, hold.to)] : [settled]);
-    return this.get(req);
+    return this.sightFor(signed(req).scope as RunScope);
   }
 
   /**
@@ -150,10 +150,10 @@ export class SightController {
   @Post("pings")
   @HttpCode(200)
   @Needs({ as: "viewer" })
-  async ping(@Req() req: unknown, @Body() body: unknown): Promise<Sight> {
-    const scope = signed(req).scope as RunScope;
+  async ping(@Req() req: unknown, @Body() body: unknown, @Query("playing") playing?: string): Promise<Sight> {
+    const scope = await this.acting(req, playing);
     const { at } = PingAt.parse(body);
-    const shown = await this.get(req);
+    const shown = await this.sightFor(scope);
     if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't ping.");
     if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can ping when the GM begins the session.");
     if (scope.as === "player" && await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
@@ -162,7 +162,7 @@ export class SightController {
     const a = await this.repos.accounts.byId(scope.userId);
     const name = a?.name ?? a?.email.split("@")[0] ?? (scope.as === "gm" ? "GM" : "A player");
     await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "Pinged", ping: newId(), level: shown.level.id, at, name, gm: scope.as === "gm", by: scope.userId });
-    return this.get(req);
+    return this.sightFor(scope);
   }
 
   /**
@@ -173,8 +173,8 @@ export class SightController {
   @Post("offers/:offer/answer")
   @HttpCode(200)
   @Needs({ as: "viewer" })
-  async answer(@Req() req: unknown, @Param("offer") id: string, @Body() body: unknown): Promise<Sight> {
-    const scope = signed(req).scope as RunScope;
+  async answer(@Req() req: unknown, @Param("offer") id: string, @Body() body: unknown, @Query("playing") playing?: string): Promise<Sight> {
+    const scope = await this.acting(req, playing);
     const { go } = AnswerLink.parse(body);
     if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't move tokens.");
     const offer = (await offersOf(this.repos, scope)).find((o) => o.offer === id);
@@ -188,7 +188,7 @@ export class SightController {
     const base = { offer: offer.offer, token: offer.token, name: offer.name, toName: offer.toName, by: scope.userId };
     if (!go) {
       await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkDeclined", ...base });
-      return this.get(req);
+      return this.sightFor(scope);
     }
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === offer.token)!;
     const back = (await this.repos.authoring.list(scope, "structure")).find((s) =>
@@ -196,7 +196,7 @@ export class SightController {
     const f = back?.fields as { a: Point; b: Point } | undefined;
     const at = f ? { x: Math.min(f.a.x, f.b.x) + 2.5, y: Math.min(f.a.y, f.b.y) + 2.5 } : token.at;
     await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "LevelLinkTaken", ...base, from: offer.level, to: offer.to, at });
-    return this.get(req);
+    return this.sightFor(scope);
   }
 
   /**
@@ -218,8 +218,26 @@ export class SightController {
 
   @Get()
   @Needs({ as: "viewer" })
-  async get(@Req() req: unknown, @Query("as") watch?: string): Promise<Sight> {
+  async get(@Req() req: unknown, @Query("as") watch?: string, @Query("playing") playing?: string): Promise<Sight> {
+    return this.sightFor(await this.acting(req, playing), watch);
+  }
+
+  /**
+   * F6P2 (the old app's "Play as"): the GM plays for a player they marked "GM plays" in the session under way: sees as
+   * their character, and their moves, pings and answers count as that player's.
+   */
+  private async acting(req: unknown, playing?: string): Promise<RunScope> {
     const scope = signed(req).scope as RunScope;
+    if (!playing || scope.as !== "gm") return scope;
+    const { state } = await this.repos.runs.current(scope);
+    const st = state as { status: string; session: number; lobby?: { session: number; who: Record<string, { how: string }> } | null };
+    if (st.status !== "in-session" || st.lobby?.session !== st.session || st.lobby.who[playing]?.how !== "played-for") {
+      throw refused("not-played-for", "You can play as a player only while you play for them this session.");
+    }
+    return { ...scope, as: "player", userId: playing as never };
+  }
+
+  private async sightFor(scope: RunScope, watch?: string): Promise<Sight> {
     // F6b2 (map parity J): the GM can watch the map as one character sees it.
     const watching = scope.as === "gm" && watch ? watch : null;
     const seen = await this.seen(scope, watching);

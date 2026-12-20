@@ -131,7 +131,7 @@ export type RunCommand =
    */
   | { type: "begin-session"; present?: { player: string; name: string }[] }
   /** F6a2: opens the next session's lobby. */
-  | { type: "open-session" }
+  | { type: "open-session"; summary?: string }
   /** F6a2: given by the API (who and their character's name), never as a client sends it. */
   | { type: "attend"; player: string; name: string; how: Attendance | null }
   | { type: "advance-clock"; minutes: number }
@@ -245,16 +245,22 @@ export function decide(s: RunState, c: RunCommand, die: (sides: number) => numbe
   switch (c.type) {
     case "begin-session":
       if (s.status === "in-session") return no("session-in-progress", "A session is already in progress.");
+      // F6P2 (the old app): play begins from a session's lobby, which "Start new session" opens.
+      if (!s.lobby?.open) return no("no-lobby", "Start a new session first: the players gather in its lobby.");
       return { ok: true, events: [
         ...(s.lobby?.open ? (c.present ?? []).filter((p) => !s.lobby!.who[p.player]).map((p): RunEvent => ({ type: "Attended", player: p.player, name: p.name, how: "here" })) : []),
         { type: "SessionBegun", session: s.session + 1 },
       ] };
     case "open-session":
-      if (s.status === "in-session") return no("session-in-progress", "A session is already in progress.");
+      // F6P2 (the old app's "Start new session"): a running session ends first, with its summary.
       if (s.lobby?.open) return no("lobby-open", `Session ${s.lobby.session} is open already.`);
-      return { ok: true, events: [{ type: "SessionOpened", session: s.session + 1 }] };
+      return { ok: true, events: [
+        ...(s.status === "in-session" ? [{ type: "SessionEnded", session: s.session, summary: (c.summary ?? "").trim() } as RunEvent] : []),
+        { type: "SessionOpened", session: s.session + 1 },
+      ] };
     case "attend":
-      if (!s.lobby?.open) return no("no-lobby", "There's no session open to check in to.");
+      // F6P2 (the old app): attendance is set in the lobby or during play.
+      if (!s.lobby?.open && !(s.status === "in-session" && s.lobby?.session === s.session)) return no("no-lobby", "There's no session open to check in to.");
       if ((s.lobby.who[c.player]?.how ?? null) === c.how) return { ok: true, events: [] };
       return { ok: true, events: [{ type: "Attended", player: c.player, name: c.name, how: c.how }] };
     case "end-session":

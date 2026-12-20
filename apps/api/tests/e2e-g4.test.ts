@@ -50,6 +50,7 @@ test("G4 on PostgreSQL: the run's GM plays; others watch only as allowed", async
     const heard: RunUpdate[] = [];
     gm.on("run.update", (u: RunUpdate) => heard.push(u));
 
+    assert.equal((await go({ type: "open-session" })).status, 200);
     assert.equal((await go({ type: "begin-session" })).status, 200);
     assert.equal((await go({ type: "roll", expression: "1d20+2", visibility: "gm" })).status, 200);
     assert.equal((await go({ type: "advance-clock", minutes: 45 })).status, 200);
@@ -64,21 +65,21 @@ test("G4 on PostgreSQL: the run's GM plays; others watch only as allowed", async
     assert.equal((await t.call(at, sam)).status, 404);
     assert.equal((await t.call(`${at}/spectators/${samId}`, loren, { method: "PUT" })).status, 204);
     const seen: RunView = (await t.call(at, sam)).body;
-    assert.deepEqual([seen.viewer, seen.position, seen.log.map((e) => e.what.type)], ["spectator", 4, ["clock-advanced", "session-begun", "run-created"]]);
+    assert.deepEqual([seen.viewer, seen.position, seen.log.map((e) => e.what.type)], ["spectator", 5, ["clock-advanced", "session-begun", "session-opened", "run-created"]]);
     assert.equal((await go({ type: "end-run" }, sam)).status, 403);
     const watcher = await open(sam);
     assert.deepEqual(await watcher.emitWithAck("run.join", { ...address, since: 4 }), { ok: true });
     const toSam = new Promise<RunUpdate>((ok) => watcher.once("run.update", ok));
     assert.equal((await go({ type: "roll", expression: "2d6", visibility: "gm" })).status, 200);
     const u = await toSam;
-    assert.deepEqual(u.kind === "changes" && [u.position, u.added], [5, []]);
+    assert.deepEqual(u.kind === "changes" && [u.position, u.added], [6, []]);
     const frames: PlaybackFrame[] = [];
     watcher.on("playback.frame", (f: PlaybackFrame) => frames.push(f));
     const ended = new Promise((ok) => watcher.once("playback.ended", ok));
     const started: PlaybackStarted = await watcher.emitWithAck("playback.start", { worldId: w, campaignId: c, runId: run.id, span: { of: "whole-run" }, pace: "16x" });
     assert.ok(started.ok);
     await ended;
-    assert.deepEqual(frames.map((f) => f.entry.what.type), ["run-created", "session-begun", "clock-advanced"]);
+    assert.deepEqual(frames.map((f) => f.entry.what.type), ["run-created", "session-opened", "session-begun", "clock-advanced"]);
 
     // Acting as a character: refused; an ended run: closed.
     assert.equal((await go({ type: "advance-clock", minutes: 5 }, loren, "some-character")).status, 422);
@@ -88,11 +89,11 @@ test("G4 on PostgreSQL: the run's GM plays; others watch only as allowed", async
 
     // The GM's socket heard every change, in order; the rebuild matches what's stored.
     for (let i = 0; i < 40 && heard.length < 5; i++) await new Promise((r) => setTimeout(r, 50));
-    assert.deepEqual(heard.map((h) => h.kind === "changes" && h.position), [2, 3, 4, 5, 7]);
+    assert.deepEqual(heard.map((h) => h.kind === "changes" && h.position), [2, 3, 4, 5, 6, 8]);
     const lorenId = (await repos.accounts.byEmail("loren@example.test"))!.id;
     const scope = await repos.scopes.prove(lorenId, { worldId: w, campaignId: c, runId: run.id } as never, "gm") as unknown as RunScope;
     const check = await rebuildCheck(repos.runs, scope);
-    assert.deepEqual([check.same, check.snapshotAt, check.stored.status], [true, 7, "ended"]);
+    assert.deepEqual([check.same, check.snapshotAt, check.stored.status], [true, 8, "ended"]);
   } finally {
     for (const s of sockets) s.close();
     await t.app.close();

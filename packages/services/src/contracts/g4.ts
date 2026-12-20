@@ -46,19 +46,20 @@ export function runStoreContract(make: MakeRuns) {
   test("positions run on with no gaps; the same key twice records once; a refusal records nothing", async () => {
     const { runs, run } = await setUp();
     const k = key();
+    await command(runs, run, key(), { type: "open-session" });
     const first = await command(runs, run, k, { type: "begin-session" });
-    assert.deepEqual([first.position, first.repeated, first.events.map((e) => e.event.type)], [2, false, ["SessionBegun"]]);
+    assert.deepEqual([first.position, first.repeated, first.events.map((e) => e.event.type)], [3, false, ["SessionBegun"]]);
     const again = await command(runs, run, k, { type: "begin-session" });
-    assert.deepEqual([again.position, again.repeated, again.events[0]!.position], [2, true, 2]);
+    assert.deepEqual([again.position, again.repeated, again.events[0]!.position], [3, true, 3]);
     await rejects(command(runs, run, key(), { type: "begin-session" }), "refused", "session-in-progress");
     await rejects(command(runs, run, key(), { type: "roll", expression: "lots", visibility: "open" }), "refused", "not-dice");
-    await rejects(command(runs, run, key(), { type: "advance-clock", minutes: 30 }, 1), "refused", "stale");
-    const clock = await command(runs, run, key(), { type: "advance-clock", minutes: 30 }, 2);
-    assert.equal(clock.position, 3);
+    await rejects(command(runs, run, key(), { type: "advance-clock", minutes: 30 }, 2), "refused", "stale");
+    const clock = await command(runs, run, key(), { type: "advance-clock", minutes: 30 }, 3);
+    assert.equal(clock.position, 4);
     const read = await runs.read(run);
-    assert.deepEqual(read.map((e) => e.position), [1, 2, 3]);
-    assert.deepEqual(read.map((e) => e.session), [0, 1, 1]);
-    assert.equal(read[2]!.gameTime, 28800 + 1800);
+    assert.deepEqual(read.map((e) => e.position), [1, 2, 3, 4]);
+    assert.deepEqual(read.map((e) => e.session), [0, 0, 1, 1]);
+    assert.equal(read[3]!.gameTime, 28800 + 1800);
     assert.deepEqual((await runs.read(run, 1, 2)).map((e) => e.position), [2]);
   });
 
@@ -74,6 +75,7 @@ export function runStoreContract(make: MakeRuns) {
 
   test("a spectator sees the run but not what the GM keeps to themself, and changes nothing", async () => {
     const { accounts, scopes, runs, run } = await setUp();
+    await command(runs, run, key(), { type: "open-session" });
     await command(runs, run, key(), { type: "begin-session" });
     await command(runs, run, key(), { type: "roll", expression: "1d20", visibility: "gm" }, undefined, () => 17);
     await command(runs, run, key(), { type: "roll", expression: "2d6+1", visibility: "open" }, undefined, () => 3);
@@ -81,10 +83,10 @@ export function runStoreContract(make: MakeRuns) {
     const sam = (await accounts.create(`sam-${unique()}@example.test`, ["spectator"])).id;
     await scopes.admitSpectator(run, sam);
     const watching = await scopes.prove(sam, { worldId: run.worldId, campaignId: run.campaignId, runId: run.runId }, "spectator");
-    assert.deepEqual((await runs.read(run)).map((e) => e.event.type), ["RunCreated", "SessionBegun", "RollMade", "RollMade", "Corrected"]);
+    assert.deepEqual((await runs.read(run)).map((e) => e.event.type), ["RunCreated", "SessionOpened", "SessionBegun", "RollMade", "RollMade", "Corrected"]);
     const seen = await runs.read(watching);
-    assert.deepEqual(seen.map((e) => [e.position, e.event.type]), [[1, "RunCreated"], [2, "SessionBegun"], [4, "RollMade"]]);
-    assert.deepEqual(seen[2]!.event, { type: "RollMade", expression: "2d6+1", dice: [{ sides: 6, rolled: 3, sign: 1 }, { sides: 6, rolled: 3, sign: 1 }], modifier: 1, total: 7, visibility: "open" });
+    assert.deepEqual(seen.map((e) => [e.position, e.event.type]), [[1, "RunCreated"], [2, "SessionOpened"], [3, "SessionBegun"], [5, "RollMade"]]);
+    assert.deepEqual(seen[3]!.event, { type: "RollMade", expression: "2d6+1", dice: [{ sides: 6, rolled: 3, sign: 1 }, { sides: 6, rolled: 3, sign: 1 }], modifier: 1, total: 7, visibility: "open" });
     assert.deepEqual(await runs.current(watching), await runs.current(run));
     assert.deepEqual((await scopes.watching(sam)).map((w) => [w.runId, w.runName]), [[run.runId, "Night at the inn"]]);
     assert.deepEqual(await scopes.watching(run.userId), []);
@@ -94,18 +96,20 @@ export function runStoreContract(make: MakeRuns) {
 
   test("a session's end writes a snapshot; rebuilding from nothing or from it gives the stored state", async () => {
     const { runs, run } = await setUp();
+    await command(runs, run, key(), { type: "open-session" });
     await command(runs, run, key(), { type: "begin-session" });
     await command(runs, run, key(), { type: "advance-clock", minutes: 90 });
     assert.equal(await runs.snapshot(run), null);
     await command(runs, run, key(), { type: "end-session", summary: "They met the innkeeper." });
     const snap = await runs.snapshot(run);
-    assert.deepEqual([snap?.position, snap?.state.status, snap?.state.gameTime], [4, "between-sessions", 28800 + 5400]);
+    assert.deepEqual([snap?.position, snap?.state.status, snap?.state.gameTime], [5, "between-sessions", 28800 + 5400]);
+    await command(runs, run, key(), { type: "open-session" });
     await command(runs, run, key(), { type: "begin-session" });
     await command(runs, run, key(), { type: "advance-clock", minutes: 15 });
     const check = await rebuildCheck(runs, run);
     assert.equal(check.same, true);
-    assert.equal(check.snapshotAt, 4);
-    assert.deepEqual(check.stored, { name: "Night at the inn", status: "in-session", session: 2, gameTime: 28800 + 6300 });
+    assert.equal(check.snapshotAt, 5);
+    assert.deepEqual(check.stored, { name: "Night at the inn", status: "in-session", session: 2, gameTime: 28800 + 6300, lobby: { session: 2, open: false, who: {} } });
     assert.deepEqual(check.fromNothing, check.stored);
     assert.deepEqual(check.fromSnapshot, check.stored);
     assert.deepEqual((await runs.snapshot(run, 3)), null);
@@ -113,6 +117,7 @@ export function runStoreContract(make: MakeRuns) {
 
   test("an ended run's stream is closed; another GM can't reach it", async () => {
     const { accounts, scopes, runs, run, campaign } = await setUp();
+    await command(runs, run, key(), { type: "open-session" });
     await command(runs, run, key(), { type: "begin-session" });
     const end = await command(runs, run, key(), { type: "end-run" });
     assert.deepEqual(end.events.map((e) => e.event.type), ["SessionEnded", "RunEnded"]);

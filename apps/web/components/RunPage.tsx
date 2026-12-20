@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live, type Live } from "@wanderlust/client";
 import type { Command, LogEntry, Pace, Party, PlaybackSpan, RunAddress, RunState, RunView } from "@wanderlust/contracts";
-import { doCommand, partyNow, setAttendance } from "../app/run-actions";
+import { doCommand, partyNow } from "../app/run-actions";
+import { GM_LOBBY } from "../lib/sessionWords";
+import { Attendance } from "./Attendance";
 import { logLine, statusLine } from "../lib/runWords";
 import { useConfirm, usePrompt } from "./Confirm";
 
@@ -111,46 +113,31 @@ export function RunPage({ initial, liveUrl, party: first }: { initial: RunView; 
       {open && (
         <fieldset className="controls" disabled={pending}>
           <div className="row">
-            {view.state.status !== "in-session" && !view.state.lobby?.open && (
-              <button type="button" className="secondary" onClick={() => send({ type: "open-session" })}>Open session {view.state.session + 1}</button>
+            {/* F6P2, as the old app: "Start new session" opens a lobby (ending a running session first); play begins there. */}
+            {!view.state.lobby?.open && (
+              <button type="button" className="secondary" onClick={async () => {
+                if (view.state.status !== "in-session") return void send({ type: "open-session" });
+                const summary = await prompt({ title: `End session ${view.state.session}?`, message: "Starting a new session ends the running one.", label: "Summary", confirm: "End it and start", maxLength: 4000 });
+                if (summary !== null) await send({ type: "open-session", summary });
+              }}>Start new session</button>
             )}
-            {view.state.status !== "in-session"
-              ? <button type="button" onClick={() => send({ type: "begin-session" })}>{view.state.lobby?.open ? "Begin play" : "Begin session"}</button>
-              : <button type="button" onClick={async () => {
-                  const summary = await prompt({ title: `End session ${view.state.session}?`, label: "Summary", confirm: "End session", maxLength: 4000 });
-                  if (summary !== null) await send({ type: "end-session", summary });
-                }}>End session</button>}
+            {view.state.status === "in-session" && <span className="muted small">ends the running session</span>}
+            {view.state.lobby?.open && <button type="button" onClick={() => send({ type: "begin-session" })}>Begin session</button>}
+            {view.state.status === "in-session" && (
+              <button type="button" onClick={async () => {
+                const summary = await prompt({ title: `End session ${view.state.session}?`, label: "Summary", confirm: "End session", maxLength: 4000 });
+                if (summary !== null) await send({ type: "end-session", summary });
+              }}>End session</button>
+            )}
             <button type="button" className="danger" onClick={async () => {
               if (await confirm({ title: `End ${view.name}?`, message: "No more play can be recorded in it.", confirm: "End run", danger: true })) await send({ type: "end-run" });
             }}>End run</button>
           </div>
           {view.state.lobby?.open && party && (
             <section aria-label="Lobby">
-              <h2>Session {view.state.lobby.session} is open</h2>
-              {!party.members.length ? <p className="muted">No players&apos; characters are in this run yet.</p> : (
-                <ul className="plain">
-                  {party.members.map((m) => {
-                    const set = view.state.lobby!.who.find((x) => x.userId === m.userId)?.how ?? null;
-                    const how = set ?? (party.present.includes(m.userId) ? "here" : null);
-                    const attend = async (to: "played-for" | "kept-out" | null) => {
-                      setPending(true);
-                      const r = await setAttendance(run, m.userId, to);
-                      setPending(false);
-                      setError(r.ok ? null : r.message ?? "That didn't work.");
-                    };
-                    return (
-                      <li key={m.userId}>
-                        <strong>{m.character.name}</strong> <span className="muted">played by {m.player}: {how === "here" ? "checked in" : how === "played-for" ? "you play for them" : how === "kept-out" ? "sitting this one out" : "not here yet"}</span>{" "}
-                        {set === null && <>
-                          <button type="button" className="small" onClick={() => attend("played-for")}>Play for {m.character.name}</button>{" "}
-                          <button type="button" className="small secondary" onClick={() => attend("kept-out")}>Keep {m.character.name} out</button>
-                        </>}
-                        {(how === "played-for" || how === "kept-out") && <button type="button" className="small secondary" onClick={() => attend(null)}>Undo</button>}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              <h2>Session {view.state.lobby.session} <span className="chip">lobby</span></h2>
+              <p className="muted">{GM_LOBBY}</p>
+              <Attendance run={run} party={party} manage onDone={setError} />
             </section>
           )}
           <form className="row" onSubmit={async (e) => {
