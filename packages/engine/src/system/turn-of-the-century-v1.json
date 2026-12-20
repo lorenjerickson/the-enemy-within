@@ -1,0 +1,4128 @@
+{
+  "$format": "wanderlust.system-bundle/0.1",
+  "system": {
+    "id": "turn-of-the-century",
+    "name": "Turn of the Century",
+    "version": "1.0.0-dryrun",
+    "summary": "Dry run: the rules hard-coded in @wanderlust/engine today, written out as data. Nothing here is new behaviour; each entry names the code it came from.",
+    "requiresPlatform": {
+      "functions": {
+        "math": [
+          "sum",
+          "min",
+          "max",
+          "fold",
+          "floor",
+          "clamp",
+          "lower"
+        ],
+        "dice": {
+          "roll(formula)": "throws and sums, with dice.defaults applied",
+          "kept(faces, mode)": "the face a roll mode keeps"
+        },
+        "geometry": {
+          "distance(a, b)": "squares between two tokens",
+          "within(c, squares, filter)": "things within a reach",
+          "inArea(area, point)": "point inside an area",
+          "overlaps(a, b)": "two areas overlap",
+          "isMelee(attacker, target)": "within reach (1 square)",
+          "adjacent(a, b)": "next to each other"
+        },
+        "creatures": {
+          "effectsOn(c)": "the effect instances on c",
+          "modifiersOf(effect, kind)": "an effect's own modifiers of a kind",
+          "whileWithin(instance)": "given by an aura or area (lasts while within it)",
+          "modifiers(c, kind)": "every modifier of a kind on c, from its effects and gear",
+          "worn(c)": "the items c wears or holds",
+          "creatures()": "everyone on the map",
+          "alive(c)": "not down",
+          "unspent(c, budget)": "an action, bonus action or reaction not yet used this round"
+        },
+        "perception": {
+          "sees(viewer, target)": "line of sight, light, darkvision, blindness and invisibility as the senses modifiers set them",
+          "inView(c, of)": "any creature of `of` sees c",
+          "findBlindSpot(c, squares)": "the nearest spot within `squares` of c that no enemy of c sees, or none"
+        },
+        "note": "Raw facts only. What a fact means for the rules is a system formula (sightModes, hasCover)."
+      },
+      "kinds": [
+        "platform:character",
+        "platform:creature",
+        "platform:item",
+        "platform:area",
+        "platform:knowable"
+      ],
+      "events": [
+        "DiceThrown",
+        "ClockAdvanced",
+        "TimeReached",
+        "TokenMoved",
+        "AreaEntered",
+        "AreaLeft",
+        "PlanStepReached",
+        "CameIntoView",
+        "CameToKnow"
+      ]
+    }
+  },
+  "lists": {
+    "attribute": {
+      "values": [
+        "might",
+        "intellect",
+        "wisdom",
+        "charisma",
+        "fortitude",
+        "sanity",
+        "agility"
+      ],
+      "source": "packages/engine/src/attributes.ts:3",
+      "note": "Also duplicated in packages/domain/src/basics.ts."
+    },
+    "skill": {
+      "byAttribute": {
+        "might": [
+          "athletics"
+        ],
+        "agility": [
+          "acrobatics",
+          "sleight of hand",
+          "stealth",
+          "pilot"
+        ],
+        "intellect": [
+          "academia",
+          "engineering",
+          "technology",
+          "investigation",
+          "medicine",
+          "nature"
+        ],
+        "wisdom": [
+          "animal handling",
+          "insight",
+          "perception",
+          "folklore"
+        ],
+        "fortitude": [
+          "survival",
+          "medicine",
+          "nature"
+        ],
+        "charisma": [
+          "deception",
+          "etiquette",
+          "intimidation",
+          "persuasion"
+        ],
+        "sanity": [
+          "psychiatry",
+          "determination"
+        ]
+      },
+      "rule": "A skill listed under several attributes uses the best modifier of them.",
+      "source": "packages/engine/src/attributes.ts"
+    },
+    "damageType": {
+      "values": [
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder"
+      ],
+      "source": "packages/engine/src/actions.ts",
+      "note": "Also duplicated in packages/domain/src/basics.ts."
+    },
+    "resistLevel": {
+      "values": [
+        "none",
+        "resistant",
+        "vulnerable",
+        "immune"
+      ],
+      "labels": {
+        "none": "not resistant"
+      },
+      "default": "none",
+      "source": "packages/engine/src/effects.ts:134,146",
+      "note": "The engine leaves 'not resistant' implicit (null); here it is a value of its own, so an effect can set it explicitly, for example to cancel a resistance."
+    },
+    "creatureType": {
+      "values": [
+        "humanoid",
+        "beast",
+        "aquatic",
+        "elemental"
+      ],
+      "source": "packages/engine/src/creatureTypes.ts"
+    },
+    "movementType": {
+      "values": [
+        "walking",
+        "running",
+        "swimming",
+        "climbing",
+        "crawling",
+        "jumping",
+        "flying"
+      ],
+      "source": "packages/engine/src/creatureTypes.ts"
+    },
+    "itemType": {
+      "values": [
+        "consumable",
+        "armor",
+        "weapon",
+        "ingredient",
+        "tool",
+        "utility",
+        "container"
+      ],
+      "source": "packages/engine/src/itemTypes.ts"
+    },
+    "rarity": {
+      "values": [
+        "unique",
+        "legendary",
+        "epic",
+        "fine",
+        "common",
+        "ramshackle"
+      ],
+      "source": "packages/engine/src/itemTypes.ts"
+    },
+    "equipSlot": {
+      "values": [
+        "head",
+        "neck",
+        "shoulders",
+        "back",
+        "chest",
+        "arms",
+        "hands",
+        "off hand",
+        "main hand",
+        "legs",
+        "feet",
+        "waist",
+        "finger",
+        "container"
+      ],
+      "source": "packages/engine/src/itemTypes.ts"
+    },
+    "allegiance": {
+      "values": [
+        "party",
+        "hostile",
+        "neutral"
+      ],
+      "relation": {
+        "directed": true,
+        "read": "how `from` regards `to`",
+        "table": [
+          {
+            "from": "party",
+            "to": "party",
+            "is": "friendly"
+          },
+          {
+            "from": "hostile",
+            "to": "hostile",
+            "is": "friendly"
+          },
+          {
+            "from": "neutral",
+            "to": "neutral",
+            "is": "friendly"
+          },
+          {
+            "from": "party",
+            "to": "hostile",
+            "is": "enemy"
+          },
+          {
+            "from": "hostile",
+            "to": "party",
+            "is": "enemy"
+          },
+          {
+            "from": "*",
+            "to": "neutral",
+            "is": "neutral"
+          },
+          {
+            "from": "neutral",
+            "to": "*",
+            "is": "neutral"
+          }
+        ]
+      },
+      "note": "Today's engine is mutual: relation(a, b) always equals relation(b, a). The table is written as ordered pairs so a system, world or campaign can make it one-way (a hostile faction that party members still regard as neutral) without a format change.",
+      "source": "packages/engine/src/sides.ts:6-17"
+    },
+    "terrainTrait": {
+      "note": "Built like conditions: a few generic terrain properties, and named traits made of them. Frozen is difficult terrain plus a tag that frost and fire rules can look for.",
+      "properties": {
+        "moveCost": {
+          "type": "number",
+          "default": 1,
+          "combine": "highest",
+          "read": "each foot moved costs this many feet of speed"
+        },
+        "routesAvoid": {
+          "type": "bool",
+          "default": false,
+          "read": "paths go around it, like a wall that doesn't block sight"
+        },
+        "movesWith": {
+          "type": "movementType?",
+          "read": "moving in it uses this speed; with none, no moving in it"
+        },
+        "blocksSight": {
+          "type": "bool",
+          "default": false
+        }
+      },
+      "traits": {
+        "difficult": {
+          "name": "Difficult terrain",
+          "set": {
+            "moveCost": 2
+          }
+        },
+        "frozen": {
+          "name": "Frozen (ice)",
+          "extends": "difficult",
+          "tags": [
+            "ice"
+          ]
+        },
+        "impassable": {
+          "name": "Impassable (a chasm, rubble)",
+          "set": {
+            "routesAvoid": true
+          }
+        },
+        "deep": {
+          "name": "Deep (deep water)",
+          "set": {
+            "movesWith": "swimming"
+          },
+          "tags": [
+            "water"
+          ]
+        }
+      },
+      "examples": {
+        "mud": {
+          "extends": "difficult"
+        },
+        "undergrowth": {
+          "extends": "difficult",
+          "set": {
+            "blocksSight": true
+          }
+        },
+        "scree": {
+          "extends": "difficult"
+        }
+      },
+      "source": "packages/engine/src/hazards.ts:43"
+    },
+    "areaShape": {
+      "values": [
+        "circle",
+        "cone",
+        "line",
+        "rect"
+      ],
+      "usableBy": {
+        "actions": [
+          "circle",
+          "cone",
+          "line",
+          "rect"
+        ],
+        "drawnHazards": [
+          "circle",
+          "line",
+          "rect"
+        ]
+      },
+      "aim": {
+        "circle": "centred on the aim point",
+        "cone": "from the actor towards the aim point",
+        "line": "from the actor towards the aim point",
+        "rect": {
+          "default": "centred on the aim point",
+          "options": [
+            "centred on the aim point",
+            "from the actor towards the aim point"
+          ],
+          "size": "w x h ft; a square (cube) when only one is given",
+          "turnsWith": "aim direction"
+        }
+      },
+      "note": "The geometry for every shape is the platform's (inArea, areaPolygon). Which shapes actions and hazards may use, and how each is aimed, is the system's. NEW: actions aiming a rect is not in today's engine (placeArea has no rect case, aoe.ts:133); it is the one deliberate addition in this dry run.",
+      "source": "packages/engine/src/aoe.ts:13, 112, 124-142; packages/engine/src/hazards.ts:117"
+    }
+  },
+  "kinds": {
+    "character": {
+      "extends": "platform:character",
+      "fields": {
+        "attributes": {
+          "type": "map<attribute, int>",
+          "min": 1,
+          "max": 20,
+          "default": 10
+        },
+        "health": {
+          "type": "health"
+        },
+        "allegiance": {
+          "type": "allegiance"
+        },
+        "concentratingOn": {
+          "type": "list<effectInstance>"
+        },
+        "healthAtTick": {
+          "type": "int",
+          "folds": "set to current health as a round-end tick starts"
+        },
+        "hiding": {
+          "type": "{stealth: int}?",
+          "folds": "Hidden and StealthSet set it; Revealed clears it"
+        }
+      },
+      "note": "Whether characters are built on creature templates is a system choice; this bundle keeps today's behaviour, where both carry attributes.",
+      "source": "packages/engine/src/attributes.ts, packages/engine/src/health.ts"
+    },
+    "creature": {
+      "extends": "platform:creature",
+      "fields": {
+        "creatureType": {
+          "type": "creatureType"
+        },
+        "attributes": {
+          "type": "map<attribute,int>"
+        },
+        "health": {
+          "type": "health"
+        },
+        "speeds": {
+          "type": "map<movementType, speed>"
+        },
+        "critRange": {
+          "type": "int",
+          "default": 20
+        }
+      }
+    },
+    "item": {
+      "extends": "platform:item",
+      "fields": {
+        "itemType": {
+          "type": "itemType"
+        },
+        "rarity": {
+          "type": "rarity"
+        },
+        "slot": {
+          "type": "equipSlot",
+          "optional": true
+        }
+      }
+    },
+    "weapon": {
+      "extends": "item",
+      "where": "itemType == 'weapon'",
+      "fields": {
+        "attack": {
+          "type": "modifierFormula",
+          "default": "+0"
+        },
+        "damage": {
+          "type": "diceFormula"
+        },
+        "damageType": {
+          "type": "damageType"
+        },
+        "rangeFt": {
+          "type": "int",
+          "default": 5
+        }
+      }
+    },
+    "armor": {
+      "extends": "item",
+      "where": "itemType == 'armor'",
+      "fields": {
+        "defense": {
+          "type": "modifierFormula"
+        }
+      }
+    },
+    "effect": {
+      "fields": {
+        "name": {
+          "type": "text"
+        },
+        "modifiers": {
+          "type": "list<modifier>"
+        },
+        "duration": {
+          "type": "duration"
+        },
+        "saveAttr": {
+          "type": "attribute",
+          "optional": true
+        },
+        "saveDc": {
+          "type": "int",
+          "optional": true
+        },
+        "saveWhen": {
+          "type": "enum",
+          "values": [
+            "start",
+            "end"
+          ]
+        },
+        "concentration": {
+          "type": "bool"
+        },
+        "applySaveAttr": {
+          "type": "attribute",
+          "optional": true
+        }
+      },
+      "source": "packages/engine/src/effects.ts"
+    },
+    "hazard": {
+      "extends": "platform:area",
+      "fields": {
+        "damage": {
+          "type": "diceFormula",
+          "optional": true
+        },
+        "damageType": {
+          "type": "damageType",
+          "optional": true
+        },
+        "save": {
+          "type": "attribute",
+          "default": "agility"
+        },
+        "dc": {
+          "type": "int",
+          "optional": true,
+          "note": "absent = always lands (engine uses NO_SAVE_DC 99)"
+        },
+        "half": {
+          "type": "bool"
+        },
+        "fires": {
+          "type": "list<enum>",
+          "values": [
+            "enter",
+            "start",
+            "end",
+            "inside",
+            "leave"
+          ]
+        },
+        "flammable": {
+          "type": "bool"
+        },
+        "traits": {
+          "type": "list<terrainTrait>"
+        }
+      },
+      "source": "packages/engine/src/aoe.ts:35, packages/engine/src/hazards.ts"
+    },
+    "discovery": {
+      "extends": "platform:knowable",
+      "fields": {
+        "hidden": {
+          "type": "bool"
+        },
+        "found": {
+          "type": "bool"
+        }
+      },
+      "source": "packages/engine/src/triggers.ts:41"
+    },
+    "health": {
+      "value": true,
+      "fields": {
+        "dice": {
+          "type": "diceFormula"
+        },
+        "max": {
+          "type": "int"
+        },
+        "current": {
+          "type": "int"
+        },
+        "temporary": {
+          "type": "int",
+          "default": 0
+        }
+      },
+      "source": "packages/engine/src/health.ts:4"
+    }
+  },
+  "dice": {
+    "note": "The platform throws dice and records faces (DiceThrown). Everything below is the system's reading of those faces.",
+    "defaults": {
+      "min": null,
+      "note": "Declared once by the system and passed to every throw; a roll type overrides it when it needs to. Today no clamp applies to throws in general: only health rolls (rollEach, totalOf) and the damage formula clamp to 1."
+    },
+    "rollTypes": {
+      "d20Test": {
+        "min": null,
+        "dice": "1d20",
+        "variants": {
+          "normal": {
+            "dice": "2d20",
+            "keep": "first",
+            "note": "the second die is thrown too: it is the reroll die if a reroll tweak applies"
+          },
+          "advantage": {
+            "dice": "2d20",
+            "keep": "highest"
+          },
+          "disadvantage": {
+            "dice": "2d20",
+            "keep": "lowest"
+          }
+        },
+        "modeStacking": "Any advantage and any disadvantage cancel to normal; several of one kind are still one.",
+        "tweaks": {
+          "reroll": "A natural at or below `at` is rerolled once; the new face is kept.",
+          "minroll": "A natural below `min` counts as `min`."
+        },
+        "result": "kept(faces, mode) |> tweak(reroll, minroll) + bonus",
+        "marks": {
+          "natural": "kept(faces, mode)",
+          "crit": "natural >= critRange(subject)",
+          "fumble": "natural == 1"
+        },
+        "source": "packages/engine/src/rules.ts, packages/engine/src/status.ts:31-62"
+      },
+      "attributeScore": {
+        "dice": "4d6",
+        "result": "sum(faces) - min(faces)",
+        "source": "packages/engine/src/attributes.ts:13"
+      },
+      "health": {
+        "dice": "creature.health.dice",
+        "min": 1,
+        "result": "clamp(sum(faces) + plus, min: 1)",
+        "source": "packages/engine/src/dice.ts:104,110, packages/engine/src/health.ts"
+      },
+      "damage": {
+        "dice": "formula",
+        "result": "sum(faces) + plus",
+        "source": "packages/engine/src/dice.ts:70-84",
+        "note": "clamp is a platform function. The system names it here and says the bound, so the platform never applies a minimum the system didn't ask for (tell, don't ask)."
+      }
+    },
+    "kinds": {
+      "attack": "d20Test",
+      "attacked": "d20Test (mode applied to attacks against the subject)",
+      "save:<attribute>": "d20Test",
+      "check:<attribute>": "d20Test",
+      "skill:<skill>": "d20Test"
+    }
+  },
+  "formulas": {
+    "isHidden(c)": {
+      "expr": "c.hiding != none"
+    },
+    "canSee(v, t)": {
+      "expr": "sees(v, t) and not (isHidden(t) and relation(v.allegiance, t.allegiance) != 'friendly')",
+      "read": "raw sight, except that a hidden creature is unseen by anyone not on its side",
+      "source": "packages/engine/src/resolveRound.ts:169, 398"
+    },
+    "worsen(mode)": {
+      "expr": "mode == 'advantage' ? 'normal' : 'disadvantage'",
+      "source": "legacy/apps/web/app/(play)/play/workOutRound.ts:186"
+    },
+    "sightModes(a, t)": {
+      "expr": "[...(not canSee(a, t) ? ['disadvantage'] : []), ...(not canSee(t, a) ? ['advantage'] : [])]",
+      "read": "attacking what you can't see has disadvantage; attacking someone who can't see you has advantage",
+      "source": "packages/engine/src/resolveRound.ts:416"
+    },
+    "seenByEnemy(c)": {
+      "expr": "inView(c, enemies(c))",
+      "source": "packages/engine/src/hiding.ts"
+    },
+    "enemyAdjacent(c)": {
+      "expr": "enemies(c).some(e => adjacent(c, e))"
+    },
+    "enemies(c)": {
+      "expr": "creatures().filter(x => relation(c.allegiance, x.allegiance) == 'enemy')"
+    },
+    "combineModes(modes)": {
+      "expr": "modes.includes('advantage') and modes.includes('disadvantage') ? 'normal' : modes.includes('advantage') ? 'advantage' : modes.includes('disadvantage') ? 'disadvantage' : 'normal'",
+      "read": "any advantage and any disadvantage cancel; several of one are still one",
+      "source": "packages/engine/src/status.ts:52-56"
+    },
+    "rollModes(c, kind)": {
+      "expr": "modifiers(c, 'roll').filter(m => m.roll == kind).map(m => m.mode)"
+    },
+    "boosts(c, target)": {
+      "expr": "modifiers(c, 'boost').filter(m => m.target == target).map(m => roll(m.value))",
+      "read": "each boost on that target, rolled (Bless: 1d4 each time)",
+      "source": "packages/engine/src/status.ts:80"
+    },
+    "sets(c, target)": {
+      "expr": "modifiers(c, 'set').filter(m => m.target == target)"
+    },
+    "caps(c, target)": {
+      "expr": "modifiers(c, 'cap').filter(m => m.target == target).map(m => m.value)"
+    },
+    "factors(c, target)": {
+      "expr": "modifiers(c, 'multiply').filter(m => m.target == target).map(m => m.factor)"
+    },
+    "tweaks(c, kind)": {
+      "expr": "modifiers(c, kind)"
+    },
+    "has(c, kind)": {
+      "expr": "modifiers(c, kind).length > 0"
+    },
+    "combineResist(levels)": {
+      "expr": "levels.includes('immune') ? 'immune' : levels.includes('resistant') and levels.includes('vulnerable') ? 'none' : levels.includes('resistant') ? 'resistant' : levels.includes('vulnerable') ? 'vulnerable' : 'none'",
+      "read": "immune wins; resistant and vulnerable cancel",
+      "source": "packages/engine/src/effects.ts:136-142"
+    },
+    "resistLevel(c, type)": {
+      "expr": "combineResist(modifiers(c, 'resist').filter(m => m.damageType == type or m.damageType == '*').map(m => m.level))"
+    },
+    "settle(base, c, target)": {
+      "expr": "fold(min(max(base, max(sets(c, target).map(s => s.value + (s.plus ? attrMod(c, s.plus) : 0)))), min(caps(c, target))), factors(c, target), (v, f) => floor(v * f))",
+      "read": "the highest 'becomes' if it beats the base, then the lowest cap, then each multiplier in turn, rounding down each time",
+      "note": "This is today's order: caps apply before multipliers, so a x2 can take a value past its cap. Swap min(...) to the outside to make caps final.",
+      "source": "packages/engine/src/status.ts:63-79"
+    },
+    "isDown(c)": {
+      "expr": "c.health.current <= 0"
+    },
+    "savePct(m)": {
+      "expr": "m.savePct ?? (m.saveHalves === false ? 0 : 50)",
+      "source": "packages/engine/src/effects.ts:76"
+    },
+    "saveTotal(c, attr, faces)": {
+      "expr": "kept(faces, combineModes(rollModes(c, 'save:' + attr))) + saveBonus(c, attr)",
+      "read": "a save: the d20 its modes keep, plus the save bonus",
+      "source": "packages/engine/src/rules.ts:66-69"
+    },
+    "count(xs)": {
+      "expr": "(xs ?? []).length"
+    },
+    "mod(score)": {
+      "expr": "floor((score - 10) / 2)",
+      "source": "packages/engine/src/attributes.ts:9"
+    },
+    "attrMod(c, a)": {
+      "expr": "mod(settle((c.attributes[a] ?? 10) + sum(boosts(c, 'attribute:' + a)), c, 'attribute:' + a))",
+      "read": "an attribute's modifier, after effects boost, set, cap or multiply the score",
+      "source": "packages/engine/src/rules.ts:52"
+    },
+    "skillMod(c, skill)": {
+      "expr": "max(attributesOf(skill).map(a => attrMod(c, a)))",
+      "source": "packages/engine/src/attributes.ts"
+    },
+    "critRange(c)": {
+      "expr": "min(20, ...tweaks(c, 'crit').map(t => t.range))",
+      "source": "packages/engine/src/status.ts:40"
+    },
+    "attackBonus(c, weapon)": {
+      "expr": "attrMod(c, 'might') + roll(weapon?.attack) + sum(boosts(c, 'attack'))",
+      "source": "packages/engine/src/rules.ts:63"
+    },
+    "saveBonus(c, attr)": {
+      "expr": "attrMod(c, attr) + sum(boosts(c, 'save')) + sum(boosts(c, 'save:' + attr))",
+      "source": "packages/engine/src/rules.ts:67"
+    },
+    "defense(c)": {
+      "expr": "settle(10 + attrMod(c, 'agility') + sum(worn(c).map(i => roll(i.defense))) + sum(boosts(c, 'defense')), c, 'defense')",
+      "note": "Every worn item's defense counts, not only armour.",
+      "source": "packages/engine/src/rules.ts:73",
+      "example": "Mage Armor sets defense to 13 + Agility if that is higher."
+    },
+    "damageDice(weapon)": {
+      "expr": "weapon?.damage || '1d4'",
+      "source": "packages/engine/src/rules.ts:77",
+      "note": "Unarmed is 1d4."
+    },
+    "damage(c, weapon, crit)": {
+      "expr": "settle(max(1, roll(damageDice(weapon)) + (crit ? roll(damageDice(weapon)) : 0) + attrMod(c, 'might') + sum(boosts(c, 'damage'))), c, 'damage')",
+      "note": "A critical rolls the damage dice twice.",
+      "source": "packages/engine/src/rules.ts:79"
+    },
+    "afterResist(amount, level)": {
+      "expr": "level == 'immune' ? 0 : level == 'resistant' ? floor(amount / 2) : level == 'vulnerable' ? amount * 2 : amount  /* none: unchanged */",
+      "source": "packages/engine/src/effects.ts:146"
+    },
+    "afterSave(amount, saved, pct)": {
+      "expr": "saved ? floor(amount * pct / 100) : amount",
+      "default": {
+        "pct": "half ? 50 : 0"
+      },
+      "source": "packages/engine/src/effects.ts:76"
+    },
+    "concentrationDc(amount)": {
+      "expr": "max(10, floor(amount / 2))",
+      "source": "packages/engine/src/resolveRound.ts:386"
+    },
+    "pointBuyCost(attrs)": {
+      "expr": "sum(lists.attribute.values.map(a => ({8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9})[attrs[a]] ?? Infinity))",
+      "budget": 27,
+      "source": "packages/engine/src/attributes.ts:19-22"
+    },
+    "relation(a, b)": {
+      "expr": "lists.allegiance.relation",
+      "source": "packages/engine/src/sides.ts:14"
+    }
+  },
+  "stacking": {
+    "note": "Not a special construct: an ordinary system formula over the modifiers on a target, using the platform's list functions (sum, max, min, fold). Boosts are added into the base by the formula that calls settle (attack, defense, damage).",
+    "speed": "Boosts first, then factors multiply together (crawling x0.5, hasted x2).",
+    "temporaryHealth": "The highest counts; it does not add up.",
+    "source": "packages/engine/src/status.ts:63-79"
+  },
+  "modifierKinds": {
+    "query": "modifiers(c, kind) is the platform's one accessor: every modifier of that kind on c, from its effects and gear. boosts, sets, caps, factors, rollModes, tweaks, has and resistLevel are system formulas over it.",
+    "note": "The vocabulary effects are written in. Each kind is read by one or more rules below.",
+    "values": [
+      "boost",
+      "roll",
+      "periodic",
+      "instant",
+      "resist",
+      "extra",
+      "forbid",
+      "autofail",
+      "speed",
+      "set",
+      "multiply",
+      "temphp",
+      "maxhp",
+      "trigger",
+      "reroll",
+      "minroll",
+      "crit",
+      "nocrit",
+      "strain",
+      "sense",
+      "cap",
+      "aura"
+    ],
+    "source": "packages/engine/src/effects.ts:24-44"
+  },
+  "conditions": {
+    "pieces": {
+      "incapacitated": {
+        "name": "Incapacitated",
+        "description": "Can't take actions, bonus actions or reactions.",
+        "modifiers": [
+          {
+            "kind": "forbid",
+            "what": "actions"
+          },
+          {
+            "kind": "forbid",
+            "what": "bonus"
+          },
+          {
+            "kind": "forbid",
+            "what": "reactions"
+          }
+        ]
+      },
+      "immobile": {
+        "name": "Can't move",
+        "description": "Their speed is 0.",
+        "modifiers": [
+          {
+            "kind": "forbid",
+            "what": "movement"
+          }
+        ]
+      },
+      "exposed": {
+        "name": "Exposed",
+        "description": "Attacks against them have advantage.",
+        "modifiers": [
+          {
+            "kind": "roll",
+            "roll": "attacked",
+            "mode": "advantage"
+          }
+        ]
+      },
+      "hampered": {
+        "name": "Hampered",
+        "description": "Their attacks have disadvantage.",
+        "modifiers": [
+          {
+            "kind": "roll",
+            "roll": "attack",
+            "mode": "disadvantage"
+          }
+        ]
+      },
+      "clumsy": {
+        "name": "Clumsy",
+        "description": "Disadvantage on Agility saves.",
+        "modifiers": [
+          {
+            "kind": "roll",
+            "roll": "save:agility",
+            "mode": "disadvantage"
+          }
+        ]
+      },
+      "limp": {
+        "name": "Limp",
+        "description": "Fails Might and Agility saves.",
+        "modifiers": [
+          {
+            "kind": "autofail",
+            "save": "might"
+          },
+          {
+            "kind": "autofail",
+            "save": "agility"
+          }
+        ]
+      },
+      "fear": {
+        "name": "Fear",
+        "description": "Disadvantage on attacks and ability checks.",
+        "modifiers": [
+          {
+            "kind": "roll",
+            "roll": "attack",
+            "mode": "disadvantage"
+          },
+          {
+            "kind": "roll",
+            "roll": "check:*",
+            "mode": "disadvantage"
+          }
+        ]
+      },
+      "sickly": {
+        "name": "Sickly",
+        "description": "Disadvantage on attacks and ability checks (poison in the blood).",
+        "modifiers": [
+          {
+            "kind": "roll",
+            "roll": "attack",
+            "mode": "disadvantage"
+          },
+          {
+            "kind": "roll",
+            "roll": "check:*",
+            "mode": "disadvantage"
+          }
+        ]
+      },
+      "unseen": {
+        "name": "Unseen",
+        "description": "Invisible: hidden from anyone who can't see invisible things; against them, advantage on their attacks and disadvantage on attacks against them.",
+        "modifiers": [
+          {
+            "kind": "sense",
+            "sense": "invisible"
+          }
+        ]
+      },
+      "sightless": {
+        "name": "Sightless",
+        "description": "Sees only what's within 5 ft.",
+        "modifiers": [
+          {
+            "kind": "sense",
+            "sense": "blind"
+          }
+        ]
+      },
+      "see-invisible": {
+        "name": "See invisible",
+        "description": "Sees invisible creatures as if they were visible.",
+        "modifiers": [
+          {
+            "kind": "sense",
+            "sense": "seeinvisible"
+          }
+        ]
+      },
+      "spellbound": {
+        "name": "Spellbound",
+        "description": "Can't attack whoever put them in this state.",
+        "modifiers": [
+          {
+            "kind": "forbid",
+            "what": "attack-source"
+          }
+        ]
+      },
+      "crawling": {
+        "name": "Crawling",
+        "description": "Moves at half speed.",
+        "modifiers": [
+          {
+            "kind": "speed",
+            "factor": 0.5
+          }
+        ]
+      },
+      "rigid": {
+        "name": "Rigid",
+        "description": "Resistant to all damage.",
+        "modifiers": [
+          {
+            "kind": "resist",
+            "damageType": "*",
+            "level": "resistant"
+          }
+        ]
+      }
+    },
+    "effects": {
+      "incapacitated": {
+        "name": "Incapacitated",
+        "description": "Can't act or react.",
+        "pieces": [
+          "incapacitated"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "prone": {
+        "name": "Prone",
+        "description": "On the ground: half speed; their attacks have disadvantage, attacks against them advantage.",
+        "pieces": [
+          "crawling",
+          "hampered",
+          "exposed"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "restrained": {
+        "name": "Restrained",
+        "description": "Held fast: can't move, attacks hampered, easy to hit, clumsy.",
+        "pieces": [
+          "immobile",
+          "hampered",
+          "exposed",
+          "clumsy"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "grappled": {
+        "name": "Grappled",
+        "description": "Held: can't move.",
+        "pieces": [
+          "immobile"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "stunned": {
+        "name": "Stunned",
+        "description": "Reeling: can't act, react or move; fails Might and Agility saves; easy to hit.",
+        "pieces": [
+          "incapacitated",
+          "immobile",
+          "limp",
+          "exposed"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "paralyzed": {
+        "name": "Paralyzed",
+        "description": "Frozen: can't act, react or move; fails Might and Agility saves; easy to hit.",
+        "pieces": [
+          "incapacitated",
+          "immobile",
+          "limp",
+          "exposed"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "unconscious": {
+        "name": "Unconscious",
+        "description": "Out cold: can't act, react or move; fails Might and Agility saves; easy to hit.",
+        "pieces": [
+          "incapacitated",
+          "immobile",
+          "limp",
+          "exposed"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "frightened": {
+        "name": "Frightened",
+        "description": "Terrified: disadvantage on attacks and ability checks.",
+        "pieces": [
+          "fear"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "blinded": {
+        "name": "Blinded",
+        "description": "Can't see: only perceives what's within 5 ft; their attacks have disadvantage, attacks against them advantage.",
+        "pieces": [
+          "sightless",
+          "hampered",
+          "exposed"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "deafened": {
+        "name": "Deafened",
+        "description": "Can't hear (no rules effect yet).",
+        "pieces": [],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "invisible": {
+        "name": "Invisible",
+        "description": "Unseen: advantage on attacks, attacks against them have disadvantage.",
+        "pieces": [
+          "unseen"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "poisoned": {
+        "name": "Poisoned",
+        "description": "Disadvantage on attacks and ability checks.",
+        "pieces": [
+          "sickly"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "hypnotized": {
+        "name": "Hypnotized",
+        "description": "Entranced (5e Charmed): can't attack whoever hypnotized them.",
+        "pieces": [
+          "spellbound"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      },
+      "catatonic": {
+        "name": "Catatonic",
+        "description": "Locked rigid (5e Petrified, minus the stone): can't act, react or move; fails Might and Agility saves; easy to hit; resists all damage.",
+        "pieces": [
+          "incapacitated",
+          "immobile",
+          "limp",
+          "exposed",
+          "rigid"
+        ],
+        "duration": {
+          "n": 1,
+          "unit": "minutes"
+        }
+      }
+    },
+    "source": "packages/engine/src/starterEffects.ts:12-61",
+    "note": "`check:*` and `damageType: *` replace the engine's spelled-out lists of seven checks and thirteen damage types."
+  },
+  "time": {
+    "round": {
+      "seconds": 6,
+      "source": "packages/engine/src/roundPlan.ts:9"
+    },
+    "units": [
+      "s",
+      "round",
+      "min",
+      "h"
+    ],
+    "calendar": {
+      "format": "Day {day}, {hh}:{mm}",
+      "minutesPerDay": 1440,
+      "source": "packages/engine/src/calendar.ts"
+    },
+    "marks": [
+      {
+        "id": "roundEnd",
+        "every": "1 round"
+      },
+      {
+        "id": "roundStart",
+        "every": "1 round",
+        "offset": "0 s"
+      }
+    ]
+  },
+  "round": {
+    "budget": {
+      "action": 1,
+      "bonus": 1,
+      "reaction": 1,
+      "movement": "by speed"
+    },
+    "actionSeconds": {
+      "wait": 1,
+      "interact": 1,
+      "use": 2,
+      "attack": 2,
+      "refit": 2,
+      "shake": 2,
+      "dodge": 1,
+      "assist": 1,
+      "hide": 2,
+      "search": 3
+    },
+    "ranges": {
+      "attack": 1,
+      "assist": 1,
+      "search": 2,
+      "unit": "squares",
+      "square": "5 ft"
+    },
+    "actions": {
+      "move": {
+        "kind": "movement",
+        "speed": "walking"
+      },
+      "dash": {
+        "kind": "action",
+        "speed": "running",
+        "note": "uses the action"
+      },
+      "evade": {
+        "kind": "movement"
+      },
+      "pursue": {
+        "kind": "movement"
+      },
+      "follow": {
+        "kind": "movement"
+      },
+      "attack": {
+        "kind": "action",
+        "emits": "AttackDeclared"
+      },
+      "use": {
+        "kind": "action",
+        "emits": "ItemUsed"
+      },
+      "interact": {
+        "kind": "action",
+        "emits": "InteractionDeclared",
+        "note": "in a round, happens after the round"
+      },
+      "assist": {
+        "kind": "action",
+        "emits": "AssistGiven"
+      },
+      "hide": {
+        "kind": "action",
+        "emits": "HideAttempted"
+      },
+      "search": {
+        "kind": "action",
+        "emits": "SearchMade"
+      },
+      "improvise": {
+        "kind": "action",
+        "emits": "GmRulingRequested"
+      },
+      "shake": {
+        "kind": "action",
+        "emits": "ShakeOffAttempted"
+      },
+      "refit": {
+        "kind": "bonus"
+      },
+      "wait": {
+        "kind": "free"
+      },
+      "dodge": {
+        "kind": "reaction",
+        "emits": "DodgeDeclared",
+        "planFirst": true
+      }
+    },
+    "resolver": "platform:simultaneous-plans",
+    "seconds": {
+      "note": "Each of the round's 6 seconds runs these phases in order. In each phase the engine drains: rules fire on the phase's events, the events they emit are handled in the same phase, until no relevant events remain (bounded by the depth cap, EV8a). Within a drain, creatures go in initiative order and a creature's rules in declaration order, so a command always resolves the same way (EV16).",
+      "phases": [
+        {
+          "id": "roundStart",
+          "only": "second 1",
+          "raises": "TimeReached{roundStart}",
+          "covers": [
+            "start-of-round saves",
+            "start triggers",
+            "areas, traps and map triggers that catch whoever starts in them"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:863-871"
+        },
+        {
+          "id": "evaluation",
+          "platform": true,
+          "covers": [
+            "where each wants to be this second; Evade and Pursue re-decided"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:874"
+        },
+        {
+          "id": "follow",
+          "platform": true,
+          "covers": [
+            "followers move as far as their leaders did"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:948"
+        },
+        {
+          "id": "reconciliation",
+          "platform": true,
+          "covers": [
+            "contested moves settled, highest initiative first",
+            "a shared spot waits on a GM ruling"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:963-1040"
+        },
+        {
+          "id": "movement",
+          "raises": [
+            "TokenMoved",
+            "AreaEntered",
+            "AreaLeft",
+            "CameIntoView"
+          ],
+          "covers": [
+            "moves triggers",
+            "areas and traps caught on entry",
+            "hidden creatures given away",
+            "auras follow their holders"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:1045-1075"
+        },
+        {
+          "id": "reactions",
+          "raises": "DodgeDeclared",
+          "covers": [
+            "reactions planned for this second get ready"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:1076-1105"
+        },
+        {
+          "id": "actions",
+          "raises": [
+            "AttackDeclared",
+            "SearchMade",
+            "HideAttempted",
+            "AssistGiven",
+            "ItemUsed",
+            "ShakeOffAttempted"
+          ],
+          "covers": [
+            "actions whose time ends this second resolve, with everything they cause"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:1108-1422"
+        },
+        {
+          "id": "afterActions",
+          "covers": [
+            "acting on someone gives a hidden one away",
+            "Evade and Pursue end"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:1423-1450"
+        },
+        {
+          "id": "roundEnd",
+          "only": "second 6",
+          "raises": "TimeReached{roundEnd}",
+          "covers": [
+            "end-of-round area saves",
+            "effects tick, count down and roll to end"
+          ],
+          "source": "packages/engine/src/resolveRound.ts:1454, 1505-1580"
+        }
+      ]
+    },
+    "source": "packages/engine/src/playerActions.ts, packages/engine/src/roundPlan.ts:9-14"
+  },
+  "events": {
+    "AttackDeclared": {
+      "roles": {
+        "attacker": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "weapon": {
+          "kind": "item",
+          "count": "optional",
+          "typeof": "weapon"
+        }
+      },
+      "fields": {
+        "mode": "rollMode"
+      }
+    },
+    "AttackRolled": {
+      "builtOn": "DiceThrown",
+      "roles": {
+        "attacker": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "weapon": {
+          "kind": "item",
+          "count": "optional",
+          "typeof": "weapon"
+        }
+      },
+      "fields": {
+        "faces": "list<int>",
+        "mode": "rollMode"
+      }
+    },
+    "AttackStands": {
+      "roles": {
+        "attacker": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "weapon": {
+          "kind": "item",
+          "count": "optional",
+          "typeof": "weapon"
+        }
+      },
+      "fields": {
+        "faces": "list<int>",
+        "mode": "rollMode"
+      },
+      "note": "The roll that counts, after anything allowed to change it."
+    },
+    "AttackHit": {
+      "roles": {
+        "attacker": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "weapon": {
+          "kind": "item",
+          "count": "optional",
+          "typeof": "weapon"
+        }
+      },
+      "fields": {
+        "total": "int",
+        "crit": "bool"
+      },
+      "say": "{attacker} {crit ? 'critically ' : ''}hits {target}: {total} vs defense {defense(target)}."
+    },
+    "AttackMissed": {
+      "roles": {
+        "attacker": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "total": "int",
+        "fumble": "bool"
+      },
+      "say": "{attacker} attacks {target}: {total} vs defense {defense(target)}: miss{fumble ? ' (a natural 1)' : ''}."
+    },
+    "DamageDealt": {
+      "roles": {
+        "source": {
+          "kind": "creature",
+          "count": "optional"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "amount": "int",
+        "damageType": "damageType?"
+      },
+      "say": "{source ?? 'It'} deals {target} {amount}{damageType ? ' ' + damageType : ''} damage."
+    },
+    "HealthChanged": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "current": "int",
+        "temporary": "int"
+      },
+      "say": "{subject}: {current} health left{temporary ? ' (+' + temporary + ' temporary)' : ''}."
+    },
+    "Downed": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {},
+      "say": "{subject} is down."
+    },
+    "SaveRolled": {
+      "builtOn": "DiceThrown",
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "attribute": "attribute",
+        "dc": "int",
+        "faces": "list<int>",
+        "mode": "rollMode",
+        "purpose": "text"
+      },
+      "say": "{subject} saves ({attribute}): {kept(faces, mode) + saveBonus(subject, attribute)} vs DC {dc}."
+    },
+    "EffectApplied": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "source": {
+          "kind": "creature",
+          "count": "optional"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "rounds": "int?"
+      },
+      "say": "{subject} is {lower(effect.name)}{rounds ? ' (' + rounds + ' rounds)' : ''}."
+    },
+    "EffectOffered": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "source": {
+          "kind": "creature",
+          "count": "optional"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "one"
+        }
+      },
+      "fields": {}
+    },
+    "EffectResisted": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "one"
+        }
+      },
+      "fields": {},
+      "say": "{subject} resists {effect.name}."
+    },
+    "SaveRequested": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "attribute": "attribute",
+        "dc": "int",
+        "purpose": "text"
+      },
+      "note": "Blocks the action that raised it until SaveRolled answers it."
+    },
+    "EffectEnded": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "instance": "effectInstance?",
+        "why": "enum(expired, saved, damage, concentration, removed)"
+      },
+      "say": {
+        "expired": "{subject}'s {effect.name} wears off.",
+        "saved": "{subject} shakes off {effect.name}.",
+        "concentration": "{effect.name} on {subject} ends.",
+        "removed": "{subject} is clear of {effect.name}."
+      }
+    },
+    "EffectTicked": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "instance": "effectInstance"
+      }
+    },
+    "EffectsTicked": {
+      "roles": {},
+      "fields": {}
+    },
+    "EffectsSettled": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {}
+    },
+    "EffectDamaged": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "amount": "int",
+        "damageType": "damageType?"
+      },
+      "say": "{effect.name} deals {subject} {amount}{damageType ? ' ' + damageType : ''} damage."
+    },
+    "EffectCountedDown": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "instance": "effectInstance",
+        "left": "int?"
+      }
+    },
+    "ConcentrationBroken": {
+      "roles": {
+        "caster": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "why": "text"
+      },
+      "say": "{caster}'s concentration breaks ({why})."
+    },
+    "DodgeDeclared": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "faces": "list<int>"
+      },
+      "say": "{subject} is ready to dodge: attacks against them have disadvantage."
+    },
+    "AssistGiven": {
+      "roles": {
+        "helper": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "helped": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {},
+      "say": "{helper} helps {helped}: advantage on their next attack."
+    },
+    "SearchMade": {
+      "roles": {
+        "searcher": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "at": "position",
+        "helpedBy": "creature?"
+      },
+      "say": "{searcher} searches the area (rolls after the round)."
+    },
+    "SearchRolled": {
+      "builtOn": "DiceThrown",
+      "roles": {
+        "searcher": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "at": "position",
+        "faces": "list<int>",
+        "mode": "rollMode"
+      },
+      "note": "Rolled after the round, with advantage if helped."
+    },
+    "DiscoveryFound": {
+      "roles": {
+        "finder": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "discovery": {
+          "kind": "discovery",
+          "count": "one"
+        }
+      },
+      "fields": {},
+      "say": "{finder} finds {discovery.name}."
+    },
+    "ItemUsed": {
+      "roles": {
+        "actor": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "item": {
+          "kind": "item",
+          "count": "one"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "optional"
+        }
+      },
+      "fields": {}
+    },
+    "AreaAimed": {
+      "roles": {
+        "actor": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "area": "areaAt"
+      }
+    },
+    "StepPlanned": {
+      "roles": {
+        "planner": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "step": "planStep",
+        "before": "planStep?"
+      }
+    },
+    "HideAttempted": {
+      "roles": {
+        "hider": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "hurried": "bool"
+      }
+    },
+    "HideFailed": {
+      "roles": {
+        "hider": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "seer": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {},
+      "say": "{hider} tries to hide, but {seer} can see them."
+    },
+    "Hidden": {
+      "roles": {
+        "hider": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "stealth": "int",
+        "hurried": "bool"
+      },
+      "say": "{hider} hides{hurried ? ' in a hurry' : ''} (Stealth rolled after the round)."
+    },
+    "StealthSet": {
+      "roles": {
+        "hider": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "stealth": "int"
+      }
+    },
+    "CheckRequested": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "skill": "skill",
+        "mode": "rollMode",
+        "purpose": "text",
+        "after": "enum(now, round)"
+      },
+      "note": "Like SaveRequested: the player rolls, or the server for the GM's creatures."
+    },
+    "CheckRolled": {
+      "builtOn": "DiceThrown",
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "skill": "skill",
+        "faces": "list<int>",
+        "mode": "rollMode",
+        "purpose": "text"
+      }
+    },
+    "Revealed": {
+      "roles": {
+        "hider": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "by": {
+          "kind": "creature",
+          "count": "optional"
+        }
+      },
+      "fields": {
+        "why": "text"
+      },
+      "say": "{hider} is no longer hidden ({why})."
+    },
+    "CaughtInArea": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "area": {
+          "kind": "hazard",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "how": "enum(enter, start, end, inside, leave)"
+      },
+      "say": "{subject} is caught in {area.name}."
+    },
+    "AreaIgnited": {
+      "roles": {
+        "area": {
+          "kind": "hazard",
+          "count": "one"
+        }
+      },
+      "fields": {},
+      "say": "{area.name} catches fire!"
+    },
+    "EffectTriggered": {
+      "roles": {
+        "holder": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "other": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "optional"
+        }
+      },
+      "fields": {
+        "on": "enum(hit, hitting, moves, start, damaged, attacked, would_hit)",
+        "reach": "enum(melee, any)",
+        "params": "trigger modifier fields"
+      },
+      "say": "{effect.name} ({holder}) fires."
+    },
+    "AuraTouched": {
+      "roles": {
+        "holder": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "other": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "inside": "bool"
+      }
+    },
+    "MilestoneReached": {
+      "roles": {
+        "subject": {
+          "kind": "character",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "milestone": "text"
+      },
+      "note": "Raised by the GM for now; what counts as a milestone is still open."
+    },
+    "MaxHealthRaised": {
+      "roles": {
+        "subject": {
+          "kind": "character",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "by": "int",
+        "faces": "list<int>"
+      },
+      "say": "{subject}'s maximum health rises by {by}."
+    },
+    "ShakeOffAttempted": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        },
+        "effect": {
+          "kind": "effect",
+          "count": "one"
+        }
+      },
+      "fields": {}
+    }
+  },
+  "rules": [
+    {
+      "id": "attack.stands",
+      "when": "AttackRolled",
+      "inputs": {
+        "attacker": {
+          "kind": "creature"
+        },
+        "target": {
+          "kind": "creature"
+        },
+        "weapon": {
+          "kind": "item",
+          "typeof": "weapon",
+          "optional": true
+        }
+      },
+      "if": "not hasTrigger(target, 'would_hit')",
+      "then": [
+        {
+          "emit": "AttackStands",
+          "with": {
+            "attacker": "attacker",
+            "target": "target",
+            "weapon": "weapon",
+            "faces": "faces",
+            "mode": "mode"
+          }
+        }
+      ],
+      "note": "With a would_hit trigger on the target, the trigger rules answer instead (trigger.reroll emits AttackStands with the lower roll). Nothing is changed after the fact.",
+      "source": "packages/engine/src/resolveRound.ts:449-450"
+    },
+    {
+      "id": "attack.resolve",
+      "when": "AttackStands",
+      "inputs": {
+        "attacker": {
+          "kind": "creature"
+        },
+        "target": {
+          "kind": "creature"
+        },
+        "weapon": {
+          "kind": "item",
+          "typeof": "weapon",
+          "optional": true
+        }
+      },
+      "let": {
+        "natural": "kept(faces, mode)",
+        "total": "natural + attackBonus(attacker, weapon)",
+        "def": "defense(target)",
+        "critRoll": "natural >= critRange(attacker)",
+        "crit": "critRoll and not has(target, 'nocrit')"
+      },
+      "if": "natural != 1 and (critRoll or total >= def)",
+      "note": "A natural 1 misses; a critical roll always hits. Against nocrit it still hits but the dice are not doubled.",
+      "then": [
+        {
+          "emit": "AttackHit",
+          "with": {
+            "attacker": "attacker",
+            "target": "target",
+            "weapon": "weapon",
+            "total": "total",
+            "crit": "crit"
+          }
+        }
+      ],
+      "else": [
+        {
+          "emit": "AttackMissed",
+          "with": {
+            "attacker": "attacker",
+            "target": "target",
+            "total": "total",
+            "fumble": "natural == 1"
+          }
+        }
+      ],
+      "source": "packages/engine/src/rules.ts:55-64, packages/engine/src/resolveRound.ts:1266, 1392"
+    },
+    {
+      "id": "attack.mode",
+      "when": "AttackDeclared",
+      "phase": "before-roll",
+      "inputs": {
+        "attacker": {
+          "kind": "creature"
+        },
+        "target": {
+          "kind": "creature"
+        },
+        "weapon": {
+          "kind": "item",
+          "typeof": "weapon",
+          "optional": true
+        }
+      },
+      "then": [
+        {
+          "set": "mode",
+          "to": "combineModes([mode, ...rollModes(attacker, 'attack'), combineModes(rollModes(target, 'attacked')), ...sightModes(attacker, target)])"
+        },
+        {
+          "throw": "d20Test",
+          "variant": "mode",
+          "emit": "AttackRolled",
+          "with": {
+            "attacker": "attacker",
+            "target": "target",
+            "weapon": "weapon",
+            "faces": "thrown.faces",
+            "mode": "mode"
+          }
+        }
+      ],
+      "note": "Today's engine settles the target's modes on their own first (rules.ts:61): Exposed and Dodging on the target cancel each other before the attacker's own disadvantage counts. Under plain 5e stacking, all four would cancel to normal.",
+      "source": "packages/engine/src/status.ts:52, packages/engine/src/rules.ts:61, packages/engine/src/resolveRound.ts"
+    },
+    {
+      "id": "attack.damage",
+      "when": "AttackHit",
+      "inputs": {
+        "attacker": {
+          "kind": "creature"
+        },
+        "target": {
+          "kind": "creature"
+        },
+        "weapon": {
+          "kind": "item",
+          "typeof": "weapon",
+          "optional": true
+        }
+      },
+      "then": [
+        {
+          "emit": "DamageDealt",
+          "with": {
+            "source": "attacker",
+            "target": "target",
+            "amount": "damage(attacker, weapon, crit)",
+            "damageType": "weapon?.damageType"
+          }
+        }
+      ],
+      "source": "packages/engine/src/rules.ts:76-80"
+    },
+    {
+      "id": "damage.apply",
+      "when": "DamageDealt",
+      "inputs": {
+        "target": {
+          "kind": "creature"
+        }
+      },
+      "let": {
+        "taken": "afterResist(amount, resistLevel(target, damageType))",
+        "fromTemp": "min(target.health.temporary, taken)"
+      },
+      "then": [
+        {
+          "emit": "HealthChanged",
+          "with": {
+            "subject": "target",
+            "temporary": "target.health.temporary - fromTemp",
+            "current": "max(0, target.health.current - (taken - fromTemp))"
+          }
+        }
+      ],
+      "source": "packages/engine/src/health.ts:23-28, packages/engine/src/effects.ts:146"
+    },
+    {
+      "id": "health.down",
+      "when": "HealthChanged",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "if": "current <= 0",
+      "then": [
+        {
+          "emit": "Downed",
+          "with": {
+            "subject": "subject"
+          }
+        }
+      ],
+      "source": "packages/engine/src/health.ts:37"
+    },
+    {
+      "id": "concentration.downed",
+      "when": "Downed",
+      "inputs": {
+        "caster": {
+          "kind": "creature",
+          "from": "subject"
+        }
+      },
+      "if": "count(caster.concentratingOn) > 0",
+      "then": [
+        {
+          "emit": "ConcentrationBroken",
+          "with": {
+            "caster": "caster",
+            "why": "'down'"
+          }
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:385"
+    },
+    {
+      "id": "concentration.check",
+      "when": "DamageDealt",
+      "inputs": {
+        "caster": {
+          "kind": "creature",
+          "from": "target"
+        }
+      },
+      "if": "count(caster.concentratingOn) > 0 and caster.health.current > 0",
+      "then": [
+        {
+          "save": {
+            "who": "caster",
+            "attribute": "fortitude",
+            "dc": "concentrationDc(amount)",
+            "purpose": "'concentration'"
+          },
+          "onFail": [
+            {
+              "emit": "ConcentrationBroken",
+              "with": {
+                "caster": "caster",
+                "why": "'failed save'"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:382-390"
+    },
+    {
+      "id": "concentration.release",
+      "when": "ConcentrationBroken",
+      "inputs": {
+        "caster": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "forEach": "keptUpBy(caster)",
+          "as": "k",
+          "do": [
+            {
+              "emit": "EffectEnded",
+              "with": {
+                "subject": "k.subject",
+                "effect": "k.effect",
+                "why": "'concentration'"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:375-381"
+    },
+    {
+      "id": "effect.offer",
+      "when": "EffectOffered",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        },
+        "effect": {
+          "kind": "effect"
+        }
+      },
+      "if": "not effect.applySaveAttr",
+      "then": [
+        {
+          "emit": "EffectApplied",
+          "with": {
+            "subject": "subject",
+            "source": "source",
+            "effect": "effect",
+            "rounds": "durationRounds(effect.duration)"
+          }
+        }
+      ],
+      "else": [
+        {
+          "emit": "SaveRequested",
+          "with": {
+            "subject": "subject",
+            "attribute": "effect.applySaveAttr",
+            "dc": "effect.applySaveDc",
+            "purpose": "'landing:' + effect.id"
+          }
+        }
+      ],
+      "note": "Nothing is recorded as applied until the save is known: the engine holds the action while the SaveRequested is open (the player rolls, or the server does).",
+      "source": "packages/engine/src/resolveRound.ts:240-258"
+    },
+    {
+      "id": "effect.landResult",
+      "when": "SaveRolled",
+      "where": "purpose.startsWith('landing:')",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        },
+        "effect": {
+          "kind": "effect",
+          "from": "the offered effect"
+        }
+      },
+      "let": {
+        "total": "kept(faces, mode) + saveBonus(subject, attribute)"
+      },
+      "then": [
+        {
+          "if": "total < dc",
+          "emit": "EffectApplied",
+          "with": {
+            "subject": "subject",
+            "effect": "effect",
+            "rounds": "durationRounds(effect.duration)"
+          }
+        },
+        {
+          "if": "total >= dc and effect.partialOnSave",
+          "emit": "EffectApplied",
+          "with": {
+            "subject": "subject",
+            "effect": "effect",
+            "rounds": "halved(effect.duration)"
+          }
+        },
+        {
+          "if": "total >= dc and not effect.partialOnSave",
+          "emit": "EffectResisted",
+          "with": {
+            "subject": "subject",
+            "effect": "effect"
+          }
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:250-258, packages/engine/src/effects.ts:183"
+    },
+    {
+      "id": "effect.tick",
+      "when": "TimeReached",
+      "where": "mark == 'roundEnd'",
+      "inputs": {},
+      "then": [
+        {
+          "forEach": "creatures()",
+          "as": "subject",
+          "do": [
+            {
+              "forEach": "effectsOn(subject)",
+              "as": "instance",
+              "do": [
+                {
+                  "emit": "EffectTicked",
+                  "with": {
+                    "subject": "subject",
+                    "instance": "instance"
+                  }
+                }
+              ]
+            },
+            {
+              "emit": "EffectsSettled",
+              "with": {
+                "subject": "subject"
+              }
+            }
+          ]
+        },
+        {
+          "emit": "EffectsTicked",
+          "with": {}
+        }
+      ],
+      "note": "Each creature's effects tick in turn, then the creature settles what being hurt this tick ends. Also used for rounds passing out of an encounter.",
+      "source": "packages/engine/src/resolveRound.ts:1521-1530"
+    },
+    {
+      "id": "concentration.afterTick",
+      "when": "EffectsTicked",
+      "inputs": {},
+      "then": [
+        {
+          "forEach": "creatures().filter(c => c.health.current < c.healthAtTick and count(c.concentratingOn) > 0 and not isDown(c))",
+          "as": "caster",
+          "do": [
+            {
+              "save": {
+                "who": "caster",
+                "attribute": "'fortitude'",
+                "dc": "concentrationDc(caster.healthAtTick - caster.health.current)",
+                "purpose": "'concentration'"
+              },
+              "onFail": [
+                {
+                  "emit": "ConcentrationBroken",
+                  "with": {
+                    "caster": "caster",
+                    "why": "'failed save'"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "note": "After the tick, not per hit: one check per creature for the health it lost over the whole tick, net of healing.",
+      "source": "packages/engine/src/resolveRound.ts:1480-1481"
+    },
+    {
+      "id": "effect.periodic",
+      "when": "EffectTicked",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiersOf(instance.effect, 'periodic')",
+          "as": "m",
+          "do": [
+            {
+              "if": "not isDown(subject)",
+              "let": {
+                "n": "max(0, roll(m.value))",
+                "saved": "false"
+              }
+            },
+            {
+              "if": "not isDown(subject) and m.heal",
+              "emit": "HealthChanged",
+              "with": {
+                "subject": "subject",
+                "current": "min(subject.health.max, subject.health.current + n)",
+                "temporary": "subject.health.temporary"
+              }
+            },
+            {
+              "if": "not isDown(subject) and not m.heal and n > 0 and m.saveAttr",
+              "save": {
+                "who": "subject",
+                "attribute": "m.saveAttr",
+                "dc": "m.saveDc ?? 12",
+                "purpose": "'periodic:' + instance.effect.name"
+              }
+            },
+            {
+              "if": "not isDown(subject) and not m.heal and n > 0",
+              "emit": "EffectDamaged",
+              "with": {
+                "subject": "subject",
+                "effect": "instance.effect",
+                "amount": "afterResist(saved ? floor(n * savePct(m) / 100) : n, m.damageType ? resistLevel(subject, m.damageType) : 'none')",
+                "damageType": "m.damageType"
+              }
+            }
+          ]
+        }
+      ],
+      "note": "A periodic save defaults to DC 12; a success leaves savePct (50 unless it says) of the damage.",
+      "source": "packages/engine/src/resolveRound.ts:1531-1560"
+    },
+    {
+      "id": "effect.hurt",
+      "when": "EffectDamaged",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "let": {
+        "fromTemp": "min(subject.health.temporary, amount)"
+      },
+      "then": [
+        {
+          "emit": "HealthChanged",
+          "with": {
+            "subject": "subject",
+            "current": "max(0, subject.health.current - (amount - fromTemp))",
+            "temporary": "subject.health.temporary - fromTemp"
+          }
+        }
+      ],
+      "note": "CHANGED from today's engine (Loren): temporary health is always taken first, as for attacks and areas. Today tickEffectInstances changes current health directly (resolveRound.ts:1549-1552).",
+      "source": "packages/engine/src/resolveRound.ts:1549-1552"
+    },
+    {
+      "id": "effect.countdown",
+      "when": "EffectTicked",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "if": "not whileWithin(instance)",
+      "let": {
+        "left": "instance.roundsLeft == none ? none : instance.roundsLeft - 1"
+      },
+      "then": [
+        {
+          "if": "left != none and left <= 0",
+          "emit": "EffectEnded",
+          "with": {
+            "subject": "subject",
+            "effect": "instance.effect",
+            "instance": "instance",
+            "why": "'expired'"
+          }
+        },
+        {
+          "if": "(left == none or left > 0) and instance.effect.saveWhen == 'end' and instance.effect.saveAttr and not isDown(subject)",
+          "save": {
+            "who": "subject",
+            "attribute": "instance.effect.saveAttr",
+            "dc": "instance.effect.saveDc",
+            "purpose": "'end:' + instance.effect.name"
+          },
+          "onPass": [
+            {
+              "emit": "EffectEnded",
+              "with": {
+                "subject": "subject",
+                "effect": "instance.effect",
+                "instance": "instance",
+                "why": "'saved'"
+              }
+            }
+          ],
+          "onFail": [
+            {
+              "emit": "EffectCountedDown",
+              "with": {
+                "subject": "subject",
+                "instance": "instance",
+                "left": "left"
+              }
+            }
+          ]
+        },
+        {
+          "if": "(left == none or left > 0) and not (instance.effect.saveWhen == 'end' and instance.effect.saveAttr and not isDown(subject))",
+          "emit": "EffectCountedDown",
+          "with": {
+            "subject": "subject",
+            "instance": "instance",
+            "left": "left"
+          }
+        }
+      ],
+      "note": "A permanent effect doesn't count down; one from an aura or area neither counts down nor is saved against. One success always ends it (Loren, 2026-11-26).",
+      "source": "packages/engine/src/resolveRound.ts:1563-1578, packages/engine/src/resolveRound.ts:1509-1515"
+    },
+    {
+      "id": "effect.endOnHurt",
+      "when": "EffectsSettled",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "if": "count(subject.hurtThisTick) > 0",
+      "then": [
+        {
+          "forEach": "effectsOn(subject).filter(a => not subject.hurtThisTick.includes(a.effect.id) and not whileWithin(a))",
+          "as": "a",
+          "do": [
+            {
+              "if": "a.effect.endsOnDamage",
+              "emit": "EffectEnded",
+              "with": {
+                "subject": "subject",
+                "effect": "a.effect",
+                "instance": "a",
+                "why": "'damage'"
+              }
+            },
+            {
+              "if": "not a.effect.endsOnDamage and a.effect.saveWhen == 'damaged' and a.effect.saveAttr and not isDown(subject)",
+              "save": {
+                "who": "subject",
+                "attribute": "a.effect.saveAttr",
+                "dc": "a.effect.saveDc",
+                "purpose": "'hurt:' + a.effect.name"
+              },
+              "onPass": [
+                {
+                  "emit": "EffectEnded",
+                  "with": {
+                    "subject": "subject",
+                    "effect": "a.effect",
+                    "instance": "a",
+                    "why": "'saved'"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "note": "Hurt by an effect's damage this tick: others that end when hurt end, and those saved against when hurt get their save.",
+      "source": "packages/engine/src/resolveRound.ts:1580-1598"
+    },
+    {
+      "id": "effect.shakeOff",
+      "when": "ShakeOffAttempted",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        },
+        "effect": {
+          "kind": "effect"
+        }
+      },
+      "if": "effect.saveAttr",
+      "then": [
+        {
+          "save": {
+            "who": "subject",
+            "attribute": "effect.saveAttr",
+            "dc": "effect.saveDc"
+          },
+          "onPass": [
+            {
+              "emit": "EffectEnded",
+              "with": {
+                "subject": "subject",
+                "effect": "effect",
+                "why": "'saved'"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:1508-1514"
+    },
+    {
+      "id": "dodge",
+      "when": "DodgeDeclared",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "let": {
+        "total": "kept(faces, 'normal') + attrMod(subject, 'agility')"
+      },
+      "if": "total >= 12 and unspent(subject, 'reaction')",
+      "then": [
+        {
+          "spend": "reaction"
+        },
+        {
+          "emit": "EffectApplied",
+          "with": {
+            "subject": "subject",
+            "effect": "({name: 'Dodging', modifiers: [{kind: 'roll', roll: 'attacked', mode: 'disadvantage'}], duration: 'rest of round'})"
+          }
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:1096-1105, packages/engine/src/roundPlan.ts:88"
+    },
+    {
+      "id": "assist",
+      "when": "AssistGiven",
+      "inputs": {
+        "helper": {
+          "kind": "creature"
+        },
+        "helped": {
+          "kind": "creature"
+        }
+      },
+      "if": "distance(helper, helped) <= 1 and relation(helper.allegiance, helped.allegiance) == 'friendly'",
+      "then": [
+        {
+          "emit": "EffectApplied",
+          "with": {
+            "subject": "helped",
+            "source": "helper",
+            "effect": "({name: 'Assisted', modifiers: [{kind: 'roll', roll: 'attack', mode: 'advantage'}], duration: 'next attack roll'})"
+          }
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:146, 416, 1190-1196"
+    },
+    {
+      "id": "search.find",
+      "when": "SearchRolled",
+      "inputs": {
+        "searcher": {
+          "kind": "creature"
+        }
+      },
+      "let": {
+        "total": "kept(faces, mode) + skillMod(searcher, 'investigation')"
+      },
+      "then": [
+        {
+          "forEach": "within(searcher, 2 squares, kind='discovery', hidden=true)",
+          "as": "x",
+          "do": [
+            {
+              "if": "total >= 14",
+              "emit": "DiscoveryFound",
+              "with": {
+                "finder": "searcher",
+                "discovery": "x"
+              }
+            }
+          ]
+        },
+        {
+          "note": "Hidden creatures: see hide.foundBySearch."
+        }
+      ],
+      "source": "packages/engine/src/playerActions.ts:40-42"
+    },
+    {
+      "id": "hide.plan",
+      "when": "StepPlanned",
+      "where": "step.action == 'hide'",
+      "phase": "planning",
+      "inputs": {
+        "hider": {
+          "kind": "creature",
+          "from": "planner"
+        }
+      },
+      "let": {
+        "spot": "seenByEnemy(hider) ? findBlindSpot(hider, reach(hider)) : here(hider)"
+      },
+      "if": "spot == none",
+      "then": [
+        {
+          "reject": "step",
+          "say": "'No cover: nowhere {hider} can get out of sight.'"
+        }
+      ],
+      "else": [
+        {
+          "if": "spot != here(hider)",
+          "emit": "StepPlanned",
+          "with": {
+            "planner": "hider",
+            "step": "{action: 'move', to: spot}",
+            "before": "step"
+          }
+        },
+        {
+          "set": "step.hurried",
+          "to": "spot != here(hider)"
+        }
+      ],
+      "note": "Unseen: hide where you are. Seen: slip into a blind spot within reach first, and the Stealth roll has disadvantage. No blind spot: no hiding. The blind spots only count enemies the hider can see.",
+      "source": "packages/engine/src/hiding.ts:17-24, packages/engine/src/roundPlan.ts:45, legacy/apps/web/app/(play)/play/hideMode.ts"
+    },
+    {
+      "id": "hide.attempt",
+      "when": "HideAttempted",
+      "inputs": {
+        "hider": {
+          "kind": "creature"
+        }
+      },
+      "let": {
+        "seer": "enemies(hider).find(x => alive(x) and sees(x, hider)) ?? none"
+      },
+      "if": "seer != none",
+      "then": [
+        {
+          "emit": "HideFailed",
+          "with": {
+            "hider": "hider",
+            "seer": "seer"
+          }
+        }
+      ],
+      "else": [
+        {
+          "emit": "Hidden",
+          "with": {
+            "hider": "hider",
+            "stealth": "10",
+            "hurried": "hurried"
+          }
+        },
+        {
+          "emit": "CheckRequested",
+          "with": {
+            "subject": "hider",
+            "skill": "'stealth'",
+            "mode": "hurried ? worsen(baseMode) : baseMode",
+            "purpose": "'hide'",
+            "after": "'round'"
+          }
+        }
+      ],
+      "note": "Checked as the action finishes: out of sight of every enemy (raw sight, walls and light), they're hidden. Stealth counts as 10 until it's rolled after the round; the player rolls it, the server rolls for the GM's creatures.",
+      "source": "packages/engine/src/resolveRound.ts:1165-1177"
+    },
+    {
+      "id": "hide.stealth",
+      "when": "CheckRolled",
+      "where": "purpose == 'hide'",
+      "inputs": {
+        "hider": {
+          "kind": "creature",
+          "from": "subject"
+        }
+      },
+      "if": "isHidden(hider)",
+      "then": [
+        {
+          "emit": "StealthSet",
+          "with": {
+            "hider": "hider",
+            "stealth": "kept(faces, mode) + skillMod(hider, 'stealth')"
+          }
+        }
+      ],
+      "note": "A hider given away before the roll doesn't roll.",
+      "source": "legacy/apps/web/app/(play)/play/workOutRound.ts:180-189"
+    },
+    {
+      "id": "hide.revealOnMove",
+      "when": "TokenMoved",
+      "inputs": {
+        "hider": {
+          "kind": "creature",
+          "from": "mover"
+        }
+      },
+      "let": {
+        "seer": "enemies(hider).find(x => alive(x) and sees(x, hider)) ?? none"
+      },
+      "if": "isHidden(hider) and seer != none",
+      "then": [
+        {
+          "emit": "Revealed",
+          "with": {
+            "hider": "hider",
+            "by": "seer",
+            "why": "seer.name + ' sees them move'"
+          }
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:1064-1072"
+    },
+    {
+      "id": "hide.revealAdjacent",
+      "when": [
+        "TokenMoved",
+        "PlanStepReached"
+      ],
+      "phase": "movement",
+      "inputs": {
+        "hider": {
+          "kind": "creature",
+          "from": "each hidden creature"
+        }
+      },
+      "let": {
+        "near": "enemies(hider).find(x => alive(x) and adjacent(x, hider)) ?? none"
+      },
+      "if": "isHidden(hider) and near != none",
+      "then": [
+        {
+          "emit": "Revealed",
+          "with": {
+            "hider": "hider",
+            "by": "near",
+            "why": "near.name + ' is right next to them'"
+          }
+        }
+      ],
+      "note": "Whoever moved, the hider or the enemy.",
+      "source": "packages/engine/src/resolveRound.ts:1064-1072"
+    },
+    {
+      "id": "hide.revealOnActing",
+      "when": [
+        "AttackDeclared",
+        "ItemUsed",
+        "AssistGiven",
+        "AreaAimed"
+      ],
+      "phase": "afterActions",
+      "inputs": {
+        "hider": {
+          "kind": "creature",
+          "from": {
+            "AttackDeclared": "attacker",
+            "ItemUsed": "actor",
+            "AssistGiven": "helper",
+            "AreaAimed": "actor"
+          }
+        }
+      },
+      "if": "isHidden(hider) and (type == 'AreaAimed' or (target ?? helped) != hider)",
+      "then": [
+        {
+          "emit": "Revealed",
+          "with": {
+            "hider": "hider",
+            "why": "'they acted'"
+          }
+        }
+      ],
+      "note": "Acting on someone else (an attack, an item or ability on someone, Assist, an aimed area) gives a hidden one away once it's done, so the attack itself still counts as unseen.",
+      "source": "packages/engine/src/resolveRound.ts:1179, 1423-1424"
+    },
+    {
+      "id": "hide.foundBySearch",
+      "when": "SearchRolled",
+      "inputs": {
+        "searcher": {
+          "kind": "creature"
+        }
+      },
+      "let": {
+        "total": "kept(faces, mode) + skillMod(searcher, 'investigation')"
+      },
+      "then": [
+        {
+          "forEach": "creatures where isHidden(x) and relation(searcher.allegiance, x.allegiance) != 'friendly' and distance(at, x) <= 2.5",
+          "as": "h",
+          "do": [
+            {
+              "if": "total > h.hiding.stealth",
+              "emit": "Revealed",
+              "with": {
+                "hider": "h",
+                "by": "searcher",
+                "why": "'found by ' + searcher.name + \"'s search\""
+              }
+            }
+          ]
+        }
+      ],
+      "source": "legacy/apps/web/app/(play)/play/workOutRound.ts:285-295"
+    },
+    {
+      "id": "area.catch",
+      "when": [
+        "AreaEntered",
+        "AreaLeft",
+        "TimeReached"
+      ],
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        },
+        "area": {
+          "kind": "hazard"
+        }
+      },
+      "if": "how in area.fires",
+      "then": [
+        {
+          "emit": "CaughtInArea",
+          "with": {
+            "subject": "subject",
+            "area": "area",
+            "how": "how"
+          }
+        }
+      ],
+      "source": "packages/engine/src/aoe.ts:35, packages/engine/src/resolveRound.ts:864-871"
+    },
+    {
+      "id": "area.damage",
+      "when": "CaughtInArea",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        },
+        "area": {
+          "kind": "hazard"
+        }
+      },
+      "if": "area.damage",
+      "then": [
+        {
+          "save?": {
+            "who": "subject",
+            "attribute": "area.save",
+            "dc": "area.dc",
+            "skipIf": "area.dc is absent"
+          },
+          "emit": "DamageDealt",
+          "with": {
+            "target": "subject",
+            "amount": "afterSave(roll(area.damage), saved, area.half ? 50 : 0)",
+            "damageType": "area.damageType"
+          }
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:570-590"
+    },
+    {
+      "id": "area.ignite",
+      "when": "DamageDealt",
+      "where": "damageType == 'fire'",
+      "inputs": {
+        "area": {
+          "kind": "hazard",
+          "from": "flammable areas overlapping the fire"
+        }
+      },
+      "then": [
+        {
+          "emit": "AreaIgnited",
+          "with": {
+            "area": "area"
+          }
+        }
+      ],
+      "source": "packages/engine/src/aoe.ts:70-89"
+    },
+    {
+      "id": "area.burning",
+      "when": "AreaIgnited",
+      "inputs": {
+        "area": {
+          "kind": "hazard"
+        }
+      },
+      "then": [
+        {
+          "replace": "area",
+          "by": "({...area, name: area.name + ' (burning)', damage: '1d6', damageType: 'fire', dc: none, fires: ['inside'], flammable: false, lasts: '0.3 min'})"
+        }
+      ],
+      "source": "packages/engine/src/aoe.ts:70-79"
+    },
+    {
+      "id": "effect.listen.hit",
+      "when": "AttackHit",
+      "inputs": {
+        "holder": {
+          "kind": "creature",
+          "from": "target"
+        },
+        "other": {
+          "kind": "creature",
+          "from": "attacker",
+          "optional": true
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'hit' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "as": "m",
+          "do": [
+            {
+              "emit": "EffectTriggered",
+              "with": {
+                "holder": "holder",
+                "other": "other ?? holder",
+                "effect": "m.effect",
+                "on": "m.on",
+                "reach": "m.reach",
+                "params": "m"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/effects.ts:46-66"
+    },
+    {
+      "id": "effect.listen.hitting",
+      "when": "AttackHit",
+      "inputs": {
+        "holder": {
+          "kind": "creature",
+          "from": "attacker"
+        },
+        "other": {
+          "kind": "creature",
+          "from": "target",
+          "optional": true
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'hitting' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "as": "m",
+          "do": [
+            {
+              "emit": "EffectTriggered",
+              "with": {
+                "holder": "holder",
+                "other": "other ?? holder",
+                "effect": "m.effect",
+                "on": "m.on",
+                "reach": "m.reach",
+                "params": "m"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/effects.ts:46-66"
+    },
+    {
+      "id": "effect.listen.damaged",
+      "when": "DamageDealt",
+      "inputs": {
+        "holder": {
+          "kind": "creature",
+          "from": "target"
+        },
+        "other": {
+          "kind": "creature",
+          "from": "source",
+          "optional": true
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'damaged' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "as": "m",
+          "do": [
+            {
+              "emit": "EffectTriggered",
+              "with": {
+                "holder": "holder",
+                "other": "other ?? holder",
+                "effect": "m.effect",
+                "on": "m.on",
+                "reach": "m.reach",
+                "params": "m"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/effects.ts:46-66"
+    },
+    {
+      "id": "effect.listen.attacked",
+      "when": "AttackDeclared",
+      "inputs": {
+        "holder": {
+          "kind": "creature",
+          "from": "target"
+        },
+        "other": {
+          "kind": "creature",
+          "from": "attacker",
+          "optional": true
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'attacked' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "as": "m",
+          "do": [
+            {
+              "emit": "EffectTriggered",
+              "with": {
+                "holder": "holder",
+                "other": "other ?? holder",
+                "effect": "m.effect",
+                "on": "m.on",
+                "reach": "m.reach",
+                "params": "m"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/effects.ts:46-66"
+    },
+    {
+      "id": "effect.listen.would_hit",
+      "when": "AttackRolled",
+      "inputs": {
+        "holder": {
+          "kind": "creature",
+          "from": "target"
+        },
+        "other": {
+          "kind": "creature",
+          "from": "attacker",
+          "optional": true
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'would_hit' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "as": "m",
+          "do": [
+            {
+              "emit": "EffectTriggered",
+              "with": {
+                "holder": "holder",
+                "other": "other ?? holder",
+                "effect": "m.effect",
+                "on": "m.on",
+                "reach": "m.reach",
+                "params": "m"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/effects.ts:46-66"
+    },
+    {
+      "id": "effect.listen.moves",
+      "when": "TokenMoved",
+      "inputs": {
+        "holder": {
+          "kind": "creature",
+          "from": "mover"
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'moves' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "as": "m",
+          "do": [
+            {
+              "emit": "EffectTriggered",
+              "with": {
+                "holder": "holder",
+                "other": "other ?? holder",
+                "effect": "m.effect",
+                "on": "m.on",
+                "reach": "m.reach",
+                "params": "m"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/effects.ts:46-66"
+    },
+    {
+      "id": "effect.listen.start",
+      "when": "TimeReached",
+      "where": "mark == 'roundStart'",
+      "inputs": {},
+      "then": [
+        {
+          "forEach": "creatures()",
+          "as": "holder",
+          "do": [
+            {
+              "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'start')",
+              "as": "m",
+              "do": [
+                {
+                  "emit": "EffectTriggered",
+                  "with": {
+                    "holder": "holder",
+                    "other": "holder",
+                    "effect": "m.effect",
+                    "on": "m.on",
+                    "reach": "m.reach",
+                    "params": "m"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/resolveRound.ts:866"
+    },
+    {
+      "id": "trigger.damage",
+      "when": "EffectTriggered",
+      "where": "params.damage",
+      "inputs": {
+        "holder": {
+          "kind": "creature"
+        },
+        "other": {
+          "kind": "creature"
+        }
+      },
+      "let": {
+        "victim": "params.damageTo == 'self' ? holder : other"
+      },
+      "then": [
+        {
+          "save?": {
+            "who": "victim",
+            "attribute": "params.saveAttr",
+            "dc": "params.saveDc"
+          },
+          "emit": "DamageDealt",
+          "with": {
+            "source": "holder",
+            "target": "victim",
+            "amount": "afterSave(roll(params.damage) + amountMod(params), saved, savePct(params))",
+            "damageType": "params.damageType"
+          }
+        }
+      ],
+      "note": "params.heal turns this into a HealthChanged heal instead."
+    },
+    {
+      "id": "trigger.applyEffect",
+      "when": "EffectTriggered",
+      "where": "params.effect",
+      "inputs": {
+        "holder": {
+          "kind": "creature"
+        },
+        "other": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "emit": "EffectOffered",
+          "with": {
+            "subject": "params.effectOn == 'self' ? holder : other",
+            "source": "holder",
+            "effect": "params.given"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trigger.spendReaction",
+      "when": "EffectTriggered",
+      "where": "params.reaction",
+      "inputs": {
+        "holder": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "spend": "reaction"
+        }
+      ]
+    },
+    {
+      "id": "trigger.reroll",
+      "when": "EffectTriggered",
+      "where": "on == 'would_hit'",
+      "inputs": {
+        "holder": {
+          "kind": "creature"
+        },
+        "other": {
+          "kind": "creature"
+        },
+        "weapon": {
+          "kind": "item",
+          "typeof": "weapon",
+          "optional": true,
+          "from": "the attack's weapon"
+        }
+      },
+      "then": [
+        {
+          "throw": "d20Test",
+          "variant": "attack.mode",
+          "emit": "AttackStands",
+          "with": {
+            "attacker": "other",
+            "target": "holder",
+            "weapon": "weapon",
+            "faces": "params.reroll ? lower(attack.faces, thrown.faces) : attack.faces",
+            "mode": "attack.mode"
+          }
+        }
+      ],
+      "note": "Decomposed: the attack waits for this answer instead of being rewritten (Loren, gap 6)."
+    },
+    {
+      "id": "aura.listen",
+      "when": [
+        "TokenMoved",
+        "TimeReached"
+      ],
+      "inputs": {
+        "holder": {
+          "kind": "creature"
+        },
+        "other": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "forEach": "modifiers(effectsOn(holder), 'aura')",
+          "as": "m",
+          "do": [
+            {
+              "emit": "AuraTouched",
+              "with": {
+                "holder": "holder",
+                "other": "other",
+                "effect": "m.given",
+                "inside": "distance(holder, other) <= m.radius and matches(m.who, relation(holder, other)) and (m.self or other != holder)"
+              }
+            }
+          ]
+        }
+      ],
+      "source": "packages/engine/src/effects.ts:44, packages/engine/src/auras.ts"
+    },
+    {
+      "id": "aura.apply",
+      "when": "AuraTouched",
+      "inputs": {
+        "holder": {
+          "kind": "creature"
+        },
+        "other": {
+          "kind": "creature"
+        }
+      },
+      "if": "inside and not has(other, effect)",
+      "then": [
+        {
+          "emit": "EffectOffered",
+          "with": {
+            "subject": "other",
+            "source": "holder",
+            "effect": "effect"
+          }
+        }
+      ]
+    },
+    {
+      "id": "aura.leave",
+      "when": "AuraTouched",
+      "inputs": {
+        "holder": {
+          "kind": "creature"
+        },
+        "other": {
+          "kind": "creature"
+        }
+      },
+      "if": "not inside and has(other, effect)",
+      "then": [
+        {
+          "emit": "EffectEnded",
+          "with": {
+            "subject": "other",
+            "effect": "effect",
+            "why": "'removed'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "progression.health",
+      "when": "MilestoneReached",
+      "inputs": {
+        "subject": {
+          "kind": "character"
+        }
+      },
+      "let": {
+        "formula": "progression.healthPerMilestone"
+      },
+      "then": [
+        {
+          "throw": "healthGrowth",
+          "dice": "formula",
+          "emit": "MaxHealthRaised",
+          "with": {
+            "subject": "subject",
+            "by": "max(1, sum(thrown.faces) + attrMod(subject, 'fortitude'))",
+            "faces": "thrown.faces"
+          }
+        }
+      ],
+      "note": "PROPOSED, not in today's engine. The formula and the Fortitude bonus are placeholders until level progression is designed."
+    },
+    {
+      "id": "progression.applyHealth",
+      "when": "MaxHealthRaised",
+      "inputs": {
+        "subject": {
+          "kind": "character"
+        }
+      },
+      "then": [
+        {
+          "emit": "HealthChanged",
+          "with": {
+            "subject": "subject",
+            "current": "subject.health.current + by",
+            "temporary": "subject.health.temporary"
+          }
+        }
+      ],
+      "note": "PROPOSED. Current health rises with the maximum; the fold that records max is the system's health kind."
+    }
+  ],
+  "progression": {
+    "status": "open: Loren hasn't designed level progression yet",
+    "milestones": "GM-awarded for now (MilestoneReached)",
+    "healthPerMilestone": "1d8",
+    "note": "Placeholder values so the rule above is complete. Swap in a table per milestone, or per profession, when progression is designed."
+  },
+  "characterCreation": {
+    "methods": {
+      "roll": {
+        "rollType": "attributeScore",
+        "each": "attribute"
+      },
+      "pointBuy": {
+        "formula": "pointBuyCost",
+        "budget": 27,
+        "range": [
+          8,
+          15
+        ]
+      },
+      "default": 10
+    },
+    "source": "packages/engine/src/attributes.ts:13-24"
+  },
+  "specs": [
+    {
+      "name": "Seen with no blind spot: no hiding",
+      "given": [
+        {
+          "character": "Ada"
+        },
+        {
+          "creature": "Thug",
+          "sees": [
+            "Ada"
+          ]
+        },
+        {
+          "blindSpotsWithinReach": []
+        }
+      ],
+      "when": {
+        "event": "StepPlanned",
+        "with": {
+          "planner": "Ada",
+          "step": {
+            "action": "hide"
+          }
+        }
+      },
+      "then": [
+        {
+          "rejected": "No cover: nowhere Ada can get out of sight."
+        }
+      ]
+    },
+    {
+      "name": "Seen with a blind spot: slip into it and hide in a hurry",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "agility": 14
+          }
+        },
+        {
+          "creature": "Thug",
+          "sees": [
+            "Ada"
+          ]
+        },
+        {
+          "blindSpotsWithinReach": [
+            {
+              "col": 4,
+              "row": 2
+            }
+          ]
+        }
+      ],
+      "when": {
+        "event": "StepPlanned",
+        "with": {
+          "planner": "Ada",
+          "step": {
+            "action": "hide"
+          }
+        }
+      },
+      "then": [
+        {
+          "event": "StepPlanned",
+          "with": {
+            "step": {
+              "action": "move",
+              "to": {
+                "col": 4,
+                "row": 2
+              }
+            }
+          }
+        },
+        {
+          "step": {
+            "hurried": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "A hurried Stealth roll keeps the lower face",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "agility": 14
+          },
+          "hiding": {
+            "stealth": 10
+          }
+        }
+      ],
+      "when": {
+        "event": "CheckRolled",
+        "with": {
+          "subject": "Ada",
+          "skill": "stealth",
+          "faces": [
+            17,
+            6
+          ],
+          "mode": "disadvantage",
+          "purpose": "hide"
+        }
+      },
+      "then": [
+        {
+          "event": "StealthSet",
+          "with": {
+            "stealth": 8
+          }
+        }
+      ]
+    },
+    {
+      "name": "An enemy stepping next to a hider gives them away",
+      "given": [
+        {
+          "character": "Ada",
+          "hiding": {
+            "stealth": 15
+          }
+        },
+        {
+          "creature": "Thug",
+          "allegiance": "hostile"
+        }
+      ],
+      "when": {
+        "event": "TokenMoved",
+        "with": {
+          "mover": "Thug",
+          "to": "next to Ada"
+        }
+      },
+      "then": [
+        {
+          "event": "Revealed",
+          "with": {
+            "hider": "Ada",
+            "by": "Thug",
+            "why": "Thug is right next to them"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A Search must beat Stealth, not tie it",
+      "given": [
+        {
+          "creature": "Thug",
+          "attributes": {
+            "intellect": 10
+          }
+        },
+        {
+          "character": "Ada",
+          "hiding": {
+            "stealth": 13
+          },
+          "distance": "2 squares"
+        }
+      ],
+      "when": {
+        "event": "SearchRolled",
+        "with": {
+          "searcher": "Thug",
+          "faces": [
+            13
+          ],
+          "mode": "normal"
+        }
+      },
+      "then": [
+        {
+          "notEvent": "Revealed"
+        }
+      ]
+    },
+    {
+      "name": "Attacking from hiding counts as unseen, then gives them away",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "might": 10
+          },
+          "hiding": {
+            "stealth": 15
+          }
+        },
+        {
+          "creature": "Thug",
+          "defense": 12
+        }
+      ],
+      "when": {
+        "event": "AttackDeclared",
+        "with": {
+          "attacker": "Ada",
+          "target": "Thug",
+          "mode": "normal"
+        }
+      },
+      "then": [
+        {
+          "event": "AttackRolled",
+          "with": {
+            "mode": "advantage"
+          }
+        },
+        {
+          "event": "Revealed",
+          "with": {
+            "hider": "Ada",
+            "why": "they acted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A natural 20 always hits and doubles the dice",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "might": 14
+          },
+          "wielding": {
+            "weapon": "Cane",
+            "damage": "1d6"
+          }
+        },
+        {
+          "creature": "Thug",
+          "defense": 30
+        }
+      ],
+      "when": {
+        "event": "AttackRolled",
+        "with": {
+          "attacker": "Ada",
+          "target": "Thug",
+          "weapon": "Cane",
+          "faces": [
+            20
+          ],
+          "mode": "normal"
+        },
+        "dice": {
+          "2d6": [
+            3,
+            4
+          ]
+        }
+      },
+      "then": [
+        {
+          "event": "AttackHit",
+          "with": {
+            "crit": true
+          }
+        },
+        {
+          "event": "DamageDealt",
+          "with": {
+            "amount": 9
+          }
+        }
+      ]
+    },
+    {
+      "name": "A natural 1 always misses",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "might": 20
+          }
+        },
+        {
+          "creature": "Rat",
+          "defense": 2
+        }
+      ],
+      "when": {
+        "event": "AttackRolled",
+        "with": {
+          "attacker": "Ada",
+          "target": "Rat",
+          "faces": [
+            1
+          ],
+          "mode": "normal"
+        }
+      },
+      "then": [
+        {
+          "event": "AttackMissed",
+          "with": {
+            "fumble": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advantage keeps the higher face",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "might": 10
+          }
+        },
+        {
+          "creature": "Thug",
+          "defense": 15
+        }
+      ],
+      "when": {
+        "event": "AttackRolled",
+        "with": {
+          "attacker": "Ada",
+          "target": "Thug",
+          "faces": [
+            4,
+            16
+          ],
+          "mode": "advantage"
+        }
+      },
+      "then": [
+        {
+          "event": "AttackHit",
+          "with": {
+            "total": 16,
+            "crit": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Temporary health goes first and health stops at 0",
+      "given": [
+        {
+          "creature": "Thug",
+          "health": {
+            "max": 10,
+            "current": 3,
+            "temporary": 4
+          }
+        }
+      ],
+      "when": {
+        "event": "DamageDealt",
+        "with": {
+          "target": "Thug",
+          "amount": 12
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "temporary": 0,
+            "current": 0
+          }
+        },
+        {
+          "event": "Downed"
+        }
+      ]
+    },
+    {
+      "name": "Resistance halves, rounding down",
+      "given": [
+        {
+          "creature": "Golem",
+          "effects": [
+            "catatonic"
+          ],
+          "health": {
+            "max": 30,
+            "current": 30
+          }
+        }
+      ],
+      "when": {
+        "event": "DamageDealt",
+        "with": {
+          "target": "Golem",
+          "amount": 7,
+          "damageType": "fire"
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 27
+          }
+        }
+      ]
+    },
+    {
+      "name": "Concentration holds on DC 10 for small hits",
+      "given": [
+        {
+          "character": "Mira",
+          "attributes": {
+            "fortitude": 12
+          },
+          "concentratingOn": [
+            "Bless"
+          ],
+          "health": {
+            "current": 20
+          }
+        }
+      ],
+      "when": {
+        "event": "DamageDealt",
+        "with": {
+          "target": "Mira",
+          "amount": 6
+        },
+        "dice": {
+          "1d20": [
+            9
+          ]
+        }
+      },
+      "then": [
+        {
+          "event": "SaveRolled",
+          "with": {
+            "attribute": "fortitude",
+            "dc": 10
+          }
+        },
+        {
+          "notEvent": "ConcentrationBroken"
+        }
+      ]
+    },
+    {
+      "name": "A big hit raises the concentration DC",
+      "given": [
+        {
+          "character": "Mira",
+          "attributes": {
+            "fortitude": 12
+          },
+          "concentratingOn": [
+            "Bless"
+          ],
+          "health": {
+            "current": 40
+          }
+        }
+      ],
+      "when": {
+        "event": "DamageDealt",
+        "with": {
+          "target": "Mira",
+          "amount": 30
+        },
+        "dice": {
+          "1d20": [
+            13
+          ]
+        }
+      },
+      "then": [
+        {
+          "event": "SaveRolled",
+          "with": {
+            "dc": 15
+          }
+        },
+        {
+          "event": "ConcentrationBroken"
+        },
+        {
+          "event": "EffectEnded",
+          "with": {
+            "why": "concentration"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search finds a hidden discovery within 10 ft on 14",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "intellect": 14
+          }
+        },
+        {
+          "discovery": "Loose brick",
+          "hidden": true,
+          "distance": "2 squares"
+        }
+      ],
+      "when": {
+        "event": "SearchMade",
+        "with": {
+          "searcher": "Ada",
+          "faces": [
+            12
+          ],
+          "mode": "normal"
+        }
+      },
+      "then": [
+        {
+          "event": "DiscoveryFound",
+          "with": {
+            "discovery": "Loose brick"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dodge under DC 12 does nothing",
+      "given": [
+        {
+          "character": "Ada",
+          "attributes": {
+            "agility": 10
+          }
+        }
+      ],
+      "when": {
+        "event": "DodgeDeclared",
+        "with": {
+          "subject": "Ada",
+          "faces": [
+            11
+          ]
+        }
+      },
+      "then": [
+        {
+          "notEvent": "EffectApplied"
+        }
+      ]
+    }
+  ],
+  "voice": {
+    "note": "Each event's `say` is the sentence the round log shows, in the system's voice. {\u2026} holds an expression over the event's roles and fields. The platform adds the time ('3 s:') and the GM-only or player view; the system owns the words. An event with no `say` is silent (AttackStands, SaveRequested, AuraTouched). `say` can be a map keyed by a field, as EffectEnded uses `why`.",
+    "source": "packages/engine/src/resolveRound.ts (log.push and say calls throughout)"
+  }
+}

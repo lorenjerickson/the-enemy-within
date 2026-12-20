@@ -1,0 +1,142 @@
+/**
+ * Dry run: a small interpreter for a system bundle (wanderlust.system-bundle/0.1). It loads the bundle's formulas and
+ * rules, and runs rules on events: each event handled finds the rules whose `when` names it, binds their inputs from
+ * the event's roles, works out `let`, checks `if`, and runs `then` or `else`. An event a step emits is handled at once,
+ * with everything it leads to, before the next step runs (depth first), so a rule sees what its earlier steps caused;
+ * the drain ends when none are left, within a depth cap. Each handled event is first passed to the host's `fold`, which
+ * records what it changes (health, effects), the way a recorded event updates state.
+ *
+ * Expressions are the bundle's small language: JavaScript expression syntax plus `and`, `or`, `not` and `none`.
+ * DRY RUN ONLY: they are compiled with `new Function`, which a real loader must replace with a parser that allows only
+ * the declared platform functions (no globals, no side effects), so a bundle from another server can't run code.
+ */
+import { rollDice } from "../dice.ts";
+
+export type Bundle = {
+  system: { id: string; version: string };
+  formulas: Record<string, { expr: string }>;
+  events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
+  rules: Rule[];
+};
+type Step = { emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+  let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[] };
+type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string; from?: string | Record<string, string>; optional?: boolean }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[]; template?: boolean };
+export type Event = { type: string; [field: string]: unknown };
+type Scope = Record<string, unknown>;
+
+/** What the platform gives a bundle: raw facts and mechanisms, nothing with game meaning. */
+export type Platform = {
+  modifiers: (c: unknown, kind: string) => any[]; // every modifier of a kind on a creature (from its effects and gear)
+  worn: (c: unknown) => any[]; // the items it wears or holds
+  sees: (viewer: unknown, target: unknown) => boolean; // raw sight
+  [more: string]: unknown; // the other declared platform functions (isMelee, adjacent, creatures, unspent…)
+};
+
+/** Bundle expression → JavaScript, outside string literals. */
+function toJs(expr: string): string {
+  return expr.split(/('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/).map((part, i) => (i % 2 ? part : part
+    .replace(/\band\b/g, "&&").replace(/\bor\b/g, "||").replace(/\bnot\b/g, "!").replace(/\bnone\b/g, "null"))).join("");
+}
+
+const cache = new Map<string, (scope: Scope) => unknown>();
+function compile(expr: string) {
+  let f = cache.get(expr);
+  if (!f) {
+    // eslint-disable-next-line no-new-func -- dry run only, see above
+    const body = new Function("scope", `with (scope) { return (${toJs(expr)}); }`) as (scope: Scope) => unknown;
+    f = (scope) => body(new Proxy(scope, { has: (t, k) => typeof k === "string" && k in t, get: (t, k) => (t as any)[k] }));
+    cache.set(expr, f);
+  }
+  return f;
+}
+
+export type Run = { events: Event[]; fired: string[]; unbound: string[] }; // unbound: rules that heard an event that doesn't carry their inputs
+
+export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?: number; fold?: (e: Event) => void } = {}) {
+  const depthCap = opts.depthCap ?? 50;
+  // Platform functions the bundle may call (requiresPlatform.functions).
+  const roll = (f: unknown) => (typeof f === "string" && f.trim() ? rollDice(f.replace(/^\+/, "")) : typeof f === "number" ? f : 0);
+  const base: Scope = {
+    floor: Math.floor, min: (...a: number[]) => Math.min(...a.flat()), max: (...a: number[]) => Math.max(...a.flat()),
+    sum: (xs: number[]) => xs.reduce((a, b) => a + b, 0), fold: <T, U>(init: U, xs: T[], f: (v: U, x: T) => U) => xs.reduce(f, init),
+    clamp: (v: number, o: { min?: number; max?: number }) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v)),
+    roll, kept: (faces: number[], mode: string) => (mode === "advantage" ? Math.max(faces[0], faces[1]) : mode === "disadvantage" ? Math.min(faces[0], faces[1]) : faces[0]),
+    ...platform,
+    hasTrigger: (c: unknown, on: string) => platform.modifiers(c, "trigger").some((m) => m.on === on),
+  };
+  // Formulas: "name(a, b)" → a function over the shared scope, so formulas can call each other.
+  for (const [sig, f] of Object.entries(bundle.formulas)) {
+    const m = sig.match(/^(\w+)\(([^)]*)\)$/);
+    if (!m) continue;
+    const params = m[2].split(",").map((p) => p.trim()).filter(Boolean), run = compile(f.expr);
+    base[m[1]] = (...args: unknown[]) => run({ ...base, ...Object.fromEntries(params.map((p, i) => [p, args[i]])) });
+  }
+  const evaluate = (expr: string, scope: Scope) => compile(expr)(scope);
+  // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
+  const KNOWN = new Set(["if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "onPass", "onFail", "emit", "with", "note"]);
+  const why = (r: Rule): string | null => {
+    for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
+    const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
+    return bad(r.then) ?? bad(r.else);
+  };
+  const skipped = bundle.rules.flatMap((r) => { const w = why(r); return w ? [{ id: r.id, why: w }] : []; });
+  const runnable = bundle.rules.filter((r) => !skipped.some((x) => x.id === r.id));
+  const rulesFor = (type: string) => runnable.filter((r) => (Array.isArray(r.when) ? r.when : [r.when]).includes(type));
+
+  /** Handles one event and everything it leads to (depth first); returns every event in order. */
+  function handle(first: Event): Run {
+    const out: Event[] = [], fired: string[] = [], unbound: string[] = [];
+    const emit = (type: string, fields: Scope, depth: number, by: string) => {
+      const def = bundle.events[type];
+      if (!def) throw new Error(`${by}: emits undeclared ${type}`);
+      const ev: Event = { type, ...fields };
+      for (const [role, spec] of Object.entries(def.roles)) if (spec.count !== "optional" && ev[role] == null) throw new Error(`${by}: ${type} role ${role} unfilled`);
+      visit(ev, depth + 1);
+    };
+    const visit = (e: Event, depth: number) => {
+      if (depth > depthCap) throw new Error(`depth cap ${depthCap} passed at ${e.type}`);
+      out.push(e);
+      opts.fold?.(e);
+      for (const r of rulesFor(e.type)) {
+        // Every field and role the event declares is in scope (null when the event leaves it out).
+        const decl = bundle.events[e.type];
+        const scope: Scope = { ...base, ...Object.fromEntries(Object.keys({ ...decl?.roles, ...decl?.fields }).map((k) => [k, null])), ...e };
+        if (r.where && !evaluate(r.where, scope)) continue;
+        let bound = true;
+        for (const [name, i] of Object.entries(r.inputs)) {
+          const from = typeof i.from === "object" ? i.from[e.type] : i.from, v = e[from ?? name];
+          if (v === undefined && !i.optional) bound = false; // this event doesn't carry it: the rule can't run on it yet
+          scope[name] = v;
+        }
+        if (!bound) { if (!unbound.includes(`${r.id} on ${e.type}`)) unbound.push(`${r.id} on ${e.type}`); continue; }
+        for (const [k, x] of Object.entries(r.let ?? {})) scope[k] = evaluate(x, scope);
+        const ok = r.if ? !!evaluate(r.if, scope) : true;
+        const steps = ok ? r.then : r.else;
+        if (!steps) continue;
+        fired.push(r.id);
+        const run = (steps: Step[], here: Scope) => {
+          for (const s of steps) {
+            if (s.if && !evaluate(s.if, here)) continue;
+            if (s.forEach) { for (const x of evaluate(s.forEach, here) as unknown[]) run(s.do ?? [], { ...here, [s.as!]: x }); continue; }
+            for (const [k, x] of Object.entries(s.let ?? {})) here[k] = evaluate(x, here);
+            if (s.set) here[s.set] = evaluate(s.to!, here);
+            if (s.throw) here.thrown = { faces: [roll("1d20"), roll("1d20")] }; // d20Test: two dice, every mode
+            if (s.save) {
+              // A save the server rolls now: a d20 test, recorded as SaveRolled, then onPass or onFail.
+              const who = evaluate(s.save.who, here), attribute = evaluate(s.save.attribute, here) as string, dc = evaluate(s.save.dc, here) as number;
+              const faces = [roll("1d20"), roll("1d20")], total = (base.saveTotal as (...a: unknown[]) => number)(who, attribute, faces);
+              here.saved = total >= dc; here.saveTotal = total;
+              emit("SaveRolled", { subject: who, attribute, dc, faces, mode: (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute)), total, purpose: s.save.purpose ? evaluate(s.save.purpose, here) : null }, depth, r.id);
+              run((here.saved ? s.onPass : s.onFail) ?? [], here);
+            }
+            if (s.emit) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);
+          }
+        };
+        run(steps, scope);
+      }
+    };
+    visit(first, 0);
+    return { events: out, fired, unbound };
+  }
+  return { handle, skipped, formula: (name: string) => base[name] as (...a: unknown[]) => any };
+}
