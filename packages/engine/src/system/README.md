@@ -1,13 +1,16 @@
-# Bundle interpreter (dry run)
+# Bundle interpreter
 
 Two parts of `turn-of-the-century-v1.json` now run from data and give the same results as today's engine: the attack chain, and the end-of-round effect tick with the concentration check that follows it.
 
 ## Files
 
 - `interpreter.ts`: loads a bundle's formulas and rules, and handles an event by draining every event it leads to, depth first, up to a depth cap of 50. Steps: `if`, `let`, `forEach`, `set`, `throw`, `save` (with `onPass` and `onFail`) and `emit`. A rule using a step it doesn't know yet is left out and listed in `skipped`.
+- `expr.ts`: the bundle's expression language, parsed and run without `new Function`. An expression sees only the scope it is given; unknown names, `constructor`, `prototype` and `__proto__`, assignments, `new` and statements are refused.
+- `validate.ts`: checks a bundle whole before it loads: every emitted event is declared and its roles filled, every rule hears a declared event, every input kind exists, every expression parses, and every name is known where it is used. `loadSystem` refuses a bundle with problems (`BundleError`), listing each one.
 - `engineAdapter.ts`: the platform side, built on today's engine types. `modifiers(c, kind)` is the one accessor the formulas read through, and `fold` applies each recorded event to state: health, effects coming and going, rounds left, and who was hurt this tick. Sight, reach and the round budget are stubs, because these tests have no map.
 - `../../tests/bundle.test.ts`: the attack-chain tests (1 to 5 under Result).
 - `../../tests/bundleTick.test.ts`: the tick and concentration test (6 under Result).
+- `../../tests/expr.test.ts`: the language, hostile expressions (`globalThis`, `process`, `constructor`, `__proto__`, statements), and the whole-bundle checks.
 
 ## Running it
 
@@ -42,9 +45,5 @@ All 19 bundle and existing tests below pass on Node 22: the seven bundle tests, 
    About half the creatures are concentrating. For every tick, health, the effects left, their rounds left, and who lost concentration all match. Across the 5,000 ticks there were 15,682 saves, 9,886 effects ended, 1,236 creatures went down, and 2,079 lost concentration.
 
    Concentration is checked against a copy of `resolveRound.ts:382-390, 1481`, because that check is a closure inside `resolveMovement` and isn't exported.
-
-## Not for production
-
-Expressions are compiled with `new Function`. A real loader needs a parser that allows only the declared platform functions, so that a bundle imported from another server can't run arbitrary code.
 
 7. An effect's damage takes temporary health first. This is a deliberate change from `tickEffectInstances` (Loren, 2026-12-20).

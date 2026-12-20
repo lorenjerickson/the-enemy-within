@@ -1,0 +1,107 @@
+/**
+ * Checks a system bundle whole, before anything runs. A bundle that fails isn't loaded; the problems name where.
+ *
+ * - every emitted event is declared, and every role it needs is filled;
+ * - every rule listens for a declared event (the system's or the platform's);
+ * - every input kind exists (the system's kinds, or `creature`);
+ * - every expression parses;
+ * - every name an expression uses is known where it is used: a formula's parameters, the system's formulas, the
+ *   platform functions the bundle declares under `requiresPlatform.functions`, and, in a rule, the fields and roles of
+ *   the events it hears, its inputs, its lets and what its steps set (`thrown` after a throw, `saved` and `saveTotal`
+ *   after a save, a forEach's `as` inside it), and the bundle's own data (`lists`, `time`, `round`, `progression`).
+ */
+import { freeNames, parse } from "./expr.ts";
+
+type Step = { emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+  let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
+type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
+type BundleLike = {
+  system: { requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
+  kinds?: Record<string, unknown>;
+  formulas: Record<string, { expr: string }>;
+  events: Record<string, { roles: Record<string, { count: string }>; fields: Record<string, unknown> }>;
+  rules: Rule[];
+};
+
+/** Names the interpreter itself gives every expression: the dice functions it runs, and the bundle's own data. */
+export const INTERPRETER_NAMES = ["roll", "kept", "lists", "time", "round", "progression"];
+
+/** The platform functions a bundle declares: "name(args)" keys, or bare names in a list. */
+export function declaredPlatformFunctions(b: BundleLike): string[] {
+  const out: string[] = [];
+  for (const group of Object.values(b.system.requiresPlatform?.functions ?? {})) {
+    const names = Array.isArray(group) ? group : group && typeof group === "object" ? Object.keys(group) : [];
+    for (const n of names) { const m = /^(\w+)/.exec(String(n)); if (m) out.push(m[1]); }
+  }
+  return out;
+}
+
+export function validateBundle(b: BundleLike): string[] {
+  const problems: string[] = [];
+  const formulaNames = Object.keys(b.formulas).map((sig) => /^(\w+)/.exec(sig)?.[1] ?? sig);
+  const global = new Set([...formulaNames, ...declaredPlatformFunctions(b), ...INTERPRETER_NAMES]);
+  const platformEvents = new Set(b.system.requiresPlatform?.events ?? []);
+  const kinds = new Set([...Object.keys(b.kinds ?? {}), "creature"]);
+
+  const check = (where: string, src: unknown, known: ReadonlySet<string>) => {
+    if (typeof src !== "string") return;
+    try {
+      const unknown = [...freeNames(parse(src))].filter((n) => !known.has(n) && !global.has(n));
+      if (unknown.length) problems.push(`${where}: unknown name${unknown.length > 1 ? "s" : ""} ${unknown.map((n) => `"${n}"`).join(", ")} in ${src}`);
+    } catch (e) {
+      problems.push(`${where}: doesn't parse (${(e as Error).message}): ${src}`);
+    }
+  };
+
+  for (const [sig, f] of Object.entries(b.formulas)) {
+    const m = /^(\w+)\(([^)]*)\)$/.exec(sig);
+    if (!m) { problems.push(`formula ${sig}: not written name(params)`); continue; }
+    check(`formula ${m[1]}`, f.expr, new Set(m[2].split(",").map((p) => p.trim()).filter(Boolean)));
+  }
+
+  for (const r of b.rules) {
+    const whens = Array.isArray(r.when) ? r.when : [r.when];
+    const heard = new Set<string>(["type"]); // the event's own type is always in scope
+    for (const w of whens) {
+      const e = b.events[w];
+      if (e) for (const k of [...Object.keys(e.roles), ...Object.keys(e.fields)]) heard.add(k);
+      else if (!platformEvents.has(w)) problems.push(`${r.id}: listens for undeclared ${w}`);
+    }
+    // A platform event's fields aren't declared in the bundle: a rule on one may use any name it carries, so only
+    // the rule's own names are checked there.
+    const open = whens.some((w) => !b.events[w]);
+    for (const [n, i] of Object.entries(r.inputs)) if (!kinds.has(i.kind)) problems.push(`${r.id}: input ${n} kind ${i.kind} unknown`);
+    const at = (where: string, src: unknown, names: Set<string>) => (open ? checkOpen(`${r.id}.${where}`, src) : check(`${r.id}.${where}`, src, names));
+    const checkOpen = (where: string, src: unknown) => { if (typeof src === "string") try { parse(src); } catch (e) { problems.push(`${where}: doesn't parse (${(e as Error).message}): ${src}`); } };
+
+    at("where", r.where, heard);
+    const names = new Set([...heard, ...Object.keys(r.inputs)]);
+    for (const [k, x] of Object.entries(r.let ?? {})) { at(`let.${k}`, x, names); names.add(k); }
+    at("if", r.if, names);
+    const steps = (path: string, ss: Step[] | undefined, names: Set<string>) => {
+      for (const [i, s] of (ss ?? []).entries()) {
+        const p = `${path}[${i}]`;
+        at(`${p}.if`, s.if, names);
+        if (s.forEach) { at(`${p}.forEach`, s.forEach, names); steps(`${p}.do`, s.do, new Set([...names, ...(s.as ? [s.as] : [])])); continue; }
+        for (const [k, x] of Object.entries(s.let ?? {})) { at(`${p}.let.${k}`, x, names); names.add(k); }
+        if (s.set) { at(`${p}.to`, s.to, names); names.add(s.set); }
+        if (s.throw) names.add("thrown");
+        const save = s.save ?? s["save?"]; // save? : a save only when its skipIf doesn't hold (F6c)
+        if (save) {
+          for (const [k, x] of Object.entries(save)) if (k !== "skipIf") at(`${p}.save.${k}`, x, names);
+          names.add("saved"); names.add("saveTotal");
+          steps(`${p}.onPass`, s.onPass, new Set(names)); steps(`${p}.onFail`, s.onFail, new Set(names));
+        }
+        if (s.emit) {
+          const e = b.events[s.emit];
+          if (!e) problems.push(`${r.id}: emits undeclared ${s.emit}`);
+          else for (const [role, spec] of Object.entries(e.roles)) if (spec.count !== "optional" && !(s.with && role in s.with)) problems.push(`${r.id}: ${s.emit} role ${role} unfilled`);
+          for (const [k, x] of Object.entries(s.with ?? {})) at(`${p}.with.${k}`, x, names);
+        }
+      }
+    };
+    steps("then", r.then, new Set(names));
+    steps("else", r.else, new Set(names));
+  }
+  return problems;
+}

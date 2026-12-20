@@ -13,6 +13,7 @@
           "max",
           "fold",
           "floor",
+          "ceil",
           "clamp",
           "lower"
         ],
@@ -26,7 +27,9 @@
           "inArea(area, point)": "point inside an area",
           "overlaps(a, b)": "two areas overlap",
           "isMelee(attacker, target)": "within reach (1 square)",
-          "adjacent(a, b)": "next to each other"
+          "adjacent(a, b)": "next to each other",
+          "here(c)": "the square c stands on",
+          "reach(c)": "the squares c can still walk to now (out of a round, a round's walk); a system formula once walking pace is the system's (SYS3)"
         },
         "creatures": {
           "effectsOn(c)": "the effect instances on c",
@@ -36,7 +39,8 @@
           "worn(c)": "the items c wears or holds",
           "creatures()": "everyone on the map",
           "alive(c)": "not down",
-          "unspent(c, budget)": "an action, bonus action or reaction not yet used this round"
+          "unspent(c, budget)": "an action, bonus action or reaction not yet used this round",
+          "keptUpBy(c)": "what c keeps up by concentrating, on everyone: {subject, effect}"
         },
         "perception": {
           "sees(viewer, target)": "line of sight, light, darkvision, blindness and invisibility as the senses modifiers set them",
@@ -744,6 +748,25 @@
       "expr": "max(attributesOf(skill).map(a => attrMod(c, a)))",
       "source": "packages/engine/src/attributes.ts"
     },
+    "attributesOf(skill)": {
+      "expr": "lists.attribute.values.filter(a => skill in lists.skill.byAttribute[a])",
+      "note": "A skill listed under several attributes uses the best of them (skillMod).",
+      "source": "packages/engine/src/attributes.ts"
+    },
+    "hasTrigger(c, on)": {
+      "expr": "modifiers(c, 'trigger').some(m => m.on == on)",
+      "source": "packages/engine/src/resolveRound.ts:449"
+    },
+    "durationRounds(d)": {
+      "expr": "d == 'instant' ? 0 : d == 'permanent' ? none : ceil(d.n * time.unitSeconds[d.unit] / time.unitSeconds.rounds)",
+      "note": "none: permanent, never runs out.",
+      "source": "packages/engine/src/effects.ts:168"
+    },
+    "halved(d)": {
+      "expr": "d == 'instant' or d == 'permanent' ? d : {n: max(1, floor(durationRounds(d) / 2)), unit: 'rounds'}",
+      "note": "In rounds, rounded down, at least 1; instant and permanent stay.",
+      "source": "packages/engine/src/effects.ts:183"
+    },
     "critRange(c)": {
       "expr": "min(20, ...tweaks(c, 'crit').map(t => t.range))",
       "source": "packages/engine/src/status.ts:40"
@@ -773,7 +796,7 @@
       "source": "packages/engine/src/rules.ts:79"
     },
     "afterResist(amount, level)": {
-      "expr": "level == 'immune' ? 0 : level == 'resistant' ? floor(amount / 2) : level == 'vulnerable' ? amount * 2 : amount  /* none: unchanged */",
+      "expr": "level == 'immune' ? 0 : level == 'resistant' ? floor(amount / 2) : level == 'vulnerable' ? amount * 2 : amount",
       "source": "packages/engine/src/effects.ts:146"
     },
     "afterSave(amount, saved, pct)": {
@@ -1184,6 +1207,15 @@
     "round": {
       "seconds": 6,
       "source": "packages/engine/src/roundPlan.ts:9"
+    },
+    "unitSeconds": {
+      "rounds": 6,
+      "seconds": 1,
+      "minutes": 60,
+      "hours": 3600,
+      "days": 86400,
+      "weeks": 604800,
+      "source": "packages/engine/src/effects.ts:165"
     },
     "units": [
       "s",
@@ -1959,7 +1991,8 @@
       "fields": {
         "on": "enum(hit, hitting, moves, start, damaged, attacked, would_hit)",
         "reach": "enum(melee, any)",
-        "params": "trigger modifier fields"
+        "params": "trigger modifier fields",
+        "attack": "{faces, mode}? the attack roll, for would_hit"
       },
       "say": "{effect.name} ({holder}) fires."
     },
@@ -2249,7 +2282,7 @@
         {
           "save": {
             "who": "caster",
-            "attribute": "fortitude",
+            "attribute": "'fortitude'",
             "dc": "concentrationDc(amount)",
             "purpose": "'concentration'"
           },
@@ -2736,7 +2769,7 @@
       },
       "then": [
         {
-          "forEach": "within(searcher, 2 squares, kind='discovery', hidden=true)",
+          "forEach": "within(searcher, 2, {kind: 'discovery', hidden: true})",
           "as": "x",
           "do": [
             {
@@ -2829,7 +2862,7 @@
           "with": {
             "subject": "hider",
             "skill": "'stealth'",
-            "mode": "hurried ? worsen(baseMode) : baseMode",
+            "mode": "hurried ? worsen('normal') : 'normal'",
             "purpose": "'hide'",
             "after": "'round'"
           }
@@ -2962,7 +2995,7 @@
       },
       "then": [
         {
-          "forEach": "creatures where isHidden(x) and relation(searcher.allegiance, x.allegiance) != 'friendly' and distance(at, x) <= 2.5",
+          "forEach": "creatures().filter(x => isHidden(x) and relation(searcher.allegiance, x.allegiance) != 'friendly' and distance(at, x) <= 2.5)",
           "as": "h",
           "do": [
             {
@@ -3240,7 +3273,8 @@
                 "effect": "m.effect",
                 "on": "m.on",
                 "reach": "m.reach",
-                "params": "m"
+                "params": "m",
+                "attack": "{faces: faces, mode: mode}"
               }
             }
           ]
@@ -3336,7 +3370,7 @@
           "with": {
             "source": "holder",
             "target": "victim",
-            "amount": "afterSave(roll(params.damage) + amountMod(params), saved, savePct(params))",
+            "amount": "afterSave(max(0, roll(params.damage)), saved, params.saveHalf ? 50 : 0)",
             "damageType": "params.damageType"
           }
         }

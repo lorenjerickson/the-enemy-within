@@ -7,13 +7,17 @@
  * records what it changes (health, effects), the way a recorded event updates state.
  *
  * Expressions are the bundle's small language: JavaScript expression syntax plus `and`, `or`, `not` and `none`.
- * DRY RUN ONLY: they are compiled with `new Function`, which a real loader must replace with a parser that allows only
- * the declared platform functions (no globals, no side effects), so a bundle from another server can't run code.
+ * They are parsed and run by `expr.ts`, never compiled to JavaScript: an expression sees only the scope it is given
+ * (formulas, the declared platform functions, a rule's inputs and lets), so a bundle from another server can't run code.
  */
 import { rollDice } from "../dice.ts";
+import { compile, ExprError } from "./expr.ts";
+import { validateBundle } from "./validate.ts";
 
 export type Bundle = {
-  system: { id: string; version: string };
+  system: { id: string; version: string; requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
+  kinds?: Record<string, unknown>;
+  lists?: unknown; time?: unknown; round?: unknown; progression?: unknown;
   formulas: Record<string, { expr: string }>;
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
@@ -32,46 +36,42 @@ export type Platform = {
   [more: string]: unknown; // the other declared platform functions (isMelee, adjacent, creatures, unspent…)
 };
 
-/** Bundle expression → JavaScript, outside string literals. */
-function toJs(expr: string): string {
-  return expr.split(/('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/).map((part, i) => (i % 2 ? part : part
-    .replace(/\band\b/g, "&&").replace(/\bor\b/g, "||").replace(/\bnot\b/g, "!").replace(/\bnone\b/g, "null"))).join("");
-}
+/** A scope as a lookup: an unknown name is an error, never a global. */
+const lookupIn = (scope: Scope) => (k: string) => {
+  if (Object.prototype.hasOwnProperty.call(scope, k)) return scope[k];
+  throw new ExprError(`unknown name "${k}"`);
+};
 
-const cache = new Map<string, (scope: Scope) => unknown>();
-function compile(expr: string) {
-  let f = cache.get(expr);
-  if (!f) {
-    // eslint-disable-next-line no-new-func -- dry run only, see above
-    const body = new Function("scope", `with (scope) { return (${toJs(expr)}); }`) as (scope: Scope) => unknown;
-    f = (scope) => body(new Proxy(scope, { has: (t, k) => typeof k === "string" && k in t, get: (t, k) => (t as any)[k] }));
-    cache.set(expr, f);
-  }
-  return f;
+/** A bundle that doesn't pass its checks: every problem, each naming where. */
+export class BundleError extends Error {
+  constructor(readonly problems: string[]) { super(`The system bundle has ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.join("\n")}`); }
 }
 
 export type Run = { events: Event[]; fired: string[]; unbound: string[] }; // unbound: rules that heard an event that doesn't carry their inputs
 
 export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?: number; fold?: (e: Event) => void } = {}) {
   const depthCap = opts.depthCap ?? 50;
+  // The bundle is checked whole first: one that fails isn't loaded.
+  const problems = validateBundle(bundle as never);
+  if (problems.length) throw new BundleError(problems);
   // Platform functions the bundle may call (requiresPlatform.functions).
   const roll = (f: unknown) => (typeof f === "string" && f.trim() ? rollDice(f.replace(/^\+/, "")) : typeof f === "number" ? f : 0);
   const base: Scope = {
-    floor: Math.floor, min: (...a: number[]) => Math.min(...a.flat()), max: (...a: number[]) => Math.max(...a.flat()),
+    floor: Math.floor, ceil: Math.ceil, min: (...a: number[]) => Math.min(...a.flat()), max: (...a: number[]) => Math.max(...a.flat()),
     sum: (xs: number[]) => xs.reduce((a, b) => a + b, 0), fold: <T, U>(init: U, xs: T[], f: (v: U, x: T) => U) => xs.reduce(f, init),
     clamp: (v: number, o: { min?: number; max?: number }) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v)),
     roll, kept: (faces: number[], mode: string) => (mode === "advantage" ? Math.max(faces[0], faces[1]) : mode === "disadvantage" ? Math.min(faces[0], faces[1]) : faces[0]),
+    lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression,
     ...platform,
-    hasTrigger: (c: unknown, on: string) => platform.modifiers(c, "trigger").some((m) => m.on === on),
   };
   // Formulas: "name(a, b)" → a function over the shared scope, so formulas can call each other.
   for (const [sig, f] of Object.entries(bundle.formulas)) {
     const m = sig.match(/^(\w+)\(([^)]*)\)$/);
     if (!m) continue;
-    const params = m[2].split(",").map((p) => p.trim()).filter(Boolean), run = compile(f.expr);
-    base[m[1]] = (...args: unknown[]) => run({ ...base, ...Object.fromEntries(params.map((p, i) => [p, args[i]])) });
+    const params = m[2].split(",").map((p) => p.trim()).filter(Boolean), run = compile(f.expr), outer = lookupIn(base);
+    base[m[1]] = (...args: unknown[]) => run((k) => { const i = params.indexOf(k); return i >= 0 ? args[i] : outer(k); });
   }
-  const evaluate = (expr: string, scope: Scope) => compile(expr)(scope);
+  const evaluate = (expr: string, scope: Scope) => compile(expr)(lookupIn(scope));
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
   const KNOWN = new Set(["if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "onPass", "onFail", "emit", "with", "note"]);
   const why = (r: Rule): string | null => {
