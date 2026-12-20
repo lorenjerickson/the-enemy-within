@@ -5,6 +5,7 @@ import { api, must } from "../../../../../../../../../lib/api";
 import { SessionSummary } from "../../../../../../../../../components/SessionSummary";
 import { StartSession, sessionHref } from "../../../../../../../../../components/SessionButtons";
 import { formatDate } from "../../../../../../../../../lib/sessionWords";
+import { RunControls } from "../../../../../../../../../components/RunControls";
 
 /**
  * F6P3, as the old app's Sessions page: the run's sessions, the latest first, with "Start new session"; the running or
@@ -56,6 +57,8 @@ export default async function Sessions({ params }: { params: Promise<{ w: string
           })}
         </ul>
       )}
+      {/* F6P4: with no session open or running, the GM's run controls (the clock, the log and playback, the map version, spectators) are here. */}
+      {view.state.status !== "in-session" && !view.state.lobby?.open && <RunControls w={w} c={c} r={r} ended={view.state.status === "ended"} withRun />}
     </section>
   );
 }

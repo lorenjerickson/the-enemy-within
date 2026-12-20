@@ -26,7 +26,7 @@ const PACES: [Pace, string][] = [["as-it-happened", "As it happened"], ["4x", "4
  * is sent once with a key chosen for that click; the page shows nothing as done until the update arrives, so every
  * screen, this one too, shows a change the same way. Playback shows the film in place of the live log.
  */
-export function RunPage({ initial, liveUrl }: { initial: RunView; liveUrl: string; party?: Party | null }) {
+export function RunPage({ initial, liveUrl, away }: { initial: RunView; liveUrl: string; party?: Party | null; away?: boolean }) {
   const confirm = useConfirm();
   const prompt = usePrompt();
   const [view, setView] = useState(initial);
@@ -104,9 +104,10 @@ export function RunPage({ initial, liveUrl }: { initial: RunView; liveUrl: strin
         <fieldset className="controls" disabled={pending}>
           <div className="row">
             {/* F6P3, as the old app: "Start new session" goes to the new session's page, where its lobby and Begin are. */}
-            <StartSession run={run} state={view.state} />
-            {view.state.lobby?.open && <Link className="button" href={sessionHref(run, view.state.lobby.session)}>Session {view.state.lobby.session} lobby</Link>}
-            <Link className="button secondary" href={`/worlds/${run.worldId}/campaigns/${run.campaignId}/runs/${run.runId}/sessions`}>Sessions</Link>
+            {/* F6P4: on the session's page or Sessions (away from the play screen), those pages have these already. */}
+            {!away && <StartSession run={run} state={view.state} />}
+            {!away && view.state.lobby?.open && <Link className="button" href={sessionHref(run, view.state.lobby.session)}>Session {view.state.lobby.session} lobby</Link>}
+            {!away && <Link className="button secondary" href={`/worlds/${run.worldId}/campaigns/${run.campaignId}/runs/${run.runId}/sessions`}>Sessions</Link>}
             {view.state.status === "in-session" && (
               <button type="button" onClick={async () => {
                 const summary = await prompt({ title: `End session ${view.state.session}?`, label: "Summary", confirm: "End session", maxLength: 4000 });

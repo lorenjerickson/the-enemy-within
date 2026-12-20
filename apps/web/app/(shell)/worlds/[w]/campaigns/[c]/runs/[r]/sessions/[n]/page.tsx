@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { api, must } from "../../../../../../../../../../lib/api";
 import { SessionSummary } from "../../../../../../../../../../components/SessionSummary";
 import { SessionLobby } from "../../../../../../../../../../components/SessionButtons";
+import { RunControls } from "../../../../../../../../../../components/RunControls";
 import { formatDay } from "../../../../../../../../../../lib/sessionWords";
 
 /**
@@ -38,6 +39,8 @@ export default async function Session({ params }: { params: Promise<{ w: string;
         </div>
       )}
       {lobby && party && <SessionLobby run={{ worldId: w, campaignId: c, runId: r }} first={party} />}
+      {/* F6P4 (b): before play, the GM's run controls are here. */}
+      {lobby && <RunControls w={w} c={c} r={r} ended={false} withRun />}
     </section>
   );
 }

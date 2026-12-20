@@ -8,6 +8,7 @@ import { answerLink, moveToken, partyNow, pingSpot, settleHold, sightOf } from "
 import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
 import { NONE_PLAYED } from "../lib/sessionWords";
+import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/mapWords";
 import { imHere } from "../app/players-actions";
 import { holdReason, pingWords } from "../lib/runWords";
 
@@ -59,6 +60,11 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   const [target, setTarget] = useState<Point | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  // F6P4 (the old play map): drag to pan (the GM right-drags), the wheel zooms toward the pointer, 25% to 800%.
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const panning = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const panned = useRef(false);
+  const [mapSize, setMapSize] = useState<{ width: number; height: number } | null>(null);
   const [now, setNow] = useState(0);
   // Map parity F and J: the GM's "Show wall lines", and watching the map as one character sees it.
   const [showWalls, setShowWalls] = useState(true);
@@ -147,15 +153,38 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   const steps = sight.sight?.walk;
   const fog = sight.sight ? (mine?.walking != null && steps?.length ? steps[Math.max(0, Math.ceil(mine.walking * steps.length) - 1)]!.polygon : sight.sight.polygon) : null;
   const tokens = fog ? placed.filter((t) => t.id === mineId || insidePolygon(t.at, fog)) : placed;
+  const mapFeet = level?.map && mapSize ? { width: mapSize.width / level.map.pixelsPerFoot, height: mapSize.height / level.map.pixelsPerFoot } : null;
   const box = useMemo(() => {
-    // The frame is set from what was there when the screen opened, so the map holds still while tokens move.
+    // The frame is set from what was there when the screen opened (and the map image), so the map holds still while tokens move.
+    if (mapFeet) return { x: 0, y: 0, w: mapFeet.width, h: mapFeet.height };
     const pts = [...first.tokens.map((t) => t.at), ...(first.level?.walls.flatMap((w) => [w.a, w.b]) ?? [])];
     if (!pts.length) return { x: 0, y: 0, w: 100, h: 60 };
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const x = Math.min(...xs) - 15, y = Math.min(...ys) - 15;
     return { x, y, w: Math.max(...xs) - x + 15, h: Math.max(...ys) - y + 15 };
-  }, [first]);
-  const w = box.w / zoom, h = box.h / zoom, x = box.x + (box.w - w) / 2, y = box.y + (box.h - h) / 2;
+  }, [first, mapFeet?.width, mapFeet?.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  const w = box.w / zoom, h = box.h / zoom, x = box.x + (box.w - w) / 2 + pan.x, y = box.y + (box.h - h) / 2 + pan.y;
+  const view_ = useRef({ zoom, pan, box });
+  view_.current = { zoom, pan, box };
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const at = spotOf(e);
+      if (!at) return;
+      const { zoom: z0, pan: p0, box: b } = view_.current;
+      const z1 = clampZoom(z0 * Math.exp(-e.deltaY * 0.0015));
+      const w0 = b.w / z0, h0 = b.h / z0, w1 = b.w / z1, h1 = b.h / z1;
+      const x0 = b.x + (b.w - w0) / 2 + p0.x, y0 = b.y + (b.h - h0) / 2 + p0.y;
+      // Keep the spot under the pointer where it is.
+      const fx = (at.x - x0) / w0, fy = (at.y - y0) / h0;
+      setZoom(z1);
+      setPan({ x: at.x - fx * w1 - (b.x + (b.w - w1) / 2), y: at.y - fy * h1 - (b.y + (b.h - h1) / 2) });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [!!level]); // eslint-disable-line react-hooks/exhaustive-deps
   // Feet per screen pixel, so a ping is drawn the same size at any zoom.
   const px = svg.current?.clientWidth ? Math.max(w / svg.current.clientWidth, h / (svg.current.clientHeight || 1)) : w / 800;
   const mover = acts ? chosen : mineId;
@@ -204,6 +233,9 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   }
   function press(e: PointerEvent<SVGSVGElement>) {
     pinged.current = false;
+    panned.current = false;
+    // The old app: a player drags to pan; the GM, whose left button acts on the map, right-drags.
+    panning.current = e.button === (gm ? 2 : 0) ? { x: e.clientX, y: e.clientY, moved: false } : null;
     stopHold();
     const at = spotOf(e);
     if (e.button !== 0 || !canPing || !at) return;
@@ -211,9 +243,22 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   }
   function drag(e: PointerEvent<SVGSVGElement>) {
     if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 6) stopHold();
+    const p = panning.current;
+    if (!p || !(e.buttons & (gm ? 2 : 1))) return;
+    if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 6) return;
+    p.moved = true;
+    panned.current = true;
+    const dx = (e.clientX - p.x) * px, dy = (e.clientY - p.y) * px;
+    panning.current = { x: e.clientX, y: e.clientY, moved: true };
+    setPan((v) => ({ x: v.x - dx, y: v.y - dy }));
+  }
+  function letGo() {
+    stopHold();
+    panning.current = null;
   }
   function choose(e: MouseEvent<SVGSVGElement>) {
     if (pinged.current) { pinged.current = false; return; } // the hold pinged: this click isn't a move
+    if (panned.current) { panned.current = false; return; } // a drag panned: nor is this
     const to = spotOf(e);
     if (!to || !canMove) return;
     if (!acts && fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
@@ -340,13 +385,19 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
         </aside>
       )}
       <main className="play-map" aria-label={level ? `Map of ${level.name}` : "The map"}>
-        {!level ? <p className="muted play-empty">{gm ? "No tokens on a level yet: place them in the campaign's Maps, publish a version and update the run to it." : "Your character isn't on the map yet."}</p> : (
+        {!level ? <p className="muted play-empty">{gm ? GM_NO_MAP : PLAYER_NO_MAP}</p> : (
           <svg ref={svg} viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" style={{ background: level.background }} onClick={choose}
-            onPointerDown={press} onPointerMove={drag} onPointerUp={stopHold} onPointerCancel={stopHold} onPointerLeave={stopHold} onContextMenu={(e) => hold.current && e.preventDefault()}>
+            onPointerDown={press} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo} onPointerLeave={letGo} onContextMenu={(e) => (hold.current || gm) && e.preventDefault()}>
             <defs>
               <pattern id="play-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse"><path d={`M ${GRID} 0 L 0 0 0 ${GRID}`} className="play-gridline" /></pattern>
               {fog && <mask id="play-sight"><rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="white" /><polygon points={fog.map((p) => `${p.x},${p.y}`).join(" ")} fill="black" /></mask>}
             </defs>
+            {/* F6P4 (the old play map): the map image, then its tiles, under the grid, the fog and the tokens. */}
+            {level.map && mapFeet && <image href={level.map.url} x={0} y={0} width={mapFeet.width} height={mapFeet.height} preserveAspectRatio="none" />}
+            {level.tiles.map((t, i) => (
+              <image key={i} href={t.url} x={t.x} y={t.y} width={t.width} height={t.height} preserveAspectRatio="none"
+                transform={t.rotation ? `rotate(${t.rotation} ${t.x + t.width / 2} ${t.y + t.height / 2})` : undefined} />
+            ))}
             <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="url(#play-grid)" />
             {gm && showWalls && level.walls.map((s, i) => <line key={i} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} className={s.door ? (s.open ? "play-door open" : "play-door") : "play-wall"} />)}
             {target && <g className="play-target"><circle cx={target.x} cy={target.y} r={1.6} /><circle cx={target.x} cy={target.y} r={0.3} /></g>}
@@ -378,10 +429,12 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
           </svg>
         )}
         {level && <p className="play-level">{level.name}</p>}
+        {level?.map && <img src={level.map.url} alt="" className="map-probe" onLoad={(e) => setMapSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+          ref={(el) => { if (el?.complete && el.naturalWidth) setMapSize((v) => v ?? { width: el.naturalWidth, height: el.naturalHeight }); }} />}
         <div className="play-zoom">
-          <button type="button" className="small secondary" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z / 1.25))}>−</button>
-          <button type="button" className="small secondary" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>+</button>
-          <button type="button" className="small secondary" onClick={() => setZoom(1)}>Fit</button>
+          <span className="muted small">{panHint(gm)}</span>
+          <span className="chip">{zoomLabel(zoom)}</span>
+          <button type="button" className="small secondary" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>Reset view</button>
         </div>
       </main>
       <aside className="play-right" aria-label="Selected">

@@ -8,12 +8,12 @@ import type { LevelLink } from "@wanderlust/engine/levelLinks";
 import { AnswerLink, PingAt, SettleHold } from "@wanderlust/contracts";
 import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
 import { litAt, type Light } from "@wanderlust/engine/light";
-import { newId, refused, type RunScope } from "@wanderlust/services";
+import { VIEW_SECONDS, mediaKey, newId, refused, type ObjectStore, type RunScope } from "@wanderlust/services";
 import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
-import { REPOS, type Repos } from "./deps.ts";
+import { OBJECTS, REPOS, type Repos } from "./deps.ts";
 import { keptOut, partyOf, recordInRun } from "./f3c.players.ts";
 
 /** F6P1: what a player the GM kept out is told when they try to play (the old app's lobby wording). */
@@ -24,7 +24,8 @@ import { tokensOf, type SeenToken } from "./f6b.tokens.ts";
 const MoveTo = z.object({ to: z.object({ x: z.number().finite(), y: z.number().finite() }) });
 
 /** How far anyone can see in the open, in feet (walls, closed doors and darkness cut it shorter). */
-const SIGHT_FEET = 1000;
+/** F6P4: how far anyone sees, as the old app (500 grid squares of 5 ft, lib/sight.ts). */
+const SIGHT_FEET = 2500;
 
 /** F6b1: what a viewer sees of the run's map: the tokens, and for a player their character's sight. */
 export type Sight = {
@@ -34,7 +35,7 @@ export type Sight = {
   /** The GM watching as a character: its name (null when not). */
   watching: string | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
-  level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[] } | null;
+  level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[]; map: { url: string; pixelsPerFoot: number } | null; tiles: { url: string; x: number; y: number; width: number; height: number; rotation: number }[] } | null;
   /** F6b3: walks held for the GM, in order (a player gets only their own, without its cause). */
   holds: { id: string; token: string; name: string; at: Point; cause: { kind: Cause["kind"]; name: string } | null }[];
   /** F6b4a: "Go to …?" not answered yet (a player gets their own, the GM every one); `to` is the level's name. */
@@ -87,6 +88,7 @@ export class SightController {
     @Inject(REPOS) private readonly repos: Repos,
     @Inject(RUN_QUEUE) private readonly queue: RunQueue,
     @Inject(RunsGateway) private readonly gateway: RunsGateway,
+    @Inject(OBJECTS) private readonly store: ObjectStore | null,
   ) {}
 
   /**
@@ -250,8 +252,20 @@ export class SightController {
       const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
       return f.kind === "wall" || f.kind === "door" || f.kind === "window" ? [{ a: f.a, b: f.b, door: f.kind === "door", open: !!f.open }] : [];
     });
-    const lf = (level?.fields ?? {}) as { name?: string; background?: string };
-    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls }, holds: await this.holds(scope), offers: await this.offers(scope), pings: await this.pings(scope, id) };
+    const lf = (level?.fields ?? {}) as { name?: string; background?: string; pixelsPerFoot?: number | null };
+    // F6P4 (the old play map): the map image and the tiles, drawn under the tokens (a player sees them through the fog).
+    const url = async (media: string | undefined) => (media && this.store ? await this.store.viewUrl(mediaKey(scope.worldId, media as never), VIEW_SECONDS) : null);
+    const image = level?.links.find((l) => l.kind === "map")?.to;
+    const mapUrl = await url(image);
+    const map = mapUrl && lf.pixelsPerFoot ? { url: mapUrl, pixelsPerFoot: lf.pixelsPerFoot } : null;
+    const tiles = (await Promise.all((await this.repos.authoring.list(scope, "tile")).filter((t) => t.links.some((l) => l.kind === "level" && l.to === id))
+      .sort((a, b) => Number((a.fields as { order?: number }).order ?? 0) - Number((b.fields as { order?: number }).order ?? 0))
+      .map(async (t) => {
+        const f = t.fields as { x: number; y: number; width: number; height: number; rotation?: number };
+        const u = await url(t.links.find((l) => l.kind === "image")?.to);
+        return u ? [{ url: u, x: f.x, y: f.y, width: f.width, height: f.height, rotation: f.rotation ?? 0 }] : [];
+      }))).flat();
+    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls, map, tiles }, holds: await this.holds(scope), offers: await this.offers(scope), pings: await this.pings(scope, id) };
   }
 
   /** F6b4b: the pings on a level from the last PING_MS, oldest first. */

@@ -146,3 +146,13 @@ a lobby or ended badge; in the lobby Begin session (to the play screen), the GM'
 refreshed every 3 seconds; a running session's page goes to the play screen; an ended one shows its Summary. The old
 page's CalendarPanel and ScriptConsole land with F6d, its TriggersPanel with item 66. "Start new session" goes to the
 new session's page; the play screen links to the lobby while it's open, and to Sessions.
+
+Slice 4's decisions (Loren, 2026-12-20): approved (a) the GM's empty-map line "No current map: mark the party start
+area on a level in the campaign's Maps, publish a version and update the run to it."; (b) kept off the play screen
+before Begin, the GM's run controls that live only there (the clock, rolls, corrections, End run, the map version,
+playback and spectators) are on the session page while it's a lobby (and on Sessions with no session open or running,
+so an ended run keeps its playback); (c) left out: viewing another level (row 63), remembering explored areas (row 62),
+token art (U3d), and side-on maps without fog (side-on maps are descoped). Slice 4 builds: the map image and tiles
+under the fog and tokens; the old pan and zoom (wheel toward the pointer, 25%–800%; drag to pan, the GM right-drags;
+"Scroll to zoom · drag to pan", the zoom percentage, Reset view); sight 2,500 ft; the old empty-map words; and the GM
+sent to the open session's page, or Sessions, until play begins.
