@@ -236,3 +236,7 @@ words; (b) who answers stays as today until slice 8 (the walker's player, or the
 the same spot on the other level, as today (a difference from the old app's refusal, approved). Slice 7 builds the old
 dialog ("Go to X?", "Stay here", "Go to X"), Stay stepping back to where the walker was just before the link, and the
 log showing only "NAME went to X". It defers nothing new; level links are on "To become system rules".
+
+Slice 8's decisions (Loren, 2026-12-20): approved (a) "Move here" goes, "if this only means a GM moving a token": the
+GM moves a token by holding and dragging it, or by acting as it and clicking; players keep their own Move and Run;
+(b) "Watch as" stays beside clicking a token; (c) the acting-as bar follows the documented design, with the old words.
