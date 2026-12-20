@@ -6,7 +6,7 @@ import type { Command, LogEntry, Pace, Party, PlaybackSpan, RunAddress, RunState
 import { doCommand } from "../app/run-actions";
 import Link from "next/link";
 import { StartSession, sessionHref } from "./SessionButtons";
-import { logLine, statusLine } from "../lib/runWords";
+import { inLog, logLine, statusLine } from "../lib/runWords";
 import { useConfirm, usePrompt } from "./Confirm";
 
 type Film = {
@@ -180,7 +180,7 @@ export function RunPage({ initial, liveUrl, away }: { initial: RunView; liveUrl:
       </div>
 
       <ol className="log" reversed>
-        {log.map((e) => (
+        {log.filter(inLog).map((e) => (
           <li key={e.position}>
             {logLine(e)}{e.visibility === "gm" && <span className="muted"> (only you)</span>}
           </li>

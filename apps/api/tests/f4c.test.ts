@@ -288,11 +288,13 @@ for (const [where, stores] of [
       const answer = (who: unknown, id: string, go: boolean) => t.call(`${ca}/runs/${run}/sight/offers/${id}/answer`, who as never, { method: "POST", json: { go } });
       const stayed = await answer(wp, gmSees[0].id, false);
       assert.deepEqual([stayed.status, stayed.body.offers, stayed.body.sight.level], [200, [], reached.body.sight.level], "she stays");
+      // F6P7 (the old app): Stay steps her back off the stairs, to where she was just before them.
+      const back = stayed.body.tokens.find((x: any) => x.id === mine);
+      assert.ok(back.at.y < reached.body.sight.at.y && back.at.y < 20, `stepped back off: ${JSON.stringify(back.at)}`);
       assert.equal((await answer(wp, gmSees[0].id, true)).status, 422, "answered already");
-      assert.deepEqual((await move(wp, mine, { x: 62.5, y: 40 })).body.offers, [], "walking off the stairs from on them asks nothing");
-      const again = await move(wp, mine, { x: 62.5, y: 22.5 });
+      const again = await move(wp, mine, { x: 62.5, y: 40 });
       assert.equal(again.body.offers.length, 1, "coming onto them again asks again");
-      assert.deepEqual((await move(wp, mine, { x: 62.5, y: 40 })).body.offers, [], "walking on is staying");
+      assert.deepEqual((await move(wp, mine, { x: 62.5, y: 40 })).body.offers, [], "walking on from on them is staying");
       const third = (await move(wp, mine, { x: 62.5, y: 22.5 })).body.offers[0];
       const went = await answer(t.loren, third.id, true);
       assert.equal(went.status, 200, "the GM answers for any token");

@@ -438,6 +438,8 @@ ol.grants { padding-left: 1.25rem; }
 .play-hold-actions, .play-step-in { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 .play-step-in .play-field { flex-basis: 100%; }
 .play-waiting { font-weight: 600; color: var(--color-amber); }
+/* F6P7: the "Go to …?" dialog over the map. */
+.play-link { position: fixed; inset: 0; margin: auto; z-index: 50; }
 .play-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--color-amber); border-radius: 8px; }
 .play-offer p { flex-basis: 100%; margin: 0; }
 

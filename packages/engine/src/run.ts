@@ -72,7 +72,8 @@ export type RunEvent =
    * F6b4a (E5): a walk reached a level link and stopped on it; whoever moves the token is asked "Go to …?". `link` is
    * the link's structure, `to` the level it leads to. Open until answered, or until the token walks on (that's staying).
    */
-  | { type: "LevelLinkOffered"; offer: string; token: string; name: string; level: string; link: string; to: string; toName: string; by: string }
+  /** back (F6P7): where the walker was just before coming onto the link; Stay steps them back there (the old app). */
+  | { type: "LevelLinkOffered"; offer: string; token: string; name: string; level: string; link: string; to: string; toName: string; by: string; back?: { x: number; y: number } }
   /** F6b4a: the offer taken: the token is on level `to`, at `at` (the link there that leads back, else the same spot). */
   | { type: "LevelLinkTaken"; offer: string; token: string; name: string; from: string; to: string; toName: string; at: { x: number; y: number }; by: string }
   /** F6b4a: the offer turned down: the token stays on the link. */
