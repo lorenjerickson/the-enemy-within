@@ -45,7 +45,8 @@ staging before the next starts.
   Darkvision and blindness in a player's sight (moved from F6b1, Loren 2026-12-17) land here too, with the API putting
   a character's senses together from its creature, profession and gear (engine assemble.ts), which combat needs anyway.
   Picked up from F6P (docs/spec/f6-parity.md, Deferred): the GM rolling for an absent player's character; a stopped
-  walk's trap save ("You activated a trap (X)! Roll your DEX save.").
+  walk's trap save ("You activated a trap (X)! Roll your DEX save."); the walker's save, and telling them, when a
+  trigger or hazard goes off as they walk past (F6P6).
 - **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
   play: set health, add or remove an effect, set allegiance, hide or reveal a token, clear an area, run a console
@@ -53,7 +54,10 @@ staging before the next starts.
   Picked up from F6P (docs/spec/f6-parity.md, Deferred): the Actions panel's Search, Use, Interact, Assist, Hide and
   Improvise tiles (F6P5 has Move and Run); script triggers stopping a walk; a stop's effects; dormant hazards set off
   and hazards switched in play blocking walking (with F6e); the session page's calendar panel and script console;
-  session summary sections for conditions, timers, triggers and flags.
+  session summary sections for conditions, timers, triggers and flags. From F6P6: a trigger's steps when it goes off
+  without stopping the walk (doors, lights, effects, hazards on or off, reveal) and a hazard's damage and effects; harm
+  every 6 seconds in a hazard; hidden tokens given away by a passing walker; auras brought up to date by a walk; the
+  walker told what went off.
 - **F6e. Encounters and planning.** An encounter on a level, with initiative and a turn order for ties (F1).
   Simultaneous planning on a 6-second timeline per token (F2), all the step kinds (F3), plan dice and the 30-second
   countdown for the last planner (F4).
@@ -282,7 +286,8 @@ campaign and session).
    or evade (E4).
    F6b4 goes in three parts, one branch each (Loren, 2026-12-19): F6b4a level links, F6b4b pings, F6b4c standing orders.
    Picked up from F6P (docs/spec/f6-parity.md, Deferred): F6b4c puts Follow, Pursue and Evade in the Actions panel, as
-   tiles beside F6P5's Move and Run.
+   tiles beside F6P5's Move and Run, and followers, pursuers and evaders moving alongside a walk second by second
+   (F6P6: the old walkWithFollowers).
    F6b4a's tasks (Loren: "on to F6b4a", 2026-12-19; baseline 24% weekly, stop before 29%). Loren chose that "Go to …?"
    replaces the GM's hold for level links: the GM sees the answer only in the log; triggers, hazards and someone
    coming into view still hold.

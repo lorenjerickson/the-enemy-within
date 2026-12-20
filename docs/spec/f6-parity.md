@@ -166,6 +166,14 @@ speed ("No running speed" without one); windows, Impassable terrain and hazards 
 non-swimmers block walking (sight unchanged); the old refusals "Only during a session", "You haven't seen that spot",
 "You can't get there", "You're not on the map yet", "You can't move", "You can't run". It defers nothing new.
 
+Slice 6's decisions (Loren, 2026-12-20, "agreed"): (a) for now a trigger or hazard that goes off without stopping the
+walk only records that it did ("⚡ NAME (activated by WHO)." / "WHO activates NAME."); its steps and a hazard's damage
+come in F6d, the walker's save in F6c; (b) left out: harm every 6 seconds in a hazard, hidden tokens given away by a
+passing walker and auras (F6d), followers moving alongside (F6b4c); (c) those lines go in the GM's log only until
+(a)'s pieces arrive. Slice 6 builds: only a trigger with a Stop step or a hazard set to stop cuts a walk short; the
+others go off and the walk carries on; end-of-move triggers and hazards where a walk ends; another token's walk shown
+only along the stretches the character sees.
+
 ## Deferred (every F6P deferral, and where it now belongs)
 
 Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals here and copies each into its target
@@ -190,4 +198,11 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 5 (b) | Dormant hazards set off, and hazards switched on or off in play, blocking walking | F6d (triggers and scripts), F6e |
 | Slice 5 (c) | "In an encounter, movement is limited" (walking refused in an encounter) | F6e |
 | Slice 5 | The GM's own walking (one click, as the token acted as) | F6P slice 8 |
+| Slice 6 (a) | A trigger's steps when it goes off (doors, lights, effects, hazards on or off, reveal), and a hazard's damage and effects | F6d |
+| Slice 6 (a) | The walker's save and "You activated a trap (X)! …" when something goes off | F6c |
+| Slice 6 (b) | Harm every 6 seconds while standing in a hazard ("still burning…") | F6d |
+| Slice 6 (b) | Hidden tokens given away by a passing walker | F6d |
+| Slice 6 (b) | Auras brought up to date by a walk | F6d |
+| Slice 6 (b) | Followers, pursuers and evaders moving alongside a walk | F6b4c |
+| Slice 6 (c) | Players told what went off (the lines are the GM's for now) | F6c, F6d |
 | Slice 4 (c), 5 (c) | Side-on maps: no fog, "Not on side-on maps yet" | Descoped (Loren), not deferred |
