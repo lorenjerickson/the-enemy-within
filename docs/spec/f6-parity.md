@@ -210,4 +210,6 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 6 (b) | Followers, pursuers and evaders moving alongside a walk | F6b4c |
 | Slice 6 (c) | Players told what went off (the lines are the GM's for now) | F6c, F6d |
 | Slice 6 | Hazards catching where a move ends (the hazard editor offers no end-of-move moment) | F6d |
+| Slice 6 (Loren: "Defer it, merge now") | The old "once for each creature" choice (its Trap preset's), beside once and every time, in the trigger and hazard editors | U3d |
+| Slice 6 | Walks honouring "once for each creature" | F6d |
 | Slice 4 (c), 5 (c) | Side-on maps: no fog, "Not on side-on maps yet" | Descoped (Loren), not deferred |
