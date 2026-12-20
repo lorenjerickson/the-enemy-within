@@ -15,7 +15,7 @@ Nothing here is built until Loren approves this plan.
   - **Walking and sight,** the F6P list in [To become system rules](f6-parity.md#to-become-system-rules):
     - what blocks walking;
     - speeds;
-    - 2,500 ft sight;
+    - 2,500 ft sight (dropped as a rule, see SYS3);
     - what stops a walk;
     - once or every time;
     - level links, which stay a Go/Stay choice.
@@ -69,7 +69,7 @@ Equipment is the system's, not the platform's (Loren, 2026-12-20). In D&D it wor
 
 - **What blocks walking:** the platform keeps the geometry (walls, closed doors; windows let sight through). The system says which terrain traits block (`routesAvoid`), and which need a speed (`movesWith: swimming` for Deep).
 - **Speeds:** walking, running and swimming come from the creature's movement, in ft/s. With no creature, the defaults are 5 and 10. A creature whose movement is set but has no running speed is refused, with "You can't run". All of it is system data and one formula, which replace `speedsOf` and `walkingPace`.
-- **How far anyone sees:** 2,500 ft becomes a system number. The platform still cuts it by walls, doors and light.
+- **How far anyone sees:** there's no system limit (Loren, 2026-12-20: at 2,500 ft a limit does nothing). Today's 2,500 ft is only the length of the rays the visibility code casts. That length becomes the platform's own detail, the size of the level, so it never shows up as a rule. What limits sight are the rules that already do: walls, closed doors, light and darkness, darkvision and blindness. A system can still declare a sight range, as fog does (15 ft). **Different from today** only on a level wider than 2,500 ft, where sight now reaches across it.
 - **What stops a walk, and how often a trigger or hazard fires:** the system declares that a trigger with a Stop step, or a hazard set to stop, holds the walk for the GM. Others fire as the walker passes, and end-of-move triggers fire where the walk ends. Each fires once (then it's spent, for anyone) or every time. The triggers themselves stay world content, as agreed.
 - **Level links:** reaching one stops the walk and asks "Go to X?", with Stay and Go. It stays a choice. The bundle declares it as a `StepPlanned`-style choice event, and the API keeps today's dialog.
 - **What the GM or player sees:** nothing changes. Same routes, same refusals, same log words.
