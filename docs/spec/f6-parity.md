@@ -213,3 +213,18 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 6 (Loren: "Defer it, merge now") | The old "once for each creature" choice (its Trap preset's), beside once and every time, in the trigger and hazard editors | U3d |
 | Slice 6 | Walks honouring "once for each creature" | F6d |
 | Slice 4 (c), 5 (c) | Side-on maps: no fog, "Not on side-on maps yet" | Descoped (Loren), not deferred |
+
+## To become system rules
+
+Loren, 2026-12-20: a second stream is writing the rules as a system bundle (branch `system-bundle-dry-run`,
+packages/engine/src/system/). F6P has hard-coded these in the API's play code (apps/api/src/f6b.sight.ts), where the
+bundle, written from the engine package, can't see them. Each moves into the bundle when the system work reaches it,
+and the F6P behaviour below is its spec. The system stream takes movement and sight from apps/api as well as the engine.
+
+| Rule | Where it is now | F6P behaviour (the spec) |
+|---|---|---|
+| What blocks walking | `walkBlockersOn` | Walls, closed doors and windows (windows let sight through); the edges of terrain, and of hazards that start active, marked Impassable; Deep ones for a creature with no swimming speed (F6P5). The bundle's terrain trait property "routes avoid" is the match. |
+| Speeds | `speedsOf`, `walkingPace` | Walking, running and swimming from the creature's movement, in ft/s; no creature: 5 and 10 ft/s; movement set without running: Run refused, "You can't run" (F6P5). |
+| How far anyone sees | `SIGHT_FEET` | 2,500 ft (the old 500 squares), cut by walls, closed doors and light (F6P4). |
+| What stops a walk | `stopOf`, `passedBy` | A trigger with a Stop step or a hazard set to stop holds the walk for the GM; others go off as the walker passes and are logged; end-of-move triggers go off where a walk ends (F6P6). |
+| How often a trigger or hazard fires | `stopOf` (`firedFor`) | Once (then spent, for anyone) or every time; the old "once for each creature" is deferred (F6P6). |
