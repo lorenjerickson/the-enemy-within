@@ -201,7 +201,7 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 5 (a) | Actions tiles Follow, Pursue, Evade (standing orders) | F6b4c |
 | Slice 5 (b) | Dormant hazards set off, and hazards switched on or off in play, blocking walking | F6d (triggers and scripts), F6e |
 | Slice 5 (c) | "In an encounter, movement is limited" (walking refused in an encounter) | F6e |
-| Slice 5 | The GM's own walking (one click, as the token acted as) | F6P slice 8 |
+| Slice 5 | The GM's own walking (one click, as the token acted as) | Done in F6P slice 8 (2026-12-20) |
 | Slice 6 (a) | A trigger's steps when it goes off (doors, lights, effects, hazards on or off, reveal), and a hazard's damage and effects | F6d |
 | Slice 6 (a) | The walker's save and "You activated a trap (X)! …" when something goes off | F6c |
 | Slice 6 (b) | Harm every 6 seconds while standing in a hazard ("still burning…") | F6d |
