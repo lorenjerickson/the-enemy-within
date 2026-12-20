@@ -348,24 +348,36 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const cmd = (key: string, command: unknown) => t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: key, command } });
       const run = `${c}/runs/${r1}`;
 
-      const early = await t0.call(`${run}/my-party/check-in`, ada, { method: "POST", json: {} });
-      assert.deepEqual([early.status, early.body.message], [422, "There's no session open to check in to."]);
+      // F6P1: no session, nothing waiting; once the GM opens one, it's waiting for her character, until her lobby is open.
+      assert.deepEqual((await t0.call("/me/campaigns/sessions", ada)).body.sessions, [], "no session yet");
       assert.equal((await cmd("open-1-key", { type: "open-session" })).status, 200);
       assert.deepEqual((await t0.call(`${run}/my-party`, ada)).body.lobby, { session: 1, open: true, who: [] }, "the player sees the session open");
+      assert.deepEqual((await t0.call("/me/campaigns/sessions", ada)).body.sessions.map((x: any) => [x.runName, x.character, x.session, x.began, x.present, x.keptOut]),
+        [["Night one", "Wren", 1, false, false, false]], "session 1 of Night one is waiting for Wren");
+      const here = await t0.call(`${run}/my-party/presence`, ada, { method: "POST", json: {} });
+      assert.deepEqual([here.status, here.body.present.length, here.body.lobby.who], [200, 1, []], "her open lobby makes her present; nothing is written to the run");
+      assert.equal((await t0.call("/me/campaigns/sessions", ada)).body.sessions[0].present, true);
+      assert.equal((await t0.call(`${run}/party`, loren)).body.present.length, 1, "the GM sees her here");
       // F6b1: a player in the run views it, as a player.
       const seen = await t0.call(run, ada);
       assert.deepEqual([seen.status, seen.body.viewer, seen.body.state.lobby?.open], [200, "player", true], JSON.stringify(seen.body));
       assert.equal((await cmd("open-2-key", { type: "open-session" })).status, 422, "open already");
-      assert.equal((await t0.call(`${run}/my-party/check-in`, ada, { method: "POST", json: {} })).status, 200);
       const adaId = (await t0.call(`${run}/party`, loren)).body.members[0].userId;
       assert.equal((await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: "played-for" } })).status, 200);
       assert.deepEqual((await t0.call(run, loren)).body.state.lobby.who.map((x: any) => [x.name, x.how]), [["Wren", "played-for"]]);
       await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: null } });
       assert.deepEqual((await t0.call(run, loren)).body.state.lobby.who, [], "undone");
-      await t0.call(`${run}/my-party/check-in`, ada, { method: "POST", json: {} });
+      // F6P1: kept out, she isn't present (though her page is open), and the session isn't waiting for her.
+      await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: "kept-out" } });
+      assert.deepEqual((await t0.call(`${run}/my-party/presence`, ada, { method: "POST", json: {} })).body.present, [], "kept out: not counted as here");
+      assert.equal((await t0.call("/me/campaigns/sessions", ada)).body.sessions[0].keptOut, true);
+      await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: null } });
+      await t0.call(`${run}/my-party/presence`, ada, { method: "POST", json: {} });
 
       await cmd("begin-1-key", { type: "begin-session" });
       assert.equal((await t0.call(run, loren)).body.state.lobby.open, false, "the lobby closes when play begins");
+      assert.deepEqual((await t0.call(run, loren)).body.state.lobby.who.map((x: any) => [x.name, x.how]), [["Wren", "here"]], "who was present is recorded as play begins");
+      assert.deepEqual((await t0.call("/me/campaigns/sessions", ada)).body.sessions.map((x: any) => [x.session, x.began]), [[1, true]], "under way");
       await cmd("clock-1-key", { type: "advance-clock", minutes: 90 });
       await cmd("end-1-key", { type: "end-session", summary: "Good night." });
       const view = (await t0.call(run, loren)).body;
@@ -373,6 +385,13 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const ended = view.log.find((e: any) => e.what.type === "session-ended");
       assert.equal(ended.what.summary, "Checked in: Wren.\nTime passed: 1 hour 30 minutes.\n\nGood night.");
       assert.match(JSON.stringify(view.log), /"type":"attended","name":"Wren","how":"here"/);
+      // F6P1: kept out of session 2, she can't play in it.
+      await cmd("open-2b-key", { type: "open-session" });
+      await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: "kept-out" } });
+      await cmd("begin-2-key", { type: "begin-session" });
+      const out = await t0.call(`${run}/sight/pings`, ada, { method: "POST", json: { at: { x: 1, y: 1 } } });
+      assert.deepEqual([out.status, out.body.message], [422, "The GM has left you out of this session."]);
+      assert.deepEqual((await t0.call("/me/campaigns/sessions", ada)).body.sessions.map((x: any) => [x.session, x.began, x.keptOut]), [[2, true, true]]);
     } finally {
       await t0.app.close();
       await s.drop();

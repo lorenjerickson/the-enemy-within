@@ -14,7 +14,10 @@ import { RunsGateway } from "./runs.gateway.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
-import { partyOf, recordInRun } from "./f3c.players.ts";
+import { keptOut, partyOf, recordInRun } from "./f3c.players.ts";
+
+/** F6P1: what a player the GM kept out is told when they try to play (the old app's lobby wording). */
+const LEFT_OUT = "The GM has left you out of this session.";
 import { tokensOf, type SeenToken } from "./f6b.tokens.ts";
 
 
@@ -102,6 +105,7 @@ export class SightController {
       const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
       if (!token || !mine || token.of.kind !== "character" || token.of.id !== mine.character.id) throw refused("not-yours", "You can move only your own character.");
       if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can move when the GM begins the session.");
+      if (await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
       const seen = (await this.seen(scope)).sight;
       if (!seen || !insidePolygon(to, seen.polygon)) throw refused("unseen", "Your character can't see that spot.");
     }
@@ -152,6 +156,7 @@ export class SightController {
     const shown = await this.get(req);
     if (scope.as !== "gm" && scope.as !== "player") throw refused("watching", "Spectators watch: they don't ping.");
     if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can ping when the GM begins the session.");
+    if (scope.as === "player" && await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
     if (!shown.level) throw refused("no-level", "There's no map to ping yet.");
     if (scope.as === "player" && (!shown.sight || !insidePolygon(at, shown.sight.polygon))) throw refused("unseen", "Your character can't see that spot.");
     const a = await this.repos.accounts.byId(scope.userId);
@@ -178,6 +183,7 @@ export class SightController {
       const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
       if (!mine || offer.token !== `party:${mine.character.id}`) throw refused("not-yours", "You can move only your own character.");
       if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can move when the GM begins the session.");
+      if (await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
     }
     const base = { offer: offer.offer, token: offer.token, name: offer.name, toName: offer.toName, by: scope.userId };
     if (!go) {

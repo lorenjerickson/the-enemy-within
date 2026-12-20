@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { api, must } from "../../../../../lib/api";
 import { liveUrl } from "../../../../../lib/scope";
 import { PlayScreen } from "../../../../../components/PlayScreen";
@@ -69,6 +69,12 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
     must(await runApi.sight()),
     view.viewer === "spectator" ? Promise.resolve(null) : must(await (view.viewer === "gm" ? runApi.party() : client.world(w).campaign(c).myCharacter.party(r))),
   ]);
+  // F6P1 (the old play page): a player goes to the lobby until the GM begins, and back to it if the GM left them out.
+  if (view.viewer === "player") {
+    const me = await must(await client.me());
+    const keptOut = party?.lobby?.who.find((x) => x.userId === me.id)?.how === "kept-out";
+    if (view.state.status !== "in-session" || keptOut) redirect(`/lobby/${w}/${c}/${r}`);
+  }
   const watchers = view.viewer === "gm"
     ? await (async () => { const [ids, users] = await Promise.all([must(await client.spectators(w, c, r)), must(await client.users())]); return users.users.filter((u) => ids.userIds.includes(u.id)).map((u) => u.name ?? u.email); })()
     : [];

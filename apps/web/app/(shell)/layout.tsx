@@ -3,6 +3,7 @@ import { api } from "../../lib/api";
 import { auth0 } from "../../lib/auth0";
 import { liveUrl } from "../../lib/scope";
 import { MobileMenu, ShellAppBar, ShellProvider, ShellStatusBar } from "../../components/Shell";
+import { JoinPrompt } from "../../components/JoinPrompt";
 
 /**
  * The shell (U2; Figma's Shared shell reference): the app bar, the page's levels between, the status bar. Drawn only
@@ -21,6 +22,8 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         <ShellStatusBar />
       </div>
       <MobileMenu roles={roles} />
+      {/* F6P1: the old app's join prompt, for players. */}
+      {roles.includes("player") && <JoinPrompt />}
     </ShellProvider>
   );
 }

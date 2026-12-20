@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "../lib/api";
-import type { BringCharacter, ChangeMyCharacter, MakeCharacter, MyCharacter, MyRuns, Party } from "@wanderlust/contracts";
+import type { BringCharacter, ChangeMyCharacter, MakeCharacter, MyCharacter, MyRuns, MySession, Party } from "@wanderlust/contracts";
 import type { Outcome } from "./actions";
 
 /** F3c1's server actions: the GM invites and withdraws a campaign's players; a player joins a campaign. */
@@ -86,8 +86,14 @@ export async function leaveRun(w: string, c: string): Promise<Made<MyRuns>> {
   return r;
 }
 
-/** F6a2: the player checks in to their run's open session. */
-export async function checkIn(w: string, c: string, runId: string): Promise<Made<Party>> {
-  const r = await (await api()).world(w).campaign(c).myCharacter.checkIn(runId);
+/** F6P1: the player's lobby or play page is open (checked every few seconds, as the old app's pages did). */
+export async function imHere(w: string, c: string, runId: string): Promise<Made<Party>> {
+  const r = await (await api()).world(w).campaign(c).myCharacter.presence(runId);
   return r.ok ? r : { ok: false, message: r.error.message };
+}
+
+/** F6P1: the sessions waiting for the player's characters (for the join prompt). */
+export async function mySessions(): Promise<MySession[]> {
+  const r = await (await api()).mySessions();
+  return r.ok ? r.value.sessions : [];
 }

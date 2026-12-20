@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live, type Live } from "@wanderlust/client";
 import type { Command, LogEntry, Pace, Party, PlaybackSpan, RunAddress, RunState, RunView } from "@wanderlust/contracts";
-import { doCommand, setAttendance } from "../app/run-actions";
+import { doCommand, partyNow, setAttendance } from "../app/run-actions";
 import { logLine, statusLine } from "../lib/runWords";
 import { useConfirm, usePrompt } from "./Confirm";
 
@@ -24,7 +24,7 @@ const PACES: [Pace, string][] = [["as-it-happened", "As it happened"], ["4x", "4
  * is sent once with a key chosen for that click; the page shows nothing as done until the update arrives, so every
  * screen, this one too, shows a change the same way. Playback shows the film in place of the live log.
  */
-export function RunPage({ initial, liveUrl, party }: { initial: RunView; liveUrl: string; party?: Party | null }) {
+export function RunPage({ initial, liveUrl, party: first }: { initial: RunView; liveUrl: string; party?: Party | null }) {
   const confirm = useConfirm();
   const prompt = usePrompt();
   const [view, setView] = useState(initial);
@@ -36,6 +36,17 @@ export function RunPage({ initial, liveUrl, party }: { initial: RunView; liveUrl
   const conn = useRef<Live | null>(null);
   const run: RunAddress = { worldId: initial.scope.worldId, campaignId: initial.scope.campaignId, runId: initial.id };
   const gm = view.viewer === "gm";
+  // F6P1: who's present comes from their open lobby or play page, so the GM's list asks again every 3 seconds, as the
+  // old app's sessions page refreshed.
+  const [party, setParty] = useState(first ?? null);
+  const lobbyOpen = !!view.state.lobby?.open;
+  useEffect(() => {
+    if (!gm || !first || !lobbyOpen) return;
+    const tick = () => void partyNow(run).then((p) => p && setParty(p));
+    tick();
+    const timer = setInterval(tick, 3000);
+    return () => clearInterval(timer);
+  }, [gm, lobbyOpen, view.position]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const c = live({ baseUrl: liveUrl, token: () => getAccessToken() });
@@ -119,7 +130,8 @@ export function RunPage({ initial, liveUrl, party }: { initial: RunView; liveUrl
               {!party.members.length ? <p className="muted">No players&apos; characters are in this run yet.</p> : (
                 <ul className="plain">
                   {party.members.map((m) => {
-                    const how = view.state.lobby!.who.find((x) => x.userId === m.userId)?.how ?? null;
+                    const set = view.state.lobby!.who.find((x) => x.userId === m.userId)?.how ?? null;
+                    const how = set ?? (party.present.includes(m.userId) ? "here" : null);
                     const attend = async (to: "played-for" | "kept-out" | null) => {
                       setPending(true);
                       const r = await setAttendance(run, m.userId, to);
@@ -129,7 +141,7 @@ export function RunPage({ initial, liveUrl, party }: { initial: RunView; liveUrl
                     return (
                       <li key={m.userId}>
                         <strong>{m.character.name}</strong> <span className="muted">played by {m.player}: {how === "here" ? "checked in" : how === "played-for" ? "you play for them" : how === "kept-out" ? "sitting this one out" : "not here yet"}</span>{" "}
-                        {how === null && <>
+                        {set === null && <>
                           <button type="button" className="small" onClick={() => attend("played-for")}>Play for {m.character.name}</button>{" "}
                           <button type="button" className="small secondary" onClick={() => attend("kept-out")}>Keep {m.character.name} out</button>
                         </>}

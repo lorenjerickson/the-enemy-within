@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { homeLine, lobbyHref } from "../../../lib/sessionWords";
 import { api, must } from "../../../lib/api";
 import { ActionForm } from "../../../components/ActionForm";
 import { createWorld, setName } from "../../actions";
@@ -25,6 +26,8 @@ export default async function Home() {
   }
 
   const isGm = me.roles.includes("gm"), manages = isGm || me.roles.includes("admin");
+  // F6P1 (the old home page): each session open or under way for one of the player's characters, with Join.
+  const sessions = me.roles.includes("player") ? await client.mySessions().then((r) => (r.ok ? r.value.sessions : [])).catch(() => []) : [];
   const dashboard = isGm ? await must(await client.dashboard()) : null;
   return (
     <main>
@@ -82,6 +85,11 @@ export default async function Home() {
       {mine.ok && mine.value.campaigns.length > 0 && (
         <section>
           <h2>Campaigns you play in</h2>
+          {sessions.map((s) => (
+            <p key={s.runId} className="note row" role="status">
+              <span>{homeLine(s)}</span> <Link href={lobbyHref(s)} className="button small">Join</Link>
+            </p>
+          ))}
           <p><Link href="/tavern">Your characters are in the Tavern</Link></p>
           <ul className="worlds">
             {mine.value.campaigns.map((m) => (

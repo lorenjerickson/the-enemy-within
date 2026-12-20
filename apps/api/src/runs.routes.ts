@@ -9,6 +9,8 @@ import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { RunsGateway } from "./runs.gateway.ts";
+import { PRESENCE, Presence } from "./presence.ts";
+import { partyOf } from "./f3c.players.ts";
 import { cardView, runView } from "./runs.views.ts";
 
 /**
@@ -62,13 +64,20 @@ export class IssueRunCommandHandler implements ICommandHandler<IssueRunCommand, 
     @Inject(REPOS) private readonly repos: Repos,
     @Inject(RUN_QUEUE) private readonly queue: RunQueue,
     @Inject(RunsGateway) private readonly gateway: RunsGateway,
+    @Inject(PRESENCE) private readonly presence: Presence,
   ) {}
 
   async execute({ scope, request: asked }: IssueRunCommand): Promise<Appended> {
     // F6a2: a session's summary starts with what changed while it was played; the GM's words follow.
-    const request = asked.command.type === "end-session"
+    // F6P1: as play begins, who has the lobby or play page open is recorded as attending (never what a screen sent).
+    let request = asked.command.type === "end-session"
       ? { ...asked, command: { ...asked.command, summary: [sessionSummary((await this.repos.runs.read(scope)).map((r) => r.event)), asked.command.summary.trim()].filter(Boolean).join("\n\n") } }
       : asked;
+    if (request.command.type === "begin-session") {
+      const party = await partyOf(this.repos, scope, this.presence);
+      const present = party.members.filter((m) => party.present.includes(m.userId)).map((m) => ({ player: m.userId, name: m.character.name }));
+      request = { ...request, command: { type: "begin-session", present } as never };
+    }
     const appended = await this.queue.run(scope.runId, scope.userId, request.command.type, () =>
       command(this.repos.runs, scope, request.idempotencyKey, request.command, request.expectedPosition));
     if (!appended.repeated) await this.gateway.published(scope, appended);

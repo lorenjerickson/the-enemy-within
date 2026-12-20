@@ -434,3 +434,10 @@ ol.grants { padding-left: 1.25rem; }
 .play-waiting { font-weight: 600; color: var(--color-amber); }
 .play-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--color-amber); border-radius: 8px; }
 .play-offer p { flex-basis: 100%; margin: 0; }
+
+/* F6P1: the player lobby (the old app's presence list: a dot and a state per player). */
+.lobby-players li { gap: 8px; align-items: center; }
+.lobby-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-line-subtle); flex: none; }
+.lobby-dot.here { background: var(--color-teal); }
+.lobby-dot.gm { background: var(--color-amber); }
+.lobby-dot.out { background: var(--color-danger); }

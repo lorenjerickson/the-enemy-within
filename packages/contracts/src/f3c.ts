@@ -150,7 +150,11 @@ export type MyRuns = z.infer<typeof MyRuns>;
 /** F6a1: the players whose characters are in a run, first joined first (for its GM and its players). */
 export const PartyMember = z.object({ userId: z.string(), player: z.string(), character: z.object({ id: z.string(), name: z.string() }), joinedAt: z.string() });
 export type PartyMember = z.infer<typeof PartyMember>;
-export const Party = z.object({ members: z.array(PartyMember), /** F6a2 */ lobby: RunState.shape.lobby });
+export const Party = z.object({
+  members: z.array(PartyMember), /** F6a2 */ lobby: RunState.shape.lobby,
+  /** F6P1: the players present now (their lobby or play page open; not those the GM kept out), by user id. */
+  present: z.array(z.string()),
+});
 export type Party = z.infer<typeof Party>;
 
 /** F6a1a: the player's Tavern: each of their characters, in every world, with the run it's taking part in, if any. */
@@ -161,6 +165,18 @@ export const TavernEntry = z.object({
 });
 export type TavernEntry = z.infer<typeof TavernEntry>;
 export const MyTavern = z.object({ characters: z.array(TavernEntry) });
+/**
+ * F6P1 (the old app's join prompt): each run a player's character is in whose session is open or under way, earliest
+ * opened first: the run, the character, the session's number, whether it has begun, and whether they're present or the
+ * GM kept them out.
+ */
+export const MySession = z.object({
+  worldId: z.string(), campaignId: z.string(), runId: z.string(), runName: z.string(), character: z.string(),
+  session: z.number(), began: z.boolean(), present: z.boolean(), keptOut: z.boolean(),
+});
+export type MySession = z.infer<typeof MySession>;
+export const MySessions = z.object({ sessions: z.array(MySession) });
+export type MySessions = z.infer<typeof MySessions>;
 export type MyTavern = z.infer<typeof MyTavern>;
 
 /**
