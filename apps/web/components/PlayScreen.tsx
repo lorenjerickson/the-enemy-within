@@ -4,7 +4,10 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
 import type { Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
-import { answerLink, moveToken, pingSpot, settleHold, sightOf } from "../app/run-actions";
+import { answerLink, moveToken, partyNow, pingSpot, settleHold, sightOf } from "../app/run-actions";
+import { useRouter } from "next/navigation";
+import { Attendance } from "./Attendance";
+import { NONE_PLAYED } from "../lib/sessionWords";
 import { imHere } from "../app/players-actions";
 import { holdReason, pingWords } from "../lib/runWords";
 
@@ -39,10 +42,16 @@ const lengthOf = (path: Point[]) => path.slice(1).reduce((n, p, i) => n + Math.h
  * F6b3: a walk cut short waits for the GM: the GM's queue of held walks in the left panel, settled one by one (carry
  * on, stop there, step in with a note); a held player sees "Waiting for the GM".
  */
-export function PlayScreen({ view, sight: first, party, spectators, campaignName, liveUrl, log }: {
-  view: RunView; sight: Sight; party: Party | null; spectators: string[]; campaignName: string; liveUrl: string; log: ReactNode;
+export function PlayScreen({ view, sight: first, party: firstParty, spectators, campaignName, liveUrl, log, me }: {
+  view: RunView; sight: Sight; party: Party | null; spectators: string[]; campaignName: string; liveUrl: string; log: ReactNode; me?: string;
 }) {
   const gm = view.viewer === "gm";
+  const router = useRouter();
+  // F6P2 (the old app's "Play as"): the GM playing as an absent player they play for; then they act as that player.
+  const [playing, setPlaying] = useState<{ userId: string; name: string } | null>(null);
+  const playingRef = useRef<string | null>(null);
+  const acts = gm && !playing;
+  const [party, setParty] = useState(firstParty);
   const run: RunAddress = { worldId: view.scope.worldId, campaignId: view.scope.campaignId, runId: view.id };
   const [sight, setSight] = useState(first);
   const [status, setStatus] = useState(view.state.status);
@@ -65,10 +74,13 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const played = useRef(new Set(first.tokens.flatMap((t) => (t.walk ? [`${t.id}@${t.walk.position}`] : []))));
   const svg = useRef<SVGSVGElement | null>(null);
 
-  // F6P1 (the old play page's check-in): a player is present while their play screen is open.
+  // F6P1 (the old play page's check-in): a player is present while their play screen is open. F6P2: one the GM removes
+  // goes back to their lobby.
   useEffect(() => {
     if (view.viewer !== "player") return;
-    const tick = () => void imHere(run.worldId, run.campaignId!, run.runId);
+    const tick = () => void imHere(run.worldId, run.campaignId!, run.runId).then((r) => {
+      if (r.ok && me && r.value.lobby?.who.some((x) => x.userId === me && x.how === "kept-out")) router.push(`/lobby/${run.worldId}/${run.campaignId}/${run.runId}`);
+    });
     tick();
     const timer = setInterval(tick, 3000);
     return () => clearInterval(timer);
@@ -79,10 +91,22 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
     const stop = c.watchRun(run, () => 0, (u) => {
       if (u.kind === "fresh") setStatus(u.view.state.status);
       else setStatus(u.state.status);
-      void sightOf(run, watching.current ?? undefined).then((s) => s && setSight(s));
+      void sightOf(run, watching.current ?? undefined, playingRef.current ?? undefined).then((s) => s && setSight(s));
+      if (gm) void partyNow(run).then((p) => p && setParty(p));
     });
     return () => { stop(); c.close(); };
   }, [liveUrl, view.id]);
+  // F6P2: who's here, for the GM's list at the table (asked again every 3 seconds, as the old app refreshed).
+  useEffect(() => {
+    if (!gm || status !== "in-session") return;
+    const timer = setInterval(() => void partyNow(run).then((p) => p && setParty(p)), 3000);
+    return () => clearInterval(timer);
+  }, [gm, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Players the GM plays for this session; Play as ends for one they no longer play for.
+  const playedFor = gm && status === "in-session" ? (party?.members ?? []).filter((m) => party?.lobby?.who.some((x) => x.userId === m.userId && x.how === "played-for")) : [];
+  useEffect(() => {
+    if (playing && !playedFor.some((m) => m.userId === playing.userId)) void playAs(null);
+  }, [playedFor.map((m) => m.userId).join(), playing?.userId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     for (const t of sight.tokens) {
       if (!t.walk || played.current.has(`${t.id}@${t.walk.position}`)) continue;
@@ -134,16 +158,28 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
   const w = box.w / zoom, h = box.h / zoom, x = box.x + (box.w - w) / 2, y = box.y + (box.h - h) / 2;
   // Feet per screen pixel, so a ping is drawn the same size at any zoom.
   const px = svg.current?.clientWidth ? Math.max(w / svg.current.clientWidth, h / (svg.current.clientHeight || 1)) : w / 800;
-  const mover = gm ? chosen : mineId;
+  const mover = acts ? chosen : mineId;
   const picked = tokens.find((t) => t.id === (chosen ?? mineId)) ?? null;
   const playedBy = (characterId: string) => party?.members.find((m) => m.character.id === characterId)?.player ?? null;
   const state = status === "in-session" ? "Exploring" : view.state.lobby?.open ? "Lobby" : status === "ended" ? "Ended" : "Between sessions";
-  const atTable = (party?.members.length ?? 0) + spectators.length + 1;
+  // F6P2 (parity 28): players count when they're here, as the old app listed presence.
+  const atTable = (party?.present.length ?? 0) + spectators.length + 1;
   const held = (id: string | null) => !!id && sight.holds.some((h) => h.token === id);
-  const canMove = !!mover && !held(mover) && (gm || status === "in-session");
+  const canMove = !!mover && !held(mover) && (acts || status === "in-session");
   // F6b4a: "Go to …?" for the picked token (the GM's any; a player's their own), and the creatures' for the GM.
-  const offer = sight.offers.find((o) => o.token === (gm ? picked?.id : mineId)) ?? null;
-  const creatureOffers = gm ? sight.offers.filter((o) => !o.party) : [];
+  const offer = sight.offers.find((o) => o.token === (acts ? picked?.id : mineId)) ?? null;
+  const creatureOffers = acts ? sight.offers.filter((o) => !o.party) : [];
+
+  async function playAs(who: { userId: string; name: string } | null) {
+    playingRef.current = who?.userId ?? null;
+    watching.current = null;
+    setWatch(null);
+    setChosen(null);
+    setTarget(null);
+    setPlaying(who);
+    const s = await sightOf(run, undefined, who?.userId);
+    if (s) setSight(s);
+  }
 
   async function watchAs(character: string | null) {
     watching.current = character;
@@ -180,7 +216,7 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
     if (pinged.current) { pinged.current = false; return; } // the hold pinged: this click isn't a move
     const to = spotOf(e);
     if (!to || !canMove) return;
-    if (!gm && fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
+    if (!acts && fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
     setProblem(null);
     setTarget(to);
   }
@@ -193,21 +229,21 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
     setSight(r.value);
   }
   async function ping(at: Point) {
-    if (!gm && fog && !insidePolygon(at, fog)) return setProblem("Your character can't see that spot.");
-    const r = await pingSpot(run, at);
+    if (!acts && fog && !insidePolygon(at, fog)) return setProblem("Your character can't see that spot.");
+    const r = await pingSpot(run, at, playing?.userId);
     if (!r.ok) return setProblem(r.message);
     setProblem(null);
     setSight(r.value);
   }
   async function answer(id: string, go: boolean) {
-    const r = await answerLink(run, id, go);
+    const r = await answerLink(run, id, go, playing?.userId);
     if (!r.ok) return setProblem(r.message);
     setProblem(null);
     setSight(r.value);
   }
   async function go() {
     if (!mover || !target) return;
-    const r = await moveToken(run, mover, target);
+    const r = await moveToken(run, mover, target, playing?.userId);
     if (!r.ok) return setProblem(r.message);
     setTarget(null);
     setSight(r.value);
@@ -220,17 +256,41 @@ export function PlayScreen({ view, sight: first, party, spectators, campaignName
         <span className={`chip ${gm ? "chip-amber" : "chip-teal"}`}>{gm ? "GM" : view.viewer === "player" ? "Player" : "Spectator"}</span>
         <span className="chip">{state}</span>
         {sight.watching && <span className="chip chip-teal">Watching as {sight.watching}</span>}
+        {playing && (
+          <span className="play-acting row" role="status">
+            <span className="chip chip-teal">Playing as {playing.name}</span>
+            {playedFor.filter((m) => m.userId !== playing.userId).map((m) => (
+              <button key={m.userId} type="button" className="small secondary" onClick={() => void playAs({ userId: m.userId, name: m.player })}>Play as {m.player}</button>
+            ))}
+            <button type="button" className="small" onClick={() => void playAs(null)}>Back to GM</button>
+          </span>
+        )}
       </header>
       {gm && (
         <aside className="play-left" aria-label="At the table">
           <h2 className="eyebrow">At the table</h2>
           <ul className="plain people">
             <li><span className="avatar amber">GM</span><span><strong>You</strong><small>GM</small></span></li>
-            {party?.members.map((m) => (
-              <li key={m.userId}><span className="avatar teal">{initials(m.player)}</span><span><strong>{m.player}</strong><small>Player · {m.character.name}</small></span></li>
-            ))}
             {spectators.map((s) => <li key={s}><span className="avatar">{initials(s)}</span><span><strong>{s}</strong><small>Spectator</small></span></li>)}
           </ul>
+          {/* F6P2, as the old app's Session tool: the players' attendance, changed during play too, and Play as. */}
+          {party && (status === "in-session" ? <Attendance run={run} party={party} manage onDone={setProblem} /> : (
+            <ul className="plain people">
+              {party.members.map((m) => (
+                <li key={m.userId}><span className="avatar teal">{initials(m.player)}</span><span><strong>{m.player}</strong><small>Player · {m.character.name}</small></span></li>
+              ))}
+            </ul>
+          ))}
+          {status === "in-session" && (
+            <>
+              <h2 className="eyebrow play-section">Players you play</h2>
+              {playedFor.length ? (
+                <div className="row">
+                  {playedFor.map((m) => <button key={m.userId} type="button" className="small" onClick={() => void playAs({ userId: m.userId, name: m.player })}>Play as {m.player}</button>)}
+                </div>
+              ) : <p className="muted small">{NONE_PLAYED}</p>}
+            </>
+          )}
           {!!(sight.holds.length || creatureOffers.length) && (
             <>
               <h2 className="eyebrow play-section">Waiting for you</h2>

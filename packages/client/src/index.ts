@@ -2,6 +2,9 @@ import { z } from "zod";
 import { AreaCounts, Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
   type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MySessions, MyTavern, Party, Bringable, type BringCharacter, type InviteWatcher, Sight} from "@wanderlust/contracts";
 
+/** F6P2: the GM playing as a player they play for this session (the old app's "Play as"). */
+const playAs = (playing?: string) => (playing ? `?playing=${encodeURIComponent(playing)}` : "");
+
 /**
  * The UI's only way to the API (G0e API-23), in the UI's own terms: each call answers a result, never throws for an
  * error the API answered (API-3's errors arrive typed). G2's calls; later slices add theirs.
@@ -405,15 +408,15 @@ export function wanderlustClient(o: ClientOptions) {
     /** F4e: the run's tokens where they start (its GM's). */
     tokens: () => call("GET", `${run(worldId, campaignId, runId)}/tokens`, z.array(RunToken)),
     /** F6b1: what this viewer sees of the run's map. */
-    sight: (as?: string) => call("GET", `${run(worldId, campaignId, runId)}/sight${as ? `?as=${encodeURIComponent(as)}` : ""}`, Sight),
+    sight: (as?: string, playing?: string) => call("GET", `${run(worldId, campaignId, runId)}/sight${as ? `?as=${encodeURIComponent(as)}` : playing ? `?playing=${encodeURIComponent(playing)}` : ""}`, Sight),
     /** F6b2: walk a token to a spot (the GM any token; a player their own character's). */
-    moveToken: (token: string, to: { x: number; y: number }) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move`, Sight, { to }),
+    moveToken: (token: string, to: { x: number; y: number }, playing?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move${playAs(playing)}`, Sight, { to }),
     /** F6b3: the GM settles a held walk: carry on, stop there, or step in with a note. */
     settleHold: (hold: string, settle: { how: "carry-on" | "stop" | "step-in"; note?: string }) => call("POST", `${run(worldId, campaignId, runId)}/sight/holds/${encodeURIComponent(hold)}/settle`, Sight, settle),
     /** F6b4b: ping a spot on the level this viewer is shown. */
-    ping: (at: { x: number; y: number }) => call("POST", `${run(worldId, campaignId, runId)}/sight/pings`, Sight, { at }),
+    ping: (at: { x: number; y: number }, playing?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/pings${playAs(playing)}`, Sight, { at }),
     /** F6b4a: answer "Go to …?" on a level link: go, or stay. */
-    answerLink: (offer: string, go: boolean) => call("POST", `${run(worldId, campaignId, runId)}/sight/offers/${encodeURIComponent(offer)}/answer`, Sight, { go }),
+    answerLink: (offer: string, go: boolean, playing?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/offers/${encodeURIComponent(offer)}/answer${playAs(playing)}`, Sight, { go }),
     rollHealth: (characterId: string) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health/roll`, Roster, {}),
     changeHealth: (characterId: string, change: ChangeHealth) => call("POST", `${run(worldId, campaignId, runId)}/characters/${id(characterId)}/health`, Roster, change),
     /** F1: the campaign version it plays, and the latest. */

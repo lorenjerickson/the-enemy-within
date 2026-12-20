@@ -441,3 +441,5 @@ ol.grants { padding-left: 1.25rem; }
 .lobby-dot.here { background: var(--color-teal); }
 .lobby-dot.gm { background: var(--color-amber); }
 .lobby-dot.out { background: var(--color-danger); }
+/* F6P2: the GM playing as a player. */
+.play-acting { gap: 6px; align-items: center; }

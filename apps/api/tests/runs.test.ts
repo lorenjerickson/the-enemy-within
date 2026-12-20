@@ -38,8 +38,11 @@ test("a run: made, listed, commanded, viewed; a key twice records once; refusals
     assert.deepEqual([t.run.name, t.run.viewer, t.run.position, t.run.state], ["Night at the inn", "gm", 1, { status: "not-started", session: 0, gameTime: 28800 }]);
     assert.deepEqual(t.run.log.map((e) => [e.what.type, e.by]), [["run-created", "loren"]]);
     const k = key();
-    assert.deepEqual((await t.go({ type: "begin-session" }, k)).body, { position: 2, events: 1, repeated: false });
-    assert.deepEqual((await t.go({ type: "begin-session" }, k)).body, { position: 2, events: 1, repeated: true });
+    const early = await t.go({ type: "begin-session" });
+    assert.deepEqual([early.status, early.body.message], [422, "Start a new session first: the players gather in its lobby."], "F6P2: play begins from a lobby");
+    await t.go({ type: "open-session" });
+    assert.deepEqual((await t.go({ type: "begin-session" }, k)).body, { position: 3, events: 1, repeated: false });
+    assert.deepEqual((await t.go({ type: "begin-session" }, k)).body, { position: 3, events: 1, repeated: true });
     const again = await t.go({ type: "begin-session" });
     assert.deepEqual([again.status, again.body.reason, again.body.message], [422, "session-in-progress", "A session is already in progress."]);
     const bad = await t.go({ type: "roll", expression: "lots", visibility: "open" });
@@ -48,8 +51,8 @@ test("a run: made, listed, commanded, viewed; a key twice records once; refusals
     await t.go({ type: "advance-clock", minutes: 30 });
     await t.go({ type: "roll", expression: "2d6+1", visibility: "gm" });
     const view: RunView = (await t.call(`${t.runs}/${t.run.id}`, t.loren)).body;
-    assert.deepEqual([view.position, view.state], [4, { status: "in-session", session: 1, gameTime: 30600 }]);
-    assert.deepEqual(view.log.map((e) => e.what.type), ["rolled", "clock-advanced", "session-begun", "run-created"]);
+    assert.deepEqual([view.position, view.state], [5, { status: "in-session", session: 1, gameTime: 30600, lobby: { session: 1, open: false, who: [] } }]);
+    assert.deepEqual(view.log.map((e) => e.what.type), ["rolled", "clock-advanced", "session-begun", "session-opened", "run-created"]);
     assert.equal(view.log[0]!.visibility, "gm");
     const cards = (await t.call(t.runs, t.loren)).body;
     assert.deepEqual(cards, [{ id: t.run.id, name: "Night at the inn", state: view.state, image: null }]);
@@ -63,6 +66,7 @@ test("a run: made, listed, commanded, viewed; a key twice records once; refusals
 test("a spectator sees the run, never a hidden roll or who gave a command, and can't command it", async () => {
   const t = await world();
   try {
+    await t.go({ type: "open-session" });
     await t.go({ type: "begin-session" });
     await t.go({ type: "roll", expression: "1d20", visibility: "gm" });
     await t.go({ type: "correct", note: "The bridge was out.", visibility: "open" });
@@ -71,8 +75,8 @@ test("a spectator sees the run, never a hidden roll or who gave a command, and c
     await t.repos.scopes.admitSpectator(run as never, sam);
     const samToken = await t.token("email|sam", "sam@example.test");
     const seen: RunView = (await t.call(`${t.runs}/${t.run.id}`, samToken)).body;
-    assert.deepEqual([seen.viewer, seen.position], ["spectator", 4]);
-    assert.deepEqual(seen.log.map((e) => [e.what.type, e.by]), [["corrected", null], ["session-begun", null], ["run-created", null]]);
+    assert.deepEqual([seen.viewer, seen.position], ["spectator", 5]);
+    assert.deepEqual(seen.log.map((e) => [e.what.type, e.by]), [["corrected", null], ["session-begun", null], ["session-opened", null], ["run-created", null]]);
     assert.equal((await t.go({ type: "end-run" }, key(), samToken)).status, 403);
     assert.equal((await t.call(t.runs, samToken)).status, 403);
     await t.repos.accounts.create("ash@example.test", ["gm"]);
@@ -99,24 +103,27 @@ test("the run room: updates after each commit, filtered per viewer; a late join 
     assert.deepEqual(await watcher.emitWithAck("run.join", address), { ok: true });
     assert.deepEqual(await stranger.emitWithAck("run.join", address), { ok: false, error: "not-found" });
 
+    const toGmOpen = next<RunUpdate>(gm, "run.update");
+    await t.go({ type: "open-session" });
+    await toGmOpen;
     const toGm = next<RunUpdate>(gm, "run.update"), toSam = next<RunUpdate>(watcher, "run.update");
     await t.go({ type: "begin-session" });
     const [a, b] = await Promise.all([toGm, toSam]);
-    assert.deepEqual([a.kind, a.kind === "changes" && a.position, a.kind === "changes" && a.state.status], ["changes", 2, "in-session"]);
+    assert.deepEqual([a.kind, a.kind === "changes" && a.position, a.kind === "changes" && a.state.status], ["changes", 3, "in-session"]);
     assert.deepEqual(b.kind === "changes" && b.added.map((e) => [e.what.type, e.by]), [["session-begun", null]]);
 
     const gmRoll = next<RunUpdate>(gm, "run.update"), samRoll = next<RunUpdate>(watcher, "run.update");
     await t.go({ type: "roll", expression: "1d20", visibility: "gm" });
     const [r1, r2] = await Promise.all([gmRoll, samRoll]);
     assert.equal(r1.kind === "changes" && r1.added[0]!.what.type, "rolled");
-    assert.deepEqual(r2.kind === "changes" && [r2.position, r2.added], [3, []], "the spectator moves on, but sees no hidden roll");
+    assert.deepEqual(r2.kind === "changes" && [r2.position, r2.added], [4, []], "the spectator moves on, but sees no hidden roll");
 
     const late = await open(t.base, t.loren);
     sockets.push(late);
     const missed = next<RunUpdate>(late, "run.update");
     await late.emitWithAck("run.join", { ...address, since: 1 });
     const m = await missed;
-    assert.deepEqual(m.kind === "changes" && [m.position, m.added.map((e) => e.position)], [3, [3, 2]]);
+    assert.deepEqual(m.kind === "changes" && [m.position, m.added.map((e) => e.position)], [4, [4, 3, 2]]);
   } finally {
     for (const s of sockets) s.close();
     await t.app.close();
@@ -127,10 +134,12 @@ test("playback: a session replays frame by frame, a step at a time or at speed, 
   const t = await world();
   const sockets: Socket[] = [];
   try {
+    await t.go({ type: "open-session" });
     await t.go({ type: "begin-session" });
     await t.go({ type: "advance-clock", minutes: 60 });
     await t.go({ type: "roll", expression: "1d20", visibility: "gm" });
     await t.go({ type: "end-session", summary: "Quiet night." });
+    await t.go({ type: "open-session" });
     await t.go({ type: "begin-session" });
     const gm = await open(t.base, t.loren);
     sockets.push(gm);
@@ -161,7 +170,7 @@ test("playback: a session replays frame by frame, a step at a time or at speed, 
     const s2: PlaybackStarted = await watcher.emitWithAck("playback.start", { ...at, span: { of: "whole-run" }, pace: "16x" });
     await next(watcher, "playback.ended");
     assert.ok(s2.ok);
-    assert.deepEqual(seen.map((f) => f.entry.what.type), ["run-created", "session-begun", "clock-advanced", "session-ended", "session-begun"]);
+    assert.deepEqual(seen.map((f) => f.entry.what.type), ["run-created", "session-opened", "session-begun", "clock-advanced", "session-ended", "session-opened", "session-begun"]);
     const none: PlaybackStarted = await gm.emitWithAck("playback.start", { ...at, span: { of: "session", session: 9 }, pace: "4x" });
     assert.deepEqual(none, { ok: false, error: "nothing-to-play" });
   } finally {
@@ -208,16 +217,17 @@ test("the client watching a run: a dropped connection rejoins from the position 
     const gateway = t.app.get(RunsGateway);
     const inRoom = () => !!gateway.server.sockets.adapter.rooms.get(`run:${t.run.id}`)?.size;
     await until(inRoom);
+    await t.go({ type: "open-session" });
     await t.go({ type: "begin-session" });
-    await until(() => shown === 2);
+    await until(() => shown === 3);
     for (const s of gateway.server.sockets.sockets.values()) s.conn.close();
     await until(() => !inRoom());
     await t.go({ type: "advance-clock", minutes: 10 }); // while it's away
     await until(inRoom);
-    await until(() => shown === 3);
-    await t.go({ type: "advance-clock", minutes: 10 });
     await until(() => shown === 4);
-    assert.deepEqual(added, [2, 3, 4]);
+    await t.go({ type: "advance-clock", minutes: 10 });
+    await until(() => shown === 5);
+    assert.deepEqual(added, [2, 3, 4, 5]);
     assert.deepEqual(connection, [true, false, true]);
   } finally {
     stop();

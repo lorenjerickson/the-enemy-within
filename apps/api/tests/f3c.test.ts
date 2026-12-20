@@ -268,6 +268,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.deepEqual([ask.status, ask.body.message], [400, "Wren is a player's character: their player rolls their checks."]);
 
       // Leaving is refused while a session is being played.
+      await t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: "session-1-open", command: { type: "open-session" } } });
       await t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: "session-1-begin", command: { type: "begin-session" } } });
       const during = await t0.call(`${mine}/leave`, ada, { method: "POST", json: {} });
       assert.deepEqual([during.status, during.body.message], [422, "You can't leave while a session is being played."]);
@@ -392,6 +393,13 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const out = await t0.call(`${run}/sight/pings`, ada, { method: "POST", json: { at: { x: 1, y: 1 } } });
       assert.deepEqual([out.status, out.body.message], [422, "The GM has left you out of this session."]);
       assert.deepEqual((await t0.call("/me/campaigns/sessions", ada)).body.sessions.map((x: any) => [x.session, x.began, x.keptOut]), [[2, true, true]]);
+      // F6P2: Let in during play; "Start new session" ends the running one, with its summary, and opens the next lobby.
+      assert.equal((await t0.call(`${run}/party/${adaId}/attendance`, loren, { method: "PUT", json: { how: null } })).status, 200);
+      assert.equal((await t0.call("/me/campaigns/sessions", ada)).body.sessions[0].keptOut, false, "let in");
+      assert.equal((await cmd("start-3-key", { type: "open-session", summary: "Short night." })).status, 200);
+      const third = (await t0.call(run, loren)).body;
+      assert.deepEqual([third.state.status, third.state.lobby.session, third.state.lobby.open], ["between-sessions", 3, true]);
+      assert.match(JSON.stringify(third.log.find((e: any) => e.what.type === "session-ended")), /Short night\./);
     } finally {
       await t0.app.close();
       await s.drop();

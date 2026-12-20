@@ -34,11 +34,14 @@ test("sessions, the clock and the run's end, in order", () => {
     return d.events;
   };
   assert.equal((decide(s, { type: "end-session", summary: "" }, dice()) as { reason: string }).reason, "no-session");
+  assert.equal((decide(s, { type: "begin-session" }, dice()) as { reason: string }).reason, "no-lobby", "F6P2: play begins from a lobby");
+  step({ type: "open-session" });
   step({ type: "begin-session" });
   assert.equal((decide(s, { type: "begin-session" }, dice()) as { reason: string }).reason, "session-in-progress");
   step({ type: "advance-clock", minutes: 390 });
-  assert.deepEqual(s, { name: "Night at the inn", status: "in-session", session: 1, gameTime: 52200 });
+  assert.deepEqual(s, { name: "Night at the inn", status: "in-session", session: 1, gameTime: 52200, lobby: { session: 1, open: false, who: {} } });
   step({ type: "end-session", summary: "They met the innkeeper." });
+  step({ type: "open-session" });
   step({ type: "begin-session" });
   assert.equal(s.session, 2);
   assert.deepEqual(step({ type: "end-run" }).map((e) => e.type), ["SessionEnded", "RunEnded"]);

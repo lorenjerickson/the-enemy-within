@@ -32,8 +32,8 @@ export const DiceExpression = z.string().trim().min(1).max(60);
 /** G4's commands, all the GM's, acting as no actor (EV28). Tier 2 adds the rest of G0c section 13. */
 export const Command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("begin-session") }),
-  /** F6a2: opens the next session's lobby, where players check in. */
-  z.object({ type: z.literal("open-session") }),
+  /** F6a2: opens the next session's lobby, where players check in. F6P2: ends a running session first, with its summary. */
+  z.object({ type: z.literal("open-session"), summary: z.string().trim().max(4000).optional() }),
   z.object({ type: z.literal("advance-clock"), minutes: z.number().int().min(1).max(60 * 24 * 365) }),
   z.object({ type: z.literal("roll"), expression: DiceExpression, visibility: Visibility }),
   z.object({ type: z.literal("correct"), note: z.string().trim().min(1).max(2000), visibility: Visibility }),

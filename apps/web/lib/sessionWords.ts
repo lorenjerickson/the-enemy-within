@@ -27,3 +27,15 @@ export function presenceState(how: "here" | "played-for" | "kept-out" | null, he
 
 /** Where a run's lobby is. */
 export const lobbyHref = (s: Pick<MySession, "worldId" | "campaignId" | "runId">) => `/lobby/${s.worldId}/${s.campaignId}/${s.runId}`;
+
+/** F6P2: the GM's line under their lobby list (the old app's, pointing at Play as: Loren, 2026-12-20 (b)). */
+export const GM_LOBBY = "Waiting for the players to join. They join from their home page. Mark anyone who can't make it as GM plays, then use Play as in the game to play for them.";
+
+/** F6P2: the GM's attendance buttons for a player, as the old app's: Add (GM plays) only for someone not here; Remove for anyone not left out; Let in for someone left out. */
+export function attendanceButtons(how: "here" | "played-for" | "kept-out" | null, here: boolean): ("add" | "remove" | "let-in")[] {
+  if (how === "kept-out") return ["let-in"];
+  return [...(!here && how !== "played-for" ? ["add" as const] : []), "remove"];
+}
+
+/** F6P2: the old app's "Players you play" when there are none. */
+export const NONE_PLAYED = "None. Add absent players in the session's lobby list.";

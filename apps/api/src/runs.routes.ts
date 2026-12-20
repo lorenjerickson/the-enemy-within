@@ -70,8 +70,10 @@ export class IssueRunCommandHandler implements ICommandHandler<IssueRunCommand, 
   async execute({ scope, request: asked }: IssueRunCommand): Promise<Appended> {
     // F6a2: a session's summary starts with what changed while it was played; the GM's words follow.
     // F6P1: as play begins, who has the lobby or play page open is recorded as attending (never what a screen sent).
-    let request = asked.command.type === "end-session"
-      ? { ...asked, command: { ...asked.command, summary: [sessionSummary((await this.repos.runs.read(scope)).map((r) => r.event)), asked.command.summary.trim()].filter(Boolean).join("\n\n") } }
+    const c = asked.command;
+    const ending = c.type === "end-session" || (c.type === "open-session" && (await this.repos.runs.current(scope)).state.status === "in-session");
+    let request = ending && (c.type === "end-session" || c.type === "open-session")
+      ? { ...asked, command: { ...c, summary: [sessionSummary((await this.repos.runs.read(scope)).map((r) => r.event)), (c.summary ?? "").trim()].filter(Boolean).join("\n\n") } }
       : asked;
     if (request.command.type === "begin-session") {
       const party = await partyOf(this.repos, scope, this.presence);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { homeLine, lobbyLine, presenceState, promptText, promptTitle } from "../lib/sessionWords.ts";
+import { attendanceButtons, GM_LOBBY, homeLine, lobbyLine, NONE_PLAYED, presenceState, promptText, promptTitle } from "../lib/sessionWords.ts";
 
 test("F6P1: the old app's words for joining a session, naming the run and the character", () => {
   const s = { session: 3, runName: "Undercity", character: "Wren", began: false };
@@ -14,4 +14,13 @@ test("F6P1: the old app's words for joining a session, naming the run and the ch
   assert.equal(lobbyLine(true), "The GM has left you out of this session.");
   assert.deepEqual([presenceState(null, true), presenceState(null, false), presenceState("played-for", false), presenceState("played-for", true), presenceState("kept-out", true)],
     ["here", "not here yet", "GM plays", "here (GM was playing)", "left out"]);
+});
+
+test("F6P2: the GM's attendance buttons and words, as the old app's", () => {
+  assert.deepEqual(attendanceButtons(null, false), ["add", "remove"], "away: Add (GM plays) or Remove");
+  assert.deepEqual(attendanceButtons(null, true), ["remove"], "here: Remove only");
+  assert.deepEqual(attendanceButtons("played-for", false), ["remove"]);
+  assert.deepEqual(attendanceButtons("kept-out", true), ["let-in"]);
+  assert.equal(GM_LOBBY, "Waiting for the players to join. They join from their home page. Mark anyone who can't make it as GM plays, then use Play as in the game to play for them.");
+  assert.equal(NONE_PLAYED, "None. Add absent players in the session's lobby list.");
 });

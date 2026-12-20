@@ -213,6 +213,7 @@ for (const [where, stores] of [
       const mine = hers.tokens.find((x: any) => x.name === "Wren").id as string;
       const move = (who: unknown, id: string, to: { x: number; y: number }) => t.call(`${ca}/runs/${run}/sight/tokens/${encodeURIComponent(id)}/move`, who as never, { method: "POST", json: { to } });
       assert.equal((await move(wp, mine, { x: 20, y: 20 })).status, 422, "not before the session begins");
+      await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-open", command: { type: "open-session" } } });
       await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-begin", command: { type: "begin-session" } } });
       const walked = await move(wp, mine, { x: 20, y: 20 });
       assert.equal(walked.status, 200, JSON.stringify(walked.body));
@@ -226,6 +227,22 @@ for (const [where, stores] of [
       const moves = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "moved");
       assert.deepEqual(moves.map((e) => e.what.name), ["Guard", "Wren"]);
       assert.equal(((await t.call(`${ca}/runs/${run}`, wp)).body.log as { what: { type: string } }[]).filter((e) => e.what.type === "moved").length, 0, "moves are the GM's to read in the log");
+      // F6P2 (the old app's "Play as"): only for a player the GM marked "GM plays"; then the GM sees, moves and pings as her.
+      const wpId = (await t.call("/me", wp)).body.id as string;
+      const playing = (path: string) => `${ca}/runs/${run}/sight${path}?playing=${wpId}`;
+      const notYet = await t.call(playing(""), t.loren);
+      assert.deepEqual([notYet.status, notYet.body.message], [422, "You can play as a player only while you play for them this session."]);
+      assert.equal((await t.call(`${ca}/runs/${run}/party/${wpId}/attendance`, t.loren, { method: "PUT", json: { how: "played-for" } })).status, 200, "attendance changes during play");
+      const asWren = (await t.call(playing(""), t.loren)).body;
+      assert.deepEqual([asWren.sight?.token, asWren.tokens.length], [hers.sight.token, hers.tokens.length], "the GM sees what she sees");
+      assert.equal((await t.call(playing(`/tokens/${encodeURIComponent(guardToken.id)}/move`), t.loren, { method: "POST", json: { to: { x: 13, y: 13 } } })).status, 422, "as her, only her token");
+      const stepAs = await t.call(playing(`/tokens/${encodeURIComponent(mine)}/move`), t.loren, { method: "POST", json: { to: { x: 21, y: 21 } } });
+      assert.deepEqual([stepAs.status, stepAs.body.sight?.at], [200, { x: 21, y: 21 }], JSON.stringify(stepAs.body));
+      const pingAs = await t.call(playing("/pings"), t.loren, { method: "POST", json: { at: { x: 21, y: 21 } } });
+      assert.deepEqual([pingAs.status, pingAs.body.pings.map((x: any) => [x.gm, x.mine])], [200, [[false, true]]], "her ping, not the GM's");
+      await t.call(playing(`/tokens/${encodeURIComponent(mine)}/move`), t.loren, { method: "POST", json: { to: { x: 20, y: 20 } } });
+      assert.equal((await t.call(`${ca}/runs/${run}/party/${wpId}/attendance`, t.loren, { method: "PUT", json: { how: null } })).status, 200);
+      assert.equal((await t.call(playing(""), t.loren)).status, 422, "let in: no more playing as her");
       // F6b3: a walk cut short is held for the GM; the player waits; the GM settles each in the order they happened.
       const held = await move(wp, mine, { x: 60, y: 5 });
       assert.equal(held.status, 200, JSON.stringify(held.body));
@@ -279,12 +296,13 @@ for (const [where, stores] of [
       assert.ok(herName && herName !== "Wren", `the player's name, not her character's: ${herName}`);
       const gmPinged = await ping(t.loren, { x: 30, y: 30 });
       assert.equal(gmPinged.body.level.id, t.ground.id);
-      assert.deepEqual(gmPinged.body.pings.map((p: any) => [p.gm, p.mine]), [[true, true]], "the GM sees the ground floor's pings, not the cellar's");
+      // (The ping made as Wren earlier, at x 21, may or may not have run out its 3 seconds by now.)
+      assert.deepEqual(gmPinged.body.pings.filter((p: any) => p.at.x !== 21).map((p: any) => [p.gm, p.mine]), [[true, true]], "the GM sees the ground floor's pings, not the cellar's");
       const watched = (await t.call(`${ca}/runs/${run}/sight?as=${wrenId}`, t.loren)).body.pings;
       assert.deepEqual(watched.map((p: any) => [p.name, p.gm, p.mine]), [[herName, false, false]], "watching as her, the cellar's");
       assert.deepEqual((await t.call(`${ca}/runs/${run}/sight`, wp)).body.pings.map((p: any) => p.name), [herName], "she doesn't see the GM's on another level");
       const pingWords = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "pinged").length;
-      assert.equal(pingWords, 2);
+      assert.equal(pingWords, 3, "hers made as her by the GM, hers, and the GM's");
       await new Promise((r) => setTimeout(r, 3100));
       assert.deepEqual((await t.call(`${ca}/runs/${run}/sight`, wp)).body.pings, [], "gone after 3 seconds");
       await t.call(`${ca}/runs/${run}/commands`, t.loren, { method: "POST", json: { idempotencyKey: "f6b2-end", command: { type: "end-session", summary: "" } } });
