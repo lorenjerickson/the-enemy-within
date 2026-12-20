@@ -12,7 +12,7 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 - Docs: only in docs/, only when code can't speak for itself. Keep it tiny. (Exception: BACKLOG.md at the repo root, at Loren's request.)
 - Verify each slice against `next dev` (what Loren runs), not just a production build.
 - Game system is bespoke — borrow D&D conventions only where Loren says so.
-- Players always roll their own saves and checks (Loren, 2026-11-26): rolling the dice is pivotal to the experience; never take it from them. The server rolls only for the GM's creatures (and characters the GM plays).
+- Players always roll their own saves and checks (Loren, 2026-11-26): rolling the dice is pivotal to the experience; never take it from them. The server rolls only for the GM's creatures (and characters the GM plays). A check can be declared blind (Loren, 2026-12-20): the player still clicks Roll, but only the GM sees the dice and the total.
 
 ## One item at a time (Loren, 2026-12-18; this section wins over everything below)
 

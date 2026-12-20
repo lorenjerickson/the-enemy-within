@@ -49,6 +49,16 @@ Each slice is merged into `main`, one at a time, on this one branch. Before each
 - **What the GM or player sees:** nothing changes. Same numbers, same words.
 - **Checked by:** the API's existing character, player and check tests, unchanged, plus given/when/then specs in the bundle for each health case.
 
+### SYS2c. Players roll their own checks
+
+The working agreement wins (Loren, 2026-12-20). Today the GM rolls a player's check and the server picks the d20 (`f5e.reveals.ts:292`, `serverDie(20)`). SYS2 rewrites that code, so this goes with it.
+
+- **A player's character:** the check waits for its player. The player gets a Roll button for that check, clicks it, and the roll is theirs. The GM can't roll it for them.
+- **The GM's creatures, and characters the GM plays:** the server rolls, as today.
+- **Blind rolls:** a check can be declared blind. The player still clicks Roll, but only the GM sees the d20 and the total. The player sees only what it reveals, if anything.
+- **What the GM or player sees:** this is the one SYS step that changes it. The player rolls their own checks, and the GM's screen shows the check waiting on them.
+- **Checked by:** API tests that a player's check can only be rolled by its player, that a blind roll's dice and total aren't in the player's view, and that the GM's creatures still roll on the server.
+
 ### SYS2b. Equipment from the bundle
 
 Equipment is the system's, not the platform's (Loren, 2026-12-20). In D&D it works differently from both apps: no slots, carrying weight, attunement.
@@ -89,6 +99,3 @@ Equipment is the system's, not the platform's (Loren, 2026-12-20). In D&D it wor
 - **House rules** as a world overlay.
 - **Changing terrain** (freezing, thawing, burning through): wanted later (Loren).
 
-## One thing to note, not part of SYS
-
-`f5e.reveals.ts:294` has the server roll a player's check (`serverDie(20)`). The working agreement says players always roll their own. SYS2 keeps today's behaviour. If you want it changed, it would be its own item.
