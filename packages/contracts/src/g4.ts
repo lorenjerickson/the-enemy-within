@@ -105,7 +105,7 @@ export const LogEntry = z.object({
     /** F5e: a discovery revealed or retracted, an objective assigned or settled; `count` the characters. */
     z.object({ type: z.literal("reveal"), how: z.enum(["revealed", "retracted"]), name: z.string(), count: z.number() }),
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
-    z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative() }),
+    z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative(), put: z.boolean().default(false) }),
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
     /** F6P6: a trigger or hazard went off as someone walked (the GM's log). */
@@ -274,6 +274,9 @@ export const Sight = z.object({
     speeds: z.object({ walking: z.number(), running: z.number() }).nullable().default(null) }).nullable(),
   /** F6b2: the GM watching as a character: its name. */
   watching: z.string().nullable(),
+  /** F6P8 (the old app): the GM acting as a token: a creature they play (through its eyes), or a present player's
+   * character they watch (look, don't touch); playAs: that player's id when the GM plays for them (Play as). */
+  acting: z.object({ token: z.string(), name: z.string(), how: z.enum(["playing", "watching"]), playAs: z.string().nullable() }).nullable().default(null),
   level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })),
     /** F6P4 (the old play map): the level's map image, to its scale (image pixels per foot), and its tiles, in feet. */
     map: z.object({ url: z.string(), pixelsPerFoot: z.number() }).nullable().default(null),

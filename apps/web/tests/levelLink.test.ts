@@ -8,3 +8,11 @@ test("F6P7: the old \"Go to …?\" dialog and log", () => {
   assert.deepEqual(["reached", "stayed", "went"].map((h) => inLog(e(h))), [false, false, true], "only \"went to\" is in the log");
   assert.equal(logLine(e("went")), "Wren went to Cellar");
 });
+
+test("F6P8: the old acting-as bar and a dragged token's log line", async () => {
+  const { actingLine } = await import("../lib/runWords.ts");
+  assert.equal(actingLine({ name: "Guard", how: "playing" }), "Playing as Guard");
+  assert.equal(actingLine({ name: "Wren", how: "watching" }), "Watching Wren (they're playing: look, don't touch)");
+  const moved = (put: boolean) => ({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "moved", name: "Guard", feet: 5, put } }) as never;
+  assert.deepEqual([logLine(moved(true)), logLine(moved(false))], ["Guard was moved", "Guard moved 5 ft"]);
+});
