@@ -49,15 +49,13 @@ Each slice is merged into `main`, one at a time, on this one branch. Before each
 - **What the GM or player sees:** nothing changes. Same numbers, same words.
 - **Checked by:** the API's existing character, player and check tests, unchanged, plus given/when/then specs in the bundle for each health case.
 
-### SYS2c. Players roll their own checks
+### SYS2c. Players roll their own checks: moved to F6c
 
-The working agreement wins (Loren, 2026-12-20). Today the GM rolls a player's check and the server picks the d20 (`f5e.reveals.ts:292`, `serverDie(20)`). SYS2 rewrites that code, so this goes with it.
+The working agreement wins (Loren, 2026-12-20). On a closer read, the API already keeps it: the GM's Roll is refused for a player's character ("Wren is a player's character: their player rolls their checks", `f5e.reveals.ts:276`, tested in `f3c.test.ts`), and `serverDie(20)` rolls only for the GM's own characters, which the agreement allows. What's missing is the player's side: a check waiting for its player, their Roll button, and blind checks. That's play-screen work, and the code already marks it for F6c, so it goes there instead of SYS:
 
-- **A player's character:** the check waits for its player. The player gets a Roll button for that check, clicks it, and the roll is theirs. The GM can't roll it for them.
-- **The GM's creatures, and characters the GM plays:** the server rolls, as today.
-- **Blind rolls:** a check can be declared blind. The player still clicks Roll, but only the GM sees the d20 and the total. The player sees only what it reveals, if anything.
-- **What the GM or player sees:** this is the one SYS step that changes it. The player rolls their own checks, and the GM's screen shows the check waiting on them.
-- **Checked by:** API tests that a player's check can only be rolled by its player, that a blind roll's dice and total aren't in the player's view, and that the GM's creatures still roll on the server.
+- **A player's character:** the GM asks, the check waits for its player, the player clicks Roll.
+- **Blind checks:** the player still clicks Roll, but only the GM sees the dice and the total; the player sees only what it reveals.
+- **Checked by:** a player's check can only be rolled by its player; a blind roll's dice and total aren't in the player's view.
 
 ### SYS2b. Equipment from the bundle
 
