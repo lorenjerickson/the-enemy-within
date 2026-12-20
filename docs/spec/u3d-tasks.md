@@ -193,3 +193,5 @@ U3d also takes on: straight lines and joining wall ends (D); Lights out / Lights
 initials only as a fallback (I, task 8); hover names and auto-pan (K); and the Layers button (O), which replaces its
 deferral in Q5. The GM shows or hides each layer, players never get GM-only layers, and the choice is saved for each
 level. Side-on maps are descoped, and the grid stays dropped.
+Picked up from F6P (docs/spec/f6-parity.md, Deferred, parity 22): the same token art on the play screen's tokens, for the
+GM, players and spectators (F6P4 left the play screen with initials).

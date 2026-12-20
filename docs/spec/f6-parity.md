@@ -156,3 +156,33 @@ token art (U3d), and side-on maps without fog (side-on maps are descoped). Slice
 under the fog and tokens; the old pan and zoom (wheel toward the pointer, 25%–800%; drag to pan, the GM right-drags;
 "Scroll to zoom · drag to pan", the zoom percentage, Reset view); sight 2,500 ft; the old empty-map words; and the GM
 sent to the open session's page, or Sessions, until play begins.
+
+Slice 5's decisions (Loren, 2026-12-20): approved (a) the Actions panel holds only Move and Run for now; (b) only
+hazards that start active block walking; (c) the old refusals for side-on maps and encounters are left out. Loren:
+"don't let the deferred work get lost". Each is in the Deferred list below, and copied into where it now belongs.
+
+## Deferred (every F6P deferral, and where it now belongs)
+
+Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals here and copies each into its target
+(the F6 slice in docs/spec/f6-tasks.md, or the BACKLOG item's details). Merged F6P slices don't build these.
+
+| From | What | Now belongs to |
+|---|---|---|
+| Parity 5 (slice 1) | The GM rolling for an absent player's character | F6c |
+| Parity 21 | Darkvision and blindness in a player's sight | F6c |
+| Parity 22 | Token art | U3d |
+| Parity 22 | A skull at 0 HP, the hidden ring, allegiance on tokens | Row 64 |
+| Parity 19, 32 (slices 4, 5) | Explored areas remembered, and walking to (and through) places seen before | Row 62 |
+| Parity 25 (slice 4) | The GM showing another level in play | Row 63 |
+| Parity 26 | Sound in play | Row 61 |
+| Parity 43 | What a stop applies: a trap's damage, save and effects, "You activated a trap (X)! Roll your DEX save." | F6c (the save), F6d (effects), F6e |
+| Parity 46 | Script triggers stopping a walk | F6d |
+| Slice 3 (c) | Summary sections for conditions, timers, triggers and flags | Each with its feature: F6d (effects, timers, triggers, flags) |
+| Slice 3 | The session page's calendar panel and script console | F6d |
+| Slice 3 | The session page's triggers panel | Row 66 |
+| Slice 5 (a) | Actions tiles Search, Use, Interact, Assist, Hide, Improvise | F6d |
+| Slice 5 (a) | Actions tiles Follow, Pursue, Evade (standing orders) | F6b4c |
+| Slice 5 (b) | Dormant hazards set off, and hazards switched on or off in play, blocking walking | F6d (triggers and scripts), F6e |
+| Slice 5 (c) | "In an encounter, movement is limited" (walking refused in an encounter) | F6e |
+| Slice 5 | The GM's own walking (one click, as the token acted as) | F6P slice 8 |
+| Slice 4 (c), 5 (c) | Side-on maps: no fog, "Not on side-on maps yet" | Descoped (Loren), not deferred |
