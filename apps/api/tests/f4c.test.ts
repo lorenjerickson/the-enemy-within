@@ -205,6 +205,8 @@ for (const [where, stores] of [
       assert.equal(((await t.call(`${ca}/runs/${run}/sight`, t.loren)).body.tokens as unknown[]).length, 6, "the GM sees her token too");
       // Map parity F and J: players get no wall lines; the GM can watch as her character.
       assert.deepEqual(hers.level?.walls, [], "no wall lines for a player");
+      // F6P4: the map image and tiles come with the level (none here: no image is set), and sight reaches 2,500 ft.
+      assert.deepEqual([hers.level?.map, hers.level?.tiles], [null, []]);
       const wrenId = hers.tokens.find((x: any) => x.name === "Wren").of.id as string;
       const asHer = (await t.call(`${ca}/runs/${run}/sight?as=${wrenId}`, t.loren)).body;
       assert.deepEqual([asHer.watching, asHer.sight?.token, asHer.tokens.length], ["Wren", hers.sight.token, hers.tokens.length], JSON.stringify(asHer));

@@ -266,7 +266,11 @@ export const Sight = z.object({
   sight: z.object({ token: z.string(), level: z.string(), at: Pt, polygon: z.array(Pt), walk: z.array(z.object({ at: Pt, polygon: z.array(Pt) })).nullable() }).nullable(),
   /** F6b2: the GM watching as a character: its name. */
   watching: z.string().nullable(),
-  level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })) }).nullable(),
+  level: z.object({ id: z.string(), name: z.string(), background: z.string(), walls: z.array(z.object({ a: Pt, b: Pt, door: z.boolean(), open: z.boolean() })),
+    /** F6P4 (the old play map): the level's map image, to its scale (image pixels per foot), and its tiles, in feet. */
+    map: z.object({ url: z.string(), pixelsPerFoot: z.number() }).nullable().default(null),
+    tiles: z.array(z.object({ url: z.string(), x: z.number(), y: z.number(), width: z.number(), height: z.number(), rotation: z.number() })).default([]),
+  }).nullable(),
   /**
    * F6b3: walks held for the GM, in the order they happened: the GM gets every one with its cause, a player only their
    * own character's, without it (a hidden trap stays hidden).
