@@ -412,7 +412,7 @@ export function wanderlustClient(o: ClientOptions) {
     /** F6b2: walk a token to a spot (the GM any token; a player their own character's). */
     /** F6P3: the run's sessions, the latest first (its GM only). */
     sessions: () => call("GET", `${run(worldId, campaignId, runId)}/sessions`, RunSessions),
-    moveToken: (token: string, to: { x: number; y: number }, playing?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move${playAs(playing)}`, Sight, { to }),
+    moveToken: (token: string, to: { x: number; y: number }, playing?: string, running?: boolean) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move${playAs(playing)}`, Sight, running ? { to, run: true } : { to }),
     /** F6b3: the GM settles a held walk: carry on, stop there, or step in with a note. */
     settleHold: (hold: string, settle: { how: "carry-on" | "stop" | "step-in"; note?: string }) => call("POST", `${run(worldId, campaignId, runId)}/sight/holds/${encodeURIComponent(hold)}/settle`, Sight, settle),
     /** F6b4b: ping a spot on the level this viewer is shown. */

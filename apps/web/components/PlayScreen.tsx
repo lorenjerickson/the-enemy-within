@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
 import { NONE_PLAYED } from "../lib/sessionWords";
 import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/mapWords";
+import { pressTile, tileLabel, tileNote, tileTitle, type WalkMode } from "../lib/actionWords";
 import { imHere } from "../app/players-actions";
 import { holdReason, pingWords } from "../lib/runWords";
 
@@ -58,6 +59,8 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   const [status, setStatus] = useState(view.state.status);
   const [chosen, setChosen] = useState<string | null>(null);
   const [target, setTarget] = useState<Point | null>(null);
+  // F6P5 (the old Actions panel): a player's Move or Run is on, and one click walks (or runs) there.
+  const [mode, setMode] = useState<WalkMode>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   // F6P4 (the old play map): drag to pan (the GM right-drags), the wheel zooms toward the pointer, 25% to 800%.
@@ -261,7 +264,12 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     if (panned.current) { panned.current = false; return; } // a drag panned: nor is this
     const to = spotOf(e);
     if (!to || !canMove) return;
-    if (!acts && fog && !insidePolygon(to, fog)) return setProblem("Your character can't see that spot.");
+    if (!acts) {
+      if (!mode) return; // a player walks with Move (or Run) on
+      if (fog && !insidePolygon(to, fog)) return setProblem("You haven't seen that spot");
+      setProblem(null);
+      return void walkTo(to, mode === "run");
+    }
     setProblem(null);
     setTarget(to);
   }
@@ -293,6 +301,13 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     setTarget(null);
     setSight(r.value);
   }
+  async function walkTo(to: Point, running: boolean) {
+    if (!mover) return;
+    const r = await moveToken(run, mover, to, playing?.userId, running);
+    if (!r.ok) return setProblem(r.message);
+    setSight(r.value);
+  }
+  const running = sight.sight?.speeds?.running ?? 0;
 
   return (
     <div className={`play ${gm ? "play-gm" : "play-player"}`}>
@@ -450,10 +465,24 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
             <h2>{picked.name}{picked.of.kind === "character" && playedBy(picked.of.id) ? ` · ${playedBy(picked.of.id)}` : ""}</h2>
             <p className="muted">{picked.walking != null ? "Walking" : held(picked.id) ? "Waiting for the GM" : status === "in-session" ? "Free movement" : "Waiting for the session"}</p>
             <dl className="play-facts"><dt>Doing</dt><dd>{picked.walking != null ? "Walking" : held(picked.id) ? "Stopped" : status === "in-session" ? "Exploring" : "Resting"}</dd><dt>On</dt><dd>{level?.name}</dd></dl>
-            {canMove && picked.id === mover && <p className="muted">Choose a spot on the map to move to.</p>}
+            {canMove && acts && picked.id === mover && <p className="muted">Choose a spot on the map to move to.</p>}
           </>
         ) : <p className="muted">Choose a token on the map to see it here.</p>}
-        {!gm && mineId && status !== "in-session" && <p className="muted">You can move when the GM begins the session.</p>}
+        {!acts && mineId && status === "in-session" && (
+          <section className="play-actions" aria-label="Actions">
+            <h2>Actions</h2>
+            <div className="play-tiles">
+              {(["move", "run"] as const).map((id) => (
+                <button key={id} type="button" className={`play-tile${mode === id ? " on" : ""}`} aria-pressed={mode === id} title={tileTitle(id, running)}
+                  disabled={!canMove || (id === "run" && running <= 0)} onClick={() => setMode((m) => pressTile(m, id, running))}>
+                  <strong>{tileLabel(id)}</strong>{tileNote(id, running) && <span className="small muted">{tileNote(id, running)}</span>}
+                </button>
+              ))}
+            </div>
+            {mode && <p className="muted small">{tileTitle(mode, running)}</p>}
+          </section>
+        )}
+        {!gm && mineId && status !== "in-session" && <p className="muted">Only during a session</p>}
         {!gm && held(mineId) && picked?.walking == null && <p className="play-waiting" role="status">Waiting for the GM</p>}
         {offer && tokens.find((t) => t.id === offer.token)?.walking == null && (
           <div className="play-offer" role="group" aria-label={`Go to ${offer.to}?`}>

@@ -21,7 +21,8 @@ const LEFT_OUT = "The GM has left you out of this session.";
 import { tokensOf, type SeenToken } from "./f6b.tokens.ts";
 
 
-const MoveTo = z.object({ to: z.object({ x: z.number().finite(), y: z.number().finite() }) });
+/** F6P5: `run` walks at the token's running speed (the old Run tile). */
+const MoveTo = z.object({ to: z.object({ x: z.number().finite(), y: z.number().finite() }), run: z.boolean().optional() });
 
 /** How far anyone can see in the open, in feet (walls, closed doors and darkness cut it shorter). */
 /** F6P4: how far anyone sees, as the old app (500 grid squares of 5 ft, lib/sight.ts). */
@@ -31,7 +32,7 @@ const SIGHT_FEET = 2500;
 export type Sight = {
   tokens: SeenToken[];
   /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
-  sight: { token: string; level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null } | null;
+  sight: { token: string; level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null; speeds: { walking: number; running: number } | null } | null;
   /** The GM watching as a character: its name (null when not). */
   watching: string | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
@@ -100,26 +101,38 @@ export class SightController {
   @Needs({ as: "viewer" })
   async move(@Req() req: unknown, @Param("token") id: string, @Body() body: unknown, @Query("playing") playing?: string): Promise<Sight> {
     const scope = await this.acting(req, playing);
-    const { to } = MoveTo.parse(body);
+    const { to, run } = MoveTo.parse(body);
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === id);
+    // F6P5: the old app's refusals and route rules: a player walks only during a session, to a spot their character
+    // sees, by a route through what they see; windows, Impassable places and (for those who can't swim) Deep ones block.
+    let inSight: (p: Point) => boolean = () => true;
     if (scope.as !== "gm") {
       if (scope.as !== "player") throw refused("watching", "Spectators watch: they don't move tokens.");
+      if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", WALK_WORDS.noSession);
       const mine = (await partyOf(this.repos, scope)).members.find((m) => m.userId === scope.userId);
-      if (!token || !mine || token.of.kind !== "character" || token.of.id !== mine.character.id) throw refused("not-yours", "You can move only your own character.");
-      if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "You can move when the GM begins the session.");
+      if (!mine) throw refused("not-on-map", WALK_WORDS.notOnMap);
+      if (!token || token.of.kind !== "character" || token.of.id !== mine.character.id) {
+        if (token) throw refused("not-yours", "You can move only your own character.");
+        throw refused("not-on-map", WALK_WORDS.notOnMap);
+      }
       if (await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
       const seen = (await this.seen(scope)).sight;
-      if (!seen || !insidePolygon(to, seen.polygon)) throw refused("unseen", "Your character can't see that spot.");
+      if (!seen) throw refused("not-on-map", WALK_WORDS.notOnMap);
+      if (!insidePolygon(to, seen.polygon)) throw refused("unseen", WALK_WORDS.unseen);
+      inSight = (p) => insidePolygon(p, seen.polygon);
     }
     if (!token) throw refused("no-token", "That token isn't on the map.");
     if ((await holdsOf(this.repos, scope)).some((h) => h.token === token.id)) {
       throw refused("held", scope.as === "gm" ? "This walk is waiting for you: settle it first." : "Waiting for the GM.");
     }
-    const walls = await blockingOn(this.repos, scope, token.level);
-    const path = shortestPath(token.at, to, walls, () => true);
-    if (!path) throw refused("no-route", "There's no way through to there.");
+    const speeds = await speedsOf(this.repos, scope, token);
+    const pace = run ? speeds.running : speeds.walking;
+    if (pace <= 0) throw refused(run ? "cant-run" : "cant-move", run ? WALK_WORDS.cantRun : WALK_WORDS.cantMove);
+    const walls = await walkBlockersOn(this.repos, scope, token.level, speeds.swimming > 0);
+    const path = shortestPath(token.at, to, walls, inSight);
+    if (!path) throw refused("no-route", WALK_WORDS.noRoute);
     if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.sightFor(scope);
-    await recordInRun(this.repos, this.queue, this.gateway, scope, await this.walk(scope, token, path, to));
+    await recordInRun(this.repos, this.queue, this.gateway, scope, await this.walk(scope, token, path, to, pace));
     return this.sightFor(scope);
   }
 
@@ -138,7 +151,7 @@ export class SightController {
     if (!hold) throw refused("no-hold", "That walk isn't waiting any more.");
     const settled: RunEvent = { type: "HoldSettled", hold: hold.hold, token: hold.token, name: hold.name, how, note: how === "step-in" ? note : "" };
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === hold.token);
-    const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await blockingOn(this.repos, scope, token.level), () => true) : null;
+    const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await walkBlockersOn(this.repos, scope, token.level, (await speedsOf(this.repos, scope, token)).swimming > 0), () => true) : null;
     const going = token && path && path.length >= 2 && Math.hypot(hold.to.x - token.at.x, hold.to.y - token.at.y) >= 0.1;
     await recordInRun(this.repos, this.queue, this.gateway, scope, going ? [settled, ...await this.walk(scope, token, path, hold.to)] : [settled]);
     return this.sightFor(signed(req).scope as RunScope);
@@ -205,11 +218,11 @@ export class SightController {
    * F6b3: a walk as events: where it went, cut short (and held) where the engine's rules say (walkStops.ts). F6b4a: one
    * cut short by a level link isn't held; it asks "Go to …?" instead (Loren, 2026-12-19).
    */
-  private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point): Promise<RunEvent[]> {
+  private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point, pace?: number): Promise<RunEvent[]> {
     const stop = await stopOf(this.repos, scope, token, path);
     const moved: RunEvent = {
       type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: stop ? stop.done : path,
-      feetPerSecond: await walkingPace(this.repos, scope, token), by: scope.userId,
+      feetPerSecond: pace ?? await walkingPace(this.repos, scope, token), by: scope.userId,
     };
     if (!stop) return [moved];
     if (stop.cause.kind === "link" && stop.leadsTo) {
@@ -310,7 +323,9 @@ export class SightController {
     const walk = me.walk ? stepsOf(me.walk.path).map((at) => ({ at, polygon: visibilityPolygon(at, SIGHT_FEET, walls) })) : null;
     // Another token's route is shown only where the character could see all of it; otherwise it's just where it is.
     const shown = tokens.filter(seen).map((t) => t.id === me.id || !t.walk || t.walk.path.every((p) => insidePolygon(p, polygon)) ? t : { ...t, walk: null });
-    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk }, watching: watching ? me.name : null };
+    // F6P5: the player's own speeds, for the Move and Run tiles ("No running speed").
+    const speeds = watching ? null : await speedsOf(this.repos, scope, me).then(({ walking, running }) => ({ walking, running }));
+    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk, speeds }, watching: watching ? me.name : null };
   }
 }
 
@@ -389,11 +404,59 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
 }
 
 /** The level's walls and closed doors (what blocks sight and walking), in feet. */
-export async function blockingOn(repos: Repos, scope: RunScope, level: string): Promise<Segment[]> {
-  return (await repos.authoring.list(scope, "structure")).filter((s) => s.links.some((l) => l.kind === "level" && l.to === level)).flatMap((s) => {
+
+/** F6P5: the old app's walking refusals (play/actions.ts). */
+export const WALK_WORDS = {
+  noSession: "Only during a session", notOnMap: "You're not on the map yet", unseen: "You haven't seen that spot",
+  noRoute: "You can't get there", cantMove: "You can't move", cantRun: "You can't run",
+} as const;
+
+/**
+ * F6P5: what stops walking on a level (the old movementBlockers and blockersFor): walls, closed doors and windows (which
+ * let sight through, not people), and the edges of terrain and of hazards that start active marked Impassable, or Deep
+ * for someone who can't swim. Dormant hazards set off, and hazards switched in play, come with F6d and F6e.
+ */
+export async function walkBlockersOn(repos: Repos, scope: RunScope, level: string, swims: boolean): Promise<Segment[]> {
+  const onLevel = (f: { links: { kind: string; to: string }[] }) => f.links.some((l) => l.kind === "level" && l.to === level);
+  const [structures, terrain, hazards] = await Promise.all([repos.authoring.list(scope, "structure"), repos.authoring.list(scope, "terrain"), repos.authoring.list(scope, "hazard")]);
+  const lines = structures.filter(onLevel).flatMap((s) => {
     const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
-    return f.kind === "wall" || (f.kind === "door" && !f.open) ? [{ a: f.a, b: f.b }] : [];
+    return f.kind === "wall" || f.kind === "window" || (f.kind === "door" && !f.open) ? [{ a: f.a, b: f.b }] : [];
   });
+  const blocks = (traits: string[] | undefined) => (traits ?? []).includes("impassable") || (!swims && (traits ?? []).includes("deep"));
+  const areas = [
+    ...terrain.filter(onLevel).map((t) => t.fields as { shape?: Shape; traits?: string[] }),
+    ...hazards.filter(onLevel).map((h) => h.fields as { shape?: Shape; traits?: string[]; start?: string }).filter((h) => (h.start ?? "active") === "active"),
+  ].filter((a) => blocks(a.traits));
+  return [...lines, ...areas.flatMap((a) => edgesOf(a.shape))];
+}
+type Shape = { kind: string; at?: Point; radius?: number; a?: Point; b?: Point };
+/** An area's outline in feet, as walls for walking (a circle as 24 sides; a thing at a spot has none). */
+export function edgesOf(shape: Shape | undefined): Segment[] {
+  if (!shape) return [];
+  if (shape.kind === "line" && shape.a && shape.b) return [{ a: shape.a, b: shape.b }];
+  let pts: Point[] = [];
+  if (shape.kind === "rect" && shape.a && shape.b) {
+    const { a, b } = shape;
+    pts = [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }, { x: a.x, y: b.y }];
+  } else if (shape.kind === "circle" && shape.at && shape.radius) {
+    const { at, radius } = shape;
+    pts = Array.from({ length: 24 }, (_, i) => ({ x: at.x + radius * Math.cos((i * Math.PI) / 12), y: at.y + radius * Math.sin((i * Math.PI) / 12) }));
+  }
+  return pts.map((a, i) => ({ a, b: pts[(i + 1) % pts.length]! }));
+}
+
+/** F6P5: a token's speeds in ft/s, from its creature (a character's through its creature); none set: walking 5, running 10. */
+export async function speedsOf(repos: Repos, scope: RunScope, t: RunToken): Promise<{ walking: number; running: number; swimming: number }> {
+  let creature = t.of.kind === "character" ? null : t.of.id;
+  if (t.of.kind === "character") creature = ((await repos.authoring.get(scope, "character", t.of.id as never))?.links.find((l) => l.kind === "creature")?.to as string | undefined) ?? null;
+  const c = creature ? await repos.authoring.get(scope, "creature", creature as never) : null;
+  const m = (c?.fields as { movement?: Record<string, { value: number; dist: string; per: string } | undefined> } | undefined)?.movement;
+  const fps = (k: string, fallback: number) => {
+    const v = m?.[k];
+    return v ? (v.value * (FEET[v.dist] ?? 1)) / (SECONDS[v.per] ?? 1) : m ? 0 : fallback;
+  };
+  return { walking: fps("walking", 5), running: fps("running", 10), swimming: fps("swimming", 0) };
 }
 
 const FEET: Record<string, number> = { ft: 1, yd: 3, m: 3.28084, mi: 5280, km: 3280.84 };
