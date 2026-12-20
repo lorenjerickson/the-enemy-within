@@ -45,10 +45,25 @@ Each slice is merged into `main`, one at a time, on this one branch. Before each
   - the health roll becomes its `health` roll type;
   - damage, heal, temporary and restore become rules, recorded as today's `CharacterHealthSet`;
   - "down" becomes `isDown`.
-- The web editors take the attribute list and the slot list from the system, through the API, instead of from `@wanderlust/engine/attributes`.
-- How gear fits (hands, stacking, containers) stays in the engine as a platform mechanism. Only the slot list is the system's.
+- The web editors take the attribute list from the system, through the API, instead of from `@wanderlust/engine/attributes`.
 - **What the GM or player sees:** nothing changes. Same numbers, same words.
 - **Checked by:** the API's existing character, player and check tests, unchanged, plus given/when/then specs in the bundle for each health case.
+
+### SYS2b. Equipment from the bundle
+
+Equipment is the system's, not the platform's (Loren, 2026-12-20). In D&D it works differently from both apps: no slots, carrying weight, attunement.
+
+- **The platform keeps only possession:** who or what holds an item, and inside what. Moving an item is a command, and the system can refuse it.
+- **The system declares how equipment works:**
+  - the slots (or none);
+  - how many hands an item takes;
+  - how items stack, and a container's capacity;
+  - what counts as worn or wielded;
+  - the refusal words.
+
+  Today's `gear.ts` rules (`whyNot`, `gearProblems`, `targets`) become system rules. They need the interpreter's `reject` step, which this slice brings forward from F6c.
+- **What the GM or player sees:** nothing changes. Same slots, same refusals, same words.
+- **Checked by:** the engine's gear tests and the API's gear tests, unchanged. A seeded comparison also runs `whyNot` against the bundle across random gear, items and targets.
 
 ### SYS3. Walking and sight from the bundle
 
