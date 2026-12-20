@@ -4,7 +4,7 @@
  * - every emitted event is declared, and every role it needs is filled;
  * - every rule listens for a declared event (the system's or the platform's);
  * - every input kind exists (the system's kinds, or `creature`);
- * - every expression parses;
+ * - every expression parses (formulas, rules and roll types' results);
  * - every name an expression uses is known where it is used: a formula's parameters, the system's formulas, the
  *   platform functions the bundle declares under `requiresPlatform.functions`, and, in a rule, the fields and roles of
  *   the events it hears, its inputs, its lets and what its steps set (`thrown` after a throw, `saved` and `saveTotal`
@@ -19,6 +19,7 @@ type BundleLike = {
   system: { requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
   kinds?: Record<string, unknown>;
   formulas: Record<string, { expr: string }>;
+  dice?: { rollTypes?: Record<string, { result?: string }> };
   events: Record<string, { roles: Record<string, { count: string }>; fields: Record<string, unknown> }>;
   rules: Rule[];
 };
@@ -58,6 +59,9 @@ export function validateBundle(b: BundleLike): string[] {
     if (!m) { problems.push(`formula ${sig}: not written name(params)`); continue; }
     check(`formula ${m[1]}`, f.expr, new Set(m[2].split(",").map((p) => p.trim()).filter(Boolean)));
   }
+
+  // A roll type's result reads the faces thrown, the formula's number added, the mode and a bonus.
+  for (const [n, t] of Object.entries(b.dice?.rollTypes ?? {})) check(`roll type ${n}`, t.result, new Set(["faces", "plus", "mode", "bonus"]));
 
   for (const r of b.rules) {
     const whens = Array.isArray(r.when) ? r.when : [r.when];

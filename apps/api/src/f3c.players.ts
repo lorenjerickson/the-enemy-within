@@ -6,7 +6,7 @@ import {
 import { decide, type Attendance, type RunCommand, type RunEvent } from "@wanderlust/engine/run";
 import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
 import { creatureLine } from "@wanderlust/engine/creatureCard";
-import { rollEach, totalOf } from "@wanderlust/engine/dice";
+import { theSystem } from "./system.ts";
 import { fromEquipment, put, whyNot, type Gear } from "@wanderlust/engine/gear";
 import {
   invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace, type RunScope, newId,
@@ -193,7 +193,7 @@ export class MyCampaignsController {
 }
 
 const healthOf = (p: PlayerPlace): HealthRoll | null =>
-  p.healthDice && p.healthRolls ? { dice: p.healthDice, rolls: p.healthRolls, total: totalOf(p.healthDice, p.healthRolls) } : null;
+  p.healthDice && p.healthRolls ? { dice: p.healthDice, rolls: p.healthRolls, total: theSystem.healthTotal(p.healthDice, p.healthRolls) } : null;
 
 /**
  * F3c2a: a joined player making their character in the campaign (docs/spec/f3-tasks.md). They choose from the creatures
@@ -316,7 +316,7 @@ export class MyCharacterController {
     const { creature } = RollHealth.parse(body);
     const c = (await this.playable(s)).find((x) => x.id === creature);
     if (!c) throw invalid("Choose one of the creatures you can start as.");
-    const rolled = rollEach(c.fields.health);
+    const rolled = theSystem.rollHealth(c.fields.health);
     await this.repos.scopes.recordHealthRoll(s, c.fields.health, rolled.dice.map((d) => d.value));
     return this.mine(s);
   }

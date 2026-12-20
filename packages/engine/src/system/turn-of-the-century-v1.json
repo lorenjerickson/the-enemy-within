@@ -616,7 +616,8 @@
           "reroll": "A natural at or below `at` is rerolled once; the new face is kept.",
           "minroll": "A natural below `min` counts as `min`."
         },
-        "result": "kept(faces, mode) |> tweak(reroll, minroll) + bonus",
+        "result": "kept(faces, mode) + bonus",
+        "note": "The tweaks apply to the kept face before the bonus is added (the attack and save formulas do it).",
         "marks": {
           "natural": "kept(faces, mode)",
           "crit": "natural >= critRange(subject)",
@@ -632,7 +633,7 @@
       "health": {
         "dice": "creature.health.dice",
         "min": 1,
-        "result": "clamp(sum(faces) + plus, min: 1)",
+        "result": "clamp(sum(faces) + plus, {min: 1})",
         "source": "packages/engine/src/dice.ts:104,110, packages/engine/src/health.ts"
       },
       "damage": {
@@ -745,7 +746,7 @@
       "source": "packages/engine/src/rules.ts:52"
     },
     "skillMod(c, skill)": {
-      "expr": "max(attributesOf(skill).map(a => attrMod(c, a)))",
+      "expr": "attributesOf(skill).length ? max(attributesOf(skill).map(a => attrMod(c, a))) : 0",
       "source": "packages/engine/src/attributes.ts"
     },
     "attributesOf(skill)": {
@@ -1575,6 +1576,48 @@
       "fields": {},
       "say": "{subject} is down."
     },
+    "HealingGiven": {
+      "roles": {
+        "source": {
+          "kind": "creature",
+          "count": "optional"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "amount": "int"
+      },
+      "say": "{target} is healed {amount}."
+    },
+    "TemporaryHealthGiven": {
+      "roles": {
+        "source": {
+          "kind": "creature",
+          "count": "optional"
+        },
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "amount": "int"
+      },
+      "say": "{target} gets {amount} temporary health."
+    },
+    "HealthRestored": {
+      "roles": {
+        "target": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {},
+      "say": "{target} is back to full health."
+    },
     "SaveRolled": {
       "builtOn": "DiceThrown",
       "roles": {
@@ -2227,6 +2270,67 @@
         }
       ],
       "source": "packages/engine/src/health.ts:23-28, packages/engine/src/effects.ts:146"
+    },
+    {
+      "id": "heal.apply",
+      "when": "HealingGiven",
+      "inputs": {
+        "target": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "emit": "HealthChanged",
+          "with": {
+            "subject": "target",
+            "temporary": "target.health.temporary",
+            "current": "min(target.health.max, target.health.current + amount)"
+          }
+        }
+      ],
+      "source": "packages/engine/src/health.ts:29"
+    },
+    {
+      "id": "temporary.apply",
+      "when": "TemporaryHealthGiven",
+      "inputs": {
+        "target": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "emit": "HealthChanged",
+          "with": {
+            "subject": "target",
+            "temporary": "amount",
+            "current": "target.health.current"
+          }
+        }
+      ],
+      "note": "Temporary health is set, not added: it doesn't stack.",
+      "source": "packages/engine/src/health.ts:30"
+    },
+    {
+      "id": "restore.apply",
+      "when": "HealthRestored",
+      "inputs": {
+        "target": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "emit": "HealthChanged",
+          "with": {
+            "subject": "target",
+            "temporary": "target.health.temporary",
+            "current": "target.health.max"
+          }
+        }
+      ],
+      "source": "packages/engine/src/health.ts:31"
     },
     {
       "id": "health.down",
@@ -3599,6 +3703,158 @@
     "source": "packages/engine/src/attributes.ts:13-24"
   },
   "specs": [
+    {
+      "name": "Damage takes temporary health first",
+      "health": true,
+      "given": [
+        {
+          "character": "Ada",
+          "health": {
+            "max": 20,
+            "current": 12,
+            "temporary": 5
+          }
+        }
+      ],
+      "when": {
+        "event": "DamageDealt",
+        "with": {
+          "target": "Ada",
+          "amount": 8
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 9,
+            "temporary": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Damage never takes health below 0",
+      "health": true,
+      "given": [
+        {
+          "character": "Ada",
+          "health": {
+            "max": 20,
+            "current": 4,
+            "temporary": 0
+          }
+        }
+      ],
+      "when": {
+        "event": "DamageDealt",
+        "with": {
+          "target": "Ada",
+          "amount": 10
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 0,
+            "temporary": 0
+          }
+        },
+        {
+          "event": "Downed"
+        }
+      ]
+    },
+    {
+      "name": "Healing goes up to the maximum",
+      "health": true,
+      "given": [
+        {
+          "character": "Ada",
+          "health": {
+            "max": 20,
+            "current": 15,
+            "temporary": 3
+          }
+        }
+      ],
+      "when": {
+        "event": "HealingGiven",
+        "with": {
+          "target": "Ada",
+          "amount": 10
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 20,
+            "temporary": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "Temporary health is set, it doesn't stack",
+      "health": true,
+      "given": [
+        {
+          "character": "Ada",
+          "health": {
+            "max": 20,
+            "current": 15,
+            "temporary": 3
+          }
+        }
+      ],
+      "when": {
+        "event": "TemporaryHealthGiven",
+        "with": {
+          "target": "Ada",
+          "amount": 5
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 15,
+            "temporary": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restoring brings health back to the maximum",
+      "health": true,
+      "given": [
+        {
+          "character": "Ada",
+          "health": {
+            "max": 20,
+            "current": 2,
+            "temporary": 4
+          }
+        }
+      ],
+      "when": {
+        "event": "HealthRestored",
+        "with": {
+          "target": "Ada"
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 20,
+            "temporary": 4
+          }
+        }
+      ]
+    },
     {
       "name": "Seen with no blind spot: no hiding",
       "given": [

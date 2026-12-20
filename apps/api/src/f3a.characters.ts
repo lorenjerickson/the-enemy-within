@@ -12,8 +12,8 @@ import {
   newId, refused, type AuthoringScope, type CampaignScope, type FoldedArtifact, type ReadScope, type RunScope, type WorldScope,
 } from "@wanderlust/services";
 import type { RunEvent } from "@wanderlust/engine/run";
-import { rollEach } from "@wanderlust/engine/dice";
-import { changeHealth, healthIn, isDown, type RunHealth } from "@wanderlust/engine/health";
+import { healthIn, type RunHealth } from "@wanderlust/engine/health";
+import { theSystem } from "./system.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { signed } from "./auth/guard.ts";
@@ -273,7 +273,7 @@ export class RunCharactersController {
     const health = healthIn(recorded.map((r) => r.event));
     const entries: RosterEntry[] = characters.map((c) => {
       const h = health.get(c.id) ?? null;
-      return { id: c.id, name: c.fields.name, card: c.card, origin: c.origin, healthDice: c.sheet.health, health: h, down: h ? isDown(h) : false };
+      return { id: c.id, name: c.fields.name, card: c.card, origin: c.origin, healthDice: c.sheet.health, health: h, down: h ? theSystem.isDown(h) : false };
     });
     entries.sort((a, b) => Number(a.down) - Number(b.down) || a.name.localeCompare(b.name));
     return { characters: entries };
@@ -287,7 +287,7 @@ export class RunCharactersController {
     const c = characterView(await this.mine(s, id), await campaignWorld(this.repos, s));
     await this.health(s, (now) => {
       if (now.has(c.id)) throw refused("already-rolled", `${c.fields.name}'s health has been rolled in this run.`);
-      const r = rollEach(c.sheet.health);
+      const r = theSystem.rollHealth(c.sheet.health);
       return { type: "CharacterHealthRolled", id: c.id, name: c.fields.name, dice: c.sheet.health, rolls: r.dice.map((d) => d.value), plus: r.plus, max: Math.max(1, r.total) };
     });
     return this.roster(req);
@@ -304,7 +304,7 @@ export class RunCharactersController {
     await this.health(s, (now) => {
       const h = now.get(c.id);
       if (!h) throw refused("not-rolled", `Roll ${name}'s health first.`);
-      const after = changeHealth(h, how, amount);
+      const after = theSystem.changeHealth(h, how, amount);
       if (typeof after === "string") throw invalid(after);
       return { type: "CharacterHealthSet", id: c.id, name, how, amount: how === "restore" ? h.max - h.current : amount, ...after };
     });

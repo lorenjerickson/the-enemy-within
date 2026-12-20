@@ -10,7 +10,7 @@
  * They are parsed and run by `expr.ts`, never compiled to JavaScript: an expression sees only the scope it is given
  * (formulas, the declared platform functions, a rule's inputs and lets), so a bundle from another server can't run code.
  */
-import { rollDice } from "../dice.ts";
+import { rollDice, rollEach } from "../dice.ts";
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
 
@@ -18,6 +18,7 @@ export type Bundle = {
   system: { id: string; version: string; requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
   kinds?: Record<string, unknown>;
   lists?: unknown; time?: unknown; round?: unknown; progression?: unknown;
+  dice?: { rollTypes?: Record<string, { result?: string }> };
   formulas: Record<string, { expr: string }>;
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
@@ -35,6 +36,15 @@ export type Platform = {
   sees: (viewer: unknown, target: unknown) => boolean; // raw sight
   [more: string]: unknown; // the other declared platform functions (isMelee, adjacent, creatures, unspent…)
 };
+
+/** A dice formula's terms ("3d8 + 2"): the sides of each die in order, and the number added. */
+const termsOf = (formula: string) => {
+  const terms = formula.replace(/\s/g, "").match(/[+-]?[^+-]+/g);
+  if (!terms) throw new Error(`Not a dice formula: ${formula}`);
+  return terms.map((t) => { const m = t.match(/^([+-]?)(?:(\d*)d(\d+)|(\d+))$/i); if (!m) throw new Error(`Not a dice formula: ${formula}`); return m; });
+};
+const diceOf = (formula: string) => termsOf(formula).flatMap((m) => (m[4] ? [] : Array.from({ length: Number(m[2] || 1) }, () => Number(m[3]))));
+const plusOf = (formula: string) => termsOf(formula).reduce((a, m) => a + (m[4] ? (m[1] === "-" ? -1 : 1) * Number(m[4]) : 0), 0);
 
 /** A scope as a lookup: an unknown name is an error, never a global. */
 const lookupIn = (scope: Scope) => (k: string) => {
@@ -138,5 +148,16 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     visit(first, 0);
     return { events: out, fired, unbound };
   }
-  return { handle, skipped, formula: (name: string) => base[name] as (...a: unknown[]) => any };
+  /**
+   * A roll of one of the system's roll types: the platform throws the formula's dice (each face kept, signed as the
+   * formula has it), and the roll type's `result` reads them. `faces` given: dice already thrown, read again.
+   */
+  function rollType(name: string, formula: string, faces?: number[]): { dice: { sides: number; value: number }[]; plus: number; total: number } {
+    const t = bundle.dice?.rollTypes?.[name];
+    if (!t?.result) throw new Error(`The system has no roll type ${name}.`);
+    const thrown = faces ? { dice: diceOf(formula).map((sides, i) => ({ sides, value: faces[i] ?? 0 })), plus: plusOf(formula) } : rollEach(formula);
+    const total = Number(evaluate(t.result, { ...base, faces: thrown.dice.map((d) => d.value), plus: thrown.plus, mode: "normal", bonus: 0 }));
+    return { dice: thrown.dice, plus: thrown.plus, total };
+  }
+  return { handle, skipped, rollType, formula: (name: string) => base[name] as (...a: unknown[]) => any, lists: bundle.lists as any };
 }

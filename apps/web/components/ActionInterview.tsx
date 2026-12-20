@@ -6,7 +6,7 @@ import type { Action, ActionFields, Effect as SavedEffect, ScopeRef } from "@wan
 import { actionCard } from "@wanderlust/engine/actionCard";
 import { AFFECTS, affectsFor, answerLine, answersFromAction, fieldsFromAnswers, questions, type Affect, type ActionType, type Answers, type Question } from "@wanderlust/engine/actionInterview";
 import { DAMAGE_TYPES, DURATION_UNITS } from "@wanderlust/engine/actions";
-import { ATTRIBUTES } from "@wanderlust/engine/attributes";
+import { useSystem } from "./System";
 import { effectFromFields } from "@wanderlust/engine/effectGrammar";
 import { isDiceFormula, isModifierFormula } from "@wanderlust/engine/itemTypes";
 import { MODIFIER_TARGET_GROUPS, type ModifierTarget } from "@wanderlust/engine/modifiers";
@@ -59,6 +59,7 @@ export function ActionInterview({ scope, base, initial, effects, onSave, itemRan
   /** F2c, an item's own action: the answers go back to the item's page instead of the library, read at the item's reach. */
   onSave?: (fields: ActionFields) => void; itemRangeFt?: number;
 }) {
+  const { attributes } = useSystem();
   const router = useRouter();
   const confirm = useConfirm();
   const [loaded, setLoaded] = useState<Action | null>(initial);
@@ -205,7 +206,7 @@ export function ActionInterview({ scope, base, initial, effects, onSave, itemRan
               <Select className="w-auto!" aria-label="Damage type" value={a.damageType} onChange={(e) => set({ damageType: e.target.value as Answers["damageType"] })}><option value="">no type</option>{DAMAGE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</Select></p></>)}
           {at === "damageSave" && (<><p className="m-0 text-label text-fg">Can those caught make a save against the damage?</p>
             <Choices value={a.damageSave ? "yes" : "no"} options={[["no", "No", "Everyone caught takes it in full."], ["yes", "Yes", "A save for half or none."]]} onPick={(v) => set({ damageSave: v === "yes" })} />
-            {a.damageSave && <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto!" aria-label="Save" value={a.saveAttr} onChange={(e) => set({ saveAttr: e.target.value as Answers["saveAttr"] })}>{ATTRIBUTES.map((x) => <option key={x} value={x}>{cap(x)}</option>)}</Select>
+            {a.damageSave && <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto!" aria-label="Save" value={a.saveAttr} onChange={(e) => set({ saveAttr: e.target.value as Answers["saveAttr"] })}>{attributes.map((x) => <option key={x} value={x}>{cap(x)}</option>)}</Select>
               save, DC <Num label="DC" min={1} value={a.saveDc} onChange={(saveDc) => set({ saveDc: Math.round(saveDc) })} />
               <Select className="w-auto!" aria-label="On a success" value={a.saveHalf ? "half" : "none"} onChange={(e) => set({ saveHalf: e.target.value === "half" })}><option value="half">half damage on a success</option><option value="none">no damage on a success</option></Select></p>}</>)}
           {at === "toHit" && (<><p className="m-0 text-label text-fg">It needs a successful attack roll. Any bonus to hit?</p>

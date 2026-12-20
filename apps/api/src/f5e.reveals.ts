@@ -12,8 +12,8 @@ import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { checkedAt, discoveryFieldsOf, pathTarget, thingName } from "./f5a.discoveries.ts";
-import { ATTRIBUTES, modifier, SKILLS_BY_ATTRIBUTE, type Attribute } from "@wanderlust/engine/attributes";
 import { serverDie } from "@wanderlust/services";
+import { theSystem } from "./system.ts";
 import { partyOf } from "./f3c.players.ts";
 import { objectiveFieldsOf } from "./f5b.objectives.ts";
 
@@ -282,13 +282,11 @@ export class RunChecksController extends RunRevealsController {
     const bands = (await bandsAt(this.repos, s, at)).filter((b) => b.roll === roll);
     if (!bands.length) throw invalid("There's no such check here.");
     // Its own values are kept under the creature's field names (null: the creature's); its creature is a link (f3a).
-    const own = (c.fields as Record<string, unknown>).attributes as Partial<Record<Attribute, number>> | null | undefined;
+    const own = (c.fields as Record<string, unknown>).attributes as Record<string, number> | null | undefined;
     const of_ = c.links.find((l) => l.kind === "creature")?.to;
     const creature = of_ ? await this.repos.authoring.get(s, "creature", of_ as ArtifactId) : undefined;
     const scores = { ...((creature?.fields as Record<string, unknown> | undefined)?.attributes as Record<string, number> | undefined), ...(own ?? {}) } as Record<string, number>;
-    const [kind, name] = roll.split(":") as [string, string];
-    const of = kind === "skill" ? ATTRIBUTES.filter((a) => SKILLS_BY_ATTRIBUTE[a].includes(name)) : kind === "attribute" ? [name as Attribute] : [];
-    const mod = of.length ? Math.max(...of.map((a) => modifier(scores[a] ?? 10))) : 0;
+    const mod = theSystem.checkBonus(scores, roll);
     const d20 = serverDie(20);
     const total = d20 + mod;
     const band = bands.find((b) => total >= b.from && (b.to === null || total <= b.to));

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ATTRIBUTES } from "@wanderlust/engine/attributes";
+import { useSystem } from "./System";
 import { LIFECYCLE_SENTENCE, EFFECT_SENTENCE, checkRule, compile, compileLifecycle, idsUnder, readRule, render, type Filled, type Next, type Option, type Slot } from "@wanderlust/engine/effectGrammar";
 
 /** First-blank choices, grouped as the editor shows them. */
@@ -68,6 +68,7 @@ export function EffectBuilder({ initial, effects = [], grammar = "effect", onCha
 
 /** The blanks of a sentence in order, stopping after the first one still empty (what comes next depends on it). */
 function Blanks({ slots, rule, set, effects, first }: { slots: Slot[]; rule: Filled; set: (r: Filled) => void; effects: string[]; first: Slot | undefined }) {
+  const { attributes } = useSystem();
   const out: React.ReactNode[] = [];
   const walk = (list: Slot[]): boolean => {
     for (const s of list) {
@@ -108,14 +109,14 @@ function Blanks({ slots, rule, set, effects, first }: { slots: Slot[]; rule: Fil
         const mod = typeof v === "string" && /^(your|its):/.test(v);
         out.push(
           <span key={key} className="amount">
-            <select value={mod ? String(v).split(":")[0] : "n"} aria-label={`${s.label}: kind`} onChange={(e) => set({ ...rule, [s.id]: e.target.value === "n" ? "" : `${e.target.value}:${ATTRIBUTES[0]}` })}>
+            <select value={mod ? String(v).split(":")[0] : "n"} aria-label={`${s.label}: kind`} onChange={(e) => set({ ...rule, [s.id]: e.target.value === "n" ? "" : `${e.target.value}:${attributes[0]}` })}>
               <option value="n">dice or number</option>
               <option value="your">your … modifier</option>
               <option value="its">its … modifier</option>
             </select>
             {mod ? (
               <select value={String(v).split(":")[1]} aria-label={`${s.label}: attribute`} onChange={(e) => set({ ...rule, [s.id]: `${String(v).split(":")[0]}:${e.target.value}` })}>
-                {ATTRIBUTES.map((a) => <option key={a} value={a}>{cap(a)}</option>)}
+                {attributes.map((a) => <option key={a} value={a}>{cap(a)}</option>)}
               </select>
             ) : (
               <input className="dice" placeholder="1d6" aria-label={s.label} value={v === undefined ? "" : String(v)} onChange={(e) => set({ ...rule, [s.id]: e.target.value.replace(/\s/g, "") })} />

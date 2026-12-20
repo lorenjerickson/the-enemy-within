@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AreaCounts, Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
-  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MySessions, MyTavern, Party, RunSessions, Bringable, type BringCharacter, type InviteWatcher, Sight} from "@wanderlust/contracts";
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MySessions, MyTavern, Party, RunSessions, Bringable, type BringCharacter, type InviteWatcher, Sight, SystemSummary} from "@wanderlust/contracts";
 
 /** F6P2: the GM playing as a player they play for this session (the old app's "Play as"). */
 const playAs = (playing?: string) => (playing ? `?playing=${encodeURIComponent(playing)}` : "");
@@ -508,6 +508,8 @@ export function wanderlustClient(o: ClientOptions) {
   return {
     world,
     me: () => call("GET", "/me", Me),
+    /** SYS2: the game system the API runs: its attributes and skills. */
+    system: () => call("GET", "/system", SystemSummary),
     /** F1: the GM's worlds, campaigns and runs, the last opened first. */
     dashboard: () => call("GET", "/dashboard", Dashboard),
     /** F1: tells the server what the screen just opened (for "Last opened"). */
