@@ -240,6 +240,26 @@ for (const [where, stores] of [
       const moves = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string } }[]).filter((e) => e.what.type === "moved");
       assert.deepEqual(moves.map((e) => e.what.name), ["Guard", "Wren", "Wren"], "her walk and her run (F6P5)");
       assert.equal(((await t.call(`${ca}/runs/${run}`, wp)).body.log as { what: { type: string } }[]).filter((e) => e.what.type === "moved").length, 0, "moves are the GM's to read in the log");
+      // F6P8 (the old app, parity 36): the GM's hold and drag puts a token down at once: no route, no walk, logged.
+      const put = (who: unknown, id: string, to: { x: number; y: number }) => t.call(`${ca}/runs/${run}/sight/tokens/${encodeURIComponent(id)}/put`, who as never, { method: "POST", json: { to } });
+      assert.deepEqual([(await put(wp, guardToken.id, { x: 14, y: 14 })).body.message], ["Only the GM moves tokens by dragging."]);
+      const dropped = await put(t.loren, guardToken.id, { x: 14, y: 14 });
+      const gd = dropped.body.tokens.find((x: any) => x.id === guardToken.id);
+      assert.deepEqual([dropped.status, gd.at, gd.walk], [200, { x: 14, y: 14 }, null], "there at once");
+      const putLog = ((await t.call(`${ca}/runs/${run}`, t.loren)).body.log as { what: { type: string; name?: string; put?: boolean } }[]).filter((e) => e.what.type === "moved")[0]!.what;
+      assert.deepEqual([putLog.name, putLog.put], ["Guard", true], "logged as moved");
+      // F6P8 (parity 37): acting as a creature, the GM sees through its eyes and walks it as a player walks.
+      const asGuard = (await t.call(`${ca}/runs/${run}/sight?acting=${encodeURIComponent(guardToken.id)}`, t.loren)).body;
+      assert.deepEqual([asGuard.acting, asGuard.sight.token, !!asGuard.sight.speeds], [{ token: guardToken.id, name: "Guard", how: "playing", playAs: null }, guardToken.id, true]);
+      const actMove = (id: string, acting: string, to: { x: number; y: number }) => t.call(`${ca}/runs/${run}/sight/tokens/${encodeURIComponent(id)}/move?acting=${encodeURIComponent(acting)}`, t.loren, { method: "POST", json: { to } });
+      assert.deepEqual([(await actMove(guardToken.id, guardToken.id, { x: 5000, y: 5000 })).body.message], ["You haven't seen that spot"], "only where it sees");
+      assert.deepEqual([(await actMove(mine, guardToken.id, { x: 16, y: 16 })).body.message], ["You're playing as Guard."], "only the token acted as");
+      const guardWalked = await actMove(guardToken.id, guardToken.id, { x: 16, y: 16 });
+      assert.deepEqual([guardWalked.status, guardWalked.body.acting?.name, guardWalked.body.tokens.find((x: any) => x.id === guardToken.id).walk.feetPerSecond > 0], [200, "Guard", true], "walked, and still acting as it");
+      // A present player's character: watched, look, don't touch.
+      const watchWren = (await t.call(`${ca}/runs/${run}/sight?acting=${encodeURIComponent(mine)}`, t.loren)).body;
+      assert.deepEqual([watchWren.acting.how, watchWren.sight.token, watchWren.sight.speeds], ["watching", mine, null]);
+      assert.deepEqual([(await actMove(mine, mine, { x: 16, y: 16 })).body.message], ["They're playing: look, don't touch."]);
       // F6P2 (the old app's "Play as"): only for a player the GM marked "GM plays"; then the GM sees, moves and pings as her.
       const wpId = (await t.call("/me", wp)).body.id as string;
       const playing = (path: string) => `${ca}/runs/${run}/sight${path}?playing=${wpId}`;
@@ -296,8 +316,12 @@ for (const [where, stores] of [
       assert.equal(again.body.offers.length, 1, "coming onto them again asks again");
       assert.deepEqual((await move(wp, mine, { x: 62.5, y: 40 })).body.offers, [], "walking on from on them is staying");
       const third = (await move(wp, mine, { x: 62.5, y: 22.5 })).body.offers[0];
-      const went = await answer(t.loren, third.id, true);
-      assert.equal(went.status, 200, "the GM answers for any token");
+      // F6P8 (the old app, parity 52): a present player's "Go to …?" is theirs, even acting as her (watching).
+      assert.deepEqual([(await answer(t.loren, third.id, true)).body.message], ["That's for Wren's player to answer."], "not the GM's");
+      const acted = await t.call(`${ca}/runs/${run}/sight/offers/${third.id}/answer?acting=${encodeURIComponent(mine)}`, t.loren, { method: "POST", json: { go: true } });
+      assert.deepEqual([acted.status, acted.body.message], [422, "They're playing: look, don't touch."], "watching her, the GM can't act");
+      const went = await answer(wp, third.id, true);
+      assert.equal(went.status, 200, "she goes");
       const wrenNow = went.body.tokens.find((x: any) => x.name === "Wren");
       assert.deepEqual([wrenNow.level, wrenNow.at, wrenNow.walk], [cellar.id, { x: 12.5, y: 12.5 }, null], "on the cellar's stairs up");
       const below = (await t.call(`${ca}/runs/${run}/sight`, wp)).body;

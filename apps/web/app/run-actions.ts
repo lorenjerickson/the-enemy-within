@@ -51,26 +51,32 @@ export async function newRun(w: string, c: string, _: Outcome, form: FormData): 
 }
 
 /** F6b2: what this viewer sees of the run's map now (the play screen refreshes it on every live change). */
-export async function sightOf(run: RunAddress, as?: string, playing?: string): Promise<Sight | null> {
-  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).sight(as, playing);
+export async function sightOf(run: RunAddress, as?: string, playing?: string, acting?: string): Promise<Sight | null> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).sight(as, playing, acting);
   return r.ok ? r.value : null;
 }
 
 /** F6b2: walks a token to a spot on the map. */
-export async function moveToken(run: RunAddress, token: string, to: { x: number; y: number }, playing?: string, running?: boolean): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
-  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).moveToken(token, to, playing, running);
+export async function moveToken(run: RunAddress, token: string, to: { x: number; y: number }, playing?: string, running?: boolean, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).moveToken(token, to, playing, running, acting);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
+/** F6P8: the GM puts a token down at once (the old hold and drag: no route, no traps). */
+export async function putToken(run: RunAddress, token: string, to: { x: number; y: number }): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).putToken(token, to);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 
 /** F6b4b: ping a spot on the level shown (a player only where their character can see). */
-export async function pingSpot(run: RunAddress, at: { x: number; y: number }, playing?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
-  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).ping(at, playing);
+export async function pingSpot(run: RunAddress, at: { x: number; y: number }, playing?: string, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).ping(at, playing, acting);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 
-/** F6b4a: answer "Go to …?" on a level link (a player for their own character, the GM for any token). */
-export async function answerLink(run: RunAddress, offer: string, go: boolean, playing?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
-  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).answerLink(offer, go, playing);
+/** F6b4a: answer "Go to …?" on a level link (a player for their own character; F6P8: the GM for the token they act as). */
+export async function answerLink(run: RunAddress, offer: string, go: boolean, playing?: string, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).answerLink(offer, go, playing, acting);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 

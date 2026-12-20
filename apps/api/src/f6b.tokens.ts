@@ -19,6 +19,8 @@ export async function tokensOf(repos: Repos, scope: RunScope): Promise<SeenToken
     if (e.type === "TokensPlaced") {
       const before = new Map(tokens.map((t) => [t.id, t]));
       tokens = e.tokens.map((t) => (e.why === "joined" || e.why === "left") && before.has(t.id) ? before.get(t.id)! : { ...t, walk: null });
+    } else if (e.type === "TokenMoved" && e.put) {
+      tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.level, at: e.path[e.path.length - 1]!, walk: null } : t);
     } else if (e.type === "TokenMoved") {
       tokens = tokens.map((t) => t.id === e.token ? { ...t, level: e.level, at: e.path[e.path.length - 1]!, walk: { path: e.path, feetPerSecond: e.feetPerSecond, position: r.position, startedAt: new Date(r.recordedAt).getTime() } } : t);
     } else if (e.type === "LevelLinkTaken") {

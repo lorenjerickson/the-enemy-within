@@ -57,7 +57,8 @@ export type RunEvent =
   /** F4e (D8): the run's tokens, worked out from the placements and the party's start of the version it reads, when it's made or updated. */
   | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left"; tokens: RunToken[] }
   /** F6b2: a token walked a route (its first point where it was, its last where it stopped), at a pace, moved by whom. */
-  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string }
+  /** put (F6P8, the old app's drag): the GM put it there at once: no route, no traps, no walk to play. */
+  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string; put?: boolean }
   /**
    * F6b3: a walk cut short (by a trigger or hazard it entered, a level link it reached, or someone coming into view) is
    * held for the GM where it stopped; `to` is where it was going. The GM's only (a hidden trap's name is in it).
