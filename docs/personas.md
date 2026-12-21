@@ -95,7 +95,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 1. Set the premise: the hook that draws the party in, and where and how they start: the start place is the campaign's own, not the world's (Loren, 2026-12-21: "starting places are campaign specific").
 2. Shape the story, in the app (Loren: "the structure of the story must be built in the app"), mostly through discoveries that assign objectives (Loren, 2026-12-21: "this will largely be accomplished via discoveries that assign objectives"): what the party can find out, the objectives each discovery gives them, and the encounters that challenge them along the way (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
 3. Cast it: give the world's characters their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
-4. Plant what moves it: the discoveries that lead from one scene to the next (GP14), and the traps, puzzles and set pieces along the way.
+4. Plant what moves it: the discoveries that lead from one scene to the next, clues and handouts included, and what each grants (GP14; Loren, 2026-12-21, on clues and handouts: "also implemented with discoveries and grants"), and the traps, puzzles and set pieces along the way.
 5. Adjust the world for this story without breaking it for other campaigns: a town burned, a ruler replaced, a secret moved, here only (v1: Loren, "if the model already supports it then yes").
 
 **Preparing a run of that campaign** (this group playing this campaign):
