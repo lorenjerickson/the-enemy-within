@@ -89,6 +89,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 2. Populate it: the people (who they are, what they want, who they answer to), the factions, and the creatures that live where.
 3. Give it depth the players can uncover: its history, lore, rumours and the secrets it holds, and what can be found where.
 4. Furnish it: the items, treasures and equipment native to it.
+5. Set how characters are made here: the choices a character makes in this world, on the system's idea of a character (Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world").
 
 **Building a campaign in that world** (a story told there):
 1. Set the premise: the hook that draws the party in, and where and how they start: the start place is the campaign's own, not the world's (Loren, 2026-12-21: "starting places are campaign specific").

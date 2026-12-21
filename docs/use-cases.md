@@ -30,7 +30,7 @@ Draft 2, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [pers
 A GM alone goes from a new system or world to a session six players can play:
 0. The admin invites the users to the platform: the GM and the six (AD1); each registers (PF0). Registration is separate from joining a run: Loren, 2026-12-21, "the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)".
 1. A system exists first (Loren, 2026-12-21: "the GMs first journey is building a world, but a system must exist before that, it might be best to move system designer to the first persona"). Either a system designer has made one (SD1 or SD15, then SD2–SD6), or the GM picks one already on the platform: Turn of the Century is a bundle in the engine package, not in the database, so the purge left it in place. Today it is the only system and no world records which system it uses; GP1 makes the choice visible as a pick from the shared systems.
-2. Create a world on it (GP1).
+2. Create a world on it (GP1), with how characters are made there (GP22).
 3. Fill the world: its places and their maps, the people and creatures, and what's there to discover (GP2–GP6). The world has no starting place: that belongs to each campaign (Loren, 2026-12-21: "starting places are campaign specific").
 4. Create the campaign: its premise, its start place (a place in the world, or one added for this campaign, with its map) and milestones (GP7), its story's chapters and encounters (GP14), and its cast and clues (GP15); prepare the party's characters or placeholders (GP11).
 5. Check readiness (GP9).
@@ -60,7 +60,7 @@ Grouped by the designer's goals (personas.md, persona 1).
 | SD1 | build a system from scratch, and share it with other GMs | have a game in my own words for any world (Loren, 2026-12-21: "these are two use cases, build from scratch, extend another") | v1 | 2: name; share | my systems; what to define first (SD2) | R2, R8 |
 | SD15 | extend another system (Turn of the Century): start from a copy I own, change and add to it, and share it with other GMs; the copy is independent, unlike a module, which only adds to its parent (SD12) | build on a known game instead of starting over | v1 | 2: the system to extend; name | what the copy brings; what I've changed from it | R2, R8 |
 | SD2 | define my system's domain model: the kinds of things it has, what data each kind captures, and how they relate, in my own terms (Loren, 2026-12-21: "this is too specific, and assumes a certain system construction, this is just defining the domain model that captures data for the system") | have the platform hold my game's data, whatever shape the game takes. Today some is hard-coded outside the bundle; this closes that gap | v1 | per kind: name it; its data; how it relates to other kinds | the kinds and how they relate; where each is used | R2, R11 |
-| SD11 | define character creation: the steps and what each needs | have players make characters with only what the system needs (PF2) | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
+| SD11 | define what a character is in my system: what data it has and how it relates to the rest of the domain model (SD2); how characters are made belongs to each world (GP22; Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world") | give every world on my system a character to build on | v1 | part of SD2 | the character kind and its data | R2 |
 | SD8 | define how characters grow, in my system's terms, and what a campaign's milestones can give | have the GM award it at the table with no bookkeeping | v1 | 2: how characters grow; what a milestone can give | how growth works, in my system's words | R12 |
 
 **2. Write rules that play themselves**
@@ -99,6 +99,7 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 | GP4 | add people and creatures (who they are, what they want, their faction and who they answer to) and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
 | GP5 | add items and their media, from the item itself | equip characters and the world | v1 | 2: the item; its image (uploaded or generated) | the item and its media (purpose: item) | R7 |
 | GP6 | add the world's history, lore and rumours, and its secrets, to places, things and people; a campaign's clues and handouts are GP15 | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
+| GP22 | set how characters are made in my world: the choices a character makes here (its origins, peoples, callings, starting gear) and what each needs, built on the system's character (SD11) (Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world") | have players make characters that belong in this world, with only what it asks | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
 
 **2. Build a campaign in it**
 
@@ -270,7 +271,7 @@ Grouped by the player's goals *(inferred from persona 5's top three, to confirm)
 |---|---|---|---|---|---|---|
 | PF0 | register from the admin's invitation to the platform | have an account a GM can invite to a run | v1 | 2: open; sign in | who invited me, and to what | R1 |
 | PF1 | open the GM's invitation to a run and be in it, as a player | play without set-up | v1 | 1: accept | what I'm joining, and with whom | R1 |
-| PF2 | have my character ready, or make it at the table with only what the system needs | play my first session | v1 | as the system defines | the system's character steps | R3, R11 |
+| PF2 | have my character ready, or make it at the table with only what the world's character creation asks (GP22) | play my first session | v1 | as the system defines | the world's character steps | R3, R11 |
 | PF3 | reach the table and make my first roll | learn how it works by doing it | v1 | 1 | as PW6 | R11 |
 | PF4 | be in the session with the other five when the GM starts it | have the whole table begin at once | v1 | — | who's here | R1 |
 
