@@ -173,7 +173,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 2. Give each player their moment (GR18).
 
 **6. Reward progress** (GR9):
-1. Recognise a milestone, and award what it gives.
+1. Recognise a milestone or a completed objective, and award what it gives, advancement included (Loren, 2026-12-21: "this might also happen as a reward for completing an objective").
 2. Know where the party is in the story as it happens: their open objectives, and what's left of tonight's plan (GP17, GP18).
 
 **7. Close the session** (GR11):

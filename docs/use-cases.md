@@ -61,7 +61,7 @@ Grouped by the designer's goals (personas.md, persona 1).
 | SD15 | extend another system (Turn of the Century): start from a copy I own, change and add to it, and share it with other GMs; the copy is independent, unlike a module, which only adds to its parent (SD12) | build on a known game instead of starting over | v1 | 2: the system to extend; name | what the copy brings; what I've changed from it | R2, R8 |
 | SD2 | define my system's domain model, in my own terms: the kinds of things it has, and for each kind what data it captures, how it relates to other kinds, and what can happen to or with it (its events: a trap is triggered, a character is attacked, a discovery is revealed), with who else takes part and what each event carries (Loren, 2026-12-21: "this is too specific, and assumes a certain system construction, this is just defining the domain model that captures data for the system"; and on events: "some events will be closely coupled to a domain concept, a trap is triggered, a character is attacked, a discovery is revealed, it seems like events are just properties of the domain model concepts"). The platform's own concepts come with their events, since it keeps possession and geometry (a token moves, enters an area, comes into view; something becomes known; dice are thrown; time passes; a plan step is reached); rounds and turns are the system's, and my kinds and events can build on them | have the platform hold my game's data and have rules react to what happens, whatever shape the game takes. Today some is hard-coded outside the bundle; this closes that gap | v1 | per kind: name it; its data; how it relates to other kinds; its events | the kinds and how they relate; each kind's events; where each is used | R2, R11 |
 | SD11 | define what a character is in my system: what data it has and how it relates to the rest of the domain model (SD2); how characters are made belongs to each world (GP22; Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world") | give every world on my system a character to build on | v1 | 2: what a character records; see where it's used | the character kind; where it's used | R2, R11 |
-| SD8 | define advancement as an enabling structure in my domain model (Loren, 2026-12-21: "as an enabling structure in the domain model, yes" (spacing typo fixed)): how a character can advance; what each milestone gives is set by the campaign (GP7) | have the GM award it at the table with no bookkeeping | v1 | 2: what can advance; how | the advancement structure; the campaigns using it | R2, R12 |
+| SD8 | define advancement as an enabling structure in my domain model (Loren, 2026-12-21: "as an enabling structure in the domain model, yes" (spacing typo fixed)): how a character can advance; what each milestone or objective gives is set by the campaign (GP7, GP14) | have the GM award it at the table with no bookkeeping | v1 | 2: what can advance; how | the advancement structure; the campaigns using it | R2, R12 |
 
 **2. Write rules that play themselves**
 
@@ -84,6 +84,8 @@ Grouped by the designer's goals (personas.md, persona 1).
 | SD10 | import or export a system | share it, or move it between servers | later | — | — | — |
 
 **Design note on discoveries and grants (GP14, GR10):** the contracts on main already model this (`packages/contracts`, F5a and F5c). A discovery has the text players read, the text only the GM reads, what it's attached to, the ways it's revealed, and its grants: what it gives when revealed, each to the one who revealed it, everyone who learns it, or the whole party. A grant is an item, a modifier (permanent or for a time), knowledge of a location or level (or part of one), an assertion (a statement about something, which the GM marks as a truth, a belief, a rumour or a falsehood, players never seeing which), or an objective it assigns. So "discoveries that assign objectives" is a discovery with an objective grant, and clues and handouts are discoveries whose grants are assertions, knowledge or items. (The older `packages/domain` Discovery, with one `objectiveId` it advances, isn't the shape to follow.)
+
+**Design note on rewards (GR9):** an objective's reward in the contracts (F5b) is text, a discovery or a script; advancement isn't one of them yet.
 
 **Design note on events (SD2):** an event with several participants belongs to the kind it happens to ("a character is attacked" belongs to the character) and names the others as participants (the attacker, the weapon). The bundle on main declares each event at the top level with typed roles (attacker, target, weapon) but doesn't say which role owns it, so the bundle needs one marker per event naming that role; the roles themselves fit as they are. SD16 is retired: events were folded into SD2.
 
@@ -189,7 +191,7 @@ Rolls and rulings (GR3, GR8, under goal 3) are also part of this goal.
 
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
+| GR9 | award advancement when a milestone is reached, or as the reward for completing an objective (Loren, 2026-12-21: "this might also happen as a reward for completing an objective") | progress the party at the table | v1 | 2: the milestone or objective; confirm | what each character gets | R12 |
 
 **7. Close the session**
 
@@ -259,7 +261,7 @@ Grouped by the player's goals *(inferred from persona 5's top three, to confirm)
 
 | Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| PW10 | take the advancement I'm awarded at a milestone, and apply it at the table | grow my character | v1 | 2: choose; confirm | what I can choose | R11, R12 |
+| PW10 | take the advancement I'm awarded at a milestone or for completing an objective, and apply it at the table | grow my character | v1 | 2: choose; confirm | what I can choose | R11, R12 |
 | PW9 | keep my journal: what I discovered (recorded when it's revealed, with my notes), and records I write myself | remember without bookkeeping | v1 | — | my journal | R12 |
 | PW14 | read my recap of the last session (only what my character knew) and revise it, adding my own context or thoughts, which live in my journal | remember the story my way | v1 | 1: add to it | my recap; my journal | R12, R15 |
 
