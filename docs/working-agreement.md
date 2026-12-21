@@ -2,6 +2,8 @@
 
 ## Design reset (Loren, 2026-12-21; wins over everything below)
 
+Every view is designed and reviewed against [design-principles.md](design-principles.md): Loren's five principles (modal, contextual, personalized, transparent, focused), the rules drawn from Foundry's failures, and the view checklist. Personas: [personas.md](personas.md).
+
 Loren's words, 2026-12-21:
 
 > it has become impossible for me to "try it myself" because setting up the preconditions for something you add to

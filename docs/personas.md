@@ -13,9 +13,28 @@ Draft 3, 2026-12-21, with Loren's answers to questions 2–11 recorded (see "Lor
 
 **Marking:** every point is grounded (cited) unless it's marked *(inferred)*. Frustrations are split in two:
 - **seen in this app:** grounded in the play tests;
-- **known from other VTTs:** inferred, and open question 1 asks Loren which tools and what was hated.
+- **known from other VTTs:** from Loren's account of Foundry VTT and others (answer 1, 2026-12-21).
 
 Each persona has a ranked top three, so a screen can "anticipate the most important task". Each "done" is something that can be observed.
+
+## The five principles (Loren, 2026-12-21; in full, with testable rules and the view checklist, in [design-principles.md](design-principles.md))
+
+Loren: "My primary goal with this current effort is to produce contextually relevant, personalized views for every persona who participates in any capacity in this platform." Every view for every persona is judged against these, in Loren's words:
+
+- **Modal:** "relevant to the current platform context and role"
+- **Contextual:** "shows only information relevant to the current user journey"
+- **Personalized:** "provides an experience that uniquely complements the things that the current user and role would want to know or do"
+- **Transparent:** "the meaning and intent should be patently obvious"
+- **Focused:** "the most important function is front-and-center"
+
+"Foundry, and all other systems, fail on every one of these points. Wanderlust will either be different, or it will not exist at all."
+
+What this means for the designs, from Loren's account:
+- A view is built around what the person is trying to do, never around the domain model ("The UI is carved up along domain model lines rather than being focused on the user's intent").
+- What the person needs for the task is already on screen: no floating windows to shuffle, close and reopen.
+- Each mode shows only its own tools: "When a GM is authoring a map … they should see ONLY tools that help them do that." Players never see design tools.
+- The play map is the player's interface to the game, and it fills the screen: the old fixed-width well, "less than 30% of my UWHD monitor", was "the death knell".
+- "Show me everything I can do" is answered in one place (the old app's planning view), not three tabs.
 
 ## The personas at a glance
 
@@ -38,10 +57,13 @@ Modes 1 to 3 are one person, the GM. They are split because each needs almost th
 
 **Context and devices.** Desktop first (visual-design.md). Prep sittings vary *(inferred)*, and the GM picks up again days later, so the app must open on where they left off.
 
-**Top three, ranked:**
+**Top tasks, ranked:**
 1. First time: get from a new world to a first session they can start, with the least set-up the game needs. Then, every week: find the thing they want to change and change it, in place.
 2. See whether the next session is ready: the party, where they start, what's new.
 3. Add something new (an NPC, a trap, a map) without leaving what they're working on to set up its prerequisites.
+4. Extend a known system with homebrew (a new item, ability or rule) so that it works in play, instead of authoring "enough content to know that a customization exists and then resolve it manually at the table" (design rule 5).
+
+Map authoring shows only map-authoring tools (rule 8); Loren has more to say on it ("more on this later").
 
 Also part of the campaign's design: its milestones, where the party earns advancement (answer 6).
 
@@ -51,7 +73,10 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 - **Not knowing whether a change has reached the game:** publish, then update the run (B2).
 - **Creating doesn't take you into what you made** (M1; item 70, point 2).
 
-**Frustrations known from other VTTs** *(inferred; open question 1)*: losing track of what's live; long forms for stand-ins.
+**Frustrations known from other VTTs** (Loren, answer 1, of Foundry):
+- Homebrew and extensions of a known system are "exquisitely painful", so GMs author just enough to know a customization exists and "then resolve it manually at the table".
+- Media is "scattered all over creation on the file system and it's impossible to find media that I uploaded for a certain purpose".
+- Building systems, worlds and campaigns is "far from a turnkey solution for the average GM".
 
 **Knows:** the game, the rules, the story. "World" and "campaign" are their own words.
 
@@ -62,7 +87,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **How often:** prep before each session *(the cadence is inferred)*; small fixes constantly, sometimes mid-session (scenario 75).
 
-**Done when:** from the campaign's home, a readiness check shows nothing blocking, and they started a session of it and tried the starting map by selecting a character's token (mode 2) without leaving that path.
+**Done when:** their homebrew works in play without being resolved by hand (rule 5); media is found by what it's for (rule 7); and, from the campaign's home, a readiness check shows nothing blocking, and they started a session of it and tried the starting map by selecting a character's token (mode 2) without leaving that path.
 
 **Anti-goals:**
 - managing releases (unless answer 10's per-journey judgement keeps them);
@@ -80,6 +105,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 2. Show and move things on the map: tokens, the shown level, what's revealed.
 3. Improvise: put something on the map, open a door, note a correction, without leaving the session.
 
+**The GM's play map also fills the screen** (rule 9); what shares it with the map is open (design-principles question 2).
+
 **At a table of six** (answer 4): see all six at a glance (present, absent or GM-played, who owes which roll, results landing) without clutter.
 
 **Absent players** (answer 8): the GM's screen shows which characters are GM-played; the GM acts and rolls for those characters (the one exception to players rolling their own dice). When the player joins late they take control at once: open roll requests and the turn pass to them with no steps for the GM, and they see the state as it is.
@@ -93,10 +120,10 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 - **Prep and play tools mixed on one page:** End run first, the clock, a dice roller and corrections (M5).
 - **Dice clutter:** Loren, 2026-12-21: "the GM only sees results, otherwise the GMs screen gets too busy".
 
-**Known from other VTTs** *(inferred)*: hunting through panels mid-scene; waiting on players to find the button.
+**Known from other VTTs** (Loren, answer 1, of Foundry): whatever the GM wants to do "is most likely going to require a view that is not on the screen at the moment", which means shuffling floating windows, "closing one just to have to re-open it later". A one-size-fits-all UI "imposes an unnecessary cognitive burden on the user during normal play at the table".
 
 **Done when:**
-- every in-session action was taken from the play screen without navigating away;
+- every in-session action was taken from the play screen without navigating away, or opening, closing or moving a window (rule 1);
 - every roll they asked for came back without them touching it;
 - they never rolled a present player's dice;
 - they could always tell who was waiting on what;
@@ -121,6 +148,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Who.** One of the GM's players, playing one character, from home (R2). Loren's table: six players, all experienced VTT players (answer 4), so they know VTT conventions and expect them to be quick. Voice is Discord, outside the app (answer 7). Everything happens at the table: players do nothing in the app between sessions (answer 6). Their devices *(inferred: desktop or laptop)*.
 
+**The in-play map view is their interface to the game during play** ("That view is the players interface to the game during play"; rule 9): it fills the screen, ultrawide included.
+
 **Top three, ranked:**
 1. When something's asked of them (a roll, a turn), the screen shows it and what to do, with no searching, and it doesn't scroll away (R18).
 2. See what their character sees, and nothing more.
@@ -135,13 +164,16 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Frustrations seen in this app:** the Tavern has no action (m5); the player's side was barely reachable today.
 
-**Known from other VTTs** *(inferred)*: sheets to learn before playing; fiddly movement.
+**Known from other VTTs** (Loren, answer 1, of Foundry):
+- "where is my spell DC again?": what matters isn't where the player is looking.
+- "show me everything I can do" is "spread across three tabs" (D&D 5e on Foundry).
+- Options shown that "ought not to be present": "Why should I be able to access the sequencer layer as a player?"
 
 **Knows:** their character, and the game as the GM tells it.
 
 **Shouldn't need to know:** worlds, campaigns, runs, versions; any GM tool; where things live.
 
-**Done when:** they joined, played, and rolled when asked, and never asked the GM where a button was.
+**Done when:** they joined, played, and rolled when asked; never asked the GM where a button was; never asked "where is my … again?" (rule 3); found everything they could do in one place (rule 4); saw no GM or design tools (rule 6); and the play map filled their screen (rule 9).
 
 **Anti-goals:** managing anything; seeing the GM's information.
 
@@ -185,7 +217,18 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 ## Loren's answers (2026-12-21)
 
-1. **Which "current VTT systems", and what was hated?** Loren: "i want to dive deep on this question, let's do that after you have recorded my answers to the others". Next.
+1. **Which VTTs, and what was hated?** Loren's answer, word for word (the principles and rules drawn from it are in [design-principles.md](design-principles.md)):
+
+   > We have played primarily on Foundry VTT, but some of us have experience with other VTT systems, like D&D Beyond, Roll20, etc. Foundry is the most complete of any of these solutions but it is far from a turnkey solution for the average GM wanting to explore system building, world building, campaign building. My UI/UX complaints with Foundry are numerous and virulent. The way the UI is constructed means that whatever you want to do as a GM or player, is most likely going to require a view that is not on the screen at the moment, this leads to shuffling floating windows, closing one just to have to re-open it later. The UI is carved up along domain model lines rather than being focused on the user's intent. I am constantly having to ask "where is my spell DC again?" As a GM, trying to create homebrew content or just extensions of a known system, is exquisitely painful, and most of the time I author enough content to know that a customization exists and then resolve it manually at the table. The UI presents options to players that ought not to be present, such as some of the design tools in the left palette. Why should I be able to access the sequencer layer as a player? the way foundry manages media is appalling. It get scattered all over creation on the file system and it's impossible to find media that I uploaded for a certain purpose. Bottom line is the UI/UX is a one-size fits all solution, but it doesn't. It imposes an unnecessary cognitive burden on the user during normal play at the table. This is one of the main drivers for the planning view in the old system: "show me everything I can do". The answer to that question is spread across three tabs in Foundry (D&D 5e). My primary goal with this current effort is to produce contextually relevant, personalized views for every persona who participates in any capacity in this platform. When a GM is authoring a map (more on this later), they should see ONLY tools that help them do that. The interface should be modal for whatever the current user context is. The breaking point for me before this latest redirect, was that the in-play map view was completely inappropriate.  That view is the players interface to the game during play and yet it was confined to a fixed width well that took up less than 30% of my UWHD monitor. That was the death knell that convinced me that we had lost sight of what the player, GM  and spectators need. The primary principles are simple: 
+   >
+   > * modal: relevant to the current platform context and role
+   > * contextual: shows only information relevant to the current user journey 
+   > * personalized: provides an experience that uniquely complements the things that the current user and role would want to know or do
+   > * transparent: the meaning and intent should be patently obvious 
+   > * focused: the most important function is front-and-center.
+   >
+   > Foundry, and all other systems, fail on every one of these points. Wanderlust will either be different, or it will not exist at all.
+
 2. **Who it's for:** "this is platform concern, GM, any system, any world, any campaign, any run".
 3. **First target:** "I want you to purge all current data (worlds, campaigns, runs), we're not carrying forward any baggage". Every GM starts from a new world.
 4. **The real table:** "me as GM, 6 players, no spectators, all experienced VTTRPG players".
@@ -199,7 +242,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 ## Still open
 
-1. Question 1, in depth: which VTTs and what was hated (next).
+1. Map authoring: Loren has more to say ("more on this later").
 2. Versions and publishing (answer 10): settled journey by journey once the use cases show where each approach disrupts.
 3. "Any system" (answer 2) beside "rule-system authoring is out of scope for v1" (visual-design.md): how do they fit? Is v1 one system (Turn of the Century) on a platform built for any?
 
@@ -219,3 +262,7 @@ Draft 1 was reviewed by an independent design reviewer, as a desk review without
 Draft 3 (Loren's answers): the product is a platform for any GM, system, world, campaign or run; no data carried over, so mode 1 starts from a new world; the table is six experienced players with Discord for voice; no between-session play, and advancement at the campaign's milestones; a late player takes over their character from the GM; the spectator is near future; accessibility isn't v1; the "rehearsing" mode is gone, folded into running a session (the modes renumbered 1–6).
 
 Draft 3 review (UX Researcher, brief desk check against Loren's answers): advancement moved to the table (mode 2) and milestones into the campaign's design (mode 1); "version" and "publish" left to answer 10's per-journey judgement instead of hidden in advance; GM-played characters, the handover when a late player joins, and a six-player table at a glance added to mode 2; a whole table onboarding at once (mode 5); character creation and catching up happen at the table; "any system" vs v1's single system added to Still open.
+
+Draft 4 (Loren's answer 1): the five principles (modal, contextual, personalized, transparent, focused) added at the top in Loren's words; "known from other VTTs" frustrations replaced with Loren's account of Foundry, no longer inferred.
+
+Draft 4 review (UX Researcher and UX Architect, desk): rules 4, 5, 9 and 10 reworded to Loren's words and made checkable; the checklist's reset-derived items cited; "version" removed from jargon (answer 10 leaves it open); the GM's play map and the player's "done" tied to rules 6 and 9; seven questions for Loren added to design-principles.md.
