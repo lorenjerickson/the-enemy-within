@@ -150,7 +150,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 **2. Set the scene** (GR12):
 1. Put the party where the story is.
 2. Show them what they see, and only that (GR5).
-3. Bring in the people and creatures who are there.
+3. Bring in the people and creatures who are there (GR5).
 
 **3. Play the world** (GR13):
 1. Speak and act for the people and creatures the party meets, knowing what each wants.
@@ -168,7 +168,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 7. End it with the aftermath clear: who's down, what was won or lost (GR17).
 
 **5. Keep all six involved** (GR2):
-1. See who's quiet, who's waiting and who owes a roll, from the roster's badges; click a player to see their view.
+1. See at a glance who's here, who's waiting and who owes a roll, and look at any player's view (the roster: see "At a table of six").
 2. Give each player their moment (GR18).
 
 **6. Reward progress** (GR9):
@@ -177,7 +177,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **7. Close the session** (GR11):
 1. End at a good stopping point.
-2. Leave the log, the recap draft and what the party set in motion ready (persona 4).
+2. Know tonight's record is kept and the recap drafted, ready for after the session (GA1, GA6; persona 4).
 
 **The GM's play map also fills the screen** (rule 9), shared only with the two drawers below.
 

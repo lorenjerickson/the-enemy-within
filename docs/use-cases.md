@@ -164,6 +164,8 @@ Grouped by the GM's goals at the table (personas.md, persona 3). In goal 4, an e
 
 **4. Run the encounter**
 
+Rolls and rulings (GR3, GR8, under goal 3) are also part of this goal.
+
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GR7 | start rounds (initiative and turns) when combat starts, and end them when it's over | run combat without bookkeeping | v1 | 1: start rounds | whose turn it is; what each can do | R11, R12 |
