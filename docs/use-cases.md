@@ -63,6 +63,7 @@ Binding decisions:
 | SD8 | define advancement: what milestones give, and how a character advances | have the GM award it at the table with no bookkeeping | v1 | 2: what each milestone gives; how a character advances | the advancement table | R12 |
 | SD11 | define character creation: the steps and what each needs | have players make characters with only what the system needs (PF2) | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
 | SD9 | add homebrew to a system already in use | have it take effect in play, not be resolved by hand | v1 | 2: change; see who's affected | the campaigns using it and their next sessions ⚠ | R5 |
+| SD12 | publish a module layered on a parent system: a small addition such as one class (the Mystic: its abilities, actions and advancement), with its own examples (SD4), shared for GMs to add | let a GM play it without hand-crafting it in a run (Loren, 2026-12-21: "it might be the case that the system designer might want to publish a micro-system (or module) that adds a small amount of content based on a parent system. For example, I am playing a Mystic on one of my campaigns, but there is no Foundry module to represent that class, so I've had to, badly, hand-craft the components of that class inside the campaign run (in our terms), it would be nice to allow a system designer to layer system modules like that") | v1? (question 2) | 3: the parent system; what it adds; examples | the parent's building blocks it uses; what it adds | R2, R5, R11 |
 | SD10 | import or export a system | share it, or move it between servers | later | — | — | — |
 
 ⚠ **SD9:** this is where versions bite, because a system change reaches worlds and campaigns that are in play. Approved for now (see the end): in a session with no players the change is live at once, so trying it (SD6) never waits; with players present, the GM chooses now or next session, and is shown what changed. There's no publish step and no "update the run".
@@ -88,6 +89,7 @@ Binding decisions:
 | GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
 | GP18 | plan tonight's session: the likely scenes, the people in them, and my notes, kept with the run | not keep session plans outside the app (R15) | v1 | 2: scenes; notes | where the party is (GP17); the campaign's chapters | R15 |
 | GP19 | keep my own notes on anything (a place, a person, a chapter, a session), where it is, seen only by me | never keep a second notebook (R15) | v1 | 1 | the note beside what it's about | R15 |
+| GP20 | add a designer's module (a class, say) to my world or campaign, from the modules for its system | give a player the character they want without building it myself | v1? (question 2) | 2: pick; where it applies | what it adds; who's affected | R1, R5 |
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
 
@@ -209,6 +211,7 @@ Admin controls never appear in prep or play.
 ## Still open
 
 1. Confirm the ★ top threes, and the GM rankings in personas.md.
+2. **System modules (SD12, GP20):** v1 or later? And where does a GM add one: to a world (every campaign in it), a campaign, or a run? My suggestion: the campaign, so another campaign in the same world isn't changed, with a module able to build on another module, and the versions rule applying as for any system change.
 
 ## Review and what changed
 
