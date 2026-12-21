@@ -48,7 +48,7 @@ staging before the next starts.
   walk's trap save ("You activated a trap (X)! Roll your DEX save."); the walker's save, and telling them, when a
   trigger or hazard goes off as they walk past (F6P6).
   **Approved (Loren, 2026-12-20), in four slices, each summarised first:** F6c1 roll requests and players' checks
-  (m/f6c1), F6c2 roll visibility Y (m/f6c2), F6c3 saves on walking (m/f6c3), F6c4 senses in sight (m/f6c4). Written as
+  (m/f6c1), F6c2 roll visibility Y (m/f6c2; from F6c1: advantage and disadvantage on asked rolls), F6c3 saves on walking (m/f6c3), F6c4 senses in sight (m/f6c4). Written as
   system rules: the interpreter gains `save?` (ask whoever plays the token and wait; the GM's creatures roll at once),
   `replace` and `spend`. A request is identified by its source (what asked, the moment, the token), never the
   attribute: two sources asking the same save are two rolls; only a repeat ask from the same source replaces an
@@ -58,7 +58,16 @@ staging before the next starts.
   the default as today (the GM and the roller see the result); blind is a setting on the check: "the player still makes
   the roll (clicks the button) but they never see the dice or the result"; (d) initiative, roll-offs and saves during a
   round stay in F6e ("okay").
-- **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). Game time
+  **F6c1 built 2026-12-21 (m/f6c1):** the bundle's `check.ask` and `save.ask` rules (steps `check?` and `save?`: a
+  player's character waits for its player, anyone else is rolled now), with given/when/then specs. The API asks a
+  written check of a player's character (it waits; DR18 stays), and the GM asks ad hoc checks and saves (with a DC),
+  blind or not; the server rolls; the player's queue is first asked, first rolled, the rolled one shown until Close,
+  "N more rolls after this one". Blind is the check's own setting (a box on the written check, and on the ad hoc ask);
+  the player sees "This is a blind roll for GM's eyes only" and no dice or total. The GM sees every roll asked (a blind
+  one's dice too). The GM rolls for an absent player through Play as. Deferred: Assist, lock, Search and Hide rolls
+  (F6d); advantage on asked rolls (F6c2); slow present players (F6e). The 3D dice wait for Loren's OK on the package.
+- **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). From F6c1:
+  Assist's advantage, and the lock, Search and Hide rolls, asked through F6c1's roll requests. Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
   play: set health, add or remove an effect, set allegiance, hide or reveal a token, clear an area, run a console
   script (E13). Improvise: a player asks, and the GM settles how it plays out (E12).
@@ -69,7 +78,8 @@ staging before the next starts.
   without stopping the walk (doors, lights, effects, hazards on or off, reveal) and a hazard's damage and effects; harm
   every 6 seconds in a hazard; hidden tokens given away by a passing walker; auras brought up to date by a walk; the
   walker told what went off; hazards catching where a move ends (an end-of-move moment for hazards); walks honouring "once for each creature".
-- **F6e. Encounters and planning.** An encounter on a level, with initiative and a turn order for ties (F1).
+- **F6e. Encounters and planning.** An encounter on a level, with initiative and a turn order for ties (F1). From F6c1: the GM
+  rolling for a slow present player.
   Simultaneous planning on a 6-second timeline per token (F2), all the step kinds (F3), plan dice and the 30-second
   countdown for the last planner (F4).
   Picked up from F6P (docs/spec/f6-parity.md, Deferred): in an encounter, the GM's click on someone who plans this

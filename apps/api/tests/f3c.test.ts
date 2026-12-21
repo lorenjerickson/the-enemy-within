@@ -274,12 +274,12 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const again = await t0.call(`${c}/runs/${r1}/checks/roll`, loren, { method: "POST", json: { at: rat.id, roll: "skill:perception", character: wren } });
       assert.equal(again.body.asked, ask.body.asked, "asked again from the same source: the one roll");
       // Two sources asking the same save are two rolls (Loren); one of them blind.
-      const dart = await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:dex", dc: 12, blind: false } });
-      const spike = await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:dex", dc: 12, blind: true } });
+      const dart = await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:agility", dc: 12, blind: false } });
+      const spike = await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:agility", dc: 12, blind: true } });
       assert.equal(dart.status, 201, JSON.stringify(dart.body));
       assert.notEqual(dart.body.request, spike.body.request);
-      assert.equal((await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:dex", blind: false } })).body.message, "Give the save a DC.");
-      assert.deepEqual((await t0.call(rolls, loren)).body.map((x: any) => [x.roll, x.blind, x.status]), [["skill:perception", true, "waiting"], ["save:dex", false, "waiting"], ["save:dex", true, "waiting"]]);
+      assert.equal((await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:agility", blind: false } })).body.message, "Give the save a DC.");
+      assert.deepEqual((await t0.call(rolls, loren)).body.map((x: any) => [x.roll, x.blind, x.status]), [["skill:perception", true, "waiting"], ["save:agility", false, "waiting"], ["save:agility", true, "waiting"]]);
       assert.equal((await t0.call(rolls, ada)).status, 403, "only the GM sees every roll asked");
       // The player's queue: first asked, first rolled, and how many more.
       let queue = (await t0.call(`${rolls}/mine`, ada)).body;
@@ -293,7 +293,7 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const tracked = (await t0.call(`${c}/runs/${r1}/discoveries/${tracks.body.id}/checks`, loren)).body[0];
       assert.deepEqual([tracked.blind, tracked.rolled.map((x: any) => x.name), tracked.waiting], [true, ["Wren"], []], "her roll settled the written check");
       queue = (await t0.call(`${rolls}/${queue.open.id}/close`, ada, { method: "POST", json: {} })).body;
-      assert.deepEqual([queue.open.roll, queue.open.blind, queue.more], ["save:dex", false, 1]);
+      assert.deepEqual([queue.open.roll, queue.open.blind, queue.more], ["save:agility", false, 1]);
       const dartRolled = (await t0.call(`${rolls}/${queue.open.id}/roll`, ada, { method: "POST", json: {} })).body;
       assert.equal(dartRolled.open.result.total, dartRolled.open.result.faces[0] + dartRolled.open.result.modifier);
       assert.match(dartRolled.open.result.outcome, /^You rolled \d+: you (make|don't make) it\.$/);

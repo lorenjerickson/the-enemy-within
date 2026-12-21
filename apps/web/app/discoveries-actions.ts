@@ -67,7 +67,7 @@ export async function settleObjective(scope: ScopeRef, objectiveId: string, outc
   return r;
 }
 
-export async function rollCheck(scope: ScopeRef, body: { at: string; roll: string; character: string }): Promise<Answer<{ name: string; d20: number; modifier: number; total: number; revealed: { id: string; name: string } | null }>> {
+export async function rollCheck(scope: ScopeRef, body: { at: string; roll: string; character: string }): Promise<Answer<{ name: string; asked: string; waiting: true } | { name: string; d20: number; modifier: number; total: number; revealed: { id: string; name: string } | null }>> {
   const r = await (await playing(scope)).roll(body);
   if (!r.ok) return { ok: false, message: message(r.error) };
   fresh(scope);

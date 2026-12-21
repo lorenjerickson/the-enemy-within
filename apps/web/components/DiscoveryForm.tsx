@@ -392,7 +392,7 @@ function pathLine(x: Path, names: Record<string, string>): string {
     : x.kind === "possession" ? `Getting hold of ${n(x.item)}` : `Equipping ${n(x.item)}`;
   if (!x.check) return `${how}, automatically`;
   const roll = isModifierTarget(x.check.roll) ? targetLabel(x.check.roll) : x.check.roll;
-  return `${how}, on a ${roll} total of ${x.check.to === null ? `${x.check.from} or more` : `${x.check.from} to ${x.check.to}`}`;
+  return `${how}, on a ${roll} total of ${x.check.to === null ? `${x.check.from} or more` : `${x.check.from} to ${x.check.to}`}${x.check.blind ? " (blind)" : ""}`;
 }
 
 /** The map triggers that reveal it, set on each trigger. */
@@ -450,7 +450,7 @@ function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
                 <p className={ROW}><label className={TICK}>Item <Select className="w-auto!" value={x.item} onChange={(e) => put(i, { ...x, item: e.target.value })}>{choices.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></label></p>
               )}
               <p className={ROW}>
-                <label className={TICK}><input type="checkbox" checked={!!x.check} onChange={(e) => put(i, { ...x, check: e.target.checked ? { roll: "skill:perception", from: 12, to: null } : null })} /> Needs a check</label>
+                <label className={TICK}><input type="checkbox" checked={!!x.check} onChange={(e) => put(i, { ...x, check: e.target.checked ? { roll: "skill:perception", from: 12, to: null, blind: false } : null })} /> Needs a check</label>
                 {x.check && (
                   <>
                     <Select className="w-auto!" aria-label="What's rolled" value={x.check.roll} onChange={(e) => put(i, { ...x, check: { ...x.check!, roll: e.target.value } })}>
@@ -459,6 +459,7 @@ function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
                     <label className={TICK}>total from <Input type="number" className="w-20!" value={x.check.from} onChange={(e) => put(i, { ...x, check: { ...x.check!, from: num(e.target.value) } })} /></label>
                     <label className={TICK}>to <Input type="number" className="w-20!" placeholder="and up" value={x.check.to ?? ""} onChange={(e) => put(i, { ...x, check: { ...x.check!, to: e.target.value === "" ? null : num(e.target.value) } })} /></label>
                     <span className={MUTED}>(leave the end empty for &quot;and up&quot;)</span>
+                    <label className={TICK}><input type="checkbox" checked={!!x.check.blind} onChange={(e) => put(i, { ...x, check: { ...x.check!, blind: e.target.checked } })} /> Blind (only you see the result)</label>
                   </>
                 )}
                 {!x.check && <span className={MUTED}>Revealed automatically</span>}
@@ -530,7 +531,8 @@ export function RevealPanel({ scope, discoveryId, cast, reveals }: { scope: Scop
 }
 
 /** F5e2: the checks its paths make in the run: each character's roll (the GM's: all the run's characters are, until F7), the band revealed or nothing. */
-export function RunChecks({ scope, checks, cast }: { scope: ScopeRef; checks: RunCheck[]; cast: { id: string; name: string }[] }) {
+export function RunChecks({ scope, checks, cast, party = [] }: { scope: ScopeRef; checks: RunCheck[]; cast: { id: string; name: string }[]; party?: string[] }) {
+  const players = new Set(party);
   const router = useRouter();
   const confirm = useConfirm();
   const [note, setNote] = useState<string | null>(null);
@@ -538,10 +540,12 @@ export function RunChecks({ scope, checks, cast }: { scope: ScopeRef; checks: Ru
   if (!checks.length) return null;
   const label = (roll: string) => (isModifierTarget(roll) ? targetLabel(roll) : roll);
   const ask = async (c: RunCheck, who: { id: string; name: string }) => {
-    if (!(await confirm({ title: `Ask ${who.name} for a ${label(c.roll)} check (${c.at.name})?`, message: "You roll for your characters. Each character rolls a check once.", confirm: "Allow", cancel: "Cancel" }))) return;
+    const player = players.has(who.id);
+    if (!(await confirm({ title: `Ask ${who.name} for a ${label(c.roll)} check (${c.at.name})?`, message: player ? `Their player rolls it${c.blind ? "; it's blind, so only you see the result" : ""}. Each character rolls a check once.` : "You roll for your characters. Each character rolls a check once.", confirm: "Allow", cancel: "Cancel" }))) return;
     start(async () => {
       const r = await rollCheck(scope, { at: c.at.id, roll: c.roll, character: who.id });
-      setNote(r.ok ? `${r.value.name} rolled ${r.value.total} (${r.value.d20} on the die, ${r.value.modifier >= 0 ? "+" : ""}${r.value.modifier}): ${r.value.revealed ? `revealed ${r.value.revealed.name}` : "revealed nothing"}.` : r.message);
+      // F6c1: a player's character's check waits for its player's Roll.
+      setNote(!r.ok ? r.message : "waiting" in r.value ? `Asked ${r.value.name}'s player to roll.` : `${r.value.name} rolled ${r.value.total} (${r.value.d20} on the die, ${r.value.modifier >= 0 ? "+" : ""}${r.value.modifier}): ${r.value.revealed ? `revealed ${r.value.revealed.name}` : "revealed nothing"}.`);
       if (r.ok) router.refresh();
     });
   };
@@ -554,9 +558,11 @@ export function RunChecks({ scope, checks, cast }: { scope: ScopeRef; checks: Ru
           <ul className={LIST}>
             {cast.map((who) => {
               const done = c.rolled.find((r) => r.character === who.id);
+              const waiting = c.waiting.some((r) => r.character === who.id);
               return (
                 <li key={who.id}>
                   {done ? <span>{who.name} rolled {done.total}: {done.revealed ? done.revealed.name : "nothing"}</span>
+                    : waiting ? <span className={MUTED}>Waiting for {who.name}&apos;s roll</span>
                     : <Button kind="ghost" disabled={busy} onClick={() => void ask(c, who)}>Ask {who.name} to roll</Button>}
                 </li>
               );

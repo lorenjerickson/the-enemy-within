@@ -379,6 +379,9 @@ export class RunChecksController extends RunRevealsController {
     const c = await this.characterOf(s, a.character);
     if (!c) throw invalid("There's no such character in this run.");
     if (a.roll.startsWith("save:") && a.dc === null) throw invalid("Give the save a DC.");
+    const [kind, name] = a.roll.split(":") as [string, string];
+    const known = kind === "skill" ? Object.values(theSystem.skillsByAttribute()).flat() : theSystem.attributes();
+    if (!known.includes(name)) throw invalid(`There's no ${kind === "skill" ? "skill" : "attribute"} called ${name} in ${theSystem.name}.`);
     const player = (await partyOf(this.repos, s)).members.find((m) => m.character.id === a.character);
     return this.ask(s, { character: a.character, name: String(c.fields.name), player: player?.userId ?? null, roll: a.roll, dc: a.dc, blind: a.blind, purpose: a.purpose, source: `adhoc:${newId()}` });
   }
@@ -406,7 +409,7 @@ export class RunChecksController extends RunRevealsController {
     const a = open.answered;
     return {
       open: {
-        id: open.asked.request, name: open.asked.name, roll: open.asked.roll, purpose: open.asked.purpose, formula: `1d20${bonus >= 0 ? "+" : ""}${bonus}`, mode: "normal", blind: open.asked.blind,
+        id: open.asked.request, name: open.asked.name, roll: open.asked.roll, purpose: open.asked.purpose, formula: `1d20${bonus >= 0 ? "+" : ""}${bonus}`, mode: "normal", blind: open.asked.blind, rolled: !!a,
         // Blind (Loren): they still roll, but never see the dice or the result.
         result: a && !open.asked.blind ? { faces: a.faces, modifier: a.modifier, total: a.total, outcome: outcomeOf(open.asked, a.total) } : null,
       },

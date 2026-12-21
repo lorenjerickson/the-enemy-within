@@ -25,13 +25,16 @@ export function duration(seconds: number) {
 /** F6P7: whether an entry is shown in the log: the old app's had no line for reaching a level link or staying. */
 export const inLog = (e: LogEntry) => !(e.what.type === "level-link" && (e.what.how === "reached" || e.what.how === "stayed")) && !(e.what.type === "roll" && e.what.how === "closed");
 
-/** F6c1: a roll's name: "a Perception check", "a dex save". */
+/** F6c1: a roll's name: "a Perception check", "an Agility save". */
 export const rollName = (roll: string) => {
   const [kind, name] = roll.split(":") as [string, string];
-  return kind === "save" ? `a ${name} save` : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name.charAt(0).toUpperCase() + name.slice(1)} check`;
+  const word = name.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word} ${kind === "save" ? "save" : "check"}`;
 };
 /** F6c1: the old roll prompt's words. */
 export const ROLL_WORDS = { roll: "Roll", rolling: "Rolling…", close: "Close", blind: "This is a blind roll for GM's eyes only", rolledForGm: "Rolled for the GM." } as const;
+/** F6c1: what the prompt asks for: what it's for, else "Roll a Perception check for Wren". */
+export const rollPrompt = (r: { name: string; roll: string; purpose: string }) => r.purpose || `Roll ${rollName(r.roll)} for ${r.name}`;
 export const moreRolls = (n: number) => (n > 0 ? `${n} more ${n === 1 ? "roll" : "rolls"} after this one` : "");
 export const modeLabel = (m: "normal" | "advantage" | "disadvantage") => ({ normal: "No advantage", advantage: "Advantage", disadvantage: "Disadvantage" })[m];
 

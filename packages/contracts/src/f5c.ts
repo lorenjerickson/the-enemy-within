@@ -117,7 +117,7 @@ export const RollCheck = z.object({ at: Id, roll: ModifierTarget, character: Id 
 /** F6c1: an ad hoc roll the GM asks of a character on the spot: a check (skill:x, attribute:x) or a save (save:x, with its DC), blind or not. */
 export const AskRoll = z.object({ character: Id, roll: z.string().regex(/^(skill|attribute|save):[a-z_]+$/), dc: z.number().int().min(0).max(99).nullable().default(null), blind: z.boolean().default(false), purpose: z.string().max(200).default("") });
 /** F6c1: a roll request as its player sees it (the old prompt): blind ones never carry their dice or total. */
-export const MyRoll = z.object({ id: z.string(), name: z.string(), roll: z.string(), purpose: z.string(), formula: z.string(), mode: z.enum(["normal", "advantage", "disadvantage"]), blind: z.boolean(),
+export const MyRoll = z.object({ id: z.string(), name: z.string(), roll: z.string(), purpose: z.string(), formula: z.string(), mode: z.enum(["normal", "advantage", "disadvantage"]), blind: z.boolean(), rolled: z.boolean(),
   result: z.object({ faces: z.array(z.number()), modifier: z.number(), total: z.number(), outcome: z.string() }).nullable() });
 export const MyRolls = z.object({ open: MyRoll.nullable(), more: z.number().int().min(0) });
 export type MyRolls = z.infer<typeof MyRolls>;

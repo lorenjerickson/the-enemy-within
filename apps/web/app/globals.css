@@ -463,3 +463,14 @@ ol.grants { padding-left: 1.25rem; }
 .session-list summary, .session-list a.row { gap: 12px; align-items: baseline; cursor: pointer; }
 .session-summary h4 { margin: 12px 0 4px; font-size: .9rem; }
 .session-summary ul { margin: 0; padding-left: 20px; color: var(--wl-text-muted); font-size: .9rem; }
+
+/* F6c1 (the old RollPrompt): the roll asked of a player, over the map; the GM's ask panel and the rolls asked. */
+.play-roll { position: fixed; inset: 0; margin: auto; z-index: 50; height: fit-content; max-width: 420px; }
+.play-roll-total { font-size: 2rem; margin: 4px 0; }
+.play-roll .success { color: var(--color-teal); }
+.play-roll .warning { color: var(--color-amber); }
+.play-dice { display: flex; gap: 8px; margin: 8px 0; }
+.play-die { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--color-line-subtle); border-radius: 8px; font-weight: 700; }
+.play-ask-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.play-dc { width: 4rem; }
+.play-asked li { margin: 4px 0; }

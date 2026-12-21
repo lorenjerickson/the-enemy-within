@@ -1,0 +1,22 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ROLL_WORDS, inLog, logLine, modeLabel, moreRolls, rollName, rollPrompt } from "../lib/runWords.ts";
+
+test("F6c1: the old roll prompt's words", () => {
+  assert.deepEqual([rollName("skill:perception"), rollName("attribute:intellect"), rollName("save:agility"), rollName("skill:sleight_of_hand")],
+    ["a Perception check", "an Intellect check", "an Agility save", "a Sleight Of Hand check"]);
+  assert.equal(rollPrompt({ name: "Wren", roll: "skill:perception", purpose: "" }), "Roll a Perception check for Wren");
+  assert.equal(rollPrompt({ name: "Wren", roll: "save:agility", purpose: "Dodge the darts" }), "Dodge the darts");
+  assert.deepEqual([moreRolls(0), moreRolls(1), moreRolls(2)], ["", "1 more roll after this one", "2 more rolls after this one"]);
+  assert.deepEqual((["normal", "advantage", "disadvantage"] as const).map(modeLabel), ["No advantage", "Advantage", "Disadvantage"]);
+  assert.equal(ROLL_WORDS.blind, "This is a blind roll for GM's eyes only");
+  assert.deepEqual([ROLL_WORDS.roll, ROLL_WORDS.rolling, ROLL_WORDS.close], ["Roll", "Rolling…", "Close"]);
+});
+
+test("F6c1: the GM's log lines for rolls asked and rolled; put away isn't a line", () => {
+  const e = (what: object) => ({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "roll", name: "Wren", roll: "skill:perception", blind: false, total: null, ...what } }) as never;
+  assert.equal(logLine(e({ how: "asked" })), "Asked Wren for a Perception check");
+  assert.equal(logLine(e({ how: "rolled", total: 14 })), "Wren rolled 14 on a Perception check");
+  assert.equal(logLine(e({ how: "rolled", total: 9, blind: true, roll: "save:agility" })), "Wren rolled 9 on an Agility save (blind)");
+  assert.deepEqual([inLog(e({ how: "asked" })), inLog(e({ how: "closed" }))], [true, false]);
+});
