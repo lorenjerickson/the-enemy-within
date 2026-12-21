@@ -1762,7 +1762,9 @@
         "dc": "int",
         "faces": "list<int>",
         "mode": "rollMode",
-        "purpose": "text"
+        "purpose": "text",
+        "source": "text",
+        "blind": "bool"
       },
       "say": "{subject} saves ({attribute}): {kept(faces, mode) + saveBonus(subject, attribute)} vs DC {dc}."
     },
@@ -1827,7 +1829,9 @@
       "fields": {
         "attribute": "attribute",
         "dc": "int",
-        "purpose": "text"
+        "purpose": "text",
+        "source": "text",
+        "blind": "bool"
       },
       "note": "Blocks the action that raised it until SaveRolled answers it."
     },
@@ -2086,7 +2090,9 @@
         "skill": "skill",
         "mode": "rollMode",
         "purpose": "text",
-        "after": "enum(now, round)"
+        "after": "enum(now, round)",
+        "source": "text",
+        "blind": "bool"
       },
       "note": "Like SaveRequested: the player rolls, or the server for the GM's creatures."
     },
@@ -2102,7 +2108,9 @@
         "skill": "skill",
         "faces": "list<int>",
         "mode": "rollMode",
-        "purpose": "text"
+        "purpose": "text",
+        "source": "text",
+        "blind": "bool"
       }
     },
     "Revealed": {
@@ -2226,6 +2234,37 @@
         }
       },
       "fields": {}
+    },
+    "CheckAsked": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "skill": "text",
+        "purpose": "text",
+        "source": "text",
+        "blind": "bool"
+      },
+      "note": "F6c1: a check is asked of a creature (by the GM, on the spot or from a check written on a discovery). Its source names what asked: two sources are two rolls."
+    },
+    "SaveAsked": {
+      "roles": {
+        "subject": {
+          "kind": "creature",
+          "count": "one"
+        }
+      },
+      "fields": {
+        "attribute": "attribute",
+        "dc": "int",
+        "purpose": "text",
+        "source": "text",
+        "blind": "bool"
+      },
+      "note": "F6c1: a save is asked of a creature on the spot (F6c3: by a trap or hazard). Its source names what asked."
     }
   },
   "rules": [
@@ -3894,6 +3933,51 @@
         }
       ],
       "note": "PROPOSED. Current health rises with the maximum; the fold that records max is the system's health kind."
+    },
+    {
+      "id": "check.ask",
+      "when": "CheckAsked",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "check?": {
+            "who": "subject",
+            "skill": "skill",
+            "purpose": "purpose",
+            "source": "source",
+            "blind": "blind"
+          }
+        }
+      ],
+      "note": "F6c1 (the old app's roll requests): a player's character waits for its player, who clicks Roll; anyone else rolls at once. The server rolls either way.",
+      "source": "legacy/apps/web/lib/db/rolls.ts:64 (requestRoll), the functional spec"
+    },
+    {
+      "id": "save.ask",
+      "when": "SaveAsked",
+      "inputs": {
+        "subject": {
+          "kind": "creature"
+        }
+      },
+      "then": [
+        {
+          "save?": {
+            "who": "subject",
+            "attribute": "attribute",
+            "dc": "dc",
+            "purpose": "purpose",
+            "source": "source",
+            "blind": "blind"
+          }
+        }
+      ],
+      "note": "F6c1: an ad hoc save, asked like a check.",
+      "source": "legacy/apps/web/lib/db/rolls.ts:64 (requestRoll), the functional spec"
     }
   ],
   "progression": {
@@ -4626,6 +4710,103 @@
         {
           "notEvent": "EffectApplied"
         }
+      ]
+    },
+    {
+      "name": "A player's character waits for its player",
+      "rolls": true,
+      "given": [
+        {
+          "character": "Wren",
+          "played": true
+        }
+      ],
+      "when": {
+        "event": "CheckAsked",
+        "with": {
+          "subject": "Wren",
+          "skill": "skill:perception",
+          "purpose": "Look around",
+          "source": "adhoc:1",
+          "blind": false
+        }
+      },
+      "then": [
+        {
+          "event": "CheckRequested",
+          "with": {
+            "source": "adhoc:1",
+            "blind": false
+          }
+        }
+      ],
+      "not": [
+        "CheckRolled"
+      ]
+    },
+    {
+      "name": "Anyone else rolls at once",
+      "rolls": true,
+      "given": [
+        {
+          "character": "Guard",
+          "played": false
+        }
+      ],
+      "when": {
+        "event": "CheckAsked",
+        "with": {
+          "subject": "Guard",
+          "skill": "skill:perception",
+          "purpose": "Look around",
+          "source": "adhoc:2",
+          "blind": false
+        }
+      },
+      "then": [
+        {
+          "event": "CheckRolled",
+          "with": {
+            "source": "adhoc:2"
+          }
+        }
+      ],
+      "not": [
+        "CheckRequested"
+      ]
+    },
+    {
+      "name": "A blind save waits for its player, and stays blind",
+      "rolls": true,
+      "given": [
+        {
+          "character": "Wren",
+          "played": true
+        }
+      ],
+      "when": {
+        "event": "SaveAsked",
+        "with": {
+          "subject": "Wren",
+          "attribute": "dex",
+          "dc": 12,
+          "purpose": "Dodge the dart",
+          "source": "adhoc:3",
+          "blind": true
+        }
+      },
+      "then": [
+        {
+          "event": "SaveRequested",
+          "with": {
+            "source": "adhoc:3",
+            "blind": true,
+            "attribute": "dex"
+          }
+        }
+      ],
+      "not": [
+        "SaveRolled"
       ]
     }
   ],
