@@ -51,17 +51,31 @@ Binding decisions:
 - temporary health is spent first;
 - a ray's length comes from the map.
 
+Grouped by the designer's goals (personas.md, persona 1).
+
+**1. Lay the system's foundations**
+
 | Id | As a system designer I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | SD1 | start a system from nothing, or copy an existing one (Turn of the Century), and share it with other GMs | build my own, or extend a known one, for any world | v1 | 2: name; empty or a copy | my systems; what a copy brings | R2, R8 |
 | SD2 | define its building blocks: attributes, skills, senses and vision (darkvision, light), damage types, conditions, duration units, what modifiers can target, data lists (weapons, armour…) | have the game's vocabulary in my words. Today damage types, duration units, modifier targets and attribute lists are hard-coded outside the bundle, and this closes that gap | v1 | per kind: choose the kind; add entries; see where each is used | each kind's entries; where each is used | R2, R11 |
+| SD11 | define character creation: the steps and what each needs | have players make characters with only what the system needs (PF2) | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
+| SD8 | define advancement: what milestones give, and how a character advances | have the GM award it at the table with no bookkeeping | v1 | 2: what each milestone gives; how a character advances | the advancement table | R12 |
+
+**2. Write rules that play themselves**
+
+| Id | As a system designer I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | SD3 ★ | write a rule as a sentence ("when a character is hit, if…, then…"), with formulas and roll types | have the platform offer and resolve it in play | v1 | 3: when; if; then | the events it can react to; the values in scope; the rule in plain words | R5, R11 |
+| SD7 | give each action its requirements, prerequisites and explanation | have players offered only valid actions, explained as they're invoked | v1 | part of SD3 | the explanation the player will see | R11 |
 | SD4 ★ | give a rule examples ("given… when… then…"), and see each pass or fail as I write | know it works before anyone plays it | v1 | 2: example; result | pass or fail, and why | R11 |
 | SD5 | see the whole system as an overview of events and the rules that react to them (the event-storm) | see what triggers what, and find gaps | v1 | — | events, rules, rules without examples | R2, R11 |
 | SD6 ★ | try a rule on a character in a session (GR1) | see it offered, explained and resolved as players will | v1 | 2: open a session; select a token | the rule's explanation as it's invoked | R5, R11 |
-| SD7 | give each action its requirements, prerequisites and explanation | have players offered only valid actions, explained as they're invoked | v1 | part of SD3 | the explanation the player will see | R11 |
-| SD8 | define advancement: what milestones give, and how a character advances | have the GM award it at the table with no bookkeeping | v1 | 2: what each milestone gives; how a character advances | the advancement table | R12 |
-| SD11 | define character creation: the steps and what each needs | have players make characters with only what the system needs (PF2) | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
+
+**3. Extend a system that's in use**
+
+| Id | As a system designer I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | SD9 | add homebrew to a system already in use | have it take effect in play, not be resolved by hand | v1 | 2: change; see who's affected | the campaigns using it and their next sessions ⚠ | R5 |
 | SD12 | create a module on a parent system: a small addition such as one class (the Mystic), with its own building blocks, rules and examples, written in the parent's vocabulary | let a GM play it without hand-crafting it in a run (Loren, 2026-12-21: "it might be the case that the system designer might want to publish a micro-system (or module) that adds a small amount of content based on a parent system. For example, I am playing a Mystic on one of my campaigns, but there is no Foundry module to represent that class, so I've had to, badly, hand-craft the components of that class inside the campaign run (in our terms), it would be nice to allow a system designer to layer system modules like that") | later | 3: the parent system; what it adds; examples | the parent's building blocks it uses; what it adds | R2, R5, R11 |
 | SD13 | publish and share a module, so other GMs can use it | have my Mystic played at other tables | later | 1: share | which systems it fits | R2 |
@@ -72,6 +86,10 @@ Binding decisions:
 
 ## GM preparing (GP)
 
+Grouped by the GM's three layers of prep (personas.md, persona 2: building a world, a campaign in it, a run of it).
+
+**1. Build a world**
+
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GP1 ★ | create a world on a shared system (picked from a list) and land in it | start building at once | v1 | 2: name; pick the system | the new world, and what to do first | R1, R8 |
@@ -80,21 +98,36 @@ Binding decisions:
 | GP4 | add people and creatures (who they are, what they want, their faction and who they answer to) and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
 | GP5 | add items and their media, from the item itself | equip characters and the world | v1 | 2: the item; its image (uploaded or generated) | the item and its media (purpose: item) | R7 |
 | GP6 | add the world's history, lore and rumours, and its secrets, to places, things and people; a campaign's clues and handouts are GP15 | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
+
+**2. Build a campaign in it**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | GP7 | create a campaign in a world, with its start place (where the party's tokens are when a session starts), its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
-| GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used; a rule is shown, not edited ("GMs do not own systems, designers do"), with the system's designer named | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
-| GP9 ★ | see, before I start it, whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
-| GP10 | invite registered users, picked from the platform's user roster, to a campaign run, each with a new or existing character; they become players when they join | have my table of six join | v1 | 2: pick from the roster; character choice | who's invited, joined or waiting | R1 |
-| GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
 | GP14 | shape a campaign's story in the app: its chapters or arcs, and its encounters (who opposes the party, where, how hard) | run the story I planned, with nothing kept in Notion or Obsidian (R15) | v1 | 2: chapter; its encounters | the chapters; the places and people in each | R2 |
 | GP15 | cast the world's people in this campaign's roles, add the people it needs, and plant its clues and handouts | tell this story in this world | v1 | 2: who or what; their role | the world's people; this campaign's roles | R2, R12 |
 | GP16 | change the world for this campaign only (a town burned, a ruler replaced) | tell my story without breaking the world for other campaigns | v1 | 2: what; the change | what the world has, and what this campaign changes | R2 |
-| GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
-| GP18 | plan tonight's session: the likely scenes, the people in them, and my notes, kept with the run | not keep session plans outside the app (R15) | v1 | 2: scenes; notes | where the party is (GP17); the campaign's chapters | R15 |
-| GP19 | keep my own notes on anything (a place, a person, a chapter, a session), where it is, seen only by me | never keep a second notebook (R15) | v1 | 1 | the note beside what it's about | R15 |
 | GP20 | add modules to my world or campaign, from those made for its system, and see what each adds; when two conflict, I resolve it ("the integrator (GM) is required to resolve the conflict, perhaps by removing one version or requesting edits from the system designer") | give a player the character they want without hand-crafting its pieces inside a run | later | 2: pick; where it applies (world or campaign, to revisit) | what each adds; who's affected | R1, R5 |
 | GP21 | ask a module's designer for an edit, such as to resolve a conflict between two modules in my game | get the fix from the person who owns it | later | 2: the module; what I need | the conflict; the designer | R2, R15 |
-| GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
+
+**3. Prepare a run of it**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GP10 | invite registered users, picked from the platform's user roster, to a campaign run, each with a new or existing character; they become players when they join | have my table of six join | v1 | 2: pick from the roster; character choice | who's invited, joined or waiting | R1 |
+| GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
+| GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
+| GP18 | plan tonight's session: the likely scenes, the people in them, and my notes, kept with the run | not keep session plans outside the app (R15) | v1 | 2: scenes; notes | where the party is (GP17); the campaign's chapters | R15 |
+| GP9 ★ | see, before I start it, whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
+
+**Throughout prep**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
+| GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used; a rule is shown, not edited ("GMs do not own systems, designers do"), with the system's designer named | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
+| GP19 | keep my own notes on anything (a place, a person, a chapter, a session), where it is, seen only by me | never keep a second notebook (R15) | v1 | 1 | the note beside what it's about | R15 |
 
 ⚠ **GP8 and GP9:** today a change reaches the game only after publish, then update the run (B2). Approved for now: a change made in prep is in the next session. During a session, it's live at once (GR6).
 
@@ -164,32 +197,70 @@ Grouped by the GM's goals at the table (personas.md, persona 3). In goal 4, an e
 
 ## GM after the session (GA)
 
+Grouped by the GM's goals after the session (personas.md, persona 4).
+
+**1. Remember what happened**
+
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GA1 ★ | read the run's log, where every roll, outcome, award and correction is logged with its time, who did it and the rule, readable by a person and as data | see what actually happened, and prepare | v1 | — | the log, by session and round | R12 |
-| GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
-| GA6 | share a recap with the players (confirmed: Loren, 2026-12-21: "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"): the platform drafts it from the run log, leaving out what only the GM saw and what's still secret, and each player's version holds only what their character knew; I review and edit it in a minute and share it; players see it when they next join (PL3); I keep a private version with the full log, my notes and what the party set in motion; I own both and can revise either, adding context or thoughts | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
-| GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
 | GA3 | replay a session | recap it for the table | later | — | — | — |
 | GA4 | export the campaign as a backup | keep my work safe | later | — | — | — |
 
+**2. Keep the table in the story**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GA6 | share a recap with the players (confirmed: Loren, 2026-12-21: "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"): the platform drafts it from the run log, leaving out what only the GM saw and what's still secret, and each player's version holds only what their character knew; I review and edit it in a minute and share it; players see it when they next join (PL3); I keep a private version with the full log, my notes and what the party set in motion; I own both and can revise either, adding context or thoughts | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
+
+**3. Set the record straight**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
+
+**4. See what the party set in motion**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
+
 ## Player, weekly (PW)
+
+Grouped by the player's goals *(inferred from persona 5's top three, to confirm)*.
+
+**1. Be at the table with my character**
 
 | Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | PW1 | join tonight's session in one step, as soon as the GM has started it, from wherever I land | start on time | v1 | 1 | "Your GM has started the session: Join" | R1 |
-| PW2 ★ | see what my character sees (fog, darkness, darkvision, what's hidden) on a map filling my screen | play from my character's view | v1 | — | the map, full screen | R9 |
 | PW3 ★ | see my character at a glance in the left drawer: health, what I carry, what I can do | never ask "where is my … again?" | v1 | — | my character's context | R3 |
+| PW11 | have my settings remembered (dice, drawers open or closed) | not set things up each time | v1 | — | — | R13 |
+
+**2. Play my character**
+
+| Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| PW2 ★ | see what my character sees (fog, darkness, darkvision, what's hidden) on a map filling my screen | play from my character's view | v1 | — | the map, full screen | R9 |
+| PW12 ★ | know at once when it's my turn or a roll is asked of me | never miss it | v1 | — | the request or turn, kept until answered | R1, R3 |
 | PW4 | see everything I can do in the planning interface, in and out of combat, with suggestions for my character: for a character with two complementary actions, the planning interface suggests the chain | play my character well | v1 | — | only valid actions, each explained | R4, R11, R13, R14 |
 | PW5 | take an action that's offered only when it's valid, and that explains what's required and how it works as I invoke it | act without a handbook | v1 | 2: choose; confirm | the action's explanation | R11 |
-| PW6 | roll when asked: 3D dice, a clear "blind" when it is, and the source named | roll my own dice, and know why | v1 | 1 | the request, kept until answered | R11 |
 | PW7 | move my token | play the scene | v1 | 1: drag | the path, and what it costs | R11 |
+| PW6 | roll when asked: 3D dice, a clear "blind" when it is, and the source named | roll my own dice, and know why | v1 | 1 | the request, kept until answered | R11 |
 | PW8 | see why something happened to my character | not argue about it | v1 | 1 | the explanation | R11 |
-| PW9 | keep my journal: what I discovered (recorded when it's revealed, with my notes), and records I write myself | remember without bookkeeping | v1 | — | my journal | R12 |
+
+**3. Grow and remember**
+
+| Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | PW10 | take the advancement I'm awarded at a milestone, and apply it at the table | grow my character | v1 | 2: choose; confirm | what I can choose | R11, R12 |
-| PW11 | have my settings remembered (dice, drawers open or closed) | not set things up each time | v1 | — | — | R13 |
-| PW12 ★ | know at once when it's my turn or a roll is asked of me | never miss it | v1 | — | the request or turn, kept until answered | R1, R3 |
+| PW9 | keep my journal: what I discovered (recorded when it's revealed, with my notes), and records I write myself | remember without bookkeeping | v1 | — | my journal | R12 |
 | PW14 | read my recap of the last session (only what my character knew) and revise it, adding my own context or thoughts, which live in my journal | remember the story my way | v1 | 1: add to it | my recap; my journal | R12, R15 |
+
+**Before the campaign starts**
+
+| Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | PW13 | take part in session zero: agree tone and boundaries, make my character with the others, and tie it to theirs | start knowing the game and the party | v1 | as GR14 | what's agreed; the other characters | R1, R15 |
 
 ## Player, first time (PF)
