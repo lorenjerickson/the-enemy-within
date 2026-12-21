@@ -185,6 +185,8 @@ Admin controls never appear in prep or play.
 ## Still open
 
 1. Confirm the ★ top threes for the GM running a session and the system designer.
+2. **Finding a user to invite (GP10):** how does a GM find a registered user: by name, by email, or from people they've played with?
+3. **Granting roles (AD1):** who grants the GM and system designer roles? Is it the admin only, at the platform invitation, or can a GM grant GM (as requirement A4 says today)?
 
 ## Review and what changed
 
