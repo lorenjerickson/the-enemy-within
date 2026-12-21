@@ -35,7 +35,7 @@ What this means for the designs, from Loren's account:
 - A view is built around what the person is trying to do, never around the domain model ("The UI is carved up along domain model lines rather than being focused on the user's intent").
 - What the person needs for the task is already on screen: no floating windows to shuffle, close and reopen.
 - Each mode shows only its own tools: "When a GM is authoring a map … they should see ONLY tools that help them do that." Players never see design tools.
-- The play map is the player's interface to the game, and it fills a 16:9 screen: the old fixed-width well, "less than 30% of my UWHD monitor", was "the death knell".
+- The play map is the player's interface to the game, and it fills the screen, 16:9 or wider, never a fixed-width well (Loren, 2026-12-21: "with allowance for wider screens, don't make a 1920px wide well"): the old fixed-width well, "less than 30% of my UWHD monitor", was "the death knell".
 - "Show me everything I can do" is answered in one place (the old app's planning view), not three tabs.
 
 ## The personas at a glance
@@ -60,7 +60,7 @@ The system designer comes first because "a system must exist before" a GM can bu
 
 Loren's decisions that bind what a designer can write: players always roll their own dice; a blind roll is declared on the check; temporary health is always spent first; a ray's length comes from the map, not a system limit.
 
-**Context and devices.** 16:9 desktop. Long design sittings, then small changes found in play *(inferred)*.
+**Context and devices.** Desktop, 16:9 or wider. Long design sittings, then small changes found in play *(inferred)*.
 
 **Top tasks, ranked** *(inferred, to confirm with use cases)*:
 1. Define the system's building blocks (abilities, skills, actions, saves, damage, conditions, advancement) so that the platform can offer "only actions that are valid" and explain them "as it's invoked" (rule 11), with no handbook.
@@ -243,7 +243,7 @@ Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences
 
 **Who.** One of the GM's players, playing one character, from home (R2). Loren's table: six players, all experienced VTT players (answer 4), so they know VTT conventions and expect them to be quick. Voice is Discord, outside the app (answer 7). Everything happens at the table: players do nothing in the app between sessions (answer 6). Their devices *(inferred: desktop or laptop)*.
 
-**The in-play map view is their interface to the game during play** ("That view is the players interface to the game during play"; rule 9): it fills a 16:9 screen.
+**The in-play map view is their interface to the game during play** ("That view is the players interface to the game during play"; rule 9): it fills the screen, 16:9 or wider, never a fixed-width well (Loren, 2026-12-21: "with allowance for wider screens, don't make a 1920px wide well").
 
 **Top three, ranked:**
 1. When something's asked of them (a roll, a turn), the screen shows it and what to do, with no searching, and it doesn't scroll away (R18).
@@ -254,7 +254,7 @@ Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences
 
 **No bookkeeping** (rule 12): the platform keeps their character's numbers and the journal, so play time goes to roleplay. They can see why anything happened to their character (rule 11).
 
-**Their screen in play** (design rule 9): the map fills a 16:9 screen; the left drawer is their character's context, the right drawer the planning interface ("show me everything I can do", in and out of combat; rule 14), with suggestions for playing their character, such as chaining complementary actions (rule 13). Only valid actions are offered, each explaining itself as it's invoked (rule 11). Their journal records what they discover, with notes they add, and records they write themselves; they also own their recap of each session (only what their character knew) and can add their own context or thoughts to it (rule 12).
+**Their screen in play** (design rule 9): the map fills the screen, 16:9 or wider, with no fixed-width well; the left drawer is their character's context, the right drawer the planning interface ("show me everything I can do", in and out of combat; rule 14), with suggestions for playing their character, such as chaining complementary actions (rule 13). Only valid actions are offered, each explaining itself as it's invoked (rule 11). Their journal records what they discover, with notes they add, and records they write themselves; they also own their recap of each session (only what their character knew) and can add their own context or thoughts to it (rule 12).
 
 **Rules they rely on:**
 - They roll their own dice, with the 3D dice. A blind roll says "This is a blind roll for GM's eyes only".

@@ -133,7 +133,7 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 
 ## GM running a session (GR)
 
-The screen: the map fills a 16:9 screen (R9). The left drawer is the selected character's context, or the GM panel when no token is selected. The right drawer is the planning interface.
+The screen: the map fills the screen, 16:9 or wider, never a fixed-width well (R9). The left drawer is the selected character's context, or the GM panel when no token is selected. The right drawer is the planning interface.
 
 Grouped by the GM's goals at the table (personas.md, persona 3). In goal 4, an encounter is any scene where the party is challenged and the outcome is in doubt: a fight, a tense negotiation, a trap or a chase; its rolls and rulings (GR3, GR8) also happen outside encounters, so they sit under goal 3.
 
@@ -241,7 +241,7 @@ Grouped by the player's goals *(inferred from persona 5's top three, to confirm)
 
 | Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| PW2 ★ | see what my character sees (fog, darkness, darkvision, what's hidden) on a map filling my screen | play from my character's view | v1 | — | the map, full screen | R9 |
+| PW2 ★ | see what my character sees (fog, darkness, darkvision, what's hidden) on a map filling my screen, however wide | play from my character's view | v1 | — | the map, full screen | R9 |
 | PW12 ★ | know at once when it's my turn or a roll is asked of me | never miss it | v1 | — | the request or turn, kept until answered | R1, R3 |
 | PW4 | see everything I can do in the planning interface, in and out of combat, with suggestions for my character: for a character with two complementary actions, the planning interface suggests the chain | play my character well | v1 | — | only valid actions, each explained | R4, R11, R13, R14 |
 | PW5 | take an action that's offered only when it's valid, and that explains what's required and how it works as I invoke it | act without a handbook | v1 | 2: choose; confirm | the action's explanation | R11 |
