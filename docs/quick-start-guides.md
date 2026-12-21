@@ -33,7 +33,7 @@ Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 3). Built on the a
 | 1. A system to play | SD1 or SD15, or pick Turn of the Century | the system picker in new world | the shared systems, each with a line on what it is | the world names a system |
 | 2. Build the world | GP1–GP6, GP22 (guide "Build a world") | world home | what the world has, and what's missing for a first campaign | the world has a location with a map, a character or creature placed on it, and its character creation |
 | 3. Build the campaign | GP7, GP15, GP14 (guide "Build a campaign") | campaign home | the campaign's start place, cast and discoveries | the campaign has a start place, a cast and a discovery assigning an objective |
-| 4. Seat the table | GP10, GP11 (guide "Seat the table") | the run's table | who's invited, joined or waiting; their characters | every invited player has joined, or has a character waiting |
+| 4. Seat the table | GP10, GP11 (guide "Seat the table") | the run's table | who's invited, joined or waiting; their characters | at least one invitation is sent, and each invitee has joined or has a character waiting |
 | 5. Try it alone | GR1 | the session, alone | the map as a character's token sees it | the GM has started a session with no players and selected a token |
 | 6. Session zero | GR14, PW13 (guide "Session zero") | the session | what's agreed; the characters | session zero is ended with characters made |
 
