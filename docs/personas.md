@@ -18,7 +18,7 @@ Draft 5, 2026-12-21, with all of Loren's answers recorded (below, and in design-
 
 Each persona has a ranked top three, so a screen can "anticipate the most important task". Each "done" is something that can be observed.
 
-## The five principles (Loren, 2026-12-21; in full, with testable rules and the view checklist, in [design-principles.md](design-principles.md))
+## The principles (Loren, 2026-12-21: five, then truth; in full, with testable rules and the view checklist, in [design-principles.md](design-principles.md))
 
 Loren: "My primary goal with this current effort is to produce contextually relevant, personalized views for every persona who participates in any capacity in this platform." Every view for every persona is judged against these, in Loren's words:
 
