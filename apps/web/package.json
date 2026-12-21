@@ -10,6 +10,7 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
+    "@3d-dice/dice-box-threejs": "^0.0.12",
     "@auth0/nextjs-auth0": "^4.34.0",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.1",
@@ -36,7 +37,7 @@
     "@types/react-dom": "^19",
     "daisyui": "^5.8.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "typescript": "^5"
   }
 }

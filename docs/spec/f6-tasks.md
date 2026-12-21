@@ -65,7 +65,8 @@ staging before the next starts.
   "N more rolls after this one". Blind is the check's own setting (a box on the written check, and on the ad hoc ask);
   the player sees "This is a blind roll for GM's eyes only" and no dice or total. The GM sees every roll asked (a blind
   one's dice too). The GM rolls for an absent player through Play as. Deferred: Assist, lock, Search and Hide rolls
-  (F6d); advantage on asked rolls (F6c2); slow present players (F6e). The 3D dice wait for Loren's OK on the package.
+  (F6d); advantage on asked rolls (F6c2); slow present players (F6e). The 3D dice (@3d-dice/dice-box-threejs, MIT, added with Loren's OK
+  2026-12-21) land on the server's numbers through its predetermined notation ("1d20@17"), checked in a browser.
 - **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). From F6c1:
   Assist's advantage, and the lock, Search and Hide rolls, asked through F6c1's roll requests. Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
