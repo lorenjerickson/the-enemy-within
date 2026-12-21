@@ -333,10 +333,12 @@ Admin controls never appear in prep or play.
 6. **Granting roles (AD1, AD3):** "the admin does when inviting them to join the platform or afterwards".
 7. Loren on the rewrite: "much, MUCH better, keep that persona intent focused perspective moving forward."
 
-## Still open
+## Carried forward (not blocking the approval)
 
-1. Confirm the ★ top threes, and the GM rankings in personas.md.
-2. Confirm the order of the seven GM goals at the table, and the player goals (inferred).
+1. The order of the GM's goals at the table and after the session, and the player goals (inferred); the ★ top threes.
+2. The 11 domain terms where the docs and the model differ (place / Location, map / Level, media / Asset, and so on).
+3. Whether actions (SD7) are part of every system's domain model, or written as neutrally as SD2.
+4. **SD15, a copied system and its original:** a copy stays independent of the original; later changes to the original aren't offered to it. My recommendation, carried into the approval; Loren hasn't said otherwise.
 
 ## Loren's answers on system modules (2026-12-21), word for word
 
