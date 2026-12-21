@@ -101,18 +101,18 @@ No journey: a notice in the view being changed. **When it appears:** a designer 
 | 1. Invite the players | GP10 | the run's table | the user roster; who's invited, joined or waiting | invitations sent |
 | 2. Their characters | GP11 | the character | the world's character creation; who plays it, or a placeholder | each player has a character or a placeholder |
 
-### Prepare the next session (GP17, GA5, GP2, GP4, GP14, GP18)
+### Prepare for where the party is heading (GP17, GP18, GP14, GP2–GP6, GP9)
 
-What a GM actually does between sessions (Loren, 2026-12-21, on the first draft: "this feels like testing, rather than what the GM would actually do"): pick up where the party stopped, prepare where they're heading, and plan the evening. Readiness (GP9) isn't a step: anything that would block the session shows as a warning beside the step it belongs to, with a link to fix it. Trying something as the party will see it (GR1) is offered from any location or map, not as a step.
+What a GM actually does between sessions (Loren, 2026-12-21, on the first draft: "this feels like testing, rather than what the GM would actually do"): see where the party is and what's pulling them, decide where they're likely to go, and get those scenes ready.
 
 **When it appears:** at the end of "Wrap up tonight", and whenever the GM opens a campaign with a session to come.
-**Done when:** the next session is started.
+**Done when:** a plan for the next session exists and what it needs is in place. Anything missing shows as a warning on the step that needs it (GP9), never as a step of its own.
 
 | Step | Use case | View | On screen | Done when |
 |---|---|---|---|---|
-| 1. Where they are, and what they're chasing | GP17, GA5 | the run's progress | where the party stopped; what they've discovered; their open objectives; what they set in motion | (opened) |
-| 2. Prepare where they're heading | GP2, GP4, GP14 | the location they're likely to reach (from their open objectives and where the discoveries lead) | its map; the characters and creatures there; the discoveries to be found and what they grant | each location the party's open objectives lead to has a map |
-| 3. Plan the evening | GP18 (optional) | session plan | likely scenes, the characters in them, my notes | a plan exists |
+| 1. Where they are, and what's pulling them | GP17 | the campaign's story | what they've discovered; their open objectives; what they set in motion (GA5) | (a view) |
+| 2. Where they're likely to go next | GP18 | session plan | likely scenes, the characters in them, my notes | a plan exists |
+| 3. Get those scenes ready | GP2–GP6, GP14 | each scene's location, characters and discoveries | what each planned scene still needs (a map, a character placed, an encounter, a discovery) | every planned scene has what it needs |
 
 ## GM running a session
 
@@ -142,7 +142,7 @@ A journey inside a session: it lives in the right drawer's guide tab, one step a
 
 ## GM after the session
 
-### Wrap up tonight (GA1, GA2, GP19, GA6, GA5, GA7, then "Prepare the next session")
+### Wrap up tonight (GA1, GA2, GP19, GA6, GA5, GA7, then "Prepare for where the party is heading")
 
 **When it appears:** as soon as the GM ends a session.
 **Done when:** the recap is shared and the world reflects what the party did; the next guide is offered.
@@ -154,7 +154,7 @@ A journey inside a session: it lives in the right drawer's guide tab, one step a
 | 3. My thoughts | GP19 (optional) | the note, beside tonight's session | the note | (optional) |
 | 4. The recap | GA6 | the recap | the draft from the log; what's secret; each player's version | the recap is shared |
 | 5. What they set in motion | GA5, GA7 | consequences | what the party did; this campaign's world | each change is applied or dismissed |
-| 6. Next session | "Prepare the next session" | — | — | — |
+| 6. Next session | "Prepare for where the party is heading" | — | — | — |
 
 ## Player
 
@@ -192,6 +192,6 @@ These need no guide; the view anticipates them instead (R1): GR11 (ending the se
 Draft 1 was desk-reviewed by the UX Researcher and UX Architect roles. Changes made:
 - Done-when made observable throughout: "(shown)" became "(opened)"; the spine's last row (not a step) removed; the spine's done-when matched to its guides; "Seat the table" no longer done with no invitations; the first session is done when the player acts or answers, not on a roll (some tables never roll).
 - Fewer clicks: absent players' characters are offered as GM-played; ending the session is one step (no strip); SD9 is a notice, not a journey; GP17 is context on the readiness step, not a step.
-- "Get the next session ready" became "Prepare the next session": what a GM does (where the party is, where they're heading, the evening's plan), not checking and testing; readiness became warnings on the steps, and trying it as the party sees it is offered anywhere (Loren's comment).
+- "Get the next session ready" became "Prepare for where the party is heading": what a GM does (where the party is, where they're likely to go, getting those scenes ready), not checking and testing; readiness became warnings on the steps, and trying it alone was dropped from the guide (Loren's comment).
 - One responsibility per view: session zero's expectations and tone merged; the GM's view of every character moved to the party step.
 - "a tap away" became "one click away" (no touch: mobile is off).
