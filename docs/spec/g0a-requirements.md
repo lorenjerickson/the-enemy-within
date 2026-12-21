@@ -17,7 +17,7 @@ today's code does it.
 
 ## A. People, access and the tenancy
 
-- **A1. Users** with any set of roles (player, gm, admin; spectator later), each granted, none implied by another;
+- **A1. Users** with any set of roles (player, gm, admin, system designer; spectator later), each granted, none implied by another; (system designer added 2026-12-21, Loren: "system designer is a role"; who grants it is to be settled in docs/use-cases.md)
   first start makes the admin GM, once. [t:users, wa:Phase 5b]
 - **A2. Sign-in without passwords** (Auth0): a person gives their email address and signs in with the one-time code
   sent to it; a returning person stays signed in while their saved credential is valid, or until they sign out. The

@@ -1,6 +1,6 @@
 # Personas
 
-Draft 3, 2026-12-21, with Loren's answers to questions 2–11 recorded (see "Loren's answers" below; question 1 is next, in depth); for Loren's review (BACKLOG item W, step 1). Use cases come after the personas are approved.
+Draft 5, 2026-12-21, with all of Loren's answers recorded (below, and in design-principles.md); for Loren's review, comment by comment (BACKLOG item W, step 1). The use cases are in [use-cases.md](use-cases.md).
 
 **Why the product exists.** Loren, 2026-12-21: "This project exists to solve an overabundance of QoL issues with current VTT RPG systems, not add to that problem." Each persona is judged against that: what they must not have to do, wait for, learn or set up matters as much as what they can do.
 
@@ -33,7 +33,7 @@ What this means for the designs, from Loren's account:
 - A view is built around what the person is trying to do, never around the domain model ("The UI is carved up along domain model lines rather than being focused on the user's intent").
 - What the person needs for the task is already on screen: no floating windows to shuffle, close and reopen.
 - Each mode shows only its own tools: "When a GM is authoring a map … they should see ONLY tools that help them do that." Players never see design tools.
-- The play map is the player's interface to the game, and it fills the screen: the old fixed-width well, "less than 30% of my UWHD monitor", was "the death knell".
+- The play map is the player's interface to the game, and it fills a 16:9 screen: the old fixed-width well, "less than 30% of my UWHD monitor", was "the death knell".
 - "Show me everything I can do" is answered in one place (the old app's planning view), not three tabs.
 
 ## The personas at a glance
@@ -106,9 +106,9 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 2. Show and move things on the map: tokens, the shown level, what's revealed.
 3. Improvise: put something on the map, open a door, note a correction, without leaving the session.
 
-**The GM's play map also fills the screen** (rule 9); what shares it with the map is open (design-principles question 2).
+**The GM's play map also fills the screen** (rule 9), shared only with the two drawers below.
 
-**No debate at the table** (rule 11): every outcome shows why (the rule, the roll, its sources), and an action shows how it will resolve before it does.
+**No debate at the table** (rule 11): only valid actions are offered, each explaining what's required and how it works as it's invoked, and every outcome shows why (the rule, the roll, its sources).
 
 **Their screen** (design rule 9): with no token selected the left drawer is the GM panel; selecting a token makes it that character's context. The platform keeps a running log of the run they can examine later (rule 12).
 
@@ -154,7 +154,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Who.** One of the GM's players, playing one character, from home (R2). Loren's table: six players, all experienced VTT players (answer 4), so they know VTT conventions and expect them to be quick. Voice is Discord, outside the app (answer 7). Everything happens at the table: players do nothing in the app between sessions (answer 6). Their devices *(inferred: desktop or laptop)*.
 
-**The in-play map view is their interface to the game during play** ("That view is the players interface to the game during play"; rule 9): it fills the screen, ultrawide included.
+**The in-play map view is their interface to the game during play** ("That view is the players interface to the game during play"; rule 9): it fills a 16:9 screen.
 
 **Top three, ranked:**
 1. When something's asked of them (a roll, a turn), the screen shows it and what to do, with no searching, and it doesn't scroll away (R18).

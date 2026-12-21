@@ -152,7 +152,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 
 | Id | As the admin I want to… | so that I can… | P |
 |---|---|---|---|
-| AD1 | invite a GM to the platform | let them run games | v1 |
+| AD1 | invite a GM or a system designer to the platform (each a role: admin, GM, player, system designer; spectator later) | let them run games or build systems | v1 |
 | AD2 | see who's on the platform, and fix an account | keep it working | later |
 
 Admin controls never appear in prep or play.
