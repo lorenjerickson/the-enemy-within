@@ -80,15 +80,28 @@ Loren's decisions that bind what a designer can write: players always roll their
 
 **Context and devices.** Desktop first (visual-design.md). Prep sittings vary *(inferred)*, and the GM picks up again days later, so the app must open on where they left off.
 
-**Top tasks, ranked:**
-1. First time: get from a new world to a first session they can start, with the least set-up the game needs. Then, every week: find the thing they want to change and change it, in place.
-2. See whether the next session is ready: the party, where they start, what's new.
-3. Add something new (an NPC, a trap, a map) without leaving what they're working on to set up its prerequisites.
-4. Play with homebrew so that it works in play, instead of authoring "enough content to know that a customization exists and then resolve it manually at the table" (design rule 5). Adding homebrew to a system is the system designer's task (SD9), since GMs don't own systems; a GM who also holds the designer role does it as a designer.
+**What a GM is trying to do,** in their own terms (Loren, 2026-12-21: "i would like these to be expressed in what the GM is actually trying to accomplish in GM terms … what does a GM want to do to build a world? a campaign in that world? a run in that campaign?"). Each list is ranked *(the ranking is inferred, to confirm)*.
 
-Map authoring shows only map-authoring tools (rule 8); Loren has more to say on it ("more on this later").
+**Building a world** (the setting, reusable across campaigns; in the model, the world layer):
+1. Lay out the geography: regions, settlements and the places inside them, each with its map where play happens there.
+2. Populate it: the people (who they are, what they want, who they answer to), the factions, and the creatures that live where.
+3. Give it depth the players can uncover: its history, lore, rumours and the secrets it holds, and what can be found where.
+4. Furnish it: the items, treasures and equipment native to it.
 
-Also part of the campaign's design: its milestones, where the party earns advancement (answer 6).
+**Building a campaign in that world** (a story told there; in the model, a campaign layer over the world):
+1. Set the premise: the hook that draws the party in, and where and how they start.
+2. Shape the story: its chapters or arcs, its key scenes and encounters, and the milestones where the party advances and what they earn at each (answer 6).
+3. Cast it: give the world's people their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
+4. Plant what moves it: the clues, discoveries and handouts that lead from one scene to the next, and the traps, puzzles and set pieces along the way.
+5. Adjust the world for this story without breaking it for other campaigns: a town burned, a ruler replaced, a secret moved, here only.
+
+**Preparing a run of that campaign** (this group playing this campaign; in the model, a run layer over the campaign):
+1. Seat the table: invite the players to the run, have their characters made or ready (or a placeholder until they join), and set expectations at a first session (a session zero) *(inferred)*.
+2. Get each next session ready from where the last one ended: where the party is, which scenes are likely tonight, and that their maps, people and secrets are in place.
+3. Follow the threads the party chose and adapt: add what their choices made necessary, and change what no longer fits.
+4. Know where this party is in the story: which chapter, which milestones reached, what they've earned and discovered.
+
+Throughout, homebrew in the system works in play without being resolved by hand (design rule 5). Writing homebrew is the system designer's task ("GMs do not own systems, designers do"); a GM who wants to write it takes that role too. Map authoring shows only map-authoring tools (rule 8).
 
 **Frustrations seen in this app:**
 - **Set-up chains:** a character needs a creature first, and a run needs publishing first, with no link to either (B2, M4). Loren: "setting up the preconditions … requires so much heavy lifting".
@@ -123,10 +136,13 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Context.** One screen and their attention: the story, six people, the rules. Players may be absent at the start; the GM plays their characters until they join and take over (answer 8). Session length *(inferred)*.
 
-**Top three, ranked** *(the ranking is inferred, to confirm)*:
-1. Ask the right player for the right roll, and see the result land.
-2. Show and move things on the map: tokens, the shown level, what's revealed.
-3. Improvise: put something on the map, open a door, note a correction, without leaving the session.
+**What a GM is trying to do at the table,** in GM terms *(the ranking is inferred, to confirm)*:
+1. Set the scene: put the party where the story is, show them what they see, and describe it.
+2. Run the encounter: who acts when, what each can do, and the consequences landing (damage, effects, conditions) without the GM doing the arithmetic.
+3. Call for rolls and rule fairly: ask the right player for the right check, and have the result and its why plain to everyone.
+4. Play the world: speak and act for the people and creatures the party meets, and for absent players' characters.
+5. Reward and reveal: hand out what the party discovers, and advancement at a milestone.
+6. Improvise when the party goes off the map: add a person, a creature or a hazard, or change a door, without stopping the game.
 
 **The GM's play map also fills the screen** (rule 9), shared only with the two drawers below.
 
@@ -163,10 +179,10 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Who.** The same GM, once the session ends.
 
-**Top three, ranked** *(the order is inferred, to confirm)*:
-1. See what happened: the recap, with the numbers (R15) and playback.
-2. Fix what went wrong (corrections).
-3. Note what's next for the following session's prep.
+**What a GM is trying to do after the session,** in GM terms *(the order is inferred, to confirm)*:
+1. Remember what happened: the run log tells the story of the session (scenes, choices, rolls, outcomes), not just the numbers.
+2. Set the record straight: fix a ruling or a number that went wrong.
+3. See what the party set in motion: the threads left open, the people they angered or helped, what they're likely to do next; this feeds the next session's prep (persona 2).
 
 (Advancement is awarded at the table, at the campaign's milestones: persona 3.)
 
@@ -305,5 +321,7 @@ Draft 4 review (UX Researcher and UX Architect, desk): rules 4, 5, 9 and 10 rewo
 Rules 11 and 12 review (UX Researcher, desk): rule 12 limited to players' bookkeeping, not notes they choose to write; three questions (the journal, the GM's bookkeeping, preview vs. rule lookup) added to design-principles.md.
 
 Draft 5 (Loren's second round of answers): system designer added as persona 7; spectator left out; play screen = full map with left (character or GM panel) and right (planning) drawers on 16:9; personalized = settings plus suggestions; only valid, self-explaining actions; the journal and the GM's run log.
+
+GM goals in GM terms (Loren's comment): persona 2's goals rewritten in three layers (world, campaign, run) matching the model's world, campaign and run layers; personas 3 and 4 likewise.
 
 Personas renumbered (Loren's comment): the system designer is persona 1, because a system must exist before a GM builds a world; the GM is 2–4, players 5–7. Earlier drafts' numbers in this history refer to the old order.
