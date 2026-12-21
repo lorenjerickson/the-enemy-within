@@ -121,7 +121,9 @@ export type RunEvent =
  * own, rolled at once). `source` names what asked (a check at a thing, an ad hoc ask): two sources are two rolls, and
  * a repeat ask from the same source before it's rolled keeps the one asked. `roll`: skill:x, attribute:x or save:x.
  */
-export type RollAskedEvent = { type: "RollAsked"; request: string; source: string; character: string; name: string; player: string | null; roll: string; purpose: string; dc: number | null; blind: boolean; by: string };
+export type RollAskedEvent = { type: "RollAsked"; request: string; source: string; character: string; name: string; player: string | null; roll: string; purpose: string; dc: number | null; blind: boolean; by: string;
+  /** F6c2: advantage or disadvantage (the GM's, else the system's); older requests have none: normal. */
+  mode?: "normal" | "advantage" | "disadvantage" };
 /** F6c1: the server rolled it (two d20s for the d20 test; the first kept unless advantage or disadvantage). */
 export type RollAnsweredEvent = { type: "RollAnswered"; request: string; name: string; roll: string; source: string; blind: boolean; faces: number[]; modifier: number; total: number; by: string };
 export type RollClosedEvent = { type: "RollClosed"; request: string; by: string };

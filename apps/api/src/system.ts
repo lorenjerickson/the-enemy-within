@@ -16,6 +16,7 @@ import { equipmentRules } from "@wanderlust/engine/system/equipment";
  * modifier list is empty.
  */
 type Health = { max: number; current: number; temporary: number };
+type Mode = "normal" | "advantage" | "disadvantage";
 type Being = { name: string; attributes: Record<string, number>; statuses: never[]; mods: never[]; items: never[]; concentratingOn: never[]; health: Health };
 
 const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], alive: (c: unknown) => (c as Being).health.current > 0, ...possession };
@@ -49,18 +50,35 @@ export const theSystem = {
   },
   /** F6c1: asks a roll of a creature through the system (its check.ask and save.ask rules): "waits" for a player's
    * character (the system's CheckRequested or SaveRequested), else the faces the server rolled for it now. */
-  askRoll(scores: Record<string, number>, played: boolean, roll: string, source: string, blind: boolean, dc: number | null): { waits: true } | { waits: false; faces: number[] } {
+  askRoll(scores: Record<string, number>, played: boolean, roll: string, source: string, blind: boolean, dc: number | null, mode: Mode | null = null): { waits: true; mode: Mode } | { waits: false; faces: number[]; mode: Mode } {
     const [kind, name] = roll.split(":") as [string, string];
     const subject = { ...being(scores), played };
-    const event = kind === "save" ? { type: "SaveAsked", subject, attribute: name, dc: dc ?? 0, purpose: "", source, blind } : { type: "CheckAsked", subject, skill: roll, purpose: "", source, blind };
+    const event = kind === "save" ? { type: "SaveAsked", subject, attribute: name, dc: dc ?? 0, purpose: "", source, blind, mode } : { type: "CheckAsked", subject, skill: roll, purpose: "", source, blind, mode };
     const out = sysPlayed.handle(event).events;
-    if (out.some((e) => e.type === "CheckRequested" || e.type === "SaveRequested")) return { waits: true };
+    const asked = out.find((e) => e.type === "CheckRequested" || e.type === "SaveRequested");
+    if (asked) return { waits: true, mode: asked.mode as Mode };
     const rolled = out.find((e) => e.type === "CheckRolled" || e.type === "SaveRolled");
     if (!rolled) throw new Error(`The system answered a ${kind} asked with no roll.`);
-    return { waits: false, faces: rolled.faces as number[] };
+    return { waits: false, faces: rolled.faces as number[], mode: rolled.mode as Mode };
   },
-  /** F6c1: a d20 test's total from its faces (the system's d20Test: the first kept, no advantage yet) and bonus. */
-  d20Total: (faces: number[], bonus: number): number => sys.rollType("d20Test", "1d20", [faces[0]!]).total + bonus,
+  /** F6c2: the mode the system gives a roll from what grants advantage or disadvantage (the GM's ask starts on it). */
+  presetMode(scores: Record<string, number>, roll: string): Mode {
+    return (theSystem.askRoll(scores, true, roll, "preset", false, 0) as { mode: Mode }).mode;
+  },
+  /** F6c2: a d20 test's total from its two faces, the mode (the first kept, the higher, the lower) and the bonus. */
+  d20Total: (faces: number[], bonus: number, mode: Mode = "normal"): number => sys.rollType("d20Test", "2d20", faces.slice(0, 2), mode).total + bonus,
+  /** F6c2 (the old prompt's breakdown): where each part of a roll's formula comes from. */
+  rollParts(scores: Record<string, number>, roll: string): { formula: string; source: string }[] {
+    const [kind, name] = roll.split(":") as [string, string];
+    const cap = (s: string) => s.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    const c = being(scores);
+    const attrs = kind === "skill" ? Object.entries(lists.skill.byAttribute).filter(([, ss]) => ss.includes(name)).map(([a]) => a) : [name];
+    const best = attrs.reduce<string | null>((b, a) => (b === null || sys.formula("attrMod")(c, a) > sys.formula("attrMod")(c, b) ? a : b), null);
+    const parts = [{ formula: "1d20", source: `${cap(name)} ${kind === "save" ? "save" : "check"}` }];
+    const bonus = theSystem.rollBonus(scores, roll);
+    if (best && bonus !== 0) parts.push({ formula: String(bonus), source: `${cap(best)} ${scores[best] ?? 10} (${bonus > 0 ? "+" : ""}${bonus})` });
+    return parts;
+  },
   /** The server's two d20s for a d20 test (the system rolls them for anyone who doesn't wait for a player). */
   /** A health roll (the system's `health` roll type): each die as it lands, the number added, the total. */
   rollHealth: (dice: string) => sys.rollType("health", dice),

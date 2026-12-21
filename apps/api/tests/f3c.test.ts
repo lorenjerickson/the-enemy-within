@@ -309,6 +309,20 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.ok(!herLog.includes('"type":"check"'), "the blind check's total isn't in her log");
       assert.ok(!herLog.includes('"type":"roll"'), "roll lines are the GM's");
       await t0.call(`${rolls}/${blind.open.id}/close`, ada, { method: "POST", json: {} });
+      // F6c2 (Loren): the GM gives advantage or disadvantage; the ask starts on the system's (nothing grants one yet).
+      assert.deepEqual((await t0.call(`${rolls}/preset?character=${wren}&roll=skill:perception`, loren)).body, { mode: "normal" });
+      for (const mode of ["advantage", "disadvantage"] as const) {
+        await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "skill:stealth", blind: false, mode } });
+        const open = (await t0.call(`${rolls}/mine`, ada)).body.open;
+        assert.deepEqual([open.mode, open.parts[0]], [mode, { formula: "1d20", source: "Stealth check" }]);
+        const done = (await t0.call(`${rolls}/${open.id}/roll`, ada, { method: "POST", json: {} })).body.open.result;
+        const [a, b] = done.faces;
+        assert.equal(done.faces.length, 2, "both dice");
+        assert.equal(done.faces[done.kept], mode === "advantage" ? Math.max(a, b) : Math.min(a, b), `${mode}: the ${mode === "advantage" ? "higher" : "lower"} is kept`);
+        assert.equal(done.total, done.faces[done.kept] + done.modifier);
+        assert.equal((await t0.call(rolls, loren)).body.at(-1).mode, mode);
+        await t0.call(`${rolls}/${open.id}/close`, ada, { method: "POST", json: {} });
+      }
 
       // Leaving is refused while a session is being played.
       await t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: "session-1-open", command: { type: "open-session" } } });
