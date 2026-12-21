@@ -1,6 +1,6 @@
 # Quick-start guides
 
-Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 3). Built on the approved [use-cases.md](use-cases.md) (Loren, 2026-12-21: "use cases are approved"), [personas.md](personas.md) and [design-principles.md](design-principles.md) ("R" numbers are its rules). The design reset: "Every use case with more than one step has a visible, navigable quick-start guide."
+Accepted by Loren "for now", 2026-12-21 ("this works for now"); the three questions below are carried forward. Draft 1, 2026-12-21 (BACKLOG item W, step 3). Built on the approved [use-cases.md](use-cases.md) (Loren, 2026-12-21: "use cases are approved"), [personas.md](personas.md) and [design-principles.md](design-principles.md) ("R" numbers are its rules). The design reset: "Every use case with more than one step has a visible, navigable quick-start guide."
 
 ## How every guide works
 

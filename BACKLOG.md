@@ -239,7 +239,7 @@ systems, not add to that problem." No more code until these are fulfilled:
 10. Every UI/UX design choice is reviewed with the relevant agents, with supporting persona context.
 11. When Loren approves the Figma designs, Figma is the source of truth for UI/UX again.
 
-**Progress.** Steps 1 and 2: `docs/personas.md` and `docs/use-cases.md` on branch `design/journeys`, with the design rules in `docs/design-principles.md`. Use cases approved by Loren, 2026-12-21 ("use cases are approved"). Personas: drafted with Loren's comments applied, not yet approved. Step 2 done. Carried forward (in use-cases.md): goal orders, the 11 domain terms, SD7's neutrality. Next: step 3, a quick-start guide for each multi-step use case, then the journey-based Figma designs (steps 4–11).
+**Progress.** Steps 1 and 2: `docs/personas.md` and `docs/use-cases.md` on branch `design/journeys`, with the design rules in `docs/design-principles.md`. Use cases approved by Loren, 2026-12-21 ("use cases are approved"). Personas: drafted with Loren's comments applied, not yet approved. Step 2 done. Carried forward (in use-cases.md): goal orders, the 11 domain terms, SD7's neutrality. Step 3: `docs/quick-start-guides.md`, accepted by Loren 2026-12-21 ("this works for now"), three questions carried forward. Next: the journey-based Figma designs (steps 4–11), awaiting Loren's go.
 
 <a id="item-69"></a>
 ### 69. Parity check: authoring, characters and session tools against the old app
