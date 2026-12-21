@@ -8,7 +8,8 @@ Draft 5, 2026-12-21, with all of Loren's answers recorded (below, and in design-
 - **Product decisions:** the working agreement and its design reset, the green-field plan and scenarios ([greenfield-scenarios.md](greenfield-scenarios.md)), and the productization strategy.
 - **How the old app was used:** the playtest notes R1–R19 (2026-11-25) and the Phase 2 play session (2026-12-04). R2 says "All players are remote".
 - **Play tests:** Loren's of 2026-12-17 (BACKLOG item 70) and today's walkthrough ([ux-assessment-2026-12-21.md](ux-assessment-2026-12-21.md), whose findings are cited as B1, M5 and so on).
-- **Roles:** admin, GM, player, spectator (left out for now), and system designer (a role, Loren, 2026-12-21). The app also has invitations, the Tavern, and the GM's "Play as".
+- **Roles:** admin, GM, player, spectator (left out for now), and system designer (a role, Loren, 2026-12-21).
+- **User and player are separate** (Loren, 2026-12-21: "it might be necessary to separate the concept of a player from a user. I realized that inviting a new user to a campaign run is conflating two separate activities: user registration and joining a run, I think it would be better for the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)"). A user is a registered account; a player is a user who has joined a campaign run. The app also has invitations, the Tavern, and the GM's "Play as".
 - **Loren's standing rules:** players roll their own dice; roll results are either blind (only the GM sees them) or seen by the player and the GM.
 
 **Marking:** every point is grounded (cited) unless it's marked *(inferred)*. Frustrations are split in two:
@@ -44,7 +45,7 @@ What this means for the designs, from Loren's account:
 | 2 | **GM: running a session** | Runs a session for six remote players, or alone to try out prep by selecting any character's token, without leaving the play screen | Grounded |
 | 3 | **GM: after the session** | Recaps, corrects, awards and plans next week | Grounded in part (corrections, playback, R15); the rest inferred |
 | 4 | **Player: weekly** | Plays one character from home; knows when it's their turn and what's asked, with nothing to learn but the game | Grounded |
-| 5 | **Player: first time** | From the invitation to their first roll | Grounded (B1, M6, m5) |
+| 5 | **Player: first time** | A registered user, invited by the GM to a campaign run, from that invitation to their first roll | Grounded (B1, M6, m5; Loren on users and players) |
 | 6 | **Player: absent, late or dropped** | Misses tonight, arrives late, or reconnects mid-session, and catches up | Grounded in part (GM-plays, playback); mid-session joining inferred |
 | — | **Constraints, not personas** | The platform admin; accessibility | See below |
 | 7 | **System designer** | Creates the rule system a world and campaign are played on | Grounded (Loren, 2026-12-21); needs inferred |
@@ -189,10 +190,10 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 ## 5. Player: first time
 
-**Who.** Someone invited to the game for the first time. After the purge (answer 3), every player at Loren's table is a first-time player at once: the first session onboards a whole table of six together.
+**Who.** A registered user invited by a GM to a campaign run for the first time, where they become a player. Registration is separate: the admin invites a user to the platform first; then a GM invites that registered user to a run. Loren, 2026-12-21: "it might be necessary to separate the concept of a player from a user. I realized that inviting a new user to a campaign run is conflating two separate activities: user registration and joining a run, I think it would be better for the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)". After the purge (answer 3), every player at Loren's table is a first-time player at once: the first session onboards a whole table of six together.
 
 **Top three, ranked:**
-1. Open the invitation, and be in.
+1. Open the GM's invitation to the run, and be in (already registered, from the admin's platform invitation).
 2. Have their character, or make it at the table (answer 6: everything happens at the table), with only what the game needs.
 3. Reach the table and make their first roll.
 
@@ -200,7 +201,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 - An invitation is the only way in, sent from a cramped row (M6).
 - After accepting, they join "from their home page" or the Tavern, which offer no action (m5).
 
-**Done when:** from the invitation email to their first roll in the session, they never had to choose a world, campaign or run.
+**Done when:** from the GM's invitation to their first roll in the session, they never had to choose a world, campaign or run.
 
 ## 6. Player: absent, late or dropped
 

@@ -28,14 +28,14 @@ Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [pers
 ## The journey from nothing (v1's spine)
 
 A GM alone goes from a new system or world to a session six players can play:
-0. Be invited to the platform and sign in (AD1).
+0. The admin invites the users to the platform: the GM and the six (AD1); each registers (PF0). Registration is separate from joining a run: Loren, 2026-12-21, "the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)".
 1. Pick a shared system, such as Turn of the Century (systems "are meant to be shared across worlds"). Or branch off to design one (SD1–SD6), then come back; that's the system designer's journey, not every GM's.
 2. Create a world on it (GP1).
 3. Add a starting place with a map, the people and creatures, and what's there to discover (GP2–GP6).
 4. Create the campaign and its milestones (GP7), and prepare the party's characters or placeholders (GP11).
 5. Check readiness (GP9).
 6. Start a session and try it alone by selecting a token (GR1).
-7. Invite the six players (GP10).
+7. Invite the six registered users to the campaign's run, where they become players (GP10).
 8. The players arrive, have characters and make their first rolls (PF1–PF3).
 9. Play (GR2 onward).
 
@@ -80,7 +80,7 @@ Binding decisions:
 | GP7 | create a campaign in a world, with its start place (where the party's tokens are when a session starts), its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
 | GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
 | GP9 ★ | see, before I start it, whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
-| GP10 | invite players to the campaign by email, each with a new or existing character | have my table of six join | v1 | 2: emails; character choice | who's invited, joined or waiting | R1 |
+| GP10 | invite registered users to a campaign run, each with a new or existing character; they become players when they join | have my table of six join | v1 | 2: pick the users; character choice | who's invited, joined or waiting | R1 |
 | GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
@@ -135,7 +135,8 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 
 | Id | As a first-time player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| PF1 | open my invitation and be signed up and joined in one go | play without set-up | v1 | 2: open; sign in | what I'm joining, and with whom | R1 |
+| PF0 | register from the admin's invitation to the platform | have an account a GM can invite to a run | v1 | 2: open; sign in | who invited me, and to what | R1 |
+| PF1 | open the GM's invitation to a run and be in it, as a player | play without set-up | v1 | 1: accept | what I'm joining, and with whom | R1 |
 | PF2 | have my character ready, or make it at the table with only what the system needs | play my first session | v1 | as the system defines | the system's character steps | R3, R11 |
 | PF3 | reach the table and make my first roll | learn how it works by doing it | v1 | 1 | as PW6 | R11 |
 | PF4 | be in the session with the other five when the GM starts it | have the whole table begin at once | v1 | — | who's here | R1 |
@@ -152,7 +153,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 
 | Id | As the admin I want to… | so that I can… | P |
 |---|---|---|---|
-| AD1 | invite a GM or a system designer to the platform (each a role: admin, GM, player, system designer; spectator later) | let them run games or build systems | v1 |
+| AD1 | invite a user to the platform by email, with the roles they need (GM, system designer, admin); a user becomes a player only by a GM's invitation to a run | let people register, separately from joining a run | v1 |
 | AD2 | see who's on the platform, and fix an account | keep it working | later |
 
 Admin controls never appear in prep or play.
