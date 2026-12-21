@@ -168,7 +168,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 7. End it with the aftermath clear: who's down, what was won or lost (GR17).
 
 **5. Keep all six involved** (GR2):
-1. See who's quiet, who's waiting and who owes a roll.
+1. See who's quiet, who's waiting and who owes a roll, from the roster's badges; click a player to see their view.
 2. Give each player their moment (GR18).
 
 **6. Reward progress** (GR9):
@@ -185,7 +185,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **Their screen** (design rule 9): with no token selected the left drawer is the GM panel; selecting a token makes it that character's context. The platform keeps a running log of the run they can examine later (rule 12).
 
-**At a table of six** (answer 4): see all six at a glance (present, absent or GM-played, who owes which roll, results landing) without clutter.
+**At a table of six** (answer 4): a small roster of the six, each with a status badge only: here, absent or GM-played, owes a roll, their turn. No results or numbers in the roster. Clicking a player shows their view, as selecting their token does (Loren, 2026-12-21: "there should be a small roster component with badges for current status, the GM can click on a roster member to see their view. we need to be careful here about disclosing too much info that might not be relevant").
 
 **Absent players** (answer 8): the GM's screen shows which characters are GM-played; the GM acts and rolls for those characters (the one exception to players rolling their own dice). When the player joins late they take control at once: open roll requests and the turn pass to them with no steps for the GM, and they see the state as it is.
 

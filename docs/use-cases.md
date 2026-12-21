@@ -174,7 +174,7 @@ Grouped by the GM's goals at the table (personas.md, persona 3). In goal 4, an e
 
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GR2 ★ | see all six players at a glance: who's here, who's absent or GM-played, who owes which roll, results landing | always know who's waiting on what | v1 | — | the GM panel | R1, R3 |
+| GR2 ★ | see all six at a glance in a small roster with status badges only (here, absent or GM-played, owes a roll, their turn), and click a player to see their view, as in GR1; no results or numbers in the roster (Loren, 2026-12-21: "there should be a small roster component with badges for current status, the GM can click on a roster member to see their view. we need to be careful here about disclosing too much info that might not be relevant") | always know who's waiting on what, without clutter | v1 | 1: click a player for their view | the roster's badges | R1, R3, R16 |
 | GR18 | give each player their moment: see who's had little to do, and turn the scene to them | keep all six engaged | v1 | — | who's been quiet | R1, R13 |
 
 **6. Reward progress**
