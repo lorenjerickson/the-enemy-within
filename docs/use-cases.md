@@ -1,6 +1,6 @@
 # Use cases
 
-Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [personas.md](personas.md) and [design-principles.md](design-principles.md). "R" numbers are the design rules there.
+Draft 2, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [personas.md](personas.md) and [design-principles.md](design-principles.md). "R" numbers are the design rules there.
 
 **Format.** "As a ‹persona› I want to ‹X› so that I can ‹Y›". Each use case also gives:
 - **P:** priority, either v1 or later;
@@ -32,11 +32,11 @@ A GM alone goes from a new system or world to a session six players can play:
 1. A system exists first (Loren, 2026-12-21: "the GMs first journey is building a world, but a system must exist before that, it might be best to move system designer to the first persona"). Either a system designer has made one (SD1–SD6), or the GM picks one already on the platform: Turn of the Century is a bundle in the engine package, not in the database, so the purge left it in place. Today it is the only system and no world records which system it uses; GP1 makes the choice visible as a pick from the shared systems.
 2. Create a world on it (GP1).
 3. Add a starting place with a map, the people and creatures, and what's there to discover (GP2–GP6).
-4. Create the campaign and its milestones (GP7), and prepare the party's characters or placeholders (GP11).
+4. Create the campaign: its premise, start place and milestones (GP7), its story's chapters and encounters (GP14), and its cast and clues (GP15); prepare the party's characters or placeholders (GP11).
 5. Check readiness (GP9).
 6. Start a session and try it alone by selecting a token (GR1).
 7. Invite the six registered users to the campaign's run, where they become players (GP10).
-8. The players arrive, have characters and make their first rolls (PF1–PF3).
+8. Session zero: the players arrive, agree tone and expectations, make their characters together and make their first rolls (GR14, PW13, PF1–PF3).
 9. Play (GR2 onward).
 
 The whole spine is one quick-start guide: "From nothing to your first session".
@@ -110,7 +110,6 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 | GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
 | GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
 | GR14 | hold a session zero: set expectations, tone and boundaries with the table, make characters together, and tie them to each other | start the campaign with everyone agreed and the party connected | v1 | 4: expectations; tone and boundaries; characters; ties between them | the table; the characters; what's agreed, kept with the campaign | R1, R15 |
-| PW13 | take part in session zero: agree tone and boundaries, make my character with the others, and tie it to theirs | start knowing the game and the party | v1 | as GR14 | what's agreed; the other characters | R1, R15 |
 | GR12 | set the scene: put the party where the story is, and show them what they see | start each scene without set-up | v1 | 2: where; reveal | the map as the party sees it | R1, R9 |
 | GR13 | speak and act for the people and creatures the party meets | play the world | v1 | 1: select them | their context in the left drawer | R1, R3 |
 | GR11 | end the session | have the run log captured | v1 | 1 | — | R12 |
@@ -142,6 +141,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 | PW10 | take the advancement I'm awarded at a milestone, and apply it at the table | grow my character | v1 | 2: choose; confirm | what I can choose | R11, R12 |
 | PW11 | have my settings remembered (dice, drawers open or closed) | not set things up each time | v1 | — | — | R13 |
 | PW12 ★ | know at once when it's my turn or a roll is asked of me | never miss it | v1 | — | the request or turn, kept until answered | R1, R3 |
+| PW13 | take part in session zero: agree tone and boundaries, make my character with the others, and tie it to theirs | start knowing the game and the party | v1 | as GR14 | what's agreed; the other characters | R1, R15 |
 
 ## Player, first time (PF)
 
