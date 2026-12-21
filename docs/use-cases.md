@@ -93,7 +93,7 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GP1 ★ | create a world on a shared system (picked from a list) and land in it | start building at once | v1 | 2: name; pick the system | the new world, and what to do first | R1, R8 |
-| GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have maps ready wherever the action can happen | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
+| GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have maps ready for the stories set there | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
 | GP3 | edit a map: levels, walls, doors, light, hazards, triggers | have it behave in play as I intend | v1 | per tool: choose the tool; draw or place; see it as a token would | the map filling the screen; one tool set at a time | R8, R9 |
 | GP4 | add people and creatures (who they are, what they want, their faction and who they answer to) and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
 | GP5 | add items and their media, from the item itself | equip characters and the world | v1 | 2: the item; its image (uploaded or generated) | the item and its media (purpose: item) | R7 |
