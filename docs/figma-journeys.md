@@ -17,8 +17,8 @@ Figma: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=30
 | 0 | Home · first run | GM | A welcome, one line on what a world is, and "Create a world" | Right drawer: the spine, on step 1 "A system to play" |
 | 1 | New world | GM | The name field, then "Played on": shared systems as cards with one line each (Turn of the Century is selected) | Right drawer: "Build a world", step 1, marked as part of the spine's step 2 |
 | 2 | World home | GM | First missing thing first ("Harbour Ward has no map yet", with "Add the map"), then one tile each for locations, characters and creatures, character creation, items and discoveries, each with a count and what's missing | "Build a world", step 2 |
-| 3 / 3b | Location · Harbour Ward (and its ultrawide check) | GM | The map fills the screen, with its header and scale. A notice reads "no walls or light yet, so tokens see everything", with "Make the map behave". Below: "Place a character or creature" and "See it as the party will" | "Build a world", step 3 |
-| 4 | Map editor | GM | Only map tools: a rail with walls, light and areas, opened on walls. Also the walls tools, the token's view, and "Done" | "Build a world", step 3 |
+| 3 / 3b | Location · Harbour Ward (and its ultrawide check) | GM | The map fills the screen, with its header and scale. A notice reads "no lighting yet", with "Add illumination". Below: "Place a character or creature" and "See it as the party will" | "Build a world", step 3 |
+| 4 | Map editor | GM | The map on its background, with the old app's layers panel (top first, each with show or hide), opened on the Lighting layer: global illumination (dark to bright) and light sources (point or directional, range, flicker; click the map to place one). Also the token's view, the scale measurement, and "Done" | "Build a world", step 3 |
 | 5 | Character creation | GM | The steps a player follows, and a preview "as a player will see it" | "Build a world", step 7 |
 | 6 | New campaign | GM | Name, premise, and where it starts (a world location, or add one for this campaign) | "Build a campaign", step 1 |
 | 7 | Campaign home · set-up | GM | Sections for set-up and for the party's progress (one view, Loren: "one view"). The first missing thing comes first ("Nothing moves the story yet", with "Add a discovery"), then tiles for start place, cast, discoveries, milestones and the table | "Build a campaign", step 3 |
@@ -37,7 +37,7 @@ Figma: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=30
 | New world | Create world | Location |
 | World home | Add the map, or the Locations tile | Location |
 | World home | The Character creation tile | Character creation |
-| Location | Make the map behave | Map editor |
+| Location | Add illumination | Map editor |
 | Map editor | Done | Location |
 | Location | See it as the party will | Session, alone |
 | Session, alone | End | Location |
@@ -46,6 +46,30 @@ Figma: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=30
 | Campaign home | The Cast tile | Cast |
 | Campaign home | The table tile | The run's table |
 | The run's table | Start session | Session zero |
+
+## The map editor follows the old app
+
+Loren, 2026-12-21: "i'm not really sure I like the "make the map behave", I think this will confuse the GM, what is a misbehaving anyway? why just call the task what it is: add illumination, also note that most maps will start with a background layer and won't be constructed on a blank canvas with walls and doors. This was working very well in the old app and should be preserved."
+
+The old app's editor (legacy/apps/web, the location's map view) is the baseline:
+- The map fills the screen, drawn layer by layer over its background.
+- A docked panel lists the layers, top first: Notes, VFX, Lighting, Sounds, Hazards, Triggers, Secrets, Tokens, Structure, Tiles, Templates, Grid, Map, Background. Each has an eye to show or hide it.
+- Choosing a layer opens its editor below the list ("Lighting layer", for example).
+- The Lighting layer has:
+  - a global illumination slider, from dark to bright;
+  - light sources (point or directional), with range, direction and spread, and flicker;
+  - "Click the map to place a light", then each light listed with on or off, a name, and remove.
+
+Changed for the principles, for Loren:
+- **The task names the layer:** "Add illumination" opens the editor on the Lighting layer, so the GM doesn't pick it from fourteen layers (R1).
+- **The guide sits in the right drawer**, so the layers panel docks on the left.
+- **Everything else** is the old app's layout, tools and names.
+
+**In Figma:**
+- Loren's link points at "Next on this map", the notice on the Location frame. It now reads "This map has no lighting yet, so every token sees all of it", with "Add illumination".
+- The Map editor frame is rebuilt on the old editor's layers panel, and opens on the Lighting layer.
+- "Build a world" step 3 is now "Add illumination" in every guide.
+- Every map on the page starts from a background layer, the map image already in the file (from the Locations screens), instead of drawn room outlines. That image is a scene illustration, not a top-down map, so it's a placeholder until a real map is added.
 
 ## Built from the design system, and gaps
 
@@ -80,7 +104,7 @@ The UX Researcher and UX Architect desk-reviewed the page once, against views.md
 - **World home's banner** stays as designed. This frame shows the state before a first campaign's minimum is met. Once it's met, views.md's "first missing thing" rule makes the banner the next thing, "Start a campaign".
 - **Text size:** the reviewer read about 9–10 px from half-scale screenshots. The frames use the Redesign styles (Small 12 px, Body 13 px, and Caption 10 px for labels only), and the look is fixed. A minimum size or contrast change is a design-system question for Loren, not a journey-page change.
 - **The guide tab first in session zero:** this follows "Which tab is shown first" in quick-start-guides.md (a step is waiting and nothing is asked of the GM).
-- **The fog's hard edge:** a placeholder for what a token sees. The real edge comes from the map's walls and light.
+- **The fog's hard edge:** a placeholder for what a token sees. The real edge comes from the map's structure and lighting.
 - **Reopening the guide:** "Hide guide" collapses the drawer to the panel icon in the top bar. That collapsed state isn't drawn yet.
 
 **Loren's answers (2026-12-21):**

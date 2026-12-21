@@ -131,7 +131,7 @@ Rules for every view:
   - A location with no map opens on uploading or generating one.
 - **Anticipates:**
   - with no map, making one;
-  - a map with no walls or light, "Make the map behave";
+  - a map with no lighting, "Add illumination";
   - nothing placed, placing a character or creature.
 - **Arrive / leave:**
   - in: from World home, a scene in Session plan, or a discovery's "where it's found" (1);
@@ -140,10 +140,10 @@ Rules for every view:
 - **One click away:** "See it as the party will" (Session, alone, GR1).
 
 ### Map editor
-- **Responsibility:** makes the map behave (walls, light, areas).
+- **Responsibility:** edits the map's layers over its background.
 - **For:** GM (GP3).
-- **Shows:** only map tools, one set at a time (R8); the map as a token would see it.
-- **Anticipates:** it opens on the tool set that's missing, walls first.
+- **Shows:** the map on its background layer (uploaded or generated; never a blank canvas); the layers, top first, each shown or hidden, as in the old app; the selected layer's tools only (R8); the map as a token would see it.
+- **Anticipates:** it opens on the layer the task needs, named as the task: "Add illumination" opens the Lighting layer. Structure (walls and doors) is there when the map needs it, not first.
 - **Arrive / leave:** Location (1) → back to Location (1, or automatic when done).
 - **Guide:** "Build a world", step 3.
 
