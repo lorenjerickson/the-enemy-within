@@ -355,10 +355,10 @@ Session zero is a state of Session, not a view of its own:
 
 **Views that serve two personas:** Character, Character creation and Session; the recap has a view for each. Each shows the other persona only what that persona may see (R6). A player never sees GM-only text, secrets or other characters' private data.
 
-## Questions for Loren
+## Loren's answers (2026-12-21)
 
-1. **Campaign home** covers the story before play and during play, as one view whose responsibility is seen at two times. Proposed: keep one view, with its Shows in two sections, set-up and progress. Or split it into two views?
-2. **Session zero** is a state of Session, with what's agreed in the left drawer. Proposed: keep it a state, since it reuses the map and roster and a view of its own would add a transition with no new responsibility. Or its own view?
+1. **Campaign home** is one view, with its Shows in two sections, set-up and progress: "one view".
+2. **Session zero** is a state of Session: "a state".
 
 ## Review and what changed
 
