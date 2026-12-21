@@ -103,7 +103,7 @@ No journey: a notice in the view being changed. **When it appears:** a designer 
 
 ### Prepare for where the party is heading (GP17, GP18, GP14, GP2–GP6, GP9)
 
-What a GM actually does between sessions (Loren, 2026-12-21, on the first draft: "this feels like testing, rather than what the GM would actually do"): see where the party is and what's pulling them, decide where they're likely to go, and get those scenes ready.
+What a GM actually does between sessions (Loren, 2026-12-21, on the first draft: "this feels like testing, rather than what the GM would actually do"): see where the party is and what's pulling them, decide where they're likely to go, and get those scenes ready. Trying a location as the party will see it (GR1) is offered from any location or map, not as a step.
 
 **When it appears:** at the end of "Wrap up tonight", and whenever the GM opens a campaign with a session to come.
 **Done when:** a plan for the next session exists and what it needs is in place. Anything missing shows as a warning on the step that needs it (GP9), never as a step of its own.
@@ -192,6 +192,6 @@ These need no guide; the view anticipates them instead (R1): GR11 (ending the se
 Draft 1 was desk-reviewed by the UX Researcher and UX Architect roles. Changes made:
 - Done-when made observable throughout: "(shown)" became "(opened)"; the spine's last row (not a step) removed; the spine's done-when matched to its guides; "Seat the table" no longer done with no invitations; the first session is done when the player acts or answers, not on a roll (some tables never roll).
 - Fewer clicks: absent players' characters are offered as GM-played; ending the session is one step (no strip); SD9 is a notice, not a journey; GP17 is context on the readiness step, not a step.
-- "Get the next session ready" became "Prepare for where the party is heading": what a GM does (where the party is, where they're likely to go, getting those scenes ready), not checking and testing; readiness became warnings on the steps, and trying it alone was dropped from the guide (Loren's comment).
+- "Get the next session ready" became "Prepare for where the party is heading": what a GM does (where the party is, where they're likely to go, getting those scenes ready), not checking and testing; readiness became warnings on the steps, and trying a location as the party sees it is offered from any location or map (Loren's comment).
 - One responsibility per view: session zero's expectations and tone merged; the GM's view of every character moved to the party step.
 - "a tap away" became "one click away" (no touch: mobile is off).
