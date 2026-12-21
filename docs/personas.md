@@ -139,31 +139,45 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **Context.** One screen and their attention: the story, six people, the rules. Players may be absent at the start; the GM plays their characters until they join and take over (answer 8). Session length *(inferred)*.
 
-**What a GM is trying to do at the table,** in GM terms, as goals with the sub-goals beneath them (Loren, 2026-12-21, on the earlier list: "these feel like parts of a whole, or a single goal: run the encounter, with an. intent driven focus, rework this section like you did the previous GM section identify the top level goals and sub-goals beneath them"). *The ranking is inferred, to confirm.*
+**What a GM is trying to do at the table,** in GM terms, as goals with the sub-goals beneath them, in the order a session runs (Loren, 2026-12-21, on the earlier flat list: "these feel like parts of a whole, or a single goal: run the encounter, with an. intent driven focus, rework this section like you did the previous GM section identify the top level goals and sub-goals beneath them"). *Which goals matter most is inferred, to confirm: running the encounter (4) and playing the world (3).*
 
-**1. Run the encounter** (a fight, a tense negotiation, a trap, a chase: any scene where the party is challenged and the outcome is in doubt):
-1. Start it: who's in it and who acts when (GR7), with the scene already set (goal 2).
-2. Know, for whoever's acting, what they can do now, with only valid actions offered (rule 11).
-3. Call for the right roll from the right player: blind or seen by the player and the GM, and named by its source, so they roll their own dice (GR3).
-4. Have the consequences land without doing the arithmetic: damage, effects, conditions, who's down (rule 12).
-5. Rule fairly: the result and its why are plain to everyone, so there's no debate; and correct it on the spot when it's wrong (GR8).
-6. End it, and return to the story.
+**1. Open the session and bring everyone in** (GR1, GR15):
+1. Start with the party where they left off.
+2. See who's here, and take over absent players' characters (GR4).
+3. Hand a character back the moment its player arrives (PL1).
+4. Remind the table where things stand: the recap (GA6).
 
-The same calls for rolls and fair rulings happen outside an encounter too: a check at a locked door, a lie to a guard.
+**2. Set the scene** (GR12):
+1. Put the party where the story is.
+2. Show them what they see, and only that (GR5).
+3. Bring in the people and creatures who are there.
 
-**2. Tell the story:**
-1. Set the scene: put the party where the story is, show them what they see, and describe it (GR12, GR5).
-2. Play the world: speak and act for the people and creatures the party meets, as they'd act, knowing what they want (GR13).
-3. Reveal what they find, to whoever found it, into their journal (GR10).
-4. Improvise when the party goes off the map: add a person, a creature or a hazard, or change a door, without stopping the game (GR6).
+**3. Play the world** (GR13):
+1. Speak and act for the people and creatures the party meets, knowing what each wants.
+2. Respond to what the party tries: call for a check when the outcome is in doubt, with the result and its why plain to everyone (GR3, GR8). A check at a locked door or a lie to a guard needs no encounter.
+3. Reveal discoveries to whoever found them, into their journal (GR10).
+4. Improvise off the map: add a person, a creature or a hazard, or change a door, without stopping the game (GR6).
 
-**3. Keep the whole table playing:**
-1. See all six at a glance: who's here, who's quiet, who's waiting on a roll or a turn (GR2).
-2. Look after absent players' characters (the GM plays and rolls for them), and hand each back the moment its player arrives (GR4, PL1).
+**4. Run the encounter** (a fight, a tense negotiation, a trap, a chase: any scene where the party is challenged and the outcome is in doubt):
+1. Start it: who's involved and who acts when (GR7).
+2. Know whose turn it is and what each can do, for the party and for my side; only valid actions are offered (rule 11).
+3. Play my side's turns (GR16).
+4. Call for the rolls it needs (attacks, saves, checks), blind when it matters; players roll their own dice (GR3).
+5. Have the consequences land (damage, effects, conditions) without arithmetic, and show why (rule 12).
+6. Rule fairly, and correct a wrong ruling on the spot (GR8).
+7. End it with the aftermath clear: who's down, what was won or lost (GR17).
 
-**4. Move the party forward:**
-1. Award advancement when they reach a milestone, at the table (GR9).
-2. Know where they are in the story as it happens: the chapter, and what's left of tonight's plan (GP17, GP18).
+**5. Keep all six involved** (GR2):
+1. See who's quiet, who's waiting and who owes a roll.
+2. Give each player their moment (GR18).
+
+**6. Reward progress** (GR9):
+1. Recognise a milestone, and award what it gives.
+2. Know where the party is in the story as it happens: the chapter, and what's left of tonight's plan (GP17, GP18).
+
+**7. Close the session** (GR11):
+1. End at a good stopping point.
+2. Leave the log, the recap draft and what the party set in motion ready (persona 4).
 
 **The GM's play map also fills the screen** (rule 9), shared only with the two drawers below.
 

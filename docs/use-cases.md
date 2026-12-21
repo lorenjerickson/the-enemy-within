@@ -102,22 +102,65 @@ Binding decisions:
 
 The screen: the map fills a 16:9 screen (R9). The left drawer is the selected character's context, or the GM panel when no token is selected. The right drawer is the planning interface.
 
+Grouped by the GM's goals at the table (personas.md, persona 3). In goal 4, an encounter is any scene where the party is challenged and the outcome is in doubt: a fight, a tense negotiation, a trap or a chase; its rolls and rulings (GR3, GR8) also happen outside encounters, so they sit under goal 3.
+
+**1. Open the session and bring everyone in**
+
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GR1 | start a session, alone or with players (the party's tokens at the campaign's start place), and select any token to see exactly what it sees and act as it | try my prep, or run the game | v1 | 2: start; select | the map as that token sees it; its drawer | R1, R9 |
-| GR2 ★ | see all six players at a glance: who's here, who's absent or GM-played, who owes which roll, results landing | always know who's waiting on what | v1 | — | the GM panel | R1, R3 |
-| GR3 ★ | ask one or more players for a roll, blind or seen by the player and me | have them roll their own dice, with the results coming to me | v1 | 2: who; what | the request's source and purpose; results only, no dice clutter | R11 |
+| GR15 | open the session: the party where they left off, who's here and who isn't, and the recap in front of the table | start where we stopped, with everyone caught up | v1 | 1: start | who's here; the recap (GA6); where the party is | R1, R12 |
 | GR4 | play an absent player's character, acting and rolling for it, until they join | keep the session going | v1 | 1: mark it GM-played | which characters are GM-played | R1 |
-| GR5 ★ | show and move things: tokens, the shown level, reveals, doors | run the scene | v1 | — | only play tools | R6, R8 |
-| GR6 | improvise: put a creature or a hazard on the map, or change a door, without leaving the session | respond to the table | v1 | 2: what; where | what I'm adding, and where | R1 |
-| GR7 | start rounds (initiative and turns) when combat starts, and end them when it's over | run combat without bookkeeping | v1 | 1: start rounds | whose turn it is; what each can do | R11, R12 |
-| GR8 | see why any outcome happened (the rule, the roll, the sources), and correct it if it's wrong | end debate, and fix mistakes | v1 | 1: open the outcome | the explanation; Correct | R11 |
-| GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
-| GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
-| GR14 | hold a session zero: set expectations, tone and boundaries with the table, make characters together, and tie them to each other | start the campaign with everyone agreed and the party connected | v1 | 4: expectations; tone and boundaries; characters; ties between them | the table; the characters; what's agreed, kept with the campaign | R1, R15 |
+
+**2. Set the scene**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | GR12 | set the scene: put the party where the story is, and show them what they see | start each scene without set-up | v1 | 2: where; reveal | the map as the party sees it | R1, R9 |
+| GR5 ★ | show and move things: tokens, the shown level, reveals, doors | run the scene | v1 | — | only play tools | R6, R8 |
+
+**3. Play the world**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | GR13 | speak and act for the people and creatures the party meets | play the world | v1 | 1: select them | their context in the left drawer | R1, R3 |
+| GR3 ★ | ask one or more players for a roll, blind or seen by the player and me | have them roll their own dice, with the results coming to me | v1 | 2: who; what | the request's source and purpose; results only, no dice clutter | R11 |
+| GR8 | see why any outcome happened (the rule, the roll, the sources), and correct it if it's wrong | end debate, and fix mistakes | v1 | 1: open the outcome | the explanation; Correct | R11 |
+| GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
+| GR6 | improvise: put a creature or a hazard on the map, or change a door, without leaving the session | respond to the table | v1 | 2: what; where | what I'm adding, and where | R1 |
+
+**4. Run the encounter**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GR7 | start rounds (initiative and turns) when combat starts, and end them when it's over | run combat without bookkeeping | v1 | 1: start rounds | whose turn it is; what each can do | R11, R12 |
+| GR16 | play my side's turns: the people and creatures opposing or helping the party, with what each can do | run my side as fast as the players run theirs | v1 | per turn: choose; act | whose turn; only valid actions, each explained | R1, R11 |
+| GR17 | end the encounter with the aftermath clear: who's down, what was won or lost, and back to the story | move on without tidying up | v1 | 1: end | the aftermath | R12 |
+
+**5. Keep all six involved**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GR2 ★ | see all six players at a glance: who's here, who's absent or GM-played, who owes which roll, results landing | always know who's waiting on what | v1 | — | the GM panel | R1, R3 |
+| GR18 | give each player their moment: see who's had little to do, and turn the scene to them | keep all six engaged | v1 | — | who's been quiet | R1, R13 |
+
+**6. Reward progress**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
+
+**7. Close the session**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
 | GR11 | end the session | have the run log captured | v1 | 1 | — | R12 |
+
+**Before the campaign starts**
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GR14 | hold a session zero: set expectations, tone and boundaries with the table, make characters together, and tie them to each other | start the campaign with everyone agreed and the party connected | v1 | 4: expectations; tone and boundaries; characters; ties between them | the table; the characters; what's agreed, kept with the campaign | R1, R15 |
 
 ## GM after the session (GA)
 
