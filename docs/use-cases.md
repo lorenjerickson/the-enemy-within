@@ -29,7 +29,7 @@ Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [pers
 
 A GM alone goes from a new system or world to a session six players can play:
 0. The admin invites the users to the platform: the GM and the six (AD1); each registers (PF0). Registration is separate from joining a run: Loren, 2026-12-21, "the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)".
-1. Pick a shared system, such as Turn of the Century (systems "are meant to be shared across worlds"). Or branch off to design one (SD1–SD6), then come back; that's the system designer's journey, not every GM's.
+1. A system exists first (Loren, 2026-12-21: "the GMs first journey is building a world, but a system must exist before that, it might be best to move system designer to the first persona"). Either a system designer has made one (SD1–SD6), or the GM picks one already on the platform: Turn of the Century is a bundle in the engine package, not in the database, so the purge left it in place. Today it is the only system and no world records which system it uses; GP1 makes the choice visible as a pick from the shared systems.
 2. Create a world on it (GP1).
 3. Add a starting place with a map, the people and creatures, and what's there to discover (GP2–GP6).
 4. Create the campaign and its milestones (GP7), and prepare the party's characters or placeholders (GP11).

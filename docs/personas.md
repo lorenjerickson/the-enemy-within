@@ -41,21 +41,42 @@ What this means for the designs, from Loren's account:
 
 | # | Persona or mode | One line | Basis |
 |---|---|---|---|
-| 1 | **GM: preparing** | First builds a world and campaign from nothing; then gets each next session ready, mostly by finding and changing things | Grounded |
-| 2 | **GM: running a session** | Runs a session for six remote players, or alone to try out prep by selecting any character's token, without leaving the play screen | Grounded |
-| 3 | **GM: after the session** | Recaps, corrects, awards and plans next week | Grounded in part (corrections, playback, R15); the rest inferred |
-| 4 | **Player: weekly** | Plays one character from home; knows when it's their turn and what's asked, with nothing to learn but the game | Grounded |
-| 5 | **Player: first time** | A registered user, invited by the GM to a campaign run, from that invitation to their first roll | Grounded (B1, M6, m5; Loren on users and players) |
-| 6 | **Player: absent, late or dropped** | Misses tonight, arrives late, or reconnects mid-session, and catches up | Grounded in part (GM-plays, playback); mid-session joining inferred |
+| 1 | **System designer** | Creates the rule system a world and campaign are played on | Grounded (Loren, 2026-12-21); needs inferred |
+| 2 | **GM: preparing** | First builds a world and campaign from nothing; then gets each next session ready, mostly by finding and changing things | Grounded |
+| 3 | **GM: running a session** | Runs a session for six remote players, or alone to try out prep by selecting any character's token, without leaving the play screen | Grounded |
+| 4 | **GM: after the session** | Recaps, corrects, awards and plans next week | Grounded in part (corrections, playback, R15); the rest inferred |
+| 5 | **Player: weekly** | Plays one character from home; knows when it's their turn and what's asked, with nothing to learn but the game | Grounded |
+| 6 | **Player: first time** | A registered user, invited by the GM to a campaign run, from that invitation to their first roll | Grounded (B1, M6, m5; Loren on users and players) |
+| 7 | **Player: absent, late or dropped** | Misses tonight, arrives late, or reconnects mid-session, and catches up | Grounded in part (GM-plays, playback); mid-session joining inferred |
 | — | **Constraints, not personas** | The platform admin; accessibility | See below |
-| 7 | **System designer** | Creates the rule system a world and campaign are played on | Grounded (Loren, 2026-12-21); needs inferred |
 | — | **Not yet personas** | Spectator (left out for now), co-GM, GM of several tables | Open questions |
 
-Modes 1 to 3 are one person, the GM. They are split because each needs almost the opposite from a screen: prep has time and wants depth, the live table has no time and wants the one thing that's needed now.
+The system designer comes first because "a system must exist before" a GM can build a world (Loren, 2026-12-21: "the GMs first journey is building a world, but a system must exist before that, it might be best to move system designer to the first persona"). Personas 2 to 4 are one person, the GM. They are split because each needs almost the opposite from a screen: prep has time and wants depth, the live table has no time and wants the one thing that's needed now.
 
-## 1. GM: preparing
+## 1. System designer
 
-**Who.** Any GM, of any world, campaign or run, played on a shared system: the product is a platform (Loren, answer 2). "GMs do not own systems, designers do" (Loren, 2026-12-21): a GM picks a system for a world; changing it is the system designer's work (persona 7), even when the same user holds both roles. Loren is one: a GM with six experienced VTT players (answer 4). Nothing is carried over: current data is purged and every GM starts from a new world (answer 3), so the first journey is building one; after that, most prep is finding and changing things in what they've built.
+**Who.** A role on the platform, like GM and player (Loren, 2026-12-21: "system designer is a role"): someone who creates a rule system "to support a world and campaign" (Loren, 2026-12-21: "I'm going to expand the scope of this effort to include creation of a system … another persona for you to document: the system designer, and all the accompanying use cases"). The designer owns the system ("GMs do not own systems, designers do"); a role; one person may hold both the GM and system designer roles; Loren's frustration with Foundry is that it is "far from a turnkey solution for the average GM wanting to explore system building". What exists today (on main): the Turn of the Century system is a bundle (`packages/engine/src/system/turn-of-the-century-v1.json`, plan in [spec/sys-tasks.md](spec/sys-tasks.md)) that declares events, rules (when, inputs, where, let, if, then, else), formulas, roll types, data lists and given/when/then specs, validated on load. The platform keeps possession and geometry; the system owns rules and words. The adopted design for authoring it is proposal A (typed kinds and sentence rules) plus two things from C (an event-storm overview and given/when/then tests); the editing surface was left for later, so today the bundle is written by hand. Gaps the designer's use cases need closed: damage types, duration units, modifier targets and attribute lists are still hard-coded outside the bundle.
+
+Loren's decisions that bind what a designer can write: players always roll their own dice; a blind roll is declared on the check; temporary health is always spent first; a ray's length comes from the map, not a system limit.
+
+**Context and devices.** 16:9 desktop. Long design sittings, then small changes found in play *(inferred)*.
+
+**Top tasks, ranked** *(inferred, to confirm with use cases)*:
+1. Define the system's building blocks (abilities, skills, actions, saves, damage, conditions, advancement) so that the platform can offer "only actions that are valid" and explain them "as it's invoked" (rule 11), with no handbook.
+2. Try a rule on a character in a session and see it resolve, without set-up chains.
+3. Extend or change a system that's in use (homebrew, rule 5), and know what that changes for worlds and campaigns built on it.
+
+**Frustrations known from other VTTs** (Loren, of Foundry): homebrew or extensions of a known system are "exquisitely painful", so they get resolved "manually at the table".
+
+**Knows:** game design and the rules they want. **Shouldn't need to know:** code, data formats, file paths.
+
+**Done when:** a rule they wrote is offered to the right characters only when valid, explains itself in play, and resolves without anyone resolving it by hand.
+
+**Anti-goals:** writing code or JSON; a rules engine to learn.
+
+## 2. GM: preparing
+
+**Who.** Any GM, of any world, campaign or run, played on a shared system: the product is a platform (Loren, answer 2). "GMs do not own systems, designers do" (Loren, 2026-12-21): a GM picks a system for a world; changing it is the system designer's work (persona 1), even when the same user holds both roles. Loren is one: a GM with six experienced VTT players (answer 4). Nothing is carried over: current data is purged and every GM starts from a new world (answer 3), so the first journey is building a world on a system that already exists (persona 1 makes systems; Turn of the Century is already on the platform); after that, most prep is finding and changing things in what they've built.
 
 **Context and devices.** Desktop first (visual-design.md). Prep sittings vary *(inferred)*, and the GM picks up again days later, so the app must open on where they left off.
 
@@ -89,14 +110,14 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **How often:** prep before each session *(the cadence is inferred)*; small fixes constantly, sometimes mid-session (scenario 75).
 
-**Done when:** homebrew in their system works in play without being resolved by hand (rule 5); media is found by what it's for (rule 7); and, from the campaign's home, a readiness check shows nothing blocking, and they started a session of it and tried the starting map by selecting a character's token (mode 2) without leaving that path.
+**Done when:** homebrew in their system works in play without being resolved by hand (rule 5); media is found by what it's for (rule 7); and, from the campaign's home, a readiness check shows nothing blocking, and they started a session of it and tried the starting map by selecting a character's token (persona 3) without leaving that path.
 
 **Anti-goals:**
 - managing releases (unless answer 10's per-journey judgement keeps them);
 - filling in fields a stand-in doesn't need;
 - screens that are inventories.
 
-## 2. GM: running a session
+## 3. GM: running a session
 
 **Who.** The same GM, in a session of a run: live with six remote players on Discord (answers 4 and 7), or alone, trying out their prep. There's no separate test mode: "when a GM selects a character's token in a run session they see exactly what that token sees" (Loren, answer 11). Trying things out is why the reset was called: "it has become impossible for me to 'try it myself' because setting up the preconditions for something you add to a token in a level (darkvision) requires so much heavy lifting".
 
@@ -138,7 +159,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Anti-goals:** modal chains during play; prep tools in play; a special test mode or a fake player just to try something.
 
-## 3. GM: after the session
+## 4. GM: after the session
 
 **Who.** The same GM, once the session ends.
 
@@ -147,11 +168,11 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 2. Fix what went wrong (corrections).
 3. Note what's next for the following session's prep.
 
-(Advancement is awarded at the table, at the campaign's milestones: mode 2.)
+(Advancement is awarded at the table, at the campaign's milestones: persona 3.)
 
 **Done when:** the recap is read, the corrections are in, and next session's prep has started from it.
 
-## 4. Player: weekly
+## 5. Player: weekly
 
 **Who.** One of the GM's players, playing one character, from home (R2). Loren's table: six players, all experienced VTT players (answer 4), so they know VTT conventions and expect them to be quick. Voice is Discord, outside the app (answer 7). Everything happens at the table: players do nothing in the app between sessions (answer 6). Their devices *(inferred: desktop or laptop)*.
 
@@ -188,7 +209,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Anti-goals:** managing anything; seeing the GM's information.
 
-## 5. Player: first time
+## 6. Player: first time
 
 **Who.** A registered user invited by a GM to a campaign run for the first time, where they become a player. Registration is separate: the admin invites a user to the platform first; then a GM invites that registered user to a run. Loren, 2026-12-21: "it might be necessary to separate the concept of a player from a user. I realized that inviting a new user to a campaign run is conflating two separate activities: user registration and joining a run, I think it would be better for the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)". After the purge (answer 3), every player at Loren's table is a first-time player at once: the first session onboards a whole table of six together.
 
@@ -203,7 +224,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Done when:** from the GM's invitation to their first roll in the session, they never had to choose a world, campaign or run.
 
-## 6. Player: absent, late or dropped
+## 7. Player: absent, late or dropped
 
 **Who.** A player who can't make the start of tonight's session, arrives after it has begun, or loses their connection. Loren (answer 8): "a session may start with an absent player with their character controlled by the GM, but they may join late and take control of their character at that time".
 
@@ -213,27 +234,6 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 - **Returning after missing sessions:** catch up in minutes when they join the session (playback; what their character found).
 
 **Done when:** they knew where things stood before the GM finished saying hello.
-
-## 7. System designer
-
-**Who.** A role on the platform, like GM and player (Loren, 2026-12-21: "system designer is a role"): someone who creates a rule system "to support a world and campaign" (Loren, 2026-12-21: "I'm going to expand the scope of this effort to include creation of a system … another persona for you to document: the system designer, and all the accompanying use cases"). The designer owns the system ("GMs do not own systems, designers do"); a role; one person may hold both the GM and system designer roles; Loren's frustration with Foundry is that it is "far from a turnkey solution for the average GM wanting to explore system building". What exists today (on main): the Turn of the Century system is a bundle (`packages/engine/src/system/turn-of-the-century-v1.json`, plan in [spec/sys-tasks.md](spec/sys-tasks.md)) that declares events, rules (when, inputs, where, let, if, then, else), formulas, roll types, data lists and given/when/then specs, validated on load. The platform keeps possession and geometry; the system owns rules and words. The adopted design for authoring it is proposal A (typed kinds and sentence rules) plus two things from C (an event-storm overview and given/when/then tests); the editing surface was left for later, so today the bundle is written by hand. Gaps the designer's use cases need closed: damage types, duration units, modifier targets and attribute lists are still hard-coded outside the bundle.
-
-Loren's decisions that bind what a designer can write: players always roll their own dice; a blind roll is declared on the check; temporary health is always spent first; a ray's length comes from the map, not a system limit.
-
-**Context and devices.** 16:9 desktop. Long design sittings, then small changes found in play *(inferred)*.
-
-**Top tasks, ranked** *(inferred, to confirm with use cases)*:
-1. Define the system's building blocks (abilities, skills, actions, saves, damage, conditions, advancement) so that the platform can offer "only actions that are valid" and explain them "as it's invoked" (rule 11), with no handbook.
-2. Try a rule on a character in a session and see it resolve, without set-up chains.
-3. Extend or change a system that's in use (homebrew, rule 5), and know what that changes for worlds and campaigns built on it.
-
-**Frustrations known from other VTTs** (Loren, of Foundry): homebrew or extensions of a known system are "exquisitely painful", so they get resolved "manually at the table".
-
-**Knows:** game design and the rules they want. **Shouldn't need to know:** code, data formats, file paths.
-
-**Done when:** a rule they wrote is offered to the right characters only when valid, explains itself in play, and resolves without anyone resolving it by hand.
-
-**Anti-goals:** writing code or JSON; a rules engine to learn.
 
 ## Constraints, not personas
 
@@ -271,7 +271,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 8. **Late or reconnecting:** "yes a session may start with an absent player with their character controlled by the GM, but they may join late and take control of their character at that time".
 9. **Accessibility:** "no, this important but not a v1 requirement".
 10. **Versions and publishing:** "this depends on how much either approach disrupts the personal experiences". To decide per journey, judging each approach by how much it disrupts each persona's experience.
-11. **Seeing as a character:** "wth is a 'rehearsal'? when a GM selects a character's token in a run session they see exactly what that token sees". So there is no rehearsal: trying out prep is part of mode 2, running a session.
+11. **Seeing as a character:** "wth is a 'rehearsal'? when a GM selects a character's token in a run session they see exactly what that token sees". So there is no rehearsal: trying out prep is part of running a session (persona 3).
 
 Second round (the review's ten questions and the system scope): Loren's answers are quoted word for word in [design-principles.md](design-principles.md), "Loren's answers to the review's questions", and folded into rules 7–9 and 11–14 and into the personas.
 
@@ -279,7 +279,7 @@ Second round (the review's ten questions and the system scope): Loren's answers 
 
 1. Map authoring: answered (design rule 8, answer 7); the use cases will cover it.
 2. Versions and publishing (answer 10): settled journey by journey once the use cases show where each approach disrupts.
-3. Answered: system creation is now in scope (persona 7). visual-design.md's "out of scope for v1" for the Figma Systems area is superseded.
+3. Answered: system creation is now in scope (persona 1, moved first: Loren, 2026-12-21: "the GMs first journey is building a world, but a system must exist before that, it might be best to move system designer to the first persona"). visual-design.md's "out of scope for v1" for the Figma Systems area is superseded.
 
 ## Review and what changed
 
@@ -305,3 +305,5 @@ Draft 4 review (UX Researcher and UX Architect, desk): rules 4, 5, 9 and 10 rewo
 Rules 11 and 12 review (UX Researcher, desk): rule 12 limited to players' bookkeeping, not notes they choose to write; three questions (the journal, the GM's bookkeeping, preview vs. rule lookup) added to design-principles.md.
 
 Draft 5 (Loren's second round of answers): system designer added as persona 7; spectator left out; play screen = full map with left (character or GM panel) and right (planning) drawers on 16:9; personalized = settings plus suggestions; only valid, self-explaining actions; the journal and the GM's run log.
+
+Personas renumbered (Loren's comment): the system designer is persona 1, because a system must exist before a GM builds a world; the GM is 2–4, players 5–7. Earlier drafts' numbers in this history refer to the old order.
