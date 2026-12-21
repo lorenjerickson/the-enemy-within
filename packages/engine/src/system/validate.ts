@@ -13,7 +13,7 @@
 import { freeNames, parse } from "./expr.ts";
 
 type Step = { reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
-  let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
+  let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
   system: { requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
@@ -90,7 +90,9 @@ export function validateBundle(b: BundleLike): string[] {
         for (const [k, x] of Object.entries(s.let ?? {})) { at(`${p}.let.${k}`, x, names); names.add(k); }
         if (s.set) { at(`${p}.to`, s.to, names); names.add(s.set); }
         if (s.throw) names.add("thrown");
-        const save = s.save ?? s["save?"]; // save? : a save only when its skipIf doesn't hold (F6c)
+        const save = s.save ?? s["save?"]; // save? : a save only when its skipIf doesn't hold, asked of a player (F6c1)
+        const check = s["check?"]; // check? : a check asked of whoever plays the creature (F6c1)
+        if (check) for (const [k, x] of Object.entries(check)) at(`${p}.check.${k}`, x as string, names);
         if (save) {
           for (const [k, x] of Object.entries(save)) if (k !== "skipIf") at(`${p}.save.${k}`, x, names);
           names.add("saved"); names.add("saveTotal");

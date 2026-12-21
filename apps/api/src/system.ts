@@ -20,6 +20,8 @@ type Being = { name: string; attributes: Record<string, number>; statuses: never
 
 const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], alive: (c: unknown) => (c as Being).health.current > 0, ...possession };
 const sys = loadSystem(turnOfTheCentury, platform);
+// F6c1: the same system, told who a player plays (their rolls wait for them).
+const sysPlayed = loadSystem(turnOfTheCentury, { ...platform, played: (c: unknown) => !!(c as { played?: boolean }).played });
 const being = (attributes: Record<string, number> = {}, health: Health = { max: 0, current: 0, temporary: 0 }): Being =>
   ({ name: "", attributes, statuses: [], mods: [], items: [], concentratingOn: [], health });
 const equipment = equipmentRules(sys);
@@ -40,6 +42,26 @@ export const theSystem = {
     if (kind === "attribute") return sys.formula("attrMod")(c, name);
     return 0;
   },
+  /** F6c1: a roll's bonus: a check's (as checkBonus), or a save's (`save:<attribute>`, the system's saveBonus). */
+  rollBonus(scores: Record<string, number>, roll: string): number {
+    const [kind, name] = roll.split(":") as [string, string];
+    return kind === "save" ? sys.formula("saveBonus")(being(scores), name) : theSystem.checkBonus(scores, roll);
+  },
+  /** F6c1: asks a roll of a creature through the system (its check.ask and save.ask rules): "waits" for a player's
+   * character (the system's CheckRequested or SaveRequested), else the faces the server rolled for it now. */
+  askRoll(scores: Record<string, number>, played: boolean, roll: string, source: string, blind: boolean, dc: number | null): { waits: true } | { waits: false; faces: number[] } {
+    const [kind, name] = roll.split(":") as [string, string];
+    const subject = { ...being(scores), played };
+    const event = kind === "save" ? { type: "SaveAsked", subject, attribute: name, dc: dc ?? 0, purpose: "", source, blind } : { type: "CheckAsked", subject, skill: roll, purpose: "", source, blind };
+    const out = sysPlayed.handle(event).events;
+    if (out.some((e) => e.type === "CheckRequested" || e.type === "SaveRequested")) return { waits: true };
+    const rolled = out.find((e) => e.type === "CheckRolled" || e.type === "SaveRolled");
+    if (!rolled) throw new Error(`The system answered a ${kind} asked with no roll.`);
+    return { waits: false, faces: rolled.faces as number[] };
+  },
+  /** F6c1: a d20 test's total from its faces (the system's d20Test: the first kept, no advantage yet) and bonus. */
+  d20Total: (faces: number[], bonus: number): number => sys.rollType("d20Test", "1d20", [faces[0]!]).total + bonus,
+  /** The server's two d20s for a d20 test (the system rolls them for anyone who doesn't wait for a player). */
   /** A health roll (the system's `health` roll type): each die as it lands, the number added, the total. */
   rollHealth: (dice: string) => sys.rollType("health", dice),
   /** Health dice already rolled, read again: their total. */

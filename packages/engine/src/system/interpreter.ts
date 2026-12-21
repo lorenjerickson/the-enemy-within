@@ -24,7 +24,11 @@ export type Bundle = {
   rules: Rule[];
 };
 type Step = { reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
-  let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[] };
+  let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
+  /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
+   * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
+  "save?"?: { who: string; attribute: string; dc: string; purpose?: string; source?: string; blind?: string; skipIf?: string };
+  "check?"?: { who: string; skill: string; purpose?: string; source?: string; blind?: string } };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string; from?: string | Record<string, string>; optional?: boolean }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[]; template?: boolean };
 export type Event = { type: string; [field: string]: unknown };
 type Scope = Record<string, unknown>;
@@ -34,6 +38,8 @@ export type Platform = {
   modifiers: (c: unknown, kind: string) => any[]; // every modifier of a kind on a creature (from its effects and gear)
   worn: (c: unknown) => any[]; // the items it wears or holds
   sees: (viewer: unknown, target: unknown) => boolean; // raw sight
+  /** F6c1: whether a player plays this creature (then its rolls wait for them). */
+  played?: (c: unknown) => boolean;
   [more: string]: unknown; // the other declared platform functions (isMelee, adjacent, creatures, unspent…)
 };
 
@@ -89,7 +95,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => String(evaluate(x, scope) ?? ""));
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "onPass", "onFail", "emit", "with", "note"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "onPass", "onFail", "emit", "with", "note"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -145,6 +151,27 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               here.saved = total >= dc; here.saveTotal = total;
               emit("SaveRolled", { subject: who, attribute, dc, faces, mode: (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute)), total, purpose: s.save.purpose ? evaluate(s.save.purpose, here) : null }, depth, r.id);
               run((here.saved ? s.onPass : s.onFail) ?? [], here);
+            }
+            const ask = s["save?"], check = s["check?"];
+            if (ask && !(ask.skipIf && evaluate(ask.skipIf, here))) {
+              // F6c1 (the old app's roll requests): a player's character's save waits for them; the server rolls the rest.
+              const who = evaluate(ask.who, here), attribute = evaluate(ask.attribute, here) as string, dc = evaluate(ask.dc, here) as number;
+              const purpose = ask.purpose ? evaluate(ask.purpose, here) : "", source = ask.source ? evaluate(ask.source, here) : null, blind = ask.blind ? !!evaluate(ask.blind, here) : false;
+              const mode = (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute));
+              if (platform.played?.(who)) emit("SaveRequested", { subject: who, attribute, dc, purpose, source, blind }, depth, r.id);
+              else {
+                const faces = [roll("1d20"), roll("1d20")], total = (base.saveTotal as (...a: unknown[]) => number)(who, attribute, faces);
+                here.saved = total >= dc; here.saveTotal = total;
+                emit("SaveRolled", { subject: who, attribute, dc, faces, mode, purpose, source, blind }, depth, r.id);
+                run((here.saved ? s.onPass : s.onFail) ?? [], here);
+              }
+            }
+            if (check) {
+              const who = evaluate(check.who, here), skill = evaluate(check.skill, here) as string;
+              const purpose = check.purpose ? evaluate(check.purpose, here) : "", source = check.source ? evaluate(check.source, here) : null, blind = check.blind ? !!evaluate(check.blind, here) : false;
+              const mode = (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, skill));
+              if (platform.played?.(who)) emit("CheckRequested", { subject: who, skill, mode, purpose, source, blind, after: "now" }, depth, r.id);
+              else emit("CheckRolled", { subject: who, skill, faces: [roll("1d20"), roll("1d20")], mode, purpose, source, blind }, depth, r.id);
             }
             if (s.emit) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);
           }

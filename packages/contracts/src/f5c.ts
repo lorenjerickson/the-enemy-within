@@ -57,7 +57,9 @@ export const PATH_LABELS: Record<PathKind, string> = {
   interact: "Interacting with something", possession: "Getting hold of an item", equipping: "Equipping an item",
 };
 /** What's rolled and the totals that reveal it (`to` null: and up). None: it's revealed automatically. */
-export const Check = z.object({ roll: ModifierTarget, from: z.number().int().min(-99).max(999), to: z.number().int().min(-99).max(999).nullable() })
+export const Check = z.object({ roll: ModifierTarget, from: z.number().int().min(-99).max(999), to: z.number().int().min(-99).max(999).nullable(),
+  /** F6c1 (Loren): a blind check: its player still rolls, but only the GM sees the dice and the total. */
+  blind: z.boolean().default(false) })
   .refine((c) => c.to === null || c.to >= c.from, { message: "A range's end can't be below its start." });
 export type Check = z.infer<typeof Check>;
 const check = { check: Check.nullable() };
@@ -112,9 +114,22 @@ export const SettleObjective = z.object({ outcome: z.enum(["succeeded", "failed"
 
 /** The GM rolls a check for one of the run's characters (all the GM's until players' characters join runs, F7). */
 export const RollCheck = z.object({ at: Id, roll: ModifierTarget, character: Id });
+/** F6c1: an ad hoc roll the GM asks of a character on the spot: a check (skill:x, attribute:x) or a save (save:x, with its DC), blind or not. */
+export const AskRoll = z.object({ character: Id, roll: z.string().regex(/^(skill|attribute|save):[a-z_]+$/), dc: z.number().int().min(0).max(99).nullable().default(null), blind: z.boolean().default(false), purpose: z.string().max(200).default("") });
+/** F6c1: a roll request as its player sees it (the old prompt): blind ones never carry their dice or total. */
+export const MyRoll = z.object({ id: z.string(), name: z.string(), roll: z.string(), purpose: z.string(), formula: z.string(), mode: z.enum(["normal", "advantage", "disadvantage"]), blind: z.boolean(), rolled: z.boolean(),
+  result: z.object({ faces: z.array(z.number()), modifier: z.number(), total: z.number(), outcome: z.string() }).nullable() });
+export const MyRolls = z.object({ open: MyRoll.nullable(), more: z.number().int().min(0) });
+export type MyRolls = z.infer<typeof MyRolls>;
+/** F6c1: the rolls asked, as the GM sees them: who, what, waiting or rolled; dice only for a blind roll (item 58). */
+export const AskedRoll = z.object({ id: z.string(), character: z.string(), name: z.string(), roll: z.string(), blind: z.boolean(), status: z.enum(["waiting", "rolled", "closed"]),
+  total: z.number().nullable(), faces: z.array(z.number()).nullable() });
+export type AskedRoll = z.infer<typeof AskedRoll>;
 /** A check at a thing, as the GM sees it on a discovery's page: its bands, and each character's roll if they've made one. */
 export const RunCheck = z.object({
-  at: z.object({ id: Id, name: z.string() }), roll: z.string(), path: z.enum(PATH_KINDS), bands: z.array(Band),
+  at: z.object({ id: Id, name: z.string() }), roll: z.string(), path: z.enum(PATH_KINDS), bands: z.array(Band), blind: z.boolean().default(false),
+  /** F6c1: the characters whose roll of it is asked and not yet rolled. */
+  waiting: z.array(z.object({ character: Id, name: z.string() })).default([]),
   rolled: z.array(z.object({ character: Id, name: z.string(), d20: z.number(), modifier: z.number(), total: z.number(), revealed: z.object({ id: Id, name: z.string() }).nullable() })),
 });
 export type RunCheck = z.infer<typeof RunCheck>;

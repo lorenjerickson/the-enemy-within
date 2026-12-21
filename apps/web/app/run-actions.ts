@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Accepted, Command, RunAddress, Sight, Party } from "@wanderlust/contracts";
+import type { Accepted, AskedRoll, Command, MyRolls, RunAddress, Sight, Party } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import type { Outcome } from "./actions";
 
@@ -89,5 +89,29 @@ export async function answerLink(run: RunAddress, offer: string, go: boolean, pl
 /** F6b3: the GM settles a held walk: carry on, stop there, or step in with a note. */
 export async function settleHold(run: RunAddress, hold: string, how: "carry-on" | "stop" | "step-in", note = ""): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).settleHold(hold, { how, note });
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
+/** F6c1: the GM asks a character for a roll on the spot (a check or a save), blind or not. */
+export async function askRoll(run: RunAddress, body: { character: string; roll: string; dc: number | null; blind: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).rolls.ask(body);
+  return r.ok ? { ok: true } : { ok: false, message: r.error.message };
+}
+/** F6c1: every roll asked, for the GM. */
+export async function rollsAsked(run: RunAddress): Promise<AskedRoll[] | null> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).rolls.list();
+  return r.ok ? r.value : null;
+}
+/** F6c1: the roll a player is asked for now (the GM's too, playing as one). */
+export async function myRolls(run: RunAddress, playing?: string): Promise<MyRolls | null> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).rolls.mine(playing);
+  return r.ok ? r.value : null;
+}
+export async function rollMine(run: RunAddress, request: string, playing?: string): Promise<{ ok: true; value: MyRolls } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).rolls.roll(request, playing);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+export async function closeMine(run: RunAddress, request: string, playing?: string): Promise<{ ok: true; value: MyRolls } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).rolls.close(request, playing);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }

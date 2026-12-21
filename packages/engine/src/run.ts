@@ -108,11 +108,23 @@ export type RunEvent =
   /** F5e: an objective settled; `by` the reveal that completed it, if one did. */
   | { type: "ObjectiveSettled"; objective: string; name: string; outcome: "succeeded" | "failed"; by: string | null }
   | CheckRolledEvent
+  | RollAskedEvent
+  | RollAnsweredEvent
+  | RollClosedEvent
   /** F6a1: a player's character joined the run, or left it (`by`: the GM took it out; null: the player left). */
   | { type: "RunJoined"; character: string; name: string; player: string }
   | { type: "RunLeft"; character: string; name: string; player: string; by: string | null };
 
 /** F5e2: a check rolled for a character at a thing (the GM's, for the GM's characters): the d20, the modifier, the total, and the reveal it made (none: its total fell in no band). */
+/**
+ * F6c1 (the old app's roll requests): a roll asked of a player's character, which waits for its player (or of the GM's
+ * own, rolled at once). `source` names what asked (a check at a thing, an ad hoc ask): two sources are two rolls, and
+ * a repeat ask from the same source before it's rolled keeps the one asked. `roll`: skill:x, attribute:x or save:x.
+ */
+export type RollAskedEvent = { type: "RollAsked"; request: string; source: string; character: string; name: string; player: string | null; roll: string; purpose: string; dc: number | null; blind: boolean; by: string };
+/** F6c1: the server rolled it (two d20s for the d20 test; the first kept unless advantage or disadvantage). */
+export type RollAnsweredEvent = { type: "RollAnswered"; request: string; name: string; roll: string; source: string; blind: boolean; faces: number[]; modifier: number; total: number; by: string };
+export type RollClosedEvent = { type: "RollClosed"; request: string; by: string };
 export type CheckRolledEvent = { type: "CheckRolled"; at: string; roll: string; character: string; name: string; d20: number; modifier: number; total: number; reveal: string | null; discovery: string | null };
 
 /** F5e: one grant of a reveal (its own fields, as the discovery had them) and the characters it went to. */
@@ -201,6 +213,9 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "ObjectiveAssigned":
     case "ObjectiveSettled":
     case "CheckRolled": return s;
+    case "RollAsked":
+    case "RollAnswered":
+    case "RollClosed": return s;
     case "RunJoined":
     case "RunLeft": return s;
   }
@@ -216,7 +231,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
-  e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" ||
+  e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */

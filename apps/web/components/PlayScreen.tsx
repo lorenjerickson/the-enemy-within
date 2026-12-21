@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
-import type { Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
+import type { AskedRoll, MyRolls, Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
-import { answerLink, moveToken, partyNow, pingSpot, placeCharacter, putToken, settleHold, sightOf } from "../app/run-actions";
+import { answerLink, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
+import { RollAsk, RollPrompt } from "./Rolls";
 import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
 import { NONE_PLAYED } from "../lib/sessionWords";
@@ -80,6 +81,15 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   const walks = useRef(new Map<string, Walking>());
   const played = useRef(new Set(first.tokens.flatMap((t) => (t.walk ? [`${t.id}@${t.walk.position}`] : []))));
   const svg = useRef<SVGSVGElement | null>(null);
+  // F6c1 (the old app's roll requests): the roll a player (or the GM playing as one) is asked for, and every roll asked, for the GM.
+  const [myRoll, setMyRoll] = useState<MyRolls>({ open: null, more: 0 });
+  const [asked, setAsked] = useState<AskedRoll[]>([]);
+  const rollsAgain = () => {
+    if (view.viewer === "player" || playingRef.current) void myRolls(run, playingRef.current ?? undefined).then((r) => r && setMyRoll(r));
+    else setMyRoll({ open: null, more: 0 });
+    if (gm) void rollsAsked(run).then((r) => r && setAsked(r));
+  };
+  useEffect(rollsAgain, [view.id, playing?.userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // F6P1 (the old play page's check-in): a player is present while their play screen is open. F6P2: one the GM removes
   // goes back to their lobby.
@@ -100,6 +110,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
       else setStatus(u.state.status);
       void sightOf(run, watching.current ?? undefined, playingRef.current ?? undefined, actingRef.current ?? undefined).then((s) => s && setSight(s));
       if (gm) void partyNow(run).then((p) => p && setParty(p));
+      rollsAgain();
     });
     return () => { stop(); c.close(); };
   }, [liveUrl, view.id]);
@@ -409,6 +420,10 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
               ) : <p className="muted small">{NONE_PLAYED}</p>}
             </>
           )}
+          {status === "in-session" && !playing && (
+            <RollAsk run={run} who={[...(party?.members ?? []).map((m) => ({ id: m.character.id, name: m.character.name })), ...sight.tokens.filter((t) => t.of.kind === "character" && !(party?.members ?? []).some((m) => m.character.id === t.of.id)).map((t) => ({ id: t.of.id, name: t.name }))]}
+              asked={asked} onAsked={rollsAgain} />
+          )}
           {!!(sight.holds.length || creatureOffers.length) && (
             <>
               <h2 className="eyebrow play-section">Waiting for you</h2>
@@ -555,6 +570,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
             </p>
           </dialog>
         )}
+        {myRoll.open && <RollPrompt run={run} rolls={myRoll} playing={playing?.userId} onChange={setMyRoll} />}
         {problem && <p className="error" role="alert">{problem}</p>}
       </aside>
       <footer className="play-bottom">

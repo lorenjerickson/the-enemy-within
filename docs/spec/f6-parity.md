@@ -210,6 +210,10 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | Slice 6 (b) | Followers, pursuers and evaders moving alongside a walk | F6b4c |
 | Slice 6 (c) | Players told what went off (the lines are the GM's for now) | F6c, F6d |
 | Slice 6 | Hazards catching where a move ends (the hazard editor offers no end-of-move moment) | F6d |
+| Parity 5 (slice 1) | The GM rolling for an absent player's character | Done in F6c1 (2026-12-21): Play as, then the player's Roll |
+| F6c1 | Assist's advantage, and the rolls for picking a lock, Search and Hide | F6d |
+| F6c1 | Advantage and disadvantage on asked rolls (every asked roll is "No advantage" for now) | F6c2 |
+| F6c1 | A slow present player rolled for by the GM | F6e |
 | Slice 8 | In an encounter, clicking someone who plans this round (on the map or in the turn order) opens their planning | F6e |
 | Slice 6 (Loren: "Defer it, merge now") | The old "once for each creature" choice (its Trap preset's), beside once and every time, in the trigger and hazard editors | U3d |
 | Slice 6 | Walks honouring "once for each creature" | F6d |
