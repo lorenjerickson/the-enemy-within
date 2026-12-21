@@ -582,6 +582,7 @@ The full treatment is G0c's; the model's commitments are:
   - **bonuses or penalties**,
   - **advantage or disadvantage**,
   - its **visibility**: everyone, GM only, GM and player, or player only (b:Y).
+    *Superseded (Loren, 2026-12-21): two modes only, blind (GM only) and player-and-GM; see docs/spec/f6-tasks.md, F6c.*
   The player clicks to roll; the dice follow the formula that applies (the type's dice with the bonuses, penalties
   and advantage given), and both the dice as they roll and the result are shown according to the visibility the GM
   chose. Requests are queued (first asked first; the same asked again keeps its place), and the GM may roll for an

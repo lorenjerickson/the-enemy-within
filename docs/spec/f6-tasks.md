@@ -1,6 +1,6 @@
 # F6. Live play on events: plan (for Loren's review)
 
-The green-field plan's F6: sessions and the lobby, encounters, rounds, rolls (with roll visibility, Y), effects and
+The green-field plan's F6: sessions and the lobby, encounters, rounds, rolls (blind or player-and-GM), effects and
 hazards in play; bug 48 (the map revealed at the end of a walk before it happens) designed out. The requirements are
 [g0a-requirements.md](g0a-requirements.md) E1–E13 and F1–F12; the events are
 [g0c-run-as-events.md](g0c-run-as-events.md) §13–14.
@@ -41,14 +41,14 @@ staging before the next starts.
   run a script). The held player sees "Waiting for the GM". The same holds apply in rounds (F6f).
 - **F6c. Rolls.** Every save or check for a player's character is a roll request the player rolls with 3D dice. It's
   queued first asked, first rolled, and settled by what it's for. The GM can roll for an absent or slow player. Roll
-  visibility (Y) decides who sees what (E9). The player's own blind Roll for a check, moved from F5e2, lands here.
+  visibility has two modes (Loren, 2026-12-21: "there are only two modes (GM-only (blind) and player-and-gm)"; item Y's and M57's four are superseded) (E9). The player's own blind Roll for a check, moved from F5e2, lands here.
   Darkvision and blindness in a player's sight (moved from F6b1, Loren 2026-12-17) land here too, with the API putting
   a character's senses together from its creature, profession and gear (engine assemble.ts), which combat needs anyway.
   Picked up from F6P (docs/spec/f6-parity.md, Deferred): the GM rolling for an absent player's character; a stopped
   walk's trap save ("You activated a trap (X)! Roll your DEX save."); the walker's save, and telling them, when a
   trigger or hazard goes off as they walk past (F6P6).
   **Approved (Loren, 2026-12-20), in four slices, each summarised first:** F6c1 roll requests and players' checks
-  (m/f6c1), F6c2 roll visibility Y (m/f6c2; from F6c1: advantage and disadvantage on asked rolls), F6c3 saves on walking (m/f6c3), F6c4 senses in sight (m/f6c4). Written as
+  (m/f6c1), F6c2 advantage and disadvantage on asked rolls, and the old prompt's badge, both dice and breakdown (m/f6c2; visibility needs nothing more: F6c1 built both modes), F6c3 saves on walking (m/f6c3), F6c4 senses in sight (m/f6c4). Written as
   system rules: the interpreter gains `save?` (ask whoever plays the token and wait; the GM's creatures roll at once),
   `replace` and `spend`. A request is identified by its source (what asked, the moment, the token), never the
   attribute: two sources asking the same save are two rolls; only a repeat ask from the same source replaces an
@@ -58,6 +58,14 @@ staging before the next starts.
   the default as today (the GM and the roller see the result); blind is a setting on the check: "the player still makes
   the roll (clicks the button) but they never see the dice or the result"; (d) initiative, roll-offs and saves during a
   round stay in F6e ("okay").
+  **F6c2 answers (Loren, 2026-12-21):** visibility, two modes only, as F6c1 built them: blind, "the player gets the
+  prompt to roll and clicks the button but never sees the dice roll, or the result; but the GM sees the dice roll and
+  sees the result"; player-and-GM, "the player sees the prompt, clicks the roll button and sees the dice roll and the
+  result; the GM sees the result but not the dice". Advantage: "the GM can grant advantage/disadvantage on any roll at
+  their discretion, but these can also be granted by active effects, so the mode might already be preselected". The
+  old prompt (badge, both dice with the dropped one struck through, the hover breakdown): "perfect". The GM's list
+  showing each roll's mode and blind: "great". Bonuses on an ask go to F6d ("okay"). The GM never sees a non-blind
+  roll's dice: "true, the GM only sees results, otherwise the GMs screen gets too busy".
   **F6c1 built 2026-12-21 (m/f6c1):** the bundle's `check.ask` and `save.ask` rules (steps `check?` and `save?`: a
   player's character waits for its player, anyone else is rolled now), with given/when/then specs. The API asks a
   written check of a player's character (it waits; DR18 stays), and the GM asks ad hoc checks and saves (with a DC),
@@ -68,7 +76,9 @@ staging before the next starts.
   (F6d); advantage on asked rolls (F6c2); slow present players (F6e). The 3D dice (@3d-dice/dice-box-threejs, MIT, added with Loren's OK
   2026-12-21) land on the server's numbers through its predetermined notation ("1d20@17"), checked in a browser.
 - **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). From F6c1:
-  Assist's advantage, and the lock, Search and Hide rolls, asked through F6c1's roll requests. Game time
+  Assist's advantage, and the lock, Search and Hide rolls, asked through F6c1's roll requests. From F6c2 (Loren,
+  2026-12-21, "okay"): bonuses or penalties on an ask (M57, e.g. "+2 from a good plan"); rerolls and minimum rolls
+  from effects (the old d20Tweaks). Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
   play: set health, add or remove an effect, set allegiance, hide or reveal a token, clear an area, run a console
   script (E13). Improvise: a player asks, and the GM settles how it plays out (E12).
