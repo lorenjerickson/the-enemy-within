@@ -21,7 +21,7 @@ Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [pers
 | PL | Player, absent or late |
 | AD | Platform admin (a constraint, not a persona) |
 
-**Ranking.** ★ marks each persona's top three tasks (from personas.md), which a view must put front and centre (checklist: Focused). The GM-running and system-designer rankings are inferred and need Loren's confirmation (question 3).
+**Ranking.** ★ marks each persona's top three tasks (from personas.md), which a view must put front and centre (checklist: Focused). The GM-running and system-designer rankings are inferred and need Loren's confirmation (Still open, 1).
 
 **Versions and publishing.** Loren (answer 10): "this depends on how much either approach disrupts the personal experiences". Where they would add friction, a use case is marked ⚠ with a proposal. The general proposal is at the end.
 
@@ -29,7 +29,7 @@ Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [pers
 
 A GM alone goes from a new system or world to a session six players can play:
 0. Be invited to the platform and sign in (AD1).
-1. Choose a system: systems are shared across worlds, so a GM usually picks an existing one, such as Turn of the Century. Creating one (SD1–SD4) is the system designer's journey, not every GM's.
+1. Pick a shared system, such as Turn of the Century (systems "are meant to be shared across worlds"). Or branch off to design one (SD1–SD6), then come back; that's the system designer's journey, not every GM's.
 2. Create a world on it (GP1).
 3. Add a starting place with a map, the people and creatures, and what's there to discover (GP2–GP6).
 4. Create the campaign and its milestones (GP7), and prepare the party's characters or placeholders (GP11).
@@ -65,7 +65,7 @@ Binding decisions:
 | SD9 | add homebrew to a system already in use | have it take effect in play, not be resolved by hand | v1 | 2: change; see who's affected | the campaigns using it and their next sessions ⚠ | R5 |
 | SD10 | import or export a system | share it, or move it between servers | later | — | — | — |
 
-⚠ **SD9:** this is where versions bite, because a system change reaches worlds and campaigns that are in play. The proposal (see the end): in a session with no players the change is live at once, so trying it (SD6) never waits; with players present, the GM chooses now or next session, and is shown what changed. There's no publish step and no "update the run".
+⚠ **SD9:** this is where versions bite, because a system change reaches worlds and campaigns that are in play. Approved for now (see the end): in a session with no players the change is live at once, so trying it (SD6) never waits; with players present, the GM chooses now or next session, and is shown what changed. There's no publish step and no "update the run".
 
 ## GM preparing (GP)
 
@@ -85,7 +85,7 @@ Binding decisions:
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
 
-⚠ **GP8 and GP9:** today a change reaches the game only after publish, then update the run (B2). The proposal: a change made in prep is in the next session. During a session, it's live at once (GR6).
+⚠ **GP8 and GP9:** today a change reaches the game only after publish, then update the run (B2). Approved for now: a change made in prep is in the next session. During a session, it's live at once (GR6).
 
 ## GM running a session (GR)
 
@@ -164,7 +164,7 @@ Admin controls never appear in prep or play.
 - **GP8 and GP9:** a prep change reaching the game (B2 in today's walkthrough).
 - **GR6:** improvising during a session.
 
-**Proposal for Loren:**
+**Approved by Loren "for now, we'll see how disruptive it can become":**
 - There's no "publish" step and no "update the run" step.
 - A change made in prep is in the next session.
 - A change made during a session is live at once. In a session with no players (trying it out), every change, system ones included, is live at once.
