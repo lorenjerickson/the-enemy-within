@@ -66,7 +66,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 1. Define the system's building blocks (abilities, skills, actions, saves, damage, conditions, advancement) so that the platform can offer "only actions that are valid" and explain them "as it's invoked" (rule 11), with no handbook.
 2. Try a rule on a character in a session and see it resolve, without set-up chains.
 3. Extend or change a system that's in use (homebrew, rule 5), and know what that changes for worlds and campaigns built on it.
-4. Publish a module: a small addition layered on a parent system, such as one class (the Mystic), that GMs can add without anyone hand-crafting it inside a run (Loren, 2026-12-21: "it might be the case that the system designer might want to publish a micro-system (or module) that adds a small amount of content based on a parent system. For example, I am playing a Mystic on one of my campaigns, but there is no Foundry module to represent that class, so I've had to, badly, hand-craft the components of that class inside the campaign run (in our terms), it would be nice to allow a system designer to layer system modules like that").
+4. Publish a module: a small addition layered on a parent system, such as one class (the Mystic), that GMs can add without anyone hand-crafting it inside a run (quoted in persona 2; SD12–SD14).
 
 **Frustrations known from other VTTs** (Loren, of Foundry): homebrew or extensions of a known system are "exquisitely painful", so they get resolved "manually at the table".
 
@@ -104,7 +104,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 4. Know where this party is in the story: which chapter, which milestones reached, what they've earned and discovered.
 5. Try the prep as the party will see it, before the table does: start a session and select a character's token (persona 3).
 
-Throughout, homebrew in the system works in play without being resolved by hand (design rule 5). Writing homebrew is the system designer's task ("GMs do not own systems, designers do"); a GM who wants to write it takes that role too. A GM can add a designer's module (a class, say) to their game instead of hand-crafting it in the run (SD12, GP20). Map authoring shows only map-authoring tools (rule 8).
+Throughout, homebrew in the system works in play without being resolved by hand (design rule 5). Writing homebrew is the system designer's task ("GMs do not own systems, designers do"); a GM who wants to write it takes that role too. A GM can add a designer's module (a class, say) to their game instead of hand-crafting it in the run (SD12–SD14, GP20; Loren, 2026-12-21: "it might be the case that the system designer might want to publish a micro-system (or module) that adds a small amount of content based on a parent system. For example, I am playing a Mystic on one of my campaigns, but there is no Foundry module to represent that class, so I've had to, badly, hand-craft the components of that class inside the campaign run (in our terms), it would be nice to allow a system designer to layer system modules like that"). Map authoring shows only map-authoring tools (rule 8).
 
 **Frustrations seen in this app:**
 - **Set-up chains:** a character needs a creature first, and a run needs publishing first, with no link to either (B2, M4). Loren: "setting up the preconditions … requires so much heavy lifting".

@@ -63,7 +63,9 @@ Binding decisions:
 | SD8 | define advancement: what milestones give, and how a character advances | have the GM award it at the table with no bookkeeping | v1 | 2: what each milestone gives; how a character advances | the advancement table | R12 |
 | SD11 | define character creation: the steps and what each needs | have players make characters with only what the system needs (PF2) | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
 | SD9 | add homebrew to a system already in use | have it take effect in play, not be resolved by hand | v1 | 2: change; see who's affected | the campaigns using it and their next sessions ⚠ | R5 |
-| SD12 | publish a module layered on a parent system: a small addition such as one class (the Mystic: its abilities, actions and advancement), with its own examples (SD4), shared for GMs to add | let a GM play it without hand-crafting it in a run (Loren, 2026-12-21: "it might be the case that the system designer might want to publish a micro-system (or module) that adds a small amount of content based on a parent system. For example, I am playing a Mystic on one of my campaigns, but there is no Foundry module to represent that class, so I've had to, badly, hand-craft the components of that class inside the campaign run (in our terms), it would be nice to allow a system designer to layer system modules like that") | v1? (question 2) | 3: the parent system; what it adds; examples | the parent's building blocks it uses; what it adds | R2, R5, R11 |
+| SD12 | create a module on a parent system: a small addition such as one class (the Mystic), with its own building blocks, rules and examples, written in the parent's vocabulary | let a GM play it without hand-crafting it in a run (Loren, 2026-12-21: "it might be the case that the system designer might want to publish a micro-system (or module) that adds a small amount of content based on a parent system. For example, I am playing a Mystic on one of my campaigns, but there is no Foundry module to represent that class, so I've had to, badly, hand-craft the components of that class inside the campaign run (in our terms), it would be nice to allow a system designer to layer system modules like that") | v1? (a) | 3: the parent system; what it adds; examples | the parent's building blocks it uses; what it adds | R2, R5, R11 |
+| SD13 | publish and share a module, so other GMs can use it | have my Mystic played at other tables | v1? (a) | 1: share | which systems it fits | R2 |
+| SD14 | update a module that's in use, with the same versions approach as SD9 | fix or extend it without breaking games in play | v1? (a) | 2: change; see who's affected | the worlds and campaigns using it ⚠ | R5 |
 | SD10 | import or export a system | share it, or move it between servers | later | — | — | — |
 
 ⚠ **SD9:** this is where versions bite, because a system change reaches worlds and campaigns that are in play. Approved for now (see the end): in a session with no players the change is live at once, so trying it (SD6) never waits; with players present, the GM chooses now or next session, and is shown what changed. There's no publish step and no "update the run".
@@ -89,7 +91,7 @@ Binding decisions:
 | GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
 | GP18 | plan tonight's session: the likely scenes, the people in them, and my notes, kept with the run | not keep session plans outside the app (R15) | v1 | 2: scenes; notes | where the party is (GP17); the campaign's chapters | R15 |
 | GP19 | keep my own notes on anything (a place, a person, a chapter, a session), where it is, seen only by me | never keep a second notebook (R15) | v1 | 1 | the note beside what it's about | R15 |
-| GP20 | add a designer's module (a class, say) to my world or campaign, from the modules for its system | give a player the character they want without building it myself | v1? (question 2) | 2: pick; where it applies | what it adds; who's affected | R1, R5 |
+| GP20 | add modules to my world or campaign, from those made for its system, and see what each adds | give a player the character they want without hand-crafting its pieces inside a run | v1? (a) | 2: pick; where it applies (c) | what each adds; who's affected | R1, R5 |
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
 
@@ -211,7 +213,14 @@ Admin controls never appear in prep or play.
 ## Still open
 
 1. Confirm the ★ top threes, and the GM rankings in personas.md.
-2. **System modules (SD12, GP20):** v1 or later? And where does a GM add one: to a world (every campaign in it), a campaign, or a run? My suggestion: the campaign, so another campaign in the same world isn't changed, with a module able to build on another module, and the versions rule applying as for any system change.
+2. **System modules** (SD12–SD14, GP20; Loren's comment on personas.md, quoted in SD12):
+   - (a) Are modules v1?
+   - (b) Can a module only add, or can it also change or override the parent's rules?
+   - (c) Is a module added to a world or to a campaign? My suggestion: the campaign, so other campaigns in the same world aren't changed.
+   - (d) What happens when two modules conflict (the same name, or two rules on one event)?
+   - (e) Can a module depend on another module?
+
+   **Design gap** (from the bundle on main, not code): a system is one self-contained bundle, `turn-of-the-century-v1.json`, with an id and version and its lists, kinds, formulas, events, rules, progression, character creation and examples; `bundles.ts` loads exactly one. Nothing lets a bundle name a parent, add to a parent's lists, kinds or rules, or be merged with others. Proposal A (typed kinds and sentence rules) and C's event storm and examples carry over unchanged to a module, since a module's rules react to the parent's events in the parent's words. What's missing: a module's declared parent and version range; merge rules (add only, or override, per (b)); detecting conflicts (d) and dependencies (e); each module's examples run against the parent plus every module in use; and the event storm (SD5) showing what each module adds. A world records no system today, so it records no modules either.
 
 ## Review and what changed
 
