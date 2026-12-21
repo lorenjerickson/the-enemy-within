@@ -197,33 +197,31 @@ Grouped by the GM's goals at the table (personas.md, persona 3). In goal 4, an e
 
 ## GM after the session (GA)
 
-Grouped by the GM's goals after the session (personas.md, persona 4).
+Grouped by what the GM needs to do at the end of a session (personas.md, persona 4). Jotting my own thoughts is GP19; setting up the next session is GR15, GP17 and GP18.
 
-**1. Remember what happened**
+**1. Wrap up tonight while it's fresh**
 
-| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+| Id | I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GA1 ★ | read the run's log, where every roll, outcome, award and correction is logged with its time, who did it and the rule, readable by a person and as data | see what actually happened, and prepare | v1 | — | the log, by session and round | R12 |
+| GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
 | GA3 | replay a session | recap it for the table | later | — | — | — |
 | GA4 | export the campaign as a backup | keep my work safe | later | — | — | — |
 
-**2. Keep the table in the story**
+**2. Keep the table in the story until next time**
 
-| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+| Id | I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GA6 | share a recap with the players (confirmed: Loren, 2026-12-21: "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"): the platform drafts it from the run log, leaving out what only the GM saw and what's still secret, and each player's version holds only what their character knew; I review and edit it in a minute and share it; players see it when they next join (PL3); I keep a private version with the full log, my notes and what the party set in motion; I own both and can revise either, adding context or thoughts | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
 
-**3. Set the record straight**
+**3. Let the world react to what the party did**
 
-| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
-|---|---|---|---|---|---|---|
-| GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
-
-**4. See what the party set in motion**
-
-| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+| Id | I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
+| GA7 | apply what the party did to this campaign's world: who died, what was taken or burned, who now hunts them | have prep and play match the story | v1 | 2: what changed; confirm | what the party set in motion (GA5); this campaign's world | R2, R15 |
+
+**4. Set up the next session:** GR15 (the next session opens where they stopped), GP17 and GP18 (plan from tonight).
 
 ## Player, weekly (PW)
 

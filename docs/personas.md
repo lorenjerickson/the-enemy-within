@@ -214,17 +214,30 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **Who.** The same GM, once the session ends.
 
-**What a GM is trying to do after the session,** in GM terms *(the order is inferred, to confirm)*:
-1. Remember what happened, so I can recap it and pick up from there: scenes, choices, rolls and outcomes, kept by the platform (rule 12).
-2. Share a recap with the players without writing it (confirmed: Loren, 2026-12-21: "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"): the platform drafts it from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; the GM edits and shares it in a minute; players see it when they next join; the GM keeps a private version with the full log, their notes and what the party set in motion. Each recap's owner can revise it: the GM theirs, each player their own version, whose additions live in their journal.
-3. Set the record straight: fix a ruling or a number that went wrong.
-4. See what the party set in motion: the threads left open, the people they angered or helped, what they're likely to do next; this feeds the next session's prep (persona 2).
+**What a GM needs to do at the end of a session,** as goals with the sub-goals beneath them (Loren, 2026-12-21, on the earlier list: "again, think about these as combinations of goals based on intents, what would the GM need to be able to do at the end of a session?"). *The order is inferred, to confirm.*
 
-Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences the party set in motion all live in the platform, beside what they're about (GP18, GP19, GA5); nothing is entered twice.
+**1. Wrap up tonight while it's fresh:**
+1. Have what happened already kept: scenes, choices, rolls and outcomes, with nothing written by hand (GA1, rule 12).
+2. Jot my own thoughts beside it: what worked, what to follow up, what I improvised that should stick (GP19).
+3. Set the record straight: fix a ruling or a number that went wrong, as a correction, never a rewrite (GA2).
+
+**2. Keep the table in the story until next time** (confirmed, Loren, 2026-12-21: "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"):
+1. Share a recap without writing it: the platform drafts it from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; I edit it in a minute and share it; players see it when they next join (GA6).
+2. Keep my own private version, with the full log, my notes and what the party set in motion; each recap's owner can revise theirs, and a player's additions live in their journal (GA6, PW14).
+
+**3. Let the world react to what the party did:**
+1. See what they set in motion: threads left open, people they angered or helped, what they're likely to do next (GA5).
+2. Make it so in this campaign's world: who died, what was taken or burned, who now hunts them, so prep and play match the story (GA7, GP16).
+
+**4. Set up the next session:**
+1. Know where they stopped, so the next session opens there (GR15).
+2. Start next session's plan from tonight: the likely scenes and the people in them (GP17, GP18).
+
+Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences the party set in motion all live in the platform, beside what they're about; nothing is entered twice.
 
 (Advancement is awarded at the table, at the campaign's milestones: persona 3.)
 
-**Done when:** the recap is read, the corrections are in, and next session's prep has started from it.
+**Done when:** the recap is shared, the corrections are in, the world reflects what the party did, and next session's plan has started from where they stopped.
 
 ## 5. Player: weekly
 
