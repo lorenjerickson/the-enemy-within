@@ -34,17 +34,16 @@ Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 3). Built on the a
 | 2. Build the world | GP1–GP6, GP22 (guide "Build a world") | world home | what the world has, and what's missing for a first campaign | the world has a location with a map, a character or creature placed on it, and its character creation |
 | 3. Build the campaign | GP7, GP15, GP14 (guide "Build a campaign") | campaign home | the campaign's start place, cast and discoveries | the campaign has a start place, a cast and a discovery assigning an objective |
 | 4. Seat the table | GP10, GP11 (guide "Seat the table") | the run's table | who's invited, joined or waiting; their characters | at least one invitation is sent, and each invitee has joined or has a character waiting |
-| 5. Try it alone | GR1 | the session, alone | the map as a character's token sees it | the GM has started a session with no players and selected a token |
-| 6. Session zero | GR14, PW13 (guide "Session zero") | the session | what's agreed; the characters | session zero is ended with characters made |
+| 5. Session zero | GR14, PW13 (guide "Session zero") | the session | what's agreed; the characters | session zero is ended with characters made |
 
-Readiness (GP9) runs alongside from step 3: anything blocking the next session shows as a warning on its step, with a link to fix it.
+Anything that would block the first session (GP9) shows as a warning on the step that needs it, with a link to fix it, never as a step of its own. Trying a location as the party will see it (GR1) is offered from any location or map.
 
 ## System designer
 
-### Make a system of my own (SD1 or SD15, SD2, SD11, SD8, SD3, SD7, SD4, SD5, SD6)
+### Make a system of my own (SD1 or SD15, SD2, SD11, SD8, SD3, SD7, SD4, SD6)
 
 **When it appears:** a system designer with no system, a system with kinds but no rules, or rules without examples.
-**Done when:** the system has a character kind, its advancement, at least one rule with a passing example, and a rule tried in a session.
+**Done when:** the system has a character kind, its advancement, and at least one rule with a passing example. The whole system's overview (SD5) is a view, open at any time.
 
 | Step | Use case | View | On screen | Done when |
 |---|---|---|---|---|
@@ -53,9 +52,7 @@ Readiness (GP9) runs alongside from step 3: anything blocking the next session s
 | 3. What a character is | SD11 | the domain model, on the character kind | the character's data | the character kind has data |
 | 4. How characters advance | SD8 | advancement | what can advance, and how | the structure exists |
 | 5. Write a rule | SD3, SD7 | the rule | the events it can react to; the values in scope; the rule in plain words; for an action, its requirements and the explanation players will see | a rule exists |
-| 6. Prove it with an example | SD4 | the same rule | each example passing or failing, and why | every rule has a passing example |
-| 7. See the whole system | SD5 (optional) | system overview | events and the rules reacting to them; rules with no example | (a view: nothing to do) |
-| 8. Try it in play | SD6 | a session, alone | the rule's explanation as it's invoked | a rule has been invoked in a session |
+| 6. Prove it with an example | SD4, SD6 | the same rule | each example passing or failing, and why; once they pass, "See it in a session" (SD6) beside the rule | every rule has a passing example |
 
 ### Change a system that's in play (SD9)
 
@@ -149,12 +146,11 @@ A journey inside a session: it lives in the right drawer's guide tab, one step a
 
 | Step | Use case | View | On screen | Done when |
 |---|---|---|---|---|
-| 1. What happened | GA1 | tonight's log | the log, in the system's order of play | (opened) |
-| 2. Set the record straight | GA2 (optional) | the outcome | what changes | (optional) |
-| 3. My thoughts | GP19 (optional) | the note, beside tonight's session | the note | (optional) |
-| 4. The recap | GA6 | the recap | the draft from the log; what's secret; each player's version | the recap is shared |
-| 5. What they set in motion | GA5, GA7 | consequences | what the party did; this campaign's world | each change is applied or dismissed |
-| 6. Next session | "Prepare for where the party is heading" | — | — | — |
+| 1. Set the record straight | GA2 (optional) | the outcome | what changes | (optional) |
+| 2. My thoughts | GP19 (optional) | the note, beside tonight's session | the note | (optional) |
+| 3. The recap | GA6, GA1 | the recap | the draft beside tonight's log; what's secret; each player's version | the recap is shared |
+| 4. What they set in motion | GA5, GA7 | consequences | what the party did; this campaign's world | each change is applied or dismissed |
+| 5. Next session | "Prepare for where the party is heading" | — | — | — |
 
 ## Player
 
@@ -179,7 +175,7 @@ Players have one journey guide, their first session, and step strips in a sessio
 
 ## Use cases with one step or none
 
-These need no guide; the view anticipates them instead (R1): GR11 (ending the session offers "Wrap up tonight"), GP8, GP13, GP17 (as a view), GP19, GR2, GR4, GR5, GR8, GR10, GR13, GR18, GA1, GA5, PW1–PW4, PW6–PW9, PW11, PW12, PW14, PL1–PL3 (PL3's catch-up is shown on joining). AD1 and AD3 are the admin's, outside prep and play.
+These need no guide; the view anticipates them instead (R1): SD5 (the system overview), GA1 (tonight's log, beside the recap), GR11 (ending the session offers "Wrap up tonight"), GP8, GP13, GP17 (as a view), GP19, GR2, GR4, GR5, GR8, GR10, GR13, GR18, GA1, GA5, PW1–PW4, PW6–PW9, PW11, PW12, PW14, PL1–PL3 (PL3's catch-up is shown on joining). AD1 and AD3 are the admin's, outside prep and play.
 
 ## Questions for Loren
 
@@ -193,5 +189,6 @@ Draft 1 was desk-reviewed by the UX Researcher and UX Architect roles. Changes m
 - Done-when made observable throughout: "(shown)" became "(opened)"; the spine's last row (not a step) removed; the spine's done-when matched to its guides; "Seat the table" no longer done with no invitations; the first session is done when the player acts or answers, not on a roll (some tables never roll).
 - Fewer clicks: absent players' characters are offered as GM-played; ending the session is one step (no strip); SD9 is a notice, not a journey; GP17 is context on the readiness step, not a step.
 - "Get the next session ready" became "Prepare for where the party is heading": what a GM does (where the party is, where they're likely to go, getting those scenes ready), not checking and testing; readiness became warnings on the steps, and trying a location as the party sees it is offered from any location or map (Loren's comment).
+- Steps that were checks or tests became what the persona does (Loren: "this feels like testing, rather than what the GM would actually do"): the spine's "Try it alone" and readiness became an offer and warnings; the designer's "Try it in play" sits beside a rule once its examples pass; the system overview and tonight's log are views, not steps.
 - One responsibility per view: session zero's expectations and tone merged; the GM's view of every character moved to the party step.
 - "a tap away" became "one click away" (no touch: mobile is off).
