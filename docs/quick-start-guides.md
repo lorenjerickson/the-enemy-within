@@ -175,7 +175,7 @@ Players have one journey guide, their first session, and step strips in a sessio
 
 ## Use cases with one step or none
 
-These need no guide; the view anticipates them instead (R1): SD5 (the system overview), GA1 (tonight's log, beside the recap), GR11 (ending the session offers "Wrap up tonight"), GP8, GP13, GP17 (as a view), GP19, GR2, GR4, GR5, GR8, GR10, GR13, GR18, GA1, GA5, PW1–PW4, PW6–PW9, PW11, PW12, PW14, PL1–PL3 (PL3's catch-up is shown on joining). AD1 and AD3 are the admin's, outside prep and play.
+These need no guide; the view anticipates them instead (R1): SD5 (the system overview), GA1 (tonight's log, beside the recap), GR11 (ending the session offers "Wrap up tonight"), GP8, GP13, GP17 (as a view), GP19, GR2, GR4, GR5, GR8, GR10, GR13, GR18, GA5, PW1–PW4, PW6–PW9, PW11, PW12, PW14, PL1–PL3 (PL3's catch-up is shown on joining). AD1 and AD3 are the admin's, outside prep and play.
 
 ## Questions for Loren
 
@@ -187,7 +187,7 @@ These need no guide; the view anticipates them instead (R1): SD5 (the system ove
 
 Draft 1 was desk-reviewed by the UX Researcher and UX Architect roles. Changes made:
 - Done-when made observable throughout: "(shown)" became "(opened)"; the spine's last row (not a step) removed; the spine's done-when matched to its guides; "Seat the table" no longer done with no invitations; the first session is done when the player acts or answers, not on a roll (some tables never roll).
-- Fewer clicks: absent players' characters are offered as GM-played; ending the session is one step (no strip); SD9 is a notice, not a journey; GP17 is context on the readiness step, not a step.
+- Fewer clicks: absent players' characters are offered as GM-played; ending the session is one step (no strip); SD9 is a notice, not a journey; GP17 is a view, not a step.
 - "Get the next session ready" became "Prepare for where the party is heading": what a GM does (where the party is, where they're likely to go, getting those scenes ready), not checking and testing; readiness became warnings on the steps, and trying a location as the party sees it is offered from any location or map (Loren's comment).
 - Steps that were checks or tests became what the persona does (Loren: "this feels like testing, rather than what the GM would actually do"): the spine's "Try it alone" and readiness became an offer and warnings; the designer's "Try it in play" sits beside a rule once its examples pass; the system overview and tonight's log are views, not steps.
 - One responsibility per view: session zero's expectations and tone merged; the GM's view of every character moved to the party step.
