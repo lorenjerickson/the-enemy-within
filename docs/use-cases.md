@@ -328,7 +328,7 @@ Admin controls never appear in prep or play.
 ## Still open
 
 1. Confirm the ★ top threes, and the GM rankings in personas.md.
-2. ~~System modules~~ answered by Loren (2026-12-21), word for word, below.
+2. Confirm the order of the seven GM goals at the table, and the player goals (inferred).
 
 ## Loren's answers on system modules (2026-12-21), word for word
 
@@ -338,7 +338,7 @@ Admin controls never appear in prep or play.
 - (d) **Two modules conflict?** "the integrator (GM) is required to resolve the conflict, perhaps by removing one version or requesting edits from the system designer". The platform shows the conflict and blocks it; the GM removes one module (or version) or asks its designer for a change.
 - (e) **A module depending on another?** "sure".
 
-   **Design gap** (from the bundle on main, not code): a system is one self-contained bundle, `turn-of-the-century-v1.json`, with an id and version and its lists, kinds, formulas, events, rules, progression, character creation and examples; `bundles.ts` loads exactly one. Nothing lets a bundle name a parent, add to a parent's lists, kinds or rules, or be merged with others. Proposal A (typed kinds and sentence rules) and C's event storm and examples carry over unchanged to a module, since a module's rules react to the parent's events in the parent's words. What's missing: a module's declared parent and version range; additions only, never overrides (b); showing conflicts to the GM to resolve (d); dependencies between modules (e); each module's examples run against the parent plus every module in use; and the event storm (SD5) showing what each module adds. A world records no system today, so it records no modules either. **For v1:** modules are later, but v1's bundle shape mustn't rule them out: leave room for a parent reference (id and version range) and for add-only layering, so a module can later add to a parent's lists, kinds, rules and examples without the parent changing.
+**Design gap** (from the bundle on main, not code): a system is one self-contained bundle, `turn-of-the-century-v1.json`, with an id and version and its lists, kinds, formulas, events, rules, progression, character creation and examples; `bundles.ts` loads exactly one. Nothing lets a bundle name a parent, add to a parent's lists, kinds or rules, or be merged with others. Proposal A (typed kinds and sentence rules) and C's event storm and examples carry over unchanged to a module, since a module's rules react to the parent's events in the parent's words. What's missing: a module's declared parent and version range; additions only, never overrides (b); showing conflicts to the GM to resolve (d); dependencies between modules (e); each module's examples run against the parent plus every module in use; and the event storm (SD5) showing what each module adds. A world records no system today, so it records no modules either. **For v1:** modules are later, but v1's bundle shape mustn't rule them out: leave room for a parent reference (id and version range) and for add-only layering, so a module can later add to a parent's lists, kinds, rules and examples without the parent changing.
 
 ## Review and what changed
 
