@@ -176,15 +176,15 @@ Rolls and rulings (GR3, GR8, under goal 3) are also part of this goal.
 
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GR7 | start rounds (initiative and turns) when combat starts, and end them when it's over | run combat without bookkeeping | v1 | 1: start rounds | whose turn it is; what each can do | R11, R12 |
-| GR16 | play my side's turns: the characters and creatures opposing or helping the party, with what each can do | run my side as fast as the players run theirs | v1 | per turn: choose; act | whose turn; only valid actions, each explained | R1, R11 |
+| GR7 | start the encounter's order of play as my system defines it (such as rounds and turns), and end it when it's over | run the encounter without bookkeeping | v1 | 1: start it | who can act now; what each can do | R11, R12 |
+| GR16 | act for my side: the characters and creatures opposing or helping the party, with what each can do | run my side as fast as the players run theirs | v1 | per turn: choose; act | whose turn; only valid actions, each explained | R1, R11 |
 | GR17 | end the encounter with the aftermath clear: who's down, what was won or lost, and back to the story | move on without tidying up | v1 | 1: end | the aftermath | R12 |
 
 **5. Keep all six involved**
 
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GR2 ★ | see all six at a glance in a small roster with status badges only (here, absent or GM-played, owes a roll, their turn), and click a player to see their view, as in GR1; no results or numbers in the roster (Loren, 2026-12-21: "there should be a small roster component with badges for current status, the GM can click on a roster member to see their view. we need to be careful here about disclosing too much info that might not be relevant") | always know who's waiting on what, without clutter | v1 | 1: click a player for their view | the roster's badges | R1, R3, R16 |
+| GR2 ★ | see all six at a glance in a small roster with status badges only (here, absent or GM-played, something asked of them, can act now), and click a player to see their view, as in GR1; no results or numbers in the roster (Loren, 2026-12-21: "there should be a small roster component with badges for current status, the GM can click on a roster member to see their view. we need to be careful here about disclosing too much info that might not be relevant") | always know who's waiting on what, without clutter | v1 | 1: click a player for their view | the roster's badges | R1, R3, R16 |
 | GR18 | give each player their moment: see who's had little to do, and turn the scene to them | keep all six engaged | v1 | — | who's been quiet | R1, R13 |
 
 **6. Reward progress**
@@ -242,7 +242,7 @@ Grouped by the player's goals *(inferred from persona 5's top three, to confirm)
 | Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | PW1 | join tonight's session in one step, as soon as the GM has started it, from wherever I land | start on time | v1 | 1 | "Your GM has started the session: Join" | R1 |
-| PW3 ★ | see my character at a glance in the left drawer: health, what I carry, what I can do | never ask "where is my … again?" | v1 | — | my character's context | R3 |
+| PW3 ★ | see my character at a glance in the left drawer: what my system says matters most (such as health), what I carry, what I can do | never ask "where is my … again?" | v1 | — | my character's context | R3 |
 | PW11 | have my settings remembered (dice, drawers open or closed) | not set things up each time | v1 | — | — | R13 |
 
 **2. Play my character**
@@ -250,8 +250,8 @@ Grouped by the player's goals *(inferred from persona 5's top three, to confirm)
 | Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | PW2 ★ | see what my character sees (fog, darkness, darkvision, what's hidden) on a map filling my screen, however wide | play from my character's view | v1 | — | the map, full screen | R9 |
-| PW12 ★ | know at once when it's my turn or a roll is asked of me | never miss it | v1 | — | the request or turn, kept until answered | R1, R3 |
-| PW4 | see everything I can do in the planning interface, in and out of combat, with suggestions for my character: for a character with two complementary actions, the planning interface suggests the chain | play my character well | v1 | — | only valid actions, each explained | R4, R11, R13, R14 |
+| PW12 ★ | know when I can act, and anything that is being asked of me (Loren, 2026-12-21: "be careful about assuming gameplay mechanics, it would be more correct to say: \"know when I can act, and any thing that is being asked of me\"") | never miss it | v1 | — | when I can act; what's asked of me, kept until answered | R1, R3 |
+| PW4 | see everything I can do in the planning interface, in an encounter or out of one, with suggestions for my character: for a character with two complementary actions, the planning interface suggests the chain | play my character well | v1 | — | only valid actions, each explained | R4, R11, R13, R14 |
 | PW5 | take an action that's offered only when it's valid, and that explains what's required and how it works as I invoke it | act without a handbook | v1 | 2: choose; confirm | the action's explanation | R11 |
 | PW7 | move my token | play the scene | v1 | 1: drag | the path, and what it costs | R11 |
 | PW6 | roll when asked: 3D dice, a clear "blind" when it is, and the source named | roll my own dice, and know why | v1 | 1 | the request, kept until answered | R11 |
@@ -285,7 +285,7 @@ Grouped by the player's goals *(inferred from persona 5's top three, to confirm)
 
 | Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| PL1 | join a session that's under way and take control of my character from the GM at once, with open roll requests and my turn handed to me | play from the moment I arrive | v1 | 1: join | where things stand now | R1 |
+| PL1 | join a session that's under way and take control of my character from the GM at once, with whatever is being asked of my character, and the chance to act, handed to me | play from the moment I arrive | v1 | 1: join | where things stand now | R1 |
 | PL2 | reconnect after dropping out and be back where I was | not lose my place | v1 | 1 | as PL1 | R1 |
 | PL3 | catch up on what I missed: on joining, the log and journal entries since my last session | know where we are | v1 | — | what's new since I last played | R12 |
 
@@ -351,7 +351,7 @@ Admin controls never appear in prep or play.
 ## Review and what changed
 
 Draft 1 was desk-reviewed by the UX Researcher and UX Architect roles. Changes made:
-- Added: sign-in as step 0 and GP11 on the spine; GP13 (open where I left off); SD11 (character creation); PW12 (know when it's my turn).
+- Added: sign-in as step 0 and GP11 on the spine; GP13 (open where I left off); SD11 (character creation); PW12 (know when I can act).
 - Senses and vision added to SD2; the campaign's start place added to GP7 and GR1; ending rounds added to GR7.
 - ★ ranks; named steps; testable wording for GP4, GP8, PW4, PW11, GA1 and PL3.
 - PF4 reworded so the GM starts the session.

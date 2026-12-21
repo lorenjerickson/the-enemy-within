@@ -46,7 +46,7 @@ What this means for the designs, from Loren's account:
 | 2 | **GM: preparing** | First builds a world and campaign from nothing; then gets each next session ready, mostly by finding and changing things | Grounded |
 | 3 | **GM: running a session** | Runs a session for six remote players, or alone to try out prep by selecting any character's token, without leaving the play screen | Grounded |
 | 4 | **GM: after the session** | Recaps, corrects, awards and plans next week | Grounded in part (corrections, playback, R15); the rest inferred |
-| 5 | **Player: weekly** | Plays one character from home; knows when it's their turn and what's asked, with nothing to learn but the game | Grounded |
+| 5 | **Player: weekly** | Plays one character from home; knows when they can act and what's asked of them, with nothing to learn but the game | Grounded |
 | 6 | **Player: first time** | A registered user, invited by the GM to a campaign run, from that invitation to their first roll | Grounded (B1, M6, m5; Loren on users and players) |
 | 7 | **Player: absent, late or dropped** | Misses tonight, arrives late, or reconnects mid-session, and catches up | Grounded in part (GM-plays, playback); mid-session joining inferred |
 | — | **Constraints, not personas** | The platform admin; accessibility | See below |
@@ -161,15 +161,15 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **4. Run the encounter** (a fight, a tense negotiation, a trap, a chase: any scene where the party is challenged and the outcome is in doubt):
 1. Start it: who's involved and who acts when (GR7).
-2. Know whose turn it is and what each can do, for the party and for my side; only valid actions are offered (rule 11).
-3. Play my side's turns (GR16).
-4. Call for the rolls it needs (attacks, saves, checks), blind when it matters; players roll their own dice (GR3).
+2. Know who can act now and what each can do, for the party and for my side; only valid actions are offered (rule 11).
+3. Act for my side (GR16).
+4. Call for the rolls it needs (such as attacks, saves or checks, as the system defines them), blind when it matters; players roll their own dice (GR3).
 5. Have the consequences land (damage, effects, conditions) without arithmetic, and show why (rule 12).
 6. Rule fairly, and correct a wrong ruling on the spot (GR8).
 7. End it with the aftermath clear: who's down, what was won or lost (GR17).
 
 **5. Keep all six involved** (GR2):
-1. See at a glance who's here, who's waiting and who owes a roll, and look at any player's view (the roster: see "At a table of six").
+1. See at a glance who's here, who's waiting and who has something asked of them, and look at any player's view (the roster: see "At a table of six").
 2. Give each player their moment (GR18).
 
 **6. Reward progress** (GR9):
@@ -186,7 +186,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **Their screen** (design rule 9): with no token selected the left drawer is the GM panel; selecting a token makes it that character's context. The platform keeps a running log of the run they can examine later (rule 12).
 
-**At a table of six** (answer 4): a small roster of the six, each with a status badge only: here, absent or GM-played, owes a roll, their turn. No results or numbers in the roster. Clicking a player shows their view, as selecting their token does (Loren, 2026-12-21: "there should be a small roster component with badges for current status, the GM can click on a roster member to see their view. we need to be careful here about disclosing too much info that might not be relevant").
+**At a table of six** (answer 4): a small roster of the six, each with a status badge only: here, absent or GM-played, something asked of them, can act now. No results or numbers in the roster. Clicking a player shows their view, as selecting their token does (Loren, 2026-12-21: "there should be a small roster component with badges for current status, the GM can click on a roster member to see their view. we need to be careful here about disclosing too much info that might not be relevant").
 
 **Absent players** (answer 8): the GM's screen shows which characters are GM-played; the GM acts and rolls for those characters (the one exception to players rolling their own dice). When the player joins late they take control at once: open roll requests and the turn pass to them with no steps for the GM, and they see the state as it is.
 
@@ -247,15 +247,15 @@ Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences
 **The in-play map view is their interface to the game during play** ("That view is the players interface to the game during play"; rule 9): it fills the screen, 16:9 or wider, never a fixed-width well (Loren, 2026-12-21: "with allowance for wider screens, don't make a 1920px wide well").
 
 **Top three, ranked:**
-1. When something's asked of them (a roll, a turn), the screen shows it and what to do, with no searching, and it doesn't scroll away (R18).
+1. When they can act or something's asked of them (such as a roll), the screen shows it and what to do, with no searching, and it doesn't scroll away (R18).
 2. See what their character sees, and nothing more.
-3. Know their character: health, what they carry and can do, what they've found and been told.
+3. Know their character: what their system says matters most (such as health), what they carry and can do, what they've found and been told.
 
 **Advancement:** they receive it at the table when the party reaches a milestone, and apply it there (answer 6).
 
 **No bookkeeping** (rule 12): the platform keeps their character's numbers and the journal, so play time goes to roleplay. They can see why anything happened to their character (rule 11).
 
-**Their screen in play** (design rule 9): the map fills the screen, 16:9 or wider, with no fixed-width well; the left drawer is their character's context, the right drawer the planning interface ("show me everything I can do", in and out of combat; rule 14), with suggestions for playing their character, such as chaining complementary actions (rule 13). Only valid actions are offered, each explaining itself as it's invoked (rule 11). Their journal records what they discover, with notes they add, and records they write themselves; they also own their recap of each session (only what their character knew) and can add their own context or thoughts to it (rule 12).
+**Their screen in play** (design rule 9): the map fills the screen, 16:9 or wider, with no fixed-width well; the left drawer is their character's context, the right drawer the planning interface ("show me everything I can do", in an encounter or out of one; rule 14), with suggestions for playing their character, such as chaining complementary actions (rule 13). Only valid actions are offered, each explaining itself as it's invoked (rule 11). Their journal records what they discover, with notes they add, and records they write themselves; they also own their recap of each session (only what their character knew) and can add their own context or thoughts to it (rule 12).
 
 **Rules they rely on:**
 - They roll their own dice, with the 3D dice. A blind roll says "This is a blind roll for GM's eyes only".
