@@ -28,7 +28,7 @@ today's code does it.
   with that address uses it. The user list is invite-only: a sign-in with an address that has no account is
   rejected. Removing a player keeps the characters they played, with no
   player. [r:A3, r:J7, a:removePlayer]
-- **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own). Admins grant and
+- **A4. Granting roles** (superseded for GM and system designer, Loren 2026-12-21: "the admin does when inviting them to join the platform or afterwards"): a GM grants gm and player; only an admin revokes gm (never their own). Admins grant and
   revoke admin, with no upper limit and never fewer than one; two or more are recommended for redundancy, so while
   there's only one, the app suggests naming a second. Admin rights cover what lies outside
   worlds, campaigns and runs (system configuration, users and roles); inside another GM's campaign an admin is a

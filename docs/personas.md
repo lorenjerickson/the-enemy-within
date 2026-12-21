@@ -27,6 +27,7 @@ Loren: "My primary goal with this current effort is to produce contextually rele
 - **Personalized:** "provides an experience that uniquely complements the things that the current user and role would want to know or do"
 - **Transparent:** "the meaning and intent should be patently obvious"
 - **Focused:** "the most important function is front-and-center"
+- **Truth** (added by Loren the same day): "there is a single source of it, and it exists entirely within the platform, if the GM has to result to Notion or Obsidian to do their job we've failed."
 
 "Foundry, and all other systems, fail on every one of these points. Wanderlust will either be different, or it will not exist at all."
 
@@ -90,13 +91,13 @@ Loren's decisions that bind what a designer can write: players always roll their
 
 **Building a campaign in that world** (a story told there):
 1. Set the premise: the hook that draws the party in, and where and how they start.
-2. Shape the story: its chapters or arcs; encounters that challenge this party (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
+2. Shape the story, in the app (Loren: "the structure of the story must be built in the app"): its chapters or arcs; encounters that challenge this party (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
 3. Cast it: give the world's people their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
 4. Plant what moves it: the clues, discoveries and handouts that lead from one scene to the next, and the traps, puzzles and set pieces along the way.
-5. Adjust the world for this story without breaking it for other campaigns: a town burned, a ruler replaced, a secret moved, here only.
+5. Adjust the world for this story without breaking it for other campaigns: a town burned, a ruler replaced, a secret moved, here only (v1: Loren, "if the model already supports it then yes").
 
 **Preparing a run of that campaign** (this group playing this campaign):
-1. Seat the table: invite the players to the run, have characters ready for whoever turns up, and set expectations at a first session (a session zero) *(inferred)*.
+1. Seat the table: invite players from the platform's user roster to the run, have characters ready for whoever turns up, and hold a session zero in the app to set expectations (Loren: "absolutely").
 2. Get each next session ready from where the last one ended: where the party is, which scenes are likely tonight, and that their maps, people and secrets are in place.
 3. Prepare for where the party is heading: the places they'll reach, the people they'll seek out, the consequences of what they did; and change what no longer fits.
 4. Know where this party is in the story: which chapter, which milestones reached, what they've earned and discovered.
@@ -183,8 +184,9 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **What a GM is trying to do after the session,** in GM terms *(the order is inferred, to confirm)*:
 1. Remember what happened, so I can recap it and pick up from there: scenes, choices, rolls and outcomes, kept by the platform (rule 12).
-2. Set the record straight: fix a ruling or a number that went wrong.
-3. See what the party set in motion: the threads left open, the people they angered or helped, what they're likely to do next; this feeds the next session's prep (persona 2).
+2. Share a recap with the players without writing it from scratch: the platform drafts it from the log, the GM adds the story's voice and leaves out anything secret, and the players see it when they next join *(my answer, from the GM's perspective, to Loren's "think about this question from the GM's perspective, what would they want to happen?"; to confirm)*.
+3. Set the record straight: fix a ruling or a number that went wrong.
+4. See what the party set in motion: the threads left open, the people they angered or helped, what they're likely to do next; this feeds the next session's prep (persona 2).
 
 (Advancement is awarded at the table, at the campaign's milestones: persona 3.)
 

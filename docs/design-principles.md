@@ -9,6 +9,7 @@ From Loren, 2026-12-21 (BACKLOG item W). Every view for every persona ([personas
 - **personalized:** provides an experience that uniquely complements the things that the current user and role would want to know or do
 - **transparent:** the meaning and intent should be patently obvious
 - **focused:** the most important function is front-and-center.
+- **truth** (Loren, added the same day): "there is a single source of it, and it exists entirely within the platform, if the GM has to result to Notion or Obsidian to do their job we've failed."
 
 "Foundry, and all other systems, fail on every one of these points. Wanderlust will either be different, or it will not exist at all."
 
@@ -34,6 +35,8 @@ Each rule comes from Loren's account below and can be checked on a design.
 13. **Personalized means an assistant, not just settings.** Answer 1: remembered settings, but also "intelligent suggestions about how to play their particular character more effectively, such as chaining complementary actions … to help players to recognize options that are unique to their character". Check: a player's planning interface suggests options and combinations unique to that character.
 14. **"Show me everything I can do" is the planning interface.** Answer 5: it "surfaces in the planning interface, which exists in and out of combat, it's basically the same view we have today". Check: the planning interface is reachable in the right drawer in and out of combat, and is where rule 4 is met.
 
+15. **The platform is the single source of truth.** Loren: "the structure of the story must be built in the app, this actually raises another principle that I forgot to mention: truth, as in there is a single source of it, and it exists entirely within the platform, if the GM has to result to Notion or Obsidian to do their job we've failed." Check: walk each GM journey (world, campaign, run, session, after); list everything the GM would keep outside the app (notes, story structure, NPC plans, recaps). The target is none.
+
 ## Checklist for every view
 
 Every view design is reviewed against these, with the relevant agents and persona context. A "no" is a design defect, not a footnote. Items marked *(reset)* come from Loren's design-reset message of the same day ([working-agreement.md](working-agreement.md)).
@@ -47,6 +50,7 @@ Every view design is reviewed against these, with the relevant agents and person
 - [ ] **Focused:** the most important task is the first and most prominent thing; it anticipates the most important task along the journey *(reset)*.
 - [ ] **No unnecessary clicks or state transitions** *(reset)*: count the steps for the top task; every step is justified.
 - [ ] **Only valid actions, self-explaining** (rule 11). **No bookkeeping** for players or the GM; the run log and journal are kept (rule 12). **Personal suggestions** in planning (rule 13).
+- [ ] **Truth:** nothing the task needs lives outside the platform (rule 15).
 - [ ] **Intent, not the domain model** (rule 2); **one place for "what can I do"** (rule 4); **media by purpose** (rule 7).
 - [ ] **Screen use:** designed for 16:9; the map fills the screen in play and editing; left drawer is the selected character (or the GM panel), right drawer the planning interface (rule 9).
 - [ ] **Quick start** *(reset)*: if the use case takes more than one step, a visible, navigable quick-start guide.

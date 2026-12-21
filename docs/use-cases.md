@@ -80,11 +80,11 @@ Binding decisions:
 | GP7 | create a campaign in a world, with its start place (where the party's tokens are when a session starts), its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
 | GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used; a rule is shown, not edited ("GMs do not own systems, designers do"), with the system's designer named | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
 | GP9 ★ | see, before I start it, whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
-| GP10 | invite registered users to a campaign run, each with a new or existing character; they become players when they join | have my table of six join | v1 | 2: pick the users; character choice | who's invited, joined or waiting | R1 |
+| GP10 | invite registered users, picked from the platform's user roster, to a campaign run, each with a new or existing character; they become players when they join | have my table of six join | v1 | 2: pick from the roster; character choice | who's invited, joined or waiting | R1 |
 | GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
-| GP14 | shape a campaign's story: its chapters or arcs, and its encounters (who opposes the party, where, how hard) | run the story I planned | v1? (question 1) | 2: chapter; its encounters | the chapters; the places and people in each | R2 |
+| GP14 | shape a campaign's story in the app: its chapters or arcs, and its encounters (who opposes the party, where, how hard) | run the story I planned, with nothing kept in Notion or Obsidian (R15) | v1 | 2: chapter; its encounters | the chapters; the places and people in each | R2 |
 | GP15 | cast the world's people in this campaign's roles, add the people it needs, and plant its clues and handouts | tell this story in this world | v1 | 2: who or what; their role | the world's people; this campaign's roles | R2, R12 |
-| GP16 | change the world for this campaign only (a town burned, a ruler replaced) | tell my story without breaking the world for other campaigns | v1? (question 2) | 2: what; the change | what the world has, and what this campaign changes | R2 |
+| GP16 | change the world for this campaign only (a town burned, a ruler replaced) | tell my story without breaking the world for other campaigns | v1 | 2: what; the change | what the world has, and what this campaign changes | R2 |
 | GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
@@ -107,6 +107,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 | GR8 | see why any outcome happened (the rule, the roll, the sources), and correct it if it's wrong | end debate, and fix mistakes | v1 | 1: open the outcome | the explanation; Correct | R11 |
 | GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
 | GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
+| GR14 | hold a session zero: meet the table, set expectations, and make or settle characters together | start the campaign with everyone agreed | v1 | as a session | the table; the characters | R1, R15 |
 | GR12 | set the scene: put the party where the story is, and show them what they see | start each scene without set-up | v1 | 2: where; reveal | the map as the party sees it | R1, R9 |
 | GR13 | speak and act for the people and creatures the party meets | play the world | v1 | 1: select them | their context in the left drawer | R1, R3 |
 | GR11 | end the session | have the run log captured | v1 | 1 | — | R12 |
@@ -117,6 +118,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 |---|---|---|---|---|---|---|
 | GA1 ★ | read the run's log, where every roll, outcome, award and correction is logged with its time, who did it and the rule, readable by a person and as data | see what actually happened, and prepare | v1 | — | the log, by session and round | R12 |
 | GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
+| GA6 | share a recap with the players: the platform drafts it from the log, I add the story's voice and leave out secrets, and players see it when they next join (PL3) | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
 | GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
 | GA3 | replay a session | recap it for the table | later | — | — | — |
 | GA4 | export the campaign as a backup | keep my work safe | later | — | — | — |
@@ -161,6 +163,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 | Id | As the admin I want to… | so that I can… | P |
 |---|---|---|---|
 | AD1 | invite a user to the platform by email, with the roles they need (GM, system designer, admin); a user becomes a player only by a GM's invitation to a run | let people register, separately from joining a run | v1 |
+| AD3 | grant or remove the GM and system designer roles, when inviting a user or afterwards | let the right people run games and build systems | v1 |
 | AD2 | see who's on the platform, and fix an account | keep it working | later |
 
 Admin controls never appear in prep or play.
@@ -189,14 +192,20 @@ Admin controls never appear in prep or play.
 5. **Versions proposal:** "yes, for now, we'll see how disruptive it can become".
 6. **v1 or later:** "it's killing me to do this, but these can be decoped from v1". Replay (GA3), export (GA4), a second run (GP12) and system import or export (SD10) are out of v1.
 
+## Loren's answers, third round (2026-12-21), word for word
+
+1. **Story structure (GP14):** "the structure of the story must be built in the app, this actually raises another principle that I forgot to mention: truth, as in there is a single source of it, and it exists entirely within the platform, if the GM has to result to Notion or Obsidian to do their job we've failed." GP14 is v1; "truth" is a new principle (design rule 15).
+2. **Campaign-only world changes (GP16):** "if the model already supports it then yes". v1.
+3. **Recaps:** "think about this question from the GM's perspective, what would they want to happen?". My answer: the platform drafts a recap from the log, the GM adds voice and leaves out secrets, and players see it when they next join (GA6). To confirm.
+4. **Session zero:** "absolutely" (GR14).
+5. **Finding users to invite (GP10):** "GMs should have access to the user roster".
+6. **Granting roles (AD1, AD3):** "the admin does when inviting them to join the platform or afterwards".
+7. Loren on the rewrite: "much, MUCH better, keep that persona intent focused perspective moving forward."
+
 ## Still open
 
-1. Confirm the ★ top threes for the GM running a session and the system designer.
-2. **Finding a user to invite (GP10):** how does a GM find a registered user: by name, by email, or from people they've played with?
-3. **A campaign's story structure (GP14):** is it something the GM builds in the app (chapters, encounters), or does it stay in their own notes, with the app holding places, people, clues and milestones?
-4. **Campaign-only changes to the world (GP16):** in v1? (The model already layers a campaign over its world, so it can hold them.)
-5. **After a session (GA1, GA5):** does the GM write a recap for the players, or is the log only for the GM?
-6. **Granting roles (AD1):** who grants the GM and system designer roles? Is it the admin only, at the platform invitation, or can a GM grant GM (as requirement A4 says today)?
+1. Confirm the ★ top threes, and the GM rankings in personas.md.
+2. Confirm the recap answer (GA6).
 
 ## Review and what changed
 
