@@ -86,6 +86,8 @@ Binding decisions:
 | GP15 | cast the world's people in this campaign's roles, add the people it needs, and plant its clues and handouts | tell this story in this world | v1 | 2: who or what; their role | the world's people; this campaign's roles | R2, R12 |
 | GP16 | change the world for this campaign only (a town burned, a ruler replaced) | tell my story without breaking the world for other campaigns | v1 | 2: what; the change | what the world has, and what this campaign changes | R2 |
 | GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
+| GP18 | plan tonight's session: the likely scenes, the people in them, and my notes, kept with the run | not keep session plans outside the app (R15) | v1 | 2: scenes; notes | where the party is (GP17); the campaign's chapters | R15 |
+| GP19 | keep my own notes on anything (a place, a person, a chapter, a session), where it is, seen only by me | never keep a second notebook (R15) | v1 | 1 | the note beside what it's about | R15 |
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
 
@@ -107,7 +109,8 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 | GR8 | see why any outcome happened (the rule, the roll, the sources), and correct it if it's wrong | end debate, and fix mistakes | v1 | 1: open the outcome | the explanation; Correct | R11 |
 | GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
 | GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
-| GR14 | hold a session zero: meet the table, set expectations, and make or settle characters together | start the campaign with everyone agreed | v1 | as a session | the table; the characters | R1, R15 |
+| GR14 | hold a session zero: set expectations, tone and boundaries with the table, make characters together, and tie them to each other | start the campaign with everyone agreed and the party connected | v1 | 4: expectations; tone and boundaries; characters; ties between them | the table; the characters; what's agreed, kept with the campaign | R1, R15 |
+| PW13 | take part in session zero: agree tone and boundaries, make my character with the others, and tie it to theirs | start knowing the game and the party | v1 | as GR14 | what's agreed; the other characters | R1, R15 |
 | GR12 | set the scene: put the party where the story is, and show them what they see | start each scene without set-up | v1 | 2: where; reveal | the map as the party sees it | R1, R9 |
 | GR13 | speak and act for the people and creatures the party meets | play the world | v1 | 1: select them | their context in the left drawer | R1, R3 |
 | GR11 | end the session | have the run log captured | v1 | 1 | — | R12 |
@@ -118,7 +121,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 |---|---|---|---|---|---|---|
 | GA1 ★ | read the run's log, where every roll, outcome, award and correction is logged with its time, who did it and the rule, readable by a person and as data | see what actually happened, and prepare | v1 | — | the log, by session and round | R12 |
 | GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
-| GA6 | share a recap with the players: the platform drafts it from the log, I add the story's voice and leave out secrets, and players see it when they next join (PL3) | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
+| GA6 | share a recap with the players *(proposed, to confirm)*: the platform drafts it from the run log, leaving out what only the GM saw and what's still secret, and each player's version holds only what their character knew; I review and edit it in a minute and share it; players see it when they next join (PL3); I keep a private version with the full log, my notes and what the party set in motion | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
 | GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
 | GA3 | replay a session | recap it for the table | later | — | — | — |
 | GA4 | export the campaign as a backup | keep my work safe | later | — | — | — |
@@ -196,7 +199,7 @@ Admin controls never appear in prep or play.
 
 1. **Story structure (GP14):** "the structure of the story must be built in the app, this actually raises another principle that I forgot to mention: truth, as in there is a single source of it, and it exists entirely within the platform, if the GM has to result to Notion or Obsidian to do their job we've failed." GP14 is v1; "truth" is a new principle (design rule 15).
 2. **Campaign-only world changes (GP16):** "if the model already supports it then yes". v1.
-3. **Recaps:** "think about this question from the GM's perspective, what would they want to happen?". My answer: the platform drafts a recap from the log, the GM adds voice and leaves out secrets, and players see it when they next join (GA6). To confirm.
+3. **Recaps:** "think about this question from the GM's perspective, what would they want to happen?". Proposed, to confirm: the GM wants it written for them. The platform drafts a player-facing recap from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; the GM edits and shares it in a minute; players see it when they next join; the GM keeps a private version (GA6).
 4. **Session zero:** "absolutely" (GR14).
 5. **Finding users to invite (GP10):** "GMs should have access to the user roster".
 6. **Granting roles (AD1, AD3):** "the admin does when inviting them to join the platform or afterwards".

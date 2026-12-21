@@ -184,7 +184,9 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **What a GM is trying to do after the session,** in GM terms *(the order is inferred, to confirm)*:
 1. Remember what happened, so I can recap it and pick up from there: scenes, choices, rolls and outcomes, kept by the platform (rule 12).
-2. Share a recap with the players without writing it from scratch: the platform drafts it from the log, the GM adds the story's voice and leaves out anything secret, and the players see it when they next join *(my answer, from the GM's perspective, to Loren's "think about this question from the GM's perspective, what would they want to happen?"; to confirm)*.
+2. Share a recap with the players without writing it *(proposed, to confirm; Loren: "think about this question from the GM's perspective, what would they want to happen?")*: the platform drafts it from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; the GM edits and shares it in a minute; players see it when they next join; the GM keeps a private version with the full log, their notes and what the party set in motion.
+
+Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences the party set in motion all live in the platform, beside what they're about (GP18, GP19, GA5); nothing is entered twice.
 3. Set the record straight: fix a ruling or a number that went wrong.
 4. See what the party set in motion: the threads left open, the people they angered or helped, what they're likely to do next; this feeds the next session's prep (persona 2).
 
