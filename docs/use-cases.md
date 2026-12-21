@@ -57,7 +57,7 @@ Grouped by the designer's goals (personas.md, persona 1).
 
 | Id | As a system designer I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| SD1 | build a system from scratch, and share it with other GMs | have a game in my own words for any world (Loren, 2026-12-21: "these are two use cases, build from scratch, extend another") | v1 | 2: name; what kind of game it is | my systems | R2, R8 |
+| SD1 | build a system from scratch, and share it with other GMs | have a game in my own words for any world (Loren, 2026-12-21: "these are two use cases, build from scratch, extend another") | v1 | 2: name; share | my systems; what to define first (SD2) | R2, R8 |
 | SD15 | extend another system (Turn of the Century): start from a copy I own, change and add to it, and share it with other GMs; the copy is independent, unlike a module, which only adds to its parent (SD12) | build on a known game instead of starting over | v1 | 2: the system to extend; name | what the copy brings; what I've changed from it | R2, R8 |
 | SD2 | define its building blocks: attributes, skills, senses and vision (darkvision, light), damage types, conditions, duration units, what modifiers can target, data lists (weapons, armour…) | have the game's vocabulary in my words. Today damage types, duration units, modifier targets and attribute lists are hard-coded outside the bundle, and this closes that gap | v1 | per kind: choose the kind; add entries; see where each is used | each kind's entries; where each is used | R2, R11 |
 | SD11 | define character creation: the steps and what each needs | have players make characters with only what the system needs (PF2) | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
