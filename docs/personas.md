@@ -63,7 +63,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 **Context and devices.** Desktop, 16:9 or wider. Long design sittings, then small changes found in play *(inferred)*.
 
 **Top tasks, ranked** *(inferred, to confirm with use cases)*:
-1. Define the system's building blocks (abilities, skills, actions, saves, damage, conditions, advancement) so that the platform can offer "only actions that are valid" and explain them "as it's invoked" (rule 11), with no handbook.
+1. Define what the game is made of, the kinds of things it has and what each records, in its own words and whatever its shape (SD2; Loren, 2026-12-21: "this is too specific, and assumes a certain system construction, this is just defining the domain model that captures data for the system"), so that the platform can offer "only actions that are valid" and explain them "as it's invoked" (rule 11), with no handbook.
 2. Try a rule on a character in a session and see it resolve, without set-up chains.
 3. Extend or change a system that's in use (homebrew, rule 5), and know what that changes for worlds and campaigns built on it.
 4. *(Later: Loren, "no" for v1.)* Publish a module, adding to its parent and never overriding it ("add only"): a small addition layered on a parent system, such as one class (the Mystic), that GMs can add without anyone hand-crafting it inside a run (quoted in persona 2; SD12–SD14).
