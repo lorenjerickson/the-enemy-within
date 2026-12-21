@@ -6,10 +6,9 @@ import type { Party, RunAddress, RunState } from "@wanderlust/contracts";
 import { doCommand, partyNow } from "../app/run-actions";
 import { GM_LOBBY } from "../lib/sessionWords";
 import { Attendance } from "./Attendance";
+import { playHref, sessionHref } from "../lib/runLinks";
 import { usePrompt } from "./Confirm";
 
-export const sessionHref = (run: RunAddress, n: number) => `/worlds/${run.worldId}/campaigns/${run.campaignId}/runs/${run.runId}/sessions/${n}`;
-export const playHref = (run: RunAddress) => `/play/${run.worldId}/${run.campaignId}/${run.runId}`;
 
 /**
  * F6P3, as the old app's startSession: "Start new session" ends a running session first (asking for the GM's words,

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { formatGameTime } from "@wanderlust/engine/calendar";
 import { api, must } from "../../../../../../../../../lib/api";
 import { SessionSummary } from "../../../../../../../../../components/SessionSummary";
-import { StartSession, sessionHref } from "../../../../../../../../../components/SessionButtons";
+import { StartSession } from "../../../../../../../../../components/SessionButtons";
+import { sessionHref } from "../../../../../../../../../lib/runLinks";
 import { formatDate } from "../../../../../../../../../lib/sessionWords";
 import { RunControls } from "../../../../../../../../../components/RunControls";
 

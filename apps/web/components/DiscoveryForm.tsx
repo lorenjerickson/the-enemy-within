@@ -10,6 +10,7 @@ import { REVEAL_HOWS, REVEAL_HOW_LABELS, type Reveal, type RevealHow, type RunCh
 import { MODIFIER_TARGET_GROUPS, isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
 import { addDiscovery, attachableThings, removeDiscovery, saveDiscovery, revealDiscovery, retractReveal, rollCheck } from "../app/discoveries-actions";
 import { useConfirm } from "./Confirm";
+import { VERACITY_LABELS, grantLine } from "../lib/grantWords";
 
 /**
  * A discovery (F5a): its name, what players read once they know it, what only the GM reads, and what it's attached
@@ -25,9 +26,6 @@ const same = (a: Form, b: Form) => a.name === b.name && a.text === b.text && a.g
 
 /** F5c: what the GM can point a grant at here. */
 export type GrantChoices = { items: { id: string; name: string }[]; places: { kind: "location" | "level"; id: string; name: string }[]; objectives: { id: string; name: string }[] };
-const VERACITY_LABELS: Record<Veracity, string> = { truth: "The truth", belief: "A belief (sincerely held)", rumor: "A rumour", falsehood: "A falsehood (a lie)" };
-const lasting = (g: { lasts: { amount: number; unit: DeadlineUnit } | null }) => (g.lasts ? `for ${g.lasts.amount} ${g.lasts.unit}` : "for good");
-/** One grant in a line, as the GM reads it. */
 const ROW = "m-0 flex flex-wrap items-center gap-x-3 gap-y-2";
 const TICK = "flex flex-wrap items-center gap-2 text-body";
 const MUTED = "text-small text-fg-secondary";
@@ -35,17 +33,6 @@ const LIST = "m-0 flex list-none flex-col gap-2 p-0";
 const CARD = "flex flex-col items-start gap-2 rounded-[8px] border border-line-subtle bg-surface-1 p-3";
 const ROW_ITEM = "flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line-subtle bg-surface-1 px-3 py-2";
 
-export function grantLine(g: Grant, names: Record<string, string>): string {
-  const n = (id: string) => names[id] ?? "Gone";
-  const to = RECIPIENT_LABELS[g.to].toLowerCase();
-  switch (g.kind) {
-    case "item": return `${g.quantity > 1 ? `${g.quantity} × ` : ""}${n(g.item)}, to ${to}`;
-    case "modifier": return `${isModifierTarget(g.target) ? targetLabel(g.target) : g.target} ${g.value} ${lasting(g)}, to ${to}`;
-    case "knowledge": return `Knowing ${n(g.place.id)}${g.area ? ` (part of it, ${g.area.a.x},${g.area.a.y} to ${g.area.b.x},${g.area.b.y} ft)` : ""}, to ${to}`;
-    case "assertion": return `"${g.statement}"${g.holder ? `, from ${g.holder}` : ""}${g.subject ? `, about ${n(g.subject.id)}` : ""} (${VERACITY_LABELS[g.veracity].toLowerCase()}), to ${to}`;
-    case "objective": return `The objective ${n(g.objective)}, to ${to}`;
-  }
-}
 const named = (o: { name: string; where: string | null }) => (o.where ? `${o.name} (${o.where})` : o.name);
 
 export function DiscoveryForm({ scope, base, initial, preset, inherited, choices }: {
