@@ -29,6 +29,9 @@ Each rule comes from Loren's account below and can be checked on a design.
 9. **The in-play map fills the screen.** The in-play map "is the players interface to the game during play", yet it was "confined to a fixed width well that took up less than 30% of my UWHD monitor". That was "the death knell". Check: the in-play map view uses the full width and height of the screen, ultrawide included, for players, the GM and spectators ("what the player, GM  and spectators need").
 10. **No one-size-fits-all.** A one-size-fits-all UI "imposes an unnecessary cognitive burden on the user during normal play at the table". Check: where roles' needs differ, their views differ; no role sees a view shaped for another.
 
+11. **Why it happened, and how it will happen, are on screen.** Loren, of what Wanderlust should do: "debate at the the table ends about why something happened, or how something should happen". Check: for any outcome (damage, a save, an effect), the view shows why: the rule, the roll and its sources; and before an action resolves, it shows how it will resolve.
+12. **The platform does the bookkeeping.** Loren: "players shouldn't be robbed of roleplay opportunities by bookkeeping or other busy work (the impetus for creating a platform managed journal)". Check: walk a session; list every value a player had to record or update by hand (bookkeeping, not notes they choose to write). The target is none; the journal is platform-managed. (Whether the GM's bookkeeping is in scope too: question 9.)
+
 ## Checklist for every view
 
 Every view design is reviewed against these, with the relevant agents and persona context. A "no" is a design defect, not a footnote. Items marked *(reset)* come from Loren's design-reset message of the same day ([working-agreement.md](working-agreement.md)).
@@ -41,10 +44,16 @@ Every view design is reviewed against these, with the relevant agents and person
 - [ ] **Transparent:** a first-time user of that persona can say what it's for and what each control does, in the user's own words, with no product jargon.
 - [ ] **Focused:** the most important task is the first and most prominent thing; it anticipates the most important task along the journey *(reset)*.
 - [ ] **No unnecessary clicks or state transitions** *(reset)*: count the steps for the top task; every step is justified.
+- [ ] **Transparent outcomes:** why it happened and how it will resolve are visible (rule 11). **No bookkeeping:** nothing recorded by hand (rule 12).
 - [ ] **Intent, not the domain model** (rule 2); **one place for "what can I do"** (rule 4); **media by purpose** (rule 7).
 - [ ] **Screen use:** the in-play map fills the screen for every role, ultrawide included (rule 9).
 - [ ] **Quick start** *(reset)*: if the use case takes more than one step, a visible, navigable quick-start guide.
 - [ ] **Aesthetic** *(reset)*: follows the Figma file's look (colour, type, components; [visual-design.md](visual-design.md)).
+
+## Two more pains (Loren, 2026-12-21, after the message below)
+
+- "debate at the the table ends about why something happened, or how something should happen"
+- "players shouldn't be robbed of roleplay opportunities by bookkeeping or other busy work (the impetus for creating a platform managed journal)"
 
 ## Open questions for Loren (from the review)
 
@@ -55,6 +64,9 @@ Every view design is reviewed against these, with the relevant agents and person
 5. "Show me everything I can do": on the play map, or a separate view during play? Which parts of the old planning view carry over?
 6. Media "for a certain purpose": is the purpose the thing it belongs to (a map, a token), a label the GM chooses, or both?
 7. Map authoring: the "more on this later".
+8. What does the platform-managed journal hold (a log of events, the party's notes, a player's own prose), and who writes and reads it?
+9. Is the GM's bookkeeping in scope for rule 12, or only players'?
+10. "How something should happen": a preview before an action resolves, or the rule shown during a dispute, or both? Can the GM override what's shown? (Rule 11 reads it as a preview for now.)
 
 ## Loren's message, word for word (2026-12-21)
 

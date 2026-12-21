@@ -107,6 +107,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **The GM's play map also fills the screen** (rule 9); what shares it with the map is open (design-principles question 2).
 
+**No debate at the table** (rule 11): every outcome shows why (the rule, the roll, its sources), and an action shows how it will resolve before it does.
+
 **At a table of six** (answer 4): see all six at a glance (present, absent or GM-played, who owes which roll, results landing) without clutter.
 
 **Absent players** (answer 8): the GM's screen shows which characters are GM-played; the GM acts and rolls for those characters (the one exception to players rolling their own dice). When the player joins late they take control at once: open roll requests and the turn pass to them with no steps for the GM, and they see the state as it is.
@@ -127,6 +129,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 - every roll they asked for came back without them touching it;
 - they never rolled a present player's dice;
 - they could always tell who was waiting on what;
+- no one debated why something happened or how it would resolve (rule 11), and no player kept numbers by hand (rule 12);
 - alone, from what they just made, they were in a session selecting a character's token in a few steps, and back to editing in one.
 
 **Anti-goals:** modal chains during play; prep tools in play; a special test mode or a fake player just to try something.
@@ -156,6 +159,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 3. Know their character: health, what they carry and can do, what they've found and been told.
 
 **Advancement:** they receive it at the table when the party reaches a milestone, and apply it there (answer 6).
+
+**No bookkeeping** (rule 12): the platform keeps their character's numbers and the journal, so play time goes to roleplay. They can see why anything happened to their character (rule 11).
 
 **Rules they rely on:**
 - They roll their own dice, with the 3D dice. A blind roll says "This is a blind roll for GM's eyes only".
@@ -229,6 +234,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
    >
    > Foundry, and all other systems, fail on every one of these points. Wanderlust will either be different, or it will not exist at all.
 
+
+   Two more pains, Loren's words: "debate at the the table ends about why something happened, or how something should happen"; "players shouldn't be robbed of roleplay opportunities by bookkeeping or other busy work (the impetus for creating a platform managed journal)". (Design rules 11 and 12.)
 2. **Who it's for:** "this is platform concern, GM, any system, any world, any campaign, any run".
 3. **First target:** "I want you to purge all current data (worlds, campaigns, runs), we're not carrying forward any baggage". Every GM starts from a new world.
 4. **The real table:** "me as GM, 6 players, no spectators, all experienced VTTRPG players".
@@ -266,3 +273,5 @@ Draft 3 review (UX Researcher, brief desk check against Loren's answers): advanc
 Draft 4 (Loren's answer 1): the five principles (modal, contextual, personalized, transparent, focused) added at the top in Loren's words; "known from other VTTs" frustrations replaced with Loren's account of Foundry, no longer inferred.
 
 Draft 4 review (UX Researcher and UX Architect, desk): rules 4, 5, 9 and 10 reworded to Loren's words and made checkable; the checklist's reset-derived items cited; "version" removed from jargon (answer 10 leaves it open); the GM's play map and the player's "done" tied to rules 6 and 9; seven questions for Loren added to design-principles.md.
+
+Rules 11 and 12 review (UX Researcher, desk): rule 12 limited to players' bookkeeping, not notes they choose to write; three questions (the journal, the GM's bookkeeping, preview vs. rule lookup) added to design-principles.md.
