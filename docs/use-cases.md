@@ -1,0 +1,192 @@
+# Use cases
+
+Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [personas.md](personas.md) and [design-principles.md](design-principles.md). "R" numbers are the design rules there.
+
+**Format.** "As a ‹persona› I want to ‹X› so that I can ‹Y›". Each use case also gives:
+- **P:** priority, either v1 or later;
+- **Steps:** every use case with more than one step gets a visible, navigable quick-start guide (design reset);
+- **On screen:** the context the view must show for the task;
+- **Rules:** the design rules it must satisfy.
+
+**Ids:**
+
+| Id | Persona |
+|---|---|
+| SD | System designer |
+| GP | GM preparing |
+| GR | GM running a session |
+| GA | GM after the session |
+| PW | Player, weekly |
+| PF | Player, first time |
+| PL | Player, absent or late |
+| AD | Platform admin (a constraint, not a persona) |
+
+**Ranking.** ★ marks each persona's top three tasks (from personas.md), which a view must put front and centre (checklist: Focused). The GM-running and system-designer rankings are inferred and need Loren's confirmation (question 3).
+
+**Versions and publishing.** Loren (answer 10): "this depends on how much either approach disrupts the personal experiences". Where they would add friction, a use case is marked ⚠ with a proposal. The general proposal is at the end.
+
+## The journey from nothing (v1's spine)
+
+A GM alone goes from a new system or world to a session six players can play:
+0. Be invited to the platform and sign in (AD1).
+1. Create or choose a system, its building blocks and its rules, each tried as it's written (SD1–SD4).
+2. Create a world on it (GP1).
+3. Add a starting place with a map, the people and creatures, and what's there to discover (GP2–GP6).
+4. Create the campaign and its milestones (GP7), and prepare the party's characters or placeholders (GP11).
+5. Check readiness (GP9).
+6. Start a session and try it alone by selecting a token (GR1).
+7. Invite the six players (GP10).
+8. The players arrive, have characters and make their first rolls (PF1–PF3).
+9. Play (GR2 onward).
+
+The whole spine is one quick-start guide: "From nothing to your first session".
+
+## System designer (SD)
+
+Design adopted on main: proposal A (typed kinds and sentence rules), plus C's event-storm overview and given/when/then tests (spec/sys-tasks.md). The platform keeps possession and geometry; the system owns rules and words.
+
+Binding decisions:
+- players roll their own dice;
+- a blind roll is declared on the check;
+- temporary health is spent first;
+- a ray's length comes from the map.
+
+| Id | As a system designer I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| SD1 | start a system from nothing, or copy an existing one (Turn of the Century) | build my own, or extend a known one | v1 | 2: name; empty or a copy | my systems; what a copy brings | R2, R8 |
+| SD2 | define its building blocks: attributes, skills, senses and vision (darkvision, light), damage types, conditions, duration units, what modifiers can target, data lists (weapons, armour…) | have the game's vocabulary in my words. Today damage types, duration units, modifier targets and attribute lists are hard-coded outside the bundle, and this closes that gap | v1 | per kind: choose the kind; add entries; see where each is used | each kind's entries; where each is used | R2, R11 |
+| SD3 ★ | write a rule as a sentence ("when a character is hit, if…, then…"), with formulas and roll types | have the platform offer and resolve it in play | v1 | 3: when; if; then | the events it can react to; the values in scope; the rule in plain words | R5, R11 |
+| SD4 ★ | give a rule examples ("given… when… then…"), and see each pass or fail as I write | know it works before anyone plays it | v1 | 2: example; result | pass or fail, and why | R11 |
+| SD5 | see the whole system as an overview of events and the rules that react to them (the event-storm) | see what triggers what, and find gaps | v1 | — | events, rules, rules without examples | R2, R11 |
+| SD6 ★ | try a rule on a character in a session (GR1) | see it offered, explained and resolved as players will | v1 | 2: open a session; select a token | the rule's explanation as it's invoked | R5, R11 |
+| SD7 | give each action its requirements, prerequisites and explanation | have players offered only valid actions, explained as they're invoked | v1 | part of SD3 | the explanation the player will see | R11 |
+| SD8 | define advancement: what milestones give, and how a character advances | have the GM award it at the table with no bookkeeping | v1 | 2: what each milestone gives; how a character advances | the advancement table | R12 |
+| SD11 | define character creation: the steps and what each needs | have players make characters with only what the system needs (PF2) | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
+| SD9 | add homebrew to a system already in use | have it take effect in play, not be resolved by hand | v1 | 2: change; see who's affected | the campaigns using it and their next sessions ⚠ | R5 |
+| SD10 | import or export a system | share it, or move it between servers | later | — | — | — |
+
+⚠ **SD9:** this is where versions bite, because a system change reaches worlds and campaigns that are in play. The proposal (see the end): in a session with no players the change is live at once, so trying it (SD6) never waits; with players present, the GM chooses now or next session, and is shown what changed. There's no publish step and no "update the run".
+
+## GM preparing (GP)
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GP1 ★ | create a world on a system and land in it | start building at once | v1 | 2: name; system | the new world, and what to do first | R1, R8 |
+| GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have a map ready where the story starts | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
+| GP3 | edit a map: levels, walls, doors, light, hazards, triggers | have it behave in play as I intend | v1 | per tool: choose the tool; draw or place; see it as a token would | the map filling the screen; one tool set at a time | R8, R9 |
+| GP4 | add people and creatures and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
+| GP5 | add items and their media, from the item itself | equip characters and the world | v1 | 2: the item; its image (uploaded or generated) | the item and its media (purpose: item) | R7 |
+| GP6 | add discoveries (secrets, clues, handouts) to places, things and people | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
+| GP7 | create a campaign in a world, with its start place (where the party's tokens are when a session starts), its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
+| GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
+| GP9 ★ | see whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
+| GP10 | invite players to the campaign by email, each with a new or existing character | have my table of six join | v1 | 2: emails; character choice | who's invited, joined or waiting | R1 |
+| GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
+| GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
+| GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
+
+⚠ **GP8 and GP9:** today a change reaches the game only after publish, then update the run (B2). The proposal: a change made in prep is in the next session. During a session, it's live at once (GR6).
+
+## GM running a session (GR)
+
+The screen: the map fills a 16:9 screen (R9). The left drawer is the selected character's context, or the GM panel when no token is selected. The right drawer is the planning interface.
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GR1 | start a session, alone or with players (the party's tokens at the campaign's start place), and select any token to see exactly what it sees and act as it | try my prep, or run the game | v1 | 2: start; select | the map as that token sees it; its drawer | R1, R9 |
+| GR2 ★ | see all six players at a glance: who's here, who's absent or GM-played, who owes which roll, results landing | always know who's waiting on what | v1 | — | the GM panel | R1, R3 |
+| GR3 ★ | ask one or more players for a roll, blind or seen by the player and me | have them roll their own dice, with the results coming to me | v1 | 2: who; what | the request's source and purpose; results only, no dice clutter | R11 |
+| GR4 | play an absent player's character, acting and rolling for it, until they join | keep the session going | v1 | 1: mark it GM-played | which characters are GM-played | R1 |
+| GR5 ★ | show and move things: tokens, the shown level, reveals, doors | run the scene | v1 | — | only play tools | R6, R8 |
+| GR6 | improvise: put a creature or a hazard on the map, or change a door, without leaving the session | respond to the table | v1 | 2: what; where | what I'm adding, and where | R1 |
+| GR7 | start rounds (initiative and turns) when combat starts, and end them when it's over | run combat without bookkeeping | v1 | 1: start rounds | whose turn it is; what each can do | R11, R12 |
+| GR8 | see why any outcome happened (the rule, the roll, the sources), and correct it if it's wrong | end debate, and fix mistakes | v1 | 1: open the outcome | the explanation; Correct | R11 |
+| GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
+| GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
+| GR11 | end the session | have the run log captured | v1 | 1 | — | R12 |
+
+## GM after the session (GA)
+
+| Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| GA1 ★ | read the run's log, where every roll, outcome, award and correction is logged with its time, who did it and the rule, readable by a person and as data | see what actually happened, and prepare | v1 | — | the log, by session and round | R12 |
+| GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
+| GA3 | replay a session | recap it for the table | later | — | — | — |
+| GA4 | export the campaign as a backup | keep my work safe | later | — | — | — |
+
+## Player, weekly (PW)
+
+| Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| PW1 | join tonight's session in one step from wherever I land | start on time | v1 | 1 | "Your session is open: Join" | R1 |
+| PW2 ★ | see what my character sees (fog, darkness, darkvision, what's hidden) on a map filling my screen | play from my character's view | v1 | — | the map, full screen | R9 |
+| PW3 ★ | see my character at a glance in the left drawer: health, what I carry, what I can do | never ask "where is my … again?" | v1 | — | my character's context | R3 |
+| PW4 | see everything I can do in the planning interface, in and out of combat, with suggestions for my character: for a character with two complementary actions, the planning interface suggests the chain | play my character well | v1 | — | only valid actions, each explained | R4, R11, R13, R14 |
+| PW5 | take an action that's offered only when it's valid, and that explains what's required and how it works as I invoke it | act without a handbook | v1 | 2: choose; confirm | the action's explanation | R11 |
+| PW6 | roll when asked: 3D dice, a clear "blind" when it is, and the source named | roll my own dice, and know why | v1 | 1 | the request, kept until answered | R11 |
+| PW7 | move my token | play the scene | v1 | 1: drag | the path, and what it costs | R11 |
+| PW8 | see why something happened to my character | not argue about it | v1 | 1 | the explanation | R11 |
+| PW9 | keep my journal: what I discovered (recorded when it's revealed, with my notes), and records I write myself | remember without bookkeeping | v1 | — | my journal | R12 |
+| PW10 | take the advancement I'm awarded at a milestone, and apply it at the table | grow my character | v1 | 2: choose; confirm | what I can choose | R11, R12 |
+| PW11 | have my settings remembered (dice, drawers open or closed) | not set things up each time | v1 | — | — | R13 |
+| PW12 ★ | know at once when it's my turn or a roll is asked of me | never miss it | v1 | — | the request or turn, kept until answered | R1, R3 |
+
+## Player, first time (PF)
+
+| Id | As a first-time player I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| PF1 | open my invitation and be signed up and joined in one go | play without set-up | v1 | 2: open; sign in | what I'm joining, and with whom | R1 |
+| PF2 | have my character ready, or make it at the table with only what the system needs | play my first session | v1 | as the system defines | the system's character steps | R3, R11 |
+| PF3 | reach the table and make my first roll | learn how it works by doing it | v1 | 1 | as PW6 | R11 |
+| PF4 | be in the session with the other five when the GM starts it | have the whole table begin at once | v1 | — | who's here | R1 |
+
+## Player, absent or late (PL)
+
+| Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
+|---|---|---|---|---|---|---|
+| PL1 | join a session that's under way and take control of my character from the GM at once, with open roll requests and my turn handed to me | play from the moment I arrive | v1 | 1: join | where things stand now | R1 |
+| PL2 | reconnect after dropping out and be back where I was | not lose my place | v1 | 1 | as PL1 | R1 |
+| PL3 | catch up on what I missed: on joining, the log and journal entries since my last session | know where we are | v1 | — | what's new since I last played | R12 |
+
+## Platform admin (AD): a constraint, not a persona
+
+| Id | As the admin I want to… | so that I can… | P |
+|---|---|---|---|
+| AD1 | invite a GM to the platform | let them run games | v1 |
+| AD2 | see who's on the platform, and fix an account | keep it working | later |
+
+Admin controls never appear in prep or play.
+
+## Versions and publishing: the proposal
+
+**Where versions and publishing add friction:**
+- **SD9:** a system change reaching worlds and campaigns in play.
+- **GP8 and GP9:** a prep change reaching the game (B2 in today's walkthrough).
+- **GR6:** improvising during a session.
+
+**Proposal for Loren:**
+- There's no "publish" step and no "update the run" step.
+- A change made in prep is in the next session.
+- A change made during a session is live at once. In a session with no players (trying it out), every change, system ones included, is live at once.
+- With players present, a system change asks the GM: now or next session, showing what changed.
+- Every change can be undone; a change that's already been played is reversed by a correction (GR8, GA2), never by rewriting the log.
+- The platform keeps versions internally, so a run's history stays exact (the run log, GA1) without anyone managing versions.
+
+## Open questions for Loren
+
+1. **Sessions:** is a session scheduled for a time, or does it exist only once the GM starts it? This changes readiness (GP9) and "Your session is open" (PW1).
+2. **Shared systems:** can a system be shared between GMs? If so, does another designer's change reach my campaign without my OK?
+3. **Rankings:** please confirm the top threes (★) for the GM running a session and the system designer; both are inferred.
+4. **A world's system:** can a GM pick Turn of the Century (or another existing system) directly, or must they author or copy one? This decides whether SD1–SD4 are on every GM's spine.
+5. **The versions proposal above:** is it right?
+6. **v1 or later:** replay (GA3), export (GA4), a second run (GP12) and system import or export (SD10) are marked later. Should any of them be in v1?
+
+## Review and what changed
+
+Draft 1 was desk-reviewed by the UX Researcher and UX Architect roles. Changes made:
+- Added: sign-in as step 0 and GP11 on the spine; GP13 (open where I left off); SD11 (character creation); PW12 (know when it's my turn).
+- Senses and vision added to SD2; the campaign's start place added to GP7 and GR1; ending rounds added to GR7.
+- ★ ranks; named steps; testable wording for GP4, GP8, PW4, PW11, GA1 and PL3.
+- PF4 reworded so the GM starts the session.
+- Versions: changes are live at once when no players are present (so SD6 never waits); the GM chooses now or next session when players are present; undo never rewrites the log.
+- Questions 2 and 3 added; the old question on character creation was dropped (answer 6 settles it).
