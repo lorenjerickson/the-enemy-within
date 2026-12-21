@@ -28,7 +28,7 @@ Rules for every view:
   - for a GM, the spine's first step;
   - for a designer, "Make a system of my own";
   - for a player, the run they were invited to.
-- **Anticipates:** sign-in lands straight in the last view (0 clicks), so Home is only seen when there's nowhere to return to.
+- **Anticipates:** sign-in lands straight in the last view (0 clicks), so Home is a first-run state, seen only when there's nowhere to return to. Switching between worlds, campaigns, systems or runs is always the switcher (1 click), from every view.
 - **Arrive / leave:** sign-in (automatic) → the last view.
 - **One click away:** the persona's worlds, campaigns, systems or runs (a switcher, not a page).
 
@@ -67,27 +67,35 @@ Rules for every view:
 - **Guide:** step 3.
 
 ### Rule
-- **Responsibility:** defines one rule and proves it.
-- **For:** designer (SD3, SD7, SD4, SD6).
+- **Responsibility:** defines one rule.
+- **For:** designer (SD3, SD7).
 - **Shows:**
   - the events it can react to, and the values in scope;
   - the rule in plain words;
-  - for an action, its requirements and the explanation players will see;
-  - its examples, each passing or failing, and why;
-  - once the examples pass, "See it in a session".
-- **Anticipates:** a rule with no example opens on adding one, and failing examples are shown first.
+  - for an action, its requirements and the explanation players will see.
+- **Anticipates:** once the rule is saved, it offers proving it in Rule examples.
 - **Arrive / leave:**
   - in: from the guide; from Domain model, via an event (1); or from System overview, via a rule (1);
-  - out: "See it in a session" opens Session, alone (1).
-- **Guide:** steps 4 and 5.
+  - out: to Rule examples (1).
+- **Guide:** step 4.
 - **One click away:** the kind it reads from.
+
+### Rule examples
+- **Responsibility:** shows whether one rule behaves as intended.
+- **For:** designer (SD4, SD6).
+- **Shows:** each example passing or failing, and why; once they pass, "See it in a session".
+- **Anticipates:** failing examples are shown first; with none, it opens on adding one.
+- **Arrive / leave:**
+  - in: from Rule (1), or from System overview's rules with no example (1);
+  - out: back to Rule (1); "See it in a session" opens Session, alone (1).
+- **Guide:** step 5.
 
 ### System overview
 - **Responsibility:** shows the whole system at a glance.
 - **For:** designer (SD5).
 - **Shows:** the events and the rules reacting to them; rules with no example, marked.
-- **Anticipates:** a rule with no example is listed first, and opening it is 1 click.
-- **Arrive / leave:** any system view (1) → Rule or Domain model (1).
+- **Anticipates:** a rule with no example is listed first, and opening its Rule examples is 1 click.
+- **Arrive / leave:** any system view (1) → Rule, Rule examples or Domain model (1).
 
 **Changing a system in play (SD9)** is a notice on Domain model and Rule, not a view. It shows:
 - which campaigns use the system, and their next sessions;
@@ -148,7 +156,7 @@ Rules for every view:
   - what the system says a character is;
   - its image (media purpose: portrait or token, R7);
   - who plays it, or that the GM plays it;
-  - its discoveries.
+  - its discoveries (a player sees only those their character has found).
 - **Anticipates:** a stand-in opens on what the system requires, and nothing else.
 - **Arrive / leave:** its token on Location, Cast, or the run's table (1) → back (1).
 
@@ -156,11 +164,11 @@ Rules for every view:
 - **Responsibility:** shows one item.
 - **For:** GM (GP5).
 - **Shows:** the item, its image (media purpose: item), and where it is.
-- **Arrive / leave:** World home, a location or a character (1) → back (1).
+- **Arrive / leave:** World home's "New item", a location or a character (1) → back (1).
 - **Guide:** "Build a world", step 5 (optional).
 
 ### Discovery
-- **Responsibility:** defines one discovery: where it's found and what it gives.
+- **Responsibility:** defines one discovery.
 - **For:** GM (GP6, GP14).
 - **Shows:**
   - where it's found (a location, a character or an item), and who can find it;
@@ -239,24 +247,24 @@ Rules for every view:
 
 ## In a session
 
-The session is one view. Its responsibility stays the same (playing the session), so an encounter, session zero and playing alone are its states, not separate views (R2).
+The session is one view. Its responsibility stays the same (playing the session), so an encounter (where the system defines one), session zero and playing alone are its states, not separate views (R2).
 
 ### Session (GM)
 - **Responsibility:** runs tonight's session.
-- **For:** GM (GR1–GR18).
+- **For:** GM (GR1–GR18); designer, alone (SD6).
 - **Shows:**
   - the map filling the screen;
   - the left drawer: the selected character's context or, with nothing selected, the GM panel;
   - the right drawer: planning, with the guide as a tab;
-  - the roster with its badges (here, absent or GM-played, something asked of them, can act now) and nothing more (R16). Clicking a roster member shows their view.
+  - the roster with its badges (here, absent or GM-played, something asked of them, can act now) and nothing more (R16). Clicking a roster member shows their view in the left drawer; selecting nothing returns the GM panel.
 - **Anticipates:**
   - which right-drawer tab comes first follows "Which tab is shown first" in quick-start-guides.md;
   - opening a run with a session ready shows the "Open tonight's session" strip;
-  - when the system's rule starts an encounter, its order of play appears in planning.
+  - when the system's rule starts an encounter, the system's order of play, if it defines one, appears in planning.
 - **Arrive / leave:**
   - in: "Start session" on Campaign home or the run's table (1);
   - out: ending the session lands in Recap, with "Wrap up tonight" (automatic).
-- **States:** alone (no players: GR1, SD6); session zero (GR14); an encounter (GR7, GR16, GR17).
+- **States:** alone (no players: GR1, SD6); session zero (GR14); an encounter, where the system defines one (GR7, GR16, GR17).
 - **One click away:** a roster member's view; tonight's log (in the GM panel).
 
 ### Session (player)
@@ -267,11 +275,11 @@ The session is one view. Its responsibility stays the same (playing the session)
   - the left drawer: my character, with what my system says matters most first;
   - the right drawer: planning (when I can act, and what's asked of me), with the guide as a tab when one applies.
 - **Anticipates:**
-  - anything asked of me (a roll, a choice) comes first in planning, with its Roll or Choose button;
+  - anything asked of me (a roll, a choice) comes first in planning, with a button for what the system asks (Roll, for a roll);
   - a late joiner sees the catch-up first (PL3).
 - **Arrive / leave:**
   - in: from Home, which opens the run (automatic), or from the GM's invitation (1);
-  - out: ending the session shows the recap once it's shared.
+  - out: once shared, the recap opens as Recap (player) in the run.
 
 ### Session zero
 Session zero is a state of Session, not a view of its own:
@@ -286,13 +294,19 @@ Session zero is a state of Session, not a view of its own:
 - **For:** GM (GA6, GA1, GA2, GP19). Each recap owner can revise their own version; players see the shared recap.
 - **Shows:**
   - the draft from tonight's log, beside the log in the system's order of play;
-  - what's secret;
+  - what's secret (GM only; never in a player's recap);
   - each player's version;
   - my note on tonight (GP19).
 - **Anticipates:** the session's end lands here (0 clicks) with the draft already written, and sharing it is 1 click.
 - **Arrive / leave:** the end of Session (automatic) → Consequences (automatic on sharing, or 1).
 - **Guide:** "Wrap up tonight", steps 1–3.
-- **One click away:** an outcome in the log, to set the record straight (GA2, inline).
+- **One click away:** an outcome in the log, to set the record straight (GA2, inline); Campaign home.
+
+### Recap (player)
+- **Responsibility:** shows a player tonight's shared recap.
+- **For:** player (GA6's recap owners).
+- **Shows:** the shared recap, and my own version to revise; never what's secret or another player's version (R6).
+- **Arrive / leave:** the run, once the recap is shared (automatic) → back to the run (1).
 
 ### Consequences
 - **Responsibility:** lets the world react to what the party did.
@@ -337,15 +351,20 @@ Session zero is a state of Session, not a view of its own:
 | Character creation | Build a world (defines it); session zero and joining (use it) | GM defines; player uses |
 | Campaign home | Build a campaign; prep step 1; after "Wrap up tonight" | GM |
 | Session | Trying alone (SD6, GR1); session zero; play | GM; player; designer (alone) |
-| Recap | "Wrap up tonight"; the next session, for players | GM writes; players read and revise their own |
+| Recap, Recap (player) | "Wrap up tonight"; the next session, for players | GM writes; players read and revise their own |
 
-**Views that serve two personas:** Character, Character creation, Session and Recap. Each shows the other persona only what that persona may see (R6). A player never sees GM-only text, secrets or other characters' private data.
+**Views that serve two personas:** Character, Character creation and Session; the recap has a view for each. Each shows the other persona only what that persona may see (R6). A player never sees GM-only text, secrets or other characters' private data.
 
 ## Questions for Loren
 
-1. **Campaign home** covers the story before play and during play, as one view whose responsibility is seen at two times. Should it be split into "the campaign's set-up" and "the party's progress"?
-2. **Session zero** is a state of Session, with what's agreed in the left drawer. Should it be its own view instead?
+1. **Campaign home** covers the story before play and during play, as one view whose responsibility is seen at two times. Proposed: keep one view, with its Shows in two sections, set-up and progress. Or split it into two views?
+2. **Session zero** is a state of Session, with what's agreed in the left drawer. Proposed: keep it a state, since it reuses the map and roster and a view of its own would add a transition with no new responsibility. Or its own view?
 
 ## Review and what changed
 
-(To be filled by the UX Researcher and UX Architect review.)
+Draft 1 was desk-reviewed by the UX Researcher and UX Architect roles. Changes made:
+- One responsibility: Rule split into Rule and Rule examples; Discovery's responsibility no longer has an "and".
+- Transitions: a roster member's view opens in the left drawer and returns to the GM panel; the player's recap is its own view (Recap (player)), so the session no longer ends in a GM view; Recap reaches Campaign home; Item has "New item"; Home is a first-run state and the switcher is reachable from every view.
+- Disclosure: a player sees only the discoveries their character has found; what's secret is GM only.
+- No assumed mechanics: order of play and encounters only where the system defines them; the player's button is what the system asks.
+- Session also serves the designer, alone (SD6).
