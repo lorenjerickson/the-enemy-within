@@ -94,6 +94,11 @@ export function logLine(e: LogEntry): string {
     case "level-link": return w.how === "reached" ? `${w.name} reached the way to ${w.to}` : w.how === "went" ? `${w.name} went to ${w.to}` : `${w.name} stayed`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
     // F6c1: a roll asked and rolled (a written check's roll is also logged as the check, with what it revealed).
+    // F6c3: the old GM line (hazards.ts:70): "Wren activates Spike pit: agility 14 vs DC 12 (saved); 3 damage, down."
+    case "hazard": {
+      const parts = [...(w.save ? [`${w.save.attribute} ${w.save.total} vs DC ${w.save.dc}${w.save.saved ? " (saved)" : ""}`] : []), ...(w.amount > 0 ? [`${w.amount} damage${w.down ? ", down" : ""}`] : [])];
+      return `${w.name} ${w.dormant ? "activates" : "walks into"} ${w.what}${parts.length ? `: ${parts.join("; ")}` : ""}.`;
+    }
     case "roll": return w.how === "asked" ? `Asked ${w.name} for ${rollName(w.roll)}${w.blind ? " (blind)" : ""}` : w.how === "rolled" ? `${w.name} rolled ${w.total} on ${rollName(w.roll)}${w.blind ? " (blind)" : ""}` : "A roll was put away";
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;
     case "objective-state": return w.how === "assigned" ? `Assigned the objective ${w.name}` : `The objective ${w.name} ${w.how}`;

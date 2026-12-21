@@ -72,6 +72,16 @@ staging before the next starts.
   run, F6d). The prompt as the old one: the coloured badge, both dice landing on the server's numbers with the dropped
   one struck through, and the breakdown on hover or focus (each part and its source, "Advantage: roll the d20 twice
   and keep the higher."). The GM's list shows each roll's mode and blind.
+  **F6c3 built 2026-12-21 (m/f6c3), Loren's (a) "bring it back", (b) "fine":** a hazard with damage that a walk sets off
+  (passed, or where it stopped) lands through the bundle's area.damage rule. A player's character is asked for the
+  save (source: the hazard, the moment and the walk; two hazards are two rolls) with the old words ("You activated a
+  trap (X)! Roll your Agility save. You stop where you are." / "You walk into X! …"); the step waits and finishes when
+  their roll comes in (the interpreter's `rolled`): the damage lands at once, halved or avoided on a made save (the
+  hazard's new "A made save halves the damage / avoids it", default halves), and they're told the old outcome ("You
+  partly get clear but are hurt: minor (-3)", "and you go down"). The GM's creatures are rolled now. The GM's log has
+  the old line. The `spend` step is in. Resistances: the bundle's damage.apply already applies them (resistLevel); runs
+  carry none until effects (F6d). Deferred: "You activated X." for a hidden trigger with no save, and players told what
+  went off without a save, need a per-player message (F6d, with trigger steps); a creature's health in the run (F6e).
   **F6c1 built 2026-12-21 (m/f6c1):** the bundle's `check.ask` and `save.ask` rules (steps `check?` and `save?`: a
   player's character waits for its player, anyone else is rolled now), with given/when/then specs. The API asks a
   written check of a player's character (it waits; DR18 stays), and the GM asks ad hoc checks and saves (with a DC),
@@ -84,7 +94,8 @@ staging before the next starts.
 - **F6d. Acting outside encounters.** Interact, Use, Assist and picking a lock (E8). Hide and Search (E7). From F6c1:
   Assist's advantage, and the lock, Search and Hide rolls, asked through F6c1's roll requests. From F6c2 (Loren,
   2026-12-21, "okay"): bonuses or penalties on an ask (M57, e.g. "+2 from a good plan"); rerolls and minimum rolls
-  from effects (the old d20Tweaks). Game time
+  from effects (the old d20Tweaks). From F6c3: "You activated X." for a hidden trigger with no save, players told what went off
+  without a save, a hazard's effects (and effects rolling their own save from the same throw). Game time
   advanced by the GM and by rests, with timers, triggers, lingering harm and effects ticking (E10). The GM's tools in
   play: set health, add or remove an effect, set allegiance, hide or reveal a token, clear an area, run a console
   script (E13). Improvise: a player asks, and the GM settles how it plays out (E12).
@@ -96,7 +107,7 @@ staging before the next starts.
   every 6 seconds in a hazard; hidden tokens given away by a passing walker; auras brought up to date by a walk; the
   walker told what went off; hazards catching where a move ends (an end-of-move moment for hazards); walks honouring "once for each creature".
 - **F6e. Encounters and planning.** An encounter on a level, with initiative and a turn order for ties (F1). From F6c1: the GM
-  rolling for a slow present player.
+  rolling for a slow present player. From F6c3: the GM's creatures' health in the run.
   Simultaneous planning on a 6-second timeline per token (F2), all the step kinds (F3), plan dice and the 30-second
   countdown for the last planner (F4).
   Picked up from F6P (docs/spec/f6-parity.md, Deferred): in an encounter, the GM's click on someone who plans this

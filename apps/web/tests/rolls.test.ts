@@ -27,3 +27,9 @@ test("F6c2: the old breakdown's words", async () => {
     ["", "Advantage: roll the d20 twice and keep the higher.", "Disadvantage: roll the d20 twice and keep the lower."]);
   assert.deepEqual([partFormula("1d20", true), partFormula("2", false), partFormula("-1", false)], ["1d20", "+ 2", "− 1"]);
 });
+
+test("F6c3: the GM's line when a hazard lands (the old hazards.ts:70)", () => {
+  const e = (what: object) => ({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "hazard", name: "Wren", what: "Spike pit", dormant: true, save: null, amount: 0, down: false, ...what } }) as never;
+  assert.equal(logLine(e({ save: { attribute: "agility", total: 14, dc: 12, saved: true }, amount: 3 })), "Wren activates Spike pit: agility 14 vs DC 12 (saved); 3 damage.");
+  assert.equal(logLine(e({ dormant: false, amount: 6, down: true })), "Wren walks into Spike pit: 6 damage, down.");
+});

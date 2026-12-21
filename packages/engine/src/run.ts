@@ -111,6 +111,7 @@ export type RunEvent =
   | RollAskedEvent
   | RollAnsweredEvent
   | RollClosedEvent
+  | HazardLandedEvent
   /** F6a1: a player's character joined the run, or left it (`by`: the GM took it out; null: the player left). */
   | { type: "RunJoined"; character: string; name: string; player: string }
   | { type: "RunLeft"; character: string; name: string; player: string; by: string | null };
@@ -125,7 +126,9 @@ export type RollAskedEvent = { type: "RollAsked"; request: string; source: strin
   /** F6c2: advantage or disadvantage (the GM's, else the system's); older requests have none: normal. */
   mode?: "normal" | "advantage" | "disadvantage" };
 /** F6c1: the server rolled it (two d20s for the d20 test; the first kept unless advantage or disadvantage). */
-export type RollAnsweredEvent = { type: "RollAnswered"; request: string; name: string; roll: string; source: string; blind: boolean; faces: number[]; modifier: number; total: number; by: string };
+/** F6c3: a hazard a walk set off landed on the walker: its save (if any), the damage it did, and whether they went down. */
+export type HazardLandedEvent = { type: "HazardLanded"; token: string; name: string; hazard: string; what: string; dormant: boolean; save: { attribute: string; total: number; dc: number; saved: boolean } | null; amount: number; down: boolean; by: string };
+export type RollAnsweredEvent = { type: "RollAnswered"; request: string; outcome?: string; name: string; roll: string; source: string; blind: boolean; faces: number[]; modifier: number; total: number; by: string };
 export type RollClosedEvent = { type: "RollClosed"; request: string; by: string };
 export type CheckRolledEvent = { type: "CheckRolled"; at: string; roll: string; character: string; name: string; d20: number; modifier: number; total: number; reveal: string | null; discovery: string | null };
 
@@ -217,7 +220,8 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "CheckRolled": return s;
     case "RollAsked":
     case "RollAnswered":
-    case "RollClosed": return s;
+    case "RollClosed":
+    case "HazardLanded": return s;
     case "RunJoined":
     case "RunLeft": return s;
   }
@@ -233,7 +237,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
-  e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" ||
+  e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||
   e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */

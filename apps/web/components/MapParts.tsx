@@ -852,8 +852,13 @@ export function AreasPanel({ can, tool, onTool, parts, targets, chosen, onChoose
               {select("Shown", f.shown, [["always", "Always"], ["found", "Once set off or found"], ["never", "Never"]], (v) => onChange("hazard", h.id, { shown: v }))}
               <TextField label="Damage" value={f.damage} placeholder="like 2d6 fire" onCommit={(x) => onChange("hazard", h.id, { damage: x })} />
               <p className="actions">
-                <TextField label="Save" value={f.save?.ability ?? ""} placeholder="like Dexterity (none if empty)" onCommit={(x) => onChange("hazard", h.id, { save: x ? { ability: x, dc: f.save?.dc ?? 12 } : null })} />
+                <TextField label="Save" value={f.save?.ability ?? ""} placeholder="like Dexterity (none if empty)" onCommit={(x) => onChange("hazard", h.id, { save: x ? { ability: x, dc: f.save?.dc ?? 12, half: f.save?.half ?? true } : null })} />
                 {f.save && <NumberField label="Against" value={f.save.dc} min={1} max={40} onCommit={(n) => onChange("hazard", h.id, { save: { ...f.save!, dc: n } })} />}
+                {f.save && (
+                  <label className="inline">A made save <select value={f.save.half === false ? "avoids" : "halves"} onChange={(e) => onChange("hazard", h.id, { save: { ...f.save!, half: e.target.value === "halves" } })}>
+                    <option value="halves">halves the damage</option><option value="avoids">avoids it</option>
+                  </select></label>
+                )}
               </p>
               <p>Traits <Checks all={TRAITS} labels={TRAIT_LABELS} value={f.traits} onCommit={(v) => onChange("hazard", h.id, { traits: v })} /></p>
               <p>Effects: {f.effects.length ? f.effects.map((e, i) => (
