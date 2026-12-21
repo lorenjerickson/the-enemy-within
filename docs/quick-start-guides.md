@@ -1,0 +1,195 @@
+# Quick-start guides
+
+Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 3). Built on the approved [use-cases.md](use-cases.md) (Loren, 2026-12-21: "use cases are approved"), [personas.md](personas.md) and [design-principles.md](design-principles.md) ("R" numbers are its rules). The design reset: "Every use case with more than one step has a visible, navigable quick-start guide."
+
+## How every guide works
+
+**Two forms, by where the work happens:**
+- **A journey guide** crosses several views (single responsibility, R2: a new responsibility opens a new view). It's for system design, prep and after the session: work with time and depth. It lives in the right drawer of the view it's in (Loren, 2026-12-21: "the left/right drawer guidance I gave earlier was for in-game, for designer/GM work you could put the quickstart guide in the right drawer"), open beside the work, and stays there as the persona moves from view to view.
+- **In a session, the guide is a tab in the right drawer** (Loren, 2026-12-21: "the right drawer can be tabbed, showing both the planning interface and first-time user guide"). In a session the left drawer is the selected character's context or the GM panel, and the right drawer is the planning interface (R9); with a guide in play, the right drawer has two tabs, planning and the guide, and the map is never covered. For a task of two to four steps (asking for a roll, improvising, awarding advancement) the guide tab holds just that task's steps (a step strip), and closes itself when the task is done.
+- **Which tab is shown first** (R1, anticipate the most important task): when the persona can act or something is asked of them, planning comes first, since that's what the table is waiting on; when a guide step is waiting and nothing else is, the guide tab comes first. A waiting step never switches tabs while the persona is in the middle of something; it marks the guide tab instead, and switches when they're done.
+
+**What every guide has:**
+- **A title in the persona's words** (R17: domain words only, no assumed mechanics).
+- **When it appears:** what the platform sees that makes this the most important task now (R1, "the UI anticipates the most important task"). A guide is offered, never forced; it opens on the first step not yet done.
+- **Its steps**, each naming its use case, the view it happens in, what's on screen, and how the guide knows the step is done. Done is read from the platform's state (a world exists, a discovery has a grant), never from a checkbox, so work done outside the guide counts too.
+- **Navigation:** every step is listed and can be opened at any time (jump); optional steps are marked and can be skipped; leaving keeps the guide's place, remembered per user (R13), and the guide is offered again where it was left (GP13: "open the app on where I left off").
+
+**Rules every guide keeps:**
+- It shows only its own steps and the context they need (R16); it never lists everything the persona could do.
+- A step that needs something not there yet links straight to making it, and returns to the step (no set-up chains: B2, M4).
+- Finishing a guide lands the persona in what they made, or on the next most important task (M1).
+- Players never see GM or design guides (R6); admin guides never appear in prep or play.
+
+## The spine: from nothing to your first session
+
+**Who:** the GM, from the first sign-in, with the admin and the players at the points where they're needed.
+**When it appears:** a GM with no world, or a campaign with no session yet played.
+**Done when:** the campaign's first session has been started with players in it.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 0. The table is on the platform | AD1, PF0 | (the admin's, outside the GM's guide) | who's registered | the GM and the players have accounts |
+| 1. A system to play | SD1 or SD15, or pick Turn of the Century | the system picker in new world | the shared systems, each with a line on what it is | the world names a system |
+| 2. Build the world | GP1–GP6, GP22 (guide "Build a world") | world home | what the world has, and what's missing for a first campaign | the world has a location with a map, and its character creation |
+| 3. Build the campaign | GP7, GP15, GP14 (guide "Build a campaign") | campaign home | the campaign's start place, cast and discoveries | the campaign has a start place and at least one discovery |
+| 4. Seat the table | GP10, GP11 (guide "Seat the table") | the run's table | who's invited, joined or waiting; their characters | every invited player has joined, or has a character waiting |
+| 5. Try it alone | GR1 | the session, alone | the map as a character's token sees it | the GM has started a session with no players and selected a token |
+| 6. Session zero | GR14, PW13 (guide "Session zero") | the session | what's agreed; the characters | session zero is ended with characters made |
+| 7. Play | GR15 onward | the session | the table | the first session has been started with players |
+
+Readiness (GP9) runs alongside from step 3: anything blocking the next session shows as a warning on its step, with a link to fix it.
+
+## System designer
+
+### Make a system of my own (SD1 or SD15, SD2, SD11, SD8, SD3, SD7, SD4, SD5, SD6)
+
+**When it appears:** a system designer with no system, a system with kinds but no rules, or rules without examples.
+**Done when:** the system has a character kind, its advancement, at least one rule with a passing example, and a rule tried in a session.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. Start from scratch, or from a game I know | SD1 or SD15 | new system | the shared systems to extend; what a copy brings | the system exists |
+| 2. What my game is made of | SD2 | the domain model | the kinds, their data, how they relate, their events; the platform's own concepts and events | at least one kind of my own |
+| 3. What a character is | SD11 | the domain model, on the character kind | the character's data | the character kind has data |
+| 4. How characters advance | SD8 | advancement | what can advance, and how | the structure exists |
+| 5. Write a rule | SD3, SD7 | the rule | the events it can react to; the values in scope; the rule in plain words; for an action, its requirements and the explanation players will see | a rule exists |
+| 6. Prove it with an example | SD4 | the same rule | each example passing or failing, and why | every rule has a passing example |
+| 7. See the whole system | SD5 (optional) | system overview | events and the rules reacting to them; rules with no example | (a view: nothing to do) |
+| 8. Try it in play | SD6 | a session, alone | the rule's explanation as it's invoked | a rule has been invoked in a session |
+
+### Change a system that's in play (SD9)
+
+**When it appears:** a designer opens a system that campaigns are using.
+**Done when:** the change is saved and every affected GM has been told.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. Make the change | SD9 | the kind or rule being changed | what it was; what it is now | the change is saved |
+| 2. See who's affected | SD9 | the same view | the campaigns using the system and their next sessions: live at once where no players are present, the GM choosing "now or next session" where they are | (shown) |
+| 3. Try it | SD6 (optional) | a session, alone | the changed rule as it's invoked | invoked |
+
+## GM preparing
+
+### Build a world (GP1, GP2, GP3, GP4, GP5, GP6, GP22)
+
+**When it appears:** after creating a world (GP1 lands in it), and whenever the world has no location with a map.
+**Done when:** the world has a location with a map, characters or creatures placed on it, and its character creation. Steps 5 and 6 are optional for a first campaign.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. Name it, on a system | GP1 | new world | the shared systems | the world exists |
+| 2. A location and its map | GP2 | the location | the map filling the screen; upload or generate the image; its scale | the location has a map |
+| 3. Make the map behave | GP3 | map editor (only map tools, R8) | one tool set at a time; the map as a token would see it | the map has walls or light |
+| 4. Who and what lives there | GP4 | the location's map | only the fields the system marks required for a stand-in | a character or creature is placed |
+| 5. Its items | GP5 (optional) | the item | the item and its image (media purpose: item, R7) | an item exists |
+| 6. Its history, lore and secrets | GP6 (optional) | where it's found (a location, a character, an item) | who can find it, and how | a discovery exists in the world |
+| 7. How characters are made here | GP22 | character creation | the steps as a player will see them, on the system's character | the world has character creation |
+
+### Build a campaign in it (GP7, GP15, GP14, GP16)
+
+**When it appears:** a world with no campaign, or a campaign with no start place or no discoveries.
+**Done when:** the campaign has a start place, a cast and at least one discovery assigning an objective.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. The premise and where it starts | GP7 | new campaign | the world's locations, or add one for this campaign | the campaign has a start place |
+| 2. Its milestones | GP7 (optional) | campaign home | what each gives, in the system's advancement structure (SD8) | a milestone exists |
+| 3. Cast it | GP15 | the cast | the world's characters; this campaign's roles | a character has a role |
+| 4. What moves the story | GP14 | the discovery | where it's found; the objectives it assigns and what it grants; an objective's reward | a discovery with an objective grant |
+| 5. Change the world for this story | GP16 (optional) | the location, character or item, in this campaign | what the world has; what this campaign changes | (optional) |
+
+### Seat the table (GP10, GP11)
+
+**When it appears:** a campaign whose run has no players.
+**Done when:** every invited player has joined or has a character waiting.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. Invite the players | GP10 | the run's table | the user roster; who's invited, joined or waiting | invitations sent |
+| 2. Their characters | GP11 | the character | the world's character creation; who plays it, or a placeholder | each player has a character or a placeholder |
+
+### Get the next session ready (GP17, GP18, GP9)
+
+**When it appears:** at the end of "Wrap up tonight", and whenever the GM opens a campaign with a session to come.
+**Done when:** readiness shows nothing blocking.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. Where the party is | GP17 | the run's progress | what they've discovered; objectives open, achieved or failed; milestones reached | (shown) |
+| 2. Plan tonight | GP18 (optional) | session plan | likely scenes, the characters in them, my notes; the party's open objectives | a plan exists |
+| 3. Is it ready? | GP9 | readiness | each item with a link to fix it | nothing blocking |
+| 4. Try it as the party will see it | GR1 (optional) | the session, alone | a character's token's view | invoked |
+
+## GM running a session
+
+Every guide in a session is a tab in the right drawer, beside planning (see "Two forms"), never over the map.
+
+| Strip | Use case | Steps | When it appears | Done when |
+|---|---|---|---|---|
+| Open tonight's session | GR15, GR1, GR4 | start; mark who's GM-played | the GM opens a run with a session ready | the session is started and every character is played by someone |
+| Set the scene | GR12 | where; reveal | the party moves to a location, or the GM selects one | the party sees it |
+| Ask for a roll | GR3 | who; what (blind or seen by the player and me) | an action or rule calls for one, or the GM asks | each player has answered |
+| Improvise | GR6 | what; where | the GM adds something not in the prep | it's on the map |
+| Run the encounter | GR7, GR16, GR17 | start it; act for my side; end it with the aftermath | the GM starts it, or the system's rule for when one starts | the encounter is ended |
+| Reward progress | GR9 | the milestone or objective; confirm | a milestone is reached or an objective completed | each character's award is given |
+| Close the session | GR11 | end | the GM ends it | the session is ended, and "Wrap up tonight" is offered |
+
+### Session zero (GR14, PW13)
+
+A journey inside a session: it lives in the right drawer's guide tab, one step at a time, with the whole list a tap away.
+
+**When it appears:** a campaign's first session, before any other.
+**Done when:** session zero is ended, with what's agreed kept with the campaign and every player's character made.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. Expectations | GR14 | session zero | what the campaign is, for everyone | the GM has shared them |
+| 2. Tone and boundaries | GR14, PW13 | the same view | what's agreed, each player able to add | agreed |
+| 3. Characters | GR14, PW13, PF2 | each player's character creation; the GM sees all of them | the world's steps; the other characters | every player has a character |
+| 4. Ties between them | GR14, PW13 (optional) | the party | the characters, and what ties each to another | (optional) |
+
+## GM after the session
+
+### Wrap up tonight (GA1, GA2, GP19, GA6, GA5, GA7, then "Get the next session ready")
+
+**When it appears:** as soon as the GM ends a session.
+**Done when:** the recap is shared and the world reflects what the party did; the next guide is offered.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. What happened | GA1 | tonight's log | the log, in the system's order of play | (shown) |
+| 2. Set the record straight | GA2 (optional) | the outcome | what changes | (optional) |
+| 3. My thoughts | GP19 (optional) | the note, beside tonight's session | the note | (optional) |
+| 4. The recap | GA6 | the recap | the draft from the log; what's secret; each player's version | the recap is shared |
+| 5. What they set in motion | GA5, GA7 | consequences | what the party did; this campaign's world | each change is applied or dismissed |
+| 6. Next session | "Get the next session ready" | — | — | — |
+
+## Player
+
+Players have one journey guide, their first session, and step strips in a session.
+
+### Your first session (PF0, PF1, PF2, PF3)
+
+**When it appears:** from the admin's invitation, and from the GM's invitation to a run.
+**Done when:** the player has made their first roll in a session.
+
+| Step | Use case | View | On screen | Done when |
+|---|---|---|---|---|
+| 1. Join the platform | PF0 | registration | who invited me, and to what | the account exists |
+| 2. Join the run | PF1 | the invitation | what I'm joining, and with whom | the player is in the run |
+| 3. My character | PF2 | character creation (the world's steps) | only what the world asks | the character is made, or one is waiting |
+| 4. The table | PF3, PF4 | the session (the guide tab in the right drawer from here) | when I can act; what's asked of me | the first roll is made |
+
+| Strip | Use case | Steps | When it appears | Done when |
+|---|---|---|---|---|
+| Take an action | PW5 | choose; confirm | the player can act | the action is taken |
+| Take my advancement | PW10 | choose; confirm | the GM awards it | applied |
+
+## Use cases with one step or none
+
+These need no guide; the view anticipates them instead (R1): GP8, GP13, GP17 (as a view), GP19, GR2, GR4, GR5, GR8, GR10, GR13, GR18, GA1, GA5, PW1–PW4, PW6–PW9, PW11, PW12, PW14, PL1–PL3 (PL3's catch-up is shown on joining). AD1 and AD3 are the admin's, outside prep and play.
+
+## Review and what changed
+
+(To be filled by the UX Researcher and UX Architect review.)
