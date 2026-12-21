@@ -60,7 +60,7 @@ Grouped by the designer's goals (personas.md, persona 1).
 | SD1 | build a system from scratch, and share it with other GMs | have a game in my own words for any world (Loren, 2026-12-21: "these are two use cases, build from scratch, extend another") | v1 | 2: name; share | my systems; what to define first (SD2) | R2, R8 |
 | SD15 | extend another system (Turn of the Century): start from a copy I own, change and add to it, and share it with other GMs; the copy is independent, unlike a module, which only adds to its parent (SD12) | build on a known game instead of starting over | v1 | 2: the system to extend; name | what the copy brings; what I've changed from it | R2, R8 |
 | SD2 | define my system's domain model: the kinds of things it has, what data each kind captures, and how they relate, in my own terms (Loren, 2026-12-21: "this is too specific, and assumes a certain system construction, this is just defining the domain model that captures data for the system") | have the platform hold my game's data, whatever shape the game takes. Today some is hard-coded outside the bundle; this closes that gap | v1 | per kind: name it; its data; how it relates to other kinds | the kinds and how they relate; where each is used | R2, R11 |
-| SD11 | define what a character is in my system: what data it has and how it relates to the rest of the domain model (SD2); how characters are made belongs to each world (GP22; Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world") | give every world on my system a character to build on | v1 | part of SD2 | the character kind and its data | R2 |
+| SD11 | define what a character is in my system: what data it has and how it relates to the rest of the domain model (SD2); how characters are made belongs to each world (GP22; Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world") | give every world on my system a character to build on | v1 | 2: what a character records; see where it's used | the character kind; where it's used | R2, R11 |
 | SD8 | define how characters grow, in my system's terms, and what a campaign's milestones can give | have the GM award it at the table with no bookkeeping | v1 | 2: how characters grow; what a milestone can give | how growth works, in my system's words | R12 |
 
 **2. Write rules that play themselves**
@@ -271,7 +271,7 @@ Grouped by the player's goals *(inferred from persona 5's top three, to confirm)
 |---|---|---|---|---|---|---|
 | PF0 | register from the admin's invitation to the platform | have an account a GM can invite to a run | v1 | 2: open; sign in | who invited me, and to what | R1 |
 | PF1 | open the GM's invitation to a run and be in it, as a player | play without set-up | v1 | 1: accept | what I'm joining, and with whom | R1 |
-| PF2 | have my character ready, or make it at the table with only what the world's character creation asks (GP22) | play my first session | v1 | as the system defines | the world's character steps | R3, R11 |
+| PF2 | have my character ready, or make it at the table with only what the world needs | play my first session | v1 | as the world defines (GP22) | the world's character steps | R3, R11 |
 | PF3 | reach the table and make my first roll | learn how it works by doing it | v1 | 1 | as PW6 | R11 |
 | PF4 | be in the session with the other five when the GM starts it | have the whole table begin at once | v1 | — | who's here | R1 |
 
