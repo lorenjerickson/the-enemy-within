@@ -74,14 +74,18 @@ Binding decisions:
 | GP1 ★ | create a world on a shared system (picked from a list) and land in it | start building at once | v1 | 2: name; pick the system | the new world, and what to do first | R1, R8 |
 | GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have a map ready where the story starts | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
 | GP3 | edit a map: levels, walls, doors, light, hazards, triggers | have it behave in play as I intend | v1 | per tool: choose the tool; draw or place; see it as a token would | the map filling the screen; one tool set at a time | R8, R9 |
-| GP4 | add people and creatures and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
+| GP4 | add people and creatures (who they are, what they want, their faction and who they answer to) and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
 | GP5 | add items and their media, from the item itself | equip characters and the world | v1 | 2: the item; its image (uploaded or generated) | the item and its media (purpose: item) | R7 |
-| GP6 | add discoveries (secrets, clues, handouts) to places, things and people | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
+| GP6 | add the world's history, lore and rumours, and its secrets, to places, things and people; a campaign's clues and handouts are GP15 | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
 | GP7 | create a campaign in a world, with its start place (where the party's tokens are when a session starts), its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
 | GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used; a rule is shown, not edited ("GMs do not own systems, designers do"), with the system's designer named | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
 | GP9 ★ | see, before I start it, whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
 | GP10 | invite registered users to a campaign run, each with a new or existing character; they become players when they join | have my table of six join | v1 | 2: pick the users; character choice | who's invited, joined or waiting | R1 |
 | GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
+| GP14 | shape a campaign's story: its chapters or arcs, and its encounters (who opposes the party, where, how hard) | run the story I planned | v1? (question 1) | 2: chapter; its encounters | the chapters; the places and people in each | R2 |
+| GP15 | cast the world's people in this campaign's roles, add the people it needs, and plant its clues and handouts | tell this story in this world | v1 | 2: who or what; their role | the world's people; this campaign's roles | R2, R12 |
+| GP16 | change the world for this campaign only (a town burned, a ruler replaced) | tell my story without breaking the world for other campaigns | v1? (question 2) | 2: what; the change | what the world has, and what this campaign changes | R2 |
+| GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
 
@@ -103,6 +107,8 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 | GR8 | see why any outcome happened (the rule, the roll, the sources), and correct it if it's wrong | end debate, and fix mistakes | v1 | 1: open the outcome | the explanation; Correct | R11 |
 | GR9 | award advancement when a milestone is reached | progress the party at the table | v1 | 2: milestone; confirm | what each character gets | R12 |
 | GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
+| GR12 | set the scene: put the party where the story is, and show them what they see | start each scene without set-up | v1 | 2: where; reveal | the map as the party sees it | R1, R9 |
+| GR13 | speak and act for the people and creatures the party meets | play the world | v1 | 1: select them | their context in the left drawer | R1, R3 |
 | GR11 | end the session | have the run log captured | v1 | 1 | — | R12 |
 
 ## GM after the session (GA)
@@ -111,6 +117,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 |---|---|---|---|---|---|---|
 | GA1 ★ | read the run's log, where every roll, outcome, award and correction is logged with its time, who did it and the rule, readable by a person and as data | see what actually happened, and prepare | v1 | — | the log, by session and round | R12 |
 | GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
+| GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
 | GA3 | replay a session | recap it for the table | later | — | — | — |
 | GA4 | export the campaign as a backup | keep my work safe | later | — | — | — |
 
@@ -186,7 +193,10 @@ Admin controls never appear in prep or play.
 
 1. Confirm the ★ top threes for the GM running a session and the system designer.
 2. **Finding a user to invite (GP10):** how does a GM find a registered user: by name, by email, or from people they've played with?
-3. **Granting roles (AD1):** who grants the GM and system designer roles? Is it the admin only, at the platform invitation, or can a GM grant GM (as requirement A4 says today)?
+3. **A campaign's story structure (GP14):** is it something the GM builds in the app (chapters, encounters), or does it stay in their own notes, with the app holding places, people, clues and milestones?
+4. **Campaign-only changes to the world (GP16):** in v1? (The model already layers a campaign over its world, so it can hold them.)
+5. **After a session (GA1, GA5):** does the GM write a recap for the players, or is the log only for the GM?
+6. **Granting roles (AD1):** who grants the GM and system designer roles? Is it the admin only, at the platform invitation, or can a GM grant GM (as requirement A4 says today)?
 
 ## Review and what changed
 

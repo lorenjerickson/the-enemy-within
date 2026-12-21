@@ -82,24 +82,25 @@ Loren's decisions that bind what a designer can write: players always roll their
 
 **What a GM is trying to do,** in their own terms (Loren, 2026-12-21: "i would like these to be expressed in what the GM is actually trying to accomplish in GM terms … what does a GM want to do to build a world? a campaign in that world? a run in that campaign?"). Each list is ranked *(the ranking is inferred, to confirm)*.
 
-**Building a world** (the setting, reusable across campaigns; in the model, the world layer):
-1. Lay out the geography: regions, settlements and the places inside them, each with its map where play happens there.
+**Building a world** (the setting, reusable across campaigns):
+1. Lay out the geography: regions, settlements and the places inside them, and what they look like where the action can happen.
 2. Populate it: the people (who they are, what they want, who they answer to), the factions, and the creatures that live where.
 3. Give it depth the players can uncover: its history, lore, rumours and the secrets it holds, and what can be found where.
 4. Furnish it: the items, treasures and equipment native to it.
 
-**Building a campaign in that world** (a story told there; in the model, a campaign layer over the world):
+**Building a campaign in that world** (a story told there):
 1. Set the premise: the hook that draws the party in, and where and how they start.
-2. Shape the story: its chapters or arcs, its key scenes and encounters, and the milestones where the party advances and what they earn at each (answer 6).
+2. Shape the story: its chapters or arcs; encounters that challenge this party (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
 3. Cast it: give the world's people their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
 4. Plant what moves it: the clues, discoveries and handouts that lead from one scene to the next, and the traps, puzzles and set pieces along the way.
 5. Adjust the world for this story without breaking it for other campaigns: a town burned, a ruler replaced, a secret moved, here only.
 
-**Preparing a run of that campaign** (this group playing this campaign; in the model, a run layer over the campaign):
-1. Seat the table: invite the players to the run, have their characters made or ready (or a placeholder until they join), and set expectations at a first session (a session zero) *(inferred)*.
+**Preparing a run of that campaign** (this group playing this campaign):
+1. Seat the table: invite the players to the run, have characters ready for whoever turns up, and set expectations at a first session (a session zero) *(inferred)*.
 2. Get each next session ready from where the last one ended: where the party is, which scenes are likely tonight, and that their maps, people and secrets are in place.
-3. Follow the threads the party chose and adapt: add what their choices made necessary, and change what no longer fits.
+3. Prepare for where the party is heading: the places they'll reach, the people they'll seek out, the consequences of what they did; and change what no longer fits.
 4. Know where this party is in the story: which chapter, which milestones reached, what they've earned and discovered.
+5. Try the prep as the party will see it, before the table does: start a session and select a character's token (persona 3).
 
 Throughout, homebrew in the system works in play without being resolved by hand (design rule 5). Writing homebrew is the system designer's task ("GMs do not own systems, designers do"); a GM who wants to write it takes that role too. Map authoring shows only map-authoring tools (rule 8).
 
@@ -142,7 +143,8 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 3. Call for rolls and rule fairly: ask the right player for the right check, and have the result and its why plain to everyone.
 4. Play the world: speak and act for the people and creatures the party meets, and for absent players' characters.
 5. Reward and reveal: hand out what the party discovers, and advancement at a milestone.
-6. Improvise when the party goes off the map: add a person, a creature or a hazard, or change a door, without stopping the game.
+6. Keep all six involved: see who's quiet, who's waiting, and whose turn it is.
+7. Improvise when the party goes off the map: add a person, a creature or a hazard, or change a door, without stopping the game.
 
 **The GM's play map also fills the screen** (rule 9), shared only with the two drawers below.
 
@@ -180,7 +182,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 **Who.** The same GM, once the session ends.
 
 **What a GM is trying to do after the session,** in GM terms *(the order is inferred, to confirm)*:
-1. Remember what happened: the run log tells the story of the session (scenes, choices, rolls, outcomes), not just the numbers.
+1. Remember what happened, so I can recap it and pick up from there: scenes, choices, rolls and outcomes, kept by the platform (rule 12).
 2. Set the record straight: fix a ruling or a number that went wrong.
 3. See what the party set in motion: the threads left open, the people they angered or helped, what they're likely to do next; this feeds the next session's prep (persona 2).
 
@@ -322,6 +324,6 @@ Rules 11 and 12 review (UX Researcher, desk): rule 12 limited to players' bookke
 
 Draft 5 (Loren's second round of answers): system designer added as persona 7; spectator left out; play screen = full map with left (character or GM panel) and right (planning) drawers on 16:9; personalized = settings plus suggestions; only valid, self-explaining actions; the journal and the GM's run log.
 
-GM goals in GM terms (Loren's comment): persona 2's goals rewritten in three layers (world, campaign, run) matching the model's world, campaign and run layers; personas 3 and 4 likewise.
+GM goals in GM terms (Loren's comment): persona 2's goals rewritten in three layers (world, campaign, run), which match the model's world, campaign and run layers; personas 3 and 4 likewise. A UX Researcher desk check made the wording less model-like, added "try the prep" and "keep all six involved", and found goals with no use case (added to use-cases.md).
 
 Personas renumbered (Loren's comment): the system designer is persona 1, because a system must exist before a GM builds a world; the GM is 2–4, players 5–7. Earlier drafts' numbers in this history refer to the old order.
