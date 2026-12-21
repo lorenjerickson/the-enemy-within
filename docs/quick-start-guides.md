@@ -48,11 +48,10 @@ Anything that would block the first session (GP9) shows as a warning on the step
 | Step | Use case | View | On screen | Done when |
 |---|---|---|---|---|
 | 1. Start from scratch, or from a game I know | SD1 or SD15 | new system | the shared systems to extend; what a copy brings | the system exists |
-| 2. What my game is made of | SD2 | the domain model | the kinds, their data, how they relate, their events; the platform's own concepts and events | at least one kind of my own |
-| 3. What a character is | SD11 | the domain model, on the character kind | the character's data | the character kind has data |
-| 4. How characters advance | SD8 | advancement | what can advance, and how | the structure exists |
-| 5. Write a rule | SD3, SD7 | the rule | the events it can react to; the values in scope; the rule in plain words; for an action, its requirements and the explanation players will see | a rule exists |
-| 6. Prove it with an example | SD4, SD6 | the same rule | each example passing or failing, and why; once they pass, "See it in a session" (SD6) beside the rule | every rule has a passing example |
+| 2. What my game is made of, starting with the character | SD2, SD11 | the domain model, opening on the character kind | the character's data; then the kinds, their data, how they relate, their events; the platform's own concepts and events | the character kind has data, and at least one kind of my own |
+| 3. How characters advance | SD8 | advancement | what can advance, and how | the structure exists |
+| 4. Write a rule | SD3, SD7 | the rule | the events it can react to; the values in scope; the rule in plain words; for an action, its requirements and the explanation players will see | a rule exists |
+| 5. Prove it with an example | SD4, SD6 | the same rule | each example passing or failing, and why; once they pass, "See it in a session" (SD6) beside the rule | every rule has a passing example |
 
 ### Change a system that's in play (SD9)
 
@@ -133,7 +132,7 @@ A journey inside a session: it lives in the right drawer's guide tab, one step a
 
 | Step | Use case | View | On screen | Done when |
 |---|---|---|---|---|
-| 1. What we agree: expectations, tone and boundaries | GR14, PW13 | session zero | what the campaign is; what's agreed, each player able to add | each present player has confirmed *(proposed)* |
+| 1. What we agree: expectations, tone and boundaries | GR14, PW13 | session zero | what the campaign is; what's agreed, each player able to add | the GM marks it agreed (players can still add) |
 | 2. Characters | GR14, PW13, PF2 | each player's character creation | the world's steps | every player has a character |
 | 3. Ties between them | GR14, PW13 (optional) | the party | all the characters (the GM sees every one), and what ties each to another | (optional) |
 
@@ -177,11 +176,11 @@ Players have one journey guide, their first session, and step strips in a sessio
 
 These need no guide; the view anticipates them instead (R1): SD5 (the system overview), GA1 (tonight's log, beside the recap), GR11 (ending the session offers "Wrap up tonight"), GP8, GP13, GP17 (as a view), GP19, GR2, GR4, GR5, GR8, GR10, GR13, GR18, GA5, PW1–PW4, PW6–PW9, PW11, PW12, PW14, PL1–PL3 (PL3's catch-up is shown on joining). AD1 and AD3 are the admin's, outside prep and play.
 
-## Questions for Loren
+## Defaults on the three questions (open to Loren's revision)
 
-1. **Two-step tasks at the table** (set the scene, improvise, reward progress, take an action, take my advancement): each is one decision and a confirm. Keep a guide for each (the design reset: every multi-step use case), or treat them as one-step work the view anticipates, with no guide?
-2. **Session zero's agreement:** done when each present player has confirmed what's agreed, or when the GM says so?
-3. **Domain model:** should defining the character (SD11) be the first step of defining the domain model (SD2), as one step?
+1. **Two-step tasks at the table** keep a guide: a short step strip in the guide tab that closes itself when the task is done.
+2. **Session zero's agreement** is done when the GM says so; players can still add to it afterwards.
+3. **Defining the character** is the first step of defining the domain model: SD11 merged into the SD2 step (both ids kept).
 
 ## Review and what changed
 
