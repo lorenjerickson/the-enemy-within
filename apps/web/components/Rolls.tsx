@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AskedRoll, MyRolls, RunAddress } from "@wanderlust/contracts";
 import { MODIFIER_TARGET_GROUPS } from "@wanderlust/engine/modifiers";
-import { askRoll, closeMine, rollMine } from "../app/run-actions";
-import { ROLL_WORDS, modeLabel, moreRolls, rollName, rollPrompt } from "../lib/runWords";
+import { askRoll, closeMine, rollMine, rollPreset } from "../app/run-actions";
+import { ROLL_WORDS, modeLabel, modeNote, moreRolls, partFormula, rollName, rollPrompt } from "../lib/runWords";
 import { Dice } from "./Dice";
 
 /**
@@ -29,11 +29,28 @@ export function RollPrompt({ run, rolls, playing, onChange }: { run: RunAddress;
     <dialog open className="confirm play-roll" aria-labelledby="play-roll-title">
       <h2 id="play-roll-title">{rollPrompt(r)}</h2>
       {rolls.more > 0 && <p className="muted small">{moreRolls(rolls.more)}</p>}
-      <p><span title={`${r.formula}: a d20, plus the bonus`}>{r.formula}</span> · {modeLabel(r.mode)}</p>
+      <p className="play-roll-line">
+        {/* F6c2 (the old prompt): hover or focus the formula for where each part comes from. */}
+        <span className="play-roll-formula" tabIndex={0}>
+          <span className="play-roll-formula-text">{r.formula}</span>
+          <span role="tooltip" className="play-roll-breakdown">
+            <table><tbody>
+              {r.parts.map((p, i) => (
+                <tr key={i}>
+                  <td className="mono">{partFormula(p.formula, i === 0)}</td><td>{p.source}</td>
+                  {rolled && <td className="mono">{i === 0 ? `[${rolled.faces[rolled.kept]}]` : ""}{i === 0 && rolled.faces.length > 1 && <s className="muted"> {rolled.faces[1 - rolled.kept]}</s>}</td>}
+                </tr>
+              ))}
+            </tbody></table>
+            {modeNote(r.mode) && <small className="muted">{modeNote(r.mode)}</small>}
+          </span>
+        </span>
+        <span className={`chip play-mode-${r.mode}`}>{modeLabel(r.mode)}</span>
+      </p>
       {r.blind && <p className="muted" role="note">{ROLL_WORDS.blind}</p>}
       {rolled && (
         <>
-          <Dice faces={rolled.faces.slice(0, 1)} />
+          <Dice faces={rolled.faces} kept={rolled.kept} />
           <p className="play-roll-total"><strong>{rolled.total}</strong></p>
           <p className={rolled.outcome.includes("make it.") && !rolled.outcome.includes("don't") ? "success" : "warning"}>{rolled.outcome}</p>
         </>
@@ -62,10 +79,20 @@ export function RollAsk({ run, who, asked, onAsked }: { run: RunAddress; who: { 
   const [save, setSave] = useState(ATTRIBUTES[0]?.[0] ?? "attribute:dexterity");
   const [dc, setDc] = useState(12);
   const [blind, setBlind] = useState(false);
+  // F6c2 (Loren): the GM grants advantage or disadvantage at their discretion; effects may have preselected it.
+  const [mode, setMode] = useState<"normal" | "advantage" | "disadvantage">("normal");
+  const who0 = character || who[0]?.id || "";
+  const rolling = kind === "save" ? `save:${save.split(":")[1]}` : roll;
+  useEffect(() => {
+    if (!who0) return;
+    let gone = false;
+    void rollPreset(run, who0, rolling).then((m) => { if (!gone) setMode(m); });
+    return () => { gone = true; };
+  }, [who0, rolling]); // eslint-disable-line react-hooks/exhaustive-deps
   const [problem, setProblem] = useState<string | null>(null);
   const ask = async () => {
     setProblem(null);
-    const r = await askRoll(run, { character: character || who[0]!.id, roll: kind === "save" ? `save:${save.split(":")[1]}` : roll, dc: kind === "save" ? dc : null, blind });
+    const r = await askRoll(run, { character: who0, roll: rolling, dc: kind === "save" ? dc : null, blind, mode });
     if (!r.ok) return setProblem(r.message);
     onAsked();
   };
@@ -94,6 +121,9 @@ export function RollAsk({ run, who, asked, onAsked }: { run: RunAddress; who: { 
               <label className="small">DC <input type="number" min={0} max={99} className="play-dc" value={dc} onChange={(e) => setDc(Number(e.target.value) || 0)} /></label>
             </>
           )}
+          <select aria-label="Advantage" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+            {(["normal", "advantage", "disadvantage"] as const).map((m) => <option key={m} value={m}>{modeLabel(m)}</option>)}
+          </select>
           <label className="small"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /> Blind (only you see the result)</label>
           <button type="button" className="small" onClick={() => void ask()}>Ask</button>
         </div>
@@ -103,8 +133,8 @@ export function RollAsk({ run, who, asked, onAsked }: { run: RunAddress; who: { 
         <ol className="plain play-asked">
           {open.map((a) => (
             <li key={a.id}>
-              <strong>{a.name}</strong> {rollName(a.roll)}{a.blind ? " (blind)" : ""}:{" "}
-              {a.total === null ? <span className="muted">waiting for their roll</span> : <span>{a.total}{a.faces ? ` (dice ${a.faces[0]})` : ""}</span>}
+              <strong>{a.name}</strong> {rollName(a.roll)}{a.mode !== "normal" ? `, ${modeLabel(a.mode).toLowerCase()}` : ""}{a.blind ? " (blind)" : ""}:{" "}
+              {a.total === null ? <span className="muted">waiting for their roll</span> : <span>{a.total}{a.faces ? ` (dice ${(a.mode === "normal" ? a.faces.slice(0, 1) : a.faces).join(", ")})` : ""}</span>}
             </li>
           ))}
         </ol>

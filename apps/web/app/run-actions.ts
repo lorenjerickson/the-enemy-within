@@ -93,7 +93,12 @@ export async function settleHold(run: RunAddress, hold: string, how: "carry-on" 
 }
 
 /** F6c1: the GM asks a character for a roll on the spot (a check or a save), blind or not. */
-export async function askRoll(run: RunAddress, body: { character: string; roll: string; dc: number | null; blind: boolean }): Promise<{ ok: true } | { ok: false; message: string }> {
+/** F6c2: the mode an ask starts on (the system's, from what grants one). */
+export async function rollPreset(run: RunAddress, character: string, roll: string): Promise<"normal" | "advantage" | "disadvantage"> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).rolls.preset(character, roll);
+  return r.ok ? r.value.mode : "normal";
+}
+export async function askRoll(run: RunAddress, body: { character: string; roll: string; dc: number | null; blind: boolean; mode: "normal" | "advantage" | "disadvantage" }): Promise<{ ok: true } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).rolls.ask(body);
   return r.ok ? { ok: true } : { ok: false, message: r.error.message };
 }

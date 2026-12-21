@@ -27,8 +27,8 @@ type Step = { reject?: string; say?: string; emit?: string; with?: Record<string
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
-  "save?"?: { who: string; attribute: string; dc: string; purpose?: string; source?: string; blind?: string; skipIf?: string };
-  "check?"?: { who: string; skill: string; purpose?: string; source?: string; blind?: string } };
+  "save?"?: { who: string; attribute: string; dc: string; purpose?: string; source?: string; blind?: string; skipIf?: string; mode?: string };
+  "check?"?: { who: string; skill: string; purpose?: string; source?: string; blind?: string; mode?: string } };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string; from?: string | Record<string, string>; optional?: boolean }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[]; template?: boolean };
 export type Event = { type: string; [field: string]: unknown };
 type Scope = Record<string, unknown>;
@@ -157,8 +157,10 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               // F6c1 (the old app's roll requests): a player's character's save waits for them; the server rolls the rest.
               const who = evaluate(ask.who, here), attribute = evaluate(ask.attribute, here) as string, dc = evaluate(ask.dc, here) as number;
               const purpose = ask.purpose ? evaluate(ask.purpose, here) : "", source = ask.source ? evaluate(ask.source, here) : null, blind = ask.blind ? !!evaluate(ask.blind, here) : false;
-              const mode = (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute));
-              if (platform.played?.(who)) emit("SaveRequested", { subject: who, attribute, dc, purpose, source, blind }, depth, r.id);
+              // F6c2 (Loren): the GM's mode when they chose one; else the system's, from what grants it.
+              const given = ask.mode ? evaluate(ask.mode, here) : null;
+              const mode = given ? String(given) : (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute));
+              if (platform.played?.(who)) emit("SaveRequested", { subject: who, attribute, dc, purpose, source, blind, mode }, depth, r.id);
               else {
                 const faces = [roll("1d20"), roll("1d20")], total = (base.saveTotal as (...a: unknown[]) => number)(who, attribute, faces);
                 here.saved = total >= dc; here.saveTotal = total;
@@ -169,7 +171,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
             if (check) {
               const who = evaluate(check.who, here), skill = evaluate(check.skill, here) as string;
               const purpose = check.purpose ? evaluate(check.purpose, here) : "", source = check.source ? evaluate(check.source, here) : null, blind = check.blind ? !!evaluate(check.blind, here) : false;
-              const mode = (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, skill));
+              const given = check.mode ? evaluate(check.mode, here) : null;
+              const mode = given ? String(given) : (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, skill));
               if (platform.played?.(who)) emit("CheckRequested", { subject: who, skill, mode, purpose, source, blind, after: "now" }, depth, r.id);
               else emit("CheckRolled", { subject: who, skill, faces: [roll("1d20"), roll("1d20")], mode, purpose, source, blind }, depth, r.id);
             }
@@ -191,11 +194,11 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
    * A roll of one of the system's roll types: the platform throws the formula's dice (each face kept, signed as the
    * formula has it), and the roll type's `result` reads them. `faces` given: dice already thrown, read again.
    */
-  function rollType(name: string, formula: string, faces?: number[]): { dice: { sides: number; value: number }[]; plus: number; total: number } {
+  function rollType(name: string, formula: string, faces?: number[], mode: string = "normal"): { dice: { sides: number; value: number }[]; plus: number; total: number } {
     const t = bundle.dice?.rollTypes?.[name];
     if (!t?.result) throw new Error(`The system has no roll type ${name}.`);
     const thrown = faces ? { dice: diceOf(formula).map((sides, i) => ({ sides, value: faces[i] ?? 0 })), plus: plusOf(formula) } : rollEach(formula);
-    const total = Number(evaluate(t.result, { ...base, faces: thrown.dice.map((d) => d.value), plus: thrown.plus, mode: "normal", bonus: 0 }));
+    const total = Number(evaluate(t.result, { ...base, faces: thrown.dice.map((d) => d.value), plus: thrown.plus, mode, bonus: 0 }));
     return { dice: thrown.dice, plus: thrown.plus, total };
   }
   return { handle, skipped, rollType, formula: (name: string) => base[name] as (...a: unknown[]) => any, lists: bundle.lists as any };

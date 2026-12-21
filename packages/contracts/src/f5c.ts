@@ -115,14 +115,20 @@ export const SettleObjective = z.object({ outcome: z.enum(["succeeded", "failed"
 /** The GM rolls a check for one of the run's characters (all the GM's until players' characters join runs, F7). */
 export const RollCheck = z.object({ at: Id, roll: ModifierTarget, character: Id });
 /** F6c1: an ad hoc roll the GM asks of a character on the spot: a check (skill:x, attribute:x) or a save (save:x, with its DC), blind or not. */
-export const AskRoll = z.object({ character: Id, roll: z.string().regex(/^(skill|attribute|save):[a-z_]+$/), dc: z.number().int().min(0).max(99).nullable().default(null), blind: z.boolean().default(false), purpose: z.string().max(200).default("") });
+export const RollMode = z.enum(["normal", "advantage", "disadvantage"]);
+export const AskRoll = z.object({ character: Id, roll: z.string().regex(/^(skill|attribute|save):[a-z_]+$/), dc: z.number().int().min(0).max(99).nullable().default(null), blind: z.boolean().default(false), purpose: z.string().max(200).default(""),
+  /** F6c2 (Loren): the GM's advantage or disadvantage; null: the system's, from what grants it. */
+  mode: RollMode.nullable().default(null) });
 /** F6c1: a roll request as its player sees it (the old prompt): blind ones never carry their dice or total. */
-export const MyRoll = z.object({ id: z.string(), name: z.string(), roll: z.string(), purpose: z.string(), formula: z.string(), mode: z.enum(["normal", "advantage", "disadvantage"]), blind: z.boolean(), rolled: z.boolean(),
-  result: z.object({ faces: z.array(z.number()), modifier: z.number(), total: z.number(), outcome: z.string() }).nullable() });
+export const MyRoll = z.object({ id: z.string(), name: z.string(), roll: z.string(), purpose: z.string(), formula: z.string(), mode: RollMode, blind: z.boolean(), rolled: z.boolean(),
+  /** F6c2: where each part of the formula comes from (the old breakdown). */
+  parts: z.array(z.object({ formula: z.string(), source: z.string() })),
+  /** `kept`: which of the faces counts (the other is dropped: struck through). */
+  result: z.object({ faces: z.array(z.number()), kept: z.number().int(), modifier: z.number(), total: z.number(), outcome: z.string() }).nullable() });
 export const MyRolls = z.object({ open: MyRoll.nullable(), more: z.number().int().min(0) });
 export type MyRolls = z.infer<typeof MyRolls>;
 /** F6c1: the rolls asked, as the GM sees them: who, what, waiting or rolled; dice only for a blind roll (item 58). */
-export const AskedRoll = z.object({ id: z.string(), character: z.string(), name: z.string(), roll: z.string(), blind: z.boolean(), status: z.enum(["waiting", "rolled", "closed"]),
+export const AskedRoll = z.object({ id: z.string(), character: z.string(), name: z.string(), roll: z.string(), blind: z.boolean(), mode: RollMode, status: z.enum(["waiting", "rolled", "closed"]),
   total: z.number().nullable(), faces: z.array(z.number()).nullable() });
 export type AskedRoll = z.infer<typeof AskedRoll>;
 /** A check at a thing, as the GM sees it on a discovery's page: its bands, and each character's roll if they've made one. */
