@@ -93,16 +93,16 @@ Loren's decisions that bind what a designer can write: players always roll their
 
 **Building a campaign in that world** (a story told there):
 1. Set the premise: the hook that draws the party in, and where and how they start: the start place is the campaign's own, not the world's (Loren, 2026-12-21: "starting places are campaign specific").
-2. Shape the story, in the app (Loren: "the structure of the story must be built in the app"): its chapters or arcs; encounters that challenge this party (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
+2. Shape the story, in the app (Loren: "the structure of the story must be built in the app"), mostly through discoveries that assign objectives (Loren, 2026-12-21: "this will largely be accomplished via discoveries that assign objectives"): what the party can find out, the objectives each discovery gives them, and the encounters that challenge them along the way (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
 3. Cast it: give the world's characters their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
-4. Plant what moves it: the clues, discoveries and handouts that lead from one scene to the next, and the traps, puzzles and set pieces along the way.
+4. Plant what moves it: the discoveries that lead from one scene to the next (GP14), and the traps, puzzles and set pieces along the way.
 5. Adjust the world for this story without breaking it for other campaigns: a town burned, a ruler replaced, a secret moved, here only (v1: Loren, "if the model already supports it then yes").
 
 **Preparing a run of that campaign** (this group playing this campaign):
 1. Seat the table: invite players from the platform's user roster to the run, have characters ready for whoever turns up, and hold a session zero in the app to set expectations (Loren: "absolutely").
 2. Get each next session ready from where the last one ended: where the party is, which scenes are likely tonight, and that their maps, characters and secrets are in place.
 3. Prepare for where the party is heading: the places they'll reach, the characters they'll seek out, the consequences of what they did; and change what no longer fits.
-4. Know where this party is in the story: which chapter, which milestones reached, what they've earned and discovered.
+4. Know where this party is in the story: what they've discovered, which objectives are open, which milestones reached, what they've earned and discovered.
 5. Try the prep as the party will see it, before the table does: start a session and select a character's token (persona 3).
 
 Throughout, homebrew in the system works in play without being resolved by hand (design rule 5). Writing homebrew is the system designer's task ("GMs do not own systems, designers do"); a GM who wants to write it takes that role too. Later (not v1), a GM can add a designer's module (a class, say) to their game instead of hand-crafting it in the run (SD12–SD14, GP20; Loren, 2026-12-21: "it might be the case that the system designer might want to publish a micro-system (or module) that adds a small amount of content based on a parent system. For example, I am playing a Mystic on one of my campaigns, but there is no Foundry module to represent that class, so I've had to, badly, hand-craft the components of that class inside the campaign run (in our terms), it would be nice to allow a system designer to layer system modules like that"). Map authoring shows only map-authoring tools (rule 8).
@@ -174,7 +174,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **6. Reward progress** (GR9):
 1. Recognise a milestone, and award what it gives.
-2. Know where the party is in the story as it happens: the chapter, and what's left of tonight's plan (GP17, GP18).
+2. Know where the party is in the story as it happens: their open objectives, and what's left of tonight's plan (GP17, GP18).
 
 **7. Close the session** (GR11):
 1. End at a good stopping point.
