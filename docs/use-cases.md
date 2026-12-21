@@ -1,6 +1,6 @@
 # Use cases
 
-Draft 2, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [personas.md](personas.md) and [design-principles.md](design-principles.md). "R" numbers are the design rules there.
+Approved by Loren, 2026-12-21 ("use cases are approved"). Draft 2, 2026-12-21 (BACKLOG item W, step 2). Built on [personas.md](personas.md) and [design-principles.md](design-principles.md). "R" numbers are the design rules there.
 
 **Format.** "As a ‹persona› I want to ‹X› so that I can ‹Y›". Each use case also gives:
 - **P:** priority, either v1 or later;
