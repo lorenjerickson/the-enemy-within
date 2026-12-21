@@ -11,7 +11,7 @@ const sys = loadSystem(bundle, { modifiers: () => [], worn: () => [], sees: () =
 
 test("the bundle's roll specs pass", () => {
   const specs = (bundle as unknown as { specs: Spec[] }).specs.filter((s) => s.rolls);
-  assert.equal(specs.length, 3);
+  assert.equal(specs.length, 6);
   for (const s of specs) {
     const who = being(s.given[0]!.character, s.given[0]!.played);
     const { events } = sys.handle({ type: s.when.event, ...s.when.with, subject: who });
@@ -35,4 +35,16 @@ test("the GM's creature's check is rolled by the server at once, two dice for th
   const rolled = sys.handle({ type: "CheckAsked", subject: being("Guard", false), skill: "skill:perception", purpose: "", source: "adhoc:x", blind: false }).events.find((e) => e.type === "CheckRolled")!;
   assert.equal((rolled.faces as number[]).length, 2);
   assert.ok((rolled.faces as number[]).every((f) => f >= 1 && f <= 20));
+});
+
+test("F6c2: effects preselect the mode; one advantage and one disadvantage cancel out; the GM's choice wins", () => {
+  const grants = (modes: string[]) => loadSystem(bundle, { modifiers: (_c: unknown, kind: string) => (kind === "roll" ? modes.map((mode) => ({ roll: "skill:perception", mode })) : []), worn: () => [], sees: () => true, played: () => true });
+  const asked = (modes: string[], mode: string | null) => grants(modes).handle({ type: "CheckAsked", subject: being("Wren", true), skill: "skill:perception", purpose: "", source: "x", blind: false, mode }).events.find((e) => e.type === "CheckRequested")!.mode;
+  assert.deepEqual([asked(["advantage"], null), asked(["disadvantage"], null), asked(["advantage", "disadvantage"], null), asked(["advantage", "advantage"], null)], ["advantage", "disadvantage", "normal", "advantage"]);
+  assert.equal(asked(["advantage"], "disadvantage"), "disadvantage", "the GM's choice is what's rolled");
+});
+
+test("F6c2: the d20 test keeps the first die, the higher, or the lower", () => {
+  assert.deepEqual((["normal", "advantage", "disadvantage"] as const).map((m) => sys.rollType("d20Test", "2d20", [7, 15], m).total), [7, 15, 7]);
+  assert.deepEqual((["normal", "advantage", "disadvantage"] as const).map((m) => sys.rollType("d20Test", "2d20", [15, 7], m).total), [15, 15, 7]);
 });
