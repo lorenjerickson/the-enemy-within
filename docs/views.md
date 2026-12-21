@@ -1,6 +1,6 @@
 # Views
 
-Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 4). This is the map of views that Figma will be reorganised around; Figma isn't touched yet. It builds on the accepted [quick-start-guides.md](quick-start-guides.md), the approved [use-cases.md](use-cases.md), [personas.md](personas.md) and [design-principles.md](design-principles.md) (R numbers are its rules).
+Approved by Loren, 2026-12-21 ("view map is approved"). Draft 1, 2026-12-21 (BACKLOG item W, step 4). This is the map of views that Figma will be reorganised around; Figma isn't touched yet. It builds on the accepted [quick-start-guides.md](quick-start-guides.md), the approved [use-cases.md](use-cases.md), [personas.md](personas.md) and [design-principles.md](design-principles.md) (R numbers are its rules).
 
 ## How to read this
 
