@@ -29,7 +29,7 @@ Draft 1, 2026-12-21, for Loren's review (BACKLOG item W, step 2). Built on [pers
 
 A GM alone goes from a new system or world to a session six players can play:
 0. Be invited to the platform and sign in (AD1).
-1. Create or choose a system, its building blocks and its rules, each tried as it's written (SD1–SD4).
+1. Choose a system: systems are shared across worlds, so a GM usually picks an existing one, such as Turn of the Century. Creating one (SD1–SD4) is the system designer's journey, not every GM's.
 2. Create a world on it (GP1).
 3. Add a starting place with a map, the people and creatures, and what's there to discover (GP2–GP6).
 4. Create the campaign and its milestones (GP7), and prepare the party's characters or placeholders (GP11).
@@ -53,7 +53,7 @@ Binding decisions:
 
 | Id | As a system designer I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| SD1 | start a system from nothing, or copy an existing one (Turn of the Century) | build my own, or extend a known one | v1 | 2: name; empty or a copy | my systems; what a copy brings | R2, R8 |
+| SD1 | start a system from nothing, or copy an existing one (Turn of the Century), and share it with other GMs | build my own, or extend a known one, for any world | v1 | 2: name; empty or a copy | my systems; what a copy brings | R2, R8 |
 | SD2 | define its building blocks: attributes, skills, senses and vision (darkvision, light), damage types, conditions, duration units, what modifiers can target, data lists (weapons, armour…) | have the game's vocabulary in my words. Today damage types, duration units, modifier targets and attribute lists are hard-coded outside the bundle, and this closes that gap | v1 | per kind: choose the kind; add entries; see where each is used | each kind's entries; where each is used | R2, R11 |
 | SD3 ★ | write a rule as a sentence ("when a character is hit, if…, then…"), with formulas and roll types | have the platform offer and resolve it in play | v1 | 3: when; if; then | the events it can react to; the values in scope; the rule in plain words | R5, R11 |
 | SD4 ★ | give a rule examples ("given… when… then…"), and see each pass or fail as I write | know it works before anyone plays it | v1 | 2: example; result | pass or fail, and why | R11 |
@@ -71,7 +71,7 @@ Binding decisions:
 
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GP1 ★ | create a world on a system and land in it | start building at once | v1 | 2: name; system | the new world, and what to do first | R1, R8 |
+| GP1 ★ | create a world on a shared system (picked from a list) and land in it | start building at once | v1 | 2: name; pick the system | the new world, and what to do first | R1, R8 |
 | GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have a map ready where the story starts | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
 | GP3 | edit a map: levels, walls, doors, light, hazards, triggers | have it behave in play as I intend | v1 | per tool: choose the tool; draw or place; see it as a token would | the map filling the screen; one tool set at a time | R8, R9 |
 | GP4 | add people and creatures and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
@@ -79,7 +79,7 @@ Binding decisions:
 | GP6 | add discoveries (secrets, clues, handouts) to places, things and people | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
 | GP7 | create a campaign in a world, with its start place (where the party's tokens are when a session starts), its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
 | GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
-| GP9 ★ | see whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
+| GP9 ★ | see, before I start it, whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
 | GP10 | invite players to the campaign by email, each with a new or existing character | have my table of six join | v1 | 2: emails; character choice | who's invited, joined or waiting | R1 |
 | GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
@@ -118,7 +118,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 
 | Id | As a player I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| PW1 | join tonight's session in one step from wherever I land | start on time | v1 | 1 | "Your session is open: Join" | R1 |
+| PW1 | join tonight's session in one step, as soon as the GM has started it, from wherever I land | start on time | v1 | 1 | "Your GM has started the session: Join" | R1 |
 | PW2 ★ | see what my character sees (fog, darkness, darkvision, what's hidden) on a map filling my screen | play from my character's view | v1 | — | the map, full screen | R9 |
 | PW3 ★ | see my character at a glance in the left drawer: health, what I carry, what I can do | never ask "where is my … again?" | v1 | — | my character's context | R3 |
 | PW4 | see everything I can do in the planning interface, in and out of combat, with suggestions for my character: for a character with two complementary actions, the planning interface suggests the chain | play my character well | v1 | — | only valid actions, each explained | R4, R11, R13, R14 |
@@ -172,14 +172,18 @@ Admin controls never appear in prep or play.
 - Every change can be undone; a change that's already been played is reversed by a correction (GR8, GA2), never by rewriting the log.
 - The platform keeps versions internally, so a run's history stays exact (the run log, GA1) without anyone managing versions.
 
-## Open questions for Loren
+## Loren's answers (2026-12-21), word for word
 
-1. **Sessions:** is a session scheduled for a time, or does it exist only once the GM starts it? This changes readiness (GP9) and "Your session is open" (PW1).
-2. **Shared systems:** can a system be shared between GMs? If so, does another designer's change reach my campaign without my OK?
-3. **Rankings:** please confirm the top threes (★) for the GM running a session and the system designer; both are inferred.
-4. **A world's system:** can a GM pick Turn of the Century (or another existing system) directly, or must they author or copy one? This decides whether SD1–SD4 are on every GM's spine.
-5. **The versions proposal above:** is it right?
-6. **v1 or later:** replay (GA3), export (GA4), a second run (GP12) and system import or export (SD10) are marked later. Should any of them be in v1?
+1. **Sessions:** "it exists when the GM starts it". There's no scheduled time; readiness (GP9) is checked before starting, and players are told once it's started (PW1).
+2. **Shared systems:** "systems: absolutely. campaigns: no, and designers do not create campaigns, GMs do". Systems are shared between GMs; campaigns are a GM's own. A system change reaching a campaign follows the versions proposal: live at once when no players are present, and the GM chooses now or next session when they are.
+3. **Rankings:** "I can't find the use cases, so I have no idea". They're on my Mac only, unpushed (this file, branch design/journeys); the ★ top threes are restated in the report so Loren can check them.
+4. **A world's system:** "systems are meant to be shared across worlds". A GM picks an existing system; system design isn't on every GM's journey.
+5. **Versions proposal:** "yes, for now, we'll see how disruptive it can become".
+6. **v1 or later:** "it's killing me to do this, but these can be decoped from v1". Replay (GA3), export (GA4), a second run (GP12) and system import or export (SD10) are out of v1.
+
+## Still open
+
+1. Confirm the ★ top threes for the GM running a session and the system designer.
 
 ## Review and what changed
 
