@@ -38,6 +38,7 @@ Each rule comes from Loren's account below and can be checked on a design.
 15. **The platform is the single source of truth.** Loren: "the structure of the story must be built in the app, this actually raises another principle that I forgot to mention: truth, as in there is a single source of it, and it exists entirely within the platform, if the GM has to result to Notion or Obsidian to do their job we've failed." Check: walk each GM and player journey (world, campaign, run, session, after); list everything kept outside the app (notes, story structure, NPC motives, session plans, consequences, recaps) and anything entered twice. The target is none of either.
 16. **Disclose only what's relevant.** Loren, 2026-12-21: "there should be a small roster component with badges for current status, the GM can click on a roster member to see their view. we need to be careful here about disclosing too much info that might not be relevant". A summary (a roster, a list, a panel) shows status only; the detail is one click away, in place. Check: for each summary, list what it shows; anything that isn't status for the task at hand moves to the detail.
 17. **Domain language.** Loren, 2026-12-21: "use domain language please: \"characters\"". Docs and UI use the domain's own words for game things (characters, creatures, locations, items, discoveries), one word per concept, the same word in the docs, the UI and the model. Everyday words are kept only for real users ("six people at the table"). Check: every noun for a game thing in a view or doc is the domain's word for it. Player- and GM-facing words also assume no mechanic the system doesn't define (Loren, 2026-12-21: "be careful about assuming gameplay mechanics"): turns, rounds, initiative, health or combat appear only as examples ("such as a roll"), unless the platform itself guarantees them (dice, time, movement, sight, knowledge).
+18. **No text under 12 px.** Loren, 2026-12-21: "10px is too small, 12px min". Figma's Caption style and the Chip label were raised to 12 px.
 
 ## Checklist for every view
 
@@ -56,6 +57,7 @@ Every view design is reviewed against these, with the relevant agents and person
 - [ ] **Domain language:** game things are named with the domain's words, one word per concept (rule 17).
 - [ ] **Only what's relevant:** each summary shows status only; detail is one click away (rule 16).
 - [ ] **Intent, not the domain model** (rule 2); **one place for "what can I do"** (rule 4); **media by purpose** (rule 7).
+- [ ] **Text size:** nothing under 12 px (rule 18)
 - [ ] **Screen use:** designed for 16:9 or wider, with no fixed-width well; the map fills the screen, ultrawide included, in play and editing; in a session, the left drawer is the selected character (or the GM panel) and the right the planning interface; outside a session, the right drawer is the quick-start guide (rule 9).
 - [ ] **Quick start** *(reset)*: if the use case takes more than one step, a visible, navigable quick-start guide.
 - [ ] **Aesthetic** *(reset)*: follows the Figma file's look (colour, type, components; [visual-design.md](visual-design.md)).

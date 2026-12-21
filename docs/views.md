@@ -125,7 +125,7 @@ Rules for every view:
 - **Responsibility:** shows one location as its map.
 - **For:** GM (GP2, GP4, GP14, GP16, and prep's "Get those scenes ready").
 - **Shows:**
-  - the map filling the screen, and its scale;
+  - the map filling the screen, and its scale: measured on the map as the space one token takes up, in the system's distance; no squares (Loren, 2026-12-21: "squares are irrelevant, scale is determined by taking a measurement on a map level that corresponds to the space a token should take up (5 ft)");
   - who and what is placed on it;
   - in a campaign, what this campaign changes, marked.
   - A location with no map opens on uploading or generating one.

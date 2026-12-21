@@ -83,6 +83,15 @@ The UX Researcher and UX Architect desk-reviewed the page once, against views.md
 - **The fog's hard edge:** a placeholder for what a token sees. The real edge comes from the map's walls and light.
 - **Reopening the guide:** "Hide guide" collapses the drawer to the panel icon in the top bar. That collapsed state isn't drawn yet.
 
-**For Loren:**
-1. The map scale on Location reads "1 square = 5 ft". Should the unit come from the system rather than the platform?
-2. The Caption style (10 px) is used for small labels. Keep it, or set a 12 px minimum across the design system?
+**Loren's answers (2026-12-21):**
+1. **Map scale:** "squares are irrelevant, scale is determined by taking a measurement on a map level that corresponds to the space a token should take up (5 ft)". In Figma:
+   - the grid squares are removed from every map on the page;
+   - Location's scale reads "one token's space = 5 ft (measured)";
+   - the Map editor shows the measurement: drag across the space one token takes up, then say what it is in the system's distance.
+   - use-cases.md (GP2), views.md (Location) and quick-start-guides.md now say the same.
+2. **Text size:** "10px is too small, 12px min". In Figma:
+   - the design system's Caption style is raised from 10/14 to 12/16;
+   - the Chip label text is raised from 11 to 12 px;
+   - nothing on the spine page is under 12 px.
+   - Because the style and the component are shared, the older pages' captions and chips are 12 px now too.
+   - design-principles.md (rule 18 and the checklist) and visual-design.md record the minimum.

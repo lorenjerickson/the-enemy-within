@@ -67,7 +67,7 @@ No journey: a notice in the view being changed. **When it appears:** a designer 
 | Step | Use case | View | On screen | Done when |
 |---|---|---|---|---|
 | 1. Name it, on a system | GP1 | new world | the shared systems | the world exists |
-| 2. A location and its map | GP2 | the location | the map filling the screen; upload or generate the image; its scale | the location has a map |
+| 2. A location and its map | GP2 | the location | the map filling the screen; upload or generate the image; its scale, measured as the space one token takes up | the location has a map |
 | 3. Make the map behave | GP3 | map editor (only map tools, R8) | one tool set at a time; the map as a token would see it | the map has walls or light |
 | 4. Who and what lives there | GP4 | the location's map | only the fields the system marks required for a stand-in | a character or creature is placed |
 | 5. Its items | GP5 (optional) | the item | the item and its image (media purpose: item, R7) | an item exists |

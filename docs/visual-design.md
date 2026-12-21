@@ -37,7 +37,7 @@ card. Panels appear only when the task needs them.
 | map/grid | #252d37 | scrim | #05070a |
 
 Type (Montserrat; size/line height in px, weight): Display 22/28 600; Title 16/22 600; Heading 13/18 600; Body 13/19
-400; Body Strong 13/19 500; Small 12/16 400; Label 12/16 600; Caption 10/14 600; Numeric 20/24 600.
+400; Body Strong 13/19 500; Small 12/16 400; Label 12/16 600; Caption 12/16 600 (raised from 10/14; no text under 12 px, Loren, 2026-12-21: "10px is too small, 12px min"); Numeric 20/24 600.
 
 ## U0 decisions: naming and navigation (Loren, 2026-12-16)
 
