@@ -23,7 +23,17 @@ export function duration(seconds: number) {
 
 /** One log line, as the viewer sees it. */
 /** F6P7: whether an entry is shown in the log: the old app's had no line for reaching a level link or staying. */
-export const inLog = (e: LogEntry) => !(e.what.type === "level-link" && (e.what.how === "reached" || e.what.how === "stayed"));
+export const inLog = (e: LogEntry) => !(e.what.type === "level-link" && (e.what.how === "reached" || e.what.how === "stayed")) && !(e.what.type === "roll" && e.what.how === "closed");
+
+/** F6c1: a roll's name: "a Perception check", "a dex save". */
+export const rollName = (roll: string) => {
+  const [kind, name] = roll.split(":") as [string, string];
+  return kind === "save" ? `a ${name} save` : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name.charAt(0).toUpperCase() + name.slice(1)} check`;
+};
+/** F6c1: the old roll prompt's words. */
+export const ROLL_WORDS = { roll: "Roll", rolling: "Rolling…", close: "Close", blind: "This is a blind roll for GM's eyes only", rolledForGm: "Rolled for the GM." } as const;
+export const moreRolls = (n: number) => (n > 0 ? `${n} more ${n === 1 ? "roll" : "rolls"} after this one` : "");
+export const modeLabel = (m: "normal" | "advantage" | "disadvantage") => ({ normal: "No advantage", advantage: "Advantage", disadvantage: "Disadvantage" })[m];
 
 /** F6P9: the old "Place the party" prompt's words. */
 export const placeLine = (c: { name: string; player: string }) => `Click inside the green start area to place ${c.name} (${c.player}).`;
@@ -76,6 +86,8 @@ export function logLine(e: LogEntry): string {
     // F6P7 (the old app): the log says only "went to"; reaching and staying aren't shown (inLog).
     case "level-link": return w.how === "reached" ? `${w.name} reached the way to ${w.to}` : w.how === "went" ? `${w.name} went to ${w.to}` : `${w.name} stayed`;
     case "party": return w.how === "joined" ? `${w.name} joined the run` : w.taken ? `${w.name} was taken out of the run` : `${w.name} left the run`;
+    // F6c1: a roll asked and rolled (a written check's roll is also logged as the check, with what it revealed).
+    case "roll": return w.how === "asked" ? `Asked ${w.name} for ${rollName(w.roll)}${w.blind ? " (blind)" : ""}` : w.how === "rolled" ? `${w.name} rolled ${w.total} on ${rollName(w.roll)}${w.blind ? " (blind)" : ""}` : "A roll was put away";
     case "check": return `${w.name} rolled ${w.total} on a ${w.roll.replace(/^(skill|attribute):/, "")} check${w.revealed ? "" : ", revealing nothing"}`;
     case "objective-state": return w.how === "assigned" ? `Assigned the objective ${w.name}` : `The objective ${w.name} ${w.how}`;
     case "objective": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the objective ${w.name} in this run`;

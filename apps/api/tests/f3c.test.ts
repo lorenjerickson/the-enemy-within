@@ -229,6 +229,10 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const wid = (await t0.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id;
       const w = `/worlds/${wid}`;
       const rat = (await t0.call(`${w}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Cave rat", health: "2d6", playable: true, equipment: { "main hand": null } } } })).body;
+      // F6c1: a check written on the rat, blind (only the GM sees how it went).
+      const tracks = await t0.call(`${w}/discoveries`, loren, { method: "POST", json: { fields: { name: "Its tracks", on: [{ kind: "creature", id: rat.id }],
+        paths: [{ kind: "encounter", who: { kind: "creature", id: rat.id }, check: { roll: "skill:perception", from: 1, to: null, blind: true } }] } } });
+      assert.equal(tracks.status, 201, JSON.stringify(tracks.body));
       await t0.call(`${w}/versions`, loren, { method: "POST", json: {} });
       const cid = (await t0.call(`${w}/campaigns`, loren, { method: "POST", json: { name: "Undercity" } })).body.id;
       const c = `${w}/campaigns/${cid}`;
@@ -262,10 +266,49 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.deepEqual(party.members.map((m: any) => [m.player, m.character.name]), [["Ada", "Wren"]]);
       assert.deepEqual((await t0.call(`${c}/runs/${r1}/party`, loren)).body.members.map((m: any) => m.character.name), ["Wren"]);
 
-      // The GM doesn't roll a player's character's checks.
+      // F6c1: the GM doesn't roll a player's character's checks: they're asked of the player, who rolls them.
       const wren = party.members[0].character.id;
+      const rolls = `${c}/runs/${r1}/rolls`;
       const ask = await t0.call(`${c}/runs/${r1}/checks/roll`, loren, { method: "POST", json: { at: rat.id, roll: "skill:perception", character: wren } });
-      assert.deepEqual([ask.status, ask.body.message], [400, "Wren is a player's character: their player rolls their checks."]);
+      assert.deepEqual([ask.status, ask.body.waiting], [201, true], JSON.stringify(ask.body));
+      const again = await t0.call(`${c}/runs/${r1}/checks/roll`, loren, { method: "POST", json: { at: rat.id, roll: "skill:perception", character: wren } });
+      assert.equal(again.body.asked, ask.body.asked, "asked again from the same source: the one roll");
+      // Two sources asking the same save are two rolls (Loren); one of them blind.
+      const dart = await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:dex", dc: 12, blind: false } });
+      const spike = await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:dex", dc: 12, blind: true } });
+      assert.equal(dart.status, 201, JSON.stringify(dart.body));
+      assert.notEqual(dart.body.request, spike.body.request);
+      assert.equal((await t0.call(`${rolls}/ask`, loren, { method: "POST", json: { character: wren, roll: "save:dex", blind: false } })).body.message, "Give the save a DC.");
+      assert.deepEqual((await t0.call(rolls, loren)).body.map((x: any) => [x.roll, x.blind, x.status]), [["skill:perception", true, "waiting"], ["save:dex", false, "waiting"], ["save:dex", true, "waiting"]]);
+      assert.equal((await t0.call(rolls, ada)).status, 403, "only the GM sees every roll asked");
+      // The player's queue: first asked, first rolled, and how many more.
+      let queue = (await t0.call(`${rolls}/mine`, ada)).body;
+      assert.ok(queue.open, JSON.stringify(queue));
+      assert.deepEqual([queue.open.roll, queue.open.result, queue.more], ["skill:perception", null, 2]);
+      assert.equal((await t0.call(`${rolls}/${queue.open.id}/roll`, loren, { method: "POST", json: {} })).body.message, "Only its player rolls it.");
+      assert.equal((await t0.call(`${rolls}/${queue.open.id}/close`, ada, { method: "POST", json: {} })).body.message, "Roll it first.");
+      queue = (await t0.call(`${rolls}/${queue.open.id}/roll`, ada, { method: "POST", json: {} })).body;
+      assert.ok(queue.open, JSON.stringify(queue));
+      assert.deepEqual([queue.open.roll, queue.open.blind, queue.open.result, queue.more], ["skill:perception", true, null, 2], "the rolled one stays until it's closed; blind: no result for her");
+      const tracked = (await t0.call(`${c}/runs/${r1}/discoveries/${tracks.body.id}/checks`, loren)).body[0];
+      assert.deepEqual([tracked.blind, tracked.rolled.map((x: any) => x.name), tracked.waiting], [true, ["Wren"], []], "her roll settled the written check");
+      queue = (await t0.call(`${rolls}/${queue.open.id}/close`, ada, { method: "POST", json: {} })).body;
+      assert.deepEqual([queue.open.roll, queue.open.blind, queue.more], ["save:dex", false, 1]);
+      const dartRolled = (await t0.call(`${rolls}/${queue.open.id}/roll`, ada, { method: "POST", json: {} })).body;
+      assert.equal(dartRolled.open.result.total, dartRolled.open.result.faces[0] + dartRolled.open.result.modifier);
+      assert.match(dartRolled.open.result.outcome, /^You rolled \d+: you (make|don't make) it\.$/);
+      queue = (await t0.call(`${rolls}/${dartRolled.open.id}/close`, ada, { method: "POST", json: {} })).body;
+      // Blind: she rolls, but never sees the dice or the total; the GM sees both.
+      assert.deepEqual([queue.open.blind, queue.more], [true, 0]);
+      const blind = (await t0.call(`${rolls}/${queue.open.id}/roll`, ada, { method: "POST", json: {} })).body;
+      assert.deepEqual([blind.open.blind, blind.open.result], [true, null]);
+      const gmSees = (await t0.call(rolls, loren)).body.at(-1);
+      assert.deepEqual([gmSees.status, typeof gmSees.total, gmSees.faces.length], ["rolled", "number", 2]);
+      assert.equal((await t0.call(rolls, loren)).body[1].faces, null, "not blind: the GM sees the report, not the dice");
+      const herLog = JSON.stringify((await t0.call(`${c}/runs/${r1}`, ada)).body);
+      assert.ok(!herLog.includes('"type":"check"'), "the blind check's total isn't in her log");
+      assert.ok(!herLog.includes('"type":"roll"'), "roll lines are the GM's");
+      await t0.call(`${rolls}/${blind.open.id}/close`, ada, { method: "POST", json: {} });
 
       // Leaving is refused while a session is being played.
       await t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: "session-1-open", command: { type: "open-session" } } });
