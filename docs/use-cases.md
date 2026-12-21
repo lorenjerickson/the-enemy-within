@@ -31,8 +31,8 @@ A GM alone goes from a new system or world to a session six players can play:
 0. The admin invites the users to the platform: the GM and the six (AD1); each registers (PF0). Registration is separate from joining a run: Loren, 2026-12-21, "the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)".
 1. A system exists first (Loren, 2026-12-21: "the GMs first journey is building a world, but a system must exist before that, it might be best to move system designer to the first persona"). Either a system designer has made one (SD1–SD6), or the GM picks one already on the platform: Turn of the Century is a bundle in the engine package, not in the database, so the purge left it in place. Today it is the only system and no world records which system it uses; GP1 makes the choice visible as a pick from the shared systems.
 2. Create a world on it (GP1).
-3. Add a starting place with a map, the people and creatures, and what's there to discover (GP2–GP6).
-4. Create the campaign: its premise, start place and milestones (GP7), its story's chapters and encounters (GP14), and its cast and clues (GP15); prepare the party's characters or placeholders (GP11).
+3. Fill the world: its places and their maps, the people and creatures, and what's there to discover (GP2–GP6). The world has no starting place: that belongs to each campaign (Loren, 2026-12-21: "starting places are campaign specific").
+4. Create the campaign: its premise, its start place (a place in the world, or one added for this campaign, with its map) and milestones (GP7), its story's chapters and encounters (GP14), and its cast and clues (GP15); prepare the party's characters or placeholders (GP11).
 5. Check readiness (GP9).
 6. Start a session and try it alone by selecting a token (GR1).
 7. Invite the six registered users to the campaign's run, where they become players (GP10).
@@ -93,7 +93,7 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GP1 ★ | create a world on a shared system (picked from a list) and land in it | start building at once | v1 | 2: name; pick the system | the new world, and what to do first | R1, R8 |
-| GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have a map ready where the story starts | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
+| GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have maps ready wherever the action can happen | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
 | GP3 | edit a map: levels, walls, doors, light, hazards, triggers | have it behave in play as I intend | v1 | per tool: choose the tool; draw or place; see it as a token would | the map filling the screen; one tool set at a time | R8, R9 |
 | GP4 | add people and creatures (who they are, what they want, their faction and who they answer to) and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
 | GP5 | add items and their media, from the item itself | equip characters and the world | v1 | 2: the item; its image (uploaded or generated) | the item and its media (purpose: item) | R7 |
@@ -103,7 +103,7 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GP7 | create a campaign in a world, with its start place (where the party's tokens are when a session starts), its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
+| GP7 | create a campaign in a world, with its start place, which is this campaign's own (Loren, 2026-12-21: "starting places are campaign specific"): a place in the world, or one added for this campaign only (GP16), where the party's tokens are when its first session starts; its milestones and what each gives | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
 | GP14 | shape a campaign's story in the app: its chapters or arcs, and its encounters (who opposes the party, where, how hard) | run the story I planned, with nothing kept in Notion or Obsidian (R15) | v1 | 2: chapter; its encounters | the chapters; the places and people in each | R2 |
 | GP15 | cast the world's people in this campaign's roles, add the people it needs, and plant its clues and handouts | tell this story in this world | v1 | 2: who or what; their role | the world's people; this campaign's roles | R2, R12 |
 | GP16 | change the world for this campaign only (a town burned, a ruler replaced) | tell my story without breaking the world for other campaigns | v1 | 2: what; the change | what the world has, and what this campaign changes | R2 |

@@ -91,7 +91,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 4. Furnish it: the items, treasures and equipment native to it.
 
 **Building a campaign in that world** (a story told there):
-1. Set the premise: the hook that draws the party in, and where and how they start.
+1. Set the premise: the hook that draws the party in, and where and how they start: the start place is the campaign's own, not the world's (Loren, 2026-12-21: "starting places are campaign specific").
 2. Shape the story, in the app (Loren: "the structure of the story must be built in the app"): its chapters or arcs; encounters that challenge this party (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
 3. Cast it: give the world's people their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
 4. Plant what moves it: the clues, discoveries and handouts that lead from one scene to the next, and the traps, puzzles and set pieces along the way.
