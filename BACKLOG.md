@@ -1,5 +1,11 @@
 # Backlog
 
+> **2026-12-21 (Loren): parity work paused; no more code until item [W](#item-w) is done.** Loren could no longer try
+> new features (darkvision on a token in a level needed too much set-up to test), and a walkthrough from a new world
+> to a party ([docs/ux-assessment-2026-12-21.md](docs/ux-assessment-2026-12-21.md), on branch docs/ux-assessment)
+> showed the core path can't be completed. Every persona's workflows are being reinvented first. F6c4 (m/f6c4) is
+> built, tested and held unmerged.
+
 > **Deprecated 2026-12-17 (Loren); sorted 2026-12-18.** Work in progress Loren approved to finish is under [Approved](#approved); every other item deprecated on 2026-12-17, the rest of the green-field plan included, is under [Proposed](#proposed) and isn't to be picked up until approved. Loren's reason, after a play test (new world, location hierarchy, a level at a leaf location): the experience a GM or player actually has was lost while lifting the old app's features over wholesale, with a dozen basic quality-of-life failures on that one path. Any new work starts from a small use case Loren states (for example "the GM invites a new player to join a campaign by email"), done exactly as stated, judged by the GM's or player's experience, and nothing more. Where things stand: main has F6a and U3c and earlier; branch m/f6 holds F6b1 and F6b2 (the play screen and free movement), committed and tested but unmerged, and left as they are.
 
 All work, done and to do, is tracked here: one row per item, its write-up under [Details](#details) by ID. [docs/productization.md](docs/productization.md) holds the productization strategy only; its work is the **P** rows here.
@@ -9,6 +15,10 @@ All work, done and to do, is tracked here: one row per item, its write-up under 
 **Statuses:** Approved, Proposed, Tier 1–4 (Next marks the one being worked on), Stopped, Superseded, Descoped; before 2026-12-08: In progress, Next, Queued, After productization, Later. **Tracks:** Green-field, Productization, Feature, Code health, Maintenance, Art, Docs. **IDs:** G… and F… are the green-field plan's milestones.
 
 ## Approved
+
+| ID | Title | Track | Status | Updated | Notes |
+|---|---|---|---|---|---|
+| [W](#item-w) | Reinvent every persona's workflows | Product design | Approved, next (2026-12-21) | 2026-12-21 | Loren, 2026-12-21. No code until it's done; see the write-up. Held meanwhile: F6c4, built and tested, unmerged on `m/f6c4`; the play map's darkness and darkvision mask, parked. |
 
 In-progress work Loren has approved, to finish (2026-12-18, Loren). F6: F6a, F6b1 and F6b2 merged into main 2026-12-18; **F6b3 (interrupted movement waits for the GM) merged into main 2026-12-18** (it also ends the players/sight import cycle that failed the deploy's pnpm deps at 6c885ea2): a walk cut short by a trigger or hazard it enters, a level link it reaches or a creature coming into view (engine walkStops.ts) stops there and is held; the GM settles the holds in order (Carry on, Stop there, Step in with a note), and a held player sees "Waiting for the GM". Checks: engine 6 new tests, API F4e on both stores, web words test; typecheck 15/15, deps 0 errors. Not checked in the browser (needs Loren's sign-in). F6b4 goes in three parts (Loren, 2026-12-19): **F6b4a ("Go to …?" on a level link, E5) merged into main 2026-12-19:** a walk that reaches a level link stops on it and asks whoever moves the token "Go to [level]?" (Go, Stay) instead of holding it for the GM (Loren's choice); Go puts the token on the other level, on the link there that leads back (else the same spot), and a player's map becomes that level; walking on is staying; the GM answers for creatures in "Waiting for you", or for any picked token; the log says reached, went or stayed. Checks: API F4e on both stores, web words test; typecheck 15/15, deps 0 errors, 1,366 tests (0 fail), build 4/4, api and web Docker builds. Not checked in the browser (needs Loren's sign-in). Left out: the GM choosing which level they see, where everyone is, a split party (row 63). **F6b4b (pings, E11) merged into main 2026-12-19:** as the old app had it (Loren asked why it first used a Ping button): press and hold on the map for half a second without moving (moving 6 px or letting go cancels; a quick click stays a move), the GM and players while a session is on, spectators not; everyone shown that level sees two growing rings, a dot and the pinger's name (their own as "You") for 3 seconds, the GM's yellow and players' blue, the same size at any zoom. Differences: a player pings only where their character can see; the GM's log says "… pinged a spot". Checks: API F4e on both stores, web words test; typecheck 15/15, deps 0 errors, 1,367 tests (0 fail), build 4/4, api and web Docker builds. Not checked in the browser (needs Loren's sign-in). Left out: map effects played by scripts (F6d). **Parity with the old app (2026-12-19, Loren: the old app is the functional spec):** [docs/spec/f6-parity.md](docs/spec/f6-parity.md) lists how F6a–F6b4a differ from it: 31 bugs to fix, 17 approved, 6 known losses; none fixed yet. Then F6b4c (standing orders) and F6c–F6g as planned in [docs/spec/f6-tasks.md](docs/spec/f6-tasks.md), with Y, 58, 57 and 48 inside them. U3: U3a–U3c merged; U3d (the Atlas map editor) left, planned in docs/spec/u3d-tasks.md.
 
@@ -209,6 +219,25 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [4](#item-4) | Health form duplicated | Code health |  |  | Done (HealthFields, parseHealthForm). Health dock tool and character page each have their own fields and number parsing: one HealthFields component… |
 
 ## Details
+
+<a id="item-w"></a>
+### W. Reinvent every persona's workflows
+
+2026-12-21 · Approved (Loren). "This project exists to solve an overabundance of QoL issues with current VTT RPG
+systems, not add to that problem." No more code until these are fulfilled:
+
+1. A detailed definition of each persona in the product, in `docs/personas.md`.
+2. A definitive set of use cases for each persona ("As a GM I want to do X so that I can Y").
+3. Every use case with more than one step has a visible, navigable quick-start guide.
+4. The UI anticipates the most important task along each user journey.
+5. Zero unnecessary clicks or state transitions.
+6. Every view presents all the context its task needs.
+7. Every view has a single responsibility; a different responsibility loads a different view.
+8. Figma's design aesthetic is followed strictly, but Figma is not the source of truth for UI design until Loren
+   approves the new designs.
+9. Figma is reorganised around user journeys, not an inventory of screens.
+10. Every UI/UX design choice is reviewed with the relevant agents, with supporting persona context.
+11. When Loren approves the Figma designs, Figma is the source of truth for UI/UX again.
 
 <a id="item-69"></a>
 ### 69. Parity check: authoring, characters and session tools against the old app
