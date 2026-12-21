@@ -47,7 +47,8 @@ What this means for the designs, from Loren's account:
 | 5 | **Player: first time** | From the invitation to their first roll | Grounded (B1, M6, m5) |
 | 6 | **Player: absent, late or dropped** | Misses tonight, arrives late, or reconnects mid-session, and catches up | Grounded in part (GM-plays, playback); mid-session joining inferred |
 | — | **Constraints, not personas** | The platform admin; accessibility | See below |
-| — | **Not yet personas** | Spectator, co-GM, separate world or system author, GM of several tables | Open questions |
+| 7 | **System designer** | Creates the rule system a world and campaign are played on | Grounded (Loren, 2026-12-21); needs inferred |
+| — | **Not yet personas** | Spectator (left out for now), co-GM, GM of several tables | Open questions |
 
 Modes 1 to 3 are one person, the GM. They are split because each needs almost the opposite from a screen: prep has time and wants depth, the live table has no time and wants the one thing that's needed now.
 
@@ -109,6 +110,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **No debate at the table** (rule 11): every outcome shows why (the rule, the roll, its sources), and an action shows how it will resolve before it does.
 
+**Their screen** (design rule 9): with no token selected the left drawer is the GM panel; selecting a token makes it that character's context. The platform keeps a running log of the run they can examine later (rule 12).
+
 **At a table of six** (answer 4): see all six at a glance (present, absent or GM-played, who owes which roll, results landing) without clutter.
 
 **Absent players** (answer 8): the GM's screen shows which characters are GM-played; the GM acts and rolls for those characters (the one exception to players rolling their own dice). When the player joins late they take control at once: open roll requests and the turn pass to them with no steps for the GM, and they see the state as it is.
@@ -162,6 +165,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **No bookkeeping** (rule 12): the platform keeps their character's numbers and the journal, so play time goes to roleplay. They can see why anything happened to their character (rule 11).
 
+**Their screen in play** (design rule 9): the map fills a 16:9 screen; the left drawer is their character's context, the right drawer the planning interface ("show me everything I can do", in and out of combat; rule 14), with suggestions for playing their character, such as chaining complementary actions (rule 13). Only valid actions are offered, each explaining itself as it's invoked (rule 11). Their journal records what they discover, with notes they add, and records they write themselves (rule 12).
+
 **Rules they rely on:**
 - They roll their own dice, with the 3D dice. A blind roll says "This is a blind roll for GM's eyes only".
 - Each request names its source, so two saves from two sources are two rolls.
@@ -208,6 +213,25 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **Done when:** they knew where things stood before the GM finished saying hello.
 
+## 7. System designer
+
+**Who.** Someone who creates a rule system "to support a world and campaign" (Loren, 2026-12-21: "I'm going to expand the scope of this effort to include creation of a system … another persona for you to document: the system designer, and all the accompanying use cases"). Often the GM themselves *(inferred)*; Loren's frustration with Foundry is that it is "far from a turnkey solution for the average GM wanting to explore system building". Today's Turn of the Century system exists only as a data bundle written by hand, with no authoring interface.
+
+**Context and devices.** 16:9 desktop. Long design sittings, then small changes found in play *(inferred)*.
+
+**Top tasks, ranked** *(inferred, to confirm with use cases)*:
+1. Define the system's building blocks (abilities, skills, actions, saves, damage, conditions, advancement) so that the platform can offer "only actions that are valid" and explain them "as it's invoked" (rule 11), with no handbook.
+2. Try a rule on a character in a session and see it resolve, without set-up chains.
+3. Extend or change a system that's in use (homebrew, rule 5), and know what that changes for worlds and campaigns built on it.
+
+**Frustrations known from other VTTs** (Loren, of Foundry): homebrew or extensions of a known system are "exquisitely painful", so they get resolved "manually at the table".
+
+**Knows:** game design and the rules they want. **Shouldn't need to know:** code, data formats, file paths.
+
+**Done when:** a rule they wrote is offered to the right characters only when valid, explains itself in play, and resolves without anyone resolving it by hand.
+
+**Anti-goals:** writing code or JSON; a rules engine to learn.
+
 ## Constraints, not personas
 
 - **The platform admin.** Today that's Loren; the role exists (the Admin badge, platform invitations). Admin controls never appear in prep or play. Operations (deploys, mail) aren't product UI. Backups belong to the GM, as campaign export (item 68).
@@ -215,9 +239,8 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 ## Not yet personas (open questions)
 
-- **Spectator.** The role exists ("Let them watch"). Loren (answer 5): none at the table now, "but strong case for one in the near future". To define when it's next; designs shouldn't close it off.
+- **Spectator.** Left out for now (Loren, 2026-12-21: "leave them out for now").
 - **Co-GM** *(inferred)*: nothing in the evidence has one.
-- **A world or system author separate from the GM** *(inferred)*: rule-system authoring is out of scope for v1 (visual-design.md).
 - **A GM of several tables** *(inferred)*: runs let a campaign be played more than once; whether one GM runs several groups is unstated.
 
 ## Loren's answers (2026-12-21)
@@ -247,11 +270,13 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 10. **Versions and publishing:** "this depends on how much either approach disrupts the personal experiences". To decide per journey, judging each approach by how much it disrupts each persona's experience.
 11. **Seeing as a character:** "wth is a 'rehearsal'? when a GM selects a character's token in a run session they see exactly what that token sees". So there is no rehearsal: trying out prep is part of mode 2, running a session.
 
+Second round (the review's ten questions and the system scope): Loren's answers are quoted word for word in [design-principles.md](design-principles.md), "Loren's answers to the review's questions", and folded into rules 7–9 and 11–14 and into the personas.
+
 ## Still open
 
-1. Map authoring: Loren has more to say ("more on this later").
+1. Map authoring: answered (design rule 8, answer 7); the use cases will cover it.
 2. Versions and publishing (answer 10): settled journey by journey once the use cases show where each approach disrupts.
-3. "Any system" (answer 2) beside "rule-system authoring is out of scope for v1" (visual-design.md): how do they fit? Is v1 one system (Turn of the Century) on a platform built for any?
+3. Answered: system creation is now in scope (persona 7). visual-design.md's "out of scope for v1" for the Figma Systems area is superseded.
 
 ## Review and what changed
 
@@ -275,3 +300,5 @@ Draft 4 (Loren's answer 1): the five principles (modal, contextual, personalized
 Draft 4 review (UX Researcher and UX Architect, desk): rules 4, 5, 9 and 10 reworded to Loren's words and made checkable; the checklist's reset-derived items cited; "version" removed from jargon (answer 10 leaves it open); the GM's play map and the player's "done" tied to rules 6 and 9; seven questions for Loren added to design-principles.md.
 
 Rules 11 and 12 review (UX Researcher, desk): rule 12 limited to players' bookkeeping, not notes they choose to write; three questions (the journal, the GM's bookkeeping, preview vs. rule lookup) added to design-principles.md.
+
+Draft 5 (Loren's second round of answers): system designer added as persona 7; spectator left out; play screen = full map with left (character or GM panel) and right (planning) drawers on 16:9; personalized = settings plus suggestions; only valid, self-explaining actions; the journal and the GM's run log.
