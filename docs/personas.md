@@ -139,14 +139,31 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **Context.** One screen and their attention: the story, six people, the rules. Players may be absent at the start; the GM plays their characters until they join and take over (answer 8). Session length *(inferred)*.
 
-**What a GM is trying to do at the table,** in GM terms *(the ranking is inferred, to confirm)*:
-1. Set the scene: put the party where the story is, show them what they see, and describe it.
-2. Run the encounter: who acts when, what each can do, and the consequences landing (damage, effects, conditions) without the GM doing the arithmetic.
-3. Call for rolls and rule fairly: ask the right player for the right check, and have the result and its why plain to everyone.
-4. Play the world: speak and act for the people and creatures the party meets, and for absent players' characters.
-5. Reward and reveal: hand out what the party discovers, and advancement at a milestone.
-6. Keep all six involved: see who's quiet, who's waiting, and whose turn it is.
-7. Improvise when the party goes off the map: add a person, a creature or a hazard, or change a door, without stopping the game.
+**What a GM is trying to do at the table,** in GM terms, as goals with the sub-goals beneath them (Loren, 2026-12-21, on the earlier list: "these feel like parts of a whole, or a single goal: run the encounter, with an. intent driven focus, rework this section like you did the previous GM section identify the top level goals and sub-goals beneath them"). *The ranking is inferred, to confirm.*
+
+**1. Run the encounter** (a fight, a tense negotiation, a trap, a chase: any scene where the party is challenged and the outcome is in doubt):
+1. Start it: who's in it and who acts when (GR7), with the scene already set (goal 2).
+2. Know, for whoever's acting, what they can do now, with only valid actions offered (rule 11).
+3. Call for the right roll from the right player: blind or seen by the player and the GM, and named by its source, so they roll their own dice (GR3).
+4. Have the consequences land without doing the arithmetic: damage, effects, conditions, who's down (rule 12).
+5. Rule fairly: the result and its why are plain to everyone, so there's no debate; and correct it on the spot when it's wrong (GR8).
+6. End it, and return to the story.
+
+The same calls for rolls and fair rulings happen outside an encounter too: a check at a locked door, a lie to a guard.
+
+**2. Tell the story:**
+1. Set the scene: put the party where the story is, show them what they see, and describe it (GR12, GR5).
+2. Play the world: speak and act for the people and creatures the party meets, as they'd act, knowing what they want (GR13).
+3. Reveal what they find, to whoever found it, into their journal (GR10).
+4. Improvise when the party goes off the map: add a person, a creature or a hazard, or change a door, without stopping the game (GR6).
+
+**3. Keep the whole table playing:**
+1. See all six at a glance: who's here, who's quiet, who's waiting on a roll or a turn (GR2).
+2. Look after absent players' characters (the GM plays and rolls for them), and hand each back the moment its player arrives (GR4, PL1).
+
+**4. Move the party forward:**
+1. Award advancement when they reach a milestone, at the table (GR9).
+2. Know where they are in the story as it happens: the chapter, and what's left of tonight's plan (GP17, GP18).
 
 **The GM's play map also fills the screen** (rule 9), shared only with the two drawers below.
 
