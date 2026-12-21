@@ -28,6 +28,7 @@ type Step = { reject?: string; say?: string; emit?: string; with?: Record<string
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
   "save?"?: { who: string; attribute: string; dc: string; purpose?: string; source?: string; blind?: string; skipIf?: string; mode?: string };
+  spend?: string;
   "check?"?: { who: string; skill: string; purpose?: string; source?: string; blind?: string; mode?: string } };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string; from?: string | Record<string, string>; optional?: boolean }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[]; template?: boolean };
 export type Event = { type: string; [field: string]: unknown };
@@ -40,6 +41,8 @@ export type Platform = {
   sees: (viewer: unknown, target: unknown) => boolean; // raw sight
   /** F6c1: whether a player plays this creature (then its rolls wait for them). */
   played?: (c: unknown) => boolean;
+  /** F6c3: a player's save total that came in for this source (then the step that asked it finishes), else undefined. */
+  rolled?: (source: string) => number | undefined;
   [more: string]: unknown; // the other declared platform functions (isMelee, adjacent, creatures, unspent…)
 };
 
@@ -95,7 +98,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => String(evaluate(x, scope) ?? ""));
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "onPass", "onFail", "emit", "with", "note"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -139,6 +142,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         const run = (steps: Step[], here: Scope) => {
           for (const s of steps) {
             if (s.if && !evaluate(s.if, here)) continue;
+            let waits = false; // F6c3: a save waiting for its player: the rest of this step runs when it's rolled
             if (s.forEach) { for (const x of evaluate(s.forEach, here) as unknown[]) run(s.do ?? [], { ...here, [s.as!]: x }); continue; }
             for (const [k, x] of Object.entries(s.let ?? {})) here[k] = evaluate(x, here);
             if (s.reject) throw new Rejected({ rule: r.id, what: s.reject, say: s.say ? fill(s.say, here) : "" });
@@ -153,14 +157,20 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               run((here.saved ? s.onPass : s.onFail) ?? [], here);
             }
             const ask = s["save?"], check = s["check?"];
-            if (ask && !(ask.skipIf && evaluate(ask.skipIf, here))) {
+            if (ask && ask.skipIf && evaluate(ask.skipIf, here)) { here.saved = false; here.saveTotal = null; } // no save: all of it
+            else if (ask) {
               // F6c1 (the old app's roll requests): a player's character's save waits for them; the server rolls the rest.
               const who = evaluate(ask.who, here), attribute = evaluate(ask.attribute, here) as string, dc = evaluate(ask.dc, here) as number;
               const purpose = ask.purpose ? evaluate(ask.purpose, here) : "", source = ask.source ? evaluate(ask.source, here) : null, blind = ask.blind ? !!evaluate(ask.blind, here) : false;
               // F6c2 (Loren): the GM's mode when they chose one; else the system's, from what grants it.
               const given = ask.mode ? evaluate(ask.mode, here) : null;
               const mode = given ? String(given) : (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute));
-              if (platform.played?.(who)) emit("SaveRequested", { subject: who, attribute, dc, purpose, source, blind, mode }, depth, r.id);
+              // F6c3 (the old hazardRolled): the player's roll come in for this source: the step finishes with it.
+              const came = source !== null ? platform.rolled?.(String(source)) : undefined;
+              if (typeof came === "number") {
+                here.saved = came >= dc; here.saveTotal = came;
+                run((here.saved ? s.onPass : s.onFail) ?? [], here);
+              } else if (platform.played?.(who)) { emit("SaveRequested", { subject: who, attribute, dc, purpose, source, blind, mode }, depth, r.id); waits = true; }
               else {
                 const faces = [roll("1d20"), roll("1d20")], total = (base.saveTotal as (...a: unknown[]) => number)(who, attribute, faces);
                 here.saved = total >= dc; here.saveTotal = total;
@@ -176,7 +186,9 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               if (platform.played?.(who)) emit("CheckRequested", { subject: who, skill, mode, purpose, source, blind, after: "now" }, depth, r.id);
               else emit("CheckRolled", { subject: who, skill, faces: [roll("1d20"), roll("1d20")], mode, purpose, source, blind }, depth, r.id);
             }
-            if (s.emit) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);
+            // F6c3: spend a creature's resource (its reaction): the platform keeps what's spent.
+            if (s.spend && !waits) (platform.spend as ((c: unknown, what: string) => void) | undefined)?.(here.subject ?? here.holder, s.spend);
+            if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);
           }
         };
         run(steps, scope);
