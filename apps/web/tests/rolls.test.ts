@@ -20,3 +20,10 @@ test("F6c1: the GM's log lines for rolls asked and rolled; put away isn't a line
   assert.equal(logLine(e({ how: "rolled", total: 9, blind: true, roll: "save:agility" })), "Wren rolled 9 on an Agility save (blind)");
   assert.deepEqual([inLog(e({ how: "asked" })), inLog(e({ how: "closed" }))], [true, false]);
 });
+
+test("F6c2: the old breakdown's words", async () => {
+  const { modeNote, partFormula } = await import("../lib/runWords.ts");
+  assert.deepEqual([modeNote("normal"), modeNote("advantage"), modeNote("disadvantage")],
+    ["", "Advantage: roll the d20 twice and keep the higher.", "Disadvantage: roll the d20 twice and keep the lower."]);
+  assert.deepEqual([partFormula("1d20", true), partFormula("2", false), partFormula("-1", false)], ["1d20", "+ 2", "− 1"]);
+});

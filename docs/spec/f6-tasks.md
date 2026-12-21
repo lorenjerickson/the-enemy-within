@@ -66,6 +66,12 @@ staging before the next starts.
   old prompt (badge, both dice with the dropped one struck through, the hover breakdown): "perfect". The GM's list
   showing each roll's mode and blind: "great". Bonuses on an ask go to F6d ("okay"). The GM never sees a non-blind
   roll's dice: "true, the GM only sees results, otherwise the GMs screen gets too busy".
+  **F6c2 built 2026-12-21 (m/f6c2):** the bundle's check? and save? steps take the GM's mode, else the system's from
+  what grants one (one of each cancels out); the d20 test keeps the first die, the higher or the lower. The GM's ask
+  has an Advantage pick that starts on the system's mode (GET rolls/preset; nothing grants one until effects are in a
+  run, F6d). The prompt as the old one: the coloured badge, both dice landing on the server's numbers with the dropped
+  one struck through, and the breakdown on hover or focus (each part and its source, "Advantage: roll the d20 twice
+  and keep the higher."). The GM's list shows each roll's mode and blind.
   **F6c1 built 2026-12-21 (m/f6c1):** the bundle's `check.ask` and `save.ask` rules (steps `check?` and `save?`: a
   player's character waits for its player, anyone else is rolled now), with given/when/then specs. The API asks a
   written check of a player's character (it waits; DR18 stays), and the GM asks ad hoc checks and saves (with a DC),

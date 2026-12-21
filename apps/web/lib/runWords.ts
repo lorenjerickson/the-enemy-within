@@ -36,6 +36,10 @@ export const ROLL_WORDS = { roll: "Roll", rolling: "Rolling…", close: "Close",
 /** F6c1: what the prompt asks for: what it's for, else "Roll a Perception check for Wren". */
 export const rollPrompt = (r: { name: string; roll: string; purpose: string }) => r.purpose || `Roll ${rollName(r.roll)} for ${r.name}`;
 export const moreRolls = (n: number) => (n > 0 ? `${n} more ${n === 1 ? "roll" : "rolls"} after this one` : "");
+/** F6c2: the old breakdown's line under an advantage or disadvantage roll. */
+export const modeNote = (m: "normal" | "advantage" | "disadvantage") => (m === "normal" ? "" : `${modeLabel(m)}: roll the d20 twice and keep the ${m === "advantage" ? "higher" : "lower"}.`);
+/** F6c2: a breakdown row's formula, as the old one: the die, then "+ 2" or "− 1". */
+export const partFormula = (f: string, first: boolean) => (first ? f : /^-/.test(f) ? f.replace("-", "− ") : `+ ${f}`);
 export const modeLabel = (m: "normal" | "advantage" | "disadvantage") => ({ normal: "No advantage", advantage: "Advantage", disadvantage: "Disadvantage" })[m];
 
 /** F6P9: the old "Place the party" prompt's words. */
