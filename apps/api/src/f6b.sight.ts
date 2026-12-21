@@ -20,6 +20,7 @@ import { keptOut, partyOf, recordInRun } from "./f3c.players.ts";
 /** F6P1: what a player the GM kept out is told when they try to play (the old app's lobby wording). */
 const LEFT_OUT = "The GM has left you out of this session.";
 import { inStart, tokensOf, toPlace, type SeenToken } from "./f6b.tokens.ts";
+import { hazardsLand } from "./f6c.hazards.ts";
 
 
 /** F6P5: `run` walks at the token's running speed (the old Run tile). */
@@ -274,11 +275,15 @@ export class SightController {
     };
     const wentOff: RunEvent[] = (found?.wentOff ?? []).map((w) => ({ type: "WentOff", token: token.id, name: token.name, level: token.level,
       zone: { kind: w.zone.kind, id: w.zone.id, name: w.zone.name }, when: w.when, by: scope.userId }));
-    if (!stop) return [moved, ...wentOff];
+    // F6c3: the hazards it set off land on the walker (passed on the way, or where it stopped).
+    const fired = [...(found?.wentOff ?? []).filter((w) => w.zone.kind === "hazard").map((w) => ({ id: w.zone.id, when: w.when })),
+      ...(stop?.cause.kind === "hazard" && stop.cause.id ? [{ id: stop.cause.id, when: "enter" }] : [])];
+    const landing = await hazardsLand(this.repos, scope, token, fired);
+    if (!stop) return [moved, ...wentOff, ...landing];
     if (stop.cause.kind === "link" && stop.leadsTo) {
-      return [moved, ...wentOff, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId, back: backFrom(stop.done) }];
+      return [moved, ...wentOff, ...landing, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId, back: backFrom(stop.done) }];
     }
-    return [moved, ...wentOff, { type: "WalkHeld", hold: newId(), token: token.id, name: token.name, level: token.level, at: stop.at, to, cause: stop.cause, by: scope.userId }];
+    return [moved, ...wentOff, { type: "WalkHeld", hold: newId(), token: token.id, name: token.name, level: token.level, at: stop.at, to, cause: stop.cause, by: scope.userId }, ...landing];
   }
 
   @Get()

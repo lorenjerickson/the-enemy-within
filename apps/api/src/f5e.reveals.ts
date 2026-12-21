@@ -14,6 +14,7 @@ import { REPOS, type Repos } from "./deps.ts";
 import { checkedAt, discoveryFieldsOf, pathTarget, thingName } from "./f5a.discoveries.ts";
 import { serverDie } from "@wanderlust/services";
 import { theSystem } from "./system.ts";
+import { hazardRolled } from "./f6c.hazards.ts";
 import { partyOf } from "./f3c.players.ts";
 import { objectiveFieldsOf } from "./f5b.objectives.ts";
 
@@ -421,7 +422,7 @@ export class RunChecksController extends RunRevealsController {
         id: open.asked.request, name: open.asked.name, roll: open.asked.roll, purpose: open.asked.purpose, formula: `1d20${bonus >= 0 ? "+" : ""}${bonus}`, mode: open.asked.mode ?? "normal", blind: open.asked.blind,
         parts: theSystem.rollParts(scores, open.asked.roll), rolled: !!a,
         // Blind (Loren): they still roll, but never see the dice or the result.
-        result: a && !open.asked.blind ? { faces: open.asked.mode && open.asked.mode !== "normal" ? a.faces : a.faces.slice(0, 1), kept: keptOf(a.faces, open.asked.mode), modifier: a.modifier, total: a.total, outcome: outcomeOf(open.asked, a.total) } : null,
+        result: a && !open.asked.blind ? { faces: open.asked.mode && open.asked.mode !== "normal" ? a.faces : a.faces.slice(0, 1), kept: keptOf(a.faces, open.asked.mode), modifier: a.modifier, total: a.total, outcome: a.outcome ?? outcomeOf(open.asked, a.total) } : null,
       },
       more: mine.filter((q) => q !== open && !q.answered).length,
     };
@@ -438,7 +439,9 @@ export class RunChecksController extends RunRevealsController {
     if (q.answered) throw invalid("You've rolled that already.");
     const scores = await this.scoresOf(s, q.asked.character);
     const faces = [serverDie(20), serverDie(20)], modifier = theSystem.rollBonus(scores, q.asked.roll), total = theSystem.d20Total(faces, modifier, q.asked.mode);
-    await this.record(s, [{ type: "RollAnswered", request: id, name: q.asked.name, roll: q.asked.roll, source: q.asked.source, blind: q.asked.blind, faces, modifier, total, by: s.userId }]);
+    // F6c3: a hazard's save: it lands now (the damage, the health left), and the player is told the old words.
+    const land = await hazardRolled(this.repos, s, q.asked, total, null);
+    await this.record(s, [{ type: "RollAnswered", request: id, name: q.asked.name, roll: q.asked.roll, source: q.asked.source, blind: q.asked.blind, faces, modifier, total, by: s.userId, ...(land ? { outcome: land.outcome } : {}) }, ...(land?.events ?? [])]);
     const check = q.asked.source.match(/^check:([^:]+):(.+):([^:]+)$/);
     // The check's bands and what they reveal are the GM's: the server settles it for them.
     if (check) await this.settleCheck({ ...s, as: "gm", userId: (await this.repos.scopes.world(s)).gmUserId } as RunScope, { at: check[1]!, roll: check[2]!, character: check[3]!, name: q.asked.name, d20: faces[keptOf(faces, q.asked.mode)]!, mod: modifier, total });

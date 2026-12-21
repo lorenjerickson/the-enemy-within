@@ -205,7 +205,9 @@ export const HazardFields = z.object({
   lasts: z.enum(["instant", "rounds", "until-off"]), rounds: z.number().int().min(1).max(1000),
   catches: z.array(Moment.exclude(["end-move", "interact"])).max(5), whom: Whom,
   once: z.boolean(), stops: z.boolean(), shown: Shown,
-  damage: z.string().trim().max(60), save: z.object({ ability: z.string().trim().min(1).max(30), dc: z.number().int().min(1).max(40) }).nullable(),
+  damage: z.string().trim().max(60), save: z.object({ ability: z.string().trim().min(1).max(30), dc: z.number().int().min(1).max(40),
+    /** F6c3 (Loren: "bring it back"): a made save halves the damage (true) or avoids it (false); hazards made before halve. */
+    half: z.boolean().default(true) }).nullable(),
   traits: z.array(TerrainTrait).max(7),
   /** Effects of the world's it gives; a clip heard while it's hidden. */
   effects: z.array(Id).max(20), sound: Id.nullable(),

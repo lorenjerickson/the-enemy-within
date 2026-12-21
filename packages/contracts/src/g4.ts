@@ -119,6 +119,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("session-opened"), session: z.number().int().min(1) }),
     z.object({ type: z.literal("attended"), name: z.string(), how: z.enum(["here", "played-for", "kept-out"]).nullable() }),
     z.object({ type: z.literal("check"), name: z.string(), roll: z.string(), total: z.number(), revealed: z.boolean() }),
+    /** F6c3: a hazard landed on a walker: its save, the damage, down. */
+    z.object({ type: z.literal("hazard"), name: z.string(), what: z.string(), dormant: z.boolean(), save: z.object({ attribute: z.string(), total: z.number(), dc: z.number(), saved: z.boolean() }).nullable(), amount: z.number(), down: z.boolean() }),
     /** F6c1: a roll asked of a character (asked, rolled, closed); `total` once rolled. */
     z.object({ type: z.literal("roll"), how: z.enum(["asked", "rolled", "closed"]), name: z.string(), roll: z.string(), blind: z.boolean(), total: z.number().nullable() }),
     z.object({ type: z.literal("objective-state"), how: z.enum(["assigned", "succeeded", "failed"]), name: z.string() }),

@@ -214,6 +214,10 @@ Kept by each F6P slice (Loren, 2026-12-20): a slice's report adds its deferrals 
 | F6c1 | Assist's advantage, and the rolls for picking a lock, Search and Hide | F6d |
 | F6c1 | Advantage and disadvantage on asked rolls (every asked roll is "No advantage" for now) | F6c2 |
 | F6c1 | A slow present player rolled for by the GM | F6e |
+| Slice 6 (a) | The walker's save and "You activated a trap (X)! …" when something goes off | Done in F6c3 (2026-12-21) for hazards with damage |
+| F6c3 | "You activated X." for a hidden trigger with no save, and players told what went off without a save | F6d |
+| F6c3 | A hazard's effects, and effects rolling their own save from the same throw | F6d |
+| F6c3 | The GM's creatures' health in the run (a hazard's damage on them is logged only) | F6e |
 | Slice 8 | In an encounter, clicking someone who plans this round (on the map or in the turn order) opens their planning | F6e |
 | Slice 6 (Loren: "Defer it, merge now") | The old "once for each creature" choice (its Trap preset's), beside once and every time, in the trigger and hazard editors | U3d |
 | Slice 6 | Walks honouring "once for each creature" | F6d |

@@ -2142,7 +2142,8 @@
         }
       },
       "fields": {
-        "how": "enum(enter, start, end, inside, leave)"
+        "how": "enum(enter, start, end, inside, leave)",
+        "source": "text"
       },
       "say": "{subject} is caught in {area.name}."
     },
@@ -3422,7 +3423,9 @@
             "who": "subject",
             "attribute": "area.save",
             "dc": "area.dc",
-            "skipIf": "area.dc is absent"
+            "skipIf": "area.dc == none or area.save == none",
+            "source": "source",
+            "purpose": "area.name"
           },
           "emit": "DamageDealt",
           "with": {
@@ -3432,7 +3435,8 @@
           }
         }
       ],
-      "source": "packages/engine/src/resolveRound.ts:570-590"
+      "source": "packages/engine/src/resolveRound.ts:570-590",
+      "note": "F6c3: a player's character's save waits for its player; the damage lands when the roll comes in (the old hazardRolled). area.half: a made save halves the damage, else avoids it (Loren: bring it back)."
     },
     {
       "id": "area.ignite",
@@ -4903,6 +4907,248 @@
             "mode": "normal"
           }
         }
+      ]
+    },
+    {
+      "name": "A hazard catches the GM's creature: save now, damage at once",
+      "area": true,
+      "given": [
+        {
+          "played": false,
+          "health": {
+            "max": 20,
+            "current": 20,
+            "temporary": 0
+          }
+        }
+      ],
+      "area_": {
+        "name": "Spike pit",
+        "damage": "6",
+        "damageType": "piercing",
+        "save": "agility",
+        "dc": 30,
+        "half": true
+      },
+      "when": {
+        "event": "CaughtInArea",
+        "with": {
+          "how": "enter",
+          "source": "hazard:pit:1"
+        }
+      },
+      "then": [
+        {
+          "event": "SaveRolled"
+        },
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 14
+          }
+        }
+      ]
+    },
+    {
+      "name": "A hazard catches a player's character: the save waits, no damage yet",
+      "area": true,
+      "given": [
+        {
+          "played": true,
+          "health": {
+            "max": 20,
+            "current": 20,
+            "temporary": 0
+          }
+        }
+      ],
+      "area_": {
+        "name": "Spike pit",
+        "damage": "6",
+        "damageType": "piercing",
+        "save": "agility",
+        "dc": 12,
+        "half": true
+      },
+      "when": {
+        "event": "CaughtInArea",
+        "with": {
+          "how": "enter",
+          "source": "hazard:pit:2"
+        }
+      },
+      "then": [
+        {
+          "event": "SaveRequested",
+          "with": {
+            "source": "hazard:pit:2",
+            "dc": 12
+          }
+        }
+      ],
+      "not": [
+        "DamageDealt",
+        "HealthChanged"
+      ]
+    },
+    {
+      "name": "Their roll comes in, made: half the damage",
+      "area": true,
+      "given": [
+        {
+          "played": true,
+          "rolled": 15,
+          "health": {
+            "max": 20,
+            "current": 20,
+            "temporary": 0
+          }
+        }
+      ],
+      "area_": {
+        "name": "Spike pit",
+        "damage": "6",
+        "damageType": "piercing",
+        "save": "agility",
+        "dc": 12,
+        "half": true
+      },
+      "when": {
+        "event": "CaughtInArea",
+        "with": {
+          "how": "enter",
+          "source": "hazard:pit:3"
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 17
+          }
+        }
+      ],
+      "not": [
+        "SaveRequested"
+      ]
+    },
+    {
+      "name": "Their roll comes in, made, a save that avoids it: no damage",
+      "area": true,
+      "given": [
+        {
+          "played": true,
+          "rolled": 15,
+          "health": {
+            "max": 20,
+            "current": 20,
+            "temporary": 0
+          }
+        }
+      ],
+      "area_": {
+        "name": "Spike pit",
+        "damage": "6",
+        "damageType": "piercing",
+        "save": "agility",
+        "dc": 12,
+        "half": false
+      },
+      "when": {
+        "event": "CaughtInArea",
+        "with": {
+          "how": "enter",
+          "source": "hazard:pit:4"
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 20
+          }
+        }
+      ],
+      "not": [
+        "SaveRequested"
+      ]
+    },
+    {
+      "name": "Their roll comes in, failed: all of it",
+      "area": true,
+      "given": [
+        {
+          "played": true,
+          "rolled": 5,
+          "health": {
+            "max": 20,
+            "current": 20,
+            "temporary": 0
+          }
+        }
+      ],
+      "area_": {
+        "name": "Spike pit",
+        "damage": "6",
+        "damageType": "piercing",
+        "save": "agility",
+        "dc": 12,
+        "half": true
+      },
+      "when": {
+        "event": "CaughtInArea",
+        "with": {
+          "how": "enter",
+          "source": "hazard:pit:5"
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 14
+          }
+        }
+      ]
+    },
+    {
+      "name": "No save: all of it",
+      "area": true,
+      "given": [
+        {
+          "played": true,
+          "health": {
+            "max": 20,
+            "current": 20,
+            "temporary": 0
+          }
+        }
+      ],
+      "area_": {
+        "name": "Fire",
+        "damage": "6",
+        "damageType": "fire",
+        "save": null,
+        "dc": null,
+        "half": true
+      },
+      "when": {
+        "event": "CaughtInArea",
+        "with": {
+          "how": "enter",
+          "source": "hazard:fire:1"
+        }
+      },
+      "then": [
+        {
+          "event": "HealthChanged",
+          "with": {
+            "current": 14
+          }
+        }
+      ],
+      "not": [
+        "SaveRequested"
       ]
     }
   ],

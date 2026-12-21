@@ -21,8 +21,9 @@ type Being = { name: string; attributes: Record<string, number>; statuses: never
 
 const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], alive: (c: unknown) => (c as Being).health.current > 0, ...possession };
 const sys = loadSystem(turnOfTheCentury, platform);
-// F6c1: the same system, told who a player plays (their rolls wait for them).
-const sysPlayed = loadSystem(turnOfTheCentury, { ...platform, played: (c: unknown) => !!(c as { played?: boolean }).played });
+// F6c1: the same system, told who a player plays (their rolls wait for them). F6c3: and a player's save total come in.
+let came: number | undefined;
+const sysPlayed = loadSystem(turnOfTheCentury, { ...platform, played: (c: unknown) => !!(c as { played?: boolean }).played, rolled: () => came });
 const being = (attributes: Record<string, number> = {}, health: Health = { max: 0, current: 0, temporary: 0 }): Being =>
   ({ name: "", attributes, statuses: [], mods: [], items: [], concentratingOn: [], health });
 const equipment = equipmentRules(sys);
@@ -60,6 +61,27 @@ export const theSystem = {
     const rolled = out.find((e) => e.type === "CheckRolled" || e.type === "SaveRolled");
     if (!rolled) throw new Error(`The system answered a ${kind} asked with no roll.`);
     return { waits: false, faces: rolled.faces as number[], mode: rolled.mode as Mode };
+  },
+  /**
+   * F6c3: a hazard catching someone, through the system (its area.damage rule): a player's character's save "waits";
+   * else (the GM's creature, no save, or the player's total come in as `rolled`) the damage it did and the health left.
+   */
+  caught(c: { scores: Record<string, number>; played: boolean; health: Health | null; hazard: { name: string; damage: string; save: { ability: string; dc: number; half?: boolean } | null }; source: string; rolled?: number }):
+    { waits: true; attribute: string; dc: number; mode: Mode } | { waits: false; saved: boolean; total: number | null; amount: number; after: { current: number; temporary: number } | null } {
+    const h = c.hazard, attribute = h.save ? h.save.ability.trim().toLowerCase() : null;
+    const area = { name: h.name, damage: h.damage, damageType: "", save: attribute, dc: h.save?.dc ?? null, half: h.save?.half !== false };
+    const subject = { ...being(c.scores, c.health ?? { max: 0, current: 0, temporary: 0 }), played: c.played };
+    came = c.rolled;
+    try {
+      const out = sysPlayed.handle({ type: "CaughtInArea", subject, area, how: "enter", source: c.source }).events;
+      const asked = out.find((e) => e.type === "SaveRequested");
+      if (asked) return { waits: true, attribute: attribute!, dc: area.dc!, mode: asked.mode as Mode };
+      const rolled = out.find((e) => e.type === "SaveRolled"), dealt = out.find((e) => e.type === "DamageDealt"), changed = out.find((e) => e.type === "HealthChanged");
+      const total = c.rolled ?? (rolled ? theSystem.d20Total(rolled.faces as number[], theSystem.rollBonus(c.scores, `save:${attribute}`), rolled.mode as Mode) : null);
+      const before = c.health ? c.health.current + c.health.temporary : 0;
+      const after = c.health && changed ? { current: changed.current as number, temporary: changed.temporary as number } : null;
+      return { waits: false, saved: total !== null && area.dc !== null && total >= area.dc, total, amount: after ? before - after.current - after.temporary : Number(dealt?.amount ?? 0), after };
+    } finally { came = undefined; }
   },
   /** F6c2: the mode the system gives a roll from what grants advantage or disadvantage (the GM's ask starts on it). */
   presetMode(scores: Record<string, number>, roll: string): Mode {

@@ -43,6 +43,7 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "RunLeft": return { type: "party", how: "left", name: e.name, taken: e.by !== null };
     case "SessionOpened": return { type: "session-opened", session: e.session };
     case "Attended": return { type: "attended", name: e.name, how: e.how };
+    case "HazardLanded": return { type: "hazard", name: e.name, what: e.what, dormant: e.dormant, save: e.save, amount: e.amount, down: e.down };
     case "RollAsked": return { type: "roll", how: "asked", name: e.name, roll: e.roll, blind: e.blind, total: null };
     case "RollAnswered": return { type: "roll", how: "rolled", name: e.name, roll: e.roll, blind: e.blind, total: e.total };
     case "RollClosed": return { type: "roll", how: "closed", name: "", roll: "", blind: false, total: null };
