@@ -6,7 +6,8 @@ import { must } from "../lib/api";
 import { Icon } from "@wanderlust/ui";
 import { TitleLibrary } from "./TitleLibrary";
 import { draftsAt, type Place } from "../lib/scope";
-import { DiscoveryForm, RevealPanel, RunChecks, grantLine } from "./DiscoveryForm";
+import { DiscoveryForm, RevealPanel, RunChecks } from "./DiscoveryForm";
+import { grantLine } from "../lib/grantWords";
 import { api } from "../lib/api";
 import { REVEAL_HOW_LABELS } from "@wanderlust/contracts";
 

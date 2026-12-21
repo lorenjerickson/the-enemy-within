@@ -5,7 +5,8 @@ import { live, type Live } from "@wanderlust/client";
 import type { Command, LogEntry, Pace, Party, PlaybackSpan, RunAddress, RunState, RunView } from "@wanderlust/contracts";
 import { doCommand } from "../app/run-actions";
 import Link from "next/link";
-import { StartSession, sessionHref } from "./SessionButtons";
+import { StartSession } from "./SessionButtons";
+import { sessionHref } from "../lib/runLinks";
 import { inLog, logLine, statusLine } from "../lib/runWords";
 import { useConfirm, usePrompt } from "./Confirm";
 
