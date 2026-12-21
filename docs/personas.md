@@ -55,7 +55,7 @@ Modes 1 to 3 are one person, the GM. They are split because each needs almost th
 
 ## 1. GM: preparing
 
-**Who.** Any GM, of any system, world, campaign or run: the product is a platform (Loren, answer 2). Loren is one: a GM with six experienced VTT players (answer 4). Nothing is carried over: current data is purged and every GM starts from a new world (answer 3), so the first journey is building one; after that, most prep is finding and changing things in what they've built.
+**Who.** Any GM, of any world, campaign or run, played on a shared system: the product is a platform (Loren, answer 2). "GMs do not own systems, designers do" (Loren, 2026-12-21): a GM picks a system for a world; changing it is the system designer's work (persona 7), even when the same user holds both roles. Loren is one: a GM with six experienced VTT players (answer 4). Nothing is carried over: current data is purged and every GM starts from a new world (answer 3), so the first journey is building one; after that, most prep is finding and changing things in what they've built.
 
 **Context and devices.** Desktop first (visual-design.md). Prep sittings vary *(inferred)*, and the GM picks up again days later, so the app must open on where they left off.
 
@@ -63,7 +63,7 @@ Modes 1 to 3 are one person, the GM. They are split because each needs almost th
 1. First time: get from a new world to a first session they can start, with the least set-up the game needs. Then, every week: find the thing they want to change and change it, in place.
 2. See whether the next session is ready: the party, where they start, what's new.
 3. Add something new (an NPC, a trap, a map) without leaving what they're working on to set up its prerequisites.
-4. Extend a known system with homebrew (a new item, ability or rule) so that it works in play, instead of authoring "enough content to know that a customization exists and then resolve it manually at the table" (design rule 5).
+4. Play with homebrew so that it works in play, instead of authoring "enough content to know that a customization exists and then resolve it manually at the table" (design rule 5). Adding homebrew to a system is the system designer's task (SD9), since GMs don't own systems; a GM who also holds the designer role does it as a designer.
 
 Map authoring shows only map-authoring tools (rule 8); Loren has more to say on it ("more on this later").
 
@@ -89,7 +89,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 **How often:** prep before each session *(the cadence is inferred)*; small fixes constantly, sometimes mid-session (scenario 75).
 
-**Done when:** their homebrew works in play without being resolved by hand (rule 5); media is found by what it's for (rule 7); and, from the campaign's home, a readiness check shows nothing blocking, and they started a session of it and tried the starting map by selecting a character's token (mode 2) without leaving that path.
+**Done when:** homebrew in their system works in play without being resolved by hand (rule 5); media is found by what it's for (rule 7); and, from the campaign's home, a readiness check shows nothing blocking, and they started a session of it and tried the starting map by selecting a character's token (mode 2) without leaving that path.
 
 **Anti-goals:**
 - managing releases (unless answer 10's per-journey judgement keeps them);
@@ -216,7 +216,7 @@ Also part of the campaign's design: its milestones, where the party earns advanc
 
 ## 7. System designer
 
-**Who.** A role on the platform, like GM and player (Loren, 2026-12-21: "system designer is a role"): someone who creates a rule system "to support a world and campaign" (Loren, 2026-12-21: "I'm going to expand the scope of this effort to include creation of a system … another persona for you to document: the system designer, and all the accompanying use cases"). Often the GM themselves *(inferred)*; Loren's frustration with Foundry is that it is "far from a turnkey solution for the average GM wanting to explore system building". What exists today (on main): the Turn of the Century system is a bundle (`packages/engine/src/system/turn-of-the-century-v1.json`, plan in [spec/sys-tasks.md](spec/sys-tasks.md)) that declares events, rules (when, inputs, where, let, if, then, else), formulas, roll types, data lists and given/when/then specs, validated on load. The platform keeps possession and geometry; the system owns rules and words. The adopted design for authoring it is proposal A (typed kinds and sentence rules) plus two things from C (an event-storm overview and given/when/then tests); the editing surface was left for later, so today the bundle is written by hand. Gaps the designer's use cases need closed: damage types, duration units, modifier targets and attribute lists are still hard-coded outside the bundle.
+**Who.** A role on the platform, like GM and player (Loren, 2026-12-21: "system designer is a role"): someone who creates a rule system "to support a world and campaign" (Loren, 2026-12-21: "I'm going to expand the scope of this effort to include creation of a system … another persona for you to document: the system designer, and all the accompanying use cases"). The designer owns the system ("GMs do not own systems, designers do"); one user may hold both the GM and designer roles *(inferred: often)*; Loren's frustration with Foundry is that it is "far from a turnkey solution for the average GM wanting to explore system building". What exists today (on main): the Turn of the Century system is a bundle (`packages/engine/src/system/turn-of-the-century-v1.json`, plan in [spec/sys-tasks.md](spec/sys-tasks.md)) that declares events, rules (when, inputs, where, let, if, then, else), formulas, roll types, data lists and given/when/then specs, validated on load. The platform keeps possession and geometry; the system owns rules and words. The adopted design for authoring it is proposal A (typed kinds and sentence rules) plus two things from C (an event-storm overview and given/when/then tests); the editing surface was left for later, so today the bundle is written by hand. Gaps the designer's use cases need closed: damage types, duration units, modifier targets and attribute lists are still hard-coded outside the bundle.
 
 Loren's decisions that bind what a designer can write: players always roll their own dice; a blind roll is declared on the check; temporary health is always spent first; a ray's length comes from the map, not a system limit.
 
