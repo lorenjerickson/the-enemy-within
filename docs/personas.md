@@ -184,7 +184,7 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 
 **What a GM is trying to do after the session,** in GM terms *(the order is inferred, to confirm)*:
 1. Remember what happened, so I can recap it and pick up from there: scenes, choices, rolls and outcomes, kept by the platform (rule 12).
-2. Share a recap with the players without writing it *(proposed, to confirm; Loren: "think about this question from the GM's perspective, what would they want to happen?")*: the platform drafts it from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; the GM edits and shares it in a minute; players see it when they next join; the GM keeps a private version with the full log, their notes and what the party set in motion.
+2. Share a recap with the players without writing it (confirmed: Loren, 2026-12-21 (as relayed by the project assistant): "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"): the platform drafts it from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; the GM edits and shares it in a minute; players see it when they next join; the GM keeps a private version with the full log, their notes and what the party set in motion. Each recap's owner can revise it: the GM theirs, each player their own version, whose additions live in their journal.
 
 Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences the party set in motion all live in the platform, beside what they're about (GP18, GP19, GA5); nothing is entered twice.
 3. Set the record straight: fix a ruling or a number that went wrong.
@@ -209,7 +209,7 @@ Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences
 
 **No bookkeeping** (rule 12): the platform keeps their character's numbers and the journal, so play time goes to roleplay. They can see why anything happened to their character (rule 11).
 
-**Their screen in play** (design rule 9): the map fills a 16:9 screen; the left drawer is their character's context, the right drawer the planning interface ("show me everything I can do", in and out of combat; rule 14), with suggestions for playing their character, such as chaining complementary actions (rule 13). Only valid actions are offered, each explaining itself as it's invoked (rule 11). Their journal records what they discover, with notes they add, and records they write themselves (rule 12).
+**Their screen in play** (design rule 9): the map fills a 16:9 screen; the left drawer is their character's context, the right drawer the planning interface ("show me everything I can do", in and out of combat; rule 14), with suggestions for playing their character, such as chaining complementary actions (rule 13). Only valid actions are offered, each explaining itself as it's invoked (rule 11). Their journal records what they discover, with notes they add, and records they write themselves; they also own their recap of each session (only what their character knew) and can add their own context or thoughts to it (rule 12).
 
 **Rules they rely on:**
 - They roll their own dice, with the 3D dice. A blind roll says "This is a blind roll for GM's eyes only".

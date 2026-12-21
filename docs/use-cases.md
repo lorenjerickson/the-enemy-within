@@ -120,7 +120,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 |---|---|---|---|---|---|---|
 | GA1 ★ | read the run's log, where every roll, outcome, award and correction is logged with its time, who did it and the rule, readable by a person and as data | see what actually happened, and prepare | v1 | — | the log, by session and round | R12 |
 | GA2 ★ | correct something after the fact (a correction is added to the log, never rewriting it) | keep the record and the characters right | v1 | 2: the outcome; the correction | what changes | R11 |
-| GA6 | share a recap with the players *(proposed, to confirm)*: the platform drafts it from the run log, leaving out what only the GM saw and what's still secret, and each player's version holds only what their character knew; I review and edit it in a minute and share it; players see it when they next join (PL3); I keep a private version with the full log, my notes and what the party set in motion | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
+| GA6 | share a recap with the players (confirmed: Loren, 2026-12-21 (as relayed by the project assistant): "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"): the platform drafts it from the run log, leaving out what only the GM saw and what's still secret, and each player's version holds only what their character knew; I review and edit it in a minute and share it; players see it when they next join (PL3); I keep a private version with the full log, my notes and what the party set in motion; I own both and can revise either, adding context or thoughts | keep the table in the story without writing a recap from scratch | v1 | 2: review the draft; share | the draft; what's secret | R12, R15 |
 | GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
 | GA3 | replay a session | recap it for the table | later | — | — | — |
 | GA4 | export the campaign as a backup | keep my work safe | later | — | — | — |
@@ -141,6 +141,7 @@ The screen: the map fills a 16:9 screen (R9). The left drawer is the selected ch
 | PW10 | take the advancement I'm awarded at a milestone, and apply it at the table | grow my character | v1 | 2: choose; confirm | what I can choose | R11, R12 |
 | PW11 | have my settings remembered (dice, drawers open or closed) | not set things up each time | v1 | — | — | R13 |
 | PW12 ★ | know at once when it's my turn or a roll is asked of me | never miss it | v1 | — | the request or turn, kept until answered | R1, R3 |
+| PW14 | read my recap of the last session (only what my character knew) and revise it, adding my own context or thoughts, which live in my journal | remember the story my way | v1 | 1: add to it | my recap; my journal | R12, R15 |
 | PW13 | take part in session zero: agree tone and boundaries, make my character with the others, and tie it to theirs | start knowing the game and the party | v1 | as GR14 | what's agreed; the other characters | R1, R15 |
 
 ## Player, first time (PF)
@@ -199,7 +200,7 @@ Admin controls never appear in prep or play.
 
 1. **Story structure (GP14):** "the structure of the story must be built in the app, this actually raises another principle that I forgot to mention: truth, as in there is a single source of it, and it exists entirely within the platform, if the GM has to result to Notion or Obsidian to do their job we've failed." GP14 is v1; "truth" is a new principle (design rule 15).
 2. **Campaign-only world changes (GP16):** "if the model already supports it then yes". v1.
-3. **Recaps:** "think about this question from the GM's perspective, what would they want to happen?". Proposed, to confirm: the GM wants it written for them. The platform drafts a player-facing recap from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; the GM edits and shares it in a minute; players see it when they next join; the GM keeps a private version (GA6).
+3. **Recaps:** "think about this question from the GM's perspective, what would they want to happen?". Confirmed (Loren, 2026-12-21 (as relayed by the project assistant): "bingo! with the option to revise by each recap owner, maybe to add some additional context or thoughts"): the GM wants it written for them. Each recap has an owner who can revise it: the GM owns the shared and private recaps; each player owns their version, and their additions live in their journal (GA6, PW14). The platform drafts a player-facing recap from the run log, without what only the GM saw or what's still secret, and each player's version holds only what their character knew; the GM edits and shares it in a minute; players see it when they next join; the GM keeps a private version (GA6).
 4. **Session zero:** "absolutely" (GR14).
 5. **Finding users to invite (GP10):** "GMs should have access to the user roster".
 6. **Granting roles (AD1, AD3):** "the admin does when inviting them to join the platform or afterwards".
@@ -208,7 +209,6 @@ Admin controls never appear in prep or play.
 ## Still open
 
 1. Confirm the ★ top threes, and the GM rankings in personas.md.
-2. Confirm the recap answer (GA6).
 
 ## Review and what changed
 
