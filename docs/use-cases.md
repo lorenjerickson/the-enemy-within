@@ -31,7 +31,7 @@ A GM alone goes from a new system or world to a session six players can play:
 0. The admin invites the users to the platform: the GM and the six (AD1); each registers (PF0). Registration is separate from joining a run: Loren, 2026-12-21, "the admin to invite a user to the platform and a GM to invite a registered user to a campaign run (where they become a player)".
 1. A system exists first (Loren, 2026-12-21: "the GMs first journey is building a world, but a system must exist before that, it might be best to move system designer to the first persona"). Either a system designer has made one (SD1 or SD15, then SD2–SD6), or the GM picks one already on the platform: Turn of the Century is a bundle in the engine package, not in the database, so the purge left it in place. Today it is the only system and no world records which system it uses; GP1 makes the choice visible as a pick from the shared systems.
 2. Create a world on it (GP1), with how characters are made there (GP22).
-3. Fill the world: its places and their maps, the people and creatures, and what's there to discover (GP2–GP6). The world has no starting place: that belongs to each campaign (Loren, 2026-12-21: "starting places are campaign specific").
+3. Fill the world: its places and their maps, the characters and creatures, and what's there to discover (GP2–GP6). The world has no starting place: that belongs to each campaign (Loren, 2026-12-21: "starting places are campaign specific").
 4. Create the campaign: its premise, its start place (a place in the world, or one added for this campaign, with its map) and milestones (GP7), its story's chapters and encounters (GP14), and its cast and clues (GP15); prepare the party's characters or placeholders (GP11).
 5. Check readiness (GP9).
 6. Start a session and try it alone by selecting a token (GR1).
@@ -98,9 +98,9 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 | GP1 ★ | create a world on a shared system (picked from a list) and land in it | start building at once | v1 | 2: name; pick the system | the new world, and what to do first | R1, R8 |
 | GP2 | add a place (inside another) and its map, uploaded or generated, from the place itself | have maps ready for the stories set there | v1 | 3: place; map image; scale | the map filling the screen; only map tools | R7, R8, R9 |
 | GP3 | edit a map: levels, walls, doors, light, hazards, triggers | have it behave in play as I intend | v1 | per tool: choose the tool; draw or place; see it as a token would | the map filling the screen; one tool set at a time | R8, R9 |
-| GP4 | add people and creatures (who they are, what they want, their faction and who they answer to) and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
+| GP4 | add characters and creatures (who they are, what they want, their faction and who they answer to) and place them on a map; a stand-in's form asks only for the fields the system marks required for a stand-in | populate the scene without long forms | v1 | 2: what; where | only what the system needs | R3, R8 |
 | GP5 | add items and their media, from the item itself | equip characters and the world | v1 | 2: the item; its image (uploaded or generated) | the item and its media (purpose: item) | R7 |
-| GP6 | add the world's history, lore and rumours, and its secrets, to places, things and people; a campaign's clues and handouts are GP15 | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
+| GP6 | add the world's history, lore and rumours, and its secrets, to places, things and characters; a campaign's clues and handouts are GP15 | have them revealed to the finder's journal in play | v1 | 2: what; where it's found | who can find it, and how | R12 |
 | GP22 | set how characters are made in my world: the choices a character makes here (its origins, peoples, callings, starting gear) and what each needs, built on the system's character (SD11) (Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world") | have players make characters that belong in this world, with only what it asks | v1 | per step: name; what it asks | the steps as a player will see them | R3, R11 |
 
 **2. Build a campaign in it**
@@ -108,8 +108,8 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GP7 | create a campaign in a world, with its start place, which is this campaign's own (Loren, 2026-12-21: "starting places are campaign specific"): a place in the world, or one added for this campaign only (GP16), where the party's tokens are when its first session starts; its milestones and what each gives, using the system's advancement structure (SD8) | have the party advance at the table as designed | v1 | 3: name; start place; milestones | the world's places; the system's advancement (SD8) | R12 |
-| GP14 | shape a campaign's story in the app: its chapters or arcs, and its encounters (who opposes the party, where, how hard) | run the story I planned, with nothing kept in Notion or Obsidian (R15) | v1 | 2: chapter; its encounters | the chapters; the places and people in each | R2 |
-| GP15 | cast the world's people in this campaign's roles, add the people it needs, and plant its clues and handouts | tell this story in this world | v1 | 2: who or what; their role | the world's people; this campaign's roles | R2, R12 |
+| GP14 | shape a campaign's story in the app: its chapters or arcs, and its encounters (who opposes the party, where, how hard) | run the story I planned, with nothing kept in Notion or Obsidian (R15) | v1 | 2: chapter; its encounters | the chapters; the places and characters in each | R2 |
+| GP15 | cast the world's characters in this campaign's roles, add the characters it needs, and plant its clues and handouts | tell this story in this world | v1 | 2: who or what; their role | the world's characters; this campaign's roles | R2, R12 |
 | GP16 | change the world for this campaign only (a town burned, a ruler replaced) | tell my story without breaking the world for other campaigns | v1 | 2: what; the change | what the world has, and what this campaign changes | R2 |
 | GP20 | add modules to my world or campaign, from those made for its system, and see what each adds; when two conflict, I resolve it ("the integrator (GM) is required to resolve the conflict, perhaps by removing one version or requesting edits from the system designer") | give a player the character they want without hand-crafting its pieces inside a run | later | 2: pick; where it applies (world or campaign, to revisit) | what each adds; who's affected | R1, R5 |
 | GP21 | ask a module's designer for an edit, such as to resolve a conflict between two modules in my game | get the fix from the person who owns it | later | 2: the module; what I need | the conflict; the designer | R2, R15 |
@@ -121,7 +121,7 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 | GP10 | invite registered users, picked from the platform's user roster, to a campaign run, each with a new or existing character; they become players when they join | have my table of six join | v1 | 2: pick from the roster; character choice | who's invited, joined or waiting | R1 |
 | GP11 | prepare the party's characters, or placeholders for players not yet joined | have them ready for the first session | v1 | 2: the character; who plays it (or a placeholder) | the system's character sheet; what's missing | R3, R12 |
 | GP17 | see where this party is in the story: chapter, milestones reached, what they've earned and discovered | prepare the next session from where they are | v1 | — | the run's progress | R1, R12 |
-| GP18 | plan tonight's session: the likely scenes, the people in them, and my notes, kept with the run | not keep session plans outside the app (R15) | v1 | 2: scenes; notes | where the party is (GP17); the campaign's chapters | R15 |
+| GP18 | plan tonight's session: the likely scenes, the characters in them, and my notes, kept with the run | not keep session plans outside the app (R15) | v1 | 2: scenes; notes | where the party is (GP17); the campaign's chapters | R15 |
 | GP9 ★ | see, before I start it, whether the next session is ready: the party, where they start, what's new, anything blocking | start on time with confidence | v1 | — | a readiness list, each item with a link to fix it ⚠ | R1 |
 | GP12 | play a campaign again with another group (a second run) | reuse my work | later | — | — | — |
 
@@ -130,8 +130,8 @@ Grouped by the GM's three layers of prep (personas.md, persona 2: building a wor
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GP13 | open the app on where I left off | carry on without finding my place | v1 | — | what I was last working on | R1 |
-| GP8 ★ | search by name for any place, person, item, map, rule or media, and edit the result in place, seeing where it's used; a rule is shown, not edited ("GMs do not own systems, designers do"), with the system's designer named | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
-| GP19 | keep my own notes on anything (a place, a person, a chapter, a session), where it is, seen only by me | never keep a second notebook (R15) | v1 | 1 | the note beside what it's about | R15 |
+| GP8 ★ | search by name for any place, character, item, map, rule or media, and edit the result in place, seeing where it's used; a rule is shown, not edited ("GMs do not own systems, designers do"), with the system's designer named | fix it without hunting | v1 | 1: search | where it's used; its media ⚠ | R1, R2, R7 |
+| GP19 | keep my own notes on anything (a place, a character, a chapter, a session), where it is, seen only by me | never keep a second notebook (R15) | v1 | 1 | the note beside what it's about | R15 |
 
 ⚠ **GP8 and GP9:** today a change reaches the game only after publish, then update the run (B2). Approved for now: a change made in prep is in the next session. During a session, it's live at once (GR6).
 
@@ -160,7 +160,7 @@ Grouped by the GM's goals at the table (personas.md, persona 3). In goal 4, an e
 
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GR13 | speak and act for the people and creatures the party meets | play the world | v1 | 1: select them | their context in the left drawer | R1, R3 |
+| GR13 | speak and act for the characters and creatures the party meets | play the world | v1 | 1: select them | their context in the left drawer | R1, R3 |
 | GR3 ★ | ask one or more players for a roll, blind or seen by the player and me | have them roll their own dice, with the results coming to me | v1 | 2: who; what | the request's source and purpose; results only, no dice clutter | R11 |
 | GR8 | see why any outcome happened (the rule, the roll, the sources), and correct it if it's wrong | end debate, and fix mistakes | v1 | 1: open the outcome | the explanation; Correct | R11 |
 | GR10 | reveal a discovery to whoever found it | have it in their journal at once | v1 | 1 | who found it | R12 |
@@ -173,7 +173,7 @@ Rolls and rulings (GR3, GR8, under goal 3) are also part of this goal.
 | Id | As a GM I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
 | GR7 | start rounds (initiative and turns) when combat starts, and end them when it's over | run combat without bookkeeping | v1 | 1: start rounds | whose turn it is; what each can do | R11, R12 |
-| GR16 | play my side's turns: the people and creatures opposing or helping the party, with what each can do | run my side as fast as the players run theirs | v1 | per turn: choose; act | whose turn; only valid actions, each explained | R1, R11 |
+| GR16 | play my side's turns: the characters and creatures opposing or helping the party, with what each can do | run my side as fast as the players run theirs | v1 | per turn: choose; act | whose turn; only valid actions, each explained | R1, R11 |
 | GR17 | end the encounter with the aftermath clear: who's down, what was won or lost, and back to the story | move on without tidying up | v1 | 1: end | the aftermath | R12 |
 
 **5. Keep all six involved**
@@ -224,7 +224,7 @@ Grouped by what the GM needs to do at the end of a session (personas.md, persona
 
 | Id | I want to… | so that I can… | P | Steps | On screen | Rules |
 |---|---|---|---|---|---|---|
-| GA5 | see what the party set in motion: threads left open, people they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
+| GA5 | see what the party set in motion: threads left open, characters they angered or helped | prepare the next session (GP17) | v1 | — | from the run log | R12 |
 | GA7 | apply what the party did to this campaign's world: who died, what was taken or burned, who now hunts them | have prep and play match the story | v1 | 2: what changed; confirm | what the party set in motion (GA5); this campaign's world | R2, R15 |
 
 **4. Set up the next session:** GR15 (the next session opens where they stopped), GP17 and GP18 (plan from tonight).

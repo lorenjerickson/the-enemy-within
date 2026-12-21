@@ -86,7 +86,7 @@ Loren's decisions that bind what a designer can write: players always roll their
 
 **Building a world** (the setting, reusable across campaigns):
 1. Lay out the geography: regions, settlements and the places inside them, and what they look like where the action can happen.
-2. Populate it: the people (who they are, what they want, who they answer to), the factions, and the creatures that live where.
+2. Populate it: the characters (who they are, what they want, who they answer to), the factions, and the creatures that live where.
 3. Give it depth the players can uncover: its history, lore, rumours and the secrets it holds, and what can be found where.
 4. Furnish it: the items, treasures and equipment native to it.
 5. Set how characters are made here: the choices a character makes in this world, on the system's idea of a character (Loren, 2026-12-21: "defining character as a domain concept is fine here, but character creation itself comes with the world").
@@ -94,14 +94,14 @@ Loren's decisions that bind what a designer can write: players always roll their
 **Building a campaign in that world** (a story told there):
 1. Set the premise: the hook that draws the party in, and where and how they start: the start place is the campaign's own, not the world's (Loren, 2026-12-21: "starting places are campaign specific").
 2. Shape the story, in the app (Loren: "the structure of the story must be built in the app"): its chapters or arcs; encounters that challenge this party (who opposes them, where, and how hard); and the milestones where the party advances and what they earn at each (answer 6).
-3. Cast it: give the world's people their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
+3. Cast it: give the world's characters their roles in this story (villains, allies, patrons), and add the ones it needs, with what they're doing whether or not the party intervenes.
 4. Plant what moves it: the clues, discoveries and handouts that lead from one scene to the next, and the traps, puzzles and set pieces along the way.
 5. Adjust the world for this story without breaking it for other campaigns: a town burned, a ruler replaced, a secret moved, here only (v1: Loren, "if the model already supports it then yes").
 
 **Preparing a run of that campaign** (this group playing this campaign):
 1. Seat the table: invite players from the platform's user roster to the run, have characters ready for whoever turns up, and hold a session zero in the app to set expectations (Loren: "absolutely").
-2. Get each next session ready from where the last one ended: where the party is, which scenes are likely tonight, and that their maps, people and secrets are in place.
-3. Prepare for where the party is heading: the places they'll reach, the people they'll seek out, the consequences of what they did; and change what no longer fits.
+2. Get each next session ready from where the last one ended: where the party is, which scenes are likely tonight, and that their maps, characters and secrets are in place.
+3. Prepare for where the party is heading: the places they'll reach, the characters they'll seek out, the consequences of what they did; and change what no longer fits.
 4. Know where this party is in the story: which chapter, which milestones reached, what they've earned and discovered.
 5. Try the prep as the party will see it, before the table does: start a session and select a character's token (persona 3).
 
@@ -151,13 +151,13 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 **2. Set the scene** (GR12):
 1. Put the party where the story is.
 2. Show them what they see, and only that (GR5).
-3. Bring in the people and creatures who are there (GR5).
+3. Bring in the characters and creatures who are there (GR5).
 
 **3. Play the world** (GR13):
-1. Speak and act for the people and creatures the party meets, knowing what each wants.
+1. Speak and act for the characters and creatures the party meets, knowing what each wants.
 2. Respond to what the party tries: call for a check when the outcome is in doubt, with the result and its why plain to everyone (GR3, GR8). A check at a locked door or a lie to a guard needs no encounter.
 3. Reveal discoveries to whoever found them, into their journal (GR10).
-4. Improvise off the map: add a person, a creature or a hazard, or change a door, without stopping the game (GR6).
+4. Improvise off the map: add a character, a creature or a hazard, or change a door, without stopping the game (GR6).
 
 **4. Run the encounter** (a fight, a tense negotiation, a trap, a chase: any scene where the party is challenged and the outcome is in doubt):
 1. Start it: who's involved and who acts when (GR7).
@@ -227,12 +227,12 @@ Throughout, homebrew in the system works in play without being resolved by hand 
 2. Keep my own private version, with the full log, my notes and what the party set in motion; each recap's owner can revise theirs, and a player's additions live in their journal (GA6, PW14).
 
 **3. Let the world react to what the party did:**
-1. See what they set in motion: threads left open, people they angered or helped, what they're likely to do next (GA5).
+1. See what they set in motion: threads left open, characters they angered or helped, what they're likely to do next (GA5).
 2. Make it so in this campaign's world: who died, what was taken or burned, who now hunts them, so prep and play match the story (GA7, GP16).
 
 **4. Set up the next session:**
 1. Know where they stopped, so the next session opens there (GR15).
-2. Start next session's plan from tonight: the likely scenes and the people in them (GP17, GP18).
+2. Start next session's plan from tonight: the likely scenes and the characters in them (GP17, GP18).
 
 Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences the party set in motion all live in the platform, beside what they're about; nothing is entered twice.
 
