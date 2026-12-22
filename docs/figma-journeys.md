@@ -203,3 +203,40 @@ Review (UX Researcher and UX Architect, one sonnet agent, from five screenshots,
    - each open objective shows what Succeeded and Failed give;
    - the milestone shows what it awarded.
 8. **Session plan:** each scene says why it was proposed ("from: …") and can be removed.
+
+## Page 4: Journey: At the table
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3064-1358 (flow starts at Open tonight's session, 3064:1362). Built 2026-12-22 after Loren's "very good, now "at the table"". Same rules as before.
+- **Layout:** each frame is Session (GM). The map fills the middle, on its background. The left drawer holds the GM panel, or the selected character's or outcome's context. The right drawer has two tabs, Planning and Guide, and the guide tab holds the task's step strip. The roster floats on the map with badges only.
+- **Based on the old app's play screen** (legacy/apps/web/app/(play)/play):
+  - rounds where each side plans and the round plays out when everyone is ready ("Ready" and "Still planning");
+  - its improvisation choices;
+  - "End encounter".
+- **Dice:** players roll their own dice. The GM sees one result line per player, never dice. Visibility is only blind, or seen by the player and the GM.
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | Open tonight's session | 3064:1362 | Strip "Start". Where they left off; the recap shown to the table; Sam is absent, so Tobin Reed is offered as GM-played, and starting confirms it |
+| 2 | Set the scene | 3064:1446 | Strip: where, then reveal. A planned scene (the bell tower); "Reveal to the party" |
+| 3 | Ask for a roll | 3064:1531 | Strip: who, then what (from a Saltwater rule), and who sees the result (seen by the player and me, or blind). The GM panel's roll results: one line per player, with "Why" |
+| 4 | Outcome explained | 3064:1636 | The left drawer shows the rule, the roll and the sources. "Correct" adds to the log, never rewriting it |
+| 5 | Improvise | 3064:1734 | Strip: what, then where. The old app's five choices; placing an area with what they're told happens |
+| 6 | Encounter · round 2 | 3064:1830 | My side in the left drawer, each with what it plans. Planning shows the system's order of play, round readiness, "Play the round" and "End encounter". Roster badges show who's ready |
+| 7 | Aftermath | 3064:1933 | Who's down, who's hurt, what was won or lost; "Back to the story" |
+| 8 | Reward progress | 3064:2016 | Strip: the milestone or objective, then confirm. Each character's award from the system's advancement |
+| 9 | A roster member's view | 3064:2112 | Clicking Wren in the roster opens her view in the left drawer: what she sees, and what's asked of her. "Back to the GM panel" |
+| 10 | Ultrawide check (2560) | 3064:22xx | The map takes the extra width; the drawers keep their size |
+
+Prototype links:
+- Start → Set the scene
+- Reveal → Ask for a roll
+- Why → Outcome explained → Back
+- End encounter → Aftermath
+- Back to the story → Reward progress
+- Roster view → GM panel
+
+Gaps in the design system:
+- no tabs, roster, token or step-strip components (the step strip is a row of chips);
+- token name labels on the map are not drawn on this page.
+
+Review: pending.
