@@ -150,7 +150,7 @@ export class MySystemsController {
   async happen(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<Happened> {
     const { given, event, with: fields } = Happen.parse(body);
     const b = (await this.own(req, id)).bundle as unknown as Bundle;
-    const things = thingsFrom(b, given);
+    const things = thingsFrom(b, given.map((g) => ({ ...g, health: g.health === undefined ? undefined : { max: Math.max(20, g.health), current: g.health, temporary: 0 } })));
     try {
       const r = happen(b, things, { event, with: fields });
       return { log: r.log, refused: r.rejected, things: things.map((t) => ({ name: t.name, values: { ...t.attributes }, health: t.health.current })) };

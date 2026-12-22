@@ -66,7 +66,7 @@ export type Sentence = z.infer<typeof Sentence>;
 export const SaveRule = z.object({ sentence: Sentence, revision: z.number().int().positive() });
 export type SaveRule = z.infer<typeof SaveRule>;
 
-export const Given = z.object({ character: z.string().trim().min(1).max(40), values: z.record(z.string(), z.number().int()).optional() });
+export const Given = z.object({ character: z.string().trim().min(1).max(40), values: z.record(z.string(), z.number().int()).optional(), health: z.number().int().min(0).max(999).optional() });
 export const Example = z.object({
   name: z.string().trim().min(1).max(120),
   given: z.array(Given).min(1).max(4),

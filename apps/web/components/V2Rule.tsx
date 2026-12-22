@@ -1,0 +1,340 @@
+"use client";
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { Example, Happened, RuleStart, RuleView, Sentence } from "@wanderlust/contracts";
+import { Button, Input, buttonClasses, cx } from "@wanderlust/ui";
+import { makeItHappen, saveRuleExample, saveSystemRule } from "../app/actions";
+
+const words = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+const nice = (s: string) => { const w = words(s); return w.charAt(0).toUpperCase() + w.slice(1); };
+type Scope = RuleStart["scope"];
+type Operand = Sentence["change"]["amount"];
+const COMPARE: [NonNullable<Sentence["if"]>["is"], string][] = [["more", "is more than"], ["atLeast", "is at least"], ["equal", "equals"], ["atMost", "is at most"], ["less", "is less than"]];
+const WAYS: [Sentence["change"]["way"], string][] = [["lose", "lose"], ["gain", "gain"], ["becomes", "have it become"]];
+const select = "h-9 rounded-[6px] border border-line bg-surface-2 px-2 text-body text-fg";
+const card = "flex flex-col gap-3 rounded-[8px] border border-line bg-surface-1 px-4 py-3";
+
+/** One value in the sentence, chosen: something the event carries, something the character holds, or a number. */
+function OperandPick({ label, value, onChange, scope }: { label: string; value: Operand; onChange: (o: Operand) => void; scope: Scope }) {
+  const key = "number" in value ? "number" : "event" in value ? `event:${value.event}` : `character:${value.character}`;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <select aria-label={label} className={select} value={key} onChange={(e) => {
+        const v = e.target.value;
+        onChange(v === "number" ? { number: "number" in value ? value.number : 1 } : v.startsWith("event:") ? { event: v.slice(6) } : { character: v.slice(10) });
+      }}>
+        <option value="number">a number</option>
+        {scope.fields.filter((f) => f.number).map((f) => <option key={f.name} value={`event:${f.name}`}>the {words(f.name)}</option>)}
+        {scope.holds.map((h) => <option key={h} value={`character:${h}`}>their {words(h)}</option>)}
+      </select>
+      {"number" in value && <Input aria-label={`${label}: the number`} type="number" className="w-20" value={String(value.number)} onChange={(e) => onChange({ number: Number(e.target.value) || 0 })} />}
+    </span>
+  );
+}
+
+/**
+ * V2 (frame 4): a rule, built as a sentence from choices: when (the event it reacts to), if (optional), then one
+ * value changes, and the words players see. Save checks it against the whole system; a refusal says what's wrong.
+ */
+export function RuleEditor({ systemId, start, view, justSaved }: { systemId: string; start: RuleStart; view?: RuleView; justSaved?: boolean }) {
+  const router = useRouter();
+  const creatures = start.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character");
+  const [s, setS] = useState<Sentence>(view?.sentence ?? {
+    name: "", when: start.when, who: start.who,
+    change: { value: start.scope.holds.at(-1) ?? "", way: "lose", amount: { number: 1 } },
+  });
+  const [problems, setProblems] = useState<string[]>([]);
+  const [saved, setSaved] = useState(!!justSaved);
+  const [script, setScript] = useState(false);
+  const [pending, run] = useTransition();
+  const set = (p: Partial<Sentence>) => { setS({ ...s, ...p }); setSaved(false); };
+  const save = () => run(async () => {
+    const r = await saveSystemRule(systemId, view?.id ?? null, s, view?.system.revision ?? start.system.revision);
+    if (r.problems) { setProblems(r.problems); return; }
+    setProblems([]); setSaved(true);
+    if (!view) router.push(`/systems/${systemId}/rules/${encodeURIComponent(r.view!.id)}?saved=1`); else router.refresh();
+  });
+  const passing = view?.examples.filter((e) => e.result.passes).length ?? 0, total = view?.examples.length ?? 0;
+  const firstNumber = start.scope.fields.find((f) => f.number);
+  return (
+    <div className="flex max-w-[1100px] flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1">
+          <span className="text-small text-fg-secondary">Rule name</span>
+          <Input value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="Harm past Nerve" className="max-w-[420px]" />
+        </label>
+        <p className="m-0 flex flex-wrap items-center gap-2 text-small text-fg-secondary">
+          Reacts to: {words(s.when)}
+          <span className={cx("rounded-[4px] px-1.5 py-0.5", total && passing === total ? "bg-teal-tint text-teal" : "bg-surface-3 text-fg-muted")}>
+            {total === 0 ? "No examples yet" : `${passing} of ${total} examples pass`}
+          </span>
+        </p>
+      </header>
+      <div className="grid gap-4 md:grid-cols-[1fr_320px]">
+        <section aria-labelledby="sentence-h" className={card}>
+          <h2 id="sentence-h" className="m-0 text-body-strong text-fg">The rule in plain words</h2>
+          <p className="m-0 flex flex-wrap items-center gap-1.5 text-body text-fg">
+            When
+            {creatures.length > 1 ? (
+              <select aria-label="Which character it's about" className={select} value={s.who} onChange={(e) => set({ who: e.target.value })}>
+                {creatures.map((r) => <option key={r.name} value={r.name}>the {words(r.name)}</option>)}
+              </select>
+            ) : " a character"}
+            {" "}in {words(s.when)},
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 text-body text-fg">
+            {s.if ? (
+              <>
+                if
+                <OperandPick label="If: the first value" value={s.if.left} scope={start.scope} onChange={(left) => set({ if: { ...s.if!, left } })} />
+                <select aria-label="If: how they compare" className={select} value={s.if.is} onChange={(e) => set({ if: { ...s.if!, is: e.target.value as never } })}>
+                  {COMPARE.map(([k, w]) => <option key={k} value={k}>{w}</option>)}
+                </select>
+                <OperandPick label="If: the second value" value={s.if.right} scope={start.scope} onChange={(right) => set({ if: { ...s.if!, right } })} />,
+                <Button kind="ghost" onClick={() => set({ if: undefined })}>No condition</Button>
+              </>
+            ) : (
+              <Button kind="secondary" icon="plus" onClick={() => set({ if: { left: firstNumber ? { event: firstNumber.name } : { number: 1 }, is: "more", right: start.scope.holds[0] ? { character: start.scope.holds[0] } : { number: 1 } } })}>Add a condition (if…)</Button>
+            )}
+          </div>
+          <p className="m-0 flex flex-wrap items-center gap-1.5 text-body text-fg">
+            they
+            <select aria-label="Then: what happens to the value" className={select} value={s.change.way} onChange={(e) => set({ change: { ...s.change, way: e.target.value as never } })}>
+              {WAYS.map(([k, w]) => <option key={k} value={k}>{w}</option>)}
+            </select>
+            <OperandPick label="Then: by how much" value={s.change.amount} scope={start.scope} onChange={(amount) => set({ change: { ...s.change, amount } })} />
+            <select aria-label="Then: which value" className={select} value={s.change.value} onChange={(e) => set({ change: { ...s.change, value: e.target.value } })}>
+              {start.scope.holds.map((h) => <option key={h} value={h}>{words(h)}</option>)}
+            </select>
+          </p>
+          <label className="flex flex-col gap-1">
+            <span className="text-body text-fg">and are told:</span>
+            <Input value={s.told ?? ""} onChange={(e) => set({ told: e.target.value || undefined })} placeholder="You lose 1 Resolve: the harm was more than your Nerve." />
+          </label>
+          {problems.length > 0 && (
+            <div role="alert" className="rounded-[6px] border border-danger bg-danger-tint px-3 py-2 text-small text-fg">
+              <p className="m-0 text-body-strong">This rule doesn't fit the system yet:</p>
+              <ul className="m-0 pl-4">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button kind="primary" onClick={save} disabled={pending || !s.name.trim()}>Save</Button>
+            {view && <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}/examples`} className={buttonClasses("secondary")}>Prove it</Link>}
+            {view && <Button kind="ghost" onClick={() => setScript(!script)} aria-expanded={script}>{script ? "Hide the script" : "Script view"}</Button>}
+            <span role="status" className="text-small text-fg-secondary">
+              {pending ? "Checking against the whole system…" : saved ? "Saved. Prove it does what you mean with an example." : ""}
+            </span>
+          </div>
+          {script && view && <pre aria-label="The rule as the system holds it" className="m-0 max-h-[320px] overflow-auto rounded-[6px] bg-surface-2 p-3 text-small text-fg-secondary">{view.script}</pre>}
+        </section>
+        <aside className="flex flex-col gap-4">
+          <section aria-labelledby="scope-h" className={card}>
+            <h2 id="scope-h" className="m-0 text-body-strong text-fg">Values in scope</h2>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small">
+              {start.scope.roles.map((r) => <li key={r.name} className="flex justify-between gap-2"><span className="text-fg">{words(r.name)}</span><span className="text-fg-muted">{r.name === s.who ? "the character" : `a ${words(r.kind)}`}{r.optional ? ", optional" : ""}</span></li>)}
+              {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{f.number ? "a number" : words(f.type)}</span></li>)}
+            </ul>
+            <p className="m-0 text-small text-fg-muted">The character holds: {start.scope.holds.map(words).join(", ")}.</p>
+          </section>
+          <section aria-labelledby="see-h" className={card}>
+            <h2 id="see-h" className="m-0 text-body-strong text-fg">What players see</h2>
+            <p className="m-0 text-small text-fg">{s.told?.trim() ? `"${s.told.trim()}"` : "Nothing: they only see the value change."}</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** The values an example sets and checks: the numbers the rule's sentence names. */
+const named = (s: Sentence) => {
+  const ops = [s.if?.left, s.if?.right, s.change.amount].filter(Boolean) as Operand[];
+  return {
+    holds: [...new Set([s.change.value, ...ops.flatMap((o) => ("character" in o ? [o.character] : []))])],
+    fields: [...new Set(ops.flatMap((o) => ("event" in o ? [o.event] : [])))],
+  };
+};
+
+/**
+ * V2 (frame 5): a rule's examples: given values, when the event happens, then what should follow. They run on every
+ * save; failing ones come first, saying what was expected and what came out. Try it waits until every one passes.
+ */
+export function RuleExamples({ systemId, view }: { systemId: string; view: RuleView }) {
+  const router = useRouter();
+  const { holds, fields } = named(view.sentence);
+  const blank = (): Example => ({
+    name: "", given: [{ character: "Ada", values: Object.fromEntries(holds.map((h) => [h, 2])) }],
+    when: { event: view.sentence.when, with: { [view.sentence.who]: "Ada", ...Object.fromEntries(fields.map((f) => [f, 3])) } },
+    then: [{ value: view.sentence.change.value, of: "Ada", is: 1 }, ...(view.sentence.told ? [{ told: "Ada" }] : [])],
+  });
+  const [draft, setDraft] = useState<Example | null>(null);
+  const [n, setN] = useState<number | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [pending, run] = useTransition();
+  const order = view.examples.map((e, i) => ({ ...e, i })).sort((a, b) => Number(a.result.passes) - Number(b.result.passes));
+  const passing = view.examples.filter((e) => e.result.passes).length, total = view.examples.length;
+  const all = total > 0 && passing === total;
+  const given = draft?.given[0]?.values ?? {};
+  const expected = draft?.then.find((t) => "of" in t) as { value: string; of: string; is: number } | undefined;
+  const told = !!draft?.then.some((t) => "told" in t);
+  const save = () => run(async () => {
+    const r = await saveRuleExample(systemId, view.id, n, draft!, view.system.revision);
+    if (r.problems) { setProblems(r.problems); return; }
+    setProblems([]); setDraft(null); setN(null); router.refresh();
+  });
+  return (
+    <div className="flex max-w-[1100px] flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h1 className="m-0 text-display text-fg">{view.sentence.name} · examples</h1>
+        <p role="status" className="m-0 text-small text-fg-secondary">{total === 0 ? "No examples yet. Add one: given values, when it happens, and what should follow." : `${passing} of ${total} pass.${all ? "" : " Fix the rule or the example: they run again on every save."}`}</p>
+      </header>
+      <ol className="m-0 flex list-none flex-col gap-2 p-0">
+        {order.map(({ example: e, result: r, i }) => (
+          <li key={i} className={cx(card, !r.passes && "border-danger")}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-body-strong text-fg"><span aria-hidden>{r.passes ? "✓ " : "✗ "}</span><span className="sr-only">{r.passes ? "Passes: " : "Fails: "}</span>{e.name}</span>
+              <Button kind="ghost" onClick={() => { setDraft(e); setN(i); setProblems([]); }}>Change</Button>
+            </div>
+            <p className="m-0 text-small text-fg-secondary">
+              Given {e.given.map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${words(k)} ${v}`).join(", ")}`).join("; ")} · when {words(e.when.event)}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
+            </p>
+            {r.passes ? <p className="m-0 text-small text-teal">{r.expected.join(" · ")}</p> : (
+              <p className="m-0 text-small text-fg"><span className="text-fg-secondary">Expected:</span> {r.expected.join(" · ")} <span className="text-fg-secondary">· Got:</span> {r.ran ? r.got.join(" · ") : `it couldn't run (${r.why})`}</p>
+            )}
+          </li>
+        ))}
+      </ol>
+      {draft ? (
+        <section aria-labelledby="ex-h" className={card}>
+          <h2 id="ex-h" className="m-0 text-body-strong text-fg">{n === null ? "Add an example" : "Change this example"}</h2>
+          <label className="flex flex-col gap-1"><span className="text-small text-fg-secondary">What it shows</span>
+            <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Harm 3 is past Nerve 2" /></label>
+          <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
+            <legend className="mb-1 text-small text-fg-secondary">Given Ada, a sample character</legend>
+            {holds.map((h) => (
+              <label key={h} className="flex flex-col gap-1 text-small text-fg">{nice(h)}
+                <Input type="number" className="w-24" value={String(given[h] ?? 0)} onChange={(e) => setDraft({ ...draft, given: [{ ...draft.given[0]!, values: { ...given, [h]: Number(e.target.value) || 0 } }] })} /></label>
+            ))}
+          </fieldset>
+          <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
+            <legend className="mb-1 text-small text-fg-secondary">When {words(view.sentence.when)} happens to Ada</legend>
+            {fields.map((f) => (
+              <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
+                <Input type="number" className="w-24" value={String(draft.when.with[f] ?? 0)} onChange={(e) => setDraft({ ...draft, when: { ...draft.when, with: { ...draft.when.with, [f]: Number(e.target.value) || 0 } } })} /></label>
+            ))}
+            {fields.length === 0 && <span className="text-small text-fg-muted">Nothing to set.</span>}
+          </fieldset>
+          <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
+            <legend className="mb-1 text-small text-fg-secondary">Then</legend>
+            <label className="flex flex-col gap-1 text-small text-fg">{nice(view.sentence.change.value)} becomes
+              <Input type="number" className="w-24" value={String(expected?.is ?? 0)} onChange={(e) => setDraft({ ...draft, then: draft.then.map((t) => ("of" in t ? { ...t, is: Number(e.target.value) || 0 } : t)) })} /></label>
+            {view.sentence.told && (
+              <label className="flex items-center gap-2 text-small text-fg">
+                <input type="checkbox" checked={told} onChange={(e) => setDraft({ ...draft, then: e.target.checked ? [...draft.then, { told: "Ada" }] : draft.then.filter((t) => !("told" in t)) })} /> and Ada is told why
+              </label>
+            )}
+          </fieldset>
+          {problems.length > 0 && <div role="alert" className="rounded-[6px] border border-danger bg-danger-tint px-3 py-2 text-small text-fg">{problems.join(" ")}</div>}
+          <div className="flex gap-2">
+            <Button kind="primary" onClick={save} disabled={pending || !draft.name.trim()}>{pending ? "Running…" : "Save and run"}</Button>
+            <Button kind="ghost" onClick={() => { setDraft(null); setN(null); }}>Cancel</Button>
+          </div>
+        </section>
+      ) : (
+        <div><Button kind="secondary" icon="plus" onClick={() => { setDraft(blank()); setN(null); setProblems([]); }}>Add an example</Button></div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle pt-3">
+        <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}`} className={buttonClasses("ghost")}>Back to the rule</Link>
+        {all ? <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}`} className={buttonClasses("primary")}>Try it</Link>
+          : <><Button kind="primary" disabled aria-describedby="try-waits">Try it</Button><span id="try-waits" className="text-small text-fg-muted">Try it opens the system's sandbox once every example passes.</span></>}
+      </div>
+    </div>
+  );
+}
+
+type Sample = { character: string; values: Record<string, number>; health: number };
+
+/**
+ * V2 (J4, SD6): the system's sandbox: two sample characters built from the system, something made to happen, and a
+ * log in the system's own words. It runs on the system's interpreter; nothing is kept and no one plays.
+ */
+export function Sandbox({ systemId, start, events, defaults }: { systemId: string; start: RuleStart; events: string[]; defaults: Record<string, number> }) {
+  const router = useRouter();
+  const [samples, setSamples] = useState<Sample[]>(["Ada", "Wren"].map((c) => ({ character: c, values: { ...defaults }, health: 20 })));
+  const creatures = start.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character");
+  const [roles, setRoles] = useState<Record<string, string>>(Object.fromEntries(creatures.map((r) => [r.name, r.name === "source" || r.name === "attacker" ? "Wren" : "Ada"])));
+  const [nums, setNums] = useState<Record<string, number>>(Object.fromEntries(start.scope.fields.filter((f) => f.number).map((f) => [f.name, 3])));
+  const [log, setLog] = useState<{ at: number; lines: Happened["log"]; refused: string | null }[]>([]);
+  const [problem, setProblem] = useState("");
+  const [pending, run] = useTransition();
+  const holds = Object.keys(defaults);
+  const happen = () => run(async () => {
+    const r = await makeItHappen(systemId, { given: samples, event: start.when, with: { ...Object.fromEntries(Object.entries(roles).filter(([, v]) => v)), ...nums } });
+    if (!r.happened) { setProblem(r.problem ?? "That couldn't happen."); return; }
+    setProblem("");
+    setSamples(samples.map((s) => { const t = r.happened!.things.find((x) => x.name === s.character); return t ? { ...s, values: { ...s.values, ...t.values }, health: t.health } : s; }));
+    setLog([{ at: log.length + 1, lines: r.happened.log, refused: r.happened.refused }, ...log]);
+  });
+  return (
+    <div className="flex max-w-[1100px] flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h1 className="m-0 text-display text-fg">Try it</h1>
+        <p className="m-0 text-small text-fg-secondary">The sandbox for {start.system.name}: sample characters built from your system. Make something happen and read what follows, in your system's words. Nothing here is saved.</p>
+      </header>
+      <div className="grid gap-4 md:grid-cols-2">
+        {samples.map((s, i) => (
+          <section key={s.character} aria-labelledby={`sample-${i}`} className={card}>
+            <h2 id={`sample-${i}`} className="m-0 text-body-strong text-fg">{s.character} <span className="text-small font-normal text-fg-muted">sample character</span></h2>
+            <div className="flex flex-wrap gap-3">
+              <label className="flex flex-col gap-1 text-small text-fg">Health
+                <Input type="number" className="w-20" value={String(s.health)} onChange={(e) => setSamples(samples.map((x, j) => (j === i ? { ...x, health: Number(e.target.value) || 0 } : x)))} /></label>
+              {holds.map((h) => (
+                <label key={h} className="flex flex-col gap-1 text-small text-fg">{nice(h)}
+                  <Input type="number" className="w-20" value={String(s.values[h] ?? 0)} onChange={(e) => setSamples(samples.map((x, j) => (j === i ? { ...x, values: { ...x.values, [h]: Number(e.target.value) || 0 } } : x)))} /></label>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <section aria-labelledby="happen-h" className={card}>
+        <h2 id="happen-h" className="m-0 text-body-strong text-fg">Make something happen</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-small text-fg">What happens
+            <select className={select} value={start.when} onChange={(e) => router.push(`/systems/${systemId}/sandbox?when=${encodeURIComponent(e.target.value)}`)}>
+              {events.map((e) => <option key={e} value={e}>{words(e)}</option>)}
+            </select></label>
+          {creatures.map((r) => (
+            <label key={r.name} className="flex flex-col gap-1 text-small text-fg">{nice(r.name)}
+              <select className={select} value={roles[r.name] ?? ""} onChange={(e) => setRoles({ ...roles, [r.name]: e.target.value })}>
+                {r.optional && <option value="">no one</option>}
+                {samples.map((s) => <option key={s.character} value={s.character}>{s.character}</option>)}
+              </select></label>
+          ))}
+          {Object.keys(nums).map((f) => (
+            <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
+              <Input type="number" className="w-20" value={String(nums[f])} onChange={(e) => setNums({ ...nums, [f]: Number(e.target.value) || 0 })} /></label>
+          ))}
+          <Button kind="primary" icon="play" onClick={happen} disabled={pending}>{pending ? "Happening…" : "Make it happen"}</Button>
+        </div>
+        {problem && <p role="alert" className="m-0 text-small text-danger">{problem}</p>}
+      </section>
+      <section aria-labelledby="log-h" className={card}>
+        <h2 id="log-h" className="m-0 text-body-strong text-fg">What happened</h2>
+        <div role="log" aria-live="polite" className="flex flex-col gap-3">
+          {log.length === 0 ? <p className="m-0 text-small text-fg-muted">Nothing yet.</p> : log.map((entry) => (
+            <ol key={entry.at} className="m-0 flex list-none flex-col gap-1 border-b border-line-subtle p-0 pb-2 last:border-0">
+              {entry.lines.map((l, i) => (
+                <li key={i} className="flex flex-col text-small">
+                  <span className="text-fg">{l.words}</span>
+                  {l.told && <span className="pl-3 text-teal">{l.told.who} is told: "{l.told.words}"</span>}
+                </li>
+              ))}
+              {entry.refused && <li className="text-small text-danger">Refused: {entry.refused}</li>}
+            </ol>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
