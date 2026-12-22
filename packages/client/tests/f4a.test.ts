@@ -64,7 +64,7 @@ test("F4b: a wall is broken at a point, sent at its revision, and answers both p
 test("F4c: a campaign's light switched off at its revision; a conflict answers what's saved; map effects have their own address", async () => {
   const light = (revision: number, on: boolean) => ({
     id: cellar, revision, origin: "changed-here",
-    fields: { level: ground, kind: "point", at: { x: 1, y: 2 }, radius: 20, angle: 0, spread: 60, colour: "#ffd27f", flicker: false, on, name: "" },
+    fields: { level: ground, kind: "point", at: { x: 1, y: 2 }, radius: 20, angle: 0, spread: 60, falloff: 8, colour: "#ffd27f", flicker: false, on, name: "" },
   });
   const { api, seen } = recording([
     { status: 409, body: { error: "conflict", message: "Changed elsewhere." } },

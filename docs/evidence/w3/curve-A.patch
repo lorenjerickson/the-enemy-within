@@ -1,0 +1,80 @@
+diff --git a/packages/engine/src/structureLines.ts b/packages/engine/src/structureLines.ts
+index fc64485d..b368c673 100644
+--- a/packages/engine/src/structureLines.ts
++++ b/packages/engine/src/structureLines.ts
+@@ -103,13 +103,15 @@ export function litArea(l: { kind: "point" | "cone"; at: Point; radius: number;
+ }
+ 
+ /**
+- * W3: how a light fades, the old app's curve (its radial gradient): full at the middle, 80% at 60% of the way out,
+- * nothing at the edge. `t` runs from 0 (the middle) to 1 (the edge).
++ * W3: how a light fades from its middle (`t` = 0) to its edge (`t` = 1): one smooth curve, (1 − t²)², with no knee
++ * (the old app's 80%-at-60% knee drew a visible band) and no slope at the edge, so it has no rim (Loren, 2026-12-22:
++ * "the edge of the point light is still too hard").
+  */
+ export function lightFade(t: number): number {
+   if (!(t < 1)) return 0;
+   if (t <= 0) return 1;
+-  return t <= 0.6 ? 1 - (0.2 * t) / 0.6 : (0.8 * (1 - t)) / 0.4;
++  const u = 1 - t * t;
++  return u * u;
+ }
+ 
+ type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; on?: boolean };
+@@ -131,13 +133,15 @@ export function lightAt(l: Lamp, p: Point, area: Point[]): number {
+ }
+ 
+ /**
+- * W3: how bright a spot is, 0 (dark) to 1 (bright): the level's overall light plus each light that reaches it.
++ * W3: how bright a spot is, 0 (dark) to 1 (bright): the level's overall light and each light that reaches it.
+  * The platform's (Loren, 2026-12-22: light behaves as sound and movement do); what dim light means is a system's rule.
+  */
+ export function brightness(p: Point, illumination: number, lights: { l: Lamp; area: Point[] }[]): number {
+-  let b = illumination;
+-  for (const { l, area } of lights) { if (b >= 1) break; b += lightAt(l, p, area); }
+-  return Math.min(1, Math.max(0, b));
++  // Lights add as screens do (1 − the product of what each leaves dark), so bright places saturate smoothly
++  // instead of clipping at 1, which drew a flat plateau with a visible edge.
++  let dark = 1 - Math.min(1, Math.max(0, illumination));
++  for (const { l, area } of lights) dark *= 1 - lightAt(l, p, area);
++  return 1 - dark;
+ }
+ 
+ function rayTo(o: Point, dx: number, dy: number, s: Line): number | null {
+diff --git a/packages/engine/tests/structureLines.test.ts b/packages/engine/tests/structureLines.test.ts
+index 55f0fe4b..6d9aa964 100644
+--- a/packages/engine/tests/structureLines.test.ts
++++ b/packages/engine/tests/structureLines.test.ts
+@@ -46,10 +46,14 @@ test("F4c: a lamp lights round it but not past a wall or a closed door; a cone l
+   assert.ok(insidePolygon({ x: 0, y: 20 }, cone) && !insidePolygon({ x: 0, y: -20 }, cone) && !insidePolygon({ x: 20, y: 0 }, cone));
+ });
+ 
+-test("W3: a light fades with distance, with the old app's curve, to nothing at its range", () => {
++test("W3: a light fades smoothly with distance to nothing at its range: no knee, no rim", () => {
+   assert.equal(lightFade(0), 1);
+-  assert.ok(Math.abs(lightFade(0.6) - 0.8) < 1e-9);
+   assert.equal(lightFade(1), 0);
++  assert.ok(Math.abs(lightFade(0.5) - 0.5625) < 1e-9);
++  // Its slope changes smoothly (no knee) and is flat at the edge (no rim).
++  const slope = (t: number) => (lightFade(t + 1e-4) - lightFade(t - 1e-4)) / 2e-4;
++  for (let t = 0.05; t < 0.95; t += 0.05) assert.ok(Math.abs(slope(t + 0.05) - slope(t)) < 0.25, `smooth at ${t.toFixed(2)}`);
++  assert.ok(Math.abs(slope(0.9999)) < 0.01, "flat at the edge");
+   assert.ok(lightFade(0.3) > lightFade(0.5) && lightFade(0.7) > lightFade(0.9), "it only gets dimmer");
+ });
+ 
+@@ -65,10 +69,13 @@ test("W3: no hard edges: a cone fades across its width too, and walls stop light
+   assert.equal(lightAt({ ...lamp, on: false }, { x: 1, y: 0 }, litArea(lamp, [])), 0, "switched off");
+ });
+ 
+-test("W3: a spot's brightness is the overall light plus its lights, at most 1", () => {
++test("W3: a spot's brightness is the overall light and its lights, at most 1, with no plateau", () => {
+   const lamp = { kind: "point" as const, at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 360 };
+   const lit = [{ l: lamp, area: litArea(lamp, []) }];
+   assert.equal(brightness({ x: 100, y: 0 }, 0.2, lit), 0.2);
+-  assert.ok(brightness({ x: 10, y: 0 }, 0, lit) > 0.8);
++  assert.ok(brightness({ x: 10, y: 0 }, 0, lit) > 0.75);
+   assert.equal(brightness({ x: 0, y: 0 }, 0.5, lit), 1);
++  // No plateau: with some overall light, a light still gets brighter all the way in.
++  const along = [20, 15, 10, 5, 1].map((x) => brightness({ x, y: 0 }, 0.15, lit));
++  assert.ok(along.every((b, i) => i === 0 || b > along[i - 1]!), along.join(" "));
+ });

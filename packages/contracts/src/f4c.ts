@@ -42,6 +42,8 @@ export const LightFields = z.object({
   /** Cones: the way it shines, in degrees clockwise from east, and how wide. */
   angle: z.number().min(-360).max(360),
   spread: z.number().min(1).max(360),
+  /** W3: how it fades with distance, 0 (soft, an even glow) to 24 (sharp, a bright core like a candle); 8 is a lamp. */
+  falloff: z.number().min(0).max(24),
   /** A colour like #ffd27f. */
   colour: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   flicker: z.boolean(),
@@ -53,11 +55,11 @@ export const LightFields = z.object({
 export type LightFields = z.infer<typeof LightFields>;
 export const Light = z.object({ id: Id, fields: LightFields, revision: Revision, origin: Origin });
 export type Light = z.infer<typeof Light>;
-export const CreateLight = z.object({ fields: LightFields.partial({ kind: true, radius: true, angle: true, spread: true, colour: true, flicker: true, on: true, name: true }) });
+export const CreateLight = z.object({ fields: LightFields.partial({ kind: true, radius: true, angle: true, spread: true, falloff: true, colour: true, flicker: true, on: true, name: true }) });
 export type CreateLight = z.infer<typeof CreateLight>;
 export const ChangeLight = z.object({ fields: LightFields.omit({ level: true }).partial() });
 export type ChangeLight = z.infer<typeof ChangeLight>;
-export const LIGHT_DEFAULTS = { kind: "point", radius: 20, angle: 0, spread: 60, colour: "#ffd27f", flicker: false, on: true, name: "" } as const satisfies Partial<LightFields>;
+export const LIGHT_DEFAULTS = { kind: "point", radius: 20, angle: 0, spread: 60, falloff: 8, colour: "#ffd27f", flicker: false, on: true, name: "" } as const satisfies Partial<LightFields>;
 
 /** The frozen app's looks. */
 export const EffectLook = z.enum(["rain", "snow", "wind", "fog", "clouds", "fire", "lightning", "poison", "acid", "necrotic", "radiant", "psychic", "force", "oil"]);

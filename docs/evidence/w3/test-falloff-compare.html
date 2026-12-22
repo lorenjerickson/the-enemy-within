@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Point light falloff</title>
+<style>body{background:#0b0e14;color:#ccc;font:13px system-ui;margin:16px}figure{display:inline-block;margin:0 12px 12px 0}figcaption{margin-top:4px}pre{font-size:12px}</style>
+<div id="out"></div><pre id="prof"></pre>
+<script>
+const I=0.15, BG=[31,41,55], GLOW=[255,210,127], S=420, R=190;
+const old=t=>t>=1?0:t<=0.6?1-0.2*t/0.6:0.8*(1-t)/0.4;
+const A=t=>t>=1?0:(1-t*t)**2;
+const B=k=>t=>t>=1?0:(1/(1+k*t*t))*(1-t**4)**2;
+const cands=[["Old (shipped): 80% at 60%, then straight to 0; added and clipped at 1",old,"clip"],["A: (1 − t²)²",A,"screen"],["B: inverse-square, k = 8, windowed",B(8),"screen"],["B: inverse-square, k = 16, windowed",B(16),"screen"]];
+const bright=(f,mode)=>mode==="clip"?Math.min(1,I+f):1-(1-I)*(1-f);
+const px=(f,mode)=>{const b=bright(f,mode),dark=0.7*(1-b),ga=0.18*Math.min(1,f),a=ga+dark*(1-ga);return BG.map((c,i)=>Math.round(c*(1-a)+GLOW[i]*ga));};
+let prof="t (share of range)   "+[...Array(21)].map((_,i)=>String(i*5).padStart(4)).join("")+"\n";
+for(const [name,f,mode] of cands){
+  const c=document.createElement("canvas");c.width=c.height=S;const g=c.getContext("2d"),im=g.createImageData(S,S);
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){const t=Math.hypot(x-S/2,y-S/2)/R,p=px(f(t),mode),k=(y*S+x)*4;im.data[k]=p[0];im.data[k+1]=p[1];im.data[k+2]=p[2];im.data[k+3]=255;}
+  g.putImageData(im,0,0);g.strokeStyle="rgba(253,224,71,.5)";g.setLineDash([4,4]);g.beginPath();g.arc(S/2,S/2,R,0,7);g.stroke();
+  const fig=document.createElement("figure");fig.appendChild(c);const cap=document.createElement("figcaption");cap.textContent=name;fig.appendChild(cap);document.getElementById("out").appendChild(fig);
+  const row=[...Array(21)].map((_,i)=>bright(f(i/20),mode));
+  const lum=[...Array(21)].map((_,i)=>{const p=px(f(i/20),mode);return Math.round(0.2126*p[0]+0.7152*p[1]+0.0722*p[2]);});
+  prof+=name.split(":")[0].padEnd(21)+"\n  brightness        "+row.map(v=>(v>=0.995?"1.0":v.toFixed(2).slice(1)).padStart(4)).join("")+"\n  drawn luminance   "+lum.map(v=>String(v).padStart(4)).join("")+"\n";
+}
+document.getElementById("prof").textContent="Overall light 15%, on the level's dark background; the dashed circle is the light's range.\n\n"+prof;
+</script>

@@ -563,3 +563,132 @@ The slice is built on `slice/w2-location`, off `main`, and isn't merged without 
 1. Lift the freeze for W2.
 2. W2 ends at Location, with lighting as W3.
 3. Map generation waits for its own slice.
+
+## Proposed: slice W3, add illumination in the map editor (2026-12-22; for Loren, before any code)
+
+**The outcome:** on Location, "Add illumination" opens the map editor, which is frame 4 on page 1, already on the Lighting layer. There the GM:
+- sets the map's overall light, from dark to bright;
+- places light sources by clicking the map;
+- changes each one's range, direction, spread, falloff and flicker, and switches it on or off;
+- clicks Done to go back to Location.
+
+Once a light is on the map, Location's notice is gone. World home and the guide show "Add illumination" as done, and "Who and what lives there" comes next.
+
+**What's built:**
+1. **The map editor** (`/worlds/<w>/maps/levels/<id>/edit`):
+   - **Map:** it fills the screen over its background, panning and zooming as Location does (rule 9). The old map's right-button pan is kept, because the left button places and moves lights.
+   - **Header:** a header card with the location's name, its scale chip, a "← Location" link and Done.
+   - **Layers panel:** the old app's panel, docked on the left (the guide is in the right drawer). It lists the layers top first, as the old app does, each with show or hide, and opens on Lighting.
+   - **The other layers in W3:** they're listed and can be shown or hidden. Their editors say "Edited on the level page for now", with a link there. They aren't rebuilt in this slice.
+2. **The Lighting layer**, as in the old app (`LightingEditor.tsx`):
+   - **Overall light:** the "Global illumination" slider, from dark to bright, shown live on the map and saved when you let go.
+   - **The tool for new lights:**
+     - point or directional;
+     - range, in feet;
+     - direction and spread, for directional lights only;
+     - falloff, a slider from soft to sharp, for every light; the map follows it while it's dragged, and it's saved when it's let go (Loren, 2026-12-22: "include falloff in this slice");
+     - flicker.
+     "Click the map to place a light" uses these settings.
+   - **On the map:** each light is drawn with its range and cone. Drag a light to move it; click it to select it and change it.
+   - **The lights list:** each light with on or off, its name, and remove. Remove asks first, in the app's dialog.
+3. **The notices:** Location's "Add illumination" and World home's "… has no lighting yet" open the map editor, not the level page.
+4. **Pan and zoom:** the code shared with Location and Set the scale (`useMapView`, `ZoomControls`).
+
+5. **How light behaves is the platform's** (Loren, 2026-12-22: "how is how a light behaves any different than how sound behaves, or movement, which are platform functions, right?"):
+   - **Brightness at a spot,** from 0 to 1: the overall light, plus each light that's on and reaches the spot. A light is brightest at its centre and fades smoothly to nothing at the edge of its range, with distance as the inverse square softly cut to 0 at the range (Loren, 2026-12-22: "can we try B instead?"), as steep as the light's falloff: 0 is soft, exactly A, (1 − t²)², a lantern; 8, the default, is B as Loren chose it, a lamp; 24 is sharp, a candle, and across a beam with (1 − t²)²; this replaced the old app's 80%-at-60% curve, which drew a band and a rim), and lights combine smoothly rather than being capped at full. No light has a hard edge, directional ones included (Loren, 2026-12-22: "no hard edges, even for directional lights … a flashlight beam attenuates across its width"):
+     - a directional light fades with distance as a point light does;
+     - it also fades across its width, brightest along its direction and down to nothing at the edge of its spread;
+     - walls and closed doors block light, and the shadow's edge is softened when drawn (as backlog item 30 asks for hazards, blurring the wall clip a few pixels). This lives in `packages/engine/src/light.ts`, with tests.
+   - **On the map:** the editor and the play map draw that brightness, so a light's range, its beam's sides and its wall shadows have no hard edge. The light's true range and spread still show as a faint outline when it's selected in the editor. Backlog item 30 (softer edges on hazard areas) is the same rule for effects; it stays its own item.
+   - **What follows is the system's:** the platform makes no rule of dim light. With no system rule, any light above zero lets a token see, as today, so nothing changes in play. Each spot's brightness (the number, plus the system's own named bands if it defines them) is there for a system's rules to read. Defining those bands and rules is part of the later system designer work.
+
+**New data: one field.** Lights gain `falloff`, 0 to 24, default 8 (Loren, 2026-12-22: "include falloff in this slice"); lights saved before it read as 8, so nothing needs migrating. Their other fields (kind, at, radius, angle, spread, colour, flicker, on, name) and the level's illumination already exist in the API (F4c). The domain and API counting from W2 already treats a placed light as lighting done. The brightness in item 5 is the only engine change. Everything else is web, with tests for the editor's word and number helpers.
+
+**Differences from the old app, for Loren:**
+- **Kind names:** the new app calls a directional light a "cone". The editor says "directional", as the old app did.
+- **Units:** range is in feet, where the old app used grid squares (scale is measured, not counted in squares).
+- **Colour:** each light has a colour in the new app's data. The old editor had no colour control, so W3 shows none and new lights use the default warm colour.
+
+**Ends here** (to keep it one slice):
+- **The other 13 layers:** their editors in the map editor, one slice or more each later; the level page keeps them meanwhile.
+- **"See it as the party will"** and the token's view of the lighting come in a later slice, with placing a character.
+- **Sight and fog in play:** unchanged.
+
+**Checks:** the same as W1 and W2:
+- typecheck, the dependency check, tests and build;
+- a walkthrough in your browser pane at 1920 and 2560, on Harbour Ward only, comparing the editor with frame 4;
+- one independent UX check.
+
+**Bounds:** 5 points of the 5-hour limit, starting from today's reading.
+
+## Proposed: light effects (flicker), slice W3b (2026-12-22; a spec for review, not built)
+
+**Loren's requirements (2026-12-22), in full:**
+
+> okay, I'd like the following:
+> * "flickering" refers generally to any effect that causes a light source to be anything other than a steady glow
+> * different flickering types: brightness, temperature, on/off
+> * on/off: the light randomly turns on and off, this should include a setting for indicating favor for either the on or off state, a setting for how rapidly the state should be toggled
+> * brightness: generally translates into range, the light randomly increases and decreases in intensity, also with controls that govern frequency and duration of each change
+> * temperature: the light randomly switches to a different, selectable color or temperature, again with controls over frequence and duration
+> * light effects should be stackable, so I can have on/off combined with temperature, for example
+
+In the editor "Flicker" names the whole section, since flickering means any effect that isn't a steady glow.
+
+**What the old app does:** flicker is a yes/no on a light. Every 120 ms, each browser draws one random number for each flickering light. That number moves the light's range between 85% and 105% and its strength between 55% and 100%, together, so a flare reaches further and burns brighter. Each browser rolls its own numbers, so two players see different flicker. Flicker only changes the drawing: what tokens can see doesn't change. The new app stores the same yes/no and doesn't draw it yet.
+
+**1. A light's effects:** a list, empty by default, of effects of three kinds, in Loren's words: on/off, brightness and temperature. Each kind has its own settings.
+- **On/off:** the light goes out and comes back.
+  - **Bias:** from "mostly off" to "mostly on", the share of the time it's on.
+  - **Rate:** how often it changes, from once a minute to several times a second.
+- **Brightness:** the light swells and dims.
+  - **Amount:** how far it changes, as a share of its strength. Its range changes with it, as in the old app.
+  - **Frequency:** how often a new change starts.
+  - **Duration:** how long each change takes to happen. It eases in, so there are no jumps.
+- **Temperature:** the light switches to another colour.
+  - **Colours:** one or more, picked as colours or as temperatures: candle about 1,900 K, lamp about 2,700 K, daylight about 6,500 K.
+  - **Frequency** and **duration**, as for brightness.
+
+**How effects stack:**
+- On/off gates everything: when any on/off effect is off, the light is off.
+- Brightness effects multiply: two at 80% give 64%.
+- Temperature effects move the light's own colour to the picked colours. With more than one, the temperature effect last in the list wins. The order can be changed in the editor.
+- A light switched off in the list, or by a script, stays off whatever its effects are doing.
+
+**2. The same flicker for everyone:** an effect isn't random in each browser. It's a fixed timeline worked out from the light's id, the effect's place in the list and the time.
+- **Which time:** in play, the run's clock, kept by the server. Each browser corrects its own clock by the difference it measures over the live link. In the editor and on Location, there's no run, so the time is the browser's own clock.
+- **The result:** every player and the GM see the same flare at the same moment, and a replay shows it again exactly.
+- **Needs checking:** I haven't found a server clock in the live link yet. If there isn't one, adding it is part of W3b.
+
+**3. What tokens can see:** I propose that it changes. A light that's off reveals nothing, and a dimmer light reaches less far.
+- **Sight:** uses the same timeline, sampled every 250 ms in play, so the server and every browser agree on the same steps.
+- **Drawing:** smooth, at about 30 frames a second while anything flickers, and not at all when nothing does.
+- **What "seeing" means:** unchanged. Any light above 0 still lets a token see, as before. Only "off", and a range that shrinks for the moment, change what's in sight.
+- **Performance:** working sight out four times a second for each flickering light near tokens costs something. The light's area against the walls is cached, so only its reach changes. Drawing the soft light, a 192-cell raster per frame, could be heavy with many lights. If it is, I'd draw each light once and move and fade it each frame. I'd measure this with 10 flickering lights before shipping.
+
+**4. In the editor:** the Flicker checkbox becomes a **Flicker** section on the light, holding its effects.
+- **Add effect** picks the kind. Each effect is a row that opens to show its controls, with a remove button.
+- The map plays the effects as you change them.
+- A new effect starts with settings that look like the old app's flicker, so a GM gets a believable candle in one click.
+- The keyboard and labels follow W3's rules.
+
+**5. Data:** a light gets an `effects` list, and `flicker` goes.
+- Lights saved with flicker on get one brightness effect that matches the old app: amount 45%, range 85 to 105%, a new change every 120 ms, and changes that happen at once.
+- Lights with flicker off get an empty list.
+- That change is made when a light is read, and written back the next time the light is saved, so no data is lost.
+- Scripts that read `flicker` get "has any effect".
+- The F8 importer maps the old app's flag the same way.
+
+**6. Where it fits:** I suggest **W3b**, after W3 is merged. W3 is finished and checked, and this adds data, a shared clock and a change to sight in play.
+- **Rough size:** a little larger than W3's lighting work.
+  - The data and migration, and the timeline in the engine, with tests: small.
+  - The run clock: small to medium, depending on what the live link already has.
+  - Sight in play, on its 250 ms step: medium.
+  - The Effects editor and its live preview: medium.
+  - Drawing in play: small, but the play map draws no lighting yet (noted in W3). Showing flicker in play needs that first, so either W3b includes it or it waits for the play slice.
+
+**Questions for Loren:**
+1. Should flicker change what tokens can see, with an off light revealing nothing and a dim light reaching less far, or only how the light looks?
+2. Should the play map's lighting, which W3 doesn't draw yet, come into W3b so that flicker shows in play? Or should W3b cover the editor and Location only?
+3. When several temperature effects overlap, should the last one in the list win, or should they mix?
+4. Should a light's brightness effect be allowed to make it brighter than its set strength, or only dimmer? The old app went to 105% of the range.
