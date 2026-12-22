@@ -23,7 +23,7 @@ export type Bundle = {
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
 };
-type Step = { reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { change?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
@@ -72,6 +72,9 @@ export type Run = { events: Event[]; fired: string[]; unbound: string[]; rejecte
 /** Thrown by a reject step, caught where the handling began: a refusal stops everything the event led to. */
 class Rejected { constructor(readonly r: Rejection) {} } // unbound: rules that heard an event that doesn't carry their inputs
 
+/** A change step's target, "character.resolve": the input, and the value it holds. */
+export const splitChange = (path: string): [string, string] => { const i = path.indexOf("."); return [path.slice(0, i), path.slice(i + 1)]; };
+
 export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?: number; fold?: (e: Event) => void } = {}) {
   const depthCap = opts.depthCap ?? 50;
   // The bundle is checked whole first: one that fails isn't loaded.
@@ -96,9 +99,9 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   }
   const evaluate = (expr: string, scope: Scope) => compile(expr)(lookupIn(scope));
   /** Words with {expressions} in them, filled in. */
-  const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => String(evaluate(x, scope) ?? ""));
+  const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => { const v = evaluate(x, scope); return v && typeof v === "object" && "name" in v ? String((v as { name: unknown }).name) : String(v ?? ""); });
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "by"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -188,6 +191,15 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
             }
             // F6c3: spend a creature's resource (its reaction): the platform keeps what's spent.
             if (s.spend && !waits) (platform.spend as ((c: unknown, what: string) => void) | undefined)?.(here.subject ?? here.holder, s.spend);
+            // V2 (Loren, 2026-12-22: "Yes"): the platform's own step: a thing's value changed, as ValueChanged, which the
+            // platform folds (it keeps a thing's values); the words players see ride on it.
+            if (s.change && !waits) {
+              const [who, value] = splitChange(s.change);
+              const thing = here[who] as { attributes?: Record<string, number> } & Record<string, unknown>;
+              const from = Number(thing?.attributes?.[value] ?? thing?.[value] ?? 0);
+              const to = s.to !== undefined ? Number(evaluate(s.to, here)) : from + Number(evaluate(s.by ?? "0", here));
+              visit({ type: "ValueChanged", thing, value, from, to, told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
+            }
             if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);
           }
         };
@@ -213,5 +225,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     const total = Number(evaluate(t.result, { ...base, faces: thrown.dice.map((d) => d.value), plus: thrown.plus, mode, bonus: 0 }));
     return { dice: thrown.dice, plus: thrown.plus, total };
   }
-  return { handle, skipped, rollType, formula: (name: string) => base[name] as (...a: unknown[]) => any, lists: bundle.lists as any };
+  // V2: an event's words, filled over the system's formulas and the event (a thing by its name).
+  const words = (w: string, e: Event) => { const d = bundle.events[e.type]; return fill(w, { ...base, ...Object.fromEntries(Object.keys({ ...d?.roles, ...d?.fields }).map((k) => [k, null])), ...e }); };
+  return { handle, words, skipped, rollType, formula: (name: string) => base[name] as (...a: unknown[]) => any, lists: bundle.lists as any };
 }
