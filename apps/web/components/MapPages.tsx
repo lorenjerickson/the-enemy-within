@@ -8,7 +8,7 @@ import { LevelList, LocationForm } from "./LocationForm";
 import { LiveRefresh } from "./LiveRefresh";
 import { Card, CardGrid, Chip, EmptyState, Icon, LibraryToolbar, Section, buttonClasses } from "@wanderlust/ui";
 import { DiscoveriesHere } from "./DiscoveryPages";
-import { AddMap, NewLocationForm, ScaleStep } from "./W2Location";
+import { AddMap, LocationMap, NewLocationForm, ScaleStep } from "./W2Location";
 import { TOKEN_FEET } from "../lib/guide";
 
 /**
@@ -228,8 +228,7 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
   const scaled = !!shown.fields.pixelsPerFoot;
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden" style={{ background: shown.fields.background }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- the map as uploaded, from object storage */}
-      <img src={shown.mapUrl!} alt={`${location.fields.name}: ${shown.fields.name}`} className="absolute inset-0 h-full w-full object-contain" />
+      <LocationMap mapUrl={shown.mapUrl!} label={`${location.fields.name}: ${shown.fields.name}, its map`} background={shown.fields.background} />
       <div className="absolute left-5 top-5 flex max-w-[calc(100%-40px)] flex-col items-start gap-3">
         <span className="rounded-[8px] bg-surface-1/95 px-3 py-1">{home}</span>
         <header className="flex flex-wrap items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">

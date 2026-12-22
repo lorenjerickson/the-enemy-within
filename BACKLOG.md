@@ -257,11 +257,12 @@ systems, not add to that problem." No more code until these are fulfilled:
     - the scale chip opens Set the scale;
     - the lighting line doesn't claim "sees all of it" when the map's overall light is turned down;
     - a map that won't load says so.
+- **Pan and zoom (Loren, 2026-12-22):** "What Figma was intended to illustrate is that the map can be panned and zoomed, which is an absolute requirement, what you're seeing there is a map that has been zoomed in and panned to show a particular area, it's not cropping", and "pan/zoom was supported in the old app". Location and Set the scale now pan and zoom, as the old map did (and the play map's port, F6P4): the wheel zooms toward the pointer, 25% to 800%. Location pans with a drag; Set the scale pans with the right button, as the old editor did, and with a left drag outside the circle. Added beyond the old app: −/+ buttons, the zoom shown, "Whole map", and the keyboard (+, −, the arrows, 0). Recorded in design-principles.md, rule 9. Walked through at 1920 and 2560 (Harbour Ward only): `app-3-location-zoomed-1920.jpg` and `app-2-set-the-scale-zoomed-2560.jpg`.
+- **5 ft (Loren, 2026-12-22: "agreed"):** one token's space is fixed at 5 ft for now. It comes from the system's distance unit later, a deferred item for the system designer work.
 - **Checks:** typecheck (15/15), the dependency check, tests (14/14) and build (4/4) pass.
 - **Differences from the old app and Figma, for Loren:**
   - a new location asks for its name and its map on one page; its description and parent are under "Details and levels";
   - its first level is named "Ground level";
-  - Location draws the whole map (contain), where the Figma frame crops it to fill;
   - Location has a "← world" link that isn't in the frame;
   - "Place a character or creature" and "See it as the party will" aren't shown yet;
   - "Add illumination" opens today's level page until W3;
