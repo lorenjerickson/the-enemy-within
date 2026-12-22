@@ -1026,3 +1026,5 @@ What it leaves out (`let`, `else`, `forEach`, more than one step, actions, dice)
 3. **How the sentence is written:** frame 4 shows typed words with the system's names offered as I type. For V2 I'd build the same sentence from choices (When, if, then, told), with the script view on request, and leave free typing to a later slice. The sentence reads the same either way. Is that difference from frame 4 OK?
 4. **The sandbox without a grid** for V2 (two sample characters, an event made to happen, the log), with the grid and tokens once a rule needs places or reach: OK?
 5. **One slice or two** (V2, or V2a then V2b): I recommend one, at 7 points.
+
+**Settled (Loren, 2026-12-22: "agreed, go"):** yes to all five: "Harm past Nerve" first; `change` is a platform step; the sentence is built from choices for now (free typing later); no grid in the sandbox until a rule needs places or reach; one slice.
