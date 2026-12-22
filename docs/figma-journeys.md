@@ -121,3 +121,25 @@ The UX Researcher and UX Architect desk-reviewed the page once, against views.md
    - nothing on the spine page is under 12 px.
    - Because the style and the component are shared, the older pages' captions and chips are 12 px now too.
    - design-principles.md (rule 18 and the checklist) and visual-design.md record the minimum.
+
+## Page 2: Journey: Make a system of my own
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3057-1358 (flow starts at New system, 3057:1362). Built 2026-12-22 after Loren's "looks good,proceed" on the spine page. Same rules as the spine: a new page only, the design system only, 12 px minimum, guide in the right drawer ("Make a system of my own", five steps).
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | New system | 3057:1362 | Name; start from scratch (the platform's own concepts only) or a copy of a shared system; "Create system" |
+| 2 | Domain model · Character | 3057:1450 | Kinds on the left (platform kinds marked); the character's data; what happens to a character (events; platform events marked, rule counts); next: how characters advance |
+| 3 | Advancement | 3057:1649 | What can advance and how (an example currency, Insight, and costs); milestones and objectives in a campaign award into it |
+| 4 | Rule · Harm past Nerve | 3057:1767 | Reacts to an event; the rule text in the old app's script-editor style; values in scope; what players see; "Prove it" |
+| 5 | Rule examples | 3057:1883 | Failing example first, with expected and got; "See it in a session" disabled until every example passes |
+| 6 | System overview | 3057:2003 | Rules with no example first; kind, event, rule, example state |
+| 7 | Domain model · system in play | 3057:2130 | The SD9 notice: where a change goes live at once (no players present) and where the GM chooses now or next session |
+
+Prototype links: Create system → Domain model; "How characters advance" → Advancement; "Write a rule" → Rule; "Prove it" → Rule examples; "Back to the rule" → Rule; overview's "Add an example" → Rule examples.
+
+Example content (Saltwater, Resolve, Nerve, Omens, Insight) is a designer's own system, not a mechanic the platform assumes.
+
+Gaps in the design system (as on the spine): no input, list-row, code-block, toggle or disabled-button components; the disabled "See it in a session" is a Secondary button at 50% opacity.
+
+Review: pending.
