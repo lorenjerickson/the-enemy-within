@@ -8,7 +8,7 @@ import {
 import { validateBundle } from "../src/system/validate.ts";
 import type { Bundle } from "../src/system/interpreter.ts";
 
-const ok = <T extends { ok: boolean }>(r: T): T & { bundle: Bundle } => { assert.ok(r.ok, JSON.stringify(r)); return r as T & { bundle: Bundle }; };
+const ok = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => { assert.ok(r.ok, JSON.stringify(r)); return r as Extract<T, { ok: true }>; };
 const base = () => ok(withAttributes(copyBundle(turnOfTheCentury, "s1", "Saltwater"), [...attributesOf(turnOfTheCentury), "nerve", "resolve"])).bundle;
 const omen = () => {
   let b = ok(withKind(base(), "Omen")).bundle;
