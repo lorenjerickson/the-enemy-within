@@ -2,8 +2,11 @@ import Link from "next/link";
 import { homeLine, lobbyHref } from "../../../lib/sessionWords";
 import { api, must } from "../../../lib/api";
 import { ActionForm } from "../../../components/ActionForm";
-import { createWorld, setName } from "../../actions";
+import { setName } from "../../actions";
 import { STATUS, pinWords } from "../../../lib/runWords";
+import { buttonClasses } from "@wanderlust/ui";
+import { Guide } from "../../../components/Guide";
+import { SPINE_TITLE, spineSteps } from "../../../lib/guide";
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", gm: "GM", player: "Player", spectator: "Spectator" };
 
@@ -29,6 +32,10 @@ export default async function Home() {
   // F6P1 (the old home page): each session open or under way for one of the player's characters, with Join.
   const sessions = me.roles.includes("player") ? await client.mySessions().then((r) => (r.ok ? r.value.sessions : [])).catch(() => []) : [];
   const dashboard = isGm ? await must(await client.dashboard()) : null;
+  // W1 (Figma page 1, frame 0): a GM with no world yet, and nothing to play or watch, starts here.
+  if (dashboard && dashboard.worlds.length === 0 && sessions.length === 0 && !(mine.ok && mine.value.campaigns.length) && me.watching.length === 0) {
+    return <FirstRun name={me.name} />;
+  }
   return (
     <main>
       <header className="bar">
@@ -75,10 +82,7 @@ export default async function Home() {
               )}
             </article>
           ))}
-          <ActionForm action={createWorld} className="inline">
-            <input name="name" placeholder="World name" aria-label="World name" required maxLength={120} />
-            <button type="submit">New world</button>
-          </ActionForm>
+          <p><Link href="/worlds/new" className="button">New world</Link></p>
         </section>
       )}
 
@@ -124,5 +128,20 @@ export default async function Home() {
         </ActionForm>
       </details>
     </main>
+  );
+}
+
+/** W1: Home · first run: a welcome, one line on what a world is, and "Create a world"; the spine guide on the right. */
+function FirstRun({ name }: { name: string }) {
+  const create = <Link href="/worlds/new" className={buttonClasses("primary")}>Create a world</Link>;
+  return (
+    <div className="flex h-full min-h-0">
+      <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 className="m-0 text-display text-fg">Welcome, {name.split(" ")[0]}</h1>
+        <p className="m-0 text-body text-fg-secondary">You run games here. Everything starts with a world: the place your campaigns happen.</p>
+        {create}
+      </main>
+      <Guide title={SPINE_TITLE} steps={spineSteps(null)} action={<Link href="/worlds/new" className={buttonClasses("primary")}>Start</Link>} />
+    </div>
   );
 }

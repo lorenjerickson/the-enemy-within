@@ -1,0 +1,501 @@
+# Figma journey pages
+
+BACKLOG item W, steps 5 onward. Loren, 2026-12-21, on the decision card "Start reorganising your Figma file now, beginning with the spine?": chose "Start with the spine" ("New journey pages are added to your Figma file, and your existing pages and screens are left untouched until you approve the new ones").
+
+The views follow the approved [views.md](views.md), the guides follow [quick-start-guides.md](quick-start-guides.md), and the look follows Figma's foundations (see [visual-design.md](visual-design.md)).
+
+## Page 1: Journey: From nothing to your first session
+
+**Approved by Loren, 2026-12-22 ("looks good,proceed").**
+
+Figma: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3049-1358 (the prototype flow starts at "Home · first run").
+
+- **What was added:** one new page, with nothing else in the file changed.
+- **Frame size and order:** every frame is 1920 × 1080 (16:9), laid out in journey order. A label above each frame gives its view, its one responsibility, and how you arrive and leave.
+- **Ultrawide checks:** two frames at 2560 × 1080, one for Location and one for the GM's session.
+
+| # | Frame | Persona | What it shows | Guide |
+|---|---|---|---|---|
+| 0 | Home · first run | GM | A welcome, one line on what a world is, and "Create a world" | Right drawer: the spine, on step 1 "A system to play" |
+| 1 | New world | GM | The name field, then "Played on": shared systems as cards with one line each (Turn of the Century is selected) | Right drawer: "Build a world", step 1, marked as part of the spine's step 2 |
+| 2 | World home | GM | First missing thing first ("Harbour Ward has no map yet", with "Add the map"), then one tile each for locations, characters and creatures, character creation, items and discoveries, each with a count and what's missing | "Build a world", step 2 |
+| 3 / 3b | Location · Harbour Ward (and its ultrawide check) | GM | The map fills the screen, with its header and scale. A notice reads "no lighting yet", with "Add illumination". Below: "Place a character or creature" and "See it as the party will" | "Build a world", step 3 |
+| 4 | Map editor | GM | The map on its background, with the old app's layers panel (top first, each with show or hide), opened on the Lighting layer: global illumination (dark to bright) and light sources (point or directional, range, flicker; click the map to place one). Also the token's view, the scale measurement, and "Done" | "Build a world", step 3 |
+| 5 | Character creation | GM | The steps a player follows, and a preview "as a player will see it" | "Build a world", step 7 |
+| 6 | New campaign | GM | Name, premise, and where it starts (a world location, or add one for this campaign) | "Build a campaign", step 1 |
+| 7 | Campaign home · set-up | GM | Sections for set-up and for the party's progress (one view, Loren: "one view"). The first missing thing comes first ("Nothing moves the story yet", with "Add a discovery"), then tiles for start place, cast, discoveries, milestones and the table | "Build a campaign", step 3 |
+| 8 | Cast | GM | The world's characters, each with its role in this campaign | "Build a campaign", step 3 |
+| 9 | Discovery · The bell's ledger | GM | Where it's found, what the party learns, and a GM-only note. "What it gives" lists the objective grant first (to the party, with its reward and penalty), then ways to add knowledge, an item, a modifier or an assertion | "Build a campaign", step 4 |
+| 10 | The run's table | GM | The user roster to invite from, and the table: joined, a character waiting, invited, and "Make a character" | "Seat the table", step 2 |
+| 11 / 11b | Session (GM) · alone (and its ultrawide check) | GM | The map as one token sees it, with the unseen area in fog. Left drawer: the selected character. A roster strip. "Alone" and "End" | Right drawer tabs Planning and Guide, with Guide first (nothing is asked of the GM) |
+| 12 | Session (GM) · session zero | GM | Left drawer: what's agreed (expectations, tone, boundaries, each showing who added it) and "Mark it agreed". Roster badges: here, or adding | Guide tab first: session zero, step 1 |
+| 13 | Session (player) · first session | Player | Left drawer: my character, with what the system says matters most first. The map as my character sees it. Planning tab first: "Asked of you: roll for searching the ledger", seen by you and the GM, with "Roll" | Guide tab marked with a dot, not opened |
+
+**Prototype links:**
+
+| From | Action | To |
+|---|---|---|
+| Home | Create a world | New world |
+| New world | Create world | Location |
+| World home | Add the map, or the Locations tile | Location |
+| World home | The Character creation tile | Character creation |
+| Location | Add illumination | Map editor |
+| Map editor | Done | Location |
+| Location | See it as the party will | Session, alone |
+| Session, alone | End | Location |
+| New campaign | Create campaign | Campaign home |
+| Campaign home | Add a discovery, or the Discoveries tile | Discovery |
+| Campaign home | The Cast tile | Cast |
+| Campaign home | The table tile | The run's table |
+| The run's table | Start session | Session zero |
+
+## The map editor follows the old app
+
+Loren, 2026-12-21: "i'm not really sure I like the "make the map behave", I think this will confuse the GM, what is a misbehaving anyway? why just call the task what it is: add illumination, also note that most maps will start with a background layer and won't be constructed on a blank canvas with walls and doors. This was working very well in the old app and should be preserved."
+
+The old app's editor (legacy/apps/web, the location's map view) is the baseline:
+- The map fills the screen, drawn layer by layer over its background.
+- A docked panel lists the layers, top first: Notes, VFX, Lighting, Sounds, Hazards, Triggers, Secrets, Tokens, Structure, Tiles, Templates, Grid, Map, Background. Each has an eye to show or hide it.
+- Choosing a layer opens its editor below the list ("Lighting layer", for example).
+- The Lighting layer has:
+  - a global illumination slider, from dark to bright;
+  - light sources (point or directional), with range, direction and spread, and flicker;
+  - "Click the map to place a light", then each light listed with on or off, a name, and remove.
+
+Changed for the principles, for Loren:
+- **The task names the layer:** "Add illumination" opens the editor on the Lighting layer, so the GM doesn't pick it from fourteen layers (R1).
+- **The guide sits in the right drawer**, so the layers panel docks on the left.
+- **Everything else** is the old app's layout, tools and names.
+
+**In Figma:**
+- Loren's link points at "Next on this map", the notice on the Location frame. It now reads "This map has no lighting yet, so every token sees all of it", with "Add illumination".
+- The Map editor frame is rebuilt on the old editor's layers panel, and opens on the Lighting layer.
+- "Build a world" step 3 is now "Add illumination" in every guide.
+- Every map on the page starts from a background layer, the map image already in the file (from the Locations screens), instead of drawn room outlines. That image is a scene illustration, not a top-down map, so it's a placeholder until a real map is added.
+
+## Built from the design system, and gaps
+
+**Used as they are:**
+- the Ember & Brass variables, for every colour;
+- the Redesign text styles (Display, Heading, Body, Small, Label, Caption, Numeric);
+- the Button, Chip and Status bar components;
+- the icon set.
+
+**Gaps.** These are noted here rather than invented as new styles. Each was built from the variables and text styles:
+1. **Top bar.** The App bar component's destinations (Home, Setup, Systems, Worlds, Campaigns) are the old inventory's navigation. The journey views use a top bar with a switcher, and no section tabs.
+2. **Guide drawer.** The guide steps follow the existing quick-start panel (Home page, "Quick start · Guide in progress"), but there's no component for them.
+3. **No component yet** for any of these: an input field, a drawer, drawer tabs, a roster strip, a map surface, or tokens.
+
+## Review and what changed
+
+The UX Researcher and UX Architect desk-reviewed the page once, against views.md and the personas, with a contrast check where it was cheap.
+
+**Fixed in Figma:**
+- **Token labels:** every token now has its name under it (Location, Map editor, the sessions).
+- **Location:** "See it as the party will" is now a Secondary button, so it has more contrast.
+- **Session zero (GM):**
+  - an "Add" control sits beside the field "Add to what we agree";
+  - Maya's badge is "Here" (badges are only here, absent or GM-played, something asked, or can act now);
+  - the map is dimmed, because tonight's task is the agreement.
+- **Session (player):**
+  - the planning tab says only "You can act again once you have rolled";
+  - the left drawer links to "What we agreed at session zero";
+  - the label and value rows no longer have gaps. Empty spacer frames had been 100 px tall, and are flattened.
+
+**Left as they are, with the reason:**
+- **World home's banner** stays as designed. This frame shows the state before a first campaign's minimum is met. Once it's met, views.md's "first missing thing" rule makes the banner the next thing, "Start a campaign".
+- **Text size:** the reviewer read about 9–10 px from half-scale screenshots. The frames use the Redesign styles (Small 12 px, Body 13 px, and Caption 10 px for labels only), and the look is fixed. A minimum size or contrast change is a design-system question for Loren, not a journey-page change.
+- **The guide tab first in session zero:** this follows "Which tab is shown first" in quick-start-guides.md (a step is waiting and nothing is asked of the GM).
+- **The fog's hard edge:** a placeholder for what a token sees. The real edge comes from the map's structure and lighting.
+- **Reopening the guide:** "Hide guide" collapses the drawer to the panel icon in the top bar. That collapsed state isn't drawn yet.
+
+**Loren's answers (2026-12-21):**
+1. **Map scale:** "squares are irrelevant, scale is determined by taking a measurement on a map level that corresponds to the space a token should take up (5 ft)". In Figma:
+   - the grid squares are removed from every map on the page;
+   - Location's scale reads "one token's space = 5 ft (measured)";
+   - the Map editor shows the measurement: drag across the space one token takes up, then say what it is in the system's distance.
+   - use-cases.md (GP2), views.md (Location) and quick-start-guides.md now say the same.
+2. **Text size:** "10px is too small, 12px min". In Figma:
+   - the design system's Caption style is raised from 10/14 to 12/16;
+   - the Chip label text is raised from 11 to 12 px;
+   - nothing on the spine page is under 12 px.
+   - Because the style and the component are shared, the older pages' captions and chips are 12 px now too.
+   - design-principles.md (rule 18 and the checklist) and visual-design.md record the minimum.
+
+## Page 2: Journey: Make a system of my own
+
+**Accepted by Loren, 2026-12-22 ("go").** The coordinator's picks on the two questions stand as defaults, open to Loren's revision:
+1. Advancement starts with the designer choosing how advancement works. "Award a currency, then spend it" is one option among others (milestones raise a level, advance what you use, describe my own), not the only model. This is drawn on the Advancement frame.
+2. The three noted details wait for a later pass (deferred, below).
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3057-1358 (flow starts at New system, 3057:1362). Built 2026-12-22 after Loren's "looks good,proceed" on the spine page. Same rules as the spine: a new page only, the design system only, 12 px minimum, guide in the right drawer ("Make a system of my own", five steps).
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | New system | 3057:1362 | Name; start from scratch (the platform's own concepts only) or a copy of a shared system; "Create system" |
+| 2 | Domain model · Character | 3057:1450 | Kinds on the left (platform kinds marked); the character's data; what happens to a character (events; platform events marked, rule counts); next: how characters advance |
+| 3 | Advancement | 3057:1649 | What can advance and how (an example currency, Insight, and costs); milestones and objectives in a campaign award into it |
+| 4 | Rule · Harm past Nerve | 3057:1767 | Reacts to an event; the rule text in the old app's script-editor style; values in scope; what players see; "Prove it" |
+| 5 | Rule examples | 3057:1883 | Failing example first, with expected and got; "See it in a session" disabled until every example passes |
+| 6 | System overview | 3057:2003 | Rules with no example first; kind, event, rule, example state |
+| 7 | Domain model · system in play | 3057:2130 | The SD9 notice: where a change goes live at once (no players present) and where the GM chooses now or next session |
+
+Prototype links: Create system → Domain model; "How characters advance" → Advancement; "Write a rule" → Rule; "Prove it" → Rule examples; "Back to the rule" → Rule; overview's "Add an example" → Rule examples.
+
+Example content (Saltwater, Resolve, Nerve, Omens, Insight) is a designer's own system, not a mechanic the platform assumes.
+
+Gaps in the design system (as on the spine): no input, list-row, code-block, toggle or disabled-button components; the disabled "See it in a session" is a Secondary button at 50% opacity.
+
+Review (UX Researcher and UX Architect, one sonnet agent, from the page description and two screenshots, against the system designer persona, the SD use cases and views.md):
+- **Fixed:**
+  - Rule shows the rule in plain words (when / if / then), with the script view only on request.
+  - Rule examples' failure is now a real one: Resolve 4, Nerve 2, harm 2, expected 3, got 4, because the rule reads "more than". Every example now states its starting Resolve.
+  - The guide drops "Continue" and "Done" wherever the page already offers the next action. Rule examples and System overview say what's left (1 failing example, 1 rule with no example).
+  - The system-in-play frame has no first-run guide, and the notice has no extra button.
+  - Character is marked as a platform kind, as New system says. "Stand-in" is replaced by "including the ones the GM places".
+  - Advancement says award-then-spend is the designer's choice and Insight is their own data.
+  - System overview's event with no rule offers "Write a rule".
+- **Deferred to a later pass (Loren's "go", 2026-12-22):**
+  - Advancement's add and edit controls.
+  - Overview column headers, ordering failing rules first, all events listed, and rows opening the Rule.
+  - Domain model's related kinds shown as links, and event rows expanding to who takes part and what they carry, with "Open rule".
+
+## Page 3: Journey: After the session
+
+**Accepted by Loren, 2026-12-22 ("very good, now \"at the table\"").** The two questions are settled as drawn:
+1. Each player's version is the shared recap plus what only their character knew (GA6, Loren's earlier confirmation).
+2. The example data stands: Maya plays Wren Ashdown, Jonas plays Ilse, Sam plays Tobin Reed.
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3061-1613. Flows start at Recap (the GM) and Recap (player). Built 2026-12-22 after Loren's "go". The same rules apply:
+- a new page only, built from the design system only;
+- 12 px minimum text;
+- guides in the right drawer: "Wrap up tonight" and "Prepare for where the party is heading".
+
+The old app has no recap or session plan. The objectives on Campaign home settle as in its story screen: Succeeded or Failed, with the reward or penalty.
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | Recap · Session 4 | 3076:1053 | Tonight's log on the left, in the order it happened, with GM-only entries marked. The draft, written from the log, with what was left out named. Each player's version. My note. "Share the recap" |
+| 2 | Recap (player) · Maya | 3061:1758 | The shared recap, and Maya's own version to revise (the GM sees it, the other players don't). No secrets, no other player's version |
+| 3 | Consequences | 3061:1806 | Changes proposed from the log, each with its source, for this campaign's world only: apply or dismiss |
+| 4 | Campaign home · after Session 4 | 3061:1917 | Where the party stopped. Open objectives, with Succeeded or Failed. What they've discovered, milestones, what they set in motion. "Plan the next session" |
+| 5 | Session plan · Session 5 | 3061:2035 | Likely scenes, proposed from the objectives and discoveries, each with its location and characters, and its warning and fix ("Add its map", "Set up the encounter"). Open objectives and my notes beside them |
+
+Prototype links:
+- "Share the recap" → Consequences;
+- "Apply" → Campaign home;
+- "Plan the next session" → Session plan;
+- "Back to the story" → Campaign home.
+
+The prep guide's step 3 ("Get those scenes ready") happens in each scene's Location or Discovery, which are already drawn on the spine page.
+
+Review (UX Researcher and UX Architect, one sonnet agent, from five screenshots, against the GM and player personas, GA1, GA2, GA5–GA7, GP17–GP19, GR9, views.md and the two guides). All eight findings were fixed:
+1. **Roll visibility:** Wren's tide-mark reading came from a roll seen only by her player and the GM. It is now left out of the shared recap and appears only in Maya's version, marked "Only in your version".
+2. **Players' versions before sharing:** each is shown as a preview (the shared recap plus what only that character knew). Players add to theirs after sharing.
+3. **Characters, not players, act:** the log and the recap name characters (Wren Ashdown, Ilse, Tobin Reed). Version rows read "Character · player". The new names follow the spine page: Wren Ashdown and Jonas · Ilse. Maya playing Wren and Sam playing Tobin Reed are this page's assumption.
+4. **Log copy:** "Select an outcome to correct it". "Seen by Maya (Wren) and you", not "the GM". No use-case ids on screen.
+5. **Optional guide steps:** shown as skipped, not done, and the count no longer includes them.
+6. **Consequences:**
+   - each change says what changes, with before and after;
+   - applied changes offer "Undo";
+   - "Apply" no longer leaves the view, and Campaign home opens only once none are left.
+7. **Campaign home:**
+   - each open objective shows what Succeeded and Failed give;
+   - the milestone shows what it awarded.
+8. **Session plan:** each scene says why it was proposed ("from: …") and can be removed.
+
+## Page 4: Journey: At the table
+
+**Accepted by Loren, 2026-12-22 ("go").** The coordinator's picks on the two questions stand as defaults, open to Loren's revision:
+1. The GM can play a round before everyone is ready. It's an override with a confirm, "Play now anyway…", which says who will do nothing this round. It is drawn on the Encounter frame.
+2. The roster shows exceptions only, with no "Here" badge.
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3064-1358 (flow starts at Open tonight's session, 3064:1362). Built 2026-12-22 after Loren's "very good, now "at the table"". Same rules as before.
+- **Layout:** each frame is Session (GM). The map fills the middle, on its background. The left drawer holds the GM panel, or the selected character's or outcome's context. The right drawer has two tabs, Planning and Guide, and the guide tab holds the task's step strip. The roster floats on the map with badges only.
+- **Based on the old app's play screen** (legacy/apps/web/app/(play)/play):
+  - rounds where each side plans and the round plays out when everyone is ready ("Ready" and "Still planning");
+  - its improvisation choices;
+  - "End encounter".
+- **Dice:** players roll their own dice. The GM sees one result line per player, never dice. Visibility is only blind, or seen by the player and the GM.
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | Open tonight's session | 3064:1362 | Strip "Start". Where they left off; the recap shown to the table; Sam is absent, so Tobin Reed is offered as GM-played, and starting confirms it |
+| 2 | Set the scene | 3064:1446 | Strip: where, then reveal. A planned scene (the bell tower); "Reveal to the party" |
+| 3 | Ask for a roll | 3064:1531 | Strip: who, then what (from a Saltwater rule), and who sees the result (seen by the player and me, or blind). The GM panel's roll results: one line per player, with "Why" |
+| 4 | Outcome explained | 3064:1636 | The left drawer shows the rule, the roll and the sources. "Correct" adds to the log, never rewriting it |
+| 5 | Improvise | 3064:1734 | Strip: what, then where. The old app's five choices; placing an area with what they're told happens |
+| 6 | Encounter · round 2 | 3064:1830 | My side in the left drawer, each with what it plans. Planning shows the system's order of play, round readiness, "Play the round" and "End encounter". Roster badges show who's ready |
+| 7 | Aftermath | 3064:1933 | Who's down, who's hurt, what was won or lost; "Back to the story" |
+| 8 | Reward progress | 3064:2016 | Strip: the milestone or objective, then confirm. Each character's award from the system's advancement |
+| 9 | A roster member's view | 3064:2112 | Clicking Wren in the roster opens her view in the left drawer: what she sees, and what's asked of her. "Back to the GM panel" |
+| 10 | Ultrawide check (2560) | 3064:22xx | The map takes the extra width; the drawers keep their size |
+
+Prototype links:
+- Start → Set the scene
+- Reveal → Ask for a roll
+- Why → Outcome explained → Back
+- End encounter → Aftermath
+- Back to the story → Reward progress
+- Roster view → GM panel
+
+Gaps in the design system:
+- no tabs, roster, token or step-strip components (the step strip is a row of chips);
+- token name labels on the map are not drawn on this page.
+
+Review (UX Researcher and UX Architect, one sonnet agent, from four screenshots and the page description, against the GM persona, GR1–GR18, Session (GM) and the at-the-table strips). All eight findings were fixed:
+1. **Open tonight's session:** the log is empty and "End session" is hidden until the session starts.
+2. **Encounter count:** the round counts every character and my side ("6 of 9 ready").
+3. **"Play the round":** it is disabled ("Plays when everyone is ready"), as in the old app.
+4. **"Who I act for":** this list includes GM-played Tobin Reed as well as my side. Tonight's log and roll results stay in the GM panel.
+5. **Planning actions:** Planning has the actions themselves ("Ask for a roll", "Improvise", "Start an encounter", "Reward progress"). The strips only walk the GM through them.
+6. **Ask for a roll, once sent:** the request shows as sent and can't be sent twice. Results show only the outcome ("succeeds"), and the roll itself appears only in the explanation (GR8).
+7. **Roster:** it is docked in the top bar, off the map, with six players. Each shows at most one badge, and only for exceptions (absent, GM-played, asked to roll, ready or still planning), never "Here".
+8. **A roster member's view:** the main map shows what Wren sees ("Viewing as Wren Ashdown", with what she can't see dimmed). The drawer keeps who she is and what's asked of her.
+
+The three added players (Bram Holt, Odile, Kestrel) make the party of six that GR2 describes. Their players aren't named.
+
+## Page 5: Journey: Player
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3067-1589. Flows start at Home with the session started (weekly) and at Joining late. Built 2026-12-22 after Loren's "go". Same rules as before.
+
+Session (player) layout:
+- the map as the character sees it, with what they can't see dimmed;
+- the left drawer is my character, with what the system says matters most first;
+- the right drawer has Planning and Guide.
+
+It is based on the old app's player screen: the 3D dice, the roll prompt with its source named, the character sheet, and the journal on the character.
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | Home · session started | 3067:1593 | "Your GM has started the session" with Join (one step); last time's recap |
+| 2 | Session (player) · you can act | 3067:1634 | Wren's sight. Her character: Resolve and Nerve first, what she carries, omens. Planning: only valid actions, each saying what it needs and how it works, with a suggested chain |
+| 3 | Asked to roll | 3067:1721 | The request first in planning, kept until answered, with its source named and "Seen by you and your GM". The player's own 3D dice on the map |
+| 4 | Blind roll | 3067:1795 | "This is a blind roll for GM's eyes only". The player still rolls |
+| 5 | Why it happened | 3067:1870 | The left drawer: the rule, what happened, and the change now (Resolve 4 → 3) |
+| 6 | Take my advancement | 3067:1952 | Strip: choose, then confirm. The award and the balance; choices from the system's advancement, with what's unaffordable shown |
+| 7 | Journal · Wren Ashdown | 3067:2037 | Discoveries (recorded when revealed, with my note), my recap versions, my own entries; "Write an entry" |
+| 8 | Joining late | 3067:2102 | Sam takes Tobin Reed from the GM at once. What's asked of Tobin is handed over. "Since you last played" catch-up |
+| 9 | Reconnected | 3067:2179 | "You're back where you were. Nothing asked of you was lost." |
+| 10 | Ultrawide check (2560) | 3067:22xx | The map takes the extra width |
+
+Prototype links: Join → Session; Roll → Why it happened → Back to my character.
+
+Gaps in the design system:
+- no dice, fog or sight components (the dice are drawn shapes, and the sight is a dimmed overlay);
+- no journal-entry component.
+
+Review (UX Researcher and UX Architect, one sonnet agent, from four screenshots and the page description, against the player personas, PW1–PW14, PL1–PL3, Session (player) and the player strips):
+- **Fixed:**
+  1. **Moving:** my token is ringed and labelled ("Wren (you)"), with "Drag your token to move: the path and what it costs show as you drag" (PW7). "You can act now" says why.
+  2. **Sight:** what the character can't see is opaque, not faintly dimmed. Only her sight is visible (PW2).
+  3. **Action wording:**
+     - "Climb" no longer reveals the stair's harm, only "You'll be asked to roll (Saltwater: Climbing under pressure)";
+     - the suggested chain reads "Light the lantern first: you'll see the stair when you climb".
+  4. **Roll requests:** they say what is rolled ("one die, as Saltwater's rule asks") and who sees it. The blind request adds "Neither the dice nor the result are shown to you".
+  5. **Journal:**
+     - the recap entry shows its opening line, with my addition beneath it and "Open recap" (editing stays in Recap (player));
+     - each entry has its own "Add a note" or "Edit".
+  6. **Joining late, Tobin's own data:** Tobin has his own values, items, omens and discovery.
+  7. **Joining late, the catch-up:**
+     - the handover comes first, with "Seen by you and your GM";
+     - the catch-up covers only what Tobin saw or was told, links the recap, and ends with "Hide catch-up".
+- **Left as it is, for Loren:**
+  8. **Why it happened:** it still opens in the left drawer, as an outcome does for the GM (GR8), and says it opened from Resolve. For a blind roll it shows only what the character noticed. The reviewer suggested an expandable line under Resolve instead.
+
+## All five pages approved
+
+Loren, 2026-12-22: "pages are approved, go". The player page's two questions take the coordinator's defaults, open to Loren's revision:
+1. "Why it happened" is a line that expands under the value that changed, so the character stays in view. This is drawn on frame 3067:1870.
+2. A late joiner sees what's asked of them first, then the catch-up. This is drawn, and views.md is updated to match.
+
+Figma's journey pages are the source of truth for UI/UX again. AGENTS.md, visual-design.md, working-agreement.md and BACKLOG W record it.
+
+**Archived (proposal step 1, done 2026-12-22):**
+- The page order is now the five journey pages, then "Design system" (formerly Setup), then "Archive · Home", "Archive · Systems", "Archive · Worlds", "Archive · Campaigns" and "Archive · Missing".
+- Their frames are untouched and nothing was deleted.
+- Undo: rename and reorder the pages.
+
+## Proposal: archive the old pages, then Figma is the source of truth again
+
+These are proposals only. Nothing changes in Figma or in the repository until Loren approves.
+
+**1. Archive the old inventory pages, without deleting anything.**
+- Rename the old pages to "Archive · Home", "Archive · Systems", "Archive · Worlds", "Archive · Campaigns" and "Archive · Missing", and move them after the journey pages.
+- Their frames stay exactly as they are, for reference and for the old app's importer (F8).
+- Setup stays where it is: it holds the design system (variables, text styles, Button, Chip, icons), which every journey page uses. Rename it to "Design system".
+- Undo: rename the pages back and move them to the top.
+
+**2. Close the design-system gaps the journey pages found, before any code.**
+- These parts are drawn by hand on the pages, and become components on the design-system page:
+  - top bar with switcher;
+  - guide drawer and step strip;
+  - drawer tabs;
+  - input field;
+  - list row;
+  - roster member;
+  - map token with name label;
+  - sight and fog;
+  - 3D dice;
+  - journal entry;
+  - disabled button.
+- Then swap the journey pages' hand-drawn parts for instances.
+
+**3. Then make Figma the source of truth again, once Loren approves all five journey pages.**
+- Update AGENTS.md, docs/visual-design.md and BACKLOG item W, closing step 9 and recording the approval. Figma becomes the source of truth for layout, navigation and screens, organised by journey pages, as well as its aesthetic.
+- Carry forward the deferred details: Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows.
+- Item 10 (every UI/UX choice reviewed with agents) continues for each new page or change.
+- Code starts only after that, slice by slice, from the approved journey pages.
+
+## Components (proposal step 2, 2026-12-22)
+
+On the "Design system" page, section "Components · journeys (2026-12-22)", in the design system's variables and text styles:
+- **Top bar / Desktop:** Context and Initials.
+- **Guide step:** Done, Current, Todo and Skipped; Label and Number.
+- **Drawer tab:** Active and Inactive.
+- **Input:** Default and Focus; Label and Value.
+- **List row.**
+- **Roster member:** Default and Selected; Name, Initial and a Badge chip.
+- **Map token:** Default, Me and Selected; Name.
+- **Sight overlay:** a placeholder gradient.
+- **Die (3D, player's roll).**
+- **Journal entry:** Discovery, Recap and My entry.
+- **Button · disabled.**
+
+**Swapped into the journey pages:**
+- top bars without extra parts: 26;
+- guide steps: 131;
+- drawer tabs: 36;
+- roster members: 60;
+- journal entries: 3.
+
+**Two frames rebuilt:** the swap matched two whole frames by name ("Recap · Session 4" and "Discovery · The bell's ledger") and replaced them.
+- Discovery is rebuilt from its original build script, now 3075:806.
+- Recap is rebuilt with its review fixes, now 3076:1053.
+- Their prototype links are restored, and no link on the spine page points at a missing frame.
+
+**Still hand-drawn, to swap later:**
+- session top bars, which carry a state chip, the roster and "End session" (the top bar component has no slot for these);
+- inputs, list rows, map tokens, sight and dice inside frames;
+- disabled buttons, which are still opacity overrides.
+
+## Finishing the swaps (2026-12-22)
+
+Loren chose "Finish the swaps first" on the card "What comes next: finish the component swaps, or lift the code freeze?". Loren, 2026-12-22, on the two rebuilt frames: "recap and discovery look fine".
+
+**Before swapping:**
+- I saved a Figma version: "Before finishing component swaps (2026-12-22)".
+- This time the swaps matched parts by type and structure inside frames, never whole frames by name.
+- Frame counts and prototype links were checked on each page before and after. The counts are unchanged and no link is broken.
+
+**New and changed components** (Design system page, section 3072:2250):
+- **Top bar / Session (3077:4000):** Context, Initials, Show roster, Show End session and Show search. A State chip and six roster members are overridden per frame, and unused members are hidden.
+- **Input:** fills its width and wraps. A new Multi-line variant (3079:4566) is for long values.
+- **Die:** now shows a face. Settled shows four pips; Rolling shows three pips, blurred.
+
+**Swapped:**
+- **Top bars:** 22 session and other top bars. The state chip, roster, End session or Done, search and avatar are carried over, along with the prototype links on their buttons.
+- **Tokens:** 65 tokens, each keeping its colour. Tokens named "me" use the Me variant.
+- **On the player page:** 8 sight overlays and 2 dice.
+- **Disabled buttons:** 3.
+- **Inputs:** 6, on the spine page.
+
+**Fixed after a quick visual check** (one read-only reviewer, 6 findings):
+- The dice were blank boxes; they now have faces.
+- "Asked to roll" showed two dice while its card says "You roll one die"; it now shows one.
+- The roster member's view dimmed the whole map, with Wren's token under the dim. It now uses the sight overlay, and Wren's token sits above it as "Me".
+- The "Wren (you)" label is moved above her token in all eight player maps.
+- The map editor's slider label "bright" was clipped; it now fits.
+
+**Left as they are, for Loren:**
+- The GM-alone session's fog is a hard-edged half of the map. It was drawn that way and is not a swap artefact.
+- The disabled "Sent: 1 of 2 answered" button carries status at low contrast. A status line beside an enabled or absent button may read better.
+
+**Still hand-drawn:** list rows. They carry an avatar, a title and subtitle, and trailing actions or chips, and the List row component (label and meta) would lose these. They need a list row with an avatar and a trailing slot.
+
+## Proposed: the first code slice (for Loren's approval; code stays frozen until then)
+
+**The outcome:** a GM signs in with no world, creates a world on a shared system, and lands on World home. World home shows what is missing first. The guide in the right drawer shows where they are in "From nothing to your first session". This is the spine's steps 1 and 2 up to the first missing thing: frames 0 (Home · first run), 1 (New world) and 2 (World home) on page 1.
+
+**Views:**
+1. **Home · first run.** A welcome, one line on what a world is, and "Create a world".
+2. **New world.** The name, then "Played on": the shared systems as cards with one line each.
+3. **World home.** The first missing thing first, then tiles for locations, characters and creatures, character creation, items and discoveries, each with a count and what's missing.
+4. **The right-drawer guide**, on every view. Its steps are done, current, to do or skipped, worked out from the data. It can be hidden.
+
+**Every tier:**
+- **domain:** a world names its system.
+- **db:** the world's system.
+- **api:** the world routes return the system and what's missing.
+- **web:** the three views and the guide, in `apps/web`, using `packages/ui`.
+
+Today no world records which system it uses (use-cases.md, the spine, step 1). This slice adds that record, as GP1.
+
+**Figma components mapped to code** (`packages/ui`, extended rather than replaced):
+
+| Figma component | Code |
+|---|---|
+| Top bar / Desktop and / Session | Shell's top bar (the session variant is not needed in this slice) |
+| Guide step and the right-drawer guide | a new Guide drawer in `packages/ui` |
+| Drawer tab | the drawer's tabs |
+| Button and Button · disabled | Button, with a disabled state |
+| Chip | Chip |
+| Input | Form's field |
+| List row and the tiles | Lists |
+
+The Ember & Brass colours and type styles map to `theme.css` and `tokens.ts`.
+
+**Acceptance criteria** (from the spine guide, GP1, GP22 and the design rules):
+1. A GM with no world sees Home · first run, and the guide is on "A system to play".
+2. **New world:**
+   - lists the platform's shared systems as cards with one line each (today Turn of the Century);
+   - "Create world" is disabled until there is a name and a system;
+   - the created world records its system.
+3. **World home:**
+   - names the first missing thing first, with one action (for a new world: no locations yet, "Add a location");
+   - shows the tiles with counts and what's missing;
+   - in the guide, "A system to play" is done and "Build the world" is current.
+4. The guide's progress comes from the data, not from clicks. Hiding the guide keeps it hidden on the next view.
+5. **Design rules:**
+   - domain words only;
+   - no mechanic the system doesn't define;
+   - no text under 12 px;
+   - laid out at 1920 × 1080, and checked at 2560 × 1080;
+   - matches frames 0–2 in Figma.
+6. World creation behaves as in the old app (`legacy/apps/web`), unless Loren approves a difference.
+
+**Verification:**
+- unit tests for the guide's progress;
+- API tests for creating a world with a system and for what's missing;
+- a Playwright journey from Home to New world to World home, at both sizes;
+- a visual comparison with Figma frames 0–2;
+- one independent UX check.
+
+Release readiness means `pnpm test`, `pnpm typecheck` and `pnpm build` pass. Deploying is separate.
+
+**Not in this slice:**
+- Location, the map editor and placing a character (slice 2);
+- character creation, the campaign, the table and the session;
+- importing old data (F8).
+
+**To confirm with Loren:**
+1. Lift the freeze for this slice only.
+2. The slice boundary: does it end at World home, or include adding the first location?
+3. Is Turn of the Century the only shared-system card for now?
+
+## Slice W1: Loren's approvals and matching the Figma frames (2026-12-22)
+
+Loren, 2026-12-22, "approved" two things:
+- **Creating a world:** it asks for a name and a system on its own page, then lands on World home. The old app used a name-and-description form on the dashboard.
+- **The guide's temporary stand-ins:**
+  - a map counts as lighting done;
+  - creatures count as "who lives there";
+  - professions count as character creation.
+
+  Each stand-in is replaced once its real feature exists.
+
+Loren chose "Use my signed-in browser pane" for the walkthrough, so no test sign-in is added.
+
+**Matching the frames** (branch `slice/w1-world-home`):
+- **The top bar** now has the context switcher from the "Top bar / Desktop" component. It names the world you're in and opens All worlds to switch. Search is left out, because the app has no search yet and a control that does nothing would mislead.
+- **World home** is laid out on its own, as frame 2 shows it, without the world's side navigation and its Rename and Versions header. Every other world page keeps both, one click away through any tile. The frame doesn't show where Rename and Versions go on World home itself.

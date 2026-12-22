@@ -11,3 +11,4 @@ export type { LinkComponent } from "./link.ts";
 export * from "./Shell.tsx";
 export * from "./Library.tsx";
 export * from "./Editor.tsx";
+export * from "./Guide.tsx";

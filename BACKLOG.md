@@ -1,5 +1,11 @@
 # Backlog
 
+> **2026-12-21 (Loren): parity work paused; no more code until item [W](#item-w) is done.** Loren could no longer try
+> new features (darkvision on a token in a level needed too much set-up to test), and a walkthrough from a new world
+> to a party ([docs/ux-assessment-2026-12-21.md](docs/ux-assessment-2026-12-21.md), on branch docs/ux-assessment)
+> showed the core path can't be completed. Every persona's workflows are being reinvented first. F6c4 (m/f6c4) is
+> built, tested and held unmerged.
+
 > **Deprecated 2026-12-17 (Loren); sorted 2026-12-18.** Work in progress Loren approved to finish is under [Approved](#approved); every other item deprecated on 2026-12-17, the rest of the green-field plan included, is under [Proposed](#proposed) and isn't to be picked up until approved. Loren's reason, after a play test (new world, location hierarchy, a level at a leaf location): the experience a GM or player actually has was lost while lifting the old app's features over wholesale, with a dozen basic quality-of-life failures on that one path. Any new work starts from a small use case Loren states (for example "the GM invites a new player to join a campaign by email"), done exactly as stated, judged by the GM's or player's experience, and nothing more. Where things stand: main has F6a and U3c and earlier; branch m/f6 holds F6b1 and F6b2 (the play screen and free movement), committed and tested but unmerged, and left as they are.
 
 All work, done and to do, is tracked here: one row per item, its write-up under [Details](#details) by ID. [docs/productization.md](docs/productization.md) holds the productization strategy only; its work is the **P** rows here.
@@ -9,6 +15,10 @@ All work, done and to do, is tracked here: one row per item, its write-up under 
 **Statuses:** Approved, Proposed, Tier 1–4 (Next marks the one being worked on), Stopped, Superseded, Descoped; before 2026-12-08: In progress, Next, Queued, After productization, Later. **Tracks:** Green-field, Productization, Feature, Code health, Maintenance, Art, Docs. **IDs:** G… and F… are the green-field plan's milestones.
 
 ## Approved
+
+| ID | Title | Track | Status | Updated | Notes |
+|---|---|---|---|---|---|
+| [W](#item-w) | Reinvent every persona's workflows | Product design | Approved, next (2026-12-21) | 2026-12-21 | Loren, 2026-12-21. No code until it's done; see the write-up. Held meanwhile: F6c4, built and tested, unmerged on `m/f6c4`; the play map's darkness and darkvision mask, parked. |
 
 In-progress work Loren has approved, to finish (2026-12-18, Loren). F6: F6a, F6b1 and F6b2 merged into main 2026-12-18; **F6b3 (interrupted movement waits for the GM) merged into main 2026-12-18** (it also ends the players/sight import cycle that failed the deploy's pnpm deps at 6c885ea2): a walk cut short by a trigger or hazard it enters, a level link it reaches or a creature coming into view (engine walkStops.ts) stops there and is held; the GM settles the holds in order (Carry on, Stop there, Step in with a note), and a held player sees "Waiting for the GM". Checks: engine 6 new tests, API F4e on both stores, web words test; typecheck 15/15, deps 0 errors. Not checked in the browser (needs Loren's sign-in). F6b4 goes in three parts (Loren, 2026-12-19): **F6b4a ("Go to …?" on a level link, E5) merged into main 2026-12-19:** a walk that reaches a level link stops on it and asks whoever moves the token "Go to [level]?" (Go, Stay) instead of holding it for the GM (Loren's choice); Go puts the token on the other level, on the link there that leads back (else the same spot), and a player's map becomes that level; walking on is staying; the GM answers for creatures in "Waiting for you", or for any picked token; the log says reached, went or stayed. Checks: API F4e on both stores, web words test; typecheck 15/15, deps 0 errors, 1,366 tests (0 fail), build 4/4, api and web Docker builds. Not checked in the browser (needs Loren's sign-in). Left out: the GM choosing which level they see, where everyone is, a split party (row 63). **F6b4b (pings, E11) merged into main 2026-12-19:** as the old app had it (Loren asked why it first used a Ping button): press and hold on the map for half a second without moving (moving 6 px or letting go cancels; a quick click stays a move), the GM and players while a session is on, spectators not; everyone shown that level sees two growing rings, a dot and the pinger's name (their own as "You") for 3 seconds, the GM's yellow and players' blue, the same size at any zoom. Differences: a player pings only where their character can see; the GM's log says "… pinged a spot". Checks: API F4e on both stores, web words test; typecheck 15/15, deps 0 errors, 1,367 tests (0 fail), build 4/4, api and web Docker builds. Not checked in the browser (needs Loren's sign-in). Left out: map effects played by scripts (F6d). **Parity with the old app (2026-12-19, Loren: the old app is the functional spec):** [docs/spec/f6-parity.md](docs/spec/f6-parity.md) lists how F6a–F6b4a differ from it: 31 bugs to fix, 17 approved, 6 known losses; none fixed yet. Then F6b4c (standing orders) and F6c–F6g as planned in [docs/spec/f6-tasks.md](docs/spec/f6-tasks.md), with Y, 58, 57 and 48 inside them. U3: U3a–U3c merged; U3d (the Atlas map editor) left, planned in docs/spec/u3d-tasks.md.
 
@@ -209,6 +219,57 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [4](#item-4) | Health form duplicated | Code health |  |  | Done (HealthFields, parseHealthForm). Health dock tool and character page each have their own fields and number parsing: one HealthFields component… |
 
 ## Details
+
+<a id="item-w"></a>
+### W. Reinvent every persona's workflows
+
+2026-12-21 · Approved (Loren). "This project exists to solve an overabundance of QoL issues with current VTT RPG
+systems, not add to that problem." No more code until these are fulfilled:
+
+1. A detailed definition of each persona in the product, in `docs/personas.md`.
+2. A definitive set of use cases for each persona ("As a GM I want to do X so that I can Y").
+3. Every use case with more than one step has a visible, navigable quick-start guide.
+4. The UI anticipates the most important task along each user journey.
+5. Zero unnecessary clicks or state transitions.
+6. Every view presents all the context its task needs.
+7. Every view has a single responsibility; a different responsibility loads a different view.
+8. Figma's design aesthetic is followed strictly, but Figma is not the source of truth for UI design until Loren
+   approves the new designs.
+9. Figma is reorganised around user journeys, not an inventory of screens.
+10. Every UI/UX design choice is reviewed with the relevant agents, with supporting persona context.
+11. When Loren approves the Figma designs, Figma is the source of truth for UI/UX again.
+
+**Freeze lifted for slice W1 only (2026-12-22).** Loren chose "Lift it for this slice" on the card "Lift the code freeze for the first slice: create a world, land on World home?" ("I build spine frames 0 to 2 on a branch, with tests, a browser walkthrough and a Figma comparison, then bring it to you before merging"). Scope: the plan in docs/figma-journeys.md, "Proposed: the first code slice". It ends at World home, and Turn of the Century is the only system card (the coordinator's defaults, not objected to). Branch `slice/w1-world-home`. Not merged without Loren. All other code stays frozen. Bounds for this request: 5 points of the 5-hour limit (baseline 7%, so stop at 12%), one implementation agent and one independent UX check.
+**Status of W1:** built on `slice/w1-world-home`, not merged; browser walkthrough done 2026-12-22 (below), waiting for Loren's merge.
+- **Built:** domain `packages/domain/src/spine.ts` (the spine and "Build a world" worked out from data); db migration 0020 (`world.system_id`, existing worlds get Turn of the Century, no default after); api `GET /systems`, `POST /worlds` with `systemId` (a shared system, Turn of the Century when none is named), `GET /worlds/:w/home` (`apps/api/src/w1.world-home.ts`); web Home · first run, New world (`/worlds/new`), World home (the world overview page replaced), the guide drawer (`packages/ui/src/Guide.tsx`, hidden state in the `wl-guide` cookie) on Home first run, New world and every world page. Chip text raised from 11 to 12 px (no text under 12 px).
+- **Verified:** unit tests (domain spine, ui guide, web guide words) and API tests in memory and on PostgreSQL (`apps/api/tests/w1.test.ts`).
+- **Blocked:** the Playwright walkthrough at 1920 and 2560 × 1080 and the app half of the Figma comparison: local sign-in is Auth0's passwordless email code and the project has no dev or test sign-in; Playwright isn't installed in the repo. Figma frames 0–2 are saved in `docs/evidence/w1/`. Needs Loren: a test sign-in for local runs (or a walkthrough in his signed-in browser), then the screenshots.
+- **Walkthrough, 2026-12-22 (in Loren's signed-in browser pane, after the restart applied migration 0020):** Home · first run showed (the local worlds were purged on 2026-12-21) with the spine guide at 1 of 6, current "A system to play". Create a world → New world, Turn of the Century preselected, "Name it first." until named → one test world, "W1 walkthrough test world" → World home: "Played on Turn of the Century", "No locations yet" with Add a location, five tiles, guide "Build a world" 1 of 7, current "A location and its map", Continue → `/maps/new`. Hide guide → the "Show guide" tab; still hidden after a reload; Show guide restores it. Screenshots beside the Figma frames in `docs/evidence/w1/` (`app-0-…`, `app-1-…`, `app-2-…`, 1920 and 2560; the pane saves them at 1280 wide). Home · first run at 2560 isn't there: it shows only with no worlds, and the unit test covers it.
+- **Found and fixed:** World home had lost the world's name (it was in the header hidden to match Figma); it now has its own heading and "Played on …" under it. Web typecheck and tests (25 pass) re-run.
+- **Differences from the Figma frames, left as they are:** the top bar keeps Home, Setup and Worlds and has no search; the guide has no panel icon in its header (Hide guide does that); New world shows one system card (Turn of the Century), not "Make a system of my own"; page padding is the app's 28 px, not 48; the Figma guide numbers every step "1" (the app numbers them). Home once a world exists is still the old page (deferred finding; the slice ends at World home).
+- **Approximations to confirm with Loren:** "Add illumination" counts as done once a location has a map (the map editor's lighting isn't read yet); "Who and what lives there" counts the world's creatures (placing on a map not yet read); "How characters are made here" counts the world's professions; the system's one line lives in the API until system designers write their own (SD1).
+- **Differences from the old app:** the old app's new world takes a name and a description, on one form on the dashboard, and stays on the dashboard; W1 takes a name and a system on its own view and lands on World home. "Make a system of my own" (Figma frame 1) is left out: Turn of the Century is the only card.
+- **Approved by Loren, 2026-12-22 ("approved"):** both differences from the old app. Creating a world asks for a name and a system on its own page, then lands on World home; the old app used a name-and-description form on the dashboard. Also the temporary stand-ins for guide progress: a map counts as lighting done, creatures count as "who lives there", and professions count as character creation. Each stand-in is replaced once its real feature exists.
+- **Checked again after the UX fixes:** typecheck (15 of 15 tasks), tests (14 of 14), the dependency check and the build all pass.
+- **Independent UX check:** read from the code, with 8 findings. Six are fixed in 0321e82f:
+  - the guide's current step is now the first required step, so it agrees with World home;
+  - the location still without a map is named and opened;
+  - the create actions open their create views;
+  - the only system is preselected, and Create world says what it is waiting for;
+  - New world fills the width;
+  - Show guide is a labelled tab;
+  - Home and Worlds link to New world instead of their old name-only forms.
+- **Deferred from that check:**
+  - the guide's Continue shows even on the page it points to;
+  - once a world exists, Home shows no spine guide.
+
+**Status 2026-12-22.** All five Figma journey pages approved (Loren, 2026-12-22: "pages are approved, go"). Steps 9 and 11 are done: Figma's journey pages are the source of truth for UI/UX again (docs/figma-journeys.md), and the old pages are archived in Figma, not deleted. Carried forward:
+- **deferred details:** Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows;
+- **component gaps**, being built in the Figma design system and swapped into the pages: top bar with switcher, guide drawer and step strip, drawer tabs, input, list row, roster member, token, sight, dice, journal entry, disabled button.
+
+Code stays frozen until Loren lifts it.
+
+**Progress.** Steps 1 and 2: `docs/personas.md` and `docs/use-cases.md` on branch `design/journeys`, with the design rules in `docs/design-principles.md`. Use cases approved by Loren, 2026-12-21 ("use cases are approved"). Personas: drafted with Loren's comments applied, not yet approved. Step 2 done. Carried forward (in use-cases.md): goal orders, the 11 domain terms, SD7's neutrality. Step 3: `docs/quick-start-guides.md`, accepted by Loren 2026-12-21 ("this works for now"), three questions carried forward. Step 4: `docs/views.md`, the view map, approved by Loren 2026-12-21 ("view map is approved"); Figma not touched. Steps 5 onward: Figma page "Journey: From nothing to your first session" added (Loren chose "Start with the spine", 2026-12-21), 16 frames with prototype links, reviewed; record in `docs/figma-journeys.md`. Awaiting Loren's review; the other journeys' pages are next.
 
 <a id="item-69"></a>
 ### 69. Parity check: authoring, characters and session tools against the old app

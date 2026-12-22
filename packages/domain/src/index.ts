@@ -17,3 +17,4 @@ export * from "./story.ts";
 export * from "./sessions.ts";
 export * from "./plans.ts";
 export * from "./artifacts.ts";
+export * from "./spine.ts";

@@ -15,7 +15,8 @@ export type Role = z.infer<typeof Role>;
 export const AUTHORIZATION = "authorization";
 export const ACTING_AS = "acting-as";
 
-export const WorldSummary = z.object({ id: Id, name: z.string(), namingTheme: z.string().nullable() });
+/** W1: with the system it is played on (a shared system's id). */
+export const WorldSummary = z.object({ id: Id, name: z.string(), namingTheme: z.string().nullable(), systemId: z.string() });
 export type WorldSummary = z.infer<typeof WorldSummary>;
 export const CampaignSummary = z.object({ id: Id, name: z.string(), pinnedWorldVersionId: Id.nullable() });
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
@@ -34,8 +35,8 @@ export type Me = z.infer<typeof Me>;
 export const Rename = z.object({ name: z.string().trim().min(1).max(80) });
 export type Rename = z.infer<typeof Rename>;
 
-/** POST /worlds (a GM): a new world, with its world layer. */
-export const CreateWorld = z.object({ name: z.string().trim().min(1).max(120), namingTheme: z.string().trim().max(200).nullable().optional() });
+/** POST /worlds (a GM): a new world, with its world layer, on a shared system (W1; Turn of the Century when none is named). */
+export const CreateWorld = z.object({ name: z.string().trim().min(1).max(120), namingTheme: z.string().trim().max(200).nullable().optional(), systemId: z.string().min(1).optional() });
 export type CreateWorld = z.infer<typeof CreateWorld>;
 
 /** POST /invitations (a GM or admin): makes the account and emails the link (M2, A3). */

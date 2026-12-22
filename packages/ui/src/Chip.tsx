@@ -14,12 +14,12 @@ const TONE: Record<ChipTone, string> = {
   muted: "bg-surface-2 text-fg-muted",
 };
 
-/** A short status or kind label (20 px, SemiBold 11/16). */
+/** A short status or kind label (20 px, SemiBold 12/16: no text under 12 px, W1). */
 export function Chip({ tone = "neutral", className, ...rest }: HTMLAttributes<HTMLSpanElement> & { tone?: ChipTone }) {
   return (
     <span
       data-tone={tone}
-      className={cx("inline-flex items-center gap-1 h-5 px-[7px] rounded-[4px] text-[11px] leading-4 font-semibold whitespace-nowrap", TONE[tone], className)}
+      className={cx("inline-flex items-center gap-1 h-5 px-[7px] rounded-[4px] text-label font-semibold whitespace-nowrap", TONE[tone], className)}
       {...rest}
     />
   );

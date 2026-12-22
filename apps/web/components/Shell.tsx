@@ -37,11 +37,17 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 /** The app bar: Home, Setup and Worlds as the person's roles allow (Q1, Q2), the bell, and the account menu. */
 export function ShellAppBar({ name, email, roles }: { name: string; email: string; roles: string[] }) {
   const path = usePathname();
-  const { setMenu } = useContext(ShellContext);
+  const { setMenu, area } = useContext(ShellContext);
   return (
     <AppBar
       link={Link}
       destinations={destinations(roles, path)}
+      context={area?.back && (
+        // W1 (Figma "Top bar / Desktop"): the switcher names where you are and opens the list to switch from.
+        <Link href={area.back.href} aria-label={`${area.title}: switch (${area.back.label})`} className="hidden items-center gap-1.5 rounded-[6px] border border-line-subtle bg-surface-2 px-2.5 py-1.5 text-small text-fg-secondary no-underline hover:text-fg md:flex">
+          <span className="max-w-[24rem] truncate">{area.title}</span><Icon name="chevD" />
+        </Link>
+      )}
       start={<span className="md:hidden"><IconButton icon="menu" label="Menu" onClick={() => setMenu(true)} /></span>}
       end={
         <>
@@ -123,13 +129,15 @@ export function ShellStatusBar() {
 }
 
 /** A level's secondary navigation (desktop), and its items for the mobile menu; the current item from the URL. */
-export function AreaNav({ label, title, subtitle, back, items, counts }: Area & { subtitle?: string; counts?: Record<string, number> }) {
+export function AreaNav({ label, title, subtitle, back, items, counts, hideOn }: Area & { subtitle?: string; counts?: Record<string, number>; hideOn?: string }) {
   const path = usePathname();
   const { setArea } = useContext(ShellContext);
   useEffect(() => {
     setArea({ label, title, items, back });
     return () => setArea(null);
   }, [label, title, back?.href]); // eslint-disable-line react-hooks/exhaustive-deps
+  // W1: a level's home (World home) is laid out by itself in Figma, without the navigation; the area is still set.
+  if (hideOn && path === hideOn) return null;
   const current = currentItem(items, path);
   return (
     <SideNav label={label} header={<NavHeader link={Link} title={title} subtitle={subtitle} back={back} />}>
@@ -142,8 +150,9 @@ export function AreaNav({ label, title, subtitle, back, items, counts }: Area & 
  * The page header over a level's pages: the place as breadcrumb, the current item as title, its tabs, and the
  * level's actions (Rename, Versions); the tools panel's button.
  */
-export function AreaHeader({ crumbs, items, fallback, actions }: { crumbs: ReactNode; items: Item[]; fallback: string; actions?: ReactNode }) {
+export function AreaHeader({ crumbs, items, fallback, actions, hideOn }: { crumbs: ReactNode; items: Item[]; fallback: string; actions?: ReactNode; hideOn?: string }) {
   const path = usePathname();
+  if (hideOn && path === hideOn) return null;
   const current = currentItem(items, path);
   const tabs = current?.tabs;
   return (

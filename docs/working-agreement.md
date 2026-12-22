@@ -1,5 +1,41 @@
 # The Enemy Within — working agreement
 
+## Design reset (Loren, 2026-12-21; wins over everything below)
+
+Every view is designed and reviewed against [design-principles.md](design-principles.md): Loren's five principles (modal, contextual, personalized, transparent, focused), the rules drawn from Foundry's failures, and the view checklist. Personas: [personas.md](personas.md).
+
+Loren's words, 2026-12-21:
+
+> it has become impossible for me to "try it myself" because setting up the preconditions for something you add to
+> a token in a level (darkvision) requires so much heavy lifting. We can't continue trying to reach parity with the
+> old app if it's impossible to test whether that is true or not.
+>
+> So we're taking a break from this laborious, uphill battle to get to parity and we're going to reinvent the
+> workflows for every persona involved in this application. This includes:
+>
+> * a detailed definition of each persona involved in this product is created under docs/personas.md
+> * a definitive set of use cases for each personal ("as a gm I want to do X so that I can Y")
+> * every use case that requires more than one step will have a visible quick start guide that is navigable
+> * the UI/UX is constructed in such a way that it anticipates the most important task along a user journey
+> * the UI/UX requires zero unnecessary clicks or state transitions
+> * the UI/UX always presents all relevant context required to complete the task the view represents
+> * every view adheres strictly to the single responsibility principle, when a different responsibility is needed a
+>   different view is loaded.
+> * the design aesthetic of Figma is strictly followed, HOWEVER, I am withdrawing the requirement that Figma is the
+>   source of truth for UI design
+> * Figma will be reorganized to align with specific user journeys rather than being just an inventory of screens
+> * Every UI/UX design choice made is reviewed with the relevant agents with supporting persona context.
+> * When we're done and I have approved the Figma designs again it will regain it's status as source of truth for
+>   UI/UX
+>
+> 2026-12-22: Loren, 2026-12-22: "pages are approved, go". Figma's five journey pages are the source of truth for UI/UX again (docs/figma-journeys.md); the old pages are archived. Code is still frozen until Loren lifts it.
+>
+> This project exists to solve an overabundance of QoL issues with current VTT RPG systems, not add to that problem.
+>
+> No more code will be written until the above requirements have been fulfilled
+
+The work is BACKLOG item W. Parity work (F6) is paused; F6c4 is held, built and unmerged, on `m/f6c4`.
+
 Purpose-built app to run ONE specific campaign. Not a general TTRPG platform.
 
 This file is the working agreement (moved into the repo 2026-12-02 at Loren's request, so it travels with the code to any machine; it was the claude.ai project doc `claude/working-agreement.md`).

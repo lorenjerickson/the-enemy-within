@@ -1,0 +1,37 @@
+import { z } from "zod";
+
+/**
+ * W1's API contracts (docs/figma-journeys.md, "Proposed: the first code slice"): the shared systems a new world can be
+ * played on, and World home: the world, its system and what it holds, with what a first campaign still needs.
+ */
+const Count = z.number().int().nonnegative();
+
+/** GET /systems: the platform's shared systems, each with one line on what it is (New world's "Played on"). */
+export const SharedSystem = z.object({ id: z.string(), name: z.string(), line: z.string() });
+export type SharedSystem = z.infer<typeof SharedSystem>;
+
+/** GET /worlds/:w/home: what World home shows. The guide's progress is worked out from `facts` (domain spine.ts). */
+export const WorldHome = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  system: z.object({ id: z.string(), name: z.string() }),
+  facts: z.object({
+    hasSystem: z.boolean(),
+    locations: Count,
+    locationsWithoutMap: Count,
+    charactersAndCreatures: Count,
+    characterCreation: Count,
+    items: Count,
+    discoveries: Count,
+  }),
+  /** The first location still without a map, so World home can name it and open it ("Harbour Ward has no map yet"). */
+  unmapped: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** What a first campaign still needs, the first first (domain worldMissing). */
+  missing: z.array(z.enum(["location", "map", "inhabitants", "characterCreation"])),
+});
+export type WorldHome = z.infer<typeof WorldHome>;
+
+export const W1_ROUTES = {
+  systems: { method: "GET", path: "/systems", body: null, answer: z.array(SharedSystem) },
+  worldHome: { method: "GET", path: "/worlds/:w/home", body: null, answer: WorldHome },
+} as const;

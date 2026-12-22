@@ -17,7 +17,7 @@ today's code does it.
 
 ## A. People, access and the tenancy
 
-- **A1. Users** with any set of roles (player, gm, admin; spectator later), each granted, none implied by another;
+- **A1. Users** with any set of roles (player, gm, admin, system designer; spectator later), each granted, none implied by another; (system designer added 2026-12-21, Loren: "system designer is a role"; who grants it is to be settled in docs/use-cases.md)
   first start makes the admin GM, once. [t:users, wa:Phase 5b]
 - **A2. Sign-in without passwords** (Auth0): a person gives their email address and signs in with the one-time code
   sent to it; a returning person stays signed in while their saved credential is valid, or until they sign out. The
@@ -28,7 +28,7 @@ today's code does it.
   with that address uses it. The user list is invite-only: a sign-in with an address that has no account is
   rejected. Removing a player keeps the characters they played, with no
   player. [r:A3, r:J7, a:removePlayer]
-- **A4. Granting roles:** a GM grants gm and player; only an admin revokes gm (never their own). Admins grant and
+- **A4. Granting roles** (superseded for GM and system designer, Loren 2026-12-21: "the admin does when inviting them to join the platform or afterwards"): a GM grants gm and player; only an admin revokes gm (never their own). Admins grant and
   revoke admin, with no upper limit and never fewer than one; two or more are recommended for redundancy, so while
   there's only one, the app suggests naming a second. Admin rights cover what lies outside
   worlds, campaigns and runs (system configuration, users and roles); inside another GM's campaign an admin is a

@@ -21,6 +21,7 @@ import {
   type UserId,
   type VersionId,
   type WorldId,
+  TURN_OF_THE_CENTURY,
 } from "@wanderlust/domain";
 import {
   actingRefusal,
@@ -204,7 +205,7 @@ export function postgresRepositories(pool: pg.Pool) {
   };
 
   // ── scopes ──
-  const summary = (r: any): WorldSummary => ({ id: r.id, name: r.name, namingTheme: r.naming_theme, gmUserId: r.gm_user_id });
+  const summary = (r: any): WorldSummary => ({ id: r.id, name: r.name, namingTheme: r.naming_theme, systemId: r.system_id, gmUserId: r.gm_user_id });
   const campaignSummary = (r: any): CampaignSummary => ({ id: r.id, name: r.name, pinnedWorldVersionId: r.pinned_world_version_id, pinnedWorldVersionNumber: r.pinned_number ?? null });
   const runSummary = (r: any): RunSummary => ({
     id: r.id, campaignId: r.campaign_id, name: r.name, status: r.status, pinnedCampaignVersionId: r.pinned_campaign_version_id,
@@ -246,11 +247,11 @@ export function postgresRepositories(pool: pg.Pool) {
   };
 
   const scopes = {
-    createWorld: (gm: UserId, name: string, namingTheme: string | null = null) => {
+    createWorld: (gm: UserId, name: string, namingTheme: string | null = null, systemId: string = TURN_OF_THE_CENTURY) => {
       const id = newId<WorldId>();
       return ctx({ worldId: id, userId: gm, as: "gm" }, async (c) => {
         await exists(c, gm);
-        await c.query("INSERT INTO world (id, gm_user_id, name, naming_theme) VALUES ($1, $2, $3, $4)", [id, gm, name, namingTheme]);
+        await c.query("INSERT INTO world (id, gm_user_id, name, naming_theme, system_id) VALUES ($1, $2, $3, $4, $5)", [id, gm, name, namingTheme, systemId]);
         await c.query("INSERT INTO layer (world_id, id, kind, scope_id) VALUES ($1, $2, 'world', $1)", [id, newId<LayerId>()]);
         return stampProved<WorldScope>({ level: "world", worldId: id, userId: gm, as: "gm" });
       });

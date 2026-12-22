@@ -21,7 +21,7 @@ test.before(async () => {
   await withContext(db.pool, {}, (_, c) => c.query("INSERT INTO app_user (id, email) VALUES ($1, $2)", [gm, "gm@example.test"]));
   for (const [w, item] of [[wa, itemA], [wb, itemB]] as const)
     await withContext(db.pool, { worldId: w, userId: gm, as: "gm" }, async (_, c) => {
-      await c.query("INSERT INTO world (id, gm_user_id, name) VALUES ($1, $2, 'W')", [w, gm]);
+      await c.query("INSERT INTO world (id, gm_user_id, name, system_id) VALUES ($1, $2, 'W', 'turn-of-the-century')", [w, gm]);
       await c.query("INSERT INTO layer (world_id, id, kind, scope_id) VALUES ($1, $1, 'world', $1)", [w]);
       await c.query("INSERT INTO artifact (world_id, id, kind, origin_layer_id, author_user_id, author_role) VALUES ($1, $2, 'item', $1, $3, 'gm')", [w, item, gm]);
       await c.query(

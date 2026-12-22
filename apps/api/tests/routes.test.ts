@@ -20,7 +20,7 @@ test("me: the first admin is asked for a name, sets it, and sees their worlds", 
     assert.equal((await call("/me/name", loren, { method: "PUT", json: { name: "Loren" } })).body.name, "Loren");
     const world = await call("/worlds", loren, { method: "POST", json: { name: "Valdris" } });
     assert.equal(world.status, 201);
-    assert.deepEqual((await call("/me", loren)).body.worlds, [{ id: world.body.id, name: "Valdris", namingTheme: null }]);
+    assert.deepEqual((await call("/me", loren)).body.worlds, [{ id: world.body.id, name: "Valdris", namingTheme: null, systemId: "turn-of-the-century" }]);
     assert.deepEqual((await call(`/worlds/${world.body.id}/campaigns`, loren)).body, []);
     assert.equal((await call("/worlds", loren, { method: "POST", json: {} })).body.error, "invalid");
   } finally {
