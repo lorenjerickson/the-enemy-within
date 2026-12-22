@@ -71,7 +71,7 @@ export function TileShapes({ tiles, images, perFoot, stroke, chosen, placing }: 
 export function SoftLight({ lights, walls, perFoot, view, illumination, hidden }: {
   lights: Light[]; walls: Structure[]; perFoot: number; view: { width: number; height: number }; illumination: number; hidden?: boolean;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<{ dark: string; glow: string | null } | null>(null);
   const on = useMemo(() => {
     const stops = blockers(walls.map((w) => ({ ...w.fields, a: w.fields.a, b: w.fields.b })), "light");
     return lights.filter((l) => l.fields.on).map((l) => ({ l: l.fields, area: litArea(l.fields, stops) }));
@@ -80,32 +80,35 @@ export function SoftLight({ lights, walls, perFoot, view, illumination, hidden }
   const cols = Math.max(1, Math.round(feet.w >= feet.h ? 192 : (192 * feet.w) / feet.h)), rows = Math.max(1, Math.round(feet.h >= feet.w ? 192 : (192 * feet.h) / feet.w));
   useEffect(() => {
     if (illumination >= 1 && !on.length) return setUrl(null);
-    const c = document.createElement("canvas");
-    c.width = cols; c.height = rows;
-    const g = c.getContext("2d");
-    if (!g) return;
-    const img = g.createImageData(cols, rows);
+    // Two layers, so no colour is ever stored dimmed: the darkness is black with its strength in the alpha, the glow
+    // is each light's own colour at full strength with how much it shows in the alpha. A dim glow kept as a dark
+    // colour rounded to a few levels and drew a coloured ring where a light fades out (Loren, 2026-12-22).
+    const make = () => { const c = document.createElement("canvas"); c.width = cols; c.height = rows; const g = c.getContext("2d"); return g ? { c, g, img: g.createImageData(cols, rows) } : null; };
+    const d = make(), w = on.length ? make() : null;
+    if (!d) return;
     const tint = on.map(({ l }) => [parseInt(l.colour.slice(1, 3), 16), parseInt(l.colour.slice(3, 5), 16), parseInt(l.colour.slice(5, 7), 16)] as const);
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const p = { x: ((x + 0.5) * feet.w) / cols, y: ((y + 0.5) * feet.h) / rows };
-      const dark = 0.7 * (1 - brightness(p, illumination, on));
-      // The lights' warm glow, fading as their light does.
+      const p = { x: ((x + 0.5) * feet.w) / cols, y: ((y + 0.5) * feet.h) / rows }, k = (y * cols + x) * 4;
+      d.img.data[k + 3] = Math.round(0.7 * (1 - brightness(p, illumination, on)) * 255);
+      if (!w) continue;
+      // The lights' warm glow, with the same fade as their light, so both end together.
       let gr = 0, gg = 0, gb = 0, glow = 0;
       on.forEach(({ l, area }, i) => { const v = lightAt(l, p, area); if (v > 0) { const t = tint[i]!; gr += t[0] * v; gg += t[1] * v; gb += t[2] * v; glow += v; } });
-      const ga = Math.min(1, glow) * 0.18, a = ga + dark * (1 - ga), k = (y * cols + x) * 4;
-      if (glow > 0) { img.data[k] = gr / glow; img.data[k + 1] = gg / glow; img.data[k + 2] = gb / glow; }
-      img.data[k + 3] = Math.round(a * 255);
-      if (a > 0 && glow > 0) { const m = ga / a; img.data[k] *= m; img.data[k + 1] *= m; img.data[k + 2] *= m; }
+      const n = glow > 0 ? glow : 1, near = tint[0] ?? [255, 255, 255];
+      w.img.data[k] = glow > 0 ? gr / n : near[0]; w.img.data[k + 1] = glow > 0 ? gg / n : near[1]; w.img.data[k + 2] = glow > 0 ? gb / n : near[2];
+      w.img.data[k + 3] = Math.round(Math.min(1, glow) * 0.18 * 255);
     }
-    g.putImageData(img, 0, 0);
-    setUrl(c.toDataURL());
+    d.g.putImageData(d.img, 0, 0);
+    if (w) w.g.putImageData(w.img, 0, 0);
+    setUrl({ dark: d.c.toDataURL(), glow: w ? w.c.toDataURL() : null });
   }, [on, illumination, cols, rows, feet.w, feet.h]);
   if (!url || hidden) return null;
   const blur = view.width / cols;
   return (
     <g pointerEvents="none">
-      <defs><filter id="soft-light" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation={blur * 0.8} /></filter></defs>
-      <image href={url} width={view.width} height={view.height} preserveAspectRatio="none" filter="url(#soft-light)" className="soft-light" />
+      <defs><filter id="soft-light" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB"><feGaussianBlur stdDeviation={blur * 0.8} /></filter></defs>
+      <image href={url.dark} width={view.width} height={view.height} preserveAspectRatio="none" filter="url(#soft-light)" className="soft-light" />
+      {url.glow && <image href={url.glow} width={view.width} height={view.height} preserveAspectRatio="none" filter="url(#soft-light)" className="soft-glow" />}
     </g>
   );
 }

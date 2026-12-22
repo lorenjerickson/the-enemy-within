@@ -103,15 +103,30 @@ export function litArea(l: { kind: "point" | "cone"; at: Point; radius: number; 
 }
 
 /**
- * W3: how a light fades from its middle (`t` = 0) to its edge (`t` = 1): one smooth curve, (1 − t²)², with no knee
- * (the old app's 80%-at-60% knee drew a visible band) and no slope at the edge, so it has no rim (Loren, 2026-12-22:
- * "the edge of the point light is still too hard").
+ * W3: how a light fades across a directional light's beam, from its middle (`t` = 0) to its edge (`t` = 1): one
+ * smooth curve, (1 − t²)², with no knee and no slope at the edge, so the beam has no hard sides.
  */
 export function lightFade(t: number): number {
   if (!(t < 1)) return 0;
   if (t <= 0) return 1;
   const u = 1 - t * t;
   return u * u;
+}
+
+/** How quickly a light falls off near its middle: the inverse square's strength (B, k = 8). */
+export const FALLOFF_K = 8;
+
+/**
+ * W3: how a light fades with distance, from its middle (`t` = 0) to its range (`t` = 1) (Loren, 2026-12-22: "i wonder
+ * if the brightness falloff should be an asymptotic curve"; "can we try B instead?"): the inverse square, as real light
+ * falls off, bright near the light with a long faint tail, softly cut, (1 − t⁴)², so it ends at exactly 0 at the range
+ * with no slope there (no rim).
+ */
+export function distanceFade(t: number): number {
+  if (!(t < 1)) return 0;
+  if (t <= 0) return 1;
+  const w = 1 - t ** 4;
+  return (w * w) / (1 + FALLOFF_K * t * t);
 }
 
 type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; on?: boolean };
@@ -124,7 +139,7 @@ type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; 
 export function lightAt(l: Lamp, p: Point, area: Point[]): number {
   if (l.on === false) return 0;
   const dx = p.x - l.at.x, dy = p.y - l.at.y, d = Math.hypot(dx, dy);
-  let v = lightFade(d / l.radius);
+  let v = distanceFade(d / l.radius);
   if (v > 0 && l.kind === "cone" && l.spread < 360 && d > 1e-9) {
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180), Math.cos(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180)));
     v *= lightFade(off / ((l.spread * Math.PI) / 360));

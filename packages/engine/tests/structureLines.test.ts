@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockers, breakLine, breakPoint, brightness, endAt, lightAt, lightFade, litArea, pieceAt, snapEnd, straighten, type Piece } from "../src/structureLines.ts";
+import { blockers, breakLine, breakPoint, brightness, distanceFade, endAt, lightAt, lightFade, litArea, pieceAt, snapEnd, straighten, type Piece } from "../src/structureLines.ts";
 import { insidePolygon } from "../src/visibility.ts";
 
 const wall = { a: { x: 0, y: 0 }, b: { x: 20, y: 0 } };
@@ -46,7 +46,17 @@ test("F4c: a lamp lights round it but not past a wall or a closed door; a cone l
   assert.ok(insidePolygon({ x: 0, y: 20 }, cone) && !insidePolygon({ x: 0, y: -20 }, cone) && !insidePolygon({ x: 20, y: 0 }, cone));
 });
 
-test("W3: a light fades smoothly with distance to nothing at its range: no knee, no rim", () => {
+test("W3: a light fades with distance as the inverse square, softly cut to nothing at its range (B, k = 8)", () => {
+  assert.equal(distanceFade(0), 1);
+  assert.equal(distanceFade(1), 0);
+  assert.ok(Math.abs(distanceFade(0.5) - (0.9375 ** 2) / 3) < 1e-9);
+  const slope = (t: number) => (distanceFade(t + 1e-4) - distanceFade(t - 1e-4)) / 2e-4;
+  assert.ok(Math.abs(slope(0.9999)) < 0.01, "flat at the edge: no rim");
+  assert.ok(distanceFade(0.1) - distanceFade(0.3) > distanceFade(0.7) - distanceFade(0.9), "falls fastest near the light, a long faint tail");
+  for (let t = 0.05; t < 1; t += 0.05) assert.ok(distanceFade(t) < distanceFade(t - 0.05), "only gets dimmer");
+});
+
+test("W3: a beam fades smoothly across its width to nothing at its edge: no knee, no rim", () => {
   assert.equal(lightFade(0), 1);
   assert.equal(lightFade(1), 0);
   assert.ok(Math.abs(lightFade(0.5) - 0.5625) < 1e-9);
@@ -73,7 +83,7 @@ test("W3: a spot's brightness is the overall light and its lights, at most 1, wi
   const lamp = { kind: "point" as const, at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 360 };
   const lit = [{ l: lamp, area: litArea(lamp, []) }];
   assert.ok(Math.abs(brightness({ x: 100, y: 0 }, 0.2, lit) - 0.2) < 1e-9);
-  assert.ok(brightness({ x: 10, y: 0 }, 0, lit) > 0.75);
+  assert.ok(Math.abs(brightness({ x: 10, y: 0 }, 0, lit) - distanceFade(1 / 3)) < 1e-9);
   assert.equal(brightness({ x: 0, y: 0 }, 0.5, lit), 1);
   // No plateau: with some overall light, a light still gets brighter all the way in.
   const along = [20, 15, 10, 5, 1].map((x) => brightness({ x, y: 0 }, 0.15, lit));
