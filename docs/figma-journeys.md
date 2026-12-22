@@ -124,6 +124,10 @@ The UX Researcher and UX Architect desk-reviewed the page once, against views.md
 
 ## Page 2: Journey: Make a system of my own
 
+**Accepted by Loren, 2026-12-22 ("go").** The coordinator's picks on the two questions stand as defaults, open to Loren's revision:
+1. Advancement starts with the designer choosing how advancement works. "Award a currency, then spend it" is one option among others (milestones raise a level, advance what you use, describe my own), not the only model. This is drawn on the Advancement frame.
+2. The three noted details wait for a later pass (deferred, below).
+
 Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3057-1358 (flow starts at New system, 3057:1362). Built 2026-12-22 after Loren's "looks good,proceed" on the spine page. Same rules as the spine: a new page only, the design system only, 12 px minimum, guide in the right drawer ("Make a system of my own", five steps).
 
 | # | Frame | Id | Shows |
@@ -151,7 +155,34 @@ Review (UX Researcher and UX Architect, one sonnet agent, from the page descript
   - Character is marked as a platform kind, as New system says. "Stand-in" is replaced by "including the ones the GM places".
   - Advancement says award-then-spend is the designer's choice and Insight is their own data.
   - System overview's event with no rule offers "Write a rule".
-- **Left for a later pass (noted, not drawn):**
+- **Deferred to a later pass (Loren's "go", 2026-12-22):**
   - Advancement's add and edit controls.
   - Overview column headers, ordering failing rules first, all events listed, and rows opening the Rule.
   - Domain model's related kinds shown as links, and event rows expanding to who takes part and what they carry, with "Open rule".
+
+## Page 3: Journey: After the session
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3061-1613. Flows start at Recap (the GM) and Recap (player). Built 2026-12-22 after Loren's "go". The same rules apply:
+- a new page only, built from the design system only;
+- 12 px minimum text;
+- guides in the right drawer: "Wrap up tonight" and "Prepare for where the party is heading".
+
+The old app has no recap or session plan. The objectives on Campaign home settle as in its story screen: Succeeded or Failed, with the reward or penalty.
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | Recap · Session 4 | 3061:1617 | Tonight's log on the left, in the order it happened, with GM-only entries marked. The draft, written from the log, with what was left out named. Each player's version. My note. "Share the recap" |
+| 2 | Recap (player) · Maya | 3061:1758 | The shared recap, and Maya's own version to revise (the GM sees it, the other players don't). No secrets, no other player's version |
+| 3 | Consequences | 3061:1806 | Changes proposed from the log, each with its source, for this campaign's world only: apply or dismiss |
+| 4 | Campaign home · after Session 4 | 3061:1917 | Where the party stopped. Open objectives, with Succeeded or Failed. What they've discovered, milestones, what they set in motion. "Plan the next session" |
+| 5 | Session plan · Session 5 | 3061:2035 | Likely scenes, proposed from the objectives and discoveries, each with its location and characters, and its warning and fix ("Add its map", "Set up the encounter"). Open objectives and my notes beside them |
+
+Prototype links:
+- "Share the recap" → Consequences;
+- "Apply" → Campaign home;
+- "Plan the next session" → Session plan;
+- "Back to the story" → Campaign home.
+
+The prep guide's step 3 ("Get those scenes ready") happens in each scene's Location or Discovery, which are already drawn on the spine page.
+
+Review: pending.
