@@ -792,7 +792,7 @@ Out of all of these: modules on a parent system (SD12–SD14, later), import and
 This replaces the S1–S8 plan above. The code freeze stays on until Loren says "go". The sources are the system designer persona (docs/personas.md, persona 1), the SD use cases (docs/use-cases.md), the quick-start guide "Make a system of my own", and the approved Figma page (node 3057-1358). The inventory above, "What exists and gets reused", still holds: the designer writes a **bundle**, the format Turn of the Century already runs from, and every save passes the existing whole-bundle checks.
 
 **Loren's decisions (2026-12-22), in answer to the replaced plan's questions:**
-0. **Words:** a designer makes a **system**, not a game (Loren: "not a game, a system, the system designer (as a role) is not a GM (world or campaign builder)").
+0. **Words and role:** a designer makes a **system**, not a game, and builds no worlds or campaigns (Loren: "not a game, a system, the system designer (as a role) is not a GM (world or campaign builder)"). Every journey and slice below ends inside the designer's own tools. GMs reach a system only once it's shared (J8).
 1. **A new role:** "new system designer role", beside player, GM, admin and spectator. Only a system designer sees Systems and makes systems. Admin gives the role, as with the others (the invitations rule).
 2. **Where Systems sits:** "top nav before worlds". The top nav reads Home, Setup, Systems, Worlds, and Systems shows only for a system designer.
 3. **Starting points:** "any system I have access to can be uses as the starting point for another system". Today that means the shared systems (Turn of the Century) and the designer's own; systems shared with them come later.
@@ -824,12 +824,12 @@ What I get: my system's things in my words, which worlds on my system use.
 
 What I get: a rule I know works before anyone plays it.
 
-**J4. See it at the table** (SD6)
-1. Once every example of a rule passes, **See it in a session** is offered beside it.
-2. It opens a session in a world played on my system, alone, with no players, so nothing waits. I select a character's token and make the event happen.
-3. I see the rule offered (if it's an action), explained, and resolved, in the log in my words.
+**J4. Try it as it will play** (SD6, reworked: no world, no session)
+1. Once every example of a rule passes, **Try it** is offered beside it.
+2. It opens the system's **sandbox**: sample characters and things built from my system's own kinds, on a plain grid, with no world, campaign or players. I make the event happen to one of them (or choose the action as a player would).
+3. I see the rule offered (if it's an action) only when valid, explained in the words players will see, and resolved, in a log in my words.
 
-What I get: confidence that the table won't have to resolve it by hand.
+What I get: confidence that a table won't have to resolve it by hand, without building anything a GM builds.
 
 **J5. Let characters grow** (SD8)
 1. From the domain model, **How characters advance** (frame 3).
@@ -842,17 +842,19 @@ What I get: campaigns on my system can award milestones and objectives into it.
 
 What I get: I know what's missing.
 
-**J7. Fix my system while it's being played** (SD9, a notice, no guide)
-1. When I open a system that campaigns are using, the view shows which, and their next sessions (frame 7).
-2. I save the change. Where no players are present it's live at once. Where they are, each GM chooses now or next session, and is told what changed.
+**J7. Release a change to a system that GMs use** (SD9, reworked: a notice, no guide)
+1. When I open a shared system that worlds use, the view says so: how many worlds use it, never their campaigns or sessions, which are the GMs' own.
+2. I change it, prove it, and **release** it as a new version, saying in a line what changed.
+3. Each GM using it is told, and chooses when their world takes it (now, or next session, as in SD9). That choice is theirs, not mine.
 
-What I get: the fix reaches the tables without breaking a session.
+What I get: my fix offered to every table, without reaching into anyone's game.
 
-**J8. Let other GMs play it** (SD1, "share")
-1. **Share** my system.
-2. Other GMs see it in New world's "Played on", with its line.
+**J8. Share my system** (SD1, "share"): the hand-off to world builders
+1. **Share** my system, with its one line on what it is. Sharing publishes a version; my later changes reach GMs only when I release them (J7).
+2. That's where my part ends. A GM building a world finds it in New world's "Played on" (GP1), with its line, and picks it. From then on worlds, campaigns, character creation (GP22) and sessions are the GM's, built on my system's kinds and rules.
+3. Shared systems are also starting points for other designers (J1), as independent copies.
 
-What I get: my system at other tables.
+What I get: my system available to every GM.
 
 ### Thin vertical slices through those journeys
 
@@ -860,15 +862,15 @@ Each slice is a goal a designer completes end to end, from the top nav to an out
 
 | Slice | The designer's goal | Journeys and steps | Cuts through |
 |---|---|---|---|
-| **V1** | "Start my system from Turn of the Century, add an attribute, and see it on a character" | J1 (all), J2 step 2 (add or rename an attribute only) | **Role and nav:** the system designer role and Systems. **UI:** My systems, New system, the domain model on the character (its attributes editable; the rest shown, not editable). **API:** a systems table, create from any system I have access to, change the attribute list, refusals in my words. **Bundle:** a copy, `lists.attribute` written and checked whole (renaming an attribute a skill or formula uses is refused, naming which). **Play:** my systems appear in my own New world; a world on my system shows my attributes in its character editor, from the world's system, not one for all |
-| **V2** | "Make one thing happen by itself, prove it, and see it resolve" | J3 (one rule: when an event, if a condition, then change a value), J4 | **UI:** Write a rule from an event, plain-words view, one example, the failing one first, See it in a session. **API:** rules and examples saved, run on save. **Bundle:** `rules`, `specs`. **Play:** a session alone on my world, the rule resolving in the log |
+| **V1** | "Start my system from Turn of the Century, add an attribute, and see it on a character" | J1 (all), J2 step 2 (add or rename an attribute only) | **Role and nav:** the system designer role and Systems. **UI:** My systems, New system, the domain model on the character (its attributes editable; the rest shown, not editable). **API:** a systems table, create from any system I have access to, change the attribute list, refusals in my words. **Bundle:** a copy, `lists.attribute` written and checked whole (renaming an attribute a skill or formula uses is refused, naming which). **Seen:** a sample character built from my system, in the system's own view, shows my attributes, including the new one |
+| **V2** | "Make one thing happen by itself, prove it, and try it" | J3 (one rule: when an event, if a condition, then change a value), J4 | **UI:** Write a rule from an event, plain-words view, one example, the failing one first, Try it. **API:** rules and examples saved, run on save. **Bundle:** `rules`, `specs`. **Sandbox:** the sample character, the event made to happen, the rule resolving in the log, all on the system's own interpreter |
 | **V3** | "Add a kind of my own and give it what can happen to it" | J2 steps 3–4 | kinds, fields, relations, events owned by their kind (the owning-role marker), all in the bundle; the later-pass notes (related kinds as links, event rows that expand, with Open rule) |
 | **V4** | "Set how my system measures distance" | J2 step 5 | the bundle's distance unit and token space; map scale and token spacing in a world read it (replacing the fixed 5 ft) |
 | **V5** | "Let characters advance my way" | J5 | `progression`; the later-pass add and edit controls; a campaign's milestone awarding into it |
 | **V6** | "Write an action players are offered only when it's valid" | J3 step 2 (actions), J4 | requirements and explanations; offered to the right characters in a session |
 | **V7** | "See my whole system and find what's missing" | J6 | the overview, with its later-pass notes (column headers, failing first, every event, rows that open the rule) |
-| **V8** | "Fix a rule while campaigns play it" | J7 | the SD9 notice; now or next session |
-| **V9** | "Let other GMs play on my system" | J8 | sharing; New world lists shared systems; "any system I have access to" grows to include them |
+| **V8** | "Share my system" | J8 | sharing a version; New world lists shared systems (the GM's side, GP1); the API runs each world on its own system; "any system I have access to" grows to include them |
+| **V9** | "Release a fix to a system GMs use" | J7 | versions and the SD9 notice: the designer releases, each GM chooses when their world takes it |
 
 The lists still hard-coded outside the bundle move in where a slice first lets the designer change them:
 - **Attribute lists in contracts and domain:** V1.
@@ -888,7 +890,7 @@ The lists still hard-coded outside the bundle move in where a slice first lets t
    - **The character's attributes** as an editable list: add, rename, remove, reorder, each saved at once. A change that breaks the system is refused, saying what needs it in my words, for example "Might is used by the skill Athletics and by the formula for melee attacks".
    - **The rest,** shown but not yet editable: the character's other data, the other kinds (platform kinds marked), and what can happen to a character (events, platform events marked, with how many rules react to each).
    - **The guide** in the right drawer, "Make a system of my own": step 1 done, step 2 current.
-4. **See it hold:** New world's "Played on" lists my own systems too, for me only. Make a world on Saltwater; its character editor shows Saltwater's attributes, including the one I added.
+4. **See it hold, in the system's own view:** beside the attributes, a **sample character** built from Saltwater shows each attribute with its default value, including the one I added, as a GM's character editor will. Removing one takes it away there too. No world is made.
 
 **Data and API:**
 - **Role:** `system designer` joins the roles, given by admin in Setup, as the others are. Its migration is additive.
@@ -901,20 +903,24 @@ The lists still hard-coded outside the bundle move in where a slice first lets t
   - `PUT /systems/:id/attributes` [names], checked whole.
 
   A system designer sees and changes only their own.
-- **New world:** `GET /systems` adds the caller's own systems, marked as theirs.
-- **The world's system:** the API keeps one loaded system per bundle and picks it by the world's `systemId`, where today it uses one for every world. The character editor's attribute list comes from the world's system.
+- **The sample character:** `GET /systems/:id/sample/character` builds one from the bundle (the character kind's fields and defaults) with the system's own interpreter. The same code later makes the sandbox's characters (V2).
+- **Worlds unchanged:** New world still lists only shared systems, and every world still plays on Turn of the Century, until V8.
 
 **Out of V1:** everything else in J2 (other fields, kinds, events, distances), rules and examples, advancement, the overview, sharing with other GMs, deleting a system, and changing an existing world's system.
 
 **Checks:**
 - **Engine:** a copy equals its source but for its id and name; the scratch bundle passes the checks; renaming an attribute in use is refused, naming its users.
-- **API:** create from each kind of start; another designer is refused; a non-designer is refused; a world on my system reads my attributes.
+- **API:** create from each kind of start; another designer is refused; a non-designer is refused; the sample character shows the changed attributes.
 - **Web:** the nav shows Systems only for a system designer.
-- **The usual:** typecheck, deps, tests and build; a walkthrough at 1920 × 1080 against frames 1 and 2, ending on a character in a world on my system; one independent UX check.
+- **The usual:** typecheck, deps, tests and build; a walkthrough at 1920 × 1080 against frames 1 and 2, ending on the sample character with the new attribute; one independent UX check.
 
-**Size:** larger than W2, because a world playing on its own system is new in the API. I'd budget 6 points of the 5-hour limit and one independent UX check, and stop to ask before going over.
+**Size:** about W2's, now that worlds don't change in V1 (a world on its own system moves to V8). Budget 5 points of the 5-hour limit and one independent UX check.
 
 **Questions for Loren:**
 1. **V1's one change:** add or rename an attribute and see it on a character (my proposal). Or would a different first change prove more to you?
-2. **Where V1's change is seen (reopened by Loren's "the system designer (as a role) is not a GM"):** step 4 has the designer make a world, which is GM work. Two ways to keep it in the designer's role: (a) the system's own view shows a sample character as the system defines it, and the change appears there (my recommendation now); or (b) keep step 4 for someone who holds both roles, as Loren does. Was: **My systems in my own New world before sharing:** yes for their designer only (my proposal, so V1 reaches a character), with other GMs getting it in V9?
+2. **Conflicts with what's approved, to settle:** the approved Figma page and the use cases have the designer in play, which no longer fits "the system designer (as a role) is not a GM":
+   - **SD6 and the quick-start guide's step 5** say "try a rule on a character in a session (GR1)". **Figma frame 5** (Rule examples) has "See it in a session".
+   - **Figma frame 7** (Domain model · system in play) and **SD9** have the change live at once in sessions with no players.
+
+   My proposal: SD6 becomes "Try it" in the system's own sandbox (J4), and frame 5's button is renamed to match. Frame 7 becomes the shared-system notice of J7, where the designer releases a version and each GM chooses when to take it. Then I'd update the use cases, the guide and the two Figma frames to match. Do you agree, or should SD6 keep a real session for someone who also holds the GM role?
 3. **Who becomes a system designer:** admin gives the role in Setup, and you get it now (my proposal)?
