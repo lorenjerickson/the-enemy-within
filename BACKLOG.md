@@ -246,6 +246,18 @@ systems, not add to that problem." No more code until these are fulfilled:
 - **Blocked:** the Playwright walkthrough at 1920 and 2560 × 1080 and the app half of the Figma comparison: local sign-in is Auth0's passwordless email code and the project has no dev or test sign-in; Playwright isn't installed in the repo. Figma frames 0–2 are saved in `docs/evidence/w1/`. Needs Loren: a test sign-in for local runs (or a walkthrough in his signed-in browser), then the screenshots.
 - **Approximations to confirm with Loren:** "Add illumination" counts as done once a location has a map (the map editor's lighting isn't read yet); "Who and what lives there" counts the world's creatures (placing on a map not yet read); "How characters are made here" counts the world's professions; the system's one line lives in the API until system designers write their own (SD1).
 - **Differences from the old app:** the old app's new world takes a name and a description, on one form on the dashboard, and stays on the dashboard; W1 takes a name and a system on its own view and lands on World home. "Make a system of my own" (Figma frame 1) is left out: Turn of the Century is the only card.
+- **Checked again after the UX fixes:** typecheck (15 of 15 tasks), tests (14 of 14), the dependency check and the build all pass.
+- **Independent UX check:** read from the code, with 8 findings. Six are fixed in 0321e82f:
+  - the guide's current step is now the first required step, so it agrees with World home;
+  - the location still without a map is named and opened;
+  - the create actions open their create views;
+  - the only system is preselected, and Create world says what it is waiting for;
+  - New world fills the width;
+  - Show guide is a labelled tab;
+  - Home and Worlds link to New world instead of their old name-only forms.
+- **Deferred from that check:**
+  - the guide's Continue shows even on the page it points to;
+  - once a world exists, Home shows no spine guide.
 
 **Status 2026-12-22.** All five Figma journey pages approved (Loren, 2026-12-22: "pages are approved, go"). Steps 9 and 11 are done: Figma's journey pages are the source of truth for UI/UX again (docs/figma-journeys.md), and the old pages are archived in Figma, not deleted. Carried forward:
 - **deferred details:** Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows;
