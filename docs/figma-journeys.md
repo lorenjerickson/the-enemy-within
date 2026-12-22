@@ -206,6 +206,10 @@ Review (UX Researcher and UX Architect, one sonnet agent, from five screenshots,
 
 ## Page 4: Journey: At the table
 
+**Accepted by Loren, 2026-12-22 ("go").** The coordinator's picks on the two questions stand as defaults, open to Loren's revision:
+1. The GM can play a round before everyone is ready. It's an override with a confirm, "Play now anyway…", which says who will do nothing this round. It is drawn on the Encounter frame.
+2. The roster shows exceptions only, with no "Here" badge.
+
 Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3064-1358 (flow starts at Open tonight's session, 3064:1362). Built 2026-12-22 after Loren's "very good, now "at the table"". Same rules as before.
 - **Layout:** each frame is Session (GM). The map fills the middle, on its background. The left drawer holds the GM panel, or the selected character's or outcome's context. The right drawer has two tabs, Planning and Guide, and the guide tab holds the task's step strip. The roster floats on the map with badges only.
 - **Based on the old app's play screen** (legacy/apps/web/app/(play)/play):
@@ -250,3 +254,35 @@ Review (UX Researcher and UX Architect, one sonnet agent, from four screenshots 
 8. **A roster member's view:** the main map shows what Wren sees ("Viewing as Wren Ashdown", with what she can't see dimmed). The drawer keeps who she is and what's asked of her.
 
 The three added players (Bram Holt, Odile, Kestrel) make the party of six that GR2 describes. Their players aren't named.
+
+## Page 5: Journey: Player
+
+Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3067-1589. Flows start at Home with the session started (weekly) and at Joining late. Built 2026-12-22 after Loren's "go". Same rules as before.
+
+Session (player) layout:
+- the map as the character sees it, with what they can't see dimmed;
+- the left drawer is my character, with what the system says matters most first;
+- the right drawer has Planning and Guide.
+
+It is based on the old app's player screen: the 3D dice, the roll prompt with its source named, the character sheet, and the journal on the character.
+
+| # | Frame | Id | Shows |
+|---|---|---|---|
+| 1 | Home · session started | 3067:1593 | "Your GM has started the session" with Join (one step); last time's recap |
+| 2 | Session (player) · you can act | 3067:1634 | Wren's sight. Her character: Resolve and Nerve first, what she carries, omens. Planning: only valid actions, each saying what it needs and how it works, with a suggested chain |
+| 3 | Asked to roll | 3067:1721 | The request first in planning, kept until answered, with its source named and "Seen by you and your GM". The player's own 3D dice on the map |
+| 4 | Blind roll | 3067:1795 | "This is a blind roll for GM's eyes only". The player still rolls |
+| 5 | Why it happened | 3067:1870 | The left drawer: the rule, what happened, and the change now (Resolve 4 → 3) |
+| 6 | Take my advancement | 3067:1952 | Strip: choose, then confirm. The award and the balance; choices from the system's advancement, with what's unaffordable shown |
+| 7 | Journal · Wren Ashdown | 3067:2037 | Discoveries (recorded when revealed, with my note), my recap versions, my own entries; "Write an entry" |
+| 8 | Joining late | 3067:2102 | Sam takes Tobin Reed from the GM at once. What's asked of Tobin is handed over. "Since you last played" catch-up |
+| 9 | Reconnected | 3067:2179 | "You're back where you were. Nothing asked of you was lost." |
+| 10 | Ultrawide check (2560) | 3067:22xx | The map takes the extra width |
+
+Prototype links: Join → Session; Roll → Why it happened → Back to my character.
+
+Gaps in the design system:
+- no dice, fog or sight components (the dice are drawn shapes, and the sight is a dimmed overlay);
+- no journal-entry component.
+
+Review: pending.
