@@ -792,6 +792,7 @@ Out of all of these: modules on a parent system (SD12–SD14, later), import and
 This replaces the S1–S8 plan above. The code freeze stays on until Loren says "go". The sources are the system designer persona (docs/personas.md, persona 1), the SD use cases (docs/use-cases.md), the quick-start guide "Make a system of my own", and the approved Figma page (node 3057-1358). The inventory above, "What exists and gets reused", still holds: the designer writes a **bundle**, the format Turn of the Century already runs from, and every save passes the existing whole-bundle checks.
 
 **Loren's decisions (2026-12-22), in answer to the replaced plan's questions:**
+0. **Words:** a designer makes a **system**, not a game (Loren: "not a game, a system, the system designer (as a role) is not a GM (world or campaign builder)").
 1. **A new role:** "new system designer role", beside player, GM, admin and spectator. Only a system designer sees Systems and makes systems. Admin gives the role, as with the others (the invitations rule).
 2. **Where Systems sits:** "top nav before worlds". The top nav reads Home, Setup, Systems, Worlds, and Systems shows only for a system designer.
 3. **Starting points:** "any system I have access to can be uses as the starting point for another system". Today that means the shared systems (Turn of the Century) and the designer's own; systems shared with them come later.
@@ -800,21 +801,21 @@ This replaces the S1–S8 plan above. The code freeze stays on until Loren says 
 
 The persona's own terms: they know game design and the rules they want, and shouldn't need code, data formats or a rules engine. They're done when "a rule they wrote is offered to the right characters only when valid, explains itself in play, and resolves without anyone resolving it by hand". Their frustration elsewhere: homebrew is "exquisitely painful", so it's resolved by hand at the table.
 
-**J1. Start my game from one I know, or from nothing** (SD1, SD15)
+**J1. Start my system from one I know, or from nothing** (SD1, SD15)
 1. Open **Systems** in the top nav. My systems are listed, with "New system".
 2. In New system (frame 1), name it and choose where it starts: nothing but the platform's own concepts, or any system I have access to. The view says what a copy brings, and that it's mine and independent: changes to the original never reach it.
-3. **Create system.** I land on what my game is made of (J2), on the character.
+3. **Create system.** I land on what my system is made of (J2), on the character.
 
 What I get: a system of my own, with a name, that already works if I started from a working one.
 
-**J2. Say what my game is made of, in my words** (SD2, SD11)
-1. The domain model (frame 2) opens on the character: what a character records (attributes, health, and anything I add), then the other kinds of thing in my game. Platform kinds are marked.
+**J2. Say what my system is made of, in my words** (SD2, SD11)
+1. The domain model (frame 2) opens on the character: what a character records (attributes, health, and anything I add), then the other kinds of thing in my system. Platform kinds are marked.
 2. I change what a character records: add Nerve, rename an attribute, remove one I don't use. The view tells me at once if a rule still needs what I removed, in my words.
 3. I add a kind of my own (Omens), what it records and how it relates to others (an omen belongs to a character).
 4. For each kind I see what can happen to it (its events, platform events marked) and who else takes part.
 5. I set how far things are measured (feet or metres, and the space a token takes).
 
-What I get: the game's things in my words, which worlds on my system use.
+What I get: my system's things in my words, which worlds on my system use.
 
 **J3. Make something happen by itself** (SD3, SD7, SD4)
 1. From an event on a kind ("a character is harmed"), choose **Write a rule** (frame 4).
@@ -836,12 +837,12 @@ What I get: confidence that the table won't have to resolve it by hand.
 
 What I get: campaigns on my system can award milestones and objectives into it.
 
-**J6. See my whole game, and its gaps** (SD5, a view, no guide)
+**J6. See my whole system, and its gaps** (SD5, a view, no guide)
 1. **System overview** (frame 6): every event and the rules that react to it. Rules with no example come first, and an event with no rule offers "Write a rule".
 
 What I get: I know what's missing.
 
-**J7. Fix my game while it's being played** (SD9, a notice, no guide)
+**J7. Fix my system while it's being played** (SD9, a notice, no guide)
 1. When I open a system that campaigns are using, the view shows which, and their next sessions (frame 7).
 2. I save the change. Where no players are present it's live at once. Where they are, each GM chooses now or next session, and is told what changed.
 
@@ -851,7 +852,7 @@ What I get: the fix reaches the tables without breaking a session.
 1. **Share** my system.
 2. Other GMs see it in New world's "Played on", with its line.
 
-What I get: my game at other tables.
+What I get: my system at other tables.
 
 ### Thin vertical slices through those journeys
 
@@ -859,15 +860,15 @@ Each slice is a goal a designer completes end to end, from the top nav to an out
 
 | Slice | The designer's goal | Journeys and steps | Cuts through |
 |---|---|---|---|
-| **V1** | "Start my game from Turn of the Century, add an attribute, and see it on a character" | J1 (all), J2 step 2 (add or rename an attribute only) | **Role and nav:** the system designer role and Systems. **UI:** My systems, New system, the domain model on the character (its attributes editable; the rest shown, not editable). **API:** a systems table, create from any system I have access to, change the attribute list, refusals in my words. **Bundle:** a copy, `lists.attribute` written and checked whole (renaming an attribute a skill or formula uses is refused, naming which). **Play:** my systems appear in my own New world; a world on my system shows my attributes in its character editor, from the world's system, not one for all |
+| **V1** | "Start my system from Turn of the Century, add an attribute, and see it on a character" | J1 (all), J2 step 2 (add or rename an attribute only) | **Role and nav:** the system designer role and Systems. **UI:** My systems, New system, the domain model on the character (its attributes editable; the rest shown, not editable). **API:** a systems table, create from any system I have access to, change the attribute list, refusals in my words. **Bundle:** a copy, `lists.attribute` written and checked whole (renaming an attribute a skill or formula uses is refused, naming which). **Play:** my systems appear in my own New world; a world on my system shows my attributes in its character editor, from the world's system, not one for all |
 | **V2** | "Make one thing happen by itself, prove it, and see it resolve" | J3 (one rule: when an event, if a condition, then change a value), J4 | **UI:** Write a rule from an event, plain-words view, one example, the failing one first, See it in a session. **API:** rules and examples saved, run on save. **Bundle:** `rules`, `specs`. **Play:** a session alone on my world, the rule resolving in the log |
 | **V3** | "Add a kind of my own and give it what can happen to it" | J2 steps 3–4 | kinds, fields, relations, events owned by their kind (the owning-role marker), all in the bundle; the later-pass notes (related kinds as links, event rows that expand, with Open rule) |
-| **V4** | "Set how my game measures distance" | J2 step 5 | the bundle's distance unit and token space; map scale and token spacing in a world read it (replacing the fixed 5 ft) |
+| **V4** | "Set how my system measures distance" | J2 step 5 | the bundle's distance unit and token space; map scale and token spacing in a world read it (replacing the fixed 5 ft) |
 | **V5** | "Let characters advance my way" | J5 | `progression`; the later-pass add and edit controls; a campaign's milestone awarding into it |
 | **V6** | "Write an action players are offered only when it's valid" | J3 step 2 (actions), J4 | requirements and explanations; offered to the right characters in a session |
-| **V7** | "See my whole game and find what's missing" | J6 | the overview, with its later-pass notes (column headers, failing first, every event, rows that open the rule) |
+| **V7** | "See my whole system and find what's missing" | J6 | the overview, with its later-pass notes (column headers, failing first, every event, rows that open the rule) |
 | **V8** | "Fix a rule while campaigns play it" | J7 | the SD9 notice; now or next session |
-| **V9** | "Let other GMs play my game" | J8 | sharing; New world lists shared systems; "any system I have access to" grows to include them |
+| **V9** | "Let other GMs play on my system" | J8 | sharing; New world lists shared systems; "any system I have access to" grows to include them |
 
 The lists still hard-coded outside the bundle move in where a slice first lets the designer change them:
 - **Attribute lists in contracts and domain:** V1.
@@ -875,7 +876,7 @@ The lists still hard-coded outside the bundle move in where a slice first lets t
 - **The 5 ft token space:** V4.
 - **New-effect defaults:** with effects, after V6.
 
-### V1 in detail: start from a game I know, add an attribute, see it on a character
+### V1 in detail: start from a system I know, add an attribute, see it on a character
 
 **What the designer sees and does** (Loren holds every role, so one person can walk it):
 1. **Systems in the top nav,** before Worlds, shown only to a system designer. My systems: none yet, so one line on what a system is, and "New system".
@@ -883,7 +884,7 @@ The lists still hard-coded outside the bundle move in where a slice first lets t
    - Name it ("Saltwater").
    - "Start from": Turn of the Century (a shared system), my own systems, or "Nothing yet (the platform's own concepts)". Each with one line, and for a copy what it brings (its attributes, skills, 54 rules and 32 examples), and that it's mine and independent.
    - **Create system.**
-3. **What my game is made of** (frame 2), opened on Character:
+3. **What my system is made of** (frame 2), opened on Character:
    - **The character's attributes** as an editable list: add, rename, remove, reorder, each saved at once. A change that breaks the system is refused, saying what needs it in my words, for example "Might is used by the skill Athletics and by the formula for melee attacks".
    - **The rest,** shown but not yet editable: the character's other data, the other kinds (platform kinds marked), and what can happen to a character (events, platform events marked, with how many rules react to each).
    - **The guide** in the right drawer, "Make a system of my own": step 1 done, step 2 current.
@@ -915,5 +916,5 @@ The lists still hard-coded outside the bundle move in where a slice first lets t
 
 **Questions for Loren:**
 1. **V1's one change:** add or rename an attribute and see it on a character (my proposal). Or would a different first change prove more to you?
-2. **My systems in my own New world before sharing:** yes for their designer only (my proposal, so V1 reaches a character), with other GMs getting it in V9?
+2. **Where V1's change is seen (reopened by Loren's "the system designer (as a role) is not a GM"):** step 4 has the designer make a world, which is GM work. Two ways to keep it in the designer's role: (a) the system's own view shows a sample character as the system defines it, and the change appears there (my recommendation now); or (b) keep step 4 for someone who holds both roles, as Loren does. Was: **My systems in my own New world before sharing:** yes for their designer only (my proposal, so V1 reaches a character), with other GMs getting it in V9?
 3. **Who becomes a system designer:** admin gives the role in Setup, and you get it now (my proposal)?
