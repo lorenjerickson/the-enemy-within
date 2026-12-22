@@ -40,24 +40,37 @@ export class WorldHomeController {
   async home(@Req() req: unknown): Promise<WorldHome> {
     const s = signed(req).scope as WorldScope;
     const list = this.repos.authoring.list.bind(this.repos.authoring);
-    const [world, locations, levels, creatures, professions, items, discoveries] = await Promise.all([
-      this.repos.scopes.world(s), list(s, "location"), list(s, "level"), list(s, "creature"), list(s, "profession"), list(s, "item"), list(s, "discovery"),
+    const [world, locations, levels, lights, creatures, professions, items, discoveries] = await Promise.all([
+      this.repos.scopes.world(s), list(s, "location"), list(s, "level"), list(s, "light"), list(s, "creature"), list(s, "profession"), list(s, "item"), list(s, "discovery"),
     ]);
-    const mapped = new Set(levels.map((l) => linkTo(l.links, "location")).filter(Boolean));
+    // W2: a location has its map once one of its levels has a map image and its scale; it's lit once that level has a light.
+    const lit = new Set(lights.map((l) => linkTo(l.links, "level")).filter(Boolean));
+    const mapLevel = new Map<string, string>();
+    const litLocations = new Set<string>();
+    for (const l of levels) {
+      const at = linkTo(l.links, "location");
+      if (!at || !linkTo(l.links, "map") || !(l.fields as { pixelsPerFoot?: unknown }).pixelsPerFoot) continue;
+      if (!mapLevel.has(at)) mapLevel.set(at, l.id);
+      if (lit.has(l.id)) litLocations.add(at);
+    }
     const system = SHARED_SYSTEMS.find((x) => x.id === world.systemId);
     const facts: WorldFacts = {
       hasSystem: !!world.systemId,
       locations: locations.length,
-      locationsWithoutMap: locations.filter((l) => !mapped.has(l.id)).length,
+      locationsWithoutMap: locations.filter((l) => !mapLevel.has(l.id)).length,
+      locationsLit: litLocations.size,
       // A world's characters are its creatures until the campaign brings its own (characters live in campaigns).
       charactersAndCreatures: creatures.length,
       characterCreation: professions.length,
       items: items.length,
       discoveries: discoveries.length,
     };
-    const first = locations.find((l) => !mapped.has(l.id));
-    const unmapped = first ? { id: first.id, name: String((first.fields as { name?: unknown }).name ?? "A location") } : null;
-    return { id: world.id, name: world.name, system: { id: world.systemId, name: system?.name ?? world.systemId }, facts, unmapped, missing: worldMissing(facts) };
+    const named = (l: { fields: unknown }) => String((l.fields as { name?: unknown }).name ?? "A location");
+    const first = locations.find((l) => !mapLevel.has(l.id));
+    const unmapped = first ? { id: first.id, name: named(first) } : null;
+    const dark = locations.find((l) => mapLevel.has(l.id) && !litLocations.has(l.id));
+    const unlit = dark ? { id: dark.id, name: named(dark), level: mapLevel.get(dark.id)! } : null;
+    return { id: world.id, name: world.name, system: { id: world.systemId, name: system?.name ?? world.systemId }, facts, unmapped, unlit, missing: worldMissing(facts) };
   }
 }
 

@@ -29,7 +29,7 @@ function tiles(h: Home, w: string): Tile[] {
 export default async function WorldHome({ params }: { params: Promise<{ w: string }> }) {
   const { w } = await params;
   const home = await must(await (await api()).world(w).home());
-  const first = home.missing[0] ? missingWords(home.missing[0], w, home.unmapped) : null;
+  const first = home.missing[0] ? missingWords(home.missing[0], w, home.unmapped, home.unlit) : null;
   return (
     <>
       <header className="flex flex-col gap-1">

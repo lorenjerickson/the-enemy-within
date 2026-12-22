@@ -15,8 +15,10 @@ export type WorldFacts = {
   /** The world names a system (GP1). */
   hasSystem: boolean;
   locations: number;
-  /** Locations with no map (no level) yet. */
+  /** Locations with no map yet: no level with a map image and its scale (W2). */
   locationsWithoutMap: number;
+  /** W2: locations with a map that has at least one light (W3 brings the map editor's Lighting layer). */
+  locationsLit: number;
   /** The world's characters and creatures. */
   charactersAndCreatures: number;
   /** How characters are made here: the world's professions. */
@@ -26,7 +28,7 @@ export type WorldFacts = {
 };
 
 /** The facts of a world that doesn't exist yet (New world, before it's created). */
-export const NO_WORLD: WorldFacts = { hasSystem: false, locations: 0, locationsWithoutMap: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 };
+export const NO_WORLD: WorldFacts = { hasSystem: false, locations: 0, locationsWithoutMap: 0, locationsLit: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 };
 
 /** "Build a world"'s steps, in Figma's order (page 1, frames 1 and 2). */
 export const BUILD_A_WORLD = ["system", "location", "illumination", "inhabitants", "items", "lore", "characterCreation"] as const;
@@ -55,15 +57,15 @@ export function progress<K extends string>(steps: readonly { key: K; done: boole
 }
 
 /**
- * Lighting a map (illumination) is read from the map editor's levels in a later slice; until then it counts as done
- * once a location has its map, so the guide doesn't stall on a step this slice can't show.
+ * A location counts once one of its levels has a map image and its scale (W2). Illumination is done once a mapped
+ * location has a light (W2, replacing W1's stand-in "a map counts as lighting done"; W3 brings the Lighting layer).
  */
 export function worldGuide(w: WorldFacts): GuideStep<BuildAWorldStep>[] {
   const mapped = w.locations > 0 && w.locationsWithoutMap < w.locations;
   const done: Record<BuildAWorldStep, boolean> = {
     system: w.hasSystem,
     location: mapped,
-    illumination: mapped,
+    illumination: w.locationsLit > 0,
     inhabitants: w.charactersAndCreatures > 0,
     items: w.items > 0,
     lore: w.discoveries > 0,
@@ -91,12 +93,13 @@ export function spineGuide(world: WorldFacts | null): GuideStep<SpineStep>[] {
 }
 
 /** What World home names first, in the order a first campaign needs them. */
-export type WorldMissing = "location" | "map" | "inhabitants" | "characterCreation";
+export type WorldMissing = "location" | "map" | "lighting" | "inhabitants" | "characterCreation";
 
 export function worldMissing(w: WorldFacts): WorldMissing[] {
   const out: WorldMissing[] = [];
   if (w.locations === 0) out.push("location");
   else if (w.locationsWithoutMap === w.locations) out.push("map"); // none of them has a map yet
+  else if (w.locationsLit === 0) out.push("lighting"); // W2: a map, but no light on it yet
   if (w.charactersAndCreatures === 0) out.push("inhabitants");
   if (w.characterCreation === 0) out.push("characterCreation");
   return out;

@@ -17,15 +17,19 @@ export default async function WorldArea({ children, params }: { children: ReactN
   const world = (await api()).world(w);
   const [counts, home] = await Promise.all([world.counts(), world.home()]);
   // W1: the guide "Build a world", from what the world holds; Continue goes to the first missing thing.
-  const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w, home.value.unmapped) : null;
+  // W1–W2: the spine's views, laid out as Figma's frames: without the world's navigation and header; Location's
+  // map edge to edge.
+  const spine = [`/worlds/${w}`, `/worlds/${w}/maps/new`];
+  const flush = [`/worlds/${w}/maps/*`, `/worlds/${w}/maps/levels/*/scale`];
+  const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w, home.value.unmapped, home.value.unlit) : null;
   return (
     <>
-    <AreaBody nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} hideOn={`/worlds/${w}`} counts={counts.ok ? counts.value : undefined} />}>
+    <AreaBody spineOn={spine} flushOn={flush} nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} hideOn={[...spine, ...flush]} counts={counts.ok ? counts.value : undefined} />}>
       <AreaHeader
         crumbs={p.worldName}
         items={items}
         fallback={p.worldName}
-        hideOn={`/worlds/${w}`}
+        hideOn={[...spine, ...flush]}
         actions={<><RenameButton level={{ worldId: w }} name={p.worldName} /><Link href={`/worlds/${w}/versions`} className={buttonClasses("ghost")}>Versions</Link></>}
       />
       {children}

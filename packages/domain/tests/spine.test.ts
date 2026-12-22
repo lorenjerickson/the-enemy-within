@@ -25,11 +25,11 @@ test("W1: Build a world follows the data: a location with no map isn't done; one
   assert.equal(statuses(worldGuide({ ...fresh, locations: 1, locationsWithoutMap: 1 })).location, "current");
   const mapped = statuses(worldGuide({ ...fresh, locations: 2, locationsWithoutMap: 1 }));
   assert.equal(mapped.location, "done");
-  assert.equal(mapped.inhabitants, "current");
+  assert.equal(mapped.illumination, "current", "W2: lighting comes next, once a map is measured");
 });
 
 test("W1: optional steps passed over are skipped; the world is built without them", () => {
-  const w: WorldFacts = { ...fresh, locations: 1, locationsWithoutMap: 0, charactersAndCreatures: 3, characterCreation: 1 };
+  const w: WorldFacts = { ...fresh, locations: 1, locationsWithoutMap: 0, locationsLit: 1, charactersAndCreatures: 3, characterCreation: 1 };
   const s = statuses(worldGuide(w));
   assert.deepEqual([s.items, s.lore, s.characterCreation], ["skipped", "skipped", "done"]);
   assert.ok(worldBuilt(w));
@@ -39,7 +39,7 @@ test("W1: optional steps passed over are skipped; the world is built without the
 });
 
 test("W1: an optional step is never current while a required step is unfinished; the guide agrees with World home", () => {
-  const w = { ...fresh, locations: 1, charactersAndCreatures: 1 };
+  const w = { ...fresh, locations: 1, locationsLit: 1, charactersAndCreatures: 1 };
   const s = statuses(worldGuide(w));
   assert.equal(s.characterCreation, "current");
   assert.deepEqual([s.items, s.lore], ["todo", "todo"]);
@@ -47,10 +47,10 @@ test("W1: an optional step is never current while a required step is unfinished;
 });
 
 test("W1: once every required step is done, the first optional step not done is current", () => {
-  const s = statuses(worldGuide({ ...fresh, locations: 1, charactersAndCreatures: 1, characterCreation: 1, discoveries: 1 }));
+  const s = statuses(worldGuide({ ...fresh, locations: 1, locationsLit: 1, charactersAndCreatures: 1, characterCreation: 1, discoveries: 1 }));
   assert.equal(s.items, "skipped");
   assert.equal(s.lore, "done");
-  const t = statuses(worldGuide({ ...fresh, locations: 1, charactersAndCreatures: 1, characterCreation: 1 }));
+  const t = statuses(worldGuide({ ...fresh, locations: 1, locationsLit: 1, charactersAndCreatures: 1, characterCreation: 1 }));
   assert.equal(t.items, "skipped", "passed over: character creation, later, is done");
 });
 
@@ -62,5 +62,14 @@ test("W1: progress has one current step at most, and none when everything is don
 test("W1: World home names the first missing thing first", () => {
   assert.deepEqual(worldMissing(fresh), ["location", "inhabitants", "characterCreation"]);
   assert.deepEqual(worldMissing({ ...fresh, locations: 1, locationsWithoutMap: 1 })[0], "map");
-  assert.deepEqual(worldMissing({ ...fresh, locations: 2, locationsWithoutMap: 1, charactersAndCreatures: 1, characterCreation: 1 }), []);
+  assert.deepEqual(worldMissing({ ...fresh, locations: 2, locationsWithoutMap: 1, locationsLit: 1, charactersAndCreatures: 1, characterCreation: 1 }), []);
+});
+
+test("W2: a measured map with no light yet: \"Add illumination\" is current, and World home names the lighting next", () => {
+  const mapped = { ...fresh, locations: 1 };
+  const s = statuses(worldGuide(mapped));
+  assert.deepEqual([s.location, s.illumination], ["done", "current"]);
+  assert.deepEqual(worldMissing(mapped), ["lighting", "inhabitants", "characterCreation"]);
+  assert.equal(statuses(worldGuide({ ...mapped, locationsLit: 1 })).illumination, "done");
+  assert.ok(!worldMissing({ ...fresh, locations: 1, locationsWithoutMap: 1 }).includes("lighting"), "no map, no lighting asked for yet");
 });
