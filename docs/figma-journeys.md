@@ -642,7 +642,7 @@ In the editor "Flicker" names the whole section, since flickering means any effe
   - **Bias:** from "mostly off" to "mostly on", the share of the time it's on.
   - **Rate:** how often it changes, from once a minute to several times a second.
 - **Brightness:** the light swells and dims.
-  - **Amount:** how far it changes, as a share of its strength. Its range changes with it, as in the old app.
+  - **Amount:** how far it dims, as a share of its strength; its range shrinks with it. It never goes past the range the light is set to (decision 4), unlike the old app, which reached 105%.
   - **Frequency:** how often a new change starts.
   - **Duration:** how long each change takes to happen. It eases in, so there are no jumps.
 - **Temperature:** the light switches to another colour.
@@ -686,6 +686,14 @@ In the editor "Flicker" names the whole section, since flickering means any effe
   - Sight in play, on its 250 ms step: medium.
   - The Effects editor and its live preview: medium.
   - Drawing in play: small, but the play map draws no lighting yet (noted in W3). Showing flicker in play needs that first, so either W3b includes it or it waits for the play slice.
+
+**Decisions (Loren, 2026-12-22: "agreed", to these four answers):**
+1. **Flicker changes what tokens can see:** an off light reveals nothing, and a dim one reaches less far. Sight updates four times a second (every 250 ms) while the drawing stays smooth. The cost is measured with 10 flickering lights first.
+2. **W3b also draws lighting on the play map,** so flicker shows in play.
+3. **When temperature effects overlap, the last one in the list wins.** They can be reordered.
+4. **A brightness effect only dims:** the range a light is set to is the most it ever reaches.
+
+W3b is not started; it waits for Loren's go. The questions as they were asked:
 
 **Questions for Loren:**
 1. Should flicker change what tokens can see, with an off light revealing nothing and a dim light reaching less far, or only how the light looks?
