@@ -239,6 +239,9 @@ systems, not add to that problem." No more code until these are fulfilled:
 10. Every UI/UX design choice is reviewed with the relevant agents, with supporting persona context.
 11. When Loren approves the Figma designs, Figma is the source of truth for UI/UX again.
 
+**Freeze lifted for slice W1 only (2026-12-22).** Loren chose "Lift it for this slice" on the card "Lift the code freeze for the first slice: create a world, land on World home?" ("I build spine frames 0 to 2 on a branch, with tests, a browser walkthrough and a Figma comparison, then bring it to you before merging"). Scope: the plan in docs/figma-journeys.md, "Proposed: the first code slice". It ends at World home, and Turn of the Century is the only system card (the coordinator's defaults, not objected to). Branch `slice/w1-world-home`. Not merged without Loren. All other code stays frozen. Bounds for this request: 5 points of the 5-hour limit (baseline 7%, so stop at 12%), one implementation agent and one independent UX check.
+**Status of W1:** in progress.
+
 **Status 2026-12-22.** All five Figma journey pages approved (Loren, 2026-12-22: "pages are approved, go"). Steps 9 and 11 are done: Figma's journey pages are the source of truth for UI/UX again (docs/figma-journeys.md), and the old pages are archived in Figma, not deleted. Carried forward:
 - **deferred details:** Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows;
 - **component gaps**, being built in the Figma design system and swapped into the pages: top bar with switcher, guide drawer and step strip, drawer tabs, input, list row, roster member, token, sight, dice, journal entry, disabled button.
