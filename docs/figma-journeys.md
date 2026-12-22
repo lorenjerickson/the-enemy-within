@@ -175,7 +175,7 @@ The old app has no recap or session plan. The objectives on Campaign home settle
 
 | # | Frame | Id | Shows |
 |---|---|---|---|
-| 1 | Recap · Session 4 | 3061:1617 | Tonight's log on the left, in the order it happened, with GM-only entries marked. The draft, written from the log, with what was left out named. Each player's version. My note. "Share the recap" |
+| 1 | Recap · Session 4 | 3076:1053 | Tonight's log on the left, in the order it happened, with GM-only entries marked. The draft, written from the log, with what was left out named. Each player's version. My note. "Share the recap" |
 | 2 | Recap (player) · Maya | 3061:1758 | The shared recap, and Maya's own version to revise (the GM sees it, the other players don't). No secrets, no other player's version |
 | 3 | Consequences | 3061:1806 | Changes proposed from the log, each with its source, for this campaign's world only: apply or dismiss |
 | 4 | Campaign home · after Session 4 | 3061:1917 | Where the party stopped. Open objectives, with Succeeded or Failed. What they've discovered, milestones, what they set in motion. "Plan the next session" |
@@ -346,3 +346,35 @@ These are proposals only. Nothing changes in Figma or in the repository until Lo
 - Carry forward the deferred details: Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows.
 - Item 10 (every UI/UX choice reviewed with agents) continues for each new page or change.
 - Code starts only after that, slice by slice, from the approved journey pages.
+
+## Components (proposal step 2, 2026-12-22)
+
+On the "Design system" page, section "Components · journeys (2026-12-22)", in the design system's variables and text styles:
+- **Top bar / Desktop:** Context and Initials.
+- **Guide step:** Done, Current, Todo and Skipped; Label and Number.
+- **Drawer tab:** Active and Inactive.
+- **Input:** Default and Focus; Label and Value.
+- **List row.**
+- **Roster member:** Default and Selected; Name, Initial and a Badge chip.
+- **Map token:** Default, Me and Selected; Name.
+- **Sight overlay:** a placeholder gradient.
+- **Die (3D, player's roll).**
+- **Journal entry:** Discovery, Recap and My entry.
+- **Button · disabled.**
+
+**Swapped into the journey pages:**
+- top bars without extra parts: 26;
+- guide steps: 131;
+- drawer tabs: 36;
+- roster members: 60;
+- journal entries: 3.
+
+**Two frames rebuilt:** the swap matched two whole frames by name ("Recap · Session 4" and "Discovery · The bell's ledger") and replaced them.
+- Discovery is rebuilt from its original build script, now 3075:806.
+- Recap is rebuilt with its review fixes, now 3076:1053.
+- Their prototype links are restored, and no link on the spine page points at a missing frame.
+
+**Still hand-drawn, to swap later:**
+- session top bars, which carry a state chip, the roster and "End session" (the top bar component has no slot for these);
+- inputs, list rows, map tokens, sight and dice inside frames;
+- disabled buttons, which are still opacity overrides.
