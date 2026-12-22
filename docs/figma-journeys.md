@@ -1101,3 +1101,5 @@ Planned 2026-12-22 (Loren: "merge it and continue"). It's a thin vertical throug
 2. **Omen as the first kind** (strength, what it foretells, belongs to a character, "an omen is revealed"): OK?
 3. **The hard-coded lists** (damage types, duration units, modifier targets) as their own slice after V3, not inside it: OK (my recommendation, because it touches the GM's editors)?
 4. **V2's leftover in V3** (event phrases, and the number typed in place): OK, rather than a separate V2b (my recommendation)?
+
+**Settled (Loren, 2026-12-22: "agreed, and go"):** yes to all four. The Figma frame comes first, for approval before code. Omen is the first kind. The hard-coded lists get their own slice after V3. V2's leftover is part of V3.
