@@ -62,7 +62,7 @@ export type SetAttributes = z.infer<typeof SetAttributes>;
 
 // ── V2: one rule from a sentence, its examples, the sandbox ─────────────────────────────────────────────────────
 
-const Operand = z.union([z.object({ event: z.string() }), z.object({ character: z.string() }), z.object({ number: z.number().int().min(-999).max(999) })]);
+const Operand = z.union([z.object({ event: z.string() }), z.object({ character: z.string() }), z.object({ number: z.number().int().min(-999).max(999) }), z.object({ thing: z.string(), value: z.string() })]);
 /** A rule as built from choices (frame 4). */
 export const Sentence = z.object({
   name: z.string().trim().min(1).max(80),
@@ -103,6 +103,7 @@ export const RuleView = z.object({
     fields: z.array(z.object({ name: z.string(), type: z.string(), number: z.boolean() })),
     holds: z.array(z.string()),
     who: z.string(),
+    others: z.array(z.object({ role: z.string(), kind: z.string(), numbers: z.array(z.string()) })),
   }),
   examples: z.array(z.object({ example: Example, result: ExampleResult })),
 });

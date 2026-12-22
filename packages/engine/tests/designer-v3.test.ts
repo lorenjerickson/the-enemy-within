@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
 import {
   attributesOf, copyBundle, domainOf, eventNameFrom, happen, phraseOf, runExample, sentenceWords, thingsFrom, withAttributes, withEvent, withExample,
-  withFields, withKind, withPhrase, withRule, writtenRules,
+  withFields, withKind, withPhrase, withRule, writtenRules, type Example,
 } from "../src/system/designer.ts";
 import { validateBundle } from "../src/system/validate.ts";
 import type { Bundle } from "../src/system/interpreter.ts";
@@ -61,4 +61,17 @@ test("V3: a rule on my kind's event, proved and tried with a sample omen; a fiel
   assert.equal(things[0]!.attributes.resolve, 9);
   // The rule reads "how clearly" from the event, so the event can't lose it; the example's "strength" keeps the field.
   assert.match((withFields(b, "omen", [{ name: "foretells", type: "text" }]) as { problems: string[] }).problems[0]!, /^Strength is used by 1 example/);
+});
+
+test("V3: a rule reads the omen's own data: its Strength, in the sentence, the example and the sandbox", () => {
+  let b = omen();
+  const r = ok(withRule(b, { name: "Omen weighs on Resolve", when: "OmenRevealed", who: "character", if: { left: { thing: "omen", value: "strength" }, is: "atLeast", right: { number: 2 } }, change: { value: "resolve", way: "lose", amount: { number: 1 } } }));
+  b = r.bundle;
+  assert.equal(sentenceWords(writtenRules(b)[0]!.written as never)[1], "if the omen's strength is at least 2,");
+  const ex = (strength: number): Example => ({ name: `Strength ${strength}`, rule: r.id, given: [{ character: "Ada", values: { resolve: 4 } }, { character: "Omen 1", kind: "omen", values: { strength } }], when: { event: "OmenRevealed", with: { omen: "Omen 1", character: "Ada", howClearly: 0 } }, then: [{ value: "resolve", of: "Ada", is: strength >= 2 ? 3 : 4 }] });
+  assert.ok(runExample(b, ex(2)).passes);
+  assert.ok(runExample(b, ex(1)).passes);
+  assert.deepEqual((withRule(omen(), { name: "x", when: "OmenRevealed", who: "character", if: { left: { thing: "omen", value: "foretells" }, is: "more", right: { number: 1 } }, change: { value: "resolve", way: "lose", amount: { number: 1 } } }) as { problems: string[] }).problems, ["Omen holds no number called foretells."]);
+  // The rule uses Strength, so Strength can't go.
+  assert.match((withFields(b, "omen", [{ name: "foretells", type: "text" }]) as { problems: string[] }).problems[0]!, /^Strength is used by the rule Omen weighs on Resolve/);
 });

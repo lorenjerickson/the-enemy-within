@@ -242,7 +242,8 @@ export function withPhrase(b: Bundle, event: string, phrase: string): { ok: true
 // ── V2 (docs/figma-journeys.md, "V2 in detail"): one rule from a sentence, examples, the sandbox ──────────────────
 
 /** A value in a sentence: something the event carries, something the character holds, or a number. */
-export type Operand = { event: string } | { character: string } | { number: number };
+/** V3: `thing` is another role of the event (the omen), `value` a number its kind holds (Strength). */
+export type Operand = { event: string } | { character: string } | { number: number } | { thing: string; value: string };
 export type Comparison = "more" | "less" | "equal" | "atLeast" | "atMost";
 /** A rule as the designer builds it from choices (frame 4): when, if, then one value changes, and what players see. */
 export type Sentence = {
@@ -272,11 +273,14 @@ export function valuesInScope(b: Bundle, when: string, who: string) {
     fields: Object.entries(e.fields ?? {}).map(([name, type]) => ({ name, type, number: type === "int" })),
     holds: holdsNumbers(b),
     who,
+    /** V3: the numbers each other thing taking part holds (the omen's Strength). */
+    others: Object.entries(e.roles ?? {}).filter(([n, r]) => n !== who && r.kind && kindsOf(b)[r.kind]?.mine)
+      .map(([role, r]) => ({ role, kind: r.kind!, numbers: Object.entries(kindsOf(b)[r.kind!]!.fields ?? {}).filter(([, f]) => f.type === "int").map(([f]) => f) })),
   };
 }
 
 const operandExpr = (b: Bundle, o: Operand) =>
-  "number" in o ? String(o.number) : "event" in o ? o.event : isAttribute(b, o.character) ? `character.attributes.${o.character.replace(/ /g, "_")}` : `character.${o.character}`;
+  "number" in o ? String(o.number) : "thing" in o ? `${o.thing}.${o.value}` : "event" in o ? o.event : isAttribute(b, o.character) ? `character.attributes.${o.character.replace(/ /g, "_")}` : `character.${o.character}`;
 
 /** A bundle rule from a sentence; the sentence rides on it (`written`) so the rule reads back in the same words. */
 export function ruleFromSentence(b: Bundle, s: Sentence, id?: string) {
@@ -295,7 +299,7 @@ export function ruleFromSentence(b: Bundle, s: Sentence, id?: string) {
 
 /** A sentence in words, as frame 4 reads it. */
 export function sentenceWords(s: Sentence, phrase?: string): string[] {
-  const op = (o: Operand) => ("number" in o ? String(o.number) : "event" in o ? `the ${asWords(o.event)}` : `their ${asWords(o.character)}`);
+  const op = (o: Operand) => ("number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${asWords(o.value)}` : "event" in o ? `the ${asWords(o.event)}` : `their ${asWords(o.character)}`);
   const amount = op(s.change.amount);
   return [
     phrase ? `When ${phrase}${/\bcharacter\b/.test(phrase) ? "" : ` (about the ${asWords(s.who)})`},` : `When ${asWords(s.who) === "target" ? "a character" : `the ${asWords(s.who)}`} ${eventVerb(s.when)},`,
@@ -322,6 +326,11 @@ export function withRule(b: Bundle, s: Sentence, id?: string): { ok: true; bundl
   for (const o of [s.if?.left, s.if?.right, s.change.amount]) {
     if (o && "event" in o && fields[o.event] !== "int") problems.push(`${nice(asWords(s.when))} carries no number called ${asWords(o.event)}.`);
     if (o && "character" in o && !holdsNumbers(b).includes(o.character)) problems.push(`A character holds no number called ${asWords(o.character)}.`);
+    if (o && "thing" in o) {
+      const k = eventsOf(b)[s.when]?.roles?.[o.thing]?.kind;
+      if (!k) problems.push(`No ${asWords(o.thing)} takes part in ${phraseOf(b, s.when)}.`);
+      else if (kindsOf(b)[k]?.fields?.[o.value]?.type !== "int") problems.push(`${nice(asWords(kindsOf(b)[k]?.name ?? k))} holds no number called ${asWords(o.value)}.`);
+    }
   }
   const rule = ruleFromSentence(b, s, id);
   // A new rule never replaces one: its name (and so its id) must be its own.
@@ -437,8 +446,8 @@ export function runExample(b: Bundle, ex: Example): ExampleResult {
     const s = writtenRules(b).find((r) => r.id === ex.rule)?.written;
     let reads: string | undefined;
     if (!passes && s?.if) {
-      const g = ex.given[0], val = (o: Operand) => ("number" in o ? o.number : "event" in o ? ex.when.with[o.event] : g?.values?.[o.character] ?? thingsFrom(b, [{ character: "x" }])[0]!.attributes[o.character.replace(/ /g, "_")]);
-      const op = (o: Operand) => ("number" in o ? String(o.number) : "event" in o ? `the ${asWords(o.event)}` : `their ${nice(asWords(o.character))}`);
+      const g = ex.given[0], val = (o: Operand) => ("number" in o ? o.number : "thing" in o ? ex.given.find((x) => x.character === ex.when.with[o.thing])?.values?.[o.value] ?? 0 : "event" in o ? ex.when.with[o.event] : g?.values?.[o.character] ?? thingsFrom(b, [{ character: "x" }])[0]!.attributes[o.character.replace(/ /g, "_")]);
+      const op = (o: Operand) => ("number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${nice(asWords(o.value))}` : "event" in o ? `the ${asWords(o.event)}` : `their ${nice(asWords(o.character))}`);
       reads = `the rule reads "if ${op(s.if.left)} ${COMPARISON_WORDS[s.if.is]} ${op(s.if.right)}", and here that's ${val(s.if.left)} and ${val(s.if.right)}`;
     }
     return { name: ex.name, passes, expected, got, ran: true, ...(reads ? { reads } : {}) };

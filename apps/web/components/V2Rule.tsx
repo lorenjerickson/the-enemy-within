@@ -31,6 +31,7 @@ function OperandPick({ label, value, onChange, scope }: { label: string; value: 
   const named: [string, Operand][] = [
     ...scope.fields.filter((f) => f.number).map((f): [string, Operand] => [/^(how|what|which)\b/.test(words(f.name)) ? words(f.name) : `the ${words(f.name)}`, { event: f.name }]),
     ...scope.holds.map((h): [string, Operand] => [`their ${nice(h)}`, { character: h }]),
+    ...scope.others.flatMap((t) => t.numbers.map((n): [string, Operand] => [`the ${words(t.role)}'s ${nice(n)}`, { thing: t.role, value: n }])),
   ];
   const shown = "number" in value ? String(value.number) : named.find(([, o]) => JSON.stringify(o) === JSON.stringify(value))?.[0] ?? "";
   const [text, setText] = useState(shown);
@@ -44,7 +45,7 @@ function OperandPick({ label, value, onChange, scope }: { label: string; value: 
   const unread = text.trim() !== "" && !read(text);
   return (
     <span className="inline-flex flex-col">
-      <Input aria-label={label} list={list} className="w-40" value={text} aria-invalid={unread || undefined} placeholder="a number, or a value"
+      <Input aria-label={label} list={list} className="w-52" value={text} aria-invalid={unread || undefined} placeholder="a number, or a value"
         onChange={(e) => { setText(e.target.value); const o = read(e.target.value); if (o) onChange(o); }}
         onBlur={() => { if (!read(text)) setText(shown); }} />
       <datalist id={list}>{named.map(([w]) => <option key={w} value={w} />)}</datalist>
@@ -161,6 +162,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
               {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{typeWords(f.type)}</span></li>)}
             </ul>
             <p className="m-0 text-small text-fg-muted">The character holds: {start.scope.holds.map(nice).join(", ")}.</p>
+            {start.scope.others.filter((t) => t.numbers.length).map((t) => <p key={t.role} className="m-0 text-small text-fg-muted">The {words(t.role)} holds: {t.numbers.map(nice).join(", ")}.</p>)}
           </section>
           <section aria-labelledby="see-h" className={card}>
             <h2 id="see-h" className="m-0 text-body-strong text-fg">What players see</h2>
@@ -178,6 +180,8 @@ const named = (s: Sentence) => {
   return {
     holds: [...new Set([s.change.value, ...ops.flatMap((o) => ("character" in o ? [o.character] : []))])],
     fields: [...new Set(ops.flatMap((o) => ("event" in o ? [o.event] : [])))],
+    /** V3: the other things' numbers it names: { omen: ["strength"] }. */
+    things: ops.reduce<Record<string, string[]>>((m, o) => ("thing" in o ? { ...m, [o.thing]: [...new Set([...(m[o.thing] ?? []), o.value])] } : m), {}),
   };
 };
 
@@ -187,11 +191,11 @@ const named = (s: Sentence) => {
  */
 export function RuleExamples({ systemId, view }: { systemId: string; view: RuleView }) {
   const router = useRouter();
-  const { holds, fields } = named(view.sentence);
+  const { holds, fields, things } = named(view.sentence);
   // V3: each other kind taking part (an omen) gets a sample of its own, so the event has all it needs.
   const others = view.scope.roles.filter((r) => r.kind !== "creature" && r.kind !== "character" && !r.optional).map((r) => ({ role: r.name, kind: r.kind, name: `${nice(r.kind)} 1` }));
   const blank = (): Example => ({
-    name: "", given: [{ character: "Ada", values: Object.fromEntries(holds.map((h) => [h, 2])) }, ...others.map((o) => ({ character: o.name, kind: o.kind }))],
+    name: "", given: [{ character: "Ada", values: Object.fromEntries(holds.map((h) => [h, 2])) }, ...others.map((o) => ({ character: o.name, kind: o.kind, values: Object.fromEntries((things[o.role] ?? []).map((v) => [v, 2])) }))],
     when: { event: view.sentence.when, with: { [view.sentence.who]: "Ada", ...Object.fromEntries(others.map((o) => [o.role, o.name])), ...Object.fromEntries(fields.map((f) => [f, 3])) } },
     then: [{ value: view.sentence.change.value, of: "Ada", is: 1 }, ...(view.sentence.told ? [{ told: "Ada" }] : [])],
   });
@@ -244,9 +248,24 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
             <legend className="mb-1 text-small text-fg-secondary">Given Ada, a sample character</legend>
             {holds.map((h) => (
               <label key={h} className="flex flex-col gap-1 text-small text-fg">{nice(h)}
-                <NumberInput className="w-24" value={given[h] ?? 0} onChange={(v) => setDraft({ ...draft, given: [{ ...draft.given[0]!, values: { ...given, [h]: v } }] })} /></label>
+                <NumberInput className="w-24" value={given[h] ?? 0} onChange={(v) => setDraft({ ...draft, given: [{ ...draft.given[0]!, values: { ...given, [h]: v } }, ...draft.given.slice(1)] })} /></label>
             ))}
           </fieldset>
+          {others.filter((o) => things[o.role]?.length).map((o) => {
+            // The sample this example gives for that role (one is added if the example has none yet).
+            const name = String(draft.when.with[o.role] ?? o.name), g = draft.given.find((x) => x.character === name);
+            const setV = (k: string, n: number) => setDraft({ ...draft, when: { ...draft.when, with: { ...draft.when.with, [o.role]: name } },
+              given: g ? draft.given.map((x) => (x === g ? { ...x, values: { ...x.values, [k]: n } } : x)) : [...draft.given, { character: name, kind: o.kind, values: { [k]: n } }] });
+            return (
+              <fieldset key={o.role} className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
+                <legend className="mb-1 text-small text-fg-secondary">Given {name}, a sample {words(o.kind)}</legend>
+                {things[o.role]!.map((k) => (
+                  <label key={k} className="flex flex-col gap-1 text-small text-fg">{nice(k)}
+                    <NumberInput className="w-24" value={g?.values?.[k] ?? 0} onChange={(n) => setV(k, n)} /></label>
+                ))}
+              </fieldset>
+            );
+          })}
           <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
             <legend className="mb-1 text-small text-fg-secondary">When {view.phrase} (Ada is the {words(view.sentence.who)})</legend>
             {fields.map((f) => (
