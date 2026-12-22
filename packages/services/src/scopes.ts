@@ -3,7 +3,7 @@ import type { FoldedArtifact, LinkInput } from "./authoring.ts";
 import type { Acting, Address, CampaignScope, RunScope, Scope, WorldScope } from "./scope.ts";
 
 /** Worlds, campaigns and runs, and their layers (G0b M5, M7, M9, M13; G0d D7). */
-export type WorldSummary = { id: WorldId; name: string; namingTheme: string | null; gmUserId: UserId };
+export type WorldSummary = { id: WorldId; name: string; namingTheme: string | null; systemId: string; gmUserId: UserId };
 export type CampaignSummary = { id: CampaignId; name: string; pinnedWorldVersionId: VersionId | null; pinnedWorldVersionNumber: number | null };
 export type WatchedRun = { worldId: WorldId; campaignId: CampaignId; runId: RunId; runName: string; worldName: string; status: "not-started" | "in-session" | "between-sessions" | "ended"; session: number };
 export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pinnedCampaignVersionId: VersionId | null };
@@ -49,7 +49,8 @@ export type OpenedLast = { worldId: WorldId | null; campaignId: CampaignId | nul
 
 export interface ScopesRepository {
   /** A GM makes a world, with its world layer; the answer is the new world's scope, as its GM. */
-  createWorld(gm: UserId, name: string, namingTheme?: string | null): Promise<WorldScope>;
+  /** W1: on a system (a shared system's id); Turn of the Century when none is named. */
+  createWorld(gm: UserId, name: string, namingTheme?: string | null, systemId?: string): Promise<WorldScope>;
   /** The worlds this user is the GM of (M5), by name. */
   worldsOf(gm: UserId): Promise<WorldSummary[]>;
   /** The runs a spectator has been let watch, in any world (G4: their home page lists them). */

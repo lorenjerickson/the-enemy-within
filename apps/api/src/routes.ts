@@ -1,11 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req } from "@nestjs/common";
 import { CreateInvitation, CreateWorld, InviteWatcher, Rename, Role, type Invitation as InvitationView, type Me, type UserRow, type Users } from "@wanderlust/contracts";
-import type { UserId } from "@wanderlust/domain";
+import { TURN_OF_THE_CENTURY, type UserId } from "@wanderlust/domain";
 import {
   grantRefusal, has, notFound, refused, revokeRefusal, suggestSecondAdmin,
   type Account, type Invitation, type RunScope, type WorldScope,
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
+import { sharedSystem } from "./w1.world-home.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { Needs } from "./auth/needs.ts";
 import { MAILER, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
@@ -31,7 +32,7 @@ export class MeController {
 
   private async view(a: Account): Promise<Me> {
     const [worlds, watching] = await Promise.all([this.repos.scopes.worldsOf(a.id), this.repos.scopes.watching(a.id)]);
-    return { id: a.id, name: a.name, email: a.email, roles: a.roles, worlds: worlds.map((w) => ({ id: w.id, name: w.name, namingTheme: w.namingTheme })), watching };
+    return { id: a.id, name: a.name, email: a.email, roles: a.roles, worlds: worlds.map((w) => ({ id: w.id, name: w.name, namingTheme: w.namingTheme, systemId: w.systemId })), watching };
   }
 
   @Get()
@@ -53,10 +54,12 @@ export class WorldsController {
   @Post()
   @Needs({ roles: ["gm"], changes: true })
   async create(@Req() req: unknown, @Body() body: unknown) {
-    const { name, namingTheme } = CreateWorld.parse(body);
-    const scope = await this.repos.scopes.createWorld(signed(req).account.id, name, namingTheme ?? null);
+    const { name, namingTheme, systemId } = CreateWorld.parse(body);
+    // W1 (GP1): on a shared system; a call naming none (the old app's form, scripts) gets Turn of the Century.
+    const system = sharedSystem(systemId ?? TURN_OF_THE_CENTURY);
+    const scope = await this.repos.scopes.createWorld(signed(req).account.id, name, namingTheme ?? null, system.id);
     const w = await this.repos.scopes.world(scope);
-    return { id: w.id, name: w.name, namingTheme: w.namingTheme };
+    return { id: w.id, name: w.name, namingTheme: w.namingTheme, systemId: w.systemId };
   }
 }
 

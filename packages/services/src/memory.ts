@@ -26,6 +26,7 @@ import {
   type UserId,
   type VersionId,
   type WorldId,
+  TURN_OF_THE_CENTURY,
 } from "@wanderlust/domain";
 import { actingRefusal } from "./access.ts";
 import type { Account, AccountsRepository, Invitation } from "./accounts.ts";
@@ -37,7 +38,7 @@ import type { CampaignPlayerRow, CampaignSummary, InvitedCampaign, OpenedLast, P
 
 type User = { id: UserId; email: string; name: string | null; roles: Set<AccountRole>; auth0Subject: string | null; removedAt: Date | null };
 type Layer = { worldId: WorldId; id: LayerId; kind: LayerKind; scopeId: string; parent: LayerId | null };
-type World = { id: WorldId; name: string; namingTheme: string | null; gmUserId: UserId; layer: LayerId };
+type World = { id: WorldId; name: string; namingTheme: string | null; systemId: string; gmUserId: UserId; layer: LayerId };
 type Campaign = { worldId: WorldId; id: CampaignId; name: string; pin: VersionId | null; layer: LayerId };
 type Run = { worldId: WorldId; id: RunId; campaignId: CampaignId; name: string; status: RunStatus; pin: VersionId | null; layer: LayerId };
 type Artifact = { worldId: WorldId; id: ArtifactId; kind: ArtifactKind; origin: LayerId; author: UserId; authorRole: AuthorRole };
@@ -220,10 +221,10 @@ export function inMemoryRepositories() {
   };
 
   const scopes: ScopesRepository = {
-    async createWorld(gm, name, namingTheme = null) {
+    async createWorld(gm, name, namingTheme = null, systemId = TURN_OF_THE_CENTURY) {
       user(gm);
       const id = newId<WorldId>();
-      worlds.set(id, { id, name, namingTheme, gmUserId: gm, layer: makeLayer(id, "world", id, null) });
+      worlds.set(id, { id, name, namingTheme, systemId, gmUserId: gm, layer: makeLayer(id, "world", id, null) });
       return stampProved<WorldScope>({ level: "world", worldId: id, userId: gm, as: "gm" });
     },
     async watching(user) {
@@ -487,7 +488,7 @@ export function inMemoryRepositories() {
   } as ScopesRepository;
 
   function summary(w: World): WorldSummary {
-    return { id: w.id, name: w.name, namingTheme: w.namingTheme, gmUserId: w.gmUserId };
+    return { id: w.id, name: w.name, namingTheme: w.namingTheme, systemId: w.systemId, gmUserId: w.gmUserId };
   }
   function campaignSummary(c: Campaign): CampaignSummary {
     return { id: c.id, name: c.name, pinnedWorldVersionId: c.pin, pinnedWorldVersionNumber: c.pin ? versions.get(c.pin)!.number : null };
