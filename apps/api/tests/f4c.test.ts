@@ -49,6 +49,14 @@ test("a rug tile, a lamp, a cone and fog on a level; a tile's image is in use; a
     const sharper = await t.call(`${t.at}/lights/${soft.id}`, t.loren, { method: "PATCH", ifMatch: soft.revision, json: { fields: { falloff: 24 } } });
     assert.deepEqual([sharper.status, (sharper.body as Light).fields.falloff], [200, 24]);
     assert.equal((await add("lights", { at: { x: 2, y: 2 }, falloff: 25 })).status, 400, "falloff is 0 to 24");
+    // W3b: a light's effects, stacked, kept in order; nonsense refused.
+    const fx = [{ kind: "onoff", bias: 0.8, rate: 2 }, { kind: "temperature", colours: ["#ff8a3d"], frequency: 0.5, duration: 1 }];
+    const flick = (await add("lights", { at: { x: 3, y: 3 }, effects: fx })).body as Light;
+    assert.deepEqual([lamp.fields.effects, flick.fields.effects], [[], fx], "steady by default; stacked effects kept in order");
+    const more = await t.call(`${t.at}/lights/${flick.id}`, t.loren, { method: "PATCH", ifMatch: flick.revision, json: { fields: { effects: [...fx, { kind: "brightness", amount: 0.4, frequency: 8, duration: 0 }] } } });
+    assert.deepEqual([more.status, (more.body as Light).fields.effects.length], [200, 3]);
+    assert.equal((await add("lights", { at: { x: 3, y: 3 }, effects: [{ kind: "brightness", amount: 1.5, frequency: 8, duration: 0 }] })).status, 400, "a brightness effect only dims");
+    assert.equal((await t.call(`${t.at}/lights/${flick.id}`, t.loren, { method: "DELETE", ifMatch: (more.body as Light).revision })).status, 204);
     assert.equal(((await t.call(`${t.at}/lights/${soft.id}`, t.loren, { method: "DELETE", ifMatch: (sharper.body as Light).revision })).status), 204);
     const fogAdded = await add("map-effects", { look: "fog" });
     assert.equal(fogAdded.status, 201, JSON.stringify(fogAdded.body));
