@@ -47,10 +47,10 @@ export function attributeUsers(b: Bundle, attribute: string): string[] {
   const mentions = (v: unknown) => { const s = JSON.stringify(v); return s.includes(`"${attribute}"`) || s.includes(`'${attribute}'`) || s.includes(`\\"${attribute}\\"`); };
   const formulas = Object.entries((x.formulas ?? {}) as Loose).filter(([, f]) => mentions(f)).map(([sig]) => asWords(/^(\w+)/.exec(sig)?.[1] ?? sig));
   if (formulas.length) out.push(`the formula${formulas.length > 1 ? "s" : ""} ${words(formulas)}`);
-  const rules = ((x.rules ?? []) as { id?: string; name?: string }[]).filter(mentions).map((r) => r.name ?? r.id ?? "a rule");
+  const rules = ((x.rules ?? []) as { id?: string; name?: string }[]).filter(mentions).map((r) => r.name ?? asWords((r.id ?? "a rule").replace(/[._]/g, " ")));
   if (rules.length) out.push(`the rule${rules.length > 1 ? "s" : ""} ${words(rules)}`);
   const specs = ((x.specs ?? []) as { name?: string }[]).filter(mentions);
-  if (specs.length) out.push(specs.length === 1 ? `the example "${specs[0]!.name ?? ""}"` : `${specs.length} examples`);
+  if (specs.length) out.push(specs.length === 1 ? `the example "${specs[0]!.name ?? ""}"` : `${specs.length} examples, including "${specs[0]!.name ?? ""}"`);
   return out;
 }
 

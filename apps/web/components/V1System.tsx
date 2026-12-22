@@ -57,24 +57,30 @@ export function NewSystemForm({ points }: { points: StartingPoint[] }) {
  */
 export function CharacterAttributes({ system }: { system: SystemView }) {
   const [view, setView] = useState(system);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [problems, setProblems] = useState<{ at: number | null; lines: string[] }>({ at: null, lines: [] });
+  const [status, setStatus] = useState("");
   const [adding, setAdding] = useState("");
   const [editing, setEditing] = useState<{ i: number; name: string } | null>(null);
   const [saving, start] = useTransition();
   const names = view.attributes.map((a) => a.name);
 
-  const save = (next: string[], done?: () => void) => start(async () => {
+  // A refusal shows under the row it's about (null: the add field); a saved change is announced, and focus goes back to its row.
+  const save = (next: string[], at: number | null, said: string, done?: () => void, focus?: string) => start(async () => {
     const r = await setSystemAttributes(view.id, next, view.revision);
-    if (r.view) { setView(r.view); setProblems([]); done?.(); } else setProblems(r.problems ?? ["That change couldn't be saved."]);
+    if (r.view) {
+      setView(r.view); setProblems({ at: null, lines: [] }); setStatus(said); done?.();
+      if (focus) requestAnimationFrame(() => document.getElementById(focus)?.focus());
+    } else { setStatus(""); setProblems({ at, lines: r.problems ?? ["That change couldn't be saved."] }); }
   });
-  const add = () => { const n = adding.trim(); if (n) save([...names, n], () => setAdding("")); };
+  const add = () => { const n = adding.trim(); if (n) save([...names, n], null, `${nice(n)} added.`, () => setAdding(""), "new-attribute"); };
   const rename = () => {
     if (!editing) return;
     const n = editing.name.trim();
     if (!n || n.toLowerCase() === names[editing.i]) { setEditing(null); return; }
-    save(names.map((x, i) => (i === editing.i ? n : x)), () => setEditing(null));
+    const i = editing.i;
+    save(names.map((x, j) => (j === i ? n : x)), i, `${nice(names[i]!)} renamed to ${nice(n)}.`, () => setEditing(null), `rename-${i}`);
   };
-  const move = (i: number, by: -1 | 1) => { const next = [...names]; [next[i], next[i + by]] = [next[i + by]!, next[i]!]; save(next); };
+  const move = (i: number, by: -1 | 1) => { const next = [...names]; [next[i], next[i + by]] = [next[i + by]!, next[i]!]; save(next, i, `${nice(names[i]!)} moved ${by < 0 ? "up" : "down"}.`, undefined, `move-${by < 0 ? "up" : "down"}-${i + by}`); };
 
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -84,7 +90,7 @@ export function CharacterAttributes({ system }: { system: SystemView }) {
         {names.length === 0 && <p className="m-0 py-2 text-small text-fg-muted">No attributes yet. Add the first below.</p>}
         <ol className="m-0 list-none p-0">
           {view.attributes.map((a, i) => (
-            <li key={a.name} className="flex items-center gap-2 border-b border-line-subtle py-1.5 last:border-0">
+            <li key={a.name} className="flex flex-wrap items-center gap-2 border-b border-line-subtle py-1.5 last:border-0">
               {editing?.i === i ? (
                 <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); rename(); }}>
                   <Input aria-label={`New name for ${nice(a.name)}`} value={editing.name} onChange={(e) => setEditing({ i, name: e.target.value })} autoFocus onFocus={(e) => e.currentTarget.select()} maxLength={30}
@@ -96,14 +102,15 @@ export function CharacterAttributes({ system }: { system: SystemView }) {
                 <>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-body text-fg">{nice(a.name)}</span>
-                    {a.usedBy.length > 0 && <span className="truncate text-small text-fg-muted" title={`Used by ${a.usedBy.join(", ")}`}>Used by {a.usedBy.join(", ")}</span>}
+                    {a.usedBy.length > 0 && <span className="text-small text-fg-muted">Used by {a.usedBy.join(", ")}</span>}
                   </span>
-                  <IconButton icon="chevU" label={`Move ${nice(a.name)} up`} disabled={saving || i === 0} onClick={() => move(i, -1)} />
-                  <IconButton icon="chevD" label={`Move ${nice(a.name)} down`} disabled={saving || i === names.length - 1} onClick={() => move(i, 1)} />
-                  <IconButton icon="edit" label={`Rename ${nice(a.name)}`} disabled={saving} onClick={() => { setProblems([]); setEditing({ i, name: nice(a.name) }); }} />
-                  <IconButton icon="trash" label={`Remove ${nice(a.name)}`} disabled={saving} onClick={() => save(names.filter((_, j) => j !== i))} />
+                  <IconButton id={`move-up-${i}`} icon="chevU" label={`Move ${nice(a.name)} up`} disabled={saving || i === 0} onClick={() => move(i, -1)} />
+                  <IconButton id={`move-down-${i}`} icon="chevD" label={`Move ${nice(a.name)} down`} disabled={saving || i === names.length - 1} onClick={() => move(i, 1)} />
+                  <IconButton id={`rename-${i}`} icon="edit" label={`Rename ${nice(a.name)}`} disabled={saving} onClick={() => { setProblems({ at: null, lines: [] }); setEditing({ i, name: nice(a.name) }); }} />
+                  <IconButton icon="trash" label={`Remove ${nice(a.name)}`} disabled={saving} onClick={() => save(names.filter((_, j) => j !== i), i, `${nice(a.name)} removed.`, undefined, "new-attribute")} />
                 </>
               )}
+              {problems.at === i && <Refusal lines={problems.lines} />}
             </li>
           ))}
         </ol>
@@ -113,11 +120,8 @@ export function CharacterAttributes({ system }: { system: SystemView }) {
           </Field>
           <Button type="submit" kind="secondary" disabled={saving || !adding.trim()}>Add</Button>
         </form>
-        {problems.length > 0 && (
-          <div role="alert" className="mt-2 flex flex-col gap-1 rounded-[6px] border border-danger px-3 py-2">
-            {problems.map((p) => <p key={p} className="m-0 text-small text-danger">{p}</p>)}
-          </div>
-        )}
+        {problems.at === null && problems.lines.length > 0 && <Refusal lines={problems.lines} />}
+        <p role="status" className="sr-only">{status}</p>
       </section>
       <section aria-labelledby="sample-h" className="flex flex-col rounded-[8px] border border-line bg-surface-1 px-4 py-3">
         <h2 id="sample-h" className="m-0 text-body-strong text-fg">A sample character</h2>
@@ -133,6 +137,15 @@ export function CharacterAttributes({ system }: { system: SystemView }) {
           </dl>
         )}
       </section>
+    </div>
+  );
+}
+
+/** A refused change, in the designer's words, under what it's about. */
+function Refusal({ lines }: { lines: string[] }) {
+  return (
+    <div role="alert" className="mt-1 flex w-full basis-full flex-col gap-1 rounded-[6px] border border-danger px-3 py-2">
+      {lines.map((p) => <p key={p} className="m-0 text-small text-danger">{p}</p>)}
     </div>
   );
 }
