@@ -4,6 +4,8 @@ import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
 import type { AskedRoll, MyRolls, Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
+import { flickers, lightNow, sightMoment, SIGHT_STEP_MS } from "@wanderlust/engine/flicker";
+import { SoftLamps } from "./MapParts";
 import { answerLink, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
 import { RollAsk, RollPrompt } from "./Rolls";
 import { useRouter } from "next/navigation";
@@ -102,9 +104,14 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     const timer = setInterval(tick, 3000);
     return () => clearInterval(timer);
   }, [view.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // W3b: flicker runs on the server's clock, so every viewer sees the same flare at the same moment.
+  const offset = useRef(0);
+  const clock = useMemo(() => () => Date.now() + offset.current, []);
   // Live: every change to the run brings this viewer's sight again; a new walk is played from where it started.
   useEffect(() => {
     const c = live({ baseUrl: liveUrl, token: () => getAccessToken() });
+    const timeIt = () => void c.clockOffset().then((o) => { if (o !== null) offset.current = o; });
+    const clockTimer = setTimeout(timeIt, 1000), again = setInterval(timeIt, 60_000);
     const stop = c.watchRun(run, () => 0, (u) => {
       if (u.kind === "fresh") setStatus(u.view.state.status);
       else setStatus(u.state.status);
@@ -112,7 +119,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
       if (gm) void partyNow(run).then((p) => p && setParty(p));
       rollsAgain();
     });
-    return () => { stop(); c.close(); };
+    return () => { stop(); c.close(); clearTimeout(clockTimer); clearInterval(again); };
   }, [liveUrl, view.id]);
   // F6P2: who's here, for the GM's list at the table (asked again every 3 seconds, as the old app refreshed).
   useEffect(() => {
@@ -155,6 +162,21 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   }, [now]);
 
   const level = sight.level;
+  // W3b (Loren, 2026-12-22: "agreed"): while a light flickers, sight is asked again when a light's 250 ms step goes
+  // out, comes back or changes its reach, so a token in a flickering light comes and goes as the server sees it.
+  const flickering = useMemo(() => (level?.lights ?? []).filter((l) => l.on && flickers(l)), [level?.lights]);
+  useEffect(() => {
+    if (!flickering.length) return;
+    const stateAt = () => flickering.map((l) => { const n = lightNow(l, sightMoment(clock())); return n.on ? Math.round(n.reach * 20) : -1; }).join();
+    let was = stateAt();
+    const timer = setInterval(() => {
+      const now = stateAt();
+      if (now === was) return;
+      was = now;
+      void sightOf(run, watching.current ?? undefined, playingRef.current ?? undefined, actingRef.current ?? undefined).then((s) => s && setSight(s));
+    }, SIGHT_STEP_MS);
+    return () => clearInterval(timer);
+  }, [flickering, clock]); // eslint-disable-line react-hooks/exhaustive-deps
   const mineId = sight.sight?.token ?? null;
   type Placed = Sight["tokens"][number] & { walking: number | null };
   const placed = sight.tokens.filter((t) => t.level === level?.id).flatMap((t): Placed[] => {
@@ -487,6 +509,8 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
                 transform={t.rotation ? `rotate(${t.rotation} ${t.x + t.width / 2} ${t.y + t.height / 2})` : undefined} />
             ))}
             <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="url(#play-grid)" />
+            {/* W3b: the level's lighting, as the editor draws it, flickering on the server's clock. */}
+            <SoftLamps lamps={level.lights} perFoot={1} view={mapFeet ?? { width: 100, height: 100 }} illumination={level.illumination} clock={clock} />
             {gm && showWalls && level.walls.map((s, i) => <line key={i} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} className={s.door ? (s.open ? "play-door open" : "play-door") : "play-wall"} />)}
             {placing && sight.place && sight.place.level === level.id && (
               <rect className="play-start" x={Math.min(sight.place.a.x, sight.place.b.x)} y={Math.min(sight.place.a.y, sight.place.b.y)}

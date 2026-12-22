@@ -9,7 +9,8 @@ import { addPart, removePart, saveLevel, savePart } from "../app/maps-actions";
 import { useConfirm } from "./Confirm";
 import { SoftLight } from "./MapParts";
 import { useMapView, ZoomControls } from "./W2Location";
-import { EDITOR_LAYERS, LIGHT_KINDS, conePath, falloffWords, illuminationWords, lightWords, type LightTool } from "../lib/lighting";
+import { EDITOR_LAYERS, EFFECT_KINDS, LIGHT_KINDS, TEMPERATURES, conePath, effectWords, falloffWords, illuminationWords, lightWords, moved, newEffect, type LightTool } from "../lib/lighting";
+import type { LightEffect } from "@wanderlust/contracts";
 
 /**
  * W3, the map editor (Figma page 1, frame 4), opened on the Lighting layer by "Add illumination". As the old app's
@@ -28,7 +29,7 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
   const [lights, setLights] = useState(first);
   const saved = useRef(new Map(first.map((l) => [l.id, l])));
   const [illumination, setIllumination] = useState(level.fields.illumination);
-  const [tool, setTool_] = useState<LightTool>({ kind: "point", radius: 20, angle: 0, spread: 60, falloff: 8, flicker: false });
+  const [tool, setTool_] = useState<LightTool>({ kind: "point", radius: 20, angle: 0, spread: 60, falloff: 8, effects: [] });
   const toolRef = useRef(tool);
   const setTool = (t: LightTool) => { toolRef.current = t; setTool_(t); };
   const [chosen, setChosen] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
     setNote(null);
     const t = toolRef.current;
     try {
-      const r = await addPart(scope, "lights", { level: level.id, kind: t.kind, at, radius: t.radius, angle: t.angle, spread: t.spread, falloff: t.falloff, flicker: t.flicker });
+      const r = await addPart(scope, "lights", { level: level.id, kind: t.kind, at, radius: t.radius, angle: t.angle, spread: t.spread, falloff: t.falloff, effects: t.effects });
       if (!r.ok) return setNote(r.message);
       put(r.value as Light);
       setChosen(r.value.id);
@@ -180,10 +181,11 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
   };
 
   // A light's settings: the chosen light's, or the tool's for new lights.
-  const editing: LightTool = picked ? { kind: picked.fields.kind, radius: picked.fields.radius, angle: picked.fields.angle, spread: picked.fields.spread, falloff: picked.fields.falloff ?? 8, flicker: picked.fields.flicker } : tool;
+  const editing: LightTool = picked ? { kind: picked.fields.kind, radius: picked.fields.radius, angle: picked.fields.angle, spread: picked.fields.spread, falloff: picked.fields.falloff ?? 8, effects: picked.fields.effects ?? [] } : tool;
   const set = (changes: Partial<LightTool>) => (picked ? void change(picked, changes) : setTool({ ...tool, ...changes }));
-  // While the falloff is dragged the map follows it; it's saved when it's let go.
-  const sliding = (falloff: number) => (picked ? setLights((all) => all.map((x) => (x.id === picked.id ? { ...x, fields: { ...x.fields, falloff } } : x))) : setTool({ ...tool, falloff }));
+  // While a slider is dragged the map follows it; it's saved when it's let go.
+  const slide = (changes: Partial<LightTool>) => (picked ? setLights((all) => all.map((x) => (x.id === picked.id ? { ...x, fields: { ...x.fields, ...changes } } : x))) : setTool({ ...tool, ...changes }));
+  const sliding = (falloff: number) => slide({ falloff });
   const slid = (falloff: number) => { if (picked) void change(picked, { falloff }); };
 
   return (
@@ -270,7 +272,7 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
                       onPointerUp={(e) => slid(Number(e.currentTarget.value))} onKeyUp={(e) => slid(Number(e.currentTarget.value))} />
                     <span className="flex justify-between text-fg-secondary"><span>soft</span><span>sharp</span></span>
                   </label>
-                  <label className="flex items-center gap-1"><input type="checkbox" aria-label="Flicker" checked={editing.flicker} onChange={(e) => set({ flicker: e.target.checked })} /> Flicker</label>
+                  <Flicker key={`fx-${chosen}`} effects={editing.effects} slide={(effects) => slide({ effects })} save={(effects) => set({ effects })} />
                 </div>
                 {!picked && <p className="m-0 text-small text-fg-secondary">{canPlace ? "Click the map to place a light (or press Enter on the map)." : "Show the Lighting layer to place lights."}</p>}
                 {picked && <p className="m-0 text-small text-fg-secondary">Drag it to move it (or Alt and the arrows). Click the map or press Escape to let it go.</p>}
@@ -331,4 +333,102 @@ function NameField({ value, onRename }: { value: string; onRename: (name: string
   const commit = () => { if (text.trim() !== value) onRename(text.trim()); };
   return <input aria-label="Light name" placeholder="Light" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()}
     className="min-w-0 flex-1 rounded-[4px] border border-line bg-surface-2 px-1 py-0.5 text-small text-fg" />;
+}
+
+/**
+ * W3b: a light's flicker (Loren, 2026-12-22: "flickering refers generally to any effect that causes a light source to
+ * be anything other than a steady glow"): its effects, stacked in order (the last temperature wins), each opening to its
+ * settings. Sliders move the map as they're dragged (`slide`) and are saved when let go (`save`); buttons save at once.
+ */
+function Flicker({ effects, slide, save }: { effects: LightEffect[]; slide: (e: LightEffect[]) => void; save: (e: LightEffect[]) => void }) {
+  const [adding, setAdding] = useState<LightEffect["kind"]>("brightness");
+  const put = (i: number, e: LightEffect) => effects.map((x, j) => (j === i ? e : x));
+  // Each effect keeps its own key, so an open one stays open with it when it's moved or another is removed.
+  const keys = useRef<number[]>([]), next = useRef(0);
+  while (keys.current.length < effects.length) keys.current.push(next.current++);
+  keys.current.length = effects.length;
+  const move = (i: number, by: 1 | -1) => { keys.current = moved(keys.current, i, by); save(moved(effects, i, by)); };
+  const drop = (i: number) => { keys.current = keys.current.filter((_, j) => j !== i); save(effects.filter((_, j) => j !== i)); };
+  return (
+    <div className="flex w-full flex-col gap-1 border-t border-line pt-2" role="group" aria-label="Flicker">
+      <span className="font-semibold">Flicker</span>
+      {!effects.length && <span className="text-fg-secondary">A steady glow. Add an effect to make it flicker.</span>}
+      <ol className="m-0 flex list-none flex-col gap-1 p-0">
+        {effects.map((e, i) => (
+          <li key={keys.current[i]} className="rounded-[4px] border border-line px-2 py-1">
+            <details>
+              <summary className="cursor-pointer">{effectWords(e)}</summary>
+              <div className="mt-1 flex flex-col gap-1">
+                <EffectControls effect={e} slide={(x) => slide(put(i, x))} save={(x) => save(put(i, x))} />
+                <span className="flex gap-2">
+                  <button type="button" className="border-0 bg-transparent p-0 text-small text-fg-secondary" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${effectWords(e)} up`}>Up</button>
+                  <button type="button" className="border-0 bg-transparent p-0 text-small text-fg-secondary" disabled={i === effects.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${effectWords(e)} down`}>Down</button>
+                  <button type="button" className="ml-auto border-0 bg-transparent p-0 text-small text-danger" onClick={() => drop(i)} aria-label={`Remove ${effectWords(e)}`}>Remove</button>
+                </span>
+              </div>
+            </details>
+          </li>
+        ))}
+      </ol>
+      {effects.length < 8 && (
+        <span className="flex items-center gap-2">
+          <select aria-label="Kind of effect to add" value={adding} onChange={(e) => setAdding(e.target.value as LightEffect["kind"])} className="rounded-[4px] border border-line bg-surface-2 px-1 py-0.5 text-fg">
+            {EFFECT_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </select>
+          <button type="button" className="rounded-[4px] border border-line bg-surface-2 px-2 py-0.5 text-small text-fg" onClick={() => save([...effects, newEffect(adding)])}>Add effect</button>
+        </span>
+      )}
+      {effects.length >= 8 && <span className="text-fg-secondary">A light has at most 8 effects.</span>}
+      {effects.filter((e) => e.kind === "temperature").length > 1 && <span className="text-fg-secondary">When temperatures overlap, the last one wins.</span>}
+    </div>
+  );
+}
+
+/** One effect's settings, each a labelled slider with its value in words. */
+function EffectControls({ effect: e, slide, save }: { effect: LightEffect; slide: (e: LightEffect) => void; save: (e: LightEffect) => void }) {
+  const range = (label: string, words: string, value: number, min: number, max: number, step: number, at: (v: number) => LightEffect, ends?: [string, string]) => (
+    <label className="flex flex-col gap-0.5">
+      <span className="flex justify-between"><span>{label}</span><span className="text-fg-secondary">{words}</span></span>
+      <input type="range" min={min} max={max} step={step} value={value} aria-label={label} aria-valuetext={words}
+        onChange={(x) => slide(at(Number(x.target.value)))} onPointerUp={(x) => save(at(Number(x.currentTarget.value)))} onKeyUp={(x) => save(at(Number(x.currentTarget.value)))} />
+      {ends && <span className="flex justify-between text-fg-secondary"><span>{ends[0]}</span><span>{ends[1]}</span></span>}
+    </label>
+  );
+  const often = (f: number) => (f >= 1 ? `${Math.round(f * 10) / 10} a second` : `every ${Math.round(10 / f) / 10} s`);
+  const changes = (f: number, at: (f: number) => LightEffect, label = "How often it may change") => range(label, often(f), f, 0.1, 20, 0.1, at);
+  // A change can't take longer than the time until the next one (flicker.ts), so the slider stops there.
+  const takes = (d: number, f: number, at: (d: number) => LightEffect) => { const most = Math.min(3, Math.round(100 / f) / 100); return range("How long each change takes", `${Math.round(Math.min(d, most) * 100) / 100} s${most < 3 ? ` (at most ${most} s at this rate)` : ""}`, Math.min(d, most), 0, most, 0.01, at); };
+  if (e.kind === "onoff") return <>
+    {range("Favours", e.bias >= 1 ? "always on" : e.bias <= 0 ? "always off" : `on ${Math.round(e.bias * 100)}% of the time`, e.bias, 0, 1, 0.05, (bias) => ({ ...e, bias }), ["off", "on"])}
+    {changes(e.rate, (rate) => ({ ...e, rate }), "How often it may toggle")}
+  </>;
+  if (e.kind === "brightness") return <>
+    {range("How much it dims", `up to ${Math.round(e.amount * 100)}%`, e.amount, 0, 1, 0.05, (amount) => ({ ...e, amount }))}
+    {changes(e.frequency, (frequency) => ({ ...e, frequency }))}
+    {takes(e.duration, e.frequency, (duration) => ({ ...e, duration }))}
+  </>;
+  return <>
+    <span>Colours it moves to (and back to its own)</span>
+    <span className="flex flex-wrap items-center gap-1">
+      {e.colours.map((c, i) => (
+        <span key={i} className="flex items-center gap-0.5">
+          <input type="color" value={c} aria-label={`Colour ${i + 1}: ${TEMPERATURES.find((t) => t.colour === c)?.label ?? c}`} title={TEMPERATURES.find((t) => t.colour === c)?.label ?? c}
+            onInput={(x) => slide({ ...e, colours: e.colours.map((y, j) => (j === i ? x.currentTarget.value : y)) })}
+            onChange={(x) => save({ ...e, colours: e.colours.map((y, j) => (j === i ? x.target.value : y)) })} />
+          {e.colours.length > 1 && <button type="button" className="border-0 bg-transparent p-0 text-small text-danger" aria-label={`Remove colour ${i + 1}`} onClick={() => save({ ...e, colours: e.colours.filter((_, j) => j !== i) })}>×</button>}
+        </span>
+      ))}
+    </span>
+    {e.colours.length < 8 && (
+      <span className="flex flex-wrap gap-1">
+        {TEMPERATURES.filter((t) => !e.colours.includes(t.colour)).map((t) => (
+          <button key={t.k} type="button" className="flex items-center gap-1 rounded-[4px] border border-line bg-surface-2 px-1 py-0.5 text-small text-fg" onClick={() => save({ ...e, colours: [...e.colours, t.colour] })} title={`${t.k} K`}>
+            <span aria-hidden className="inline-block h-3 w-3 rounded-full" style={{ background: t.colour }} />Add {t.label.toLowerCase()}
+          </button>
+        ))}
+      </span>
+    )}
+    {changes(e.frequency, (frequency) => ({ ...e, frequency }))}
+    {takes(e.duration, e.frequency, (duration) => ({ ...e, duration }))}
+  </>;
 }

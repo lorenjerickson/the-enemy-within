@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req } from "@nestjs/common";
-import {
+import { effectsFrom,
   AMBIENT_DEFAULTS, CONTROL_DEFAULTS, ChangeAmbient, ChangeControl, ChangeLight, ChangeMapEffect, ChangeNote, ChangeSound, ChangeTile,
   CreateAmbient, CreateControl, CreateLight, CreateMapEffect, CreateNote, CreateSound, CreateTile, EFFECT_DEFAULTS, IF_MATCH, LIGHT_DEFAULTS,
   NOTE_DEFAULTS, SOUND_DEFAULTS, ChangeHazard, ChangeTerrain, ChangeTrigger, CreateHazard, CreateTerrain, CreateTrigger, HAZARD_DEFAULTS, STEP_LABELS, STEP_TARGET, TERRAIN_DEFAULTS, TRIGGER_DEFAULTS, type TriggerStep, ChangePartyStart, ChangePlacement, CreatePartyStart, CreatePlacement, PLACEMENT_DEFAULTS,
@@ -46,7 +46,9 @@ type Spec = {
 type Clip = { audio: string; mode: string };
 const SPECS: Spec[] = [
   { kind: "tile", path: "tiles", what: "tile", create: CreateTile as never, change: ChangeTile as never, defaults: { rotation: 0 }, stored: ["x", "y", "width", "height", "rotation", "order"], linked: [{ field: "image", link: "image" }] },
-  { kind: "light", path: "lights", what: "light", create: CreateLight as never, change: ChangeLight as never, defaults: LIGHT_DEFAULTS, stored: ["kind", "at", "radius", "angle", "spread", "falloff", "colour", "flicker", "on", "name"] },
+  { kind: "light", path: "lights", what: "light", create: CreateLight as never, change: ChangeLight as never, defaults: LIGHT_DEFAULTS, stored: ["kind", "at", "radius", "angle", "spread", "falloff", "colour", "on", "name"],
+    // W3b: the effects list, or a light saved before it with the old flicker flag as one brightness effect.
+    toStored: (f) => ("effects" in f ? { effects: f.effects } : {}), fromStored: (raw) => ({ effects: effectsFrom(raw) }) },
   { kind: "map_effect", path: "map-effects", what: "map effect", create: CreateMapEffect as never, change: ChangeMapEffect as never, defaults: EFFECT_DEFAULTS, stored: ["look", "area", "intensity", "on", "name"] },
   // F4d
   { kind: "sound", path: "ambient", what: "ambient sound", create: CreateAmbient as never, change: ChangeAmbient as never, defaults: AMBIENT_DEFAULTS, stored: ["name", "volume"],

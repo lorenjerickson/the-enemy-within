@@ -43,6 +43,11 @@ export type Live = {
    */
   ping(timeoutMs?: number): Promise<number | null>;
   /**
+   * W3b: the server's clock less this browser's, in milliseconds, from one ping (its answer carries the server's time,
+   * taken halfway through the round trip), or null when not connected. Flicker in play runs on the server's clock.
+   */
+  clockOffset(timeoutMs?: number): Promise<number | null>;
+  /**
    * Hears the connection's state (U2): "connected", "reconnecting" (dropped, trying again) or "down" (refused or
    * given up). Answers a stop function.
    */
@@ -140,6 +145,17 @@ export function live(o: LiveOptions): Live {
       try {
         await (s.timeout(timeoutMs).emitWithAck(LIVE_EVENTS.ping, { sent: Date.now() }) as Promise<LivePong>);
         return Math.round(performance.now() - start);
+      } catch {
+        return null;
+      }
+    },
+    async clockOffset(timeoutMs = 5000) {
+      const s = socket;
+      if (!s?.connected) return null;
+      const start = performance.now(), sent = Date.now();
+      try {
+        const pong = (await s.timeout(timeoutMs).emitWithAck(LIVE_EVENTS.ping, { sent })) as LivePong;
+        return pong.at - (sent + (performance.now() - start) / 2);
       } catch {
         return null;
       }

@@ -41,6 +41,9 @@ test("F4c: a tile, a cone light and fog over the whole map read with their defau
   assert.ok(CreateTile.safeParse({ fields: { level: ground, image, x: 5, y: 5, width: 10, height: 5 } }).success);
   assert.ok(CreateLight.safeParse({ fields: { level: ground, kind: "cone", at: { x: 10, y: 10 }, angle: 90, spread: 45 } }).success);
   assert.ok(LightFields.safeParse({ ...LIGHT_DEFAULTS, level: ground, at: { x: 0, y: 0 } }).success);
+  // W3b: a light saved before effects, with the old flicker flag, reads as one brightness effect (and F8's importer).
+  const { effectsFrom, OLD_FLICKER } = await import("../src/index.ts");
+  assert.deepEqual([effectsFrom({ flicker: true }), effectsFrom({ flicker: false }), effectsFrom({}), effectsFrom({ effects: [], flicker: true })], [[OLD_FLICKER], [], [], []]);
   assert.ok(CreateMapEffect.safeParse({ fields: { level: ground, look: "fog" } }).success);
   assert.ok(Kind.options.includes("tile") && Kind.options.includes("light") && Kind.options.includes("map_effect"));
   assert.ok(!CreateLight.safeParse({ fields: { level: ground, at: { x: 0, y: 0 }, colour: "yellow" } }).success);

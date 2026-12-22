@@ -34,6 +34,24 @@ export type ChangeTile = z.infer<typeof ChangeTile>;
 /** A point light shines all round; a cone shines one way, `spread` degrees wide. */
 export const LightKind = z.enum(["point", "cone"]);
 export type LightKind = z.infer<typeof LightKind>;
+/**
+ * W3b (Loren, 2026-12-22: "flickering refers generally to any effect that causes a light source to be anything other
+ * than a steady glow"): a light's effects, stacked. On/off: on `bias` of the time (0 to 1), changing `rate` times a
+ * second. Brightness: dims by up to `amount` (0 to 1; it never goes past the light's set range), a new change `frequency`
+ * times a second, each taking `duration` seconds. Temperature: moves to one of `colours`, the same way.
+ */
+export const LightEffect = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("onoff"), bias: z.number().min(0).max(1), rate: z.number().min(0.01).max(20) }),
+  z.object({ kind: z.literal("brightness"), amount: z.number().min(0).max(1), frequency: z.number().min(0.01).max(20), duration: z.number().min(0).max(60) }),
+  z.object({ kind: z.literal("temperature"), colours: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).min(1).max(8), frequency: z.number().min(0.01).max(20), duration: z.number().min(0).max(60) }),
+]);
+export type LightEffect = z.infer<typeof LightEffect>;
+/** The old app's flicker, as one brightness effect: dims by up to 45%, a new draw every 120 ms, at once. */
+export const OLD_FLICKER: LightEffect = { kind: "brightness", amount: 0.45, frequency: 1000 / 120, duration: 0 };
+/** A light's effects as stored: its list, or, saved before W3b, its old flicker flag as one brightness effect (and F8's importer). */
+export const effectsFrom = (raw: { effects?: unknown; flicker?: unknown }): LightEffect[] =>
+  Array.isArray(raw.effects) ? (raw.effects as LightEffect[]) : raw.flicker === true ? [OLD_FLICKER] : [];
+
 export const LightFields = z.object({
   level: Id,
   kind: LightKind,
@@ -46,7 +64,8 @@ export const LightFields = z.object({
   falloff: z.number().min(0).max(24),
   /** A colour like #ffd27f. */
   colour: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-  flicker: z.boolean(),
+  /** W3b: its flicker, in order; the last temperature effect wins. Empty for a steady glow. */
+  effects: z.array(LightEffect).max(8),
   /** Whether it's on when a run starts. */
   on: z.boolean(),
   /** For scripts to find it by ("" for none). */
@@ -55,11 +74,11 @@ export const LightFields = z.object({
 export type LightFields = z.infer<typeof LightFields>;
 export const Light = z.object({ id: Id, fields: LightFields, revision: Revision, origin: Origin });
 export type Light = z.infer<typeof Light>;
-export const CreateLight = z.object({ fields: LightFields.partial({ kind: true, radius: true, angle: true, spread: true, falloff: true, colour: true, flicker: true, on: true, name: true }) });
+export const CreateLight = z.object({ fields: LightFields.partial({ kind: true, radius: true, angle: true, spread: true, falloff: true, colour: true, effects: true, on: true, name: true }) });
 export type CreateLight = z.infer<typeof CreateLight>;
 export const ChangeLight = z.object({ fields: LightFields.omit({ level: true }).partial() });
 export type ChangeLight = z.infer<typeof ChangeLight>;
-export const LIGHT_DEFAULTS = { kind: "point", radius: 20, angle: 0, spread: 60, falloff: 8, colour: "#ffd27f", flicker: false, on: true, name: "" } as const satisfies Partial<LightFields>;
+export const LIGHT_DEFAULTS = { kind: "point", radius: 20, angle: 0, spread: 60, falloff: 8, colour: "#ffd27f", effects: [], on: true, name: "" } as const satisfies Partial<Omit<LightFields, "effects">> & { effects: readonly never[] };
 
 /** The frozen app's looks. */
 export const EffectLook = z.enum(["rain", "snow", "wind", "fog", "clouds", "fire", "lightning", "poison", "acid", "necrotic", "radiant", "psychic", "force", "oil"]);

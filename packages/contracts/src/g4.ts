@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ScopeRef } from "./g3.ts";
+import { LightEffect } from "./f4c.ts";
 
 /**
  * G4's API contracts: a run's commands (G0e API-12), its views (API-15, API-16), its room on the socket (API-17) and
@@ -264,6 +265,11 @@ export const gameClock = (t: GameTime): string => {
 /** F6b1: what a viewer sees of the run's map (the API's sight): tokens, a player's sight, and the level shown. */
 const Pt = z.object({ x: z.number(), y: z.number() });
 const HoldCause = z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() });
+/** W3b: a light on the play map: what the drawing needs, and the area it lights past walls (feet). */
+export const PlayLight = z.object({ id: z.string(), kind: z.enum(["point", "cone"]), at: Pt, radius: z.number(), angle: z.number(), spread: z.number(), falloff: z.number(),
+  colour: z.string(), on: z.boolean(), effects: z.array(LightEffect), area: z.array(Pt) });
+export type PlayLight = z.infer<typeof PlayLight>;
+
 export const Sight = z.object({
   tokens: z.array(z.object({ id: z.string(), level: z.string(), at: Pt, name: z.string(), of: z.object({ kind: z.enum(["creature", "character"]), id: z.string() }), from: z.enum(["placement", "party"]),
     /** F6b2: the route of its last walk and its pace, for screens to play; position: the run event that moved it. */
@@ -287,6 +293,9 @@ export const Sight = z.object({
     /** F6P4 (the old play map): the level's map image, to its scale (image pixels per foot), and its tiles, in feet. */
     map: z.object({ url: z.string(), pixelsPerFoot: z.number() }).nullable().default(null),
     tiles: z.array(z.object({ url: z.string(), x: z.number(), y: z.number(), width: z.number(), height: z.number(), rotation: z.number() })).default([]),
+    /** W3b: the level's overall light and its lights, with their flicker and the area each lights past walls, to draw. */
+    illumination: z.number().default(1),
+    lights: z.array(PlayLight).default([]),
   }).nullable(),
   /**
    * F6b3: walks held for the GM, in the order they happened: the GM gets every one with its cause, a player only their
