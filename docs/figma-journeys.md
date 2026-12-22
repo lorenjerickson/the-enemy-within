@@ -923,4 +923,6 @@ The lists still hard-coded outside the bundle move in where a slice first lets t
    - **Figma frame 7** (Domain model · system in play) and **SD9** have the change live at once in sessions with no players.
 
    My proposal: SD6 becomes "Try it" in the system's own sandbox (J4), and frame 5's button is renamed to match. Frame 7 becomes the shared-system notice of J7, where the designer releases a version and each GM chooses when to take it. Then I'd update the use cases, the guide and the two Figma frames to match. Do you agree, or should SD6 keep a real session for someone who also holds the GM role?
+
+   **Settled (Loren, 2026-12-22: "Yes, update them to match"):** done. SD6, SD9 and the guide on main (519a99e2); Figma frame 5 now says "Try it" (the system's sandbox), frame 7 "2 worlds use Saltwater" with released versions each GM chooses to take, and the page's guide steps say "system" (Figma versions saved before and after). Frame 7 doesn't yet draw a Release button; that comes with V9.
 3. **Who becomes a system designer:** admin gives the role in Setup, and you get it now (my proposal)?
