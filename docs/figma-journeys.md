@@ -700,3 +700,86 @@ W3b is not started; it waits for Loren's go. The questions as they were asked:
 2. Should the play map's lighting, which W3 doesn't draw yet, come into W3b so that flicker shows in play? Or should W3b cover the editor and Location only?
 3. When several temperature effects overlap, should the last one in the list win, or should they mix?
 4. Should a light's brightness effect be allowed to make it brighter than its set strength, or only dimmer? The old app went to 105% of the range.
+
+## Proposed: system building, slices S1 onward (2026-12-22; a plan for Loren, no code)
+
+Loren, 2026-12-22: "i'd like to pivot to system building". The code freeze stays on until Loren says "go" for a slice. The source is the approved page "Journey: Make a system of my own" (Figma node 3057-1358, page 2 above), the SD use cases in docs/use-cases.md, the "Make a system of my own" guide in docs/quick-start-guides.md and docs/views.md. How systems are written is already settled (Loren: "A and a little bit of C"): typed kinds and sentence rules, plus C's event-storm overview and given/when/then examples.
+
+**One foundation:** the designer writes a **bundle**, the format Turn of the Century already uses (`packages/engine/src/system/turn-of-the-century-v1.json`), not a new format. Every slice reads and writes parts of a stored bundle, and every save goes through the existing whole-bundle checks (`validate.ts`, `loadSystem`). A save that fails is refused, naming where. The platform keeps possession and geometry; the system keeps its rules and its words.
+
+**What exists and gets reused:**
+- **Engine:** the bundle format, the safe expression parser (`expr.ts`), the whole-bundle checks (`validate.ts`), the interpreter and its specs runner (given/when/then), all from SYS (done on main).
+- **API:** `/systems` lists the shared systems (W1, `SHARED_SYSTEMS`, Turn of the Century only); a world records its `systemId`; `system.ts` loads one bundle at start for every world.
+- **Web:** New world's "Played on" system cards (W1); the right-drawer guide (W1, `spine.ts`); U1's design-system primitives.
+- **Old app:** it has no system designer, so there is nothing to match there. Its `ScriptEditor.tsx` is the style Figma's Rule frame follows for the script view (S4).
+- **Still hard-coded outside the bundle:** damage types, duration units, modifier targets, new-effect defaults, the attribute lists in contracts and domain, and the 5 ft token space. Each moves into the bundle in the slice where the designer first edits it (marked below).
+
+### The slices, in order
+
+| Slice | Figma frame | Use cases | What the designer can do when it's done | Bundle |
+|---|---|---|---|---|
+| **S1** | 1 New system, 2 Domain model (read only) | SD1, SD15 | Make a system from scratch or as an independent copy of Turn of the Century, see it in "My systems", and land on its domain model: its kinds, the character's data, and the events that happen to each kind, platform ones marked | creates and stores a whole bundle; reads `kinds`, `events`, `lists` |
+| **S2** | 2 Domain model (editing) | SD2, SD11 | Add and change kinds, their typed fields and their lists. Events belong to the kind they happen to and name the others as participants (an owning-role marker per event; the SD2 design note). Platform kinds and events can't be removed | writes `kinds`, `lists`, `events`. **Moves in:** damage types, duration units and modifier targets become the system's lists. **Later pass (page 2):** related kinds as links; event rows expand to who takes part and what they carry, with "Open rule" |
+| **S3** | Domain model, a "Distances" part | SD2 | Set the system's distance unit and a token's space (Turn of the Century: 5 ft). Map scale and token spacing read it from the world's system | writes `moving` (it already has `feetPer`) and a new `space`. **Moves in:** the 5 ft token space, today fixed (W2, Loren: "agreed") |
+| **S4** | 4 Rule | SD3, SD7 | Write a rule that reacts to an event, in plain words (when, if, then), with the script view on request; see the values in scope and what players see. Actions carry their requirements and explanation | writes `rules` (when, inputs, where, let, if, then, else), `formulas`, `dice`; the parser and checks answer as you type |
+| **S5** | 5 Rule examples | SD4 | Give a rule given/when/then examples. The failing one comes first, with what was expected and what came out. "See it in a session" stays disabled until all pass | writes `specs`; runs them with the existing specs runner |
+| **S6** | 3 Advancement | SD8 | Choose how characters advance (award a currency and spend it, milestones raise a level, advance what you use, or describe my own), and what can advance. Campaigns' milestones and objectives award into it | writes `progression` (today a placeholder). **Later pass (page 2):** Advancement's add and edit controls belong here |
+| **S7** | 6 System overview | SD5 | See every event and the rules that react to it, with rules that have no example first and events with no rule offering "Write a rule" | reads the whole bundle. **Later pass (page 2):** column headers, failing rules first, every event listed, rows open the Rule |
+| **S8** | 7 System in play | SD6, SD9, SD1 "share" | Share a system so other GMs can pick it in New world; a world plays on its own system; try a rule in a session; a change to a system in use shows the SD9 notice (live at once with no players present, or the GM chooses now or next session) | the API loads each world's bundle, not one for all. **Moves in:** the attribute lists in contracts and domain come from the world's system. New-effect defaults move in with effects |
+
+Out of all of these: modules on a parent system (SD12–SD14, later), import and export (SD10, later), house rules as a world overlay.
+
+### S1 in detail: New system, landing on its domain model
+
+**The outcome:** a signed-in user makes a system, from scratch or as a copy of Turn of the Century, and lands on its domain model. They see what they have and what to define first. The guide in the right drawer ("Make a system of my own", five steps) shows step 1 done.
+
+**What the designer sees and does:**
+1. **Entry points.** "My systems" (a new list, under Setup or beside Worlds; open question 2) shows their systems and "New system". With none, it shows one line on what a system is and "New system". The spine's step 1, "A system to play", also links here.
+2. **New system** (frame 1): a name, then a choice of how to start:
+   - **From scratch:** the platform's own concepts only (character, creature, item, area, knowable; dice thrown, clock advanced, token moved, area entered, came into view, came to know), and no rules.
+   - **A copy of Turn of the Century:** says what the copy brings (its kinds, lists, 54 rules and 32 examples), and that it's independent: later changes to the original never reach it (SD15).
+
+   Then "Create system".
+3. **Domain model** (frame 2, read only in S1):
+   - **Left:** the kinds, with platform kinds marked.
+   - **Middle:** the chosen kind's data (fields and their types), opened on Character, and its lists.
+   - **Right:** the events that happen to this kind, platform events marked, with how many rules react to each.
+   - **"Next":** "How characters advance", disabled until S6, which says so.
+
+   Renaming the system is the one edit in S1.
+4. **Validity:** every bundle S1 makes passes the whole-bundle checks. A scratch bundle is the minimal valid one.
+
+**Data and API:**
+- **New table `systems`:** id, owner, name, `bundle` (JSON text), `copiedFrom` (the source's id and version, shown only; nothing syncs), revision, and created and updated times. Its migration is additive; nothing else changes.
+- **Contracts (new `s1.ts`):**
+  - `MySystem` {id, name, copiedFrom, counts: kinds, events, rules, examples};
+  - `CreateSystem` {name, from: "scratch" | shared system id};
+  - `DomainModel` {kinds: [{id, platform, extends, fields: [{name, type}], events: [{id, platform, roles, rules}]}], lists}.
+- **Routes:**
+  - `GET /systems/mine`;
+  - `POST /systems` (builds the bundle from scratch or by copying, checks it, stores it);
+  - `GET /systems/:id/domain`;
+  - `PATCH /systems/:id` {name}.
+
+  Only the owner sees or changes their own systems in S1.
+- **Engine:**
+  - a `scratchBundle(name)` that returns the minimal valid bundle;
+  - `domainModel(bundle)`, which groups events under kinds. Until S2 adds the owner marker, an event sits under the kind of its first role, and the view says "owner not set" (the SD2 design note).
+- **What doesn't change:** `/systems` (the shared list), New world, and the system the API runs for worlds (still Turn of the Century for every world, until S8).
+
+**Out of scope for S1:** editing kinds, fields, lists or events (S2), rules and examples (S4, S5), advancement (S6), the overview (S7), sharing and playing a world on it (S8), deleting a system.
+
+**Checks:**
+- engine tests: the scratch bundle passes the checks, and a copy is equal to its source but for id and name;
+- API tests: create both ways, list, read the domain, rename; another user is refused; a bad name is refused;
+- a client test; typecheck, deps, tests and build;
+- a walkthrough at 1920 × 1080 against frames 1 and 2;
+- one independent UX check.
+
+**Size:** about W2's, one slice. Budget 5 points of the 5-hour limit, one implementation and one independent UX check.
+
+**Open questions for Loren:**
+1. **Who can make a system:** any signed-in user (my recommendation, since anyone can be a system designer), or only GMs, or a new "system designer" role?
+2. **Where "My systems" lives:** a top-level "Systems" beside Worlds (my recommendation, since it comes before a world), or under Setup?
+3. **Copy sources in S1:** only Turn of the Century (the one shared system), or also the designer's own systems?
+4. **Read only in S1:** is landing on a read-only domain model a complete enough first slice? Or should S1 and S2 go together, so the designer can add a field before the slice ends? (Together is about twice the size.)
