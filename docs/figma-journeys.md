@@ -239,4 +239,14 @@ Gaps in the design system:
 - no tabs, roster, token or step-strip components (the step strip is a row of chips);
 - token name labels on the map are not drawn on this page.
 
-Review: pending.
+Review (UX Researcher and UX Architect, one sonnet agent, from four screenshots and the page description, against the GM persona, GR1–GR18, Session (GM) and the at-the-table strips). All eight findings were fixed:
+1. **Open tonight's session:** the log is empty and "End session" is hidden until the session starts.
+2. **Encounter count:** the round counts every character and my side ("6 of 9 ready").
+3. **"Play the round":** it is disabled ("Plays when everyone is ready"), as in the old app.
+4. **"Who I act for":** this list includes GM-played Tobin Reed as well as my side. Tonight's log and roll results stay in the GM panel.
+5. **Planning actions:** Planning has the actions themselves ("Ask for a roll", "Improvise", "Start an encounter", "Reward progress"). The strips only walk the GM through them.
+6. **Ask for a roll, once sent:** the request shows as sent and can't be sent twice. Results show only the outcome ("succeeds"), and the roll itself appears only in the explanation (GR8).
+7. **Roster:** it is docked in the top bar, off the map, with six players. Each shows at most one badge, and only for exceptions (absent, GM-played, asked to roll, ready or still planning), never "Here".
+8. **A roster member's view:** the main map shows what Wren sees ("Viewing as Wren Ashdown", with what she can't see dimmed). The drawer keeps who she is and what's asked of her.
+
+The three added players (Bram Holt, Odile, Kestrel) make the party of six that GR2 describes. Their players aren't named.
