@@ -1105,3 +1105,48 @@ Planned 2026-12-22 (Loren: "merge it and continue"). It's a thin vertical throug
 **Frame:** 8 · "Domain model · Omen (a kind of my own)", node 3094:1377, waiting for Loren's approval.
 
 **Settled (Loren, 2026-12-22: "agreed, and go"):** yes to all four. The Figma frame comes first, for approval before code. Omen is the first kind. The hard-coded lists get their own slice after V3. V2's leftover is part of V3.
+
+### V3b in detail: my system's own lists (damage types, durations, what modifiers change)
+
+Planned 2026-12-22 (Loren: "plan the lists slice"). A plan, no code: the freeze stays on until Loren's go. It's a thin vertical through J2 (what my system is made of) into J3 and J4. It ends as V2 and V3 do: a rule that uses my new list value, proved and tried. Every step is the designer's; there's no world, campaign or session.
+
+**What's there today:**
+- **Damage types:** the copy already has `lists.damageType` (13 values). The code doesn't read it, though: the engine (`DAMAGE_TYPES` in `actions.ts`), the domain (`DamageType` enum in `basics.ts`) and the GM's editors (ActionInterview) use their own copy.
+- **Duration units:** only in code (`DURATION_UNITS` in `actions.ts`; `durationUnit` enum in contracts `f2b.ts`): minute, hour, day, turn, round, short rest, long rest. Minute, hour and day are the platform's time (platform physics). Turn, round and the two rests are Turn of the Century's.
+- **Modifier targets:** not one list. `MODIFIER_TARGET_GROUPS` (`modifiers.ts`) is built from the attributes, skills and movement types, plus fixed targets: health, attack, damage, defense, saves and checks. The GM's DiscoveryForm, RankEditor and ActionInterview use it. Attributes have been the system's own since V1; the fixed targets are Turn of the Century's mechanics, written in code.
+
+**The first list value, and why:** a damage type "brine" (salt water, for Saltwater). It's the narrowest change a designer can see end to end: one value, added to an existing list, used by one rule on an event that already carries a damage type ("damage is dealt"), tried in the sandbox. It needs no new kind and no new event.
+
+**What the designer sees and does:**
+1. **Lists** is a new item in the system's nav, after the kinds and Add a kind. A list serves several kinds (an action's damage, an item's, a hazard's), so it doesn't sit under one kind. The page shows each list as a card with its values and, beside each value, what uses it ("used by 3 rules, 2 examples"). Platform values are marked Platform.
+2. **Damage types:** the 13 from the copy. The designer adds "brine". A value can be added, renamed, reordered and removed, each change saved at once and checked whole (V1's attributes' shape). Renaming or removing one a rule or example uses is refused, naming which.
+3. **Write a rule** from "damage is dealt" (V3's event row, or a link on the value: "Write a rule on brine damage"). The sentence gets one new kind of condition: something the event carries that's one of a list, compared with a value of that list. "When damage is dealt (about the target), if the damage type is brine, they lose 1 Resolve." The value is chosen from the list (the number typed in place stays for numbers). "Is" and "is not" are the only comparisons.
+4. **Prove it:** the example's "when" offers the damage type as a choice (brine), and a second example with fire shows it doesn't fire. The failing one first, with "reads", as in V2.
+5. **Try it:** the sandbox's "What happens" offers the damage type from the system's list. The log reads "Wren deals Ada 3 brine damage. Ada: 17 health left. Ada: Resolve 4 → 3."
+6. **Durations** and **What modifiers change** are on the same Lists page. Durations: the platform's minute, hour and day, marked Platform, then the system's turn, round, short rest and long rest. What modifiers change: by group (Attributes, Skills, Movement from their own lists, and the system's Combat and Rolls targets). For this slice both are shown, with where each is used; editing them comes with the slice where a designer first uses them (effects, after V6). See question 1.
+
+**What's behind it:**
+- **Bundle:** `lists.damageType` (as now); new `lists.durationUnit` (the system's own units; the platform's are platform physics, not in the bundle) and `lists.modifierTarget` (the system's fixed targets with labels, and its groups naming the lists they're built from). A system made before this slice gets the two new lists filled from Turn of the Century when it's read, and written on its next save, so V1–V3's systems keep working without a migration.
+- **Engine (designer):** `withListValues(b, list, next)`, checked whole like `withAttributes`. Where a value is used is found by `listUsers` (rules, examples and the bundle's own data). A sentence's new condition operand `{ event: field, is: value }` becomes `damageType == 'brine'` in the rule's `if`. `valuesInScope` names the list-typed fields (`damageType?` is one of `lists.damageType`). The interpreter and validator need nothing new.
+- **Engine (play):** `DAMAGE_TYPES`, `DURATION_UNITS` and `MODIFIER_TARGET_GROUPS` stay as Turn of the Century's defaults. The play code takes the lists from the bundle it's given (functions of the bundle, not constants). `aoe.ts`'s fire and cold reactions on water name types by name; a system without them simply never triggers them (out of scope to make them the system's).
+- **API:** `PUT /systems/:id/lists/:list` (with a revision; refusals 400 in words). `SystemView` gains `lists [{id, name, platform values, values with used-by}]`. `RuleStart.scope.fields` names a field's list and its values. The sandbox accepts a list value for such a field.
+- **Contracts:** `DamageType` and `durationUnit` become strings checked against the system's lists where the data is saved, not enums. Every value stored today is in Turn of the Century's lists, so existing worlds' data stays valid.
+- **The GM's editors** (ActionInterview, RankEditor, DiscoveryForm, Rolls) take their choices from the world's system, through the world's view (the world home already finds `world.systemId`), instead of importing the constants. Every world still plays on Turn of the Century until V8, so a GM sees the same choices as today. A test proves the editors' choices are the bundle's: a stubbed world on a system with brine offers brine. V8 then makes it real.
+- **Web (designer):** the Lists page (V3's KindData shape for each list); the sentence's "is one of" condition; the example's and sandbox's choice for list fields; "Write a rule on …" from a value.
+
+**Seen at the end:** brine in my damage types, used by "Brine stings" (1 rule, 2 examples, both passing), and in Try it: "Wren deals Ada 3 brine damage … Ada: Resolve 4 → 3."
+
+**Out of scope:** editing durations and modifier targets (question 1); resistances to a new type (the effects grammar's "resistant to brine" comes with effects); skills and the other lists (creature types, rarity and so on), shown read-only at most; renaming a value in use with every use following (refused for now, as with attributes); fire and cold's effect on water; sharing, and worlds playing on my system (V8).
+
+**Figma:** yes, one frame before code, as V3 had: frame 9, "Domain model · Lists (damage types)", on "Make a system of my own". It shows the Lists page with damage types (brine just added, "used by 1 rule"), durations with the platform's units marked, and the rule sentence's "if the damage type is [brine]". Built from frame 2's and frame 8's components. Saved versions before and after, and Loren's approval before code.
+
+**Size and budget:** about V3's size: engine (lists with used-by, the list condition, defaults filled on read), API (one route, the view), web (the Lists page, the sentence, the example and sandbox choices), the GM's editors' plumbing (four components and the world view). Budget 6 points of the 5-hour limit, measured from the start of the frame; one independent UX check; branch `slice/v3b-system-lists` once code starts.
+
+**Questions, with my recommendations:**
+1. **How much of the three lists to make editable now?** I recommend damage types end to end. Durations and modifier targets would move into the bundle now and be shown with where they're used, but stay unchangeable until the slice where a designer first uses them (effects, after V6). Editing them now would have nothing to see them in but the GM's editors, which still play on Turn of the Century until V8.
+2. **Where lists live:** a Lists item in the system's nav, after the kinds (not under one kind). I recommend yes: damage types serve actions, items and hazards alike.
+3. **Durations split:** minute, hour and day are the platform's (platform physics, marked Platform, never the system's to change); turn, round and the rests are the system's. I recommend yes.
+4. **A value in use:** renaming or removing it is refused, naming its users, as attributes are. I recommend yes; renaming with every use following can come later.
+5. **The rule's new condition:** "is" and "is not" a list value, chosen from the list, on what the event carries. I recommend yes, and no "is one of several" yet.
+6. **The GM's side:** the editors read the lists from the world's system now, with no visible change until V8, proven by a test. I recommend yes, so V8 doesn't have to reach into every editor.
+7. **Figma frame 9 first:** I recommend yes, as for V3.
