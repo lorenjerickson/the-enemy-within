@@ -142,4 +142,16 @@ Example content (Saltwater, Resolve, Nerve, Omens, Insight) is a designer's own 
 
 Gaps in the design system (as on the spine): no input, list-row, code-block, toggle or disabled-button components; the disabled "See it in a session" is a Secondary button at 50% opacity.
 
-Review: pending.
+Review (UX Researcher and UX Architect, one sonnet agent, from the page description and two screenshots, against the system designer persona, the SD use cases and views.md):
+- **Fixed:**
+  - Rule shows the rule in plain words (when / if / then), with the script view only on request.
+  - Rule examples' failure is now a real one: Resolve 4, Nerve 2, harm 2, expected 3, got 4, because the rule reads "more than". Every example now states its starting Resolve.
+  - The guide drops "Continue" and "Done" wherever the page already offers the next action. Rule examples and System overview say what's left (1 failing example, 1 rule with no example).
+  - The system-in-play frame has no first-run guide, and the notice has no extra button.
+  - Character is marked as a platform kind, as New system says. "Stand-in" is replaced by "including the ones the GM places".
+  - Advancement says award-then-spend is the designer's choice and Insight is their own data.
+  - System overview's event with no rule offers "Write a rule".
+- **Left for a later pass (noted, not drawn):**
+  - Advancement's add and edit controls.
+  - Overview column headers, ordering failing rules first, all events listed, and rows opening the Rule.
+  - Domain model's related kinds shown as links, and event rows expanding to who takes part and what they carry, with "Open rule".
