@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Role, SystemView } from "@wanderlust/contracts";
+import type { Example, Happen, Happened, Role, RuleView, Sentence, SystemView } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 
 /** What a form shows after its action: a message, or the error the API gave (API-3's message is for the screen). */
@@ -85,4 +85,29 @@ export async function setSystemAttributes(systemId: string, attributes: string[]
   if (!r.ok) return { problems: r.error.message.split("\n") };
   revalidatePath(`/systems/${systemId}`, "layout");
   return { view: r.value };
+}
+
+// V2: a rule from a sentence, its examples, the sandbox. Each answers the rule's view, or the refusal in words.
+type RuleOutcome = { view?: RuleView; problems?: string[] };
+const ruleOutcome = (systemId: string, r: { ok: true; value: RuleView } | { ok: false; error: { message: string; error: string } }): RuleOutcome => {
+  if (!r.ok) return { problems: r.error.error === "conflict" ? ["This system changed in another tab. Reload to see it."] : r.error.message.split("\n") };
+  revalidatePath(`/systems/${systemId}`, "layout");
+  return { view: r.value };
+};
+export async function saveSystemRule(systemId: string, rule: string | null, sentence: Sentence, revision: number): Promise<RuleOutcome> {
+  const c = (await api()).designer;
+  return ruleOutcome(systemId, rule ? await c.saveRule(systemId, rule, sentence, revision) : await c.newRule(systemId, sentence, revision));
+}
+export async function saveRuleExample(systemId: string, rule: string, n: number | null, example: Example, revision: number): Promise<RuleOutcome> {
+  const c = (await api()).designer;
+  return ruleOutcome(systemId, n === null ? await c.addExample(systemId, rule, example, revision) : await c.changeExample(systemId, rule, n, example, revision));
+}
+export async function makeItHappen(systemId: string, body: Happen): Promise<{ happened?: Happened; problem?: string }> {
+  const r = await (await api()).designer.happen(systemId, body);
+  return r.ok ? { happened: r.value } : { problem: r.error.message };
+}
+/** V2: what an event carries, for the sandbox's "What happens" (without leaving the page). */
+export async function eventScope(systemId: string, when: string) {
+  const r = await (await api()).designer.ruleStart(systemId, when, "target");
+  return r.ok ? r.value : null;
 }

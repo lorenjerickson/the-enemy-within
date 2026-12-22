@@ -9,9 +9,15 @@ export const BUILD_A_WORLD_TITLE = "Build a world";
 /** V1: the designer's guide, "Make a system of my own" (docs/quick-start-guides.md), in "system" words (Loren). */
 export const MAKE_A_SYSTEM_TITLE = "Make a system of my own";
 const SYSTEM_STEPS = ["Start from nothing, or from a system I know", "What my system is made of, starting with the character", "How characters advance", "Write a rule", "Prove it with an example"];
-/** Step 1 is done once the system exists; V1 goes no further than step 2. */
-export const systemSteps = (made: boolean): GuideStepView[] =>
-  SYSTEM_STEPS.map((label, i) => ({ key: String(i), label, status: i === 0 ? (made ? "done" : "current") : i === 1 && made ? "current" : "todo" }));
+/**
+ * Step 1 is done once the system exists. V2: Write a rule is done once one is saved, and Prove it once a rule has
+ * examples that all pass. How characters advance stays to do (V5). The guide doesn't force the order.
+ */
+export const systemSteps = (made: boolean, rules: { examples: number; passing: number }[] = []): GuideStepView[] => {
+  const wrote = rules.length > 0, proved = rules.some((r) => r.examples > 0 && r.passing === r.examples);
+  const status = ["done", made ? (wrote ? "done" : "current") : "todo", "todo", wrote ? "done" : "todo", proved ? "done" : wrote ? "current" : "todo"] as const;
+  return SYSTEM_STEPS.map((label, i) => ({ key: String(i), label, status: i === 0 && !made ? "current" : status[i]! }));
+};
 
 const SPINE_WORDS: Record<SpineStep, string> = {
   table: "The table is on the platform", system: "A system to play", world: "Build the world",

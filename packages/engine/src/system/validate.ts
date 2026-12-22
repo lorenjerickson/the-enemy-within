@@ -12,7 +12,7 @@
  */
 import { freeNames, parse } from "./expr.ts";
 
-type Step = { reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { change?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
@@ -100,6 +100,17 @@ export function validateBundle(b: BundleLike): string[] {
         }
         // A refusal's words: each {expression} in them is checked like any other.
         if (s.reject && s.say) for (const m of s.say.matchAll(/\{([^{}]+)\}/g)) at(`${p}.say`, m[1], names);
+        // V2: a change step names an input and a number its kind holds (an attribute, or an int field).
+        if (s.change) {
+          const i = s.change.indexOf("."), who = s.change.slice(0, i), value = s.change.slice(i + 1);
+          const input = r.inputs[who], kind = input && (b.kinds as Record<string, { fields?: Record<string, { type?: string }> } | undefined>)?.[input.kind === "creature" ? "character" : input.kind];
+          const attrs = (((b as unknown as { lists?: Record<string, { values?: string[] }> }).lists)?.attribute?.values ?? []);
+          if (i < 1 || !input) problems.push(`${r.id}: change ${s.change}: "${who}" isn't one of the rule's inputs`);
+          else if (!attrs.includes(value) && kind?.fields?.[value]?.type !== "int") problems.push(`${r.id}: change ${s.change}: a ${input.kind} holds no number "${value}"`);
+          if (s.to === undefined && s.by === undefined) problems.push(`${r.id}: change ${s.change}: says neither by how much nor to what`);
+          at(`${p}.by`, s.by, names); at(`${p}.to`, s.to, names);
+          if (s.say) for (const m of s.say.matchAll(/\{([^{}]+)\}/g)) at(`${p}.say`, m[1], names);
+        }
         if (s.emit) {
           const e = b.events[s.emit];
           if (!e) problems.push(`${r.id}: emits undeclared ${s.emit}`);

@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { buttonClasses } from "@wanderlust/ui";
 import { api, must } from "../../../../../../lib/api";
 import { CharacterAttributes } from "../../../../../../components/V1System";
 
@@ -32,6 +34,19 @@ export default async function Kind({ params }: { params: Promise<{ s: string; k:
         <p className="m-0 text-small text-fg-secondary">What {article(words(k))} {words(k)} is in {sys.name}. Every {words(k)} has this data, including the ones a GM places.</p>
       </header>
       {k === "character" && <CharacterAttributes system={sys} />}
+      {k === "character" && sys.written.length > 0 && (
+        <section aria-labelledby="mine-h" className="flex flex-col rounded-[8px] border border-line bg-surface-1 px-4 py-3">
+          <h2 id="mine-h" className="m-0 mb-1 text-body-strong text-fg">Rules I wrote</h2>
+          <ul className="m-0 list-none p-0">
+            {sys.written.map((r) => (
+              <li key={r.id} className="flex items-center justify-between border-b border-line-subtle py-2 last:border-0">
+                <Link href={`/systems/${s}/rules/${encodeURIComponent(r.id)}`} className="text-body text-fg underline-offset-2 hover:underline">{r.name}</Link>
+                <span className="text-small text-fg-muted">reacts to {words(r.when)} · {r.examples === 0 ? "no examples yet" : `${r.passing} of ${r.examples} examples pass`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         <section aria-labelledby="data-h" className="flex flex-col rounded-[8px] border border-line bg-surface-1 px-4 py-3">
           <h2 id="data-h" className="m-0 mb-1 text-body-strong text-fg">{k === "character" ? "Its other data" : "Data"}</h2>
@@ -53,7 +68,8 @@ export default async function Kind({ params }: { params: Promise<{ s: string; k:
               {events.map((e) => (
                 <li key={e.name} className="flex items-center justify-between py-1.5">
                   <span className="text-body text-fg">{words(e.name)}</span>
-                  <span className="flex gap-1.5">
+                  <span className="flex items-center gap-1.5">
+                    {!e.platform && <Link href={`/systems/${s}/rules/new?when=${encodeURIComponent(e.name)}`} className={buttonClasses("ghost", "h-7 px-2 text-small")} aria-label={`Write a rule on ${words(e.name)}`}>Write a rule</Link>}
                     {e.platform && <span className="rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-small text-fg-muted">Platform</span>}
                     <span className={e.rules ? "rounded-[4px] bg-teal-tint px-1.5 py-0.5 text-small text-teal" : "rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-small text-fg-muted"}>{e.rules ? plural(e.rules, "rule") : "no rules"}</span>
                   </span>

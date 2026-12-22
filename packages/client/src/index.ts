@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AreaCounts, Objective, type CreateObjective, type ChangeObjective, Discovery, DiscoverySpot, AttachableThing, ThingCheck, Reveal, ObjectiveState, RunCheck, AskedRoll, MyRolls, RollMode, type RevealDiscovery, type Attachable, type CreateDiscovery, type ChangeDiscovery, type DiscoverySpotFields, Accepted, ACTING_AS, G6_ROUTES, MediaAsset, MediaInUse, MediaList, UploadRequest, UploadTicket, kindOfType, MEDIA_LIMITS, formatBytes, RunCard, RunView, ApiError, CampaignCard, CampaignSummary, IF_MATCH, Invitation, Item, Me, Spectators, UserRow, Users, Version, WorldSummary, CampaignVersion, Dashboard, RebasePreview, RunPin, Effect, Action, type ActionFields, Creature, type CreatureFields, Profession, type ProfessionFields, Rank, type RankFields, Script, type ScriptFields, Location, type LocationFields, Level, type LevelFields, type CreateLevel, Structure, BrokenStructure, Tile, Light, MapEffect, Ambient, Sound, MapNote, MapControl, Placement, PartyStart, CreatePlacement, CreatePartyStart, RunToken, Terrain, Hazard, MapTrigger, CreateTerrain, CreateHazard, CreateTrigger, CreateAmbient, CreateSound, CreateNote, CreateControl, type CreateTile, type CreateLight, type CreateMapEffect, type CreateStructure, type ChangeStructure, type Spot, Character, type CreateCharacter, type ChangeCharacter, Roster, type ChangeHealth, CampaignPlayers, InvitedPlayer, type InvitePlayer, MyCampaigns, MakeOptions, MyCharacter, type MakeCharacter, type ChangeMyCharacter,
-  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MySessions, MyTavern, Party, RunSessions, Bringable, type BringCharacter, type InviteWatcher, Sight, SystemSummary, SharedSystem, WorldHome, MySystem, StartingPoint, SystemView, type CreateSystem } from "@wanderlust/contracts";
+  type ChangeMedia, type MediaFilter, type MediaUse, type MediaUser, type Command, type CreateInvitation, type CreateWorld, type ItemFields, type Role, type ScopeRef, type Opened, type EffectFields, MyRuns, MySessions, MyTavern, Party, RunSessions, Bringable, type BringCharacter, type InviteWatcher, Sight, SystemSummary, SharedSystem, WorldHome, MySystem, StartingPoint, SystemView, type CreateSystem, RuleStart, RuleView, Happened, type Sentence, type Example, type Happen } from "@wanderlust/contracts";
 
 /** F6P2: the GM playing as a player they play for this session (the old app's "Play as"). */
 const playAs = (playing?: string) => (playing ? `?playing=${encodeURIComponent(playing)}` : "");
@@ -531,6 +531,14 @@ export function wanderlustClient(o: ClientOptions) {
       system: (systemId: string) => call("GET", `/systems/${id(systemId)}`, SystemView),
       rename: (systemId: string, name: string, revision: number) => call("PATCH", `/systems/${id(systemId)}`, SystemView, { name, revision }),
       setAttributes: (systemId: string, attributes: string[], revision: number) => call("PUT", `/systems/${id(systemId)}/attributes`, SystemView, { attributes, revision }),
+      /** V2: a rule from a sentence, its examples (run on every save), and the sandbox. */
+      ruleStart: (systemId: string, when: string, who: string) => call("GET", `/systems/${id(systemId)}/write?when=${encodeURIComponent(when)}&who=${encodeURIComponent(who)}`, RuleStart),
+      rule: (systemId: string, rule: string) => call("GET", `/systems/${id(systemId)}/rules/${id(rule)}`, RuleView),
+      newRule: (systemId: string, sentence: Sentence, revision: number) => call("POST", `/systems/${id(systemId)}/rules`, RuleView, { sentence, revision }),
+      saveRule: (systemId: string, rule: string, sentence: Sentence, revision: number) => call("PUT", `/systems/${id(systemId)}/rules/${id(rule)}`, RuleView, { sentence, revision }),
+      addExample: (systemId: string, rule: string, example: Example, revision: number) => call("POST", `/systems/${id(systemId)}/rules/${id(rule)}/examples`, RuleView, { example, revision }),
+      changeExample: (systemId: string, rule: string, n: number, example: Example, revision: number) => call("PUT", `/systems/${id(systemId)}/rules/${id(rule)}/examples/${n}`, RuleView, { example, revision }),
+      happen: (systemId: string, body: Happen) => call("POST", `/systems/${id(systemId)}/sandbox/happen`, Happened, body),
     },
     /** F1: the GM's worlds, campaigns and runs, the last opened first. */
     dashboard: () => call("GET", "/dashboard", Dashboard),

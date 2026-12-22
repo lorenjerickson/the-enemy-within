@@ -1,8 +1,11 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
-import { CreateSystem, RenameSystem, SetAttributes, type MySystem, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
+import { CreateSystem, Example as ExampleBody, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
-import { attributeUsers, attributesOf, copyBundle, domainOf, sampleCharacter, scratchBundle, withAttributes } from "@wanderlust/engine/system/designer";
+import {
+  attributeUsers, attributesOf, copyBundle, domainOf, examplesOf, happen, runExample, sampleCharacter, scratchBundle, sentenceWords, thingsFrom,
+  valuesInScope, withAttributes, withExample, withRule, writtenRules, type Example, type Sentence,
+} from "@wanderlust/engine/system/designer";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -23,6 +26,7 @@ const view = (s: StoredSystem): SystemView => {
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
     kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b),
+    written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };
 
@@ -90,11 +94,100 @@ export class MySystemsController {
     return view(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }));
   }
 
+  // ── V2: a rule from a sentence, its examples, the sandbox ──
+
+  /** What a new rule on an event can use (Write a rule, from an event row). */
+  @Get(":id/write")
+  async start(@Req() req: unknown, @Param("id") id: string, @Query("when") when: string, @Query("who") who: string): Promise<RuleStart> {
+    const s = await this.own(req, id);
+    const scope = valuesInScope(s.bundle as unknown as Bundle, when, who);
+    if (!scope) throw notFound("That isn't something that can happen in this system.");
+    return { system: { id: s.id, name: s.name, revision: s.revision }, when, who, scope };
+  }
+
+  @Get(":id/rules/:rule")
+  async rule(@Req() req: unknown, @Param("id") id: string, @Param("rule") rule: string): Promise<RuleView> {
+    return ruleView(await this.own(req, id), rule);
+  }
+
+  /** A new rule: checked whole as the system loads, then its examples run (none yet). */
+  @Post(":id/rules")
+  @Needs({ roles: ["designer"], changes: true })
+  async newRule(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<RuleView> {
+    const { sentence, revision } = SaveRule.parse(body);
+    const s = await this.own(req, id);
+    const next = withRule(s.bundle as unknown as Bundle, sentence as Sentence);
+    if (!next.ok) throw invalid(next.problems.join("\n"));
+    return ruleView(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }), next.id);
+  }
+
+  @Put(":id/rules/:rule")
+  @Needs({ roles: ["designer"], changes: true })
+  async saveRule(@Req() req: unknown, @Param("id") id: string, @Param("rule") rule: string, @Body() body: unknown): Promise<RuleView> {
+    const { sentence, revision } = SaveRule.parse(body);
+    const s = await this.own(req, id);
+    if (!writtenRules(s.bundle as unknown as Bundle).some((r) => r.id === rule)) throw notFound("There's no such rule among those you wrote.");
+    const next = withRule(s.bundle as unknown as Bundle, sentence as Sentence, rule);
+    if (!next.ok) throw invalid(next.problems.join("\n"));
+    return ruleView(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }), rule);
+  }
+
+  /** An example of a rule, added (n left out) or changed; every example of the rule runs again. */
+  @Post(":id/rules/:rule/examples")
+  @Needs({ roles: ["designer"], changes: true })
+  async addExample(@Req() req: unknown, @Param("id") id: string, @Param("rule") rule: string, @Body() body: unknown): Promise<RuleView> {
+    return this.example(req, id, rule, body, undefined);
+  }
+
+  @Put(":id/rules/:rule/examples/:n")
+  @Needs({ roles: ["designer"], changes: true })
+  async changeExample(@Req() req: unknown, @Param("id") id: string, @Param("rule") rule: string, @Param("n") n: string, @Body() body: unknown): Promise<RuleView> {
+    return this.example(req, id, rule, body, Number(n));
+  }
+
+  /** The sandbox: something made to happen to sample characters built from the system; nothing is kept. */
+  @Post(":id/sandbox/happen")
+  async happen(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<Happened> {
+    const { given, event, with: fields } = Happen.parse(body);
+    const b = (await this.own(req, id)).bundle as unknown as Bundle;
+    const things = thingsFrom(b, given.map((g) => ({ ...g, health: g.health === undefined ? undefined : { max: Math.max(20, g.health), current: g.health, temporary: 0 } })));
+    try {
+      const r = happen(b, things, { event, with: fields });
+      return { log: r.log, refused: r.rejected, things: things.map((t) => ({ name: t.name, values: { ...t.attributes }, health: t.health.current })) };
+    } catch (e) {
+      throw invalid(`That couldn't happen: ${(e as Error).message}`);
+    }
+  }
+
+  private async example(req: unknown, id: string, rule: string, body: unknown, at: number | undefined) {
+    const { example, revision } = SaveExample.parse(body);
+    const s = await this.own(req, id);
+    if (!writtenRules(s.bundle as unknown as Bundle).some((r) => r.id === rule)) throw notFound("There's no such rule among those you wrote.");
+    const next = withExample(s.bundle as unknown as Bundle, { ...(ExampleBody.parse(example) as Example), rule }, at);
+    if (!next.ok) throw invalid(next.problems.join("\n"));
+    return ruleView(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }), rule);
+  }
+
   private async own(req: unknown, id: string) {
     const s = await this.repos.systems.byId(signed(req).account.id, id);
     if (!s) throw notFound("There's no such system among yours.");
     return s;
   }
+}
+
+/** A written rule's view: its sentence and words, the script view, what's in scope, and its examples run now (failing first). */
+function ruleView(s: StoredSystem, rule: string): RuleView {
+  const b = s.bundle as unknown as Bundle;
+  const r = writtenRules(b).find((x) => x.id === rule);
+  if (!r?.written) throw notFound("There's no such rule among those you wrote.");
+  const { written: w, ...raw } = r as typeof r & Record<string, unknown>;
+  const written = w as Sentence;
+  const examples = examplesOf(b, rule).map((example) => ({ example: example as never, result: runExample(b, example) }));
+  return {
+    system: { id: s.id, name: s.name, revision: s.revision }, id: rule, sentence: written as never, words: sentenceWords(written),
+    script: JSON.stringify(raw, null, 2), scope: valuesInScope(b, written.when, written.who)!,
+    examples,
+  };
 }
 
 export const V1_CONTROLLERS = [MySystemsController];
