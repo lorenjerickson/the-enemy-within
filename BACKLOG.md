@@ -245,6 +245,20 @@ systems, not add to that problem." No more code until these are fulfilled:
 
 **Freeze lifted for slice W2 only (2026-12-22).** Loren, right after merging W1: "next slice please". The plan is in docs/figma-journeys.md, under "Proposed: slice W2": a location with its map and scale, landing on Location (frames 3/3b). Lighting is W3 and map generation is later (the coordinator's defaults). Branch `slice/w2-location`, off `main`, not merged without Loren. All other code stays frozen. Bounds: 5 points of the 5-hour limit (baseline 2%, so stop at 7%), and one independent UX check.
 **Freeze lifted for slice W3 only (2026-12-22, Loren: "go", for the plan in docs/figma-journeys.md, "Proposed: slice W3").** Bounds: 5 points of the 5-hour limit, from a baseline of 6% (stop at 11%), and one independent UX check. Branch `slice/w3-lighting`.
+**Status of W3:** built on `slice/w3-lighting`, not merged; walked through 2026-12-22 in Loren's browser pane at 1920 and 2560 × 1080, on Harbour Ward only.
+- **The path:** Location, then "Add illumination", then the map editor on the Lighting layer. There I set the global illumination to 15%, placed a point light and a directional light (Directional, 90°, 60° spread), selected, moved and deselected them, and removed a stray one after the confirmation dialog. The guide went to 3 of 7, with "Who and what lives there" next. After Done, Location shows the lit map and has an "Edit lighting" link. Screenshots: `docs/evidence/w3/`.
+- **The engine:** brightness (`lightFade`, `lightAt`, `brightness` in `packages/engine/src/structureLines.ts`) fades with distance and across a beam, and walls stop it. The darkness and glow are drawn from it, sampled over the map and softened, on the map editor, Location and the level page. Sight in play is unchanged: any light still lets a token see.
+- **The independent UX check found 8 problems, all fixed:**
+  - quick edits no longer conflict (saves are queued per light, and a conflict takes the server's copy);
+  - "Edit lighting" on Location;
+  - a typed number is saved before a click on the map;
+  - a click no longer nudges a light (a 4 px threshold, and the light keeps its grab offset);
+  - the keyboard can place (Enter), move (Alt and the arrows) and let go (Escape), and a click on the map lets go of the chosen light instead of adding another;
+  - visible labels for Range, Direction (0° is east, clockwise) and Spread, with the allowed values given when a number is out of range;
+  - with the layer hidden or another layer chosen, it says why a click does nothing, and errors are pinned below the panel;
+  - the layers list shrinks, and the map fits beside the panels.
+- **Checks:** typecheck (15/15), the dependency check, tests (14/14) and build (4/4) pass.
+- **Not done in W3:** the play map draws no lighting yet (it draws only the fog), so "the play map draws that brightness" waits for the play slice.
 
 **Status of W2:** done; merged into main on 2026-12-22 (Loren: "merge it"), merge commit 5654a7ba, and the checks pass on main (frozen install, typecheck 15/15, deps, tests 14/14, build 4/4). The freeze stays for anything beyond W2. Built on `slice/w2-location`; walked through 2026-12-22 in Loren's signed-in browser pane, at 1920 and 2560 × 1080.
 - **The path:** World home, then "Add a location", then the name "Harbour Ward" and an uploaded test map, then Set the scale (click the space one token takes up, fit the circle; Enter, the arrows and +/- do it with the keyboard), then Done, then Location. Location shows the map, "Scale: one token's space = 5 ft (measured)" and "This map has no lighting yet…" with "Add illumination". The guide reads 2 of 7, with "Add illumination" current; World home names "Harbour Ward has no lighting yet". Test data was added only to "W1 walkthrough test world". Screenshots are beside Figma frames 3 and 3b in `docs/evidence/w2/`.

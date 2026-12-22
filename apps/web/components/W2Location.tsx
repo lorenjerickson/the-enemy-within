@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import type { Level, ScopeRef } from "@wanderlust/contracts";
+import type { Level, Light, ScopeRef, Structure } from "@wanderlust/contracts";
+import { SoftLight } from "./MapParts";
 import { Button, Field, Input } from "@wanderlust/ui";
 import { mapFeet, markerDiameter, scaleFromMarker, type Point } from "@wanderlust/engine/mapScale";
 import { addLevel, addLocation, saveLevel } from "../app/maps-actions";
@@ -173,7 +174,11 @@ export function ZoomControls({ view }: { view: ReturnType<typeof useMapView> }) 
  * Location's map (W2, Figma frame 3): it fills the view; the wheel or the buttons zoom, a drag pans, and the keyboard
  * does both (+ and −, the arrows, 0 for the whole map).
  */
-export function LocationMap({ mapUrl, label, background }: { mapUrl: string; label: string; background: string }) {
+export function LocationMap({ mapUrl, label, background, light }: {
+  mapUrl: string; label: string; background: string;
+  /** W3: its lighting, drawn as the map editor draws it. */
+  light?: { lights: Light[]; walls: Structure[]; perFoot: number; illumination: number };
+}) {
   const svg = useRef<SVGSVGElement>(null);
   const [image, setImage] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
@@ -205,6 +210,7 @@ export function LocationMap({ mapUrl, label, background }: { mapUrl: string; lab
         onPointerMove={(e) => { const d = drag.current; if (!d) return; view.panBy(e.clientX - d.x, e.clientY - d.y); drag.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
         {image && <image href={mapUrl} width={W} height={H} />}
+        {image && light && <SoftLight {...light} view={{ width: W, height: H }} />}
       </svg>
       <div className="absolute bottom-5 right-5"><ZoomControls view={view} /></div>
     </>

@@ -216,7 +216,7 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
   if (!location) notFound();
   const levels = (await must(await drafts.levels.list())).filter((l) => l.fields.location === id);
   const shown = levels.find((l) => l.mapUrl) ?? null;
-  const lights = shown ? await must(await drafts.lights.list(shown.id)) : [];
+  const [lights, walls] = shown ? await Promise.all([drafts.lights.list(shown.id).then(must), drafts.structures.list(shown.id).then(must)]) : [[], []];
   const details = <Link href={`${p.base}/maps/${id}/details`} className={buttonClasses("ghost")}>Details and levels</Link>;
   const home = <Link href={p.base} className="text-small text-fg-secondary no-underline hover:text-fg">← {p.worldName}</Link>;
   if (!shown) {
@@ -241,7 +241,8 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
   const scaled = !!shown.fields.pixelsPerFoot;
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden" style={{ background: shown.fields.background }}>
-      <LocationMap mapUrl={shown.mapUrl!} label={`${location.fields.name}: ${shown.fields.name}, its map`} background={shown.fields.background} />
+      <LocationMap mapUrl={shown.mapUrl!} label={`${location.fields.name}: ${shown.fields.name}, its map`} background={shown.fields.background}
+        light={shown.fields.pixelsPerFoot ? { lights, walls, perFoot: shown.fields.pixelsPerFoot, illumination: shown.fields.illumination } : undefined} />
       <div className="absolute left-5 top-5 flex max-w-[calc(100%-40px)] flex-col items-start gap-3">
         <span className="rounded-[8px] bg-surface-1/95 px-3 py-1">{home}</span>
         <header className="flex flex-wrap items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">
@@ -249,6 +250,7 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
           <Link href={`${p.base}/maps/levels/${shown.id}/scale`} title="Set the scale again" className="rounded-[4px] bg-surface-2 px-2 py-0.5 text-small text-fg-secondary no-underline hover:text-fg">
             {scaled ? `Scale: one token's space = ${TOKEN_FEET} ft (measured)` : "Scale: not set yet"}
           </Link>
+          {scaled && <Link href={`${p.base}/maps/levels/${shown.id}/edit`} className={buttonClasses("ghost")}>Edit lighting</Link>}
           {details}
         </header>
         {!scaled ? (
