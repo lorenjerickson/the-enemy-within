@@ -43,7 +43,7 @@ for (const [where, stores] of [
 
       const made = await t.call(`/systems/${sw.id}/rules`, loren, { method: "POST", json: { sentence: harm, revision: rev } });
       assert.equal(made.status, 201, JSON.stringify(made.body));
-      assert.deepEqual(made.body.words.slice(0, 3), ["When a character is dealt damage,", "if the amount is more than their nerve,", "they lose 1 resolve"]);
+      assert.deepEqual(made.body.words.slice(0, 3), ["When damage is dealt (about the target),", "if the amount is more than their nerve,", "they lose 1 resolve"]);
       assert.deepEqual(made.body.examples, []);
       rev = made.body.system.revision;
       const rule = made.body.id;

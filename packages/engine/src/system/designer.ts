@@ -78,8 +78,8 @@ export function withAttributes(b: Bundle, next: string[]): { ok: true; bundle: B
   return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out };
 }
 
-type Fields = Record<string, { type?: string; default?: number }>;
-const kindsOf = (b: Bundle) => ((b as unknown as Loose).kinds ?? {}) as Record<string, { extends?: string; fields?: Fields }>;
+type Fields = Record<string, { type?: string; default?: number; values?: string[]; link?: boolean }>;
+const kindsOf = (b: Bundle) => ((b as unknown as Loose).kinds ?? {}) as Record<string, { extends?: string; name?: string; mine?: boolean; fields?: Fields }>;
 
 /** A sample character as the system defines it: each attribute at its default, and the character's other data. */
 export function sampleCharacter(b: Bundle): { attributes: { name: string; value: number }[]; data: { name: string; type: string }[] } {
@@ -97,14 +97,20 @@ export function domainOf(b: Bundle) {
   const platform = ((x.system as Loose).requiresPlatform ?? {}) as { kinds?: string[]; events?: string[] };
   const rules = (x.rules ?? []) as { when?: string | string[] }[];
   const reacting = (e: string) => rules.filter((r) => (Array.isArray(r.when) ? r.when : [r.when]).includes(e)).length;
-  const events = Object.entries((x.events ?? {}) as Record<string, { roles?: Record<string, { kind?: string }> }>);
+  const events = Object.entries((x.events ?? {}) as Record<string, Ev & { owner?: string }>);
+  // V3: an event sits under its owner's kind; one with no owner yet, under its first role's kind (the SD2 design note).
+  const ownerKind = (e: Ev & { owner?: string }) => (e.owner ? e.roles?.[e.owner]?.kind : Object.values(e.roles ?? {})[0]?.kind);
   const kinds = Object.entries(kindsOf(b)).map(([id, k]) => ({
-    id,
+    id, name: k.name ?? nice(asWords(id)), mine: !!k.mine,
     platform: !!k.extends && (platform.kinds ?? []).includes(k.extends),
-    fields: Object.entries(k.fields ?? {}).map(([name, f]) => ({ name, type: String(f.type ?? "") })),
-    // Until events name their owning role (V3, the SD2 design note), an event sits under its first role's kind.
-    events: events.filter(([, e]) => { const first = Object.values(e.roles ?? {})[0]?.kind; return first === id || (id === "character" && first === "creature"); })
-      .map(([name]) => ({ name, rules: reacting(name) })),
+    fields: Object.entries(k.fields ?? {}).map(([name, f]) => ({ name, type: String(f.type ?? ""), ...(f.values ? { values: f.values } : {}), ...(f.link ? { link: true } : {}) })),
+    events: events.filter(([, e]) => { const o = ownerKind(e); return o === id || (id === "character" && o === "creature"); })
+      .map(([name, e]) => ({
+        name, rules: reacting(name), phrase: phraseOf(b, name), owner: e.owner ?? null,
+        roles: Object.entries(e.roles ?? {}).map(([role, r]) => ({ role, kind: r.kind === "creature" ? "character" : String(r.kind ?? ""), optional: r.count === "optional" })),
+        fields: Object.entries(e.fields ?? {}).map(([field, type]) => ({ field, type: String(type) })),
+        written: writtenRules(b).filter((r) => r.when === name).map((r) => ({ id: r.id, name: r.name ?? r.id })),
+      })),
   }));
   return {
     kinds,
@@ -113,10 +119,131 @@ export function domainOf(b: Bundle) {
   };
 }
 
+// ── V3 (docs/figma-journeys.md, "V3 in detail"): a kind of my own, its data, and what can happen to it ─────────────
+
+const ARTICLES = new Set(["a", "an", "the", "is", "are", "its", "their", "his", "her", "it"]);
+/** A kind's id from its name: "Omen" is "omen", "Lost Relic" is "lostRelic". */
+export const idFrom = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(Boolean).map((w, i) => (i ? nice(w) : w)).join("");
+/** An event's name from its phrase: "an omen is revealed" is OmenRevealed. */
+export const eventNameFrom = (phrase: string) => phrase.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter((w) => w && !ARTICLES.has(w)).map(nice).join("");
+
+/** An event in the system's words: its own phrase, or one guessed from its name and who it's about. */
+export function phraseOf(b: Bundle, name: string): string {
+  const e = eventsOf(b)[name] as (Ev & { phrase?: string; owner?: string }) | undefined;
+  if (e?.phrase) return e.phrase;
+  const roles = Object.entries(e?.roles ?? {});
+  const about = e?.owner ?? ["target", "subject"].find((r) => roles.some(([n]) => n === r)) ?? roles[0]?.[0];
+  const kind = about ? e?.roles?.[about]?.kind : undefined;
+  const who = kind === "creature" || kind === "character" ? "a character" : kind ? `${article(asWords(kind))} ${asWords(kind)}` : "something";
+  const w = asWords(name).split(" "), last = w.pop()!;
+  // A name is a noun, then what was done to it: "DamageDealt" is "damage is dealt", "Downed" is "a character is downed".
+  const done = /(ed|en|wn|lt|ught|ade|ound|hit|set)$/.test(last) && !["down", "own"].includes(last);
+  return !done ? asWords(name) : w.length ? `${w.join(" ")} ${/s$/.test(w.at(-1)!) && !/ss$/.test(w.at(-1)!) ? "are" : "is"} ${last}` : `${who} is ${last}`;
+}
+const article = (w: string) => (/^[aeiou]/.test(w) ? "an" : "a");
+
+/** The system with a kind of my own added: a name, no data yet; the platform's kinds stay as they are. */
+export function withKind(b: Bundle, name: string): { ok: true; bundle: Bundle; id: string } | { ok: false; problems: string[] } {
+  const id = idFrom(name);
+  if (!name.trim()) return { ok: false, problems: ["A kind needs a name."] };
+  if (!/^[a-z][a-zA-Z0-9]{0,29}$/.test(id)) return { ok: false, problems: ["A kind's name is letters, numbers and spaces, up to 30."] };
+  if (kindsOf(b)[id] || id === "creature" || Object.values(kindsOf(b)).some((k) => (k.name ?? "").toLowerCase() === name.trim().toLowerCase()))
+    return { ok: false, problems: [`There's already a kind called ${nice(name.trim())}.`] };
+  const out = clone(b) as unknown as Loose;
+  out.kinds = { ...(out.kinds as Loose), [id]: { name: nice(name.trim()), mine: true, fields: {} } };
+  const checked = validateBundle(out as never);
+  return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out as unknown as Bundle, id };
+}
+
+/** A field as the designer gives it: a name, and a type in words' terms (a kind's id for a link). */
+export type FieldIn = { name: string; type: "int" | "text" | "bool" | "enum" | string; values?: string[] };
+const FIELD_TYPES = new Set(["int", "text", "bool", "enum"]);
+/** Where a kind's field is used: the rules and examples that name it. */
+export function fieldUsers(b: Bundle, field: string): string[] {
+  const re = new RegExp(`(\\.|")${field}(\\b|")`);
+  const rules = rulesOf(b).filter((r) => re.test(JSON.stringify({ ...r, written: undefined }))).map((r) => `the rule ${r.name ?? asWords(String(r.id).split(".").pop()!)}`);
+  const ex = examplesOf(b).filter((e) => re.test(JSON.stringify(e.given)));
+  return [...rules, ...(ex.length ? [`${ex.length} example${ex.length > 1 ? "s" : ""}`] : [])];
+}
+
+/**
+ * A kind's data, as a whole new list (V1's attributes' shape): added, renamed, reordered, removed. A field a rule or
+ * example uses can't be removed or renamed; the platform's kinds can't change here. Checked whole.
+ */
+export function withFields(b: Bundle, kind: string, next: FieldIn[]): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
+  const k = kindsOf(b)[kind];
+  if (!k) return { ok: false, problems: ["There's no such kind."] };
+  if (!k.mine) return { ok: false, problems: [`${nice(k.name ?? kind)} came with the system you started from; its data changes in a later step.`] };
+  const problems: string[] = [];
+  const ids = next.map((f) => idFrom(f.name));
+  if (next.some((f) => !f.name.trim())) problems.push("A field needs a name.");
+  const dup = ids.find((x, i) => x && ids.indexOf(x) !== i);
+  if (dup) problems.push(`${article(asWords(k.name ?? kind))} ${asWords(k.name ?? kind)} already has ${nice(asWords(dup))}.`.replace(/^./, (c) => c.toUpperCase()));
+  for (const f of next) {
+    if (!FIELD_TYPES.has(f.type) && !kindsOf(b)[f.type] && f.type !== "character") problems.push(`${nice(f.name)}: there's no kind ${f.type} to link to.`);
+    if (f.type === "enum" && !(f.values ?? []).filter((v) => v.trim()).length) problems.push(`${nice(f.name)}: say the choices it's one of.`);
+  }
+  for (const gone of Object.keys(k.fields ?? {}).filter((x) => !ids.includes(x))) {
+    const users = fieldUsers(b, gone);
+    if (users.length) problems.push(`${nice(asWords(gone))} is used by ${words(users)}, so it can't be removed or renamed yet.`);
+  }
+  if (problems.length) return { ok: false, problems };
+  const out = clone(b) as unknown as Loose;
+  const fields = Object.fromEntries(next.map((f, i) => [ids[i], f.type === "enum" ? { type: "enum", values: f.values!.map((v) => v.trim()).filter(Boolean) }
+    : FIELD_TYPES.has(f.type) ? { type: f.type } : { type: f.type === "character" ? "character" : f.type, link: true }]));
+  (out.kinds as Loose)[kind] = { ...k, fields };
+  const checked = validateBundle(out as never);
+  return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out as unknown as Bundle };
+}
+
+/** An event as the designer writes it: its phrase, the kind it happens to (the owner), who else takes part, what it carries. */
+export type EventIn = { phrase: string; owner: { role: string; kind: string }; others: { role: string; kind: string; optional?: boolean }[]; fields: { name: string; type: "int" | "text" | "bool" }[] };
+const roleKind = (k: string) => (k === "character" ? "creature" : k);
+
+/** The system with an event of my own added, or one of mine changed (same name). Checked whole. */
+export function withEvent(b: Bundle, e: EventIn, existing?: string): { ok: true; bundle: Bundle; name: string } | { ok: false; problems: string[] } {
+  const problems: string[] = [];
+  const name = existing ?? eventNameFrom(e.phrase);
+  if (!e.phrase.trim()) problems.push("An event needs words: what happens, e.g. \"an omen is revealed\".");
+  else if (!name) problems.push("Say what happens in a few words, e.g. \"an omen is revealed\".");
+  const all = eventsOf(b) as Record<string, Ev & { mine?: boolean }>;
+  if (!existing && all[name]) problems.push(`There's already an event "${phraseOf(b, name)}".`);
+  if (existing && !all[existing]?.mine) problems.push("That event came with the system you started from; only its words change here.");
+  const roles = [e.owner, ...e.others].map((r) => ({ ...r, role: idFrom(r.role) }));
+  const rdup = roles.map((r) => r.role).find((x, i, xs) => xs.indexOf(x) !== i);
+  if (rdup) problems.push(`Two take part as ${asWords(rdup)}: give each its own name.`);
+  for (const r of roles) if (!kindsOf(b)[r.kind] && r.kind !== "character") problems.push(`There's no kind ${r.kind}.`);
+  for (const f of e.fields) if (!["int", "text", "bool"].includes(f.type)) problems.push(`${nice(f.name)}: a number, words, or yes or no.`);
+  if (existing) for (const gone of Object.keys(all[existing]?.fields ?? {}).filter((f) => !e.fields.some((x) => idFrom(x.name) === f))) {
+    const users = rulesOf(b).filter((r) => r.when === existing && JSON.stringify(r).includes(gone));
+    if (users.length) problems.push(`${nice(asWords(gone))} is used by the rule ${users.map((u) => u.name ?? u.id).join(", ")}, so it can't be removed yet.`);
+  }
+  if (problems.length) return { ok: false, problems };
+  const out = clone(b) as unknown as Loose;
+  out.events = { ...(out.events as Loose), [name]: {
+    mine: true, phrase: e.phrase.trim(), owner: roles[0]!.role,
+    roles: Object.fromEntries(roles.map((r, i) => [r.role, { kind: roleKind(r.kind), count: i > 0 && e.others[i - 1]?.optional ? "optional" : "one" }])),
+    fields: Object.fromEntries(e.fields.map((f) => [idFrom(f.name), f.type])),
+    say: e.phrase.trim().charAt(0).toUpperCase() + e.phrase.trim().slice(1) + ".",
+  } };
+  const checked = validateBundle(out as never);
+  return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out as unknown as Bundle, name };
+}
+
+/** Any event's words (the copy's too): the phrase the rule's sentence, Reacts to and the sandbox read. */
+export function withPhrase(b: Bundle, event: string, phrase: string): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
+  if (!eventsOf(b)[event]) return { ok: false, problems: ["There's no such event."] };
+  if (!phrase.trim()) return { ok: false, problems: ["An event needs words: what happens."] };
+  const out = clone(b) as unknown as Loose;
+  (out.events as Record<string, Loose>)[event] = { ...(out.events as Record<string, Loose>)[event], phrase: phrase.trim() };
+  return { ok: true, bundle: out as unknown as Bundle };
+}
+
 // ── V2 (docs/figma-journeys.md, "V2 in detail"): one rule from a sentence, examples, the sandbox ──────────────────
 
 /** A value in a sentence: something the event carries, something the character holds, or a number. */
-export type Operand = { event: string } | { character: string } | { number: number };
+/** V3: `thing` is another role of the event (the omen), `value` a number its kind holds (Strength). */
+export type Operand = { event: string } | { character: string } | { number: number } | { thing: string; value: string };
 export type Comparison = "more" | "less" | "equal" | "atLeast" | "atMost";
 /** A rule as the designer builds it from choices (frame 4): when, if, then one value changes, and what players see. */
 export type Sentence = {
@@ -146,11 +273,14 @@ export function valuesInScope(b: Bundle, when: string, who: string) {
     fields: Object.entries(e.fields ?? {}).map(([name, type]) => ({ name, type, number: type === "int" })),
     holds: holdsNumbers(b),
     who,
+    /** V3: the numbers each other thing taking part holds (the omen's Strength). */
+    others: Object.entries(e.roles ?? {}).filter(([n, r]) => n !== who && r.kind && kindsOf(b)[r.kind]?.mine)
+      .map(([role, r]) => ({ role, kind: r.kind!, numbers: Object.entries(kindsOf(b)[r.kind!]!.fields ?? {}).filter(([, f]) => f.type === "int").map(([f]) => f) })),
   };
 }
 
 const operandExpr = (b: Bundle, o: Operand) =>
-  "number" in o ? String(o.number) : "event" in o ? o.event : isAttribute(b, o.character) ? `character.attributes.${o.character.replace(/ /g, "_")}` : `character.${o.character}`;
+  "number" in o ? String(o.number) : "thing" in o ? `${o.thing}.${o.value}` : "event" in o ? o.event : isAttribute(b, o.character) ? `character.attributes.${o.character.replace(/ /g, "_")}` : `character.${o.character}`;
 
 /** A bundle rule from a sentence; the sentence rides on it (`written`) so the rule reads back in the same words. */
 export function ruleFromSentence(b: Bundle, s: Sentence, id?: string) {
@@ -168,11 +298,11 @@ export function ruleFromSentence(b: Bundle, s: Sentence, id?: string) {
 }
 
 /** A sentence in words, as frame 4 reads it. */
-export function sentenceWords(s: Sentence): string[] {
-  const op = (o: Operand) => ("number" in o ? String(o.number) : "event" in o ? `the ${asWords(o.event)}` : `their ${asWords(o.character)}`);
+export function sentenceWords(s: Sentence, phrase?: string): string[] {
+  const op = (o: Operand) => ("number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${asWords(o.value)}` : "event" in o ? `the ${asWords(o.event)}` : `their ${asWords(o.character)}`);
   const amount = op(s.change.amount);
   return [
-    `When ${asWords(s.who) === "target" ? "a character" : `the ${asWords(s.who)}`} ${eventVerb(s.when)},`,
+    phrase ? `When ${phrase}${/\bcharacter\b/.test(phrase) ? "" : ` (about the ${asWords(s.who)})`},` : `When ${asWords(s.who) === "target" ? "a character" : `the ${asWords(s.who)}`} ${eventVerb(s.when)},`,
     ...(s.if ? [`if ${op(s.if.left)} ${COMPARISON_WORDS[s.if.is]} ${op(s.if.right)},`] : []),
     s.change.way === "becomes" ? `their ${asWords(s.change.value)} becomes ${amount}` : `they ${s.change.way} ${amount} ${asWords(s.change.value)}`,
     ...(s.told?.trim() ? [`and are told: "${s.told.trim()}"`] : []),
@@ -196,6 +326,11 @@ export function withRule(b: Bundle, s: Sentence, id?: string): { ok: true; bundl
   for (const o of [s.if?.left, s.if?.right, s.change.amount]) {
     if (o && "event" in o && fields[o.event] !== "int") problems.push(`${nice(asWords(s.when))} carries no number called ${asWords(o.event)}.`);
     if (o && "character" in o && !holdsNumbers(b).includes(o.character)) problems.push(`A character holds no number called ${asWords(o.character)}.`);
+    if (o && "thing" in o) {
+      const k = eventsOf(b)[s.when]?.roles?.[o.thing]?.kind;
+      if (!k) problems.push(`No ${asWords(o.thing)} takes part in ${phraseOf(b, s.when)}.`);
+      else if (kindsOf(b)[k]?.fields?.[o.value]?.type !== "int") problems.push(`${nice(asWords(kindsOf(b)[k]?.name ?? k))} holds no number called ${asWords(o.value)}.`);
+    }
   }
   const rule = ruleFromSentence(b, s, id);
   // A new rule never replaces one: its name (and so its id) must be its own.
@@ -211,7 +346,7 @@ export function withRule(b: Bundle, s: Sentence, id?: string): { ok: true; bundl
 // Examples: given/when/then, run on the system's own interpreter with the sandbox's platform.
 
 /** One thing given for an example or the sandbox: a character by name, with the values it holds. */
-export type Given = { character: string; values?: Record<string, number>; health?: { max: number; current: number; temporary: number } };
+export type Given = { character: string; kind?: string; values?: Record<string, number>; health?: { max: number; current: number; temporary: number } };
 export type Then = { value: string; of: string; is: number } | { told: string } | { event: string; with?: Record<string, unknown> };
 export type Example = { name: string; rule?: string; given: Given[]; when: { event: string; with: Record<string, unknown> }; then: Then[] };
 export type ExampleResult = { name: string; passes: boolean; expected: string[]; got: string[]; ran: boolean; why?: string; reads?: string };
@@ -221,13 +356,21 @@ type Thing = { name: string; attributes: Record<string, number>; statuses: never
 /** Things built from the system: each attribute at the character's default, then the values given. */
 export function thingsFrom(b: Bundle, given: Given[]): Thing[] {
   const sample = sampleCharacter(b);
-  return given.map((g) => ({
+  return given.map((g) => (g.kind && g.kind !== "character" ? sampleOf(b, g.kind, g.character, g.values) : {
     name: g.character,
     attributes: { ...Object.fromEntries(sample.attributes.map((a) => [a.name.replace(/ /g, "_"), a.value])), ...Object.fromEntries(Object.entries(g.values ?? {}).filter(([k]) => isAttribute(b, k)).map(([k, v]) => [k.replace(/ /g, "_"), v])) },
     ...Object.fromEntries(Object.entries(g.values ?? {}).filter(([k]) => !isAttribute(b, k))),
     statuses: [], mods: [], items: [], concentratingOn: [],
     health: { ...(g.health ?? { max: 20, current: 20, temporary: 0 }) },
   }));
+}
+
+/** V3: a sample thing of any other kind: each field at a plain value (0, "", no, a list's first), then the values given. */
+function sampleOf(b: Bundle, kind: string, name: string, values: Record<string, number> = {}): Thing {
+  const fields = kindsOf(b)[kind]?.fields ?? {};
+  const plain = (f: { type?: string; values?: string[] }) => (f.type === "int" ? 0 : f.type === "bool" ? false : f.type === "enum" ? f.values?.[0] ?? "" : f.type === "text" ? "" : null);
+  return { name, kind, attributes: {}, statuses: [], mods: [], items: [], concentratingOn: [], health: { max: 0, current: 0, temporary: 0 },
+    ...Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, plain(f as never)])), ...values };
 }
 
 /** The sandbox's platform: nothing worn, nothing hidden; it folds what changes a thing (health, ValueChanged). */
@@ -303,8 +446,8 @@ export function runExample(b: Bundle, ex: Example): ExampleResult {
     const s = writtenRules(b).find((r) => r.id === ex.rule)?.written;
     let reads: string | undefined;
     if (!passes && s?.if) {
-      const g = ex.given[0], val = (o: Operand) => ("number" in o ? o.number : "event" in o ? ex.when.with[o.event] : g?.values?.[o.character] ?? thingsFrom(b, [{ character: "x" }])[0]!.attributes[o.character.replace(/ /g, "_")]);
-      const op = (o: Operand) => ("number" in o ? String(o.number) : "event" in o ? `the ${asWords(o.event)}` : `their ${nice(asWords(o.character))}`);
+      const g = ex.given[0], val = (o: Operand) => ("number" in o ? o.number : "thing" in o ? ex.given.find((x) => x.character === ex.when.with[o.thing])?.values?.[o.value] ?? 0 : "event" in o ? ex.when.with[o.event] : g?.values?.[o.character] ?? thingsFrom(b, [{ character: "x" }])[0]!.attributes[o.character.replace(/ /g, "_")]);
+      const op = (o: Operand) => ("number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${nice(asWords(o.value))}` : "event" in o ? `the ${asWords(o.event)}` : `their ${nice(asWords(o.character))}`);
       reads = `the rule reads "if ${op(s.if.left)} ${COMPARISON_WORDS[s.if.is]} ${op(s.if.right)}", and here that's ${val(s.if.left)} and ${val(s.if.right)}`;
     }
     return { name: ex.name, passes, expected, got, ran: true, ...(reads ? { reads } : {}) };
@@ -321,7 +464,11 @@ export function withExample(b: Bundle, ex: Example, at?: number): { ok: true; bu
   if (!ex.name.trim()) problems.push("An example needs a name.");
   if (!eventsOf(b)[ex.when.event]) problems.push(`${nice(asWords(ex.when.event))} isn't something that can happen in this system.`);
   if (!ex.given.length) problems.push("An example needs someone it happens to.");
-  for (const g of ex.given) for (const k of Object.keys(g.values ?? {})) if (!holdsNumbers(b).includes(k)) problems.push(`A character holds no number called ${asWords(k)}.`);
+  for (const g of ex.given) for (const k of Object.keys(g.values ?? {})) {
+    const kind = g.kind && g.kind !== "character" ? kindsOf(b)[g.kind] : undefined;
+    if (g.kind && g.kind !== "character" && !kind) problems.push(`There's no kind ${g.kind}.`);
+    else if (kind ? kind.fields?.[k]?.type !== "int" : !holdsNumbers(b).includes(k)) problems.push(`${kind ? `${article(asWords(kind.name ?? g.kind!))} ${asWords(kind.name ?? g.kind!)}` : "A character"} holds no number called ${asWords(k)}.`.replace(/^./, (c) => c.toUpperCase()));
+  }
   if (problems.length) return { ok: false, problems };
   const out = clone(b) as unknown as Loose;
   const all = [...(((out.specs ?? []) as Example[]))];

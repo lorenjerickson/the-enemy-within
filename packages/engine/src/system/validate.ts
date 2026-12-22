@@ -54,6 +54,17 @@ export function validateBundle(b: BundleLike): string[] {
     }
   };
 
+  // V3: an event's owner is one of its roles; a role names a kind there is.
+  for (const [name, e] of Object.entries(b.events)) {
+    const owner = (e as { owner?: string }).owner;
+    if (owner !== undefined && !(owner in e.roles)) problems.push(`event ${name}: its owner "${owner}" isn't one of its roles`);
+    for (const [r, spec] of Object.entries(e.roles)) { const k = (spec as { kind?: string }).kind; if (k && !kinds.has(k) && !k.startsWith("platform:")) problems.push(`event ${name}: role ${r} names no kind "${k}"`); }
+  }
+  // V3: a field that links to another kind names one there is.
+  const BUILT = /^(int|text|bool|enum|list<|map<|\{)/;
+  for (const [kid, k] of Object.entries((b.kinds ?? {}) as Record<string, { fields?: Record<string, { type?: string; link?: boolean }> }>))
+    for (const [fname, f] of Object.entries(k.fields ?? {})) if (f.link && f.type && !BUILT.test(f.type) && !kinds.has(f.type)) problems.push(`kind ${kid}: field ${fname} links to no kind "${f.type}"`);
+
   for (const [sig, f] of Object.entries(b.formulas)) {
     const m = /^(\w+)\(([^)]*)\)$/.exec(sig);
     if (!m) { problems.push(`formula ${sig}: not written name(params)`); continue; }
