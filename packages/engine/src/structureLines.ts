@@ -131,7 +131,7 @@ export function distanceFade(t: number, k: number = FALLOFF_K): number {
   return (a + (w - a) * m) / (1 + k_ * t * t);
 }
 
-type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; falloff?: number; on?: boolean };
+type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; falloff?: number; on?: boolean; strength?: number; reach?: number };
 
 /**
  * W3: how much one light lights a spot, 0 to 1 (Loren, 2026-12-22: "no hard edges, even for directional lights …
@@ -140,13 +140,37 @@ type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; 
  */
 export function lightAt(l: Lamp, p: Point, area: Point[]): number {
   if (l.on === false) return 0;
+  return lightNowAt(l, lightBase(l, p, area));
+}
+
+/**
+ * W3b: the part of how much a light lights a spot that doesn't change as it flickers: how far out it is (a share of the
+ * light's set range; Infinity where walls or its beam's sides keep it out) and how much its beam's width lets through.
+ * Worked out once per spot, so a flickering light can be drawn many times a second.
+ */
+export function lightBase(l: Lamp, p: Point, area: Point[]): { t: number; across: number } {
   const dx = p.x - l.at.x, dy = p.y - l.at.y, d = Math.hypot(dx, dy);
-  let v = distanceFade(d / l.radius, l.falloff ?? FALLOFF_K);
-  if (v > 0 && l.kind === "cone" && l.spread < 360 && d > 1e-9) {
+  if (d >= l.radius) return { t: Infinity, across: 0 };
+  let across = 1;
+  if (l.kind === "cone" && l.spread < 360 && d > 1e-9) {
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180), Math.cos(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180)));
-    v *= lightFade(off / ((l.spread * Math.PI) / 360));
+    across = lightFade(off / ((l.spread * Math.PI) / 360));
   }
-  return v > 0 && insidePolygon(p, area) ? v : 0;
+  return across > 0 && insidePolygon(p, area) ? { t: d / l.radius, across } : { t: Infinity, across: 0 };
+}
+
+/** W3b: a spot's light from its base and the light as it is now: dimmer, and reaching less far; never more than set. */
+export function lightNowAt(l: { falloff?: number; strength?: number; reach?: number }, base: { t: number; across: number }): number {
+  const reach = Math.min(1, l.reach ?? 1), strength = Math.min(1, l.strength ?? 1);
+  if (reach <= 0 || strength <= 0 || base.across <= 0) return 0;
+  return strength * base.across * distanceFade(base.t / reach, l.falloff ?? FALLOFF_K);
+}
+
+/** W3b: how bright a spot is from its lights' values now (each 0 to 1): as brightness, for a drawing that caches bases. */
+export function brightnessOf(illumination: number, values: number[]): number {
+  let dark = 1 - Math.min(1, Math.max(0, illumination));
+  for (const v of values) dark *= 1 - v;
+  return 1 - dark;
 }
 
 /**

@@ -6,9 +6,11 @@ import { shortestPath } from "@wanderlust/engine/movement";
 import { firstStop } from "@wanderlust/engine/walkStops";
 import { firedByStep, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
-import { AnswerLink, PingAt, SettleHold } from "@wanderlust/contracts";
+import { AnswerLink, PingAt, SettleHold, effectsFrom, type PlayLight } from "@wanderlust/contracts";
 import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
 import { litAt, type Light } from "@wanderlust/engine/light";
+import { lightNow, sightMoment } from "@wanderlust/engine/flicker";
+import { blockers, litArea } from "@wanderlust/engine/structureLines";
 import { VIEW_SECONDS, mediaKey, newId, refused, type ObjectStore, type RunScope } from "@wanderlust/services";
 import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
 import { RunsGateway } from "./runs.gateway.ts";
@@ -46,7 +48,7 @@ export type Sight = {
   /** F6P9: for the GM in a session, the party's start area and the players' characters still to place. */
   place: { level: string; a: Point; b: Point; who: { character: string; name: string; player: string }[] } | null;
   /** The level shown (the player's character's, else the first token's): its name, colour and walls and doors, in feet. */
-  level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[]; map: { url: string; pixelsPerFoot: number } | null; tiles: { url: string; x: number; y: number; width: number; height: number; rotation: number }[] } | null;
+  level: { id: string; name: string; background: string; walls: { a: Point; b: Point; door: boolean; open: boolean }[]; map: { url: string; pixelsPerFoot: number } | null; tiles: { url: string; x: number; y: number; width: number; height: number; rotation: number }[]; illumination: number; lights: PlayLight[] } | null;
   /** F6b3: walks held for the GM, in order (a player gets only their own, without its cause). */
   holds: { id: string; token: string; name: string; at: Point; cause: { kind: Cause["kind"]; name: string } | null }[];
   /** F6b4a: "Go to …?" not answered yet (a player gets their own, the GM every one); `to` is the level's name. */
@@ -363,7 +365,15 @@ export class SightController {
       const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
       return f.kind === "wall" || f.kind === "door" || f.kind === "window" ? [{ a: f.a, b: f.b, door: f.kind === "door", open: !!f.open }] : [];
     });
-    const lf = (level?.fields ?? {}) as { name?: string; background?: string; pixelsPerFoot?: number | null };
+    const lf = (level?.fields ?? {}) as { name?: string; background?: string; pixelsPerFoot?: number | null; illumination?: number };
+    // W3b: the level's lighting, drawn on the play map as the editor draws it: each light with its flicker and the area
+    // it lights past walls (not the walls themselves, which stay the GM's).
+    const stops = blockers(structures.filter((s) => s.links.some((l) => l.kind === "level" && l.to === id)).map((s) => s.fields as never), "light");
+    const lights = (await this.repos.authoring.list(scope, "light")).filter((l) => l.links.some((k) => k.kind === "level" && k.to === id)).map((l) => {
+      const f = l.fields as { kind: "point" | "cone"; at: Point; radius: number; angle?: number; spread?: number; falloff?: number; colour?: string; on?: boolean };
+      const lamp = { kind: f.kind, at: f.at, radius: f.radius, angle: f.angle ?? 0, spread: f.spread ?? 360 };
+      return { id: l.id, ...lamp, falloff: f.falloff ?? 8, colour: f.colour ?? "#ffd27f", on: f.on ?? true, effects: effectsFrom(l.fields as never), area: litArea(lamp, stops) };
+    });
     // F6P4 (the old play map): the map image and the tiles, drawn under the tokens (a player sees them through the fog).
     const url = async (media: string | undefined) => (media && this.store ? await this.store.viewUrl(mediaKey(scope.worldId, media as never), VIEW_SECONDS) : null);
     const image = level?.links.find((l) => l.kind === "map")?.to;
@@ -376,7 +386,7 @@ export class SightController {
         const u = await url(t.links.find((l) => l.kind === "image")?.to);
         return u ? [{ url: u, x: f.x, y: f.y, width: f.width, height: f.height, rotation: f.rotation ?? 0 }] : [];
       }))).flat();
-    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls, map, tiles }, holds: await this.holds(scope), offers: await this.offers(scope), pings: await this.pings(scope, id) };
+    return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls, map, tiles, illumination: Number(lf.illumination ?? 1), lights }, holds: await this.holds(scope), offers: await this.offers(scope), pings: await this.pings(scope, id) };
   }
 
   /** F6b4b: the pings on a level from the last PING_MS, oldest first. */
@@ -448,9 +458,13 @@ async function sightOn(repos: Repos, scope: RunScope, levelId: string, tokens: {
     const f = s.fields as { kind: string; a: Point; b: Point; open?: boolean };
     return f.kind === "wall" || (f.kind === "door" && !f.open) ? [{ a: f.a, b: f.b }] : [];
   });
+  // W3b (Loren, 2026-12-22: "agreed"): a flickering light as it is at the start of this 250 ms step, the same moment
+  // every viewer's map draws: off reveals nothing, and a dim one reaches less far.
+  const moment = sightMoment(Date.now());
   const lit: Light[] = lights.filter(on).map((l) => {
-    const f = l.fields as { kind: string; at: Point; radius: number; angle?: number; spread?: number; on?: boolean };
-    return { kind: f.kind, x: f.at.x, y: f.at.y, radius: f.radius, angle: f.angle ?? 0, spread: f.spread ?? 360, on: f.on ?? true };
+    const f = l.fields as { kind: string; at: Point; radius: number; angle?: number; spread?: number; on?: boolean; colour?: string };
+    const now = lightNow({ id: l.id, colour: f.colour ?? "#ffd27f", effects: effectsFrom(l.fields as never) }, moment);
+    return { kind: f.kind, x: f.at.x, y: f.at.y, radius: f.radius * now.reach, angle: f.angle ?? 0, spread: f.spread ?? 360, on: (f.on ?? true) && now.on };
   });
   const illumination = Number((level?.fields as { illumination?: number } | undefined)?.illumination ?? 1);
   // SYS3: no sight limit: rays reach the map's far corner, and walls, doors and light do the rest.

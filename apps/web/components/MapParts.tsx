@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type DiscoverySpot, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
-import { blockers, brightness, lightAt, litArea } from "@wanderlust/engine/structureLines";
+import { blockers, brightnessOf, lightBase, lightNowAt, litArea } from "@wanderlust/engine/structureLines";
+import { flickers, lightNow, type LightEffect } from "@wanderlust/engine/flicker";
 import type { Point } from "@wanderlust/engine/mapScale";
 import { StructureShapes } from "./Structures";
 
@@ -63,45 +64,94 @@ export function TileShapes({ tiles, images, perFoot, stroke, chosen, placing }: 
   );
 }
 
+/** W3b: a light to draw: its fields, and the area it lights past walls (feet). */
+export type Lamp = { id: string; kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; falloff?: number; colour: string; on: boolean; effects?: LightEffect[]; area: Point[] };
+
+/** The lamps of a level's lights against its walls (the editor and Location; the play map gets them with their areas). */
+export function lampsOf(lights: Light[], walls: Structure[]): Lamp[] {
+  const stops = blockers(walls.map((w) => ({ ...w.fields, a: w.fields.a, b: w.fields.b })), "light");
+  return lights.map((l) => ({ id: l.id, ...l.fields, area: litArea(l.fields, stops) }));
+}
+
 /**
  * W3: the darkness and the lights' glow, drawn from the engine's brightness so nothing has a hard edge (Loren,
  * 2026-12-22: "no hard edges, even for directional lights"): sampled over the map, smoothed as it's scaled up, and
- * blurred a little so walls cast soft shadows. What's drawn is what the platform computes.
+ * blurred a little so walls cast soft shadows. What's drawn is what the platform computes. W3b: while a light flickers
+ * it's drawn again about 30 times a second from `clock` (the shared clock in play), each light as it is at that moment.
  */
-export function SoftLight({ lights, walls, perFoot, view, illumination, hidden }: {
-  lights: Light[]; walls: Structure[]; perFoot: number; view: { width: number; height: number }; illumination: number; hidden?: boolean;
+export function SoftLight({ lights, walls, perFoot, view, illumination, hidden, clock }: {
+  lights: Light[]; walls: Structure[]; perFoot: number; view: { width: number; height: number }; illumination: number; hidden?: boolean; clock?: () => number;
+}) {
+  const lamps = useMemo(() => lampsOf(lights, walls), [lights, walls]);
+  return <SoftLamps lamps={lamps} perFoot={perFoot} view={view} illumination={illumination} hidden={hidden} clock={clock} />;
+}
+
+/** Frames a second while anything flickers (W3b). */
+const FLICKER_FPS = 30;
+
+export function SoftLamps({ lamps, perFoot, view, illumination, hidden, clock = Date.now }: {
+  lamps: Lamp[]; perFoot: number; view: { width: number; height: number }; illumination: number; hidden?: boolean; clock?: () => number;
 }) {
   const [url, setUrl] = useState<{ dark: string; glow: string | null } | null>(null);
-  const on = useMemo(() => {
-    const stops = blockers(walls.map((w) => ({ ...w.fields, a: w.fields.a, b: w.fields.b })), "light");
-    return lights.filter((l) => l.fields.on).map((l) => ({ l: l.fields, area: litArea(l.fields, stops) }));
-  }, [lights, walls]);
+  const lit = useMemo(() => lamps.filter((l) => l.on), [lamps]);
+  const moving = lit.some(flickers);
+  const [tick, setTick] = useState(0);
+  const clockRef = useRef(clock);
+  clockRef.current = clock;
+  useEffect(() => {
+    if (!moving || hidden) return;
+    let frame = 0, last = 0;
+    const go = (t: number) => { if (t - last >= 1000 / FLICKER_FPS) { last = t; setTick((n) => n + 1); } frame = requestAnimationFrame(go); };
+    frame = requestAnimationFrame(go);
+    return () => cancelAnimationFrame(frame);
+  }, [moving, hidden]);
   const feet = { w: view.width / perFoot, h: view.height / perFoot };
   const cols = Math.max(1, Math.round(feet.w >= feet.h ? 192 : (192 * feet.w) / feet.h)), rows = Math.max(1, Math.round(feet.h >= feet.w ? 192 : (192 * feet.h) / feet.w));
+  // W3b: what doesn't change as lights flicker, worked out once per spot: each light's distance and beam there, and
+  // which lights reach it at all, so a frame is only arithmetic.
+  const bases = useMemo(() => {
+    const cells = cols * rows, t = lit.map(() => new Float32Array(cells)), across = lit.map(() => new Float32Array(cells)), reached: number[][] = Array.from({ length: cells }, () => []);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const p = { x: ((x + 0.5) * feet.w) / cols, y: ((y + 0.5) * feet.h) / rows }, c = y * cols + x;
+      lit.forEach((l, i) => { const b = lightBase(l, p, l.area); t[i]![c] = b.t; across[i]![c] = b.across; if (b.across > 0) reached[c]!.push(i); });
+    }
+    return { t, across, reached };
+  }, [lit, cols, rows, feet.w, feet.h]);
   useEffect(() => {
-    if (illumination >= 1 && !on.length) return setUrl(null);
+    if (hidden) return;
+    if (illumination >= 1 && !lit.length) return setUrl(null);
+    const ms = clockRef.current();
+    // Each light as it is now: dimmer, nearer, another colour, or out.
+    const now = lit.map((l) => { const n = lightNow(l, ms); return { falloff: l.falloff, strength: n.strength, reach: n.reach, colour: n.colour }; });
     // Two layers, so no colour is ever stored dimmed: the darkness is black with its strength in the alpha, the glow
     // is each light's own colour at full strength with how much it shows in the alpha. A dim glow kept as a dark
     // colour rounded to a few levels and drew a coloured ring where a light fades out (Loren, 2026-12-22).
     const make = () => { const c = document.createElement("canvas"); c.width = cols; c.height = rows; const g = c.getContext("2d"); return g ? { c, g, img: g.createImageData(cols, rows) } : null; };
-    const d = make(), w = on.length ? make() : null;
+    const anyOn = now.some((n) => n.strength > 0);
+    const d = make(), w = anyOn ? make() : null;
     if (!d) return;
-    const tint = on.map(({ l }) => [parseInt(l.colour.slice(1, 3), 16), parseInt(l.colour.slice(3, 5), 16), parseInt(l.colour.slice(5, 7), 16)] as const);
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const p = { x: ((x + 0.5) * feet.w) / cols, y: ((y + 0.5) * feet.h) / rows }, k = (y * cols + x) * 4;
-      d.img.data[k + 3] = Math.round(0.7 * (1 - brightness(p, illumination, on)) * 255);
-      if (!w) continue;
-      // The lights' warm glow, with the same fade as their light, so both end together.
+    const tint = now.map(({ colour }) => [parseInt(colour.slice(1, 3), 16), parseInt(colour.slice(3, 5), 16), parseInt(colour.slice(5, 7), 16)] as const);
+    const near = tint.find((_, i) => now[i]!.strength > 0) ?? [255, 255, 255];
+    for (let c = 0; c < cols * rows; c++) {
+      const k = c * 4, values: number[] = [];
       let gr = 0, gg = 0, gb = 0, glow = 0;
-      on.forEach(({ l, area }, i) => { const v = lightAt(l, p, area); if (v > 0) { const t = tint[i]!; gr += t[0] * v; gg += t[1] * v; gb += t[2] * v; glow += v; } });
-      const n = glow > 0 ? glow : 1, near = tint[0] ?? [255, 255, 255];
+      for (const i of bases.reached[c]!) {
+        const v = lightNowAt(now[i]!, { t: bases.t[i]![c]!, across: bases.across[i]![c]! });
+        if (v <= 0) continue;
+        values.push(v);
+        // The lights' warm glow, with the same fade as their light, so both end together.
+        const tc = tint[i]!; gr += tc[0] * v; gg += tc[1] * v; gb += tc[2] * v; glow += v;
+      }
+      d.img.data[k + 3] = Math.round(0.7 * (1 - brightnessOf(illumination, values)) * 255);
+      if (!w) continue;
+      const n = glow > 0 ? glow : 1;
       w.img.data[k] = glow > 0 ? gr / n : near[0]; w.img.data[k + 1] = glow > 0 ? gg / n : near[1]; w.img.data[k + 2] = glow > 0 ? gb / n : near[2];
       w.img.data[k + 3] = Math.round(Math.min(1, glow) * 0.18 * 255);
     }
     d.g.putImageData(d.img, 0, 0);
     if (w) w.g.putImageData(w.img, 0, 0);
     setUrl({ dark: d.c.toDataURL(), glow: w ? w.c.toDataURL() : null });
-  }, [on, illumination, cols, rows, feet.w, feet.h]);
+  }, [bases, lit, illumination, cols, rows, tick, hidden]);
   if (!url || hidden) return null;
   const blur = view.width / cols;
   return (
@@ -297,7 +347,7 @@ export function PartsPanel({ can, tool, onTool, images, parts, chosen, onChoose,
               )}
               <p className="actions">
                 <label className="inline">Colour <input type="color" value={l.fields.colour} onChange={(e) => onChange("light", l.id, { colour: e.target.value })} /></label>
-                <label className="inline"><input type="checkbox" checked={l.fields.flicker} onChange={(e) => onChange("light", l.id, { flicker: e.target.checked })} /> Flickers</label>
+                <span className="muted">{l.fields.effects.length ? `Flickers (${l.fields.effects.length} effect${l.fields.effects.length === 1 ? "" : "s"}; change it in the map editor)` : "Steady (add flicker in the map editor)"}</span>
                 <label className="inline"><input type="checkbox" checked={l.fields.on} onChange={(e) => onChange("light", l.id, { on: e.target.checked })} /> On at the start</label>
               </p>
             </>,
