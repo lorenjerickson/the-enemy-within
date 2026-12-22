@@ -29,7 +29,7 @@ const card = "flex flex-col gap-3 rounded-[8px] border border-line bg-surface-1 
  */
 function OperandPick({ label, value, onChange, scope }: { label: string; value: Operand; onChange: (o: Operand) => void; scope: Scope }) {
   const named: [string, Operand][] = [
-    ...scope.fields.filter((f) => f.number).map((f): [string, Operand] => [`the ${words(f.name)}`, { event: f.name }]),
+    ...scope.fields.filter((f) => f.number).map((f): [string, Operand] => [/^(how|what|which)\b/.test(words(f.name)) ? words(f.name) : `the ${words(f.name)}`, { event: f.name }]),
     ...scope.holds.map((h): [string, Operand] => [`their ${nice(h)}`, { character: h }]),
   ];
   const shown = "number" in value ? String(value.number) : named.find(([, o]) => JSON.stringify(o) === JSON.stringify(value))?.[0] ?? "";
@@ -85,7 +85,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
         <h1 className="m-0 text-display text-fg">{view ? view.sentence.name : "New rule"}</h1>
         <label className="flex flex-col gap-1">
           <span className="text-small text-fg-secondary">Rule name</span>
-          <Input value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="Harm past Nerve" className="max-w-[420px]" />
+          <Input aria-label="Rule name" value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="Omen weighs on Resolve" className="max-w-[420px]" />
         </label>
         <p className="m-0 flex flex-wrap items-center gap-2 text-small text-fg-secondary">
           Reacts to: {start.phrase}
@@ -132,7 +132,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
           </p>
           <label className="flex flex-col gap-1">
             <span className="text-body text-fg">and are told:</span>
-            <Input value={s.told ?? ""} onChange={(e) => set({ told: e.target.value || undefined })} placeholder="You lose 1 Resolve: the harm was more than your Nerve." />
+            <Input aria-label="What players are told" value={s.told ?? ""} onChange={(e) => set({ told: e.target.value || undefined })} placeholder="You lose 1 Resolve: the harm was more than your Nerve." />
           </label>
           {problems.length > 0 && (
             <div role="alert" className="rounded-[6px] border border-danger bg-danger-tint px-3 py-2 text-small text-fg">
@@ -157,7 +157,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
           <section aria-labelledby="scope-h" className={card}>
             <h2 id="scope-h" className="m-0 text-body-strong text-fg">Values in scope</h2>
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small">
-              {start.scope.roles.map((r) => <li key={r.name} className="flex justify-between gap-2"><span className="text-fg">{words(r.name)}</span><span className="text-fg-muted">{r.name === s.who ? "the character" : `a ${words(r.kind === "creature" ? "character" : r.kind)}`}{r.optional ? ", optional" : ""}</span></li>)}
+              {start.scope.roles.map((r) => <li key={r.name} className="flex justify-between gap-2"><span className="text-fg">{words(r.name)}</span><span className="text-fg-muted">{r.name === s.who ? "the character" : `${/^[aeiou]/.test(words(r.kind)) ? "an" : "a"} ${words(r.kind === "creature" ? "character" : r.kind)}`}{r.optional ? ", optional" : ""}</span></li>)}
               {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{typeWords(f.type)}</span></li>)}
             </ul>
             <p className="m-0 text-small text-fg-muted">The character holds: {start.scope.holds.map(nice).join(", ")}.</p>
@@ -227,7 +227,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
               <Button kind="ghost" aria-label={`Change "${e.name}"`} onClick={() => { setDraft(e); setN(i); setProblems([]); }}>Change</Button>
             </div>
             <p className="m-0 text-small text-fg-secondary">
-              Given {e.given.filter((g) => Object.keys(g.values ?? {}).length).map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${words(k)} ${v}`).join(", ")}`).join("; ")} · when {view.phrase}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
+              Given {e.given.filter((g) => Object.keys(g.values ?? {}).length).map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${nice(k)} ${v}`).join(", ")}`).join("; ")} · when {view.phrase}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
             </p>
             {r.passes ? <p className="m-0 text-small text-teal">{r.expected.join(" · ")}</p> : (
               <p className="m-0 text-small text-fg"><span className="text-fg-secondary">Expected:</span> {r.expected.join(" · ")} <span className="text-fg-secondary">· Got:</span> {r.ran ? r.got.join(" · ") : `it couldn't run (${r.why})`}{r.reads ? <span className="text-fg-secondary"> ({r.reads})</span> : null}</p>
@@ -329,7 +329,7 @@ export function Sandbox({ systemId, start: first, events, defaults, kinds }: { s
     <div className="flex max-w-[1100px] flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h1 className="m-0 text-display text-fg">Try it</h1>
-        <p className="m-0 text-small text-fg-secondary">The sandbox for {start.system.name}: sample characters built from your system. Make something happen and read what follows, in your system's words. Nothing here is saved.</p>
+        <p className="m-0 text-small text-fg-secondary">The sandbox for {start.system.name}: sample characters, and a sample of each kind of your own that takes part, built from your system. Make something happen and read what follows, in your system's words. Nothing here is saved.</p>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
         {samples.map((s, i) => (

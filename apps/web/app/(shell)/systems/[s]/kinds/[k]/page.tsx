@@ -14,7 +14,7 @@ const typeWords = (t: string): string => {
   if (list) return `a list of ${typeWords(list[1]!)}`;
   if (t.endsWith("?")) return `${typeWords(t.slice(0, -1))}, optional`;
   if (t.startsWith("{")) return "a group of values";
-  if (t === "int") return "number";
+  if (t === "int") return "a number";
   if (t.startsWith("map<")) return "a value for each";
   return words(t);
 };
@@ -32,7 +32,8 @@ export default async function Kind({ params, searchParams }: { params: Promise<{
   // V3: on a kind of my own, the next thing to do: its data, then what can happen to it, then a rule on that.
   const next = !kind.mine ? null : !kind.fields.length ? { line: `${added ? `${kind.name} added. ` : ""}Next: give every ${words(kind.name)} its data.`, href: null }
     : !kind.events.length ? { line: `${kind.name} has data. Next: say what can happen to ${article(words(kind.name))} ${words(kind.name)}.`, href: null }
-    : unruled ? { line: `${kind.name} has data and something that can happen to it. Next: write a rule on "${unruled.phrase}".`, href: `/systems/${s}/rules/new?when=${encodeURIComponent(unruled.name)}` } : null;
+    : unruled ? { line: `${kind.name} has data and something that can happen to it. Next: write a rule on "${unruled.phrase}".`, href: `/systems/${s}/rules/new?when=${encodeURIComponent(unruled.name)}`, label: "Write a rule" }
+    : { line: `Every event on ${words(kind.name)} has a rule. Next: try it with a sample ${words(kind.name)}.`, href: `/systems/${s}/sandbox?when=${encodeURIComponent(kind.events[0]!.name)}`, label: "Try it" };
   return (
     <div className="flex max-w-[1100px] flex-col gap-4">
       <header className="flex flex-col gap-1">
@@ -61,7 +62,7 @@ export default async function Kind({ params, searchParams }: { params: Promise<{
               <ul className="m-0 list-none p-0">
                 {data.map((f) => (
                   <li key={f.name} className="flex items-center justify-between border-b border-line-subtle py-2 last:border-0">
-                    <span className="text-body text-fg">{nice(f.name)}</span><span className="text-small text-fg-muted">{f.link || f.type === "enum" ? fieldWords(f, sys.kinds) : typeWords(f.type)}</span>
+                    <span className="text-body text-fg">{nice(f.name)}</span><span className="text-small text-fg-muted">{f.link || f.type === "enum" || sys.kinds.some((x) => x.id === f.type.replace(/\?$/, "")) ? fieldWords({ ...f, type: f.type.replace(/\?$/, "") }, sys.kinds) + (f.type.endsWith("?") ? ", optional" : "") : typeWords(f.type)}</span>
                   </li>
                 ))}
               </ul>
@@ -74,7 +75,7 @@ export default async function Kind({ params, searchParams }: { params: Promise<{
       {next && (
         <div className="flex items-center justify-between gap-3 rounded-[8px] border border-line bg-surface-2 px-4 py-3">
           <p role="status" className="m-0 text-small text-fg">{next.line}</p>
-          {next.href && <Link href={next.href} className={buttonClasses("secondary")}>Write a rule</Link>}
+          {next.href && <Link href={next.href} className={buttonClasses("secondary")}>{"label" in next ? next.label : "Write a rule"}</Link>}
         </div>
       )}
     </div>

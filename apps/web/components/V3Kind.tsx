@@ -46,7 +46,7 @@ export function AddKindForm({ system }: { system: SystemView }) {
       </header>
       <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); add(); }} aria-busy={pending}>
         <Field id="kind-name" label="Name">
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoFocus autoComplete="off" placeholder="Omen" />
+          <Input id="kind-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoFocus autoComplete="off" placeholder="Omen" />
         </Field>
         {problems.length > 0 && <Refusal lines={problems} />}
         <div className="flex items-center gap-2">
@@ -67,15 +67,15 @@ const fromField = (f: Kind["fields"][number]): Draft => ({ name: words(f.name), 
 function FieldDraft({ d, set, kinds, self, idPrefix }: { d: Draft; set: (d: Draft) => void; kinds: Kind[]; self: string; idPrefix: string }) {
   return (
     <>
-      <Field id={`${idPrefix}-name`} label="Name" className="w-44"><Input value={d.name} onChange={(e) => set({ ...d, name: e.target.value })} maxLength={30} autoComplete="off" /></Field>
+      <Field id={`${idPrefix}-name`} label="Name" className="w-44"><Input id={`${idPrefix}-name`} value={d.name} onChange={(e) => set({ ...d, name: e.target.value })} maxLength={30} autoComplete="off" /></Field>
       <label className="flex flex-col gap-1.5 text-label text-fg-secondary">Type
-        <select className={select} value={d.type} onChange={(e) => set({ ...d, type: e.target.value })}>
+        <select aria-label="Type" className={select} value={d.type} onChange={(e) => set({ ...d, type: e.target.value })}>
           {TYPES.map(([t, w]) => <option key={t} value={t}>{w}</option>)}
           <optgroup label="A link to another kind">
-            {kinds.filter((k) => k.id !== self).map((k) => <option key={k.id} value={k.id}>{article(k.name)} {k.name}</option>)}
+            {kinds.filter((k) => k.id !== self).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </optgroup>
         </select></label>
-      {d.type === "enum" && <Field id={`${idPrefix}-values`} label="Its choices, with commas" className="w-56"><Input value={d.values} onChange={(e) => set({ ...d, values: e.target.value })} placeholder="faint, clear, dire" autoComplete="off" /></Field>}
+      {d.type === "enum" && <Field id={`${idPrefix}-values`} label="Its choices, with commas" className="w-56"><Input id={`${idPrefix}-values`} value={d.values} onChange={(e) => set({ ...d, values: e.target.value })} placeholder="faint, clear, dire" autoComplete="off" /></Field>}
     </>
   );
 }
@@ -164,8 +164,11 @@ export function KindEvents({ system, kind: id, platform }: { system: SystemView;
     if (!r.view) { setStatus(""); setProblems({ at, lines: r.problems ?? ["That couldn't be saved."] }); return; }
     setView(r.view); setProblems({ at: null, lines: [] }); setStatus(said); then?.(); router.refresh();
   };
-  const savePhrase = () => phrase && run(async () => done(await setEventPhrase(view.id, phrase.name, phrase.text, view.revision), phrase.name, `Its words are now "${phrase.text.trim()}".`, () => setPhrase(null)));
-  const addEvent = () => draft && run(async () => done(await addSystemEvent(view.id, draft, view.revision), "new", `"${draft.phrase.trim()}" added.`, () => setDraft(null)));
+  const refocus = (el: string) => requestAnimationFrame(() => document.getElementById(el)?.focus());
+  const closeDraft = () => { setDraft(null); setProblems({ at: null, lines: [] }); refocus("add-event"); };
+  const closePhrase = (name: string) => { setPhrase(null); refocus(`words-${name}`); };
+  const savePhrase = () => phrase && run(async () => done(await setEventPhrase(view.id, phrase.name, phrase.text, view.revision), phrase.name, `Its words are now "${phrase.text.trim()}".`, () => closePhrase(phrase.name)));
+  const addEvent = () => draft && run(async () => done(await addSystemEvent(view.id, draft, view.revision), "new", `"${draft.phrase.trim()}" added.`, () => { setDraft(null); refocus("add-event"); }));
   const kindOf = (k: string) => kindName(k, view.kinds);
   const rows: (Ev & { platform?: boolean })[] = [...kind.events, ...platform.map((p) => ({ ...p, phrase: words(p.name), owner: null, roles: [], fields: [], written: [], platform: true }))];
   const writeHref = (e: Ev) => `/systems/${view.id}/rules/new?when=${encodeURIComponent(e.name)}`;
@@ -191,20 +194,25 @@ export function KindEvents({ system, kind: id, platform }: { system: SystemView;
             {open === e.name && !e.platform && (
               <div className="flex flex-col gap-1.5 py-2 pl-5 text-small">
                 <span className="text-fg-secondary">
-                  {e.owner ? <>It happens to the {words(e.owner)} ({kindOf(e.roles.find((r) => r.role === e.owner)?.kind ?? id)})</> : <>About: {e.roles.map((r) => `the ${words(r.role)} (${kindOf(r.kind)})`)[0] ?? "nothing"}</>}
-                  {e.roles.filter((r) => r.role !== (e.owner ?? e.roles[0]?.role)).length > 0 && <> · Takes part: {e.roles.filter((r) => r.role !== (e.owner ?? e.roles[0]?.role)).map((r) => `the ${words(r.role)} (${kindOf(r.kind)}${r.optional ? ", optional" : ""})`).join(", ")}</>}
+                  {(() => {
+                    const about = e.owner ?? e.roles[0]?.role;
+                    const who = (r: Ev["roles"][number]) => `the ${words(r.role)}${words(r.role) === words(kindOf(r.kind)) ? "" : ` (${kindOf(r.kind)})`}${r.optional ? ", if there is one" : ""}`;
+                    const rest = e.roles.filter((r) => r.role !== about);
+                    const main = e.roles.find((r) => r.role === about);
+                    return <>It happens to {main ? who(main) : "nothing"}{rest.length > 0 && <>; {rest.map(who).join(", ")} {rest.length === 1 ? "takes" : "take"} part</>}.</>;
+                  })()}
                 </span>
                 <span className="text-fg-secondary">Carries: {e.fields.length ? e.fields.map((f) => `${words(f.field)} (${TYPES.find(([t]) => t === f.type)?.[1] ?? words(f.type)})`).join(", ") : "nothing"}</span>
                 <span className="flex flex-wrap items-center gap-2 text-fg">
                   {e.written.map((r) => <Link key={r.id} href={`/systems/${view.id}/rules/${encodeURIComponent(r.id)}`} className="underline-offset-2 hover:underline">Rule: {r.name} · Open rule</Link>)}
                   <Link href={writeHref(e)} className={buttonClasses("ghost", "h-7 px-2 text-small")}>Write {e.rules ? "another" : "a"} rule</Link>
-                  {phrase?.name !== e.name && <Button kind="ghost" className="h-7 px-2 text-small" onClick={() => { setProblems({ at: null, lines: [] }); setPhrase({ name: e.name, text: e.phrase }); }}>Change its words</Button>}
+                  {phrase?.name !== e.name && <Button id={`words-${e.name}`} kind="ghost" className="h-7 px-2 text-small" onClick={() => { setProblems({ at: null, lines: [] }); setPhrase({ name: e.name, text: e.phrase }); }}>Change its words</Button>}
                 </span>
                 {phrase?.name === e.name && (
-                  <form className="flex flex-wrap items-end gap-2" onSubmit={(x) => { x.preventDefault(); savePhrase(); }} onKeyDown={(x) => { if (x.key === "Escape") setPhrase(null); }}>
-                    <Field id={`phrase-${e.name}`} label="What happens, in your words" className="w-80"><Input value={phrase.text} onChange={(x) => setPhrase({ ...phrase, text: x.target.value })} maxLength={80} autoFocus autoComplete="off" /></Field>
+                  <form className="flex flex-wrap items-end gap-2" onSubmit={(x) => { x.preventDefault(); savePhrase(); }} onKeyDown={(x) => { if (x.key === "Escape") closePhrase(e.name); }}>
+                    <Field id={`phrase-${e.name}`} label="What happens, in your words" className="w-80"><Input id={`phrase-${e.name}`} value={phrase.text} onChange={(x) => setPhrase({ ...phrase, text: x.target.value })} maxLength={80} autoFocus autoComplete="off" /></Field>
                     <Button type="submit" kind="primary" disabled={pending || !phrase.text.trim()}>Save</Button>
-                    <Button type="button" kind="ghost" onClick={() => setPhrase(null)}>Cancel</Button>
+                    <Button type="button" kind="ghost" onClick={() => closePhrase(e.name)}>Cancel</Button>
                   </form>
                 )}
                 {problems.at === e.name && <Refusal lines={problems.lines} />}
@@ -214,19 +222,19 @@ export function KindEvents({ system, kind: id, platform }: { system: SystemView;
         ))}
       </ul>
       {draft ? (
-        <form className="flex flex-col gap-3 border-t border-line-subtle pt-3" onSubmit={(x) => { x.preventDefault(); addEvent(); }}>
+        <form className="flex flex-col gap-3 border-t border-line-subtle pt-3" onSubmit={(x) => { x.preventDefault(); addEvent(); }} onKeyDown={(x) => { if (x.key === "Escape") closeDraft(); }}>
           <Field id="event-phrase" label={`What happens to ${article(kind.name)} ${words(kind.name)}, in your words`}>
-            <Input value={draft.phrase} onChange={(x) => setDraft({ ...draft, phrase: x.target.value })} maxLength={80} autoFocus autoComplete="off" placeholder={`${article(kind.name)} ${words(kind.name)} is revealed`} />
+            <Input id="event-phrase" value={draft.phrase} onChange={(x) => setDraft({ ...draft, phrase: x.target.value })} maxLength={80} autoFocus autoComplete="off" placeholder={`${article(kind.name)} ${words(kind.name)} comes true`} />
           </Field>
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="mb-1 p-0 text-label text-fg-secondary">Who else takes part</legend>
             {draft.others.map((o, i) => (
               <span key={i} className="flex flex-wrap items-end gap-2">
                 <label className="flex flex-col gap-1.5 text-label text-fg-secondary">Kind
-                  <select className={select} value={o.kind} onChange={(x) => setDraft({ ...draft, others: draft.others.map((y, j) => (j === i ? { ...y, kind: x.target.value, role: y.role === y.kind ? x.target.value : y.role } : y)) })}>
-                    {view.kinds.map((k) => <option key={k.id} value={k.id}>{article(k.name)} {k.name}</option>)}
+                  <select aria-label={`Kind of the one taking part (${i + 1})`} className={select} value={o.kind} onChange={(x) => setDraft({ ...draft, others: draft.others.map((y, j) => (j === i ? { ...y, kind: x.target.value, role: y.role === y.kind ? x.target.value : y.role } : y)) })}>
+                    {view.kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
                   </select></label>
-                <Field id={`event-role-${i}`} label="Called" className="w-40"><Input value={o.role} onChange={(x) => setDraft({ ...draft, others: draft.others.map((y, j) => (j === i ? { ...y, role: x.target.value } : y)) })} maxLength={30} autoComplete="off" /></Field>
+                <Field id={`event-role-${i}`} label="Called" className="w-40"><Input id={`event-role-${i}`} value={o.role} onChange={(x) => setDraft({ ...draft, others: draft.others.map((y, j) => (j === i ? { ...y, role: x.target.value } : y)) })} maxLength={30} autoComplete="off" /></Field>
                 <IconButton icon="trash" label={`Remove the ${words(o.role) || "one taking part"}`} onClick={() => setDraft({ ...draft, others: draft.others.filter((_, j) => j !== i) })} />
               </span>
             ))}
@@ -236,9 +244,9 @@ export function KindEvents({ system, kind: id, platform }: { system: SystemView;
             <legend className="mb-1 p-0 text-label text-fg-secondary">What it carries</legend>
             {draft.fields.map((f, i) => (
               <span key={i} className="flex flex-wrap items-end gap-2">
-                <Field id={`event-field-${i}`} label="Name" className="w-44"><Input value={f.name} onChange={(x) => setDraft({ ...draft, fields: draft.fields.map((y, j) => (j === i ? { ...y, name: x.target.value } : y)) })} maxLength={30} autoComplete="off" placeholder="how clearly" /></Field>
+                <Field id={`event-field-${i}`} label="Name" className="w-44"><Input id={`event-field-${i}`} value={f.name} onChange={(x) => setDraft({ ...draft, fields: draft.fields.map((y, j) => (j === i ? { ...y, name: x.target.value } : y)) })} maxLength={30} autoComplete="off" placeholder="how clearly" /></Field>
                 <label className="flex flex-col gap-1.5 text-label text-fg-secondary">Type
-                  <select className={select} value={f.type} onChange={(x) => setDraft({ ...draft, fields: draft.fields.map((y, j) => (j === i ? { ...y, type: x.target.value as never } : y)) })}>
+                  <select aria-label={`Type of ${f.name || "this value"}`} className={select} value={f.type} onChange={(x) => setDraft({ ...draft, fields: draft.fields.map((y, j) => (j === i ? { ...y, type: x.target.value as never } : y)) })}>
                     {TYPES.filter(([t]) => t !== "enum").map(([t, w]) => <option key={t} value={t}>{w}</option>)}
                   </select></label>
                 <IconButton icon="trash" label={`Remove ${f.name || "this value"}`} onClick={() => setDraft({ ...draft, fields: draft.fields.filter((_, j) => j !== i) })} />
@@ -249,11 +257,11 @@ export function KindEvents({ system, kind: id, platform }: { system: SystemView;
           {problems.at === "new" && <Refusal lines={problems.lines} />}
           <span className="flex items-center gap-2">
             <Button type="submit" kind="primary" disabled={pending || !draft.phrase.trim()}>Add the event</Button>
-            <Button type="button" kind="ghost" onClick={() => { setDraft(null); setProblems({ at: null, lines: [] }); }}>Cancel</Button>
+            <Button type="button" kind="ghost" onClick={closeDraft}>Cancel</Button>
           </span>
         </form>
       ) : (
-        <Button kind="ghost" icon="plus" className="mt-1 self-start" onClick={() => setDraft(blank())}>Add an event</Button>
+        <Button id="add-event" kind="ghost" icon="plus" className="mt-1 self-start" onClick={() => setDraft(blank())}>Add an event</Button>
       )}
       <p role="status" className={cx("m-0 pt-1 text-small text-fg-secondary", !status && !pending && "sr-only")}>{pending ? "Checking against the whole system…" : status}</p>
     </section>

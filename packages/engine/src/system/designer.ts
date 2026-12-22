@@ -136,7 +136,9 @@ export function phraseOf(b: Bundle, name: string): string {
   const kind = about ? e?.roles?.[about]?.kind : undefined;
   const who = kind === "creature" || kind === "character" ? "a character" : kind ? `${article(asWords(kind))} ${asWords(kind)}` : "something";
   const w = asWords(name).split(" "), last = w.pop()!;
-  return w.length && /(ed|en|wn|t|n)$/.test(last) ? `${who} is ${last} ${w.join(" ")}` : `${asWords(name)}`;
+  // A name is a noun, then what was done to it: "DamageDealt" is "damage is dealt", "Downed" is "a character is downed".
+  const done = /(ed|en|wn|lt|ught|ade|ound|hit|set)$/.test(last) && !["down", "own"].includes(last);
+  return !done ? asWords(name) : w.length ? `${w.join(" ")} ${/s$/.test(w.at(-1)!) && !/ss$/.test(w.at(-1)!) ? "are" : "is"} ${last}` : `${who} is ${last}`;
 }
 const article = (w: string) => (/^[aeiou]/.test(w) ? "an" : "a");
 
@@ -176,7 +178,7 @@ export function withFields(b: Bundle, kind: string, next: FieldIn[]): { ok: true
   const ids = next.map((f) => idFrom(f.name));
   if (next.some((f) => !f.name.trim())) problems.push("A field needs a name.");
   const dup = ids.find((x, i) => x && ids.indexOf(x) !== i);
-  if (dup) problems.push(`${nice(asWords(dup))} is there twice.`);
+  if (dup) problems.push(`${article(asWords(k.name ?? kind))} ${asWords(k.name ?? kind)} already has ${nice(asWords(dup))}.`.replace(/^./, (c) => c.toUpperCase()));
   for (const f of next) {
     if (!FIELD_TYPES.has(f.type) && !kindsOf(b)[f.type] && f.type !== "character") problems.push(`${nice(f.name)}: there's no kind ${f.type} to link to.`);
     if (f.type === "enum" && !(f.values ?? []).filter((v) => v.trim()).length) problems.push(`${nice(f.name)}: say the choices it's one of.`);
@@ -296,7 +298,7 @@ export function sentenceWords(s: Sentence, phrase?: string): string[] {
   const op = (o: Operand) => ("number" in o ? String(o.number) : "event" in o ? `the ${asWords(o.event)}` : `their ${asWords(o.character)}`);
   const amount = op(s.change.amount);
   return [
-    phrase ? `When ${phrase}${["target", "subject"].includes(s.who) ? "" : ` (about the ${asWords(s.who)})`},` : `When ${asWords(s.who) === "target" ? "a character" : `the ${asWords(s.who)}`} ${eventVerb(s.when)},`,
+    phrase ? `When ${phrase}${/\bcharacter\b/.test(phrase) ? "" : ` (about the ${asWords(s.who)})`},` : `When ${asWords(s.who) === "target" ? "a character" : `the ${asWords(s.who)}`} ${eventVerb(s.when)},`,
     ...(s.if ? [`if ${op(s.if.left)} ${COMPARISON_WORDS[s.if.is]} ${op(s.if.right)},`] : []),
     s.change.way === "becomes" ? `their ${asWords(s.change.value)} becomes ${amount}` : `they ${s.change.way} ${amount} ${asWords(s.change.value)}`,
     ...(s.told?.trim() ? [`and are told: "${s.told.trim()}"`] : []),

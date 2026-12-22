@@ -40,7 +40,8 @@ test("V3: refusals in words: a taken kind, a platform kind's data, a link to not
 
 test("V3: phrases: guessed for the copy's events, kept when written, read by the rule's sentence", () => {
   const b = omen();
-  assert.equal(phraseOf(b, "DamageDealt"), "a character is dealt damage");
+  assert.equal(phraseOf(b, "DamageDealt"), "damage is dealt");
+  assert.equal(phraseOf(b, "Downed"), "a character is downed");
   assert.equal(eventNameFrom("an omen is revealed"), "OmenRevealed");
   const p = ok(withPhrase(b, "DamageDealt", "a character takes harm")).bundle;
   assert.equal(phraseOf(p, "DamageDealt"), "a character takes harm");
