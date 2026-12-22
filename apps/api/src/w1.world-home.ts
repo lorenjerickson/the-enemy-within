@@ -47,9 +47,11 @@ export class WorldHomeController {
     const lit = new Set(lights.map((l) => linkTo(l.links, "level")).filter(Boolean));
     const mapLevel = new Map<string, string>();
     const litLocations = new Set<string>();
+    const unscaled = new Map<string, string>(); // a location's level whose map is uploaded but not measured yet
     for (const l of levels) {
       const at = linkTo(l.links, "location");
-      if (!at || !linkTo(l.links, "map") || !(l.fields as { pixelsPerFoot?: unknown }).pixelsPerFoot) continue;
+      if (!at || !linkTo(l.links, "map")) continue;
+      if (!(l.fields as { pixelsPerFoot?: unknown }).pixelsPerFoot) { if (!unscaled.has(at)) unscaled.set(at, l.id); continue; }
       if (!mapLevel.has(at)) mapLevel.set(at, l.id);
       if (lit.has(l.id)) litLocations.add(at);
     }
@@ -67,7 +69,7 @@ export class WorldHomeController {
     };
     const named = (l: { fields: unknown }) => String((l.fields as { name?: unknown }).name ?? "A location");
     const first = locations.find((l) => !mapLevel.has(l.id));
-    const unmapped = first ? { id: first.id, name: named(first) } : null;
+    const unmapped = first ? { id: first.id, name: named(first), level: unscaled.get(first.id) ?? null } : null;
     const dark = locations.find((l) => mapLevel.has(l.id) && !litLocations.has(l.id));
     const unlit = dark ? { id: dark.id, name: named(dark), level: mapLevel.get(dark.id)! } : null;
     return { id: world.id, name: world.name, system: { id: world.systemId, name: system?.name ?? world.systemId }, facts, unmapped, unlit, missing: worldMissing(facts) };

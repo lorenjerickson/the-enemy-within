@@ -243,6 +243,29 @@ systems, not add to that problem." No more code until these are fulfilled:
 **Status of W1: done.** Merged into `main` on 2026-12-22 (Loren: "merge it"), merge commit 24494e07; on `main` the frozen install, typecheck (15/15), dependency check, tests (14/14) and build (4/4) pass. The code freeze is back in force for anything beyond W1 until Loren lifts it for the next slice.
 
 **Freeze lifted for slice W2 only (2026-12-22).** Loren, right after merging W1: "next slice please". The plan is in docs/figma-journeys.md, under "Proposed: slice W2": a location with its map and scale, landing on Location (frames 3/3b). Lighting is W3 and map generation is later (the coordinator's defaults). Branch `slice/w2-location`, off `main`, not merged without Loren. All other code stays frozen. Bounds: 5 points of the 5-hour limit (baseline 2%, so stop at 7%), and one independent UX check.
+**Status of W2:** built on `slice/w2-location`, not merged; walked through 2026-12-22 in Loren's signed-in browser pane, at 1920 and 2560 × 1080.
+- **The path:** World home, then "Add a location", then the name "Harbour Ward" and an uploaded test map, then Set the scale (click the space one token takes up, fit the circle; Enter, the arrows and +/- do it with the keyboard), then Done, then Location. Location shows the map, "Scale: one token's space = 5 ft (measured)" and "This map has no lighting yet…" with "Add illumination". The guide reads 2 of 7, with "Add illumination" current; World home names "Harbour Ward has no lighting yet". Test data was added only to "W1 walkthrough test world". Screenshots are beside Figma frames 3 and 3b in `docs/evidence/w2/`.
+- **Rules changed:** a location's map counts once it has an image and a scale. Lighting counts once the map has a light, which replaces W1's stand-in "a map counts as lighting done". An uploaded map that isn't measured yet reads "…'s map has no scale yet", with Set the scale.
+- **Found and fixed:**
+  - the scale step stuck on "The map is loading." when the image came from the cache (walkthrough);
+  - from the independent UX check:
+    - the scale is one token's space at a fixed 5 ft (the feet field is gone, so the label can't lie);
+    - an unscaled map now asks to be scaled;
+    - the circle works by keyboard;
+    - the map file is checked as it's chosen, and a dropped connection never makes a second location;
+    - Location and Set the scale link back;
+    - the scale chip opens Set the scale;
+    - the lighting line doesn't claim "sees all of it" when the map's overall light is turned down;
+    - a map that won't load says so.
+- **Checks:** typecheck (15/15), the dependency check, tests (14/14) and build (4/4) pass.
+- **Differences from the old app and Figma, for Loren:**
+  - a new location asks for its name and its map on one page; its description and parent are under "Details and levels";
+  - its first level is named "Ground level";
+  - Location draws the whole map (contain), where the Figma frame crops it to fill;
+  - Location has a "← world" link that isn't in the frame;
+  - "Place a character or creature" and "See it as the party will" aren't shown yet;
+  - "Add illumination" opens today's level page until W3;
+  - the guide's Continue still shows on its own target page (W1 deferred finding).
 - **Built:** domain `packages/domain/src/spine.ts` (the spine and "Build a world" worked out from data); db migration 0020 (`world.system_id`, existing worlds get Turn of the Century, no default after); api `GET /systems`, `POST /worlds` with `systemId` (a shared system, Turn of the Century when none is named), `GET /worlds/:w/home` (`apps/api/src/w1.world-home.ts`); web Home · first run, New world (`/worlds/new`), World home (the world overview page replaced), the guide drawer (`packages/ui/src/Guide.tsx`, hidden state in the `wl-guide` cookie) on Home first run, New world and every world page. Chip text raised from 11 to 12 px (no text under 12 px).
 - **Verified:** unit tests (domain spine, ui guide, web guide words) and API tests in memory and on PostgreSQL (`apps/api/tests/w1.test.ts`).
 - **Blocked:** the Playwright walkthrough at 1920 and 2560 × 1080 and the app half of the Figma comparison: local sign-in is Auth0's passwordless email code and the project has no dev or test sign-in; Playwright isn't installed in the repo. Figma frames 0–2 are saved in `docs/evidence/w1/`. Needs Loren: a test sign-in for local runs (or a walkthrough in his signed-in browser), then the screenshots.

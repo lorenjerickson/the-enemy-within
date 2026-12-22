@@ -47,7 +47,7 @@ for (const [where, stores] of [
       const ward = (await t.call(`${at}/locations`, loren, { method: "POST", json: { fields: { name: "Harbour Ward", description: "", parent: null } } })).body;
       let h = (await t.call(`${at}/home`, loren)).body;
       assert.deepEqual([h.facts.locations, h.facts.locationsWithoutMap, h.missing[0]], [1, 1, "map"], "a location with no map: the map is missing");
-      assert.deepEqual(h.unmapped, { id: ward.id, name: "Harbour Ward" }, "World home can name the location and open it");
+      assert.deepEqual(h.unmapped, { id: ward.id, name: "Harbour Ward", level: null }, "World home can name the location and open it");
 
       // W2: a level with no map image, or a map with no scale, isn't the location's map yet.
       const street = (await t.call(`${at}/levels`, loren, { method: "POST", json: { fields: { name: "Street level", location: ward.id }, place: null } })).body;
@@ -57,7 +57,8 @@ for (const [where, stores] of [
       const image = (await t.call(`${at}/media`, loren, { method: "POST", json: { assetId: ticket.assetId } })).body;
       const withMap = (await t.call(`${at}/levels/${street.id}`, loren, { method: "PATCH", ifMatch: street.revision, json: { fields: { map: image.id } } })).body;
       assert.equal(withMap.fields?.map, image.id, JSON.stringify(withMap));
-      assert.equal((await t.call(`${at}/home`, loren)).body.missing[0], "map", "a map with no scale isn't measured yet");
+      const unscaled = (await t.call(`${at}/home`, loren)).body;
+      assert.deepEqual([unscaled.missing[0], unscaled.unmapped?.level], ["map", street.id], "a map with no scale isn't measured yet, and World home opens its scale step");
       await t.call(`${at}/levels/${street.id}`, loren, { method: "PATCH", ifMatch: withMap.revision, json: { fields: { pixelsPerFoot: 14 } } });
       h = (await t.call(`${at}/home`, loren)).body;
       assert.deepEqual([h.facts.locationsWithoutMap, h.facts.locationsLit, h.missing[0]], [0, 0, "lighting"], "mapped and measured: lighting comes next");

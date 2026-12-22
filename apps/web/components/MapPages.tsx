@@ -9,6 +9,7 @@ import { LiveRefresh } from "./LiveRefresh";
 import { Card, CardGrid, Chip, EmptyState, Icon, LibraryToolbar, Section, buttonClasses } from "@wanderlust/ui";
 import { DiscoveriesHere } from "./DiscoveryPages";
 import { AddMap, NewLocationForm, ScaleStep } from "./W2Location";
+import { TOKEN_FEET } from "../lib/guide";
 
 /**
  * A world's or a campaign's maps (F4a): locations as a tree of cards, a location's page with what's inside it and its
@@ -186,7 +187,8 @@ export async function ScalePage({ p, id }: { p: Place; id: string }) {
   const level = await drafts.levels.get(id);
   if (!level.ok) notFound();
   if (!level.value.mapUrl) redirect(`${p.base}/maps/${level.value.fields.location}`);
-  return <ScaleStep scope={p.scope} level={level.value} mapUrl={level.value.mapUrl} done={`${p.base}/maps/${level.value.fields.location}`} />;
+  const location = `${p.base}/maps/${level.value.fields.location}`;
+  return <ScaleStep scope={p.scope} level={level.value} mapUrl={level.value.mapUrl} done={location} back={{ label: "Back to the location", href: location }} />;
 }
 
 /**
@@ -203,9 +205,11 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
   const shown = levels.find((l) => l.mapUrl) ?? null;
   const lights = shown ? await must(await drafts.lights.list(shown.id)) : [];
   const details = <Link href={`${p.base}/maps/${id}/details`} className={buttonClasses("ghost")}>Details and levels</Link>;
+  const home = <Link href={p.base} className="text-small text-fg-secondary no-underline hover:text-fg">← {p.worldName}</Link>;
   if (!shown) {
     return (
       <div className="flex flex-col gap-5 px-4 pt-4 pb-6 md:px-12 md:pt-11">
+        {home}
         <header className="flex items-center justify-between gap-4">
           <h1 className="m-0 text-display text-fg">{location.fields.name}</h1>
           {details}
@@ -227,11 +231,12 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
       {/* eslint-disable-next-line @next/next/no-img-element -- the map as uploaded, from object storage */}
       <img src={shown.mapUrl!} alt={`${location.fields.name}: ${shown.fields.name}`} className="absolute inset-0 h-full w-full object-contain" />
       <div className="absolute left-5 top-5 flex max-w-[calc(100%-40px)] flex-col items-start gap-3">
+        <span className="rounded-[8px] bg-surface-1/95 px-3 py-1">{home}</span>
         <header className="flex flex-wrap items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">
           <h1 className="m-0 text-heading text-fg">{location.fields.name}</h1>
-          <span className="rounded-[4px] bg-surface-2 px-2 py-0.5 text-small text-fg-secondary">
-            {scaled ? "Scale: one token's space = 5 ft (measured)" : "Scale: not set yet"}
-          </span>
+          <Link href={`${p.base}/maps/levels/${shown.id}/scale`} title="Set the scale again" className="rounded-[4px] bg-surface-2 px-2 py-0.5 text-small text-fg-secondary no-underline hover:text-fg">
+            {scaled ? `Scale: one token's space = ${TOKEN_FEET} ft (measured)` : "Scale: not set yet"}
+          </Link>
           {details}
         </header>
         {!scaled ? (
@@ -243,7 +248,7 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
         ) : !lights.length ? (
           <section aria-label="What's missing first" className="flex items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">
             <Icon name="info" />
-            <p className="m-0 text-small text-fg">This map has no lighting yet, so every token sees all of it.</p>
+            <p className="m-0 text-small text-fg">{shown.fields.illumination >= 1 ? "This map has no lighting yet, so every token sees all of it." : "This map has no light sources yet."}</p>
             <Link href={`${p.base}/maps/levels/${shown.id}`} className={buttonClasses("primary")}>Add illumination</Link>
           </section>
         ) : null}
