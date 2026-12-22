@@ -620,3 +620,65 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
 - one independent UX check.
 
 **Bounds:** 5 points of the 5-hour limit, starting from today's reading.
+
+## Proposed: light effects (flicker), slice W3b (2026-12-22; a spec for review, not built)
+
+**Loren's requirements:** Loren's own message isn't quoted here yet: the brief that asked for this spec summarised it but didn't copy it. The quote goes here once it has been copied. What follows is from that summary.
+
+**What the old app does:** flicker is a yes/no on a light. Every 120 ms, each browser draws one random number for each flickering light. That number moves the light's range between 85% and 105% and its strength between 55% and 100%, together, so a flare reaches further and burns brighter. Each browser rolls its own numbers, so two players see different flicker. Flicker only changes the drawing: what tokens can see doesn't change. The new app stores the same yes/no and doesn't draw it yet.
+
+**1. A light's effects:** a list, empty by default, of effects of three kinds. Each kind has its own settings.
+- **On/off:** the light goes out and comes back.
+  - **Bias:** from "mostly off" to "mostly on", the share of the time it's on.
+  - **Rate:** how often it changes, from once a minute to several times a second.
+- **Brightness:** the light swells and dims.
+  - **Amount:** how far it changes, as a share of its strength. Its range changes with it, as in the old app.
+  - **Frequency:** how often a new change starts.
+  - **Duration:** how long each change takes to happen. It eases in, so there are no jumps.
+- **Colour:** the light's colour changes.
+  - **Colours:** one or more, picked as colours or as temperatures: candle about 1,900 K, lamp about 2,700 K, daylight about 6,500 K.
+  - **Frequency** and **duration**, as for brightness.
+
+**How effects stack:**
+- On/off gates everything: when any on/off effect is off, the light is off.
+- Brightness effects multiply: two at 80% give 64%.
+- Colour effects blend the light's own colour toward the picked colours. With more than one, the colour effect last in the list wins. The order can be changed in the editor.
+- A light switched off in the list, or by a script, stays off whatever its effects are doing.
+
+**2. The same flicker for everyone:** an effect isn't random in each browser. It's a fixed timeline worked out from the light's id, the effect's place in the list and the time.
+- **Which time:** in play, the run's clock, kept by the server. Each browser corrects its own clock by the difference it measures over the live link. In the editor and on Location, there's no run, so the time is the browser's own clock.
+- **The result:** every player and the GM see the same flare at the same moment, and a replay shows it again exactly.
+- **Needs checking:** I haven't found a server clock in the live link yet. If there isn't one, adding it is part of W3b.
+
+**3. What tokens can see:** I propose that it changes. A light that's off reveals nothing, and a dimmer light reaches less far.
+- **Sight:** uses the same timeline, sampled every 250 ms in play, so the server and every browser agree on the same steps.
+- **Drawing:** smooth, at about 30 frames a second while anything flickers, and not at all when nothing does.
+- **What "seeing" means:** unchanged. Any light above 0 still lets a token see, as before. Only "off", and a range that shrinks for the moment, change what's in sight.
+- **Performance:** working sight out four times a second for each flickering light near tokens costs something. The light's area against the walls is cached, so only its reach changes. Drawing the soft light, a 192-cell raster per frame, could be heavy with many lights. If it is, I'd draw each light once and move and fade it each frame. I'd measure this with 10 flickering lights before shipping.
+
+**4. In the editor:** the Flicker checkbox becomes an **Effects** section on the light.
+- **Add effect** picks the kind. Each effect is a row that opens to show its controls, with a remove button.
+- The map plays the effects as you change them.
+- A new effect starts with settings that look like the old app's flicker, so a GM gets a believable candle in one click.
+- The keyboard and labels follow W3's rules.
+
+**5. Data:** a light gets an `effects` list, and `flicker` goes.
+- Lights saved with flicker on get one brightness effect that matches the old app: amount 45%, range 85 to 105%, a new change every 120 ms, and changes that happen at once.
+- Lights with flicker off get an empty list.
+- That change is made when a light is read, and written back the next time the light is saved, so no data is lost.
+- Scripts that read `flicker` get "has any effect".
+- The F8 importer maps the old app's flag the same way.
+
+**6. Where it fits:** I suggest **W3b**, after W3 is merged. W3 is finished and checked, and this adds data, a shared clock and a change to sight in play.
+- **Rough size:** a little larger than W3's lighting work.
+  - The data and migration, and the timeline in the engine, with tests: small.
+  - The run clock: small to medium, depending on what the live link already has.
+  - Sight in play, on its 250 ms step: medium.
+  - The Effects editor and its live preview: medium.
+  - Drawing in play: small, but the play map draws no lighting yet (noted in W3). Showing flicker in play needs that first, so either W3b includes it or it waits for the play slice.
+
+**Questions for Loren:**
+1. Should flicker change what tokens can see, with an off light revealing nothing and a dim light reaching less far, or only how the light looks?
+2. Should the play map's lighting, which W3 doesn't draw yet, come into W3b so that flicker shows in play? Or should W3b cover the editor and Location only?
+3. When several colour effects overlap, should the last one in the list win, or should they mix?
+4. Should a light's brightness effect be allowed to make it brighter than its set strength, or only dimmer? The old app went to 105% of the range.
