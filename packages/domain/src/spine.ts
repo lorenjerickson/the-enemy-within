@@ -1,7 +1,7 @@
 /**
  * W1: the guide "From nothing to your first session" (docs/quick-start-guides.md, the spine) and its step "Build a
  * world" (GP1–GP6, GP22), worked out from what the GM's worlds hold, never from clicks. A step is done when the data
- * says so; the first step not done is current; an optional step passed over (a later step is done) is skipped.
+ * says so; the first required step not done is current; an optional step passed over (a later step is done) is skipped.
  */
 
 /** The system a world is played on (GP1). Worlds made before W1 were all played on it (migration 0020). */
@@ -36,15 +36,20 @@ export type BuildAWorldStep = (typeof BUILD_A_WORLD)[number];
 export const SPINE = ["table", "system", "world", "campaign", "seat", "sessionZero"] as const;
 export type SpineStep = (typeof SPINE)[number];
 
-/** Statuses from which steps are done (and which may be passed over). */
+/**
+ * Statuses from which steps are done. The current step is the first required step not done, so the guide always points
+ * at what World home asks for first; an optional step only becomes current once every required step is done. An
+ * optional step passed over (a later step is done) is skipped; one not yet reached is to do.
+ */
 export function progress<K extends string>(steps: readonly { key: K; done: boolean; optional?: boolean }[]): GuideStep<K>[] {
   const lastDone = steps.reduce((at, s, i) => (s.done ? i : at), -1);
-  let current = false;
+  let current = steps.findIndex((s) => !s.done && !s.optional);
+  if (current < 0) current = steps.findIndex((s, i) => !s.done && i > lastDone);
   return steps.map((s, i) => {
     const optional = !!s.optional;
     if (s.done) return { key: s.key, status: "done", optional };
+    if (i === current) return { key: s.key, status: "current", optional };
     if (optional && i < lastDone) return { key: s.key, status: "skipped", optional };
-    if (!current) { current = true; return { key: s.key, status: "current", optional }; }
     return { key: s.key, status: "todo", optional };
   });
 }

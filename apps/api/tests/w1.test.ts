@@ -45,6 +45,7 @@ for (const [where, stores] of [
       const ward = (await t.call(`${at}/locations`, loren, { method: "POST", json: { fields: { name: "Harbour Ward", description: "", parent: null } } })).body;
       let h = (await t.call(`${at}/home`, loren)).body;
       assert.deepEqual([h.facts.locations, h.facts.locationsWithoutMap, h.missing[0]], [1, 1, "map"], "a location with no map: the map is missing");
+      assert.deepEqual(h.unmapped, { id: ward.id, name: "Harbour Ward" }, "World home can name the location and open it");
 
       await t.call(`${at}/levels`, loren, { method: "POST", json: { fields: { name: "Street level", location: ward.id }, place: null } });
       await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Dock rat" } } });
@@ -52,6 +53,7 @@ for (const [where, stores] of [
       h = (await t.call(`${at}/home`, loren)).body;
       assert.deepEqual([h.facts.locationsWithoutMap, h.facts.charactersAndCreatures, h.facts.characterCreation], [0, 1, 1]);
       assert.deepEqual(h.missing, [], "nothing a first campaign needs is missing");
+      assert.equal(h.unmapped, null);
 
       assert.equal((await t.call(`${at}/home`, await t.token("email|someone", "someone@example.test"))).status, 403, "only the world's GM");
     } finally {

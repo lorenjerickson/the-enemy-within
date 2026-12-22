@@ -14,3 +14,10 @@ test("W1: the guides' steps carry the spine's words, in order", () => {
 test("W1: a new world's first missing thing is a location, and its action opens the new location screen", () => {
   assert.deepEqual(missingWords("location", "w1"), { title: "No locations yet", line: "A first campaign needs a location the party can see.", action: "Add a location", href: "/worlds/w1/maps/new" });
 });
+
+test("W1: a location with no map is named, and Add the map opens it; the others open their create views", () => {
+  const m = missingWords("map", "w1", { id: "loc1", name: "Harbour Ward" });
+  assert.deepEqual([m.title, m.action, m.href], ["Harbour Ward has no map yet", "Add the map", "/worlds/w1/maps/loc1"]);
+  assert.equal(missingWords("inhabitants", "w1").href, "/worlds/w1/creatures/new");
+  assert.equal(missingWords("characterCreation", "w1").href, "/worlds/w1/professions/new");
+});

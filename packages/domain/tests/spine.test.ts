@@ -38,10 +38,20 @@ test("W1: optional steps passed over are skipped; the world is built without the
   assert.ok(!worldBuilt({ ...w, characterCreation: 0 }), "character creation isn't optional");
 });
 
-test("W1: an optional step not yet passed is current, not skipped", () => {
-  const s = statuses(worldGuide({ ...fresh, locations: 1, charactersAndCreatures: 1 }));
-  assert.equal(s.items, "current");
-  assert.equal(s.lore, "todo");
+test("W1: an optional step is never current while a required step is unfinished; the guide agrees with World home", () => {
+  const w = { ...fresh, locations: 1, charactersAndCreatures: 1 };
+  const s = statuses(worldGuide(w));
+  assert.equal(s.characterCreation, "current");
+  assert.deepEqual([s.items, s.lore], ["todo", "todo"]);
+  assert.deepEqual(worldMissing(w), ["characterCreation"]);
+});
+
+test("W1: once every required step is done, the first optional step not done is current", () => {
+  const s = statuses(worldGuide({ ...fresh, locations: 1, charactersAndCreatures: 1, characterCreation: 1, discoveries: 1 }));
+  assert.equal(s.items, "skipped");
+  assert.equal(s.lore, "done");
+  const t = statuses(worldGuide({ ...fresh, locations: 1, charactersAndCreatures: 1, characterCreation: 1 }));
+  assert.equal(t.items, "skipped", "passed over: character creation, later, is done");
 });
 
 test("W1: progress has one current step at most, and none when everything is done", () => {

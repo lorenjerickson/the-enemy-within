@@ -55,7 +55,9 @@ export class WorldHomeController {
       items: items.length,
       discoveries: discoveries.length,
     };
-    return { id: world.id, name: world.name, system: { id: world.systemId, name: system?.name ?? world.systemId }, facts, missing: worldMissing(facts) };
+    const first = locations.find((l) => !mapped.has(l.id));
+    const unmapped = first ? { id: first.id, name: String((first.fields as { name?: unknown }).name ?? "A location") } : null;
+    return { id: world.id, name: world.name, system: { id: world.systemId, name: system?.name ?? world.systemId }, facts, unmapped, missing: worldMissing(facts) };
   }
 }
 

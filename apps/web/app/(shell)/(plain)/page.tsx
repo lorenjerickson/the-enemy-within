@@ -2,7 +2,7 @@ import Link from "next/link";
 import { homeLine, lobbyHref } from "../../../lib/sessionWords";
 import { api, must } from "../../../lib/api";
 import { ActionForm } from "../../../components/ActionForm";
-import { createWorld, setName } from "../../actions";
+import { setName } from "../../actions";
 import { STATUS, pinWords } from "../../../lib/runWords";
 import { buttonClasses } from "@wanderlust/ui";
 import { Guide } from "../../../components/Guide";
@@ -82,10 +82,7 @@ export default async function Home() {
               )}
             </article>
           ))}
-          <ActionForm action={createWorld} className="inline">
-            <input name="name" placeholder="World name" aria-label="World name" required maxLength={120} />
-            <button type="submit">New world</button>
-          </ActionForm>
+          <p><Link href="/worlds/new" className="button">New world</Link></p>
         </section>
       )}
 

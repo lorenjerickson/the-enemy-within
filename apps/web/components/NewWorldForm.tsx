@@ -8,7 +8,7 @@ import { createWorldOnSystem } from "../app/actions";
 /** W1: New world's form: "Create world" stays disabled until the world has a name and a system. */
 export function NewWorldForm({ systems }: { systems: SharedSystem[] }) {
   const [name, setName] = useState("");
-  const [system, setSystem] = useState<string | null>(null);
+  const [system, setSystem] = useState<string | null>(systems.length === 1 ? systems[0]!.id : null);
   const [outcome, run, pending] = useActionState(createWorldOnSystem, {});
   const ready = name.trim().length > 0 && !!system;
   return (
@@ -36,8 +36,9 @@ export function NewWorldForm({ systems }: { systems: SharedSystem[] }) {
       </fieldset>
       {outcome.error && <p className="m-0 text-small text-danger" role="alert">{outcome.error}</p>}
       <div className="flex items-center gap-3">
-        <Button type="submit" kind="primary" disabled={!ready || pending}>Create world</Button>
+        <Button type="submit" kind="primary" disabled={!ready || pending} aria-describedby={ready ? undefined : "create-world-waits"}>Create world</Button>
         <Link href="/" className={buttonClasses("ghost")}>Cancel</Link>
+        {!ready && <span id="create-world-waits" className="text-small text-fg-secondary">{name.trim() ? "Choose what it's played on." : "Name it first."}</span>}
       </div>
     </form>
   );

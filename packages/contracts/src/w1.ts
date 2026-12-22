@@ -24,6 +24,8 @@ export const WorldHome = z.object({
     items: Count,
     discoveries: Count,
   }),
+  /** The first location still without a map, so World home can name it and open it ("Harbour Ward has no map yet"). */
+  unmapped: z.object({ id: z.string(), name: z.string() }).nullable(),
   /** What a first campaign still needs, the first first (domain worldMissing). */
   missing: z.array(z.enum(["location", "map", "inhabitants", "characterCreation"])),
 });

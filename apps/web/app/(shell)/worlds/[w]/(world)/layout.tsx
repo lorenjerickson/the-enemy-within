@@ -17,7 +17,7 @@ export default async function WorldArea({ children, params }: { children: ReactN
   const world = (await api()).world(w);
   const [counts, home] = await Promise.all([world.counts(), world.home()]);
   // W1: the guide "Build a world", from what the world holds; Continue goes to the first missing thing.
-  const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w) : null;
+  const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w, home.value.unmapped) : null;
   return (
     <>
     <AreaBody nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} counts={counts.ok ? counts.value : undefined} />}>
