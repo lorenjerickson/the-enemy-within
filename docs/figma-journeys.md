@@ -623,11 +623,21 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
 
 ## Proposed: light effects (flicker), slice W3b (2026-12-22; a spec for review, not built)
 
-**Loren's requirements:** Loren's own message isn't quoted here yet: the brief that asked for this spec summarised it but didn't copy it. The quote goes here once it has been copied. What follows is from that summary.
+**Loren's requirements (2026-12-22), in full:**
+
+> okay, I'd like the following:
+> * "flickering" refers generally to any effect that causes a light source to be anything other than a steady glow
+> * different flickering types: brightness, temperature, on/off
+> * on/off: the light randomly turns on and off, this should include a setting for indicating favor for either the on or off state, a setting for how rapidly the state should be toggled
+> * brightness: generally translates into range, the light randomly increases and decreases in intensity, also with controls that govern frequency and duration of each change
+> * temperature: the light randomly switches to a different, selectable color or temperature, again with controls over frequence and duration
+> * light effects should be stackable, so I can have on/off combined with temperature, for example
+
+In the editor "Flicker" names the whole section, since flickering means any effect that isn't a steady glow.
 
 **What the old app does:** flicker is a yes/no on a light. Every 120 ms, each browser draws one random number for each flickering light. That number moves the light's range between 85% and 105% and its strength between 55% and 100%, together, so a flare reaches further and burns brighter. Each browser rolls its own numbers, so two players see different flicker. Flicker only changes the drawing: what tokens can see doesn't change. The new app stores the same yes/no and doesn't draw it yet.
 
-**1. A light's effects:** a list, empty by default, of effects of three kinds. Each kind has its own settings.
+**1. A light's effects:** a list, empty by default, of effects of three kinds, in Loren's words: on/off, brightness and temperature. Each kind has its own settings.
 - **On/off:** the light goes out and comes back.
   - **Bias:** from "mostly off" to "mostly on", the share of the time it's on.
   - **Rate:** how often it changes, from once a minute to several times a second.
@@ -635,14 +645,14 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
   - **Amount:** how far it changes, as a share of its strength. Its range changes with it, as in the old app.
   - **Frequency:** how often a new change starts.
   - **Duration:** how long each change takes to happen. It eases in, so there are no jumps.
-- **Colour:** the light's colour changes.
+- **Temperature:** the light switches to another colour.
   - **Colours:** one or more, picked as colours or as temperatures: candle about 1,900 K, lamp about 2,700 K, daylight about 6,500 K.
   - **Frequency** and **duration**, as for brightness.
 
 **How effects stack:**
 - On/off gates everything: when any on/off effect is off, the light is off.
 - Brightness effects multiply: two at 80% give 64%.
-- Colour effects blend the light's own colour toward the picked colours. With more than one, the colour effect last in the list wins. The order can be changed in the editor.
+- Temperature effects move the light's own colour to the picked colours. With more than one, the temperature effect last in the list wins. The order can be changed in the editor.
 - A light switched off in the list, or by a script, stays off whatever its effects are doing.
 
 **2. The same flicker for everyone:** an effect isn't random in each browser. It's a fixed timeline worked out from the light's id, the effect's place in the list and the time.
@@ -656,7 +666,7 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
 - **What "seeing" means:** unchanged. Any light above 0 still lets a token see, as before. Only "off", and a range that shrinks for the moment, change what's in sight.
 - **Performance:** working sight out four times a second for each flickering light near tokens costs something. The light's area against the walls is cached, so only its reach changes. Drawing the soft light, a 192-cell raster per frame, could be heavy with many lights. If it is, I'd draw each light once and move and fade it each frame. I'd measure this with 10 flickering lights before shipping.
 
-**4. In the editor:** the Flicker checkbox becomes an **Effects** section on the light.
+**4. In the editor:** the Flicker checkbox becomes a **Flicker** section on the light, holding its effects.
 - **Add effect** picks the kind. Each effect is a row that opens to show its controls, with a remove button.
 - The map plays the effects as you change them.
 - A new effect starts with settings that look like the old app's flicker, so a GM gets a believable candle in one click.
@@ -680,5 +690,5 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
 **Questions for Loren:**
 1. Should flicker change what tokens can see, with an off light revealing nothing and a dim light reaching less far, or only how the light looks?
 2. Should the play map's lighting, which W3 doesn't draw yet, come into W3b so that flicker shows in play? Or should W3b cover the editor and Location only?
-3. When several colour effects overlap, should the last one in the list win, or should they mix?
+3. When several temperature effects overlap, should the last one in the list win, or should they mix?
 4. Should a light's brightness effect be allowed to make it brighter than its set strength, or only dimmer? The old app went to 105% of the range.
