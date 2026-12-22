@@ -33,7 +33,17 @@ export const SystemView = z.object({
   revision: z.number().int().positive(),
   startedFrom: z.object({ id: z.string(), name: z.string() }).nullable(),
   attributes: z.array(z.object({ name: z.string(), usedBy: z.array(z.string()) })),
-  kinds: z.array(z.object({ id: z.string(), platform: z.boolean(), fields: z.array(Field), events: z.array(z.object({ name: z.string(), rules: Count })) })),
+  kinds: z.array(z.object({
+    id: z.string(), name: z.string(), mine: z.boolean(), platform: z.boolean(),
+    fields: z.array(Field.extend({ values: z.array(z.string()).optional(), link: z.boolean().optional() })),
+    /** V3: each event under its owner's kind, in the system's words, with who takes part and what it carries. */
+    events: z.array(z.object({
+      name: z.string(), rules: Count, phrase: z.string(), owner: z.string().nullable(),
+      roles: z.array(z.object({ role: z.string(), kind: z.string(), optional: z.boolean() })),
+      fields: z.array(z.object({ field: z.string(), type: z.string() })),
+      written: z.array(z.object({ id: z.string(), name: z.string() })),
+    })),
+  })),
   platformEvents: z.array(z.object({ name: z.string(), rules: Count })),
   counts: z.object({ kinds: Count, events: Count, rules: Count, examples: Count }),
   sample: z.object({ attributes: z.array(z.object({ name: z.string(), value: z.number() })), data: z.array(Field) }),
@@ -66,7 +76,7 @@ export type Sentence = z.infer<typeof Sentence>;
 export const SaveRule = z.object({ sentence: Sentence, revision: z.number().int().positive() });
 export type SaveRule = z.infer<typeof SaveRule>;
 
-export const Given = z.object({ character: z.string().trim().min(1).max(40), values: z.record(z.string(), z.number().int()).optional(), health: z.number().int().min(0).max(999).optional() });
+export const Given = z.object({ character: z.string().trim().min(1).max(40), kind: z.string().max(30).optional(), values: z.record(z.string(), z.number().int()).optional(), health: z.number().int().min(0).max(999).optional() });
 export const Example = z.object({
   name: z.string().trim().min(1).max(120),
   given: z.array(Given).min(1).max(4),
@@ -85,6 +95,8 @@ export const RuleView = z.object({
   id: z.string(),
   sentence: Sentence,
   words: z.array(z.string()),
+  /** V3: the event it reacts to, in the system's words. */
+  phrase: z.string(),
   script: z.string(),
   scope: z.object({
     roles: z.array(z.object({ name: z.string(), kind: z.string(), optional: z.boolean() })),
@@ -97,7 +109,7 @@ export const RuleView = z.object({
 export type RuleView = z.infer<typeof RuleView>;
 
 /** GET /systems/:id/write?when=&who=: what a new rule on an event can use. */
-export const RuleStart = z.object({ system: z.object({ id: z.string(), name: z.string(), revision: z.number() }), when: z.string(), who: z.string(), scope: RuleView.shape.scope });
+export const RuleStart = z.object({ system: z.object({ id: z.string(), name: z.string(), revision: z.number() }), when: z.string(), who: z.string(), scope: RuleView.shape.scope, phrase: z.string() });
 export type RuleStart = z.infer<typeof RuleStart>;
 
 /** POST /systems/:id/sandbox/happen: something made to happen to sample characters; nothing is kept. */
@@ -109,3 +121,19 @@ export const Happened = z.object({
   refused: z.string().nullable(),
 });
 export type Happened = z.infer<typeof Happened>;
+
+// ── V3: a kind of my own, its data, and what can happen to it ──────────────────────────────────────────────────
+
+export const AddKind = z.object({ name: z.string().trim().min(1).max(30), revision: z.number().int().positive() });
+export const FieldIn = z.object({ name: z.string().trim().min(1).max(30), type: z.string().min(1), values: z.array(z.string().max(30)).max(20).optional() });
+export type FieldIn = z.infer<typeof FieldIn>;
+export const SetFields = z.object({ fields: z.array(FieldIn).max(40), revision: z.number().int().positive() });
+export const EventIn = z.object({
+  phrase: z.string().trim().min(1).max(80),
+  owner: z.object({ role: z.string().min(1).max(30), kind: z.string().min(1) }),
+  others: z.array(z.object({ role: z.string().min(1).max(30), kind: z.string().min(1), optional: z.boolean().optional() })).max(6),
+  fields: z.array(z.object({ name: z.string().trim().min(1).max(30), type: z.enum(["int", "text", "bool"]) })).max(12),
+});
+export type EventIn = z.infer<typeof EventIn>;
+export const SaveEvent = z.object({ event: EventIn, revision: z.number().int().positive() });
+export const SetPhrase = z.object({ phrase: z.string().trim().min(1).max(80), revision: z.number().int().positive() });

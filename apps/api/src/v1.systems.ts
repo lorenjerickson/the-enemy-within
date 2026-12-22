@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { CreateSystem, Example as ExampleBody, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
   attributeUsers, attributesOf, copyBundle, domainOf, examplesOf, happen, runExample, sampleCharacter, scratchBundle, sentenceWords, thingsFrom,
   valuesInScope, withAttributes, withExample, withRule, writtenRules, type Example, type Sentence,
+  phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -94,6 +95,51 @@ export class MySystemsController {
     return view(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }));
   }
 
+  // ── V3: a kind of my own, its data, and what can happen to it ──
+
+  @Post(":id/kinds")
+  @Needs({ roles: ["designer"], changes: true })
+  async addKind(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<SystemView> {
+    const { name, revision } = AddKind.parse(body);
+    return this.change(req, id, revision, (b) => withKind(b, name));
+  }
+
+  @Put(":id/kinds/:kind/fields")
+  @Needs({ roles: ["designer"], changes: true })
+  async fields(@Req() req: unknown, @Param("id") id: string, @Param("kind") kind: string, @Body() body: unknown): Promise<SystemView> {
+    const { fields, revision } = SetFields.parse(body);
+    return this.change(req, id, revision, (b) => withFields(b, kind, fields));
+  }
+
+  @Post(":id/events")
+  @Needs({ roles: ["designer"], changes: true })
+  async addEvent(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<SystemView> {
+    const { event, revision } = SaveEvent.parse(body);
+    return this.change(req, id, revision, (b) => withEvent(b, event));
+  }
+
+  @Put(":id/events/:event")
+  @Needs({ roles: ["designer"], changes: true })
+  async saveEvent(@Req() req: unknown, @Param("id") id: string, @Param("event") event: string, @Body() body: unknown): Promise<SystemView> {
+    const { event: e, revision } = SaveEvent.parse(body);
+    return this.change(req, id, revision, (b) => withEvent(b, e, event));
+  }
+
+  /** Any event's words, the copy's included. */
+  @Put(":id/events/:event/phrase")
+  @Needs({ roles: ["designer"], changes: true })
+  async phrase(@Req() req: unknown, @Param("id") id: string, @Param("event") event: string, @Body() body: unknown): Promise<SystemView> {
+    const { phrase, revision } = SetPhrase.parse(body);
+    return this.change(req, id, revision, (b) => withPhrase(b, event, phrase));
+  }
+
+  private async change(req: unknown, id: string, revision: number, to: (b: Bundle) => { ok: true; bundle: Bundle } | { ok: false; problems: string[] }) {
+    const s = await this.own(req, id);
+    const next = to(s.bundle as unknown as Bundle);
+    if (!next.ok) throw invalid(next.problems.join("\n"));
+    return view(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }));
+  }
+
   // ── V2: a rule from a sentence, its examples, the sandbox ──
 
   /** What a new rule on an event can use (Write a rule, from an event row). */
@@ -102,7 +148,7 @@ export class MySystemsController {
     const s = await this.own(req, id);
     const scope = valuesInScope(s.bundle as unknown as Bundle, when, who);
     if (!scope) throw notFound("That isn't something that can happen in this system.");
-    return { system: { id: s.id, name: s.name, revision: s.revision }, when, who, scope };
+    return { system: { id: s.id, name: s.name, revision: s.revision }, when, who, scope, phrase: phraseOf(s.bundle as unknown as Bundle, when) };
   }
 
   @Get(":id/rules/:rule")
@@ -184,7 +230,7 @@ function ruleView(s: StoredSystem, rule: string): RuleView {
   const written = w as Sentence;
   const examples = examplesOf(b, rule).map((example) => ({ example: example as never, result: runExample(b, example) }));
   return {
-    system: { id: s.id, name: s.name, revision: s.revision }, id: rule, sentence: written as never, words: sentenceWords(written),
+    system: { id: s.id, name: s.name, revision: s.revision }, id: rule, sentence: written as never, words: sentenceWords(written, phraseOf(b, written.when)), phrase: phraseOf(b, written.when),
     script: JSON.stringify(raw, null, 2), scope: valuesInScope(b, written.when, written.who)!,
     examples,
   };
