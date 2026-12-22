@@ -926,3 +926,103 @@ The lists still hard-coded outside the bundle move in where a slice first lets t
 
    **Settled (Loren, 2026-12-22: "Yes, update them to match"):** done. SD6, SD9 and the guide on main (519a99e2); Figma frame 5 now says "Try it" (the system's sandbox), frame 7 "2 worlds use Saltwater" with released versions each GM chooses to take, and the page's guide steps say "system" (Figma versions saved before and after). Frame 7 doesn't yet draw a Release button; that comes with V9.
 3. **Who becomes a system designer:** admin gives the role in Setup, and you get it now (my proposal)?
+
+### V2 in detail: make one thing happen by itself, prove it, try it
+
+Planned 2026-12-22 (Loren: "plan V2"). It's a thin vertical through J3 and J4, from the system's view to a rule resolving in the system's own sandbox. There's no world, campaign or session. Every step is the designer's own.
+
+**The first rule, and why this one:** "When a character is dealt damage, if the amount is more than their Nerve, they lose 1 Resolve, and are told: 'You lose 1 Resolve: the harm was more than your Nerve.'" It is Figma frame 4's rule (Harm past Nerve), on a system copied from Turn of the Century, using the Nerve and Resolve attributes V1 lets a designer add. It is the narrowest rule that proves the whole loop:
+- It has one event, one condition and one change.
+- The condition compares something the event carries (the amount) with something the character has (Nerve), so "the values I can use" are shown from both.
+- It reacts to an event that already exists, so it needs no new kinds or events (those are V3).
+- It is not an action, so there's no "offered only when valid" (V6).
+- It throws no dice, so nothing waits on a roll.
+
+What it leaves out (`let`, `else`, `forEach`, more than one step, actions, dice) comes in later slices, which widen the same views.
+
+**What the designer sees and does:**
+1. **From what can happen** (the system's view, frame 2): each event row under "What happens to a character" offers **Write a rule**. I choose it on "damage dealt".
+2. **The rule** (frame 4):
+   - Name it ("Harm past Nerve"). The heading says what it reacts to ("Reacts to: a character is dealt damage") and carries a "No examples yet" tag.
+   - **The rule in plain words:** a sentence of parts, each chosen from what's in scope and none typed as code:
+     - "When a character is dealt damage,"
+     - "if [the amount] [is more than] [their Nerve]," (the condition is optional)
+     - "they [lose] [1] [Resolve],"
+     - "and are told: [the words players will see]."
+   - **Values in scope** (frame 4's panel): the event's roles and fields in words ("character: the one dealt damage", "amount: a number", "source: what caused it"), and each role's data, from the system itself. **Script view** shows the rule as the bundle holds it, read only, on request.
+   - **Save.** The rule is checked against the whole system, the same load checks every system passes. A rule that doesn't fit is refused in my words, naming what's wrong. Then "Saved. Prove it does what you mean with an example" and **Prove it**.
+3. **Prove it** (frame 5):
+   - **Add an example:** given values for the character (Resolve 4, Nerve 2) and for the event (amount 3), then what should follow (Resolve becomes 3, and they're told why).
+   - Examples run as soon as they're saved, and again each time the rule is saved. **Failing ones come first:** "Expected: Resolve 4 → 3 · Got: Resolve 4 (the rule reads 'more than', and an amount of 2 equals Nerve 2)". The heading counts them ("2 of 3 pass").
+   - **Back to the rule** to fix it. The examples run again.
+4. **Try it** (J4, the updated SD6): offered beside the rule once every example passes. It opens the **system's sandbox**:
+   - two sample characters built from my system (as V1's sample character is), whose values I can set;
+   - "Make something happen": choose an event and fill it in (damage dealt to the first, amount 3), then **Make it happen**;
+   - a log in my words. Each event says what happened in the system's own words ("It deals Ada 3 damage."), my rule's told line appears, and the sample character's values change on screen (Resolve 4 → 3). Other rules in the system that react also show, as they would at a table (damage takes health first).
+
+   It is all on the system's own interpreter, on the server. Nothing is saved, and there are no players.
+5. **The guide** ("Make a system of my own"): step 4 (Write a rule) is done once a rule is saved. Step 5 (Prove it with an example) is done once its examples all pass. Step 3 (How characters advance) stays to do until V5. The guide doesn't force the order.
+
+**Behind it:**
+- **Bundle format** (additive, still `wanderlust.system-bundle/0.1`):
+  - **A rule written here** is an ordinary bundle rule: `id`, `when` (the event), `inputs` (the character, from the event's role), `if`, and `then`. It carries a `name` and the `say` step for the words players see.
+  - **New: a `change` step** (`{"change": "character.resolve", "by": "-1"}`, or `"to"`). Today only health has its own event (HealthChanged), and a system can't change any other value a thing holds. Changing a value a kind defines is the platform's (platform physics: the platform keeps a thing's values). So the step emits a platform event, `ValueChanged` {thing, value, from, to}, which the platform folds.
+
+    The load checks refuse a `change` of a value its kind doesn't define, or isn't a number.
+  - **Examples** stay the bundle's `specs`: `name`, `given`, `when` {event, with}, `then`. Two additions:
+    - a `rule` naming the rule it proves;
+    - `then` entries of the form `{"value": "resolve", "of": "Ada", "is": 3}` and `{"told": "Ada"}`, beside today's expected events.
+- **Engine** (`packages/engine/src/system/`):
+  - `designer.ts`:
+    - a rule from the sentence's parts, and back again: words for any rule the builder can show; script only for the rest, such as the 54 rules a copy brings;
+    - the values in scope for an event, from the event's roles and fields and each role's kind;
+    - adding or changing a rule or an example, each checked whole as V1's attributes are.
+  - **A generic example runner:** given/when/then run on `loadSystem` with an in-memory platform. It answers each example's pass or fail, what was expected and what came out. Today the 32 examples are translated into tests by hand, so this is new. The copy's own examples should run on it too; that's a check (see below).
+  - The interpreter learns `change`.
+  - **The sandbox platform:** in-memory things built from the system's kinds, folding `ValueChanged` and the health events, and reporting the log in each event's `say` words.
+- **API** (a system designer, their own systems only, as in V1):
+  - `GET /systems/:id/rules/:rule`: the sentence, the script view, values in scope, and the examples with their results.
+  - `POST /systems/:id/rules` and `PUT /systems/:id/rules/:rule` {name, when, if?, then, told?, revision}: checked whole, then its examples run.
+  - `POST /systems/:id/rules/:rule/examples` and `PUT /systems/:id/rules/:rule/examples/:n`: saved, then run.
+  - `POST /systems/:id/sandbox/happen` {things, event}: answers {log, things}. It's stateless, and the page keeps the sandbox's state.
+- **Web:**
+  - "Write a rule" on event rows, in the existing system's view;
+  - Rule (frame 4) at `/systems/:id/rules/:rule`;
+  - Examples (frame 5) at `/systems/:id/rules/:rule/examples`;
+  - the sandbox at `/systems/:id/sandbox` (opened from Try it, with the rule's event chosen).
+
+**Out of V2:**
+- more than one condition or step, `let`, `else` and `forEach`;
+- actions and "offered only when valid" (V6);
+- dice, and rules that wait on a roll;
+- the sandbox's grid and tokens (until a rule needs places or reach, V6);
+- editing the rules and examples a copy brings (they're listed with their script view);
+- new kinds and events (V3);
+- typed plain-words authoring with names offered as I type (V2 builds the same sentence from choices; see question 3);
+- the system overview (V7).
+
+**Checks:**
+- **Engine:**
+  - a rule built from the sentence reads back as the same words;
+  - a `change` of an undefined or non-number value is refused;
+  - an example passes and fails as expected, and a failure says what came out;
+  - the copy's own 32 examples run on the generic runner: those that use only what the runner supports must pass, and the rest are listed, not hidden;
+  - the sandbox's log for frame 4's rule.
+- **API:**
+  - only the owner;
+  - a rule refused in words;
+  - examples run on saving the rule and on saving an example;
+  - a stale revision is refused;
+  - the sandbox changes Resolve 4 → 3 and tells why.
+- **Web:** typecheck, deps, tests and build.
+- **Walkthrough:** at 1920 × 1080 against frames 4 and 5. It starts from the V1 walkthrough test system and ends in the sandbox's log.
+- **UX check:** one independent check.
+
+**Size:** larger than V1. The example runner, the `change` step and the sandbox are new in the engine, and there are three new views. I'd budget 7 points of the 5-hour limit and one independent UX check, and stop and ask before going over. If you'd rather have it smaller, it splits cleanly into V2a, which writes and proves (J3), and V2b, Try it (J4). But V2a alone ends without the "it resolves as it will play" outcome.
+
+**Questions for Loren:**
+1. **The first rule:** frame 4's "Harm past Nerve" on a copied system's damage event (my recommendation, for the reasons above), or another?
+2. **A platform `change` step** (a thing's value changed by a rule, emitted as the platform's `ValueChanged`): yes, as the platform's own, as light and movement are (my recommendation)? Without it, a rule can only change health.
+3. **How the sentence is written:** frame 4 shows typed words with the system's names offered as I type. For V2 I'd build the same sentence from choices (When, if, then, told), with the script view on request, and leave free typing to a later slice. The sentence reads the same either way. Is that difference from frame 4 OK?
+4. **The sandbox without a grid** for V2 (two sample characters, an event made to happen, the log), with the grid and tokens once a rule needs places or reach: OK?
+5. **One slice or two** (V2, or V2a then V2b): I recommend one, at 7 points.
