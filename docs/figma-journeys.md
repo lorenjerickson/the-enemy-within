@@ -303,6 +303,19 @@ Review (UX Researcher and UX Architect, one sonnet agent, from four screenshots 
 - **Left as it is, for Loren:**
   8. **Why it happened:** it still opens in the left drawer, as an outcome does for the GM (GR8), and says it opened from Resolve. For a blind roll it shows only what the character noticed. The reviewer suggested an expandable line under Resolve instead.
 
+## All five pages approved
+
+Loren, 2026-12-22: "pages are approved, go". The player page's two questions take the coordinator's defaults, open to Loren's revision:
+1. "Why it happened" is a line that expands under the value that changed, so the character stays in view. This is drawn on frame 3067:1870.
+2. A late joiner sees what's asked of them first, then the catch-up. This is drawn, and views.md is updated to match.
+
+Figma's journey pages are the source of truth for UI/UX again. AGENTS.md, visual-design.md, working-agreement.md and BACKLOG W record it.
+
+**Archived (proposal step 1, done 2026-12-22):**
+- The page order is now the five journey pages, then "Design system" (formerly Setup), then "Archive · Home", "Archive · Systems", "Archive · Worlds", "Archive · Campaigns" and "Archive · Missing".
+- Their frames are untouched and nothing was deleted.
+- Undo: rename and reorder the pages.
+
 ## Proposal: archive the old pages, then Figma is the source of truth again
 
 These are proposals only. Nothing changes in Figma or in the repository until Loren approves.

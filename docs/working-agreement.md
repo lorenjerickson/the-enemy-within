@@ -28,6 +28,8 @@ Loren's words, 2026-12-21:
 > * When we're done and I have approved the Figma designs again it will regain it's status as source of truth for
 >   UI/UX
 >
+> 2026-12-22: Loren, 2026-12-22: "pages are approved, go". Figma's five journey pages are the source of truth for UI/UX again (docs/figma-journeys.md); the old pages are archived. Code is still frozen until Loren lifts it.
+>
 > This project exists to solve an overabundance of QoL issues with current VTT RPG systems, not add to that problem.
 >
 > No more code will be written until the above requirements have been fulfilled

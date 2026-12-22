@@ -239,6 +239,12 @@ systems, not add to that problem." No more code until these are fulfilled:
 10. Every UI/UX design choice is reviewed with the relevant agents, with supporting persona context.
 11. When Loren approves the Figma designs, Figma is the source of truth for UI/UX again.
 
+**Status 2026-12-22.** All five Figma journey pages approved (Loren, 2026-12-22: "pages are approved, go"). Steps 9 and 11 are done: Figma's journey pages are the source of truth for UI/UX again (docs/figma-journeys.md), and the old pages are archived in Figma, not deleted. Carried forward:
+- **deferred details:** Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows;
+- **component gaps**, being built in the Figma design system and swapped into the pages: top bar with switcher, guide drawer and step strip, drawer tabs, input, list row, roster member, token, sight, dice, journal entry, disabled button.
+
+Code stays frozen until Loren lifts it.
+
 **Progress.** Steps 1 and 2: `docs/personas.md` and `docs/use-cases.md` on branch `design/journeys`, with the design rules in `docs/design-principles.md`. Use cases approved by Loren, 2026-12-21 ("use cases are approved"). Personas: drafted with Loren's comments applied, not yet approved. Step 2 done. Carried forward (in use-cases.md): goal orders, the 11 domain terms, SD7's neutrality. Step 3: `docs/quick-start-guides.md`, accepted by Loren 2026-12-21 ("this works for now"), three questions carried forward. Step 4: `docs/views.md`, the view map, approved by Loren 2026-12-21 ("view map is approved"); Figma not touched. Steps 5 onward: Figma page "Journey: From nothing to your first session" added (Loren chose "Start with the spine", 2026-12-21), 16 frames with prototype links, reviewed; record in `docs/figma-journeys.md`. Awaiting Loren's review; the other journeys' pages are next.
 
 <a id="item-69"></a>

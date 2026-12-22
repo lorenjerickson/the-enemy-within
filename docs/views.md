@@ -276,7 +276,7 @@ The session is one view. Its responsibility stays the same (playing the session)
   - the right drawer: planning (when I can act, and what's asked of me), with the guide as a tab when one applies.
 - **Anticipates:**
   - anything asked of me (a roll, a choice) comes first in planning, with a button for what the system asks (Roll, for a roll);
-  - a late joiner sees the catch-up first (PL3).
+  - a late joiner sees what's asked of them first (the handover, PL1), then the catch-up (PL3) (coordinator's default, 2026-12-22, open to Loren's revision).
 - **Arrive / leave:**
   - in: from Home, which opens the run (automatic), or from the GM's invitation (1);
   - out: once shared, the recap opens as Recap (player) in the run.

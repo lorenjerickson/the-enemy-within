@@ -1,5 +1,8 @@
 # Visual design
 
+> **2026-12-22 (Loren, 2026-12-22: "pages are approved, go"): Figma's journey pages are the source of truth for UI/UX again**, as recorded in
+> [figma-journeys.md](figma-journeys.md); the old inventory pages are archived and superseded.
+>
 > **2026-12-21 (Loren): Figma is no longer the source of truth for UI/UX.** Its design aesthetic (the foundations
 > below: colour, type, components, density) is still followed strictly. Layout, navigation and screens are being
 > reinvented from personas and use cases ([BACKLOG](../BACKLOG.md), item W), and Figma will be reorganised around
