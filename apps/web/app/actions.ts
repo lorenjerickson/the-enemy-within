@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { Role } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 
@@ -26,6 +27,17 @@ export async function createWorld(_: Outcome, f: FormData): Promise<Outcome> {
   revalidatePath("/");
   revalidatePath("/worlds");
   return { done: `${r.value.name} is ready.` };
+}
+
+/** W1: New world: a name on a shared system; the GM lands on the new world's home. */
+export async function createWorldOnSystem(_: Outcome, f: FormData): Promise<Outcome> {
+  const name = text(f, "name"), systemId = text(f, "systemId");
+  if (!name) return { error: "Please give the world a name." };
+  if (!systemId) return { error: "Please choose the system it's played on." };
+  const r = await (await api()).createWorld({ name, systemId });
+  if (!r.ok) return failed(r);
+  revalidatePath("/");
+  redirect(`/worlds/${r.value.id}`);
 }
 
 export async function invite(_: Outcome, f: FormData): Promise<Outcome> {

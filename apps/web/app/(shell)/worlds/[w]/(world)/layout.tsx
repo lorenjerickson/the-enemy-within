@@ -6,14 +6,20 @@ import { place } from "../../../../../lib/scope";
 import { worldNav } from "../../../../../lib/nav";
 import { RenameButton } from "../../../../../components/F1Controls";
 import { AreaBody, AreaHeader, AreaNav } from "../../../../../components/Shell";
+import { Guide } from "../../../../../components/Guide";
+import { BUILD_A_WORLD_TITLE, missingWords, worldPart, worldSteps } from "../../../../../lib/guide";
 
-/** A world's own pages (U2): its navigation in U0's order, and a header with Rename and Versions. */
+/** A world's own pages (U2): its navigation in U0's order, and a header with Rename and Versions; W1: the guide on the right. */
 export default async function WorldArea({ children, params }: { children: ReactNode; params: Promise<{ w: string }> }) {
   const { w } = await params;
   const p = await place(w);
   const items = worldNav(w);
-  const counts = await (await api()).world(w).counts();
+  const world = (await api()).world(w);
+  const [counts, home] = await Promise.all([world.counts(), world.home()]);
+  // W1: the guide "Build a world", from what the world holds; Continue goes to the first missing thing.
+  const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w) : null;
   return (
+    <>
     <AreaBody nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} counts={counts.ok ? counts.value : undefined} />}>
       <AreaHeader
         crumbs={p.worldName}
@@ -23,5 +29,10 @@ export default async function WorldArea({ children, params }: { children: ReactN
       />
       {children}
     </AreaBody>
+    {home.ok && (
+      <Guide title={BUILD_A_WORLD_TITLE} part={worldPart} steps={worldSteps(home.value.facts)}
+        action={next ? <Link href={next.href} className={buttonClasses("primary")}>Continue</Link> : undefined} />
+    )}
+    </>
   );
 }
