@@ -23,20 +23,32 @@ const WAYS: [Sentence["change"]["way"], string][] = [["lose", "lose"], ["gain", 
 const select = "h-9 rounded-[6px] border border-line bg-surface-2 px-2 text-body text-fg";
 const card = "flex flex-col gap-3 rounded-[8px] border border-line bg-surface-1 px-4 py-3";
 
-/** One value in the sentence, chosen: something the event carries, something the character holds, or a number. */
+/**
+ * One value in the sentence (V3, V2's leftover): typed in place: a number, or one of the values in scope, offered as
+ * the field is typed ("the damage", "their Nerve"). Until it reads as one, the field says so and the value stays.
+ */
 function OperandPick({ label, value, onChange, scope }: { label: string; value: Operand; onChange: (o: Operand) => void; scope: Scope }) {
-  const key = "number" in value ? "number" : "event" in value ? `event:${value.event}` : `character:${value.character}`;
+  const named: [string, Operand][] = [
+    ...scope.fields.filter((f) => f.number).map((f): [string, Operand] => [`the ${words(f.name)}`, { event: f.name }]),
+    ...scope.holds.map((h): [string, Operand] => [`their ${nice(h)}`, { character: h }]),
+  ];
+  const shown = "number" in value ? String(value.number) : named.find(([, o]) => JSON.stringify(o) === JSON.stringify(value))?.[0] ?? "";
+  const [text, setText] = useState(shown);
+  useEffect(() => setText(shown), [shown]);
+  const list = `ops-${label.replace(/\W+/g, "-")}`;
+  const read = (t: string): Operand | null => {
+    const x = t.trim();
+    if (x !== "" && !Number.isNaN(Number(x))) return { number: Number(x) };
+    return named.find(([w]) => w.toLowerCase() === x.toLowerCase())?.[1] ?? null;
+  };
+  const unread = text.trim() !== "" && !read(text);
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <select aria-label={label} className={select} value={key} onChange={(e) => {
-        const v = e.target.value;
-        onChange(v === "number" ? { number: "number" in value ? value.number : 1 } : v.startsWith("event:") ? { event: v.slice(6) } : { character: v.slice(10) });
-      }}>
-        <option value="number">a number</option>
-        {scope.fields.filter((f) => f.number).map((f) => <option key={f.name} value={`event:${f.name}`}>the {words(f.name)}</option>)}
-        {scope.holds.map((h) => <option key={h} value={`character:${h}`}>their {nice(h)}</option>)}
-      </select>
-      {"number" in value && <NumberInput aria-label={`${label}: the number`} className="w-20" value={value.number} onChange={(n) => onChange({ number: n })} />}
+    <span className="inline-flex flex-col">
+      <Input aria-label={label} list={list} className="w-40" value={text} aria-invalid={unread || undefined} placeholder="a number, or a value"
+        onChange={(e) => { setText(e.target.value); const o = read(e.target.value); if (o) onChange(o); }}
+        onBlur={() => { if (!read(text)) setText(shown); }} />
+      <datalist id={list}>{named.map(([w]) => <option key={w} value={w} />)}</datalist>
+      {unread && <span className="text-small text-danger">Type a number, or choose a value.</span>}
     </span>
   );
 }
@@ -76,7 +88,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
           <Input value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="Harm past Nerve" className="max-w-[420px]" />
         </label>
         <p className="m-0 flex flex-wrap items-center gap-2 text-small text-fg-secondary">
-          Reacts to: {words(s.when)}
+          Reacts to: {start.phrase}
           <span className={cx("rounded-[4px] px-1.5 py-0.5", total && passing === total ? "bg-teal-tint text-teal" : "bg-surface-3 text-fg-muted")}>
             {total === 0 ? "No examples yet" : `${passing} of ${total} examples pass`}
           </span>
@@ -86,13 +98,12 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
         <section aria-labelledby="sentence-h" className={card}>
           <h2 id="sentence-h" className="m-0 text-body-strong text-fg">The rule in plain words</h2>
           <p className="m-0 flex flex-wrap items-center gap-1.5 text-body text-fg">
-            When
-            {creatures.length > 1 ? (
+            When {start.phrase}
+            {creatures.length > 1 && (<>, about
               <select aria-label="Which character it's about" className={select} value={s.who} onChange={(e) => set({ who: e.target.value })}>
                 {creatures.map((r) => <option key={r.name} value={r.name}>the {words(r.name)}</option>)}
-              </select>
-            ) : " a character"}
-            {" "}{creatures.length > 1 ? "of" : "in"} {words(s.when)},
+              </select></>
+            )},
           </p>
           <div className="flex flex-wrap items-center gap-1.5 text-body text-fg">
             {s.if ? (
@@ -146,7 +157,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
           <section aria-labelledby="scope-h" className={card}>
             <h2 id="scope-h" className="m-0 text-body-strong text-fg">Values in scope</h2>
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small">
-              {start.scope.roles.map((r) => <li key={r.name} className="flex justify-between gap-2"><span className="text-fg">{words(r.name)}</span><span className="text-fg-muted">{r.name === s.who ? "the character" : `a ${words(r.kind)}`}{r.optional ? ", optional" : ""}</span></li>)}
+              {start.scope.roles.map((r) => <li key={r.name} className="flex justify-between gap-2"><span className="text-fg">{words(r.name)}</span><span className="text-fg-muted">{r.name === s.who ? "the character" : `a ${words(r.kind === "creature" ? "character" : r.kind)}`}{r.optional ? ", optional" : ""}</span></li>)}
               {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{typeWords(f.type)}</span></li>)}
             </ul>
             <p className="m-0 text-small text-fg-muted">The character holds: {start.scope.holds.map(nice).join(", ")}.</p>
@@ -177,9 +188,11 @@ const named = (s: Sentence) => {
 export function RuleExamples({ systemId, view }: { systemId: string; view: RuleView }) {
   const router = useRouter();
   const { holds, fields } = named(view.sentence);
+  // V3: each other kind taking part (an omen) gets a sample of its own, so the event has all it needs.
+  const others = view.scope.roles.filter((r) => r.kind !== "creature" && r.kind !== "character" && !r.optional).map((r) => ({ role: r.name, kind: r.kind, name: `${nice(r.kind)} 1` }));
   const blank = (): Example => ({
-    name: "", given: [{ character: "Ada", values: Object.fromEntries(holds.map((h) => [h, 2])) }],
-    when: { event: view.sentence.when, with: { [view.sentence.who]: "Ada", ...Object.fromEntries(fields.map((f) => [f, 3])) } },
+    name: "", given: [{ character: "Ada", values: Object.fromEntries(holds.map((h) => [h, 2])) }, ...others.map((o) => ({ character: o.name, kind: o.kind }))],
+    when: { event: view.sentence.when, with: { [view.sentence.who]: "Ada", ...Object.fromEntries(others.map((o) => [o.role, o.name])), ...Object.fromEntries(fields.map((f) => [f, 3])) } },
     then: [{ value: view.sentence.change.value, of: "Ada", is: 1 }, ...(view.sentence.told ? [{ told: "Ada" }] : [])],
   });
   const [draft, setDraft] = useState<Example | null>(null);
@@ -214,7 +227,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
               <Button kind="ghost" aria-label={`Change "${e.name}"`} onClick={() => { setDraft(e); setN(i); setProblems([]); }}>Change</Button>
             </div>
             <p className="m-0 text-small text-fg-secondary">
-              Given {e.given.map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${words(k)} ${v}`).join(", ")}`).join("; ")} · when {words(e.when.event)}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
+              Given {e.given.filter((g) => Object.keys(g.values ?? {}).length).map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${words(k)} ${v}`).join(", ")}`).join("; ")} · when {view.phrase}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
             </p>
             {r.passes ? <p className="m-0 text-small text-teal">{r.expected.join(" · ")}</p> : (
               <p className="m-0 text-small text-fg"><span className="text-fg-secondary">Expected:</span> {r.expected.join(" · ")} <span className="text-fg-secondary">· Got:</span> {r.ran ? r.got.join(" · ") : `it couldn't run (${r.why})`}{r.reads ? <span className="text-fg-secondary"> ({r.reads})</span> : null}</p>
@@ -235,7 +248,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
             ))}
           </fieldset>
           <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
-            <legend className="mb-1 text-small text-fg-secondary">When {words(view.sentence.when)} happens to Ada</legend>
+            <legend className="mb-1 text-small text-fg-secondary">When {view.phrase} (Ada is the {words(view.sentence.who)})</legend>
             {fields.map((f) => (
               <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
                 <NumberInput className="w-24" value={Number(draft.when.with[f] ?? 0)} onChange={(v) => setDraft({ ...draft, when: { ...draft.when, with: { ...draft.when.with, [f]: v } } })} /></label>
@@ -272,31 +285,40 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
 }
 
 type Sample = { character: string; values: Record<string, number>; health: number };
+/** V3: a sample of a kind of my own (an omen): its numbers, and no health. */
+type Other = { character: string; kind: string; values: Record<string, number> };
+export type SandboxKind = { id: string; name: string; numbers: string[] };
 
 /**
  * V2 (J4, SD6): the system's sandbox: two sample characters built from the system, something made to happen, and a
  * log in the system's own words. It runs on the system's interpreter; nothing is kept and no one plays.
  */
-export function Sandbox({ systemId, start: first, events, defaults }: { systemId: string; start: RuleStart; events: string[]; defaults: Record<string, number> }) {
+export function Sandbox({ systemId, start: first, events, defaults, kinds }: { systemId: string; start: RuleStart; events: { name: string; phrase: string }[]; defaults: Record<string, number>; kinds: SandboxKind[] }) {
   const [start, setStart] = useState(first);
   const [was, setWas] = useState<Record<string, Record<string, number>>>({});
   const [samples, setSamples] = useState<Sample[]>(["Ada", "Wren"].map((c) => ({ character: c, values: { ...defaults }, health: 20 })));
   const creatures = start.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character");
-  const rolesFor = (st: RuleStart) => Object.fromEntries(st.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character").map((r) => [r.name, r.name === "source" || r.name === "attacker" ? "Wren" : "Ada"]));
+  const isChar = (k: string) => k === "creature" || k === "character";
+  const othersFor = (st: RuleStart, had: Other[] = []): Other[] => [...new Set(st.scope.roles.filter((r) => !isChar(r.kind)).map((r) => r.kind))].map((k) => {
+    const kind = kinds.find((x) => x.id === k);
+    return had.find((o) => o.kind === k) ?? { character: `${kind?.name ?? nice(k)} 1`, kind: k, values: Object.fromEntries((kind?.numbers ?? []).map((n) => [n, 1])) };
+  });
+  const [others, setOthers] = useState<Other[]>(othersFor(first));
+  const rolesFor = (st: RuleStart, os: Other[]) => Object.fromEntries(st.scope.roles.map((r) => [r.name, isChar(r.kind) ? (r.name === "source" || r.name === "attacker" ? "Wren" : "Ada") : os.find((o) => o.kind === r.kind)?.character ?? ""]));
   const numsFor = (st: RuleStart) => Object.fromEntries(st.scope.fields.filter((f) => f.number).map((f) => [f.name, 3]));
-  const [roles, setRoles] = useState<Record<string, string>>(rolesFor(first));
+  const [roles, setRoles] = useState<Record<string, string>>(rolesFor(first, othersFor(first)));
   const [nums, setNums] = useState<Record<string, number>>(numsFor(first));
   const choose = (when: string) => run(async () => {
     const st = await eventScope(systemId, when);
     if (!st) { setProblem("That can't happen in this system."); return; }
-    setStart(st); setRoles(rolesFor(st)); setNums(numsFor(st)); setProblem("");
+    const os = othersFor(st, others); setStart(st); setOthers(os); setRoles(rolesFor(st, os)); setNums(numsFor(st)); setProblem("");
   });
   const [log, setLog] = useState<{ at: number; lines: Happened["log"]; refused: string | null }[]>([]);
   const [problem, setProblem] = useState("");
   const [pending, run] = useTransition();
   const holds = Object.keys(defaults);
   const happen = () => run(async () => {
-    const r = await makeItHappen(systemId, { given: samples, event: start.when, with: { ...Object.fromEntries(Object.entries(roles).filter(([, v]) => v)), ...nums } });
+    const r = await makeItHappen(systemId, { given: [...samples, ...others], event: start.when, with: { ...Object.fromEntries(Object.entries(roles).filter(([, v]) => v)), ...nums } });
     if (!r.happened) { setProblem(r.problem ?? "That couldn't happen."); return; }
     setProblem("");
     setWas(Object.fromEntries(samples.map((s) => { const t = r.happened!.things.find((x) => x.name === s.character); return [s.character, Object.fromEntries([...Object.entries(s.values).filter(([k, v]) => t && t.values[k] !== undefined && t.values[k] !== v), ...(t && t.health !== s.health ? [["health", s.health] as [string, number]] : [])])]; })));
@@ -324,12 +346,27 @@ export function Sandbox({ systemId, start: first, events, defaults }: { systemId
           </section>
         ))}
       </div>
+      {others.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {others.map((o, i) => (
+            <section key={o.character} aria-labelledby={`other-${i}`} className={card}>
+              <h2 id={`other-${i}`} className="m-0 text-body-strong text-fg">{o.character} <span className="text-small font-normal text-fg-muted">sample {words(kinds.find((k) => k.id === o.kind)?.name ?? o.kind)}</span></h2>
+              <div className="flex flex-wrap gap-3">
+                {Object.keys(o.values).length === 0 ? <p className="m-0 text-small text-fg-muted">It holds no numbers.</p> : Object.keys(o.values).map((h) => (
+                  <label key={h} className="flex flex-col gap-1 text-small text-fg">{nice(h)}
+                    <NumberInput className="w-20" value={o.values[h] ?? 0} onChange={(v) => setOthers(others.map((x, j) => (j === i ? { ...x, values: { ...x.values, [h]: v } } : x)))} /></label>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
       <section aria-labelledby="happen-h" className={card}>
         <h2 id="happen-h" className="m-0 text-body-strong text-fg">Make something happen</h2>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-small text-fg">What happens
             <select className={select} value={start.when} onChange={(e) => choose(e.target.value)}>
-              {events.map((e) => <option key={e} value={e}>{words(e)}</option>)}
+              {events.map((e) => <option key={e.name} value={e.name}>{e.phrase}</option>)}
             </select></label>
           {creatures.map((r) => (
             <label key={r.name} className="flex flex-col gap-1 text-small text-fg">{nice(r.name)}
@@ -338,6 +375,7 @@ export function Sandbox({ systemId, start: first, events, defaults }: { systemId
                 {samples.map((s) => <option key={s.character} value={s.character}>{s.character}</option>)}
               </select></label>
           ))}
+          {start.scope.roles.filter((r) => !isChar(r.kind)).map((r) => <span key={r.name} className="flex flex-col gap-1 text-small text-fg">{nice(r.name)}<span className="flex h-9 items-center text-body text-fg-secondary">{roles[r.name]}</span></span>)}
           {Object.keys(nums).map((f) => (
             <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
               <NumberInput className="w-20" value={nums[f] ?? 0} onChange={(v) => setNums({ ...nums, [f]: v })} /></label>

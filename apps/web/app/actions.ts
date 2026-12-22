@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Example, Happen, Happened, Role, RuleView, Sentence, SystemView } from "@wanderlust/contracts";
+import type { EventIn, Example, FieldIn, Happen, Happened, Role, RuleView, Sentence, SystemView } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 
 /** What a form shows after its action: a message, or the error the API gave (API-3's message is for the screen). */
@@ -110,4 +110,24 @@ export async function makeItHappen(systemId: string, body: Happen): Promise<{ ha
 export async function eventScope(systemId: string, when: string) {
   const r = await (await api()).designer.ruleStart(systemId, when, "target");
   return r.ok ? r.value : null;
+}
+
+// V3: a kind of my own, its data, and what can happen to it. Each answers the system's view, or the refusal in words.
+type SystemOutcome = { view?: SystemView; problems?: string[] };
+const systemOutcome = (systemId: string, r: { ok: true; value: SystemView } | { ok: false; error: { message: string; error: string } }): SystemOutcome => {
+  if (!r.ok) return { problems: r.error.error === "conflict" ? ["This system changed in another tab. Reload to see it."] : r.error.message.split("\n") };
+  revalidatePath(`/systems/${systemId}`, "layout");
+  return { view: r.value };
+};
+export async function addSystemKind(systemId: string, name: string, revision: number): Promise<SystemOutcome> {
+  return systemOutcome(systemId, await (await api()).designer.addKind(systemId, name, revision));
+}
+export async function setKindFields(systemId: string, kind: string, fields: FieldIn[], revision: number): Promise<SystemOutcome> {
+  return systemOutcome(systemId, await (await api()).designer.setFields(systemId, kind, fields, revision));
+}
+export async function addSystemEvent(systemId: string, event: EventIn, revision: number): Promise<SystemOutcome> {
+  return systemOutcome(systemId, await (await api()).designer.addEvent(systemId, event, revision));
+}
+export async function setEventPhrase(systemId: string, event: string, phrase: string, revision: number): Promise<SystemOutcome> {
+  return systemOutcome(systemId, await (await api()).designer.setPhrase(systemId, event, phrase, revision));
 }

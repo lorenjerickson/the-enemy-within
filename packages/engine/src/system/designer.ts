@@ -101,7 +101,7 @@ export function domainOf(b: Bundle) {
   // V3: an event sits under its owner's kind; one with no owner yet, under its first role's kind (the SD2 design note).
   const ownerKind = (e: Ev & { owner?: string }) => (e.owner ? e.roles?.[e.owner]?.kind : Object.values(e.roles ?? {})[0]?.kind);
   const kinds = Object.entries(kindsOf(b)).map(([id, k]) => ({
-    id, name: k.name ?? id, mine: !!k.mine,
+    id, name: k.name ?? nice(asWords(id)), mine: !!k.mine,
     platform: !!k.extends && (platform.kinds ?? []).includes(k.extends),
     fields: Object.entries(k.fields ?? {}).map(([name, f]) => ({ name, type: String(f.type ?? ""), ...(f.values ? { values: f.values } : {}), ...(f.link ? { link: true } : {}) })),
     events: events.filter(([, e]) => { const o = ownerKind(e); return o === id || (id === "character" && o === "creature"); })
