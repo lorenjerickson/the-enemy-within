@@ -50,6 +50,10 @@ test("W3: a light fades with distance as the inverse square, softly cut to nothi
   assert.equal(distanceFade(0), 1);
   assert.equal(distanceFade(1), 0);
   assert.ok(Math.abs(distanceFade(0.5) - (0.9375 ** 2) / 3) < 1e-9);
+  for (let t = 0; t <= 1; t += 0.05) assert.ok(Math.abs(distanceFade(t, 0) - lightFade(t)) < 1e-9, "falloff 0: soft, curve A");
+  assert.ok(Math.abs(distanceFade(0.5, 24) - (0.9375 ** 2) / 7) < 1e-9, "falloff 24: sharp");
+  assert.ok(distanceFade(0.3, 0) > distanceFade(0.3, 8) && distanceFade(0.3, 8) > distanceFade(0.3, 24), "sharper falls off sooner");
+  for (const k of [0, 8, 24]) { assert.equal(distanceFade(0, k), 1); assert.equal(distanceFade(1, k), 0); }
   const slope = (t: number) => (distanceFade(t + 1e-4) - distanceFade(t - 1e-4)) / 2e-4;
   assert.ok(Math.abs(slope(0.9999)) < 0.01, "flat at the edge: no rim");
   assert.ok(distanceFade(0.1) - distanceFade(0.3) > distanceFade(0.7) - distanceFade(0.9), "falls fastest near the light, a long faint tail");
@@ -85,6 +89,8 @@ test("W3: a spot's brightness is the overall light and its lights, at most 1, wi
   assert.ok(Math.abs(brightness({ x: 100, y: 0 }, 0.2, lit) - 0.2) < 1e-9);
   assert.ok(Math.abs(brightness({ x: 10, y: 0 }, 0, lit) - distanceFade(1 / 3)) < 1e-9);
   assert.equal(brightness({ x: 0, y: 0 }, 0.5, lit), 1);
+  const candle = { ...lamp, falloff: 24 };
+  assert.ok(Math.abs(brightness({ x: 10, y: 0 }, 0, [{ l: candle, area: litArea(candle, []) }]) - distanceFade(1 / 3, 24)) < 1e-9, "a light's own falloff");
   // No plateau: with some overall light, a light still gets brighter all the way in.
   const along = [20, 15, 10, 5, 1].map((x) => brightness({ x, y: 0 }, 0.15, lit));
   assert.ok(along.every((b, i) => i === 0 || b > along[i - 1]!), along.join(" "));

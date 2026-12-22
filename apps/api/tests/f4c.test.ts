@@ -41,9 +41,15 @@ test("a rug tile, a lamp, a cone and fog on a level; a tile's image is in use; a
     assert.deepEqual([tile.fields.image, tile.fields.order, tile.fields.rotation, typeof tile.imageUrl], [t.rug.id, 0, 0, "string"]);
     assert.equal(((await add("tiles", { image: t.rug.id, x: 0, y: 0, width: 2, height: 2 })).body as Tile).fields.order, 1, "a new tile goes on top");
     const lamp = (await add("lights", { at: { x: 10, y: 10 } })).body as Light;
-    assert.deepEqual([lamp.fields.kind, lamp.fields.radius, lamp.fields.colour, lamp.fields.on], ["point", 20, "#ffd27f", true]);
+    assert.deepEqual([lamp.fields.kind, lamp.fields.radius, lamp.fields.falloff, lamp.fields.colour, lamp.fields.on], ["point", 20, 8, "#ffd27f", true], "a lamp's falloff by default");
     const cone = (await add("lights", { kind: "cone", at: { x: 0, y: 0 }, angle: 90, spread: 45, name: "Lighthouse" })).body as Light;
     assert.deepEqual([cone.fields.kind, cone.fields.angle, cone.fields.name], ["cone", 90, "Lighthouse"]);
+    const soft = (await add("lights", { at: { x: 2, y: 2 }, falloff: 0 })).body as Light;
+    assert.equal(soft.fields.falloff, 0);
+    const sharper = await t.call(`${t.at}/lights/${soft.id}`, t.loren, { method: "PATCH", ifMatch: soft.revision, json: { fields: { falloff: 24 } } });
+    assert.deepEqual([sharper.status, (sharper.body as Light).fields.falloff], [200, 24]);
+    assert.equal((await add("lights", { at: { x: 2, y: 2 }, falloff: 25 })).status, 400, "falloff is 0 to 24");
+    assert.equal(((await t.call(`${t.at}/lights/${soft.id}`, t.loren, { method: "DELETE", ifMatch: (sharper.body as Light).revision })).status), 204);
     const fogAdded = await add("map-effects", { look: "fog" });
     assert.equal(fogAdded.status, 201, JSON.stringify(fogAdded.body));
     const fog = fogAdded.body as MapEffect;

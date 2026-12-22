@@ -569,7 +569,7 @@ The slice is built on `slice/w2-location`, off `main`, and isn't merged without 
 **The outcome:** on Location, "Add illumination" opens the map editor, which is frame 4 on page 1, already on the Lighting layer. There the GM:
 - sets the map's overall light, from dark to bright;
 - places light sources by clicking the map;
-- changes each one's range, direction, spread and flicker, and switches it on or off;
+- changes each one's range, direction, spread, falloff and flicker, and switches it on or off;
 - clicks Done to go back to Location.
 
 Once a light is on the map, Location's notice is gone. World home and the guide show "Add illumination" as done, and "Who and what lives there" comes next.
@@ -586,6 +586,7 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
      - point or directional;
      - range, in feet;
      - direction and spread, for directional lights only;
+     - falloff, a slider from soft to sharp, for every light; the map follows it while it's dragged, and it's saved when it's let go (Loren, 2026-12-22: "include falloff in this slice");
      - flicker.
      "Click the map to place a light" uses these settings.
    - **On the map:** each light is drawn with its range and cone. Drag a light to move it; click it to select it and change it.
@@ -594,14 +595,14 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
 4. **Pan and zoom:** the code shared with Location and Set the scale (`useMapView`, `ZoomControls`).
 
 5. **How light behaves is the platform's** (Loren, 2026-12-22: "how is how a light behaves any different than how sound behaves, or movement, which are platform functions, right?"):
-   - **Brightness at a spot,** from 0 to 1: the overall light, plus each light that's on and reaches the spot. A light is brightest at its centre and fades smoothly to nothing at the edge of its range, with distance as the inverse square softly cut to 0 at the range, k = 8 (Loren, 2026-12-22: "can we try B instead?"), and across a beam with (1 − t²)²; this replaced the old app's 80%-at-60% curve, which drew a band and a rim), and lights combine smoothly rather than being capped at full. No light has a hard edge, directional ones included (Loren, 2026-12-22: "no hard edges, even for directional lights … a flashlight beam attenuates across its width"):
+   - **Brightness at a spot,** from 0 to 1: the overall light, plus each light that's on and reaches the spot. A light is brightest at its centre and fades smoothly to nothing at the edge of its range, with distance as the inverse square softly cut to 0 at the range (Loren, 2026-12-22: "can we try B instead?"), as steep as the light's falloff: 0 is soft, exactly A, (1 − t²)², a lantern; 8, the default, is B as Loren chose it, a lamp; 24 is sharp, a candle, and across a beam with (1 − t²)²; this replaced the old app's 80%-at-60% curve, which drew a band and a rim), and lights combine smoothly rather than being capped at full. No light has a hard edge, directional ones included (Loren, 2026-12-22: "no hard edges, even for directional lights … a flashlight beam attenuates across its width"):
      - a directional light fades with distance as a point light does;
      - it also fades across its width, brightest along its direction and down to nothing at the edge of its spread;
      - walls and closed doors block light, and the shadow's edge is softened when drawn (as backlog item 30 asks for hazards, blurring the wall clip a few pixels). This lives in `packages/engine/src/light.ts`, with tests.
    - **On the map:** the editor and the play map draw that brightness, so a light's range, its beam's sides and its wall shadows have no hard edge. The light's true range and spread still show as a faint outline when it's selected in the editor. Backlog item 30 (softer edges on hazard areas) is the same rule for effects; it stays its own item.
    - **What follows is the system's:** the platform makes no rule of dim light. With no system rule, any light above zero lets a token see, as today, so nothing changes in play. Each spot's brightness (the number, plus the system's own named bands if it defines them) is there for a system's rules to read. Defining those bands and rules is part of the later system designer work.
 
-**No new data:** lights, their fields (kind, at, radius, angle, spread, colour, flicker, on, name) and the level's illumination already exist in the API (F4c). The domain and API counting from W2 already treats a placed light as lighting done. The brightness in item 5 is the only engine change. Everything else is web, with tests for the editor's word and number helpers.
+**New data: one field.** Lights gain `falloff`, 0 to 24, default 8 (Loren, 2026-12-22: "include falloff in this slice"); lights saved before it read as 8, so nothing needs migrating. Their other fields (kind, at, radius, angle, spread, colour, flicker, on, name) and the level's illumination already exist in the API (F4c). The domain and API counting from W2 already treats a placed light as lighting done. The brightness in item 5 is the only engine change. Everything else is web, with tests for the editor's word and number helpers.
 
 **Differences from the old app, for Loren:**
 - **Kind names:** the new app calls a directional light a "cone". The editor says "directional", as the old app did.

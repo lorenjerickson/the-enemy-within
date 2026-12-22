@@ -9,7 +9,7 @@ import { addPart, removePart, saveLevel, savePart } from "../app/maps-actions";
 import { useConfirm } from "./Confirm";
 import { SoftLight } from "./MapParts";
 import { useMapView, ZoomControls } from "./W2Location";
-import { EDITOR_LAYERS, LIGHT_KINDS, conePath, illuminationWords, lightWords, type LightTool } from "../lib/lighting";
+import { EDITOR_LAYERS, LIGHT_KINDS, conePath, falloffWords, illuminationWords, lightWords, type LightTool } from "../lib/lighting";
 
 /**
  * W3, the map editor (Figma page 1, frame 4), opened on the Lighting layer by "Add illumination". As the old app's
@@ -28,7 +28,7 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
   const [lights, setLights] = useState(first);
   const saved = useRef(new Map(first.map((l) => [l.id, l])));
   const [illumination, setIllumination] = useState(level.fields.illumination);
-  const [tool, setTool_] = useState<LightTool>({ kind: "point", radius: 20, angle: 0, spread: 60, flicker: false });
+  const [tool, setTool_] = useState<LightTool>({ kind: "point", radius: 20, angle: 0, spread: 60, falloff: 8, flicker: false });
   const toolRef = useRef(tool);
   const setTool = (t: LightTool) => { toolRef.current = t; setTool_(t); };
   const [chosen, setChosen] = useState<string | null>(null);
@@ -84,7 +84,7 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
     setNote(null);
     const t = toolRef.current;
     try {
-      const r = await addPart(scope, "lights", { level: level.id, kind: t.kind, at, radius: t.radius, angle: t.angle, spread: t.spread, flicker: t.flicker });
+      const r = await addPart(scope, "lights", { level: level.id, kind: t.kind, at, radius: t.radius, angle: t.angle, spread: t.spread, falloff: t.falloff, flicker: t.flicker });
       if (!r.ok) return setNote(r.message);
       put(r.value as Light);
       setChosen(r.value.id);
@@ -180,8 +180,11 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
   };
 
   // A light's settings: the chosen light's, or the tool's for new lights.
-  const editing: LightTool = picked ? { kind: picked.fields.kind, radius: picked.fields.radius, angle: picked.fields.angle, spread: picked.fields.spread, flicker: picked.fields.flicker } : tool;
+  const editing: LightTool = picked ? { kind: picked.fields.kind, radius: picked.fields.radius, angle: picked.fields.angle, spread: picked.fields.spread, falloff: picked.fields.falloff ?? 8, flicker: picked.fields.flicker } : tool;
   const set = (changes: Partial<LightTool>) => (picked ? void change(picked, changes) : setTool({ ...tool, ...changes }));
+  // While the falloff is dragged the map follows it; it's saved when it's let go.
+  const sliding = (falloff: number) => (picked ? setLights((all) => all.map((x) => (x.id === picked.id ? { ...x, fields: { ...x.fields, falloff } } : x))) : setTool({ ...tool, falloff }));
+  const slid = (falloff: number) => { if (picked) void change(picked, { falloff }); };
 
   return (
     <div className="relative h-full min-h-[480px] w-full overflow-hidden" style={{ background: shown("Background") ? level.fields.background : undefined }}>
@@ -260,6 +263,13 @@ export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, le
                     <Num key={`a-${chosen}`} label="Light direction" shown="Direction (0° is east, clockwise)" unit="°" value={editing.angle} min={-360} max={360} step={15} onCommit={(n) => set({ angle: n })} onProblem={setNote} />
                     <Num key={`s-${chosen}`} label="Light spread" shown="Spread (how wide the beam is)" unit="°" value={editing.spread} min={5} max={360} step={5} onCommit={(n) => set({ spread: n })} onProblem={setNote} />
                   </>}
+                  <label className="flex w-full flex-col gap-1">
+                    <span className="flex justify-between"><span>Falloff</span><span className="text-fg-secondary">{falloffWords(editing.falloff)}</span></span>
+                    <input key={`f-${chosen}`} type="range" min={0} max={24} step={1} value={editing.falloff} aria-label="Light falloff" aria-valuetext={falloffWords(editing.falloff)}
+                      onChange={(e) => sliding(Number(e.target.value))}
+                      onPointerUp={(e) => slid(Number(e.currentTarget.value))} onKeyUp={(e) => slid(Number(e.currentTarget.value))} />
+                    <span className="flex justify-between text-fg-secondary"><span>soft</span><span>sharp</span></span>
+                  </label>
                   <label className="flex items-center gap-1"><input type="checkbox" aria-label="Flicker" checked={editing.flicker} onChange={(e) => set({ flicker: e.target.checked })} /> Flicker</label>
                 </div>
                 {!picked && <p className="m-0 text-small text-fg-secondary">{canPlace ? "Click the map to place a light (or press Enter on the map)." : "Show the Lighting layer to place lights."}</p>}

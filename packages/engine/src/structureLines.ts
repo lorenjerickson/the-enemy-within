@@ -113,23 +113,25 @@ export function lightFade(t: number): number {
   return u * u;
 }
 
-/** How quickly a light falls off near its middle: the inverse square's strength (B, k = 8). */
+/** How quickly a light falls off near its middle, if it doesn't say: the inverse square's strength (B, k = 8, a lamp). */
 export const FALLOFF_K = 8;
 
 /**
  * W3: how a light fades with distance, from its middle (`t` = 0) to its range (`t` = 1) (Loren, 2026-12-22: "i wonder
- * if the brightness falloff should be an asymptotic curve"; "can we try B instead?"): the inverse square, as real light
- * falls off, bright near the light with a long faint tail, softly cut, (1 − t⁴)², so it ends at exactly 0 at the range
- * with no slope there (no rim).
+ * if the brightness falloff should be an asymptotic curve"; "can we try B instead?"; "include falloff in this slice"):
+ * the inverse square, as real light falls off, 1 / (1 + k·t²), softly cut by (1 − t⁴)² so it ends at exactly 0 at the
+ * range with no slope there (no rim). `k` is the light's falloff: 0 is soft (an even glow), 24 sharp (a candle).
  */
-export function distanceFade(t: number): number {
+export function distanceFade(t: number, k: number = FALLOFF_K): number {
   if (!(t < 1)) return 0;
   if (t <= 0) return 1;
-  const w = 1 - t ** 4;
-  return (w * w) / (1 + FALLOFF_K * t * t);
+  // At 0 the cut is (1 − t²)², A, which Loren liked as a soft lantern: the cut alone, (1 − t⁴)², drew a disc with an edge.
+  // Between 0 and 8 the cut eases from A's to B's; from 8 up it's B's, as Loren chose.
+  const k_ = Math.max(0, k), m = Math.min(1, k_ / FALLOFF_K), a = (1 - t * t) ** 2, w = (1 - t ** 4) ** 2;
+  return (a + (w - a) * m) / (1 + k_ * t * t);
 }
 
-type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; on?: boolean };
+type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; falloff?: number; on?: boolean };
 
 /**
  * W3: how much one light lights a spot, 0 to 1 (Loren, 2026-12-22: "no hard edges, even for directional lights …
@@ -139,7 +141,7 @@ type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; 
 export function lightAt(l: Lamp, p: Point, area: Point[]): number {
   if (l.on === false) return 0;
   const dx = p.x - l.at.x, dy = p.y - l.at.y, d = Math.hypot(dx, dy);
-  let v = distanceFade(d / l.radius);
+  let v = distanceFade(d / l.radius, l.falloff ?? FALLOFF_K);
   if (v > 0 && l.kind === "cone" && l.spread < 360 && d > 1e-9) {
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180), Math.cos(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180)));
     v *= lightFade(off / ((l.spread * Math.PI) / 360));

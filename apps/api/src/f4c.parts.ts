@@ -46,7 +46,7 @@ type Spec = {
 type Clip = { audio: string; mode: string };
 const SPECS: Spec[] = [
   { kind: "tile", path: "tiles", what: "tile", create: CreateTile as never, change: ChangeTile as never, defaults: { rotation: 0 }, stored: ["x", "y", "width", "height", "rotation", "order"], linked: [{ field: "image", link: "image" }] },
-  { kind: "light", path: "lights", what: "light", create: CreateLight as never, change: ChangeLight as never, defaults: LIGHT_DEFAULTS, stored: ["kind", "at", "radius", "angle", "spread", "colour", "flicker", "on", "name"] },
+  { kind: "light", path: "lights", what: "light", create: CreateLight as never, change: ChangeLight as never, defaults: LIGHT_DEFAULTS, stored: ["kind", "at", "radius", "angle", "spread", "falloff", "colour", "flicker", "on", "name"] },
   { kind: "map_effect", path: "map-effects", what: "map effect", create: CreateMapEffect as never, change: ChangeMapEffect as never, defaults: EFFECT_DEFAULTS, stored: ["look", "area", "intensity", "on", "name"] },
   // F4d
   { kind: "sound", path: "ambient", what: "ambient sound", create: CreateAmbient as never, change: ChangeAmbient as never, defaults: AMBIENT_DEFAULTS, stored: ["name", "volume"],

@@ -2,7 +2,12 @@
 import type { LightKind } from "@wanderlust/contracts";
 
 /** The settings a new light gets, or a chosen light has. */
-export type LightTool = { kind: LightKind; radius: number; angle: number; spread: number; flicker: boolean };
+export type LightTool = { kind: LightKind; radius: number; angle: number; spread: number; falloff: number; flicker: boolean };
+
+/** W3: a light's falloff in words, 0 (soft) to 24 (sharp). */
+export function falloffWords(k: number): string {
+  return k <= 2 ? "soft, like a lantern" : k <= 12 ? "a lamp" : "sharp, like a candle";
+}
 
 /** The old app's names: its "directional" is the data's "cone". */
 export const LIGHT_KINDS: { value: LightKind; label: string }[] = [{ value: "point", label: "Point" }, { value: "cone", label: "Directional" }];
