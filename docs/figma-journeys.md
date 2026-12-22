@@ -185,4 +185,17 @@ Prototype links:
 
 The prep guide's step 3 ("Get those scenes ready") happens in each scene's Location or Discovery, which are already drawn on the spine page.
 
-Review: pending.
+Review (UX Researcher and UX Architect, one sonnet agent, from five screenshots, against the GM and player personas, GA1, GA2, GA5–GA7, GP17–GP19, GR9, views.md and the two guides). All eight findings were fixed:
+1. **Roll visibility:** Wren's tide-mark reading came from a roll seen only by her player and the GM. It is now left out of the shared recap and appears only in Maya's version, marked "Only in your version".
+2. **Players' versions before sharing:** each is shown as a preview (the shared recap plus what only that character knew). Players add to theirs after sharing.
+3. **Characters, not players, act:** the log and the recap name characters (Wren Ashdown, Ilse, Tobin Reed). Version rows read "Character · player". The new names follow the spine page: Wren Ashdown and Jonas · Ilse. Maya playing Wren and Sam playing Tobin Reed are this page's assumption.
+4. **Log copy:** "Select an outcome to correct it". "Seen by Maya (Wren) and you", not "the GM". No use-case ids on screen.
+5. **Optional guide steps:** shown as skipped, not done, and the count no longer includes them.
+6. **Consequences:**
+   - each change says what changes, with before and after;
+   - applied changes offer "Undo";
+   - "Apply" no longer leaves the view, and Campaign home opens only once none are left.
+7. **Campaign home:**
+   - each open objective shows what Succeeded and Failed give;
+   - the milestone shows what it awarded.
+8. **Session plan:** each scene says why it was proposed ("from: …") and can be removed.
