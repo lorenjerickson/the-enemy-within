@@ -1028,3 +1028,76 @@ What it leaves out (`let`, `else`, `forEach`, more than one step, actions, dice)
 5. **One slice or two** (V2, or V2a then V2b): I recommend one, at 7 points.
 
 **Settled (Loren, 2026-12-22: "agreed, go"):** yes to all five: "Harm past Nerve" first; `change` is a platform step; the sentence is built from choices for now (free typing later); no grid in the sandbox until a rule needs places or reach; one slice.
+
+### V3 in detail: add a kind of my own and give it what can happen to it
+
+Planned 2026-12-22 (Loren: "merge it and continue"). It's a thin vertical through J2 steps 3 and 4, and it ends where V2 begins: a rule written on my kind's event and tried in the sandbox. As before, there's no world, campaign or session; every step is the designer's.
+
+**The first kind, and why:** "Omen", J2's own example. An omen records a strength (a number) and words (what it foretells), belongs to a character, and has one event of its own: "an omen is revealed", whose owner is the omen, with the character it belongs to taking part.
+- It needs one kind, two fields, one relation and one event: the narrowest set that exercises each part J2 names.
+- It links to V2 without new engine work. A rule on "an omen is revealed" can change the character who takes part ("they lose 1 Resolve"), which V2's `change` step already does.
+
+**What the designer sees and does:**
+1. **Add a kind** (in the system's view, under the kinds on the left). Name it ("Omen"). It opens on its own page, laid out like frame 2: its data, how it relates to other kinds, and what can happen to it.
+2. **Its data:** add, rename, reorder and remove fields, as V1 does for attributes. Each field has a name and a type in words:
+   - a number;
+   - words;
+   - yes or no;
+   - one of a list I write (e.g. "faint, clear, dire");
+   - another kind (a link, e.g. "its character").
+
+   Refusals are in my words. A field a rule or example uses can't be removed or renamed, and the refusal names which ones use it.
+3. **How it relates:** "an omen belongs to a character" is a link field. A related kind shows as a link to that kind's page (the later-pass note), and the character's page lists "Omens (belong to it)".
+4. **What can happen to it:**
+   - **Add an event:** I write the phrase players and I will read, "an omen is revealed". The platform keeps the event's name from the phrase (OmenRevealed).
+   - I say who takes part (the omen is the owner, a character takes part) and what it carries (e.g. "how clearly", a number). This is the owning-role marker, the SD2 design note.
+   - Event rows expand to show who takes part and what each carries, with **Write a rule** (or **Open rule** where I've written one).
+   - Platform kinds and events can't be removed; they show "Platform" as now.
+5. **Then V2, unchanged:** Write a rule on "an omen is revealed", prove it with an example, and Try it. The sandbox gains a sample of each kind the event involves ("Omen 1" beside Ada and Wren), built from the kind's fields.
+
+**V2's leftover, folded in (it fits here):**
+- **Each event has a phrase in the system's words.** A new event gets one as it is made. For each event a copy brings, the phrase can be edited on its row, starting from a guess ("a character is dealt damage" for DamageDealt). The rule's sentence reads it ("When a character is dealt damage, …"), and so do "Reacts to" and the sandbox's "What happens". Events are what V3 edits, so this belongs here rather than in a V2b.
+- **The "a number" choice:** in the sentence, a number is typed in place. The choice of a value appears only on asking ("use a value instead").
+
+**Behind it:**
+- **Bundle** (additive, still `wanderlust.system-bundle/0.1`):
+  - `kinds.<id>`: `fields` (each with `type`, and `values` for a list), `extends` for platform kinds, and a `name` in my words.
+  - `events.<Name>`: a `phrase`, an `owner` (the owning role), `roles` and `fields`.
+  - Both are checked whole by `validateBundle`, as now. New checks: an event's owner is one of its roles, and a link field names a kind that exists.
+- **Engine** (`designer.ts`), each checked whole, as V1 and V2 are:
+  - `withKind`, `withField`, `withEvent`;
+  - `domainOf` groups events by owner (falling back to the first role until each has one);
+  - `kindUsers(b, kind, field)`, which names the rules and examples that use a field;
+  - sample things of any kind for the sandbox (`thingsFrom` generalised);
+  - an event's phrase guessed from its name.
+- **API** (designer and owner only):
+  - `POST /systems/:id/kinds`, `PATCH /systems/:id/kinds/:kind` (name, fields);
+  - `POST /systems/:id/events`, `PATCH /systems/:id/events/:event` (phrase, roles, fields);
+  - each with a revision, refused in words.
+- **Web:**
+  - Add a kind in the kinds nav;
+  - the kind page's data, relations and events become editable, for my kinds and for copied ones that aren't the platform's;
+  - expanding event rows;
+  - the phrase on the rule's sentence, Reacts to and the sandbox.
+- **Figma first:** frame 2 shows the character read only, and no frame shows a kind being made or its events being edited. Before code I'd add one frame to the "Make a system of my own" page, "Domain model · Omen (a kind of my own)", for Loren's approval (see question 1).
+
+**Out of V3:**
+- **Damage types, duration units and modifier targets becoming the system's lists** (the "Moves in" note). These are hard-coded across contracts, domain and the GM's editors, so moving them is a cross-cutting change of its own (see question 3).
+- **Rules that change a value on my kind** (an omen's strength). V2's `change` step targets the character input; widening it is small, but I'd keep it for the slice that needs it.
+- **Removing a whole kind that rules use** (refused, naming which).
+- **Distances** (V4), **advancement** (V5), **actions** (V6).
+
+**Checks:**
+- **Engine:** add, rename and remove a field, and a field in use refused; an event's owner and its participants; a link to a kind that doesn't exist refused; phrases guessed and kept; the sample omen in the sandbox.
+- **API:** owner only, refusals in words, stale revision refused (memory and PostgreSQL).
+- **Web:** typecheck, deps, tests and build.
+- **Walkthrough:** in Loren's pane on "V1 walkthrough test system". Add Omen and its fields, link it to the character, add "an omen is revealed", write a rule on it, prove it, and try it.
+- **UX check:** one independent check.
+
+**Size:** about V2's (V2 used 2 points). I'd budget 6 points of the 5-hour limit and one UX check, plus the one Figma frame, and stop and ask before going over.
+
+**Questions for Loren:**
+1. **The Figma frame first** ("Domain model · Omen (a kind of my own)", editing a kind's data, relations and events) for your approval before code, since no frame shows this yet. Yes (my recommendation)?
+2. **Omen as the first kind** (strength, what it foretells, belongs to a character, "an omen is revealed"): OK?
+3. **The hard-coded lists** (damage types, duration units, modifier targets) as their own slice after V3, not inside it: OK (my recommendation, because it touches the GM's editors)?
+4. **V2's leftover in V3** (event phrases, and the number typed in place): OK, rather than a separate V2b (my recommendation)?
