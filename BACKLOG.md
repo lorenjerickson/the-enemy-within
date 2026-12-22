@@ -45,6 +45,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | ID | Item | Track | Status | Added | Summary |
 |---|---|---|---|---|---|
 | [69](#item-69) | Parity check: authoring, characters and session tools against the old app | Green-field | Proposed (Tier 2: lost in the refactor) | 2026-12-18 | Only maps were ever compared with the old app (the map comparison, 2026-12-16). Do the same for the world and campaign editors, characters and gear, the GM's session pages and the player's screens: each thing the old app does, whether the new app does it, and where it is planned. Every gap found becomes a row here. |
+| [71](#item-71) | Soft edges on line of sight | Feature | Proposed (not part of W3) | 2026-12-22 | Loren, 2026-12-22: "no hard edges should also apply to light of sight calculation too, but you can create another backlog item to cover this". A token's view fades at its edges instead of a hard cut… |
 | [70](#item-70) | The play test's problems on the GM's first path | Green-field | Proposed (Tier 2: lost in the refactor) | 2026-12-18 | Loren's play test, 2026-12-17 (a new world, a location hierarchy, a level at a leaf location): 13 problems, from the GM's dashboard to the map editor. Listed under Details; 8, 11 and part of 13 are what U3d's one map screen is for. |
 | [54](#item-54) | Design review: discoveries and what the GM knows versus what players know or can learn | Green-field | Proposed (Tier 1) | 2026-12-09 | Loren (G0a review, J5): the current discovery definition is too narrow and needs a thorough design review; most things should support GM knowledge versus player knowledge, including what a skill roll can reveal. Feeds G0b.  |
 | [60](#item-60) | Items placed on a level's map | Green-field | Proposed (Tier 2: before play relies on maps (ideally with F6b)) | 2026-12-17 | Loren (U3d plan comment, "worrisome"): items can't be placed on a level today: there's no data (no item placement kind) and no engine support (picking up, dropping, what a token sees), so the U3d map editor leaves Figma's Items group out. Needs an item placement in the world and campaign layers, its tokens in a run, sight like any token, and pick up / drop in play.  |
@@ -303,6 +304,17 @@ Code stays frozen until Loren lifts it.
 ### 69. Parity check: authoring, characters and session tools against the old app
 
 2026-12-18 · Proposed. Only maps were ever compared with the old app (the map comparison, 2026-12-16). Do the same for the world and campaign editors, characters and gear, the GM's session pages and the player's screens: each thing the old app does, whether the new app does it, and where it is planned. Every gap found becomes a row here.
+
+<a id="item-71"></a>
+### 71. Soft edges on line of sight
+
+2026-12-22 · Proposed, not part of W3. Loren, 2026-12-22: "no hard edges should also apply to light of sight calculation too, but you can create another backlog item to cover this".
+
+- **What's computed:** a token's view fades at its edges instead of stopping at a hard line. That covers the limit of its sight, the limit of its darkvision, and the shadow of a wall's edge, which gets a soft half-shadow.
+- **What's drawn:** a player's fog follows that fade.
+- **For systems:** how visible each spot is (a number, plus the system's own bands if it defines them) is there for a system's rules to read, as brightness is in W3.
+- **Default:** unchanged, unless a system defines a rule. Anything visible at all is seen, as today.
+- **Related:** item 30 (softer edges on hazard areas) and W3 item 5 (light's brightness, docs/figma-journeys.md).
 
 <a id="item-70"></a>
 ### 70. The play test's problems on the GM's first path
