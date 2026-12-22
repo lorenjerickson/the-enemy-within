@@ -32,7 +32,10 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
   const first = home.missing[0] ? missingWords(home.missing[0], w, home.unmapped) : null;
   return (
     <>
-      <p className="m-0 -mt-3 text-small text-fg-secondary">Played on {home.system.name}</p>
+      <header className="flex flex-col gap-1">
+        <h1 className="m-0 text-display text-fg">{home.name}</h1>
+        <p className="m-0 text-small text-fg-secondary">Played on {home.system.name}</p>
+      </header>
       {first && (
         <section aria-label="What's missing first" className="flex items-center gap-4 rounded-[8px] border border-amber bg-amber-tint px-5 py-4">
           <Icon name="map" />
