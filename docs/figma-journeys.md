@@ -482,3 +482,20 @@ Release readiness means `pnpm test`, `pnpm typecheck` and `pnpm build` pass. Dep
 1. Lift the freeze for this slice only.
 2. The slice boundary: does it end at World home, or include adding the first location?
 3. Is Turn of the Century the only shared-system card for now?
+
+## Slice W1: Loren's approvals and matching the Figma frames (2026-12-22)
+
+Loren, 2026-12-22, "approved" two things:
+- **Creating a world:** it asks for a name and a system on its own page, then lands on World home. The old app used a name-and-description form on the dashboard.
+- **The guide's temporary stand-ins:**
+  - a map counts as lighting done;
+  - creatures count as "who lives there";
+  - professions count as character creation.
+
+  Each stand-in is replaced once its real feature exists.
+
+Loren chose "Use my signed-in browser pane" for the walkthrough, so no test sign-in is added.
+
+**Matching the frames** (branch `slice/w1-world-home`):
+- **The top bar** now has the context switcher from the "Top bar / Desktop" component. It names the world you're in and opens All worlds to switch. Search is left out, because the app has no search yet and a control that does nothing would mislead.
+- **World home** is laid out on its own, as frame 2 shows it, without the world's side navigation and its Rename and Versions header. Every other world page keeps both, one click away through any tile. The frame doesn't show where Rename and Versions go on World home itself.

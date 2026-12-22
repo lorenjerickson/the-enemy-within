@@ -9,7 +9,7 @@ import type { LinkComponent } from "./link.ts";
 export type Destination = { label: string; href: string; current?: boolean };
 
 /** The app bar (Figma: 44 px desktop, 56 px mobile): the wordmark, the main destinations, and what goes at its end. */
-export function AppBar({ destinations, link: Link = "a", start, end }: { destinations: Destination[]; link?: LinkComponent; start?: ReactNode; end?: ReactNode }) {
+export function AppBar({ destinations, link: Link = "a", start, context, end }: { destinations: Destination[]; link?: LinkComponent; start?: ReactNode; context?: ReactNode; end?: ReactNode }) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line-subtle bg-surface-1 px-2 md:h-11 md:gap-8 md:px-4">
       {start}
@@ -17,6 +17,7 @@ export function AppBar({ destinations, link: Link = "a", start, end }: { destina
         <Icon name="sparkles" className="text-amber" />
         Wanderlust
       </Link>
+      {context}
       <nav aria-label="Main" className="hidden h-full items-stretch gap-6 md:flex">
         {destinations.map((d) => (
           <Link

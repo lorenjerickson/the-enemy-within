@@ -20,11 +20,12 @@ export default async function WorldArea({ children, params }: { children: ReactN
   const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w, home.value.unmapped) : null;
   return (
     <>
-    <AreaBody nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} counts={counts.ok ? counts.value : undefined} />}>
+    <AreaBody nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} hideOn={`/worlds/${w}`} counts={counts.ok ? counts.value : undefined} />}>
       <AreaHeader
         crumbs={p.worldName}
         items={items}
         fallback={p.worldName}
+        hideOn={`/worlds/${w}`}
         actions={<><RenameButton level={{ worldId: w }} name={p.worldName} /><Link href={`/worlds/${w}/versions`} className={buttonClasses("ghost")}>Versions</Link></>}
       />
       {children}
