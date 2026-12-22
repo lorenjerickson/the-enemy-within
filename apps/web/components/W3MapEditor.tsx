@@ -343,21 +343,27 @@ function NameField({ value, onRename }: { value: string; onRename: (name: string
 function Flicker({ effects, slide, save }: { effects: LightEffect[]; slide: (e: LightEffect[]) => void; save: (e: LightEffect[]) => void }) {
   const [adding, setAdding] = useState<LightEffect["kind"]>("brightness");
   const put = (i: number, e: LightEffect) => effects.map((x, j) => (j === i ? e : x));
+  // Each effect keeps its own key, so an open one stays open with it when it's moved or another is removed.
+  const keys = useRef<number[]>([]), next = useRef(0);
+  while (keys.current.length < effects.length) keys.current.push(next.current++);
+  keys.current.length = effects.length;
+  const move = (i: number, by: 1 | -1) => { keys.current = moved(keys.current, i, by); save(moved(effects, i, by)); };
+  const drop = (i: number) => { keys.current = keys.current.filter((_, j) => j !== i); save(effects.filter((_, j) => j !== i)); };
   return (
     <div className="flex w-full flex-col gap-1 border-t border-line pt-2" role="group" aria-label="Flicker">
       <span className="font-semibold">Flicker</span>
       {!effects.length && <span className="text-fg-secondary">A steady glow. Add an effect to make it flicker.</span>}
       <ol className="m-0 flex list-none flex-col gap-1 p-0">
         {effects.map((e, i) => (
-          <li key={i} className="rounded-[4px] border border-line px-2 py-1">
+          <li key={keys.current[i]} className="rounded-[4px] border border-line px-2 py-1">
             <details>
               <summary className="cursor-pointer">{effectWords(e)}</summary>
               <div className="mt-1 flex flex-col gap-1">
                 <EffectControls effect={e} slide={(x) => slide(put(i, x))} save={(x) => save(put(i, x))} />
                 <span className="flex gap-2">
-                  <button type="button" className="border-0 bg-transparent p-0 text-small text-fg-secondary" disabled={i === 0} onClick={() => save(moved(effects, i, -1))} aria-label={`Move ${effectWords(e)} up`}>Up</button>
-                  <button type="button" className="border-0 bg-transparent p-0 text-small text-fg-secondary" disabled={i === effects.length - 1} onClick={() => save(moved(effects, i, 1))} aria-label={`Move ${effectWords(e)} down`}>Down</button>
-                  <button type="button" className="ml-auto border-0 bg-transparent p-0 text-small text-danger" onClick={() => save(effects.filter((_, j) => j !== i))} aria-label={`Remove ${effectWords(e)}`}>Remove</button>
+                  <button type="button" className="border-0 bg-transparent p-0 text-small text-fg-secondary" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${effectWords(e)} up`}>Up</button>
+                  <button type="button" className="border-0 bg-transparent p-0 text-small text-fg-secondary" disabled={i === effects.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${effectWords(e)} down`}>Down</button>
+                  <button type="button" className="ml-auto border-0 bg-transparent p-0 text-small text-danger" onClick={() => drop(i)} aria-label={`Remove ${effectWords(e)}`}>Remove</button>
                 </span>
               </div>
             </details>
@@ -372,6 +378,7 @@ function Flicker({ effects, slide, save }: { effects: LightEffect[]; slide: (e: 
           <button type="button" className="rounded-[4px] border border-line bg-surface-2 px-2 py-0.5 text-small text-fg" onClick={() => save([...effects, newEffect(adding)])}>Add effect</button>
         </span>
       )}
+      {effects.length >= 8 && <span className="text-fg-secondary">A light has at most 8 effects.</span>}
       {effects.filter((e) => e.kind === "temperature").length > 1 && <span className="text-fg-secondary">When temperatures overlap, the last one wins.</span>}
     </div>
   );
@@ -388,29 +395,33 @@ function EffectControls({ effect: e, slide, save }: { effect: LightEffect; slide
     </label>
   );
   const often = (f: number) => (f >= 1 ? `${Math.round(f * 10) / 10} a second` : `every ${Math.round(10 / f) / 10} s`);
-  const changes = (f: number, at: (f: number) => LightEffect, label = "How often it changes") => range(label, often(f), f, 0.1, 20, 0.1, at);
+  const changes = (f: number, at: (f: number) => LightEffect, label = "How often it may change") => range(label, often(f), f, 0.1, 20, 0.1, at);
+  // A change can't take longer than the time until the next one (flicker.ts), so the slider stops there.
+  const takes = (d: number, f: number, at: (d: number) => LightEffect) => { const most = Math.min(3, Math.round(100 / f) / 100); return range("How long each change takes", `${Math.round(Math.min(d, most) * 100) / 100} s${most < 3 ? ` (at most ${most} s at this rate)` : ""}`, Math.min(d, most), 0, most, 0.01, at); };
   if (e.kind === "onoff") return <>
-    {range("Favours", `on ${Math.round(e.bias * 100)}% of the time`, e.bias, 0, 1, 0.05, (bias) => ({ ...e, bias }), ["off", "on"])}
-    {changes(e.rate, (rate) => ({ ...e, rate }), "How often it toggles")}
+    {range("Favours", e.bias >= 1 ? "always on" : e.bias <= 0 ? "always off" : `on ${Math.round(e.bias * 100)}% of the time`, e.bias, 0, 1, 0.05, (bias) => ({ ...e, bias }), ["off", "on"])}
+    {changes(e.rate, (rate) => ({ ...e, rate }), "How often it may toggle")}
   </>;
   if (e.kind === "brightness") return <>
     {range("How much it dims", `up to ${Math.round(e.amount * 100)}%`, e.amount, 0, 1, 0.05, (amount) => ({ ...e, amount }))}
     {changes(e.frequency, (frequency) => ({ ...e, frequency }))}
-    {range("How long each change takes", `${Math.round(e.duration * 100) / 100} s`, e.duration, 0, 3, 0.05, (duration) => ({ ...e, duration }))}
+    {takes(e.duration, e.frequency, (duration) => ({ ...e, duration }))}
   </>;
   return <>
     <span>Colours it moves to (and back to its own)</span>
     <span className="flex flex-wrap items-center gap-1">
       {e.colours.map((c, i) => (
         <span key={i} className="flex items-center gap-0.5">
-          <input type="color" value={c} aria-label={`Colour ${i + 1}`} onChange={(x) => slide({ ...e, colours: e.colours.map((y, j) => (j === i ? x.target.value : y)) })} onBlur={(x) => save({ ...e, colours: e.colours.map((y, j) => (j === i ? x.target.value : y)) })} />
+          <input type="color" value={c} aria-label={`Colour ${i + 1}: ${TEMPERATURES.find((t) => t.colour === c)?.label ?? c}`} title={TEMPERATURES.find((t) => t.colour === c)?.label ?? c}
+            onInput={(x) => slide({ ...e, colours: e.colours.map((y, j) => (j === i ? x.currentTarget.value : y)) })}
+            onChange={(x) => save({ ...e, colours: e.colours.map((y, j) => (j === i ? x.target.value : y)) })} />
           {e.colours.length > 1 && <button type="button" className="border-0 bg-transparent p-0 text-small text-danger" aria-label={`Remove colour ${i + 1}`} onClick={() => save({ ...e, colours: e.colours.filter((_, j) => j !== i) })}>×</button>}
         </span>
       ))}
     </span>
     {e.colours.length < 8 && (
       <span className="flex flex-wrap gap-1">
-        {TEMPERATURES.map((t) => (
+        {TEMPERATURES.filter((t) => !e.colours.includes(t.colour)).map((t) => (
           <button key={t.k} type="button" className="flex items-center gap-1 rounded-[4px] border border-line bg-surface-2 px-1 py-0.5 text-small text-fg" onClick={() => save({ ...e, colours: [...e.colours, t.colour] })} title={`${t.k} K`}>
             <span aria-hidden className="inline-block h-3 w-3 rounded-full" style={{ background: t.colour }} />Add {t.label.toLowerCase()}
           </button>
@@ -418,6 +429,6 @@ function EffectControls({ effect: e, slide, save }: { effect: LightEffect; slide
       </span>
     )}
     {changes(e.frequency, (frequency) => ({ ...e, frequency }))}
-    {range("How long each change takes", `${Math.round(e.duration * 100) / 100} s`, e.duration, 0, 3, 0.05, (duration) => ({ ...e, duration }))}
+    {takes(e.duration, e.frequency, (duration) => ({ ...e, duration }))}
   </>;
 }

@@ -28,8 +28,9 @@ export function illuminationWords(v: number): string {
 }
 
 /** A light in a few words, for its row in the list: "Point, 20 ft" or "Directional, 30 ft, 60°". */
-export function lightWords(l: { kind: LightKind; radius: number; spread: number }): string {
-  return l.kind === "cone" ? `Directional, ${l.radius} ft, ${l.spread}°` : `Point, ${l.radius} ft`;
+export function lightWords(l: { kind: LightKind; radius: number; spread: number; effects?: readonly unknown[] }): string {
+  const base = l.kind === "cone" ? `Directional, ${l.radius} ft, ${l.spread}°` : `Point, ${l.radius} ft`;
+  return l.effects?.length ? `${base}, flickers` : base;
 }
 
 /** A cone's outline from its middle, `angle` degrees clockwise from east and `spread` wide (in map units). */
