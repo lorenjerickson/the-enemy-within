@@ -139,7 +139,7 @@ export function onPath(patterns: string[] | undefined, path: string): boolean {
 }
 
 /** A level's secondary navigation (desktop), and its items for the mobile menu; the current item from the URL. */
-export function AreaNav({ label, title, subtitle, back, items, counts, hideOn }: Area & { subtitle?: string; counts?: Record<string, number>; hideOn?: string[] }) {
+export function AreaNav({ label, title, subtitle, back, items, counts, tags, hideOn }: Area & { subtitle?: string; counts?: Record<string, number>; tags?: Record<string, string>; hideOn?: string[] }) {
   const path = usePathname();
   const { setArea } = useContext(ShellContext);
   useEffect(() => {
@@ -152,7 +152,7 @@ export function AreaNav({ label, title, subtitle, back, items, counts, hideOn }:
   const current = currentItem(items, path);
   return (
     <SideNav label={label} header={<NavHeader link={Link} title={title} subtitle={subtitle} back={back} />}>
-      {items.map((i) => <NavItem key={i.key} link={Link} label={i.label} href={i.href} icon={i.icon} count={counts?.[i.key]} current={i === current} />)}
+      {items.map((i) => <NavItem key={i.key} link={Link} label={i.label} href={i.href} icon={i.icon} count={counts?.[i.key]} tag={tags?.[i.key]} current={i === current} />)}
     </SideNav>
   );
 }

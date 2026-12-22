@@ -3,7 +3,7 @@ import { api, must } from "../../../../lib/api";
 import { ActionForm } from "../../../../components/ActionForm";
 import { changeRole } from "../../../actions";
 
-const ROLES = [["player", "Player"], ["gm", "GM"], ["spectator", "Spectator"], ["admin", "Admin"]] as const;
+const ROLES = [["player", "Player"], ["gm", "GM"], ["spectator", "Spectator"], ["designer", "System designer"], ["admin", "Admin"]] as const;
 
 /** Users (G2; A4): everyone and their roles; a chip grants or takes a role, as the rules allow (the API decides). */
 export default async function Users() {

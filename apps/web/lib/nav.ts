@@ -75,6 +75,8 @@ export function destinations(roles: string[], path: string) {
   return [
     { label: "Home", href: "/", current: path === "/" || under(path, "/tavern") },
     ...(manages ? [{ label: "Setup", href: "/users", current: under(path, "/users") || under(path, "/invite") }] : []),
+    // V1 (Loren, 2026-12-22: "top nav before worlds"): Systems, only for a system designer.
+    ...(roles.includes("designer") ? [{ label: "Systems", href: "/systems", current: under(path, "/systems") }] : []),
     ...(gm ? [{ label: "Worlds", href: "/worlds", current: under(path, "/worlds") }] : []),
   ];
 }

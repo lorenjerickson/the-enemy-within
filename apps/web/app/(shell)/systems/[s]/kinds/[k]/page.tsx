@@ -1,0 +1,56 @@
+import { notFound } from "next/navigation";
+import { api, must } from "../../../../../../lib/api";
+import { CharacterAttributes } from "../../../../../../components/V1System";
+
+const words = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+const nice = (s: string) => { const w = words(s); return w.charAt(0).toUpperCase() + w.slice(1); };
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** V1 (frame 2): what a kind is made of: its data and what can happen to it. Only the character's attributes change in V1. */
+export default async function Kind({ params }: { params: Promise<{ s: string; k: string }> }) {
+  const { s, k } = await params;
+  const sys = await must(await (await api()).designer.system(s));
+  const kind = sys.kinds.find((x) => x.id === k);
+  if (!kind) notFound();
+  const events = k === "character" ? [...kind.events.map((e) => ({ ...e, platform: false })), ...sys.platformEvents.map((e) => ({ ...e, platform: true }))] : kind.events.map((e) => ({ ...e, platform: false }));
+  const data = kind.fields.filter((f) => !(k === "character" && f.name === "attributes"));
+  return (
+    <div className="flex max-w-[1100px] flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <h1 className="m-0 text-display text-fg">{nice(k)}</h1>
+        <p className="m-0 text-small text-fg-secondary">What a {k} is in {sys.name}. Every {k} has this data, including the ones a GM places.</p>
+      </header>
+      {k === "character" && <CharacterAttributes system={sys} />}
+      <div className="grid gap-4 md:grid-cols-2">
+        <section aria-labelledby="data-h" className="flex flex-col rounded-[8px] border border-line bg-surface-1 px-4 py-3">
+          <h2 id="data-h" className="m-0 mb-1 text-body-strong text-fg">{k === "character" ? "Its other data" : "Data"}</h2>
+          {data.length === 0 ? <p className="m-0 py-2 text-small text-fg-muted">None yet.</p> : (
+            <ul className="m-0 list-none p-0">
+              {data.map((f) => (
+                <li key={f.name} className="flex items-center justify-between border-b border-line-subtle py-2 last:border-0">
+                  <span className="text-body text-fg">{nice(f.name)}</span><span className="text-small text-fg-muted">{f.type}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="m-0 pt-2 text-small text-fg-muted">Changing this data comes in a later step.</p>
+        </section>
+        <section aria-labelledby="events-h" className="flex flex-col rounded-[8px] border border-line bg-surface-1 px-4 py-3">
+          <h2 id="events-h" className="m-0 mb-1 text-body-strong text-fg">What happens to a {k}</h2>
+          {events.length === 0 ? <p className="m-0 py-2 text-small text-fg-muted">Nothing yet.</p> : (
+            <ul className="m-0 list-none p-0">
+              {events.map((e) => (
+                <li key={e.name} className="flex items-center justify-between py-1.5">
+                  <span className="text-body text-fg">{words(e.name)}</span>
+                  <span className={e.rules ? "rounded-[4px] bg-teal-tint px-1.5 py-0.5 text-small text-teal" : "rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-small text-fg-muted"}>
+                    {e.rules ? plural(e.rules, "rule") : e.platform ? "Platform" : "no rules"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

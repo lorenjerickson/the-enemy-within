@@ -35,6 +35,8 @@ export const attributesOf = (b: Bundle): string[] => [...((lists(b).attribute as
 
 const words = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const nice = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A name as words: "attackBonus" is "attack bonus". */
+export const asWords = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
 /** Where a system uses an attribute, in the designer's words: its skills, formulas, rules and examples. */
 export function attributeUsers(b: Bundle, attribute: string): string[] {
@@ -43,7 +45,7 @@ export function attributeUsers(b: Bundle, attribute: string): string[] {
   const skills = (lists(b).skill as { byAttribute?: Record<string, string[]> } | undefined)?.byAttribute?.[attribute] ?? [];
   if (skills.length) out.push(`the skill${skills.length > 1 ? "s" : ""} ${words(skills)}`);
   const mentions = (v: unknown) => { const s = JSON.stringify(v); return s.includes(`"${attribute}"`) || s.includes(`'${attribute}'`) || s.includes(`\\"${attribute}\\"`); };
-  const formulas = Object.entries((x.formulas ?? {}) as Loose).filter(([, f]) => mentions(f)).map(([sig]) => /^(\w+)/.exec(sig)?.[1] ?? sig);
+  const formulas = Object.entries((x.formulas ?? {}) as Loose).filter(([, f]) => mentions(f)).map(([sig]) => asWords(/^(\w+)/.exec(sig)?.[1] ?? sig));
   if (formulas.length) out.push(`the formula${formulas.length > 1 ? "s" : ""} ${words(formulas)}`);
   const rules = ((x.rules ?? []) as { id?: string; name?: string }[]).filter(mentions).map((r) => r.name ?? r.id ?? "a rule");
   if (rules.length) out.push(`the rule${rules.length > 1 ? "s" : ""} ${words(rules)}`);
