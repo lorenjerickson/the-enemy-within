@@ -378,3 +378,107 @@ On the "Design system" page, section "Components · journeys (2026-12-22)", in t
 - session top bars, which carry a state chip, the roster and "End session" (the top bar component has no slot for these);
 - inputs, list rows, map tokens, sight and dice inside frames;
 - disabled buttons, which are still opacity overrides.
+
+## Finishing the swaps (2026-12-22)
+
+Loren chose "Finish the swaps first" on the card "What comes next: finish the component swaps, or lift the code freeze?". Loren, 2026-12-22, on the two rebuilt frames: "recap and discovery look fine".
+
+**Before swapping:**
+- I saved a Figma version: "Before finishing component swaps (2026-12-22)".
+- This time the swaps matched parts by type and structure inside frames, never whole frames by name.
+- Frame counts and prototype links were checked on each page before and after. The counts are unchanged and no link is broken.
+
+**New and changed components** (Design system page, section 3072:2250):
+- **Top bar / Session (3077:4000):** Context, Initials, Show roster, Show End session and Show search. A State chip and six roster members are overridden per frame, and unused members are hidden.
+- **Input:** fills its width and wraps. A new Multi-line variant (3079:4566) is for long values.
+- **Die:** now shows a face. Settled shows four pips; Rolling shows three pips, blurred.
+
+**Swapped:**
+- **Top bars:** 22 session and other top bars. The state chip, roster, End session or Done, search and avatar are carried over, along with the prototype links on their buttons.
+- **Tokens:** 65 tokens, each keeping its colour. Tokens named "me" use the Me variant.
+- **On the player page:** 8 sight overlays and 2 dice.
+- **Disabled buttons:** 3.
+- **Inputs:** 6, on the spine page.
+
+**Fixed after a quick visual check** (one read-only reviewer, 6 findings):
+- The dice were blank boxes; they now have faces.
+- "Asked to roll" showed two dice while its card says "You roll one die"; it now shows one.
+- The roster member's view dimmed the whole map, with Wren's token under the dim. It now uses the sight overlay, and Wren's token sits above it as "Me".
+- The "Wren (you)" label is moved above her token in all eight player maps.
+- The map editor's slider label "bright" was clipped; it now fits.
+
+**Left as they are, for Loren:**
+- The GM-alone session's fog is a hard-edged half of the map. It was drawn that way and is not a swap artefact.
+- The disabled "Sent: 1 of 2 answered" button carries status at low contrast. A status line beside an enabled or absent button may read better.
+
+**Still hand-drawn:** list rows. They carry an avatar, a title and subtitle, and trailing actions or chips, and the List row component (label and meta) would lose these. They need a list row with an avatar and a trailing slot.
+
+## Proposed: the first code slice (for Loren's approval; code stays frozen until then)
+
+**The outcome:** a GM signs in with no world, creates a world on a shared system, and lands on World home. World home shows what is missing first. The guide in the right drawer shows where they are in "From nothing to your first session". This is the spine's steps 1 and 2 up to the first missing thing: frames 0 (Home · first run), 1 (New world) and 2 (World home) on page 1.
+
+**Views:**
+1. **Home · first run.** A welcome, one line on what a world is, and "Create a world".
+2. **New world.** The name, then "Played on": the shared systems as cards with one line each.
+3. **World home.** The first missing thing first, then tiles for locations, characters and creatures, character creation, items and discoveries, each with a count and what's missing.
+4. **The right-drawer guide**, on every view. Its steps are done, current, to do or skipped, worked out from the data. It can be hidden.
+
+**Every tier:**
+- **domain:** a world names its system.
+- **db:** the world's system.
+- **api:** the world routes return the system and what's missing.
+- **web:** the three views and the guide, in `apps/web`, using `packages/ui`.
+
+Today no world records which system it uses (use-cases.md, the spine, step 1). This slice adds that record, as GP1.
+
+**Figma components mapped to code** (`packages/ui`, extended rather than replaced):
+
+| Figma component | Code |
+|---|---|
+| Top bar / Desktop and / Session | Shell's top bar (the session variant is not needed in this slice) |
+| Guide step and the right-drawer guide | a new Guide drawer in `packages/ui` |
+| Drawer tab | the drawer's tabs |
+| Button and Button · disabled | Button, with a disabled state |
+| Chip | Chip |
+| Input | Form's field |
+| List row and the tiles | Lists |
+
+The Ember & Brass colours and type styles map to `theme.css` and `tokens.ts`.
+
+**Acceptance criteria** (from the spine guide, GP1, GP22 and the design rules):
+1. A GM with no world sees Home · first run, and the guide is on "A system to play".
+2. **New world:**
+   - lists the platform's shared systems as cards with one line each (today Turn of the Century);
+   - "Create world" is disabled until there is a name and a system;
+   - the created world records its system.
+3. **World home:**
+   - names the first missing thing first, with one action (for a new world: no locations yet, "Add a location");
+   - shows the tiles with counts and what's missing;
+   - in the guide, "A system to play" is done and "Build the world" is current.
+4. The guide's progress comes from the data, not from clicks. Hiding the guide keeps it hidden on the next view.
+5. **Design rules:**
+   - domain words only;
+   - no mechanic the system doesn't define;
+   - no text under 12 px;
+   - laid out at 1920 × 1080, and checked at 2560 × 1080;
+   - matches frames 0–2 in Figma.
+6. World creation behaves as in the old app (`legacy/apps/web`), unless Loren approves a difference.
+
+**Verification:**
+- unit tests for the guide's progress;
+- API tests for creating a world with a system and for what's missing;
+- a Playwright journey from Home to New world to World home, at both sizes;
+- a visual comparison with Figma frames 0–2;
+- one independent UX check.
+
+Release readiness means `pnpm test`, `pnpm typecheck` and `pnpm build` pass. Deploying is separate.
+
+**Not in this slice:**
+- Location, the map editor and placing a character (slice 2);
+- character creation, the campaign, the table and the session;
+- importing old data (F8).
+
+**To confirm with Loren:**
+1. Lift the freeze for this slice only.
+2. The slice boundary: does it end at World home, or include adding the first location?
+3. Is Turn of the Century the only shared-system card for now?
