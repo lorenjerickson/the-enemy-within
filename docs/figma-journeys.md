@@ -6,6 +6,8 @@ The views follow the approved [views.md](views.md), the guides follow [quick-sta
 
 ## Page 1: Journey: From nothing to your first session
 
+**Approved by Loren, 2026-12-22 ("looks good,proceed").**
+
 Figma: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3049-1358 (the prototype flow starts at "Home · first run").
 
 - **What was added:** one new page, with nothing else in the file changed.
