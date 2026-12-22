@@ -12,5 +12,5 @@ export default async function SystemSandbox({ params, searchParams }: { params: 
   if (!when || !events.includes(when)) notFound();
   const start = await must(await c.ruleStart(s, when, "target"));
   const defaults = Object.fromEntries(sys.sample.attributes.map((a) => [a.name, a.value]));
-  return <Sandbox key={when} systemId={s} start={start} events={events} defaults={defaults} />;
+  return <Sandbox systemId={s} start={start} events={events} defaults={defaults} />;
 }

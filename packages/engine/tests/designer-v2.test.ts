@@ -49,13 +49,22 @@ test("V2: a change of a value the character doesn't hold is refused, in words an
   assert.match(validateBundle(raw as never).join("\n"), /x: change character.luck: a creature holds no number "luck"/);
 });
 
+test("V2: a new rule never replaces one with the same name", () => {
+  const b = ok(withRule(base(), harm));
+  const again = withRule(b, { ...harm, if: undefined });
+  assert.ok(!again.ok);
+  assert.deepEqual(again.problems, ["There's already a rule called Harm past Nerve. Give this one another name."]);
+  assert.ok(withRule(b, { ...harm, if: undefined }, "mine.harm-past-nerve").ok, "changing it is fine");
+});
+
 test("V2: examples pass and fail, and a failure says what came out", () => {
   let b = ok(withRule(base(), harm));
   for (const e of [ex("Harm 3 past Nerve 2", 2, 3, 3), ex("Harm 2 equals Nerve 2", 2, 2, 3), ex("Harm 3 equals Nerve 3", 3, 3, 4, false)]) b = ok(withExample(b, e));
   const results = examplesOf(b, "mine.harm-past-nerve").map((e) => runExample(b, e));
   assert.deepEqual(results.map((r) => r.passes), [true, false, true]);
-  assert.deepEqual(results[1]!.got, ["Resolve of Ada is 4", "Ada isn't told anything"]);
-  assert.deepEqual(results[1]!.expected, ["Resolve of Ada is 3", "Ada is told why"]);
+  assert.deepEqual(results[1]!.got, ["Ada's Resolve is 4", "Ada isn't told anything"]);
+  assert.deepEqual(results[1]!.expected, ["Ada's Resolve becomes 3", "Ada is told why"]);
+  assert.equal(results[1]!.reads, 'the rule reads "if the amount is more than their Nerve", and here that\'s 2 and 2');
 });
 
 test("V2: the sandbox: damage made to happen, the rule resolving in the log, the character's values changed", () => {
@@ -66,7 +75,7 @@ test("V2: the sandbox: damage made to happen, the rule resolving in the log, the
   assert.equal(things[0]!.health.current, 17, "the system's own damage rule ran too");
   const told = r.log.find((l) => l.told);
   assert.deepEqual(told?.told, { who: "Ada", words: "You lose 1 Resolve: the harm was more than your Nerve." });
-  assert.ok(r.log.some((l) => l.words === "Ada: resolve 4 → 3."));
+  assert.ok(r.log.some((l) => l.words === "Ada: Resolve 4 → 3."));
   assert.ok(r.log[0]!.words.startsWith("It deals Ada 3"), r.log[0]!.words);
 });
 

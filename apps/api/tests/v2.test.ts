@@ -51,7 +51,7 @@ for (const [where, stores] of [
       let view = (await t.call(`/systems/${sw.id}/rules/${rule}/examples`, loren, { method: "POST", json: { example: example("Harm 3 past Nerve 2", 3, 3), revision: rev } })).body;
       view = (await t.call(`/systems/${sw.id}/rules/${rule}/examples`, loren, { method: "POST", json: { example: example("Harm 2 equals Nerve 2", 2, 3), revision: view.system.revision } })).body;
       assert.deepEqual(view.examples.map((e: { result: { passes: boolean } }) => e.result.passes), [true, false]);
-      assert.deepEqual(view.examples[1].result.got, ["Resolve of Ada is 4"]);
+      assert.deepEqual(view.examples[1].result.got, ["Ada's Resolve is 4"]);
 
       // The rule changed to "at least": the examples run again on saving it.
       const fixed = await t.call(`/systems/${sw.id}/rules/${rule}`, loren, { method: "PUT", json: { sentence: { ...harm, if: { ...harm.if, is: "atLeast" } }, revision: view.system.revision } });

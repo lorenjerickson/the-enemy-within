@@ -76,7 +76,7 @@ export const Example = z.object({
 export type Example = z.infer<typeof Example>;
 export const SaveExample = z.object({ example: Example, revision: z.number().int().positive() });
 
-export const ExampleResult = z.object({ name: z.string(), passes: z.boolean(), expected: z.array(z.string()), got: z.array(z.string()), ran: z.boolean(), why: z.string().optional() });
+export const ExampleResult = z.object({ name: z.string(), passes: z.boolean(), expected: z.array(z.string()), got: z.array(z.string()), ran: z.boolean(), why: z.string().optional(), reads: z.string().optional() });
 export type ExampleResult = z.infer<typeof ExampleResult>;
 
 /** GET /systems/:id/rules/:rule: the rule's view (frame 4) and its examples with their results (frame 5). */

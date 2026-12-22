@@ -106,3 +106,8 @@ export async function makeItHappen(systemId: string, body: Happen): Promise<{ ha
   const r = await (await api()).designer.happen(systemId, body);
   return r.ok ? { happened: r.value } : { problem: r.error.message };
 }
+/** V2: what an event carries, for the sandbox's "What happens" (without leaving the page). */
+export async function eventScope(systemId: string, when: string) {
+  const r = await (await api()).designer.ruleStart(systemId, when, "target");
+  return r.ok ? r.value : null;
+}

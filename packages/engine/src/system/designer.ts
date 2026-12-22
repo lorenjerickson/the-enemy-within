@@ -198,8 +198,8 @@ export function withRule(b: Bundle, s: Sentence, id?: string): { ok: true; bundl
     if (o && "character" in o && !holdsNumbers(b).includes(o.character)) problems.push(`A character holds no number called ${asWords(o.character)}.`);
   }
   const rule = ruleFromSentence(b, s, id);
-  const others = rulesOf(b).filter((r) => r.id !== rule.id);
-  if (!id && others.some((r) => r.id === rule.id)) problems.push(`There's already a rule called ${rule.name}.`);
+  // A new rule never replaces one: its name (and so its id) must be its own.
+  if (!id && rulesOf(b).some((r) => r.id === rule.id || (r.name ?? "").toLowerCase() === rule.name.toLowerCase())) problems.push(`There's already a rule called ${rule.name}. Give this one another name.`);
   if (problems.length) return { ok: false, problems };
   const out = clone(b) as unknown as Loose;
   const at = rulesOf(b).findIndex((r) => r.id === rule.id);
@@ -214,7 +214,7 @@ export function withRule(b: Bundle, s: Sentence, id?: string): { ok: true; bundl
 export type Given = { character: string; values?: Record<string, number>; health?: { max: number; current: number; temporary: number } };
 export type Then = { value: string; of: string; is: number } | { told: string } | { event: string; with?: Record<string, unknown> };
 export type Example = { name: string; rule?: string; given: Given[]; when: { event: string; with: Record<string, unknown> }; then: Then[] };
-export type ExampleResult = { name: string; passes: boolean; expected: string[]; got: string[]; ran: boolean; why?: string };
+export type ExampleResult = { name: string; passes: boolean; expected: string[]; got: string[]; ran: boolean; why?: string; reads?: string };
 
 type Thing = { name: string; attributes: Record<string, number>; statuses: never[]; mods: never[]; items: never[]; concentratingOn: never[]; health: { max: number; current: number; temporary: number }; [k: string]: unknown };
 
@@ -244,7 +244,7 @@ export function fold(e: { type: string; [k: string]: unknown }) {
 
 /** What an event says, in the system's own words, with each thing by its name. */
 export function eventWords(b: Bundle, e: { type: string; [k: string]: unknown }, fill: (words: string, e: { type: string; [k: string]: unknown }) => string): string {
-  if (e.type === "ValueChanged") return `${(e.thing as Thing).name}: ${asWords(e.value as string)} ${e.from} → ${e.to}.`;
+  if (e.type === "ValueChanged") return `${(e.thing as Thing).name}: ${nice(asWords(e.value as string))} ${e.from} → ${e.to}.`;
   const say = eventsOf(b)[e.type]?.say;
   try { return say ? fill(say, e) : nice(asWords(e.type)) + "."; } catch { return nice(asWords(e.type)) + "."; }
 }
@@ -269,7 +269,7 @@ export function happen(b: Bundle, things: Thing[], when: { event: string; with: 
   return { log, events: run.events, things, rejected: run.rejected?.say ?? null };
 }
 
-const expectWords = (t: Then) => (typeof (t as { value?: unknown }).value === "string" && "of" in t ? `${nice(asWords(t.value))} of ${t.of} is ${t.is}` : "told" in t ? `${t.told} is told why` : `${nice(asWords(t.event))}`);
+const expectWords = (t: Then) => ("of" in t ? `${t.of}'s ${nice(asWords(t.value))} becomes ${t.is}` : "told" in t ? `${t.told} is told why` : `${nice(asWords(String(t.event)))}`);
 
 /** Runs an example: given things, when an event, then what should follow; answers what came out where it differs. */
 export function runExample(b: Bundle, ex: Example): ExampleResult {
@@ -285,7 +285,7 @@ export function runExample(b: Bundle, ex: Example): ExampleResult {
         const th = things.find((x) => x.name === t.of);
         const now = th ? Number(th.attributes[t.value.replace(/ /g, "_")] ?? th[t.value]) : NaN;
         if (now !== t.is) passes = false;
-        got.push(`${nice(asWords(t.value))} of ${t.of} is ${now}`);
+        got.push(`${t.of}'s ${nice(asWords(t.value))} is ${now}`);
       } else if ("told" in t) {
         const told = log.find((l) => l.told?.who === t.told);
         if (!told) passes = false;
@@ -299,7 +299,15 @@ export function runExample(b: Bundle, ex: Example): ExampleResult {
         got.push(at >= 0 ? log[at]!.words : any ? any.words : `no ${asWords(t.event)}`);
       }
     }
-    return { name: ex.name, passes, expected, got, ran: true };
+    // Why, in words: the rule's condition with this example's values in it.
+    const s = writtenRules(b).find((r) => r.id === ex.rule)?.written;
+    let reads: string | undefined;
+    if (!passes && s?.if) {
+      const g = ex.given[0], val = (o: Operand) => ("number" in o ? o.number : "event" in o ? ex.when.with[o.event] : g?.values?.[o.character] ?? thingsFrom(b, [{ character: "x" }])[0]!.attributes[o.character.replace(/ /g, "_")]);
+      const op = (o: Operand) => ("number" in o ? String(o.number) : "event" in o ? `the ${asWords(o.event)}` : `their ${nice(asWords(o.character))}`);
+      reads = `the rule reads "if ${op(s.if.left)} ${COMPARISON_WORDS[s.if.is]} ${op(s.if.right)}", and here that's ${val(s.if.left)} and ${val(s.if.right)}`;
+    }
+    return { name: ex.name, passes, expected, got, ran: true, ...(reads ? { reads } : {}) };
   } catch (e) {
     return { name: ex.name, passes: false, expected, got: [], ran: false, why: (e as Error).message };
   }

@@ -1,14 +1,22 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Example, Happened, RuleStart, RuleView, Sentence } from "@wanderlust/contracts";
 import { Button, Input, buttonClasses, cx } from "@wanderlust/ui";
-import { makeItHappen, saveRuleExample, saveSystemRule } from "../app/actions";
+import { eventScope, makeItHappen, saveRuleExample, saveSystemRule } from "../app/actions";
 
 const words = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
 const nice = (s: string) => { const w = words(s); return w.charAt(0).toUpperCase() + w.slice(1); };
 type Scope = RuleStart["scope"];
+/** A data type in a designer's words ("damageType?" is "damage type, optional"). */
+const typeWords = (t: string): string => (t.endsWith("?") ? `${typeWords(t.slice(0, -1))}, optional` : /^list</.test(t) ? `a list of ${words(t.slice(5, -1))}` : t === "int" ? "a number" : words(t));
+/** A number typed into a field: kept as typed until it's a number (an emptied field isn't 0 yet). */
+function NumberInput({ value, onChange, ...rest }: { value: number; onChange: (n: number) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange">) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => { if (Number(text) !== value) setText(String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Input type="number" {...rest} value={text} onChange={(e) => { setText(e.target.value); if (e.target.value.trim() !== "" && !Number.isNaN(Number(e.target.value))) onChange(Number(e.target.value)); }} onBlur={() => { if (text.trim() === "") setText(String(value)); }} />;
+}
 type Operand = Sentence["change"]["amount"];
 const COMPARE: [NonNullable<Sentence["if"]>["is"], string][] = [["more", "is more than"], ["atLeast", "is at least"], ["equal", "equals"], ["atMost", "is at most"], ["less", "is less than"]];
 const WAYS: [Sentence["change"]["way"], string][] = [["lose", "lose"], ["gain", "gain"], ["becomes", "have it become"]];
@@ -26,9 +34,9 @@ function OperandPick({ label, value, onChange, scope }: { label: string; value: 
       }}>
         <option value="number">a number</option>
         {scope.fields.filter((f) => f.number).map((f) => <option key={f.name} value={`event:${f.name}`}>the {words(f.name)}</option>)}
-        {scope.holds.map((h) => <option key={h} value={`character:${h}`}>their {words(h)}</option>)}
+        {scope.holds.map((h) => <option key={h} value={`character:${h}`}>their {nice(h)}</option>)}
       </select>
-      {"number" in value && <Input aria-label={`${label}: the number`} type="number" className="w-20" value={String(value.number)} onChange={(e) => onChange({ number: Number(e.target.value) || 0 })} />}
+      {"number" in value && <NumberInput aria-label={`${label}: the number`} className="w-20" value={value.number} onChange={(n) => onChange({ number: n })} />}
     </span>
   );
 }
@@ -42,7 +50,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
   const creatures = start.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character");
   const [s, setS] = useState<Sentence>(view?.sentence ?? {
     name: "", when: start.when, who: start.who,
-    change: { value: start.scope.holds.at(-1) ?? "", way: "lose", amount: { number: 1 } },
+    change: { value: start.scope.holds[0] ?? "", way: "lose", amount: { number: 1 } },
   });
   const [problems, setProblems] = useState<string[]>([]);
   const [saved, setSaved] = useState(!!justSaved);
@@ -53,13 +61,16 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
     const r = await saveSystemRule(systemId, view?.id ?? null, s, view?.system.revision ?? start.system.revision);
     if (r.problems) { setProblems(r.problems); return; }
     setProblems([]); setSaved(true);
-    if (!view) router.push(`/systems/${systemId}/rules/${encodeURIComponent(r.view!.id)}?saved=1`); else router.refresh();
+    router.replace(`/systems/${systemId}/rules/${encodeURIComponent(r.view!.id)}?saved=1`); router.refresh();
   });
   const passing = view?.examples.filter((e) => e.result.passes).length ?? 0, total = view?.examples.length ?? 0;
   const firstNumber = start.scope.fields.find((f) => f.number);
+  const dirty = !!view && JSON.stringify(s) !== JSON.stringify(view.sentence);
+  const proven = total > 0 && passing === total;
   return (
     <div className="flex max-w-[1100px] flex-col gap-4">
       <header className="flex flex-col gap-1">
+        <h1 className="m-0 text-display text-fg">{view ? view.sentence.name : "New rule"}</h1>
         <label className="flex flex-col gap-1">
           <span className="text-small text-fg-secondary">Rule name</span>
           <Input value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="Harm past Nerve" className="max-w-[420px]" />
@@ -81,7 +92,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
                 {creatures.map((r) => <option key={r.name} value={r.name}>the {words(r.name)}</option>)}
               </select>
             ) : " a character"}
-            {" "}in {words(s.when)},
+            {" "}{creatures.length > 1 ? "of" : "in"} {words(s.when)},
           </p>
           <div className="flex flex-wrap items-center gap-1.5 text-body text-fg">
             {s.if ? (
@@ -92,7 +103,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
                   {COMPARE.map(([k, w]) => <option key={k} value={k}>{w}</option>)}
                 </select>
                 <OperandPick label="If: the second value" value={s.if.right} scope={start.scope} onChange={(right) => set({ if: { ...s.if!, right } })} />,
-                <Button kind="ghost" onClick={() => set({ if: undefined })}>No condition</Button>
+                <Button kind="ghost" onClick={() => set({ if: undefined })}>Remove the condition</Button>
               </>
             ) : (
               <Button kind="secondary" icon="plus" onClick={() => set({ if: { left: firstNumber ? { event: firstNumber.name } : { number: 1 }, is: "more", right: start.scope.holds[0] ? { character: start.scope.holds[0] } : { number: 1 } } })}>Add a condition (if…)</Button>
@@ -105,7 +116,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
             </select>
             <OperandPick label="Then: by how much" value={s.change.amount} scope={start.scope} onChange={(amount) => set({ change: { ...s.change, amount } })} />
             <select aria-label="Then: which value" className={select} value={s.change.value} onChange={(e) => set({ change: { ...s.change, value: e.target.value } })}>
-              {start.scope.holds.map((h) => <option key={h} value={h}>{words(h)}</option>)}
+              {start.scope.holds.map((h) => <option key={h} value={h}>{nice(h)}</option>)}
             </select>
           </p>
           <label className="flex flex-col gap-1">
@@ -119,11 +130,14 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button kind="primary" onClick={save} disabled={pending || !s.name.trim()}>Save</Button>
-            {view && <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}/examples`} className={buttonClasses("secondary")}>Prove it</Link>}
+            <Button kind="primary" onClick={save} disabled={pending || !s.name.trim()} aria-describedby={s.name.trim() ? undefined : "rule-needs-name"}>Save</Button>
+            {!s.name.trim() && <span id="rule-needs-name" className="text-small text-fg-muted">Give the rule a name to save it.</span>}
+            {view && (dirty ? <Button kind="secondary" disabled aria-describedby="rule-unsaved">Prove it</Button>
+              : <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}/examples`} className={buttonClasses("secondary")}>Prove it</Link>)}
+            {view && proven && !dirty && <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}`} className={buttonClasses("secondary")}>Try it</Link>}
             {view && <Button kind="ghost" onClick={() => setScript(!script)} aria-expanded={script}>{script ? "Hide the script" : "Script view"}</Button>}
             <span role="status" className="text-small text-fg-secondary">
-              {pending ? "Checking against the whole system…" : saved ? "Saved. Prove it does what you mean with an example." : ""}
+              {pending ? "Checking against the whole system…" : dirty ? <span id="rule-unsaved">Unsaved changes: save to run the examples on them.</span> : saved ? (proven ? `Saved. Its ${total} examples pass.` : "Saved. Prove it does what you mean with an example.") : ""}
             </span>
           </div>
           {script && view && <pre aria-label="The rule as the system holds it" className="m-0 max-h-[320px] overflow-auto rounded-[6px] bg-surface-2 p-3 text-small text-fg-secondary">{view.script}</pre>}
@@ -133,9 +147,9 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
             <h2 id="scope-h" className="m-0 text-body-strong text-fg">Values in scope</h2>
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small">
               {start.scope.roles.map((r) => <li key={r.name} className="flex justify-between gap-2"><span className="text-fg">{words(r.name)}</span><span className="text-fg-muted">{r.name === s.who ? "the character" : `a ${words(r.kind)}`}{r.optional ? ", optional" : ""}</span></li>)}
-              {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{f.number ? "a number" : words(f.type)}</span></li>)}
+              {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{typeWords(f.type)}</span></li>)}
             </ul>
-            <p className="m-0 text-small text-fg-muted">The character holds: {start.scope.holds.map(words).join(", ")}.</p>
+            <p className="m-0 text-small text-fg-muted">The character holds: {start.scope.holds.map(nice).join(", ")}.</p>
           </section>
           <section aria-labelledby="see-h" className={card}>
             <h2 id="see-h" className="m-0 text-body-strong text-fg">What players see</h2>
@@ -172,6 +186,9 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
   const [n, setN] = useState<number | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [pending, run] = useTransition();
+  const back = useRef(false);
+  useEffect(() => { if (draft) document.getElementById("example-name")?.focus(); else if (back.current) { document.getElementById("add-example")?.focus(); back.current = false; } }, [draft === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => { back.current = true; setDraft(null); setN(null); };
   const order = view.examples.map((e, i) => ({ ...e, i })).sort((a, b) => Number(a.result.passes) - Number(b.result.passes));
   const passing = view.examples.filter((e) => e.result.passes).length, total = view.examples.length;
   const all = total > 0 && passing === total;
@@ -181,7 +198,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
   const save = () => run(async () => {
     const r = await saveRuleExample(systemId, view.id, n, draft!, view.system.revision);
     if (r.problems) { setProblems(r.problems); return; }
-    setProblems([]); setDraft(null); setN(null); router.refresh();
+    setProblems([]); close(); router.refresh();
   });
   return (
     <div className="flex max-w-[1100px] flex-col gap-4">
@@ -194,13 +211,13 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
           <li key={i} className={cx(card, !r.passes && "border-danger")}>
             <div className="flex items-center justify-between gap-2">
               <span className="text-body-strong text-fg"><span aria-hidden>{r.passes ? "✓ " : "✗ "}</span><span className="sr-only">{r.passes ? "Passes: " : "Fails: "}</span>{e.name}</span>
-              <Button kind="ghost" onClick={() => { setDraft(e); setN(i); setProblems([]); }}>Change</Button>
+              <Button kind="ghost" aria-label={`Change "${e.name}"`} onClick={() => { setDraft(e); setN(i); setProblems([]); }}>Change</Button>
             </div>
             <p className="m-0 text-small text-fg-secondary">
               Given {e.given.map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${words(k)} ${v}`).join(", ")}`).join("; ")} · when {words(e.when.event)}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
             </p>
             {r.passes ? <p className="m-0 text-small text-teal">{r.expected.join(" · ")}</p> : (
-              <p className="m-0 text-small text-fg"><span className="text-fg-secondary">Expected:</span> {r.expected.join(" · ")} <span className="text-fg-secondary">· Got:</span> {r.ran ? r.got.join(" · ") : `it couldn't run (${r.why})`}</p>
+              <p className="m-0 text-small text-fg"><span className="text-fg-secondary">Expected:</span> {r.expected.join(" · ")} <span className="text-fg-secondary">· Got:</span> {r.ran ? r.got.join(" · ") : `it couldn't run (${r.why})`}{r.reads ? <span className="text-fg-secondary"> ({r.reads})</span> : null}</p>
             )}
           </li>
         ))}
@@ -209,26 +226,26 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
         <section aria-labelledby="ex-h" className={card}>
           <h2 id="ex-h" className="m-0 text-body-strong text-fg">{n === null ? "Add an example" : "Change this example"}</h2>
           <label className="flex flex-col gap-1"><span className="text-small text-fg-secondary">What it shows</span>
-            <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Harm 3 is past Nerve 2" /></label>
+            <Input id="example-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Harm 3 is past Nerve 2" /></label>
           <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
             <legend className="mb-1 text-small text-fg-secondary">Given Ada, a sample character</legend>
             {holds.map((h) => (
               <label key={h} className="flex flex-col gap-1 text-small text-fg">{nice(h)}
-                <Input type="number" className="w-24" value={String(given[h] ?? 0)} onChange={(e) => setDraft({ ...draft, given: [{ ...draft.given[0]!, values: { ...given, [h]: Number(e.target.value) || 0 } }] })} /></label>
+                <NumberInput className="w-24" value={given[h] ?? 0} onChange={(v) => setDraft({ ...draft, given: [{ ...draft.given[0]!, values: { ...given, [h]: v } }] })} /></label>
             ))}
           </fieldset>
           <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
             <legend className="mb-1 text-small text-fg-secondary">When {words(view.sentence.when)} happens to Ada</legend>
             {fields.map((f) => (
               <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
-                <Input type="number" className="w-24" value={String(draft.when.with[f] ?? 0)} onChange={(e) => setDraft({ ...draft, when: { ...draft.when, with: { ...draft.when.with, [f]: Number(e.target.value) || 0 } } })} /></label>
+                <NumberInput className="w-24" value={Number(draft.when.with[f] ?? 0)} onChange={(v) => setDraft({ ...draft, when: { ...draft.when, with: { ...draft.when.with, [f]: v } } })} /></label>
             ))}
             {fields.length === 0 && <span className="text-small text-fg-muted">Nothing to set.</span>}
           </fieldset>
           <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
             <legend className="mb-1 text-small text-fg-secondary">Then</legend>
             <label className="flex flex-col gap-1 text-small text-fg">{nice(view.sentence.change.value)} becomes
-              <Input type="number" className="w-24" value={String(expected?.is ?? 0)} onChange={(e) => setDraft({ ...draft, then: draft.then.map((t) => ("of" in t ? { ...t, is: Number(e.target.value) || 0 } : t)) })} /></label>
+              <NumberInput className="w-24" value={expected?.is ?? 0} onChange={(v) => setDraft({ ...draft, then: draft.then.map((t) => ("of" in t ? { ...t, is: v } : t)) })} /></label>
             {view.sentence.told && (
               <label className="flex items-center gap-2 text-small text-fg">
                 <input type="checkbox" checked={told} onChange={(e) => setDraft({ ...draft, then: e.target.checked ? [...draft.then, { told: "Ada" }] : draft.then.filter((t) => !("told" in t)) })} /> and Ada is told why
@@ -237,12 +254,13 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
           </fieldset>
           {problems.length > 0 && <div role="alert" className="rounded-[6px] border border-danger bg-danger-tint px-3 py-2 text-small text-fg">{problems.join(" ")}</div>}
           <div className="flex gap-2">
-            <Button kind="primary" onClick={save} disabled={pending || !draft.name.trim()}>{pending ? "Running…" : "Save and run"}</Button>
-            <Button kind="ghost" onClick={() => { setDraft(null); setN(null); }}>Cancel</Button>
+            <Button kind="primary" onClick={save} disabled={pending || !draft.name.trim()} aria-describedby={draft.name.trim() ? undefined : "ex-needs-name"}>{pending ? "Running…" : "Save and run"}</Button>
+            <Button kind="ghost" onClick={close}>Cancel</Button>
+            {!draft.name.trim() && <span id="ex-needs-name" className="self-center text-small text-fg-muted">Say what the example shows to save it.</span>}
           </div>
         </section>
       ) : (
-        <div><Button kind="secondary" icon="plus" onClick={() => { setDraft(blank()); setN(null); setProblems([]); }}>Add an example</Button></div>
+        <div><Button id="add-example" kind="secondary" icon="plus" onClick={() => { setDraft(blank()); setN(null); setProblems([]); }}>Add an example</Button></div>
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle pt-3">
         <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}`} className={buttonClasses("ghost")}>Back to the rule</Link>
@@ -259,12 +277,20 @@ type Sample = { character: string; values: Record<string, number>; health: numbe
  * V2 (J4, SD6): the system's sandbox: two sample characters built from the system, something made to happen, and a
  * log in the system's own words. It runs on the system's interpreter; nothing is kept and no one plays.
  */
-export function Sandbox({ systemId, start, events, defaults }: { systemId: string; start: RuleStart; events: string[]; defaults: Record<string, number> }) {
-  const router = useRouter();
+export function Sandbox({ systemId, start: first, events, defaults }: { systemId: string; start: RuleStart; events: string[]; defaults: Record<string, number> }) {
+  const [start, setStart] = useState(first);
+  const [was, setWas] = useState<Record<string, Record<string, number>>>({});
   const [samples, setSamples] = useState<Sample[]>(["Ada", "Wren"].map((c) => ({ character: c, values: { ...defaults }, health: 20 })));
   const creatures = start.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character");
-  const [roles, setRoles] = useState<Record<string, string>>(Object.fromEntries(creatures.map((r) => [r.name, r.name === "source" || r.name === "attacker" ? "Wren" : "Ada"])));
-  const [nums, setNums] = useState<Record<string, number>>(Object.fromEntries(start.scope.fields.filter((f) => f.number).map((f) => [f.name, 3])));
+  const rolesFor = (st: RuleStart) => Object.fromEntries(st.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character").map((r) => [r.name, r.name === "source" || r.name === "attacker" ? "Wren" : "Ada"]));
+  const numsFor = (st: RuleStart) => Object.fromEntries(st.scope.fields.filter((f) => f.number).map((f) => [f.name, 3]));
+  const [roles, setRoles] = useState<Record<string, string>>(rolesFor(first));
+  const [nums, setNums] = useState<Record<string, number>>(numsFor(first));
+  const choose = (when: string) => run(async () => {
+    const st = await eventScope(systemId, when);
+    if (!st) { setProblem("That can't happen in this system."); return; }
+    setStart(st); setRoles(rolesFor(st)); setNums(numsFor(st)); setProblem("");
+  });
   const [log, setLog] = useState<{ at: number; lines: Happened["log"]; refused: string | null }[]>([]);
   const [problem, setProblem] = useState("");
   const [pending, run] = useTransition();
@@ -273,6 +299,7 @@ export function Sandbox({ systemId, start, events, defaults }: { systemId: strin
     const r = await makeItHappen(systemId, { given: samples, event: start.when, with: { ...Object.fromEntries(Object.entries(roles).filter(([, v]) => v)), ...nums } });
     if (!r.happened) { setProblem(r.problem ?? "That couldn't happen."); return; }
     setProblem("");
+    setWas(Object.fromEntries(samples.map((s) => { const t = r.happened!.things.find((x) => x.name === s.character); return [s.character, Object.fromEntries([...Object.entries(s.values).filter(([k, v]) => t && t.values[k] !== undefined && t.values[k] !== v), ...(t && t.health !== s.health ? [["health", s.health] as [string, number]] : [])])]; })));
     setSamples(samples.map((s) => { const t = r.happened!.things.find((x) => x.name === s.character); return t ? { ...s, values: { ...s.values, ...t.values }, health: t.health } : s; }));
     setLog([{ at: log.length + 1, lines: r.happened.log, refused: r.happened.refused }, ...log]);
   });
@@ -287,11 +314,11 @@ export function Sandbox({ systemId, start, events, defaults }: { systemId: strin
           <section key={s.character} aria-labelledby={`sample-${i}`} className={card}>
             <h2 id={`sample-${i}`} className="m-0 text-body-strong text-fg">{s.character} <span className="text-small font-normal text-fg-muted">sample character</span></h2>
             <div className="flex flex-wrap gap-3">
-              <label className="flex flex-col gap-1 text-small text-fg">Health
-                <Input type="number" className="w-20" value={String(s.health)} onChange={(e) => setSamples(samples.map((x, j) => (j === i ? { ...x, health: Number(e.target.value) || 0 } : x)))} /></label>
+              <label className="flex flex-col gap-1 text-small text-fg"><span>Health{was[s.character]?.health !== undefined && <span className="text-teal"> (was {was[s.character]!.health})</span>}</span>
+                <NumberInput className="w-20" value={s.health} onChange={(v) => setSamples(samples.map((x, j) => (j === i ? { ...x, health: v } : x)))} /></label>
               {holds.map((h) => (
-                <label key={h} className="flex flex-col gap-1 text-small text-fg">{nice(h)}
-                  <Input type="number" className="w-20" value={String(s.values[h] ?? 0)} onChange={(e) => setSamples(samples.map((x, j) => (j === i ? { ...x, values: { ...x.values, [h]: Number(e.target.value) || 0 } } : x)))} /></label>
+                <label key={h} className="flex flex-col gap-1 text-small text-fg"><span>{nice(h)}{was[s.character]?.[h] !== undefined && <span className="text-teal"> (was {was[s.character]![h]})</span>}</span>
+                  <NumberInput className="w-20" value={s.values[h] ?? 0} onChange={(v) => setSamples(samples.map((x, j) => (j === i ? { ...x, values: { ...x.values, [h]: v } } : x)))} /></label>
               ))}
             </div>
           </section>
@@ -301,7 +328,7 @@ export function Sandbox({ systemId, start, events, defaults }: { systemId: strin
         <h2 id="happen-h" className="m-0 text-body-strong text-fg">Make something happen</h2>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-small text-fg">What happens
-            <select className={select} value={start.when} onChange={(e) => router.push(`/systems/${systemId}/sandbox?when=${encodeURIComponent(e.target.value)}`)}>
+            <select className={select} value={start.when} onChange={(e) => choose(e.target.value)}>
               {events.map((e) => <option key={e} value={e}>{words(e)}</option>)}
             </select></label>
           {creatures.map((r) => (
@@ -313,7 +340,7 @@ export function Sandbox({ systemId, start, events, defaults }: { systemId: strin
           ))}
           {Object.keys(nums).map((f) => (
             <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
-              <Input type="number" className="w-20" value={String(nums[f])} onChange={(e) => setNums({ ...nums, [f]: Number(e.target.value) || 0 })} /></label>
+              <NumberInput className="w-20" value={nums[f] ?? 0} onChange={(v) => setNums({ ...nums, [f]: v })} /></label>
           ))}
           <Button kind="primary" icon="play" onClick={happen} disabled={pending}>{pending ? "Happening…" : "Make it happen"}</Button>
         </div>
