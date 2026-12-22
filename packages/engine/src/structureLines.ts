@@ -103,13 +103,15 @@ export function litArea(l: { kind: "point" | "cone"; at: Point; radius: number; 
 }
 
 /**
- * W3: how a light fades, the old app's curve (its radial gradient): full at the middle, 80% at 60% of the way out,
- * nothing at the edge. `t` runs from 0 (the middle) to 1 (the edge).
+ * W3: how a light fades from its middle (`t` = 0) to its edge (`t` = 1): one smooth curve, (1 − t²)², with no knee
+ * (the old app's 80%-at-60% knee drew a visible band) and no slope at the edge, so it has no rim (Loren, 2026-12-22:
+ * "the edge of the point light is still too hard").
  */
 export function lightFade(t: number): number {
   if (!(t < 1)) return 0;
   if (t <= 0) return 1;
-  return t <= 0.6 ? 1 - (0.2 * t) / 0.6 : (0.8 * (1 - t)) / 0.4;
+  const u = 1 - t * t;
+  return u * u;
 }
 
 type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; on?: boolean };
@@ -131,13 +133,15 @@ export function lightAt(l: Lamp, p: Point, area: Point[]): number {
 }
 
 /**
- * W3: how bright a spot is, 0 (dark) to 1 (bright): the level's overall light plus each light that reaches it.
+ * W3: how bright a spot is, 0 (dark) to 1 (bright): the level's overall light and each light that reaches it.
  * The platform's (Loren, 2026-12-22: light behaves as sound and movement do); what dim light means is a system's rule.
  */
 export function brightness(p: Point, illumination: number, lights: { l: Lamp; area: Point[] }[]): number {
-  let b = illumination;
-  for (const { l, area } of lights) { if (b >= 1) break; b += lightAt(l, p, area); }
-  return Math.min(1, Math.max(0, b));
+  // Lights add as screens do (1 − the product of what each leaves dark), so bright places saturate smoothly
+  // instead of clipping at 1, which drew a flat plateau with a visible edge.
+  let dark = 1 - Math.min(1, Math.max(0, illumination));
+  for (const { l, area } of lights) dark *= 1 - lightAt(l, p, area);
+  return 1 - dark;
 }
 
 function rayTo(o: Point, dx: number, dy: number, s: Line): number | null {

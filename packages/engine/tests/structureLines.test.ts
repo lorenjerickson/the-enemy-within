@@ -46,10 +46,14 @@ test("F4c: a lamp lights round it but not past a wall or a closed door; a cone l
   assert.ok(insidePolygon({ x: 0, y: 20 }, cone) && !insidePolygon({ x: 0, y: -20 }, cone) && !insidePolygon({ x: 20, y: 0 }, cone));
 });
 
-test("W3: a light fades with distance, with the old app's curve, to nothing at its range", () => {
+test("W3: a light fades smoothly with distance to nothing at its range: no knee, no rim", () => {
   assert.equal(lightFade(0), 1);
-  assert.ok(Math.abs(lightFade(0.6) - 0.8) < 1e-9);
   assert.equal(lightFade(1), 0);
+  assert.ok(Math.abs(lightFade(0.5) - 0.5625) < 1e-9);
+  // Its slope changes smoothly (no knee) and is flat at the edge (no rim).
+  const slope = (t: number) => (lightFade(t + 1e-4) - lightFade(t - 1e-4)) / 2e-4;
+  for (let t = 0.05; t < 0.95; t += 0.05) assert.ok(Math.abs(slope(t + 0.05) - slope(t)) < 0.4, `smooth at ${t.toFixed(2)}`);
+  assert.ok(Math.abs(slope(0.9999)) < 0.01, "flat at the edge");
   assert.ok(lightFade(0.3) > lightFade(0.5) && lightFade(0.7) > lightFade(0.9), "it only gets dimmer");
 });
 
@@ -65,10 +69,13 @@ test("W3: no hard edges: a cone fades across its width too, and walls stop light
   assert.equal(lightAt({ ...lamp, on: false }, { x: 1, y: 0 }, litArea(lamp, [])), 0, "switched off");
 });
 
-test("W3: a spot's brightness is the overall light plus its lights, at most 1", () => {
+test("W3: a spot's brightness is the overall light and its lights, at most 1, with no plateau", () => {
   const lamp = { kind: "point" as const, at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 360 };
   const lit = [{ l: lamp, area: litArea(lamp, []) }];
-  assert.equal(brightness({ x: 100, y: 0 }, 0.2, lit), 0.2);
-  assert.ok(brightness({ x: 10, y: 0 }, 0, lit) > 0.8);
+  assert.ok(Math.abs(brightness({ x: 100, y: 0 }, 0.2, lit) - 0.2) < 1e-9);
+  assert.ok(brightness({ x: 10, y: 0 }, 0, lit) > 0.75);
   assert.equal(brightness({ x: 0, y: 0 }, 0.5, lit), 1);
+  // No plateau: with some overall light, a light still gets brighter all the way in.
+  const along = [20, 15, 10, 5, 1].map((x) => brightness({ x, y: 0 }, 0.15, lit));
+  assert.ok(along.every((b, i) => i === 0 || b > along[i - 1]!), along.join(" "));
 });
