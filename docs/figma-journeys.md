@@ -1142,6 +1142,8 @@ Planned 2026-12-22 (Loren: "plan the lists slice"). A plan, no code: the freeze 
 
 **Size and budget:** about V3's size: engine (lists with used-by, the list condition, defaults filled on read), API (one route, the view), web (the Lists page, the sentence, the example and sandbox choices), the GM's editors' plumbing (four components and the world view). Budget 6 points of the 5-hour limit, measured from the start of the frame; one independent UX check; branch `slice/v3b-system-lists` once code starts.
 
+**Settled (Loren, 2026-12-22 23:35 UTC: "yes, and go"):** yes to all seven.
+
 **Questions, with my recommendations:**
 1. **How much of the three lists to make editable now?** I recommend damage types end to end. Durations and modifier targets would move into the bundle now and be shown with where they're used, but stay unchangeable until the slice where a designer first uses them (effects, after V6). Editing them now would have nothing to see them in but the GM's editors, which still play on Turn of the Century until V8.
 2. **Where lists live:** a Lists item in the system's nav, after the kinds (not under one kind). I recommend yes: damage types serve actions, items and hazards alike.
