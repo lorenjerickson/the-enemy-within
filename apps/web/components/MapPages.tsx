@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Location } from "@wanderlust/contracts";
 import { must } from "../lib/api";
 import { draftsAt, liveUrl, worldAudio, worldImages, type Place } from "../lib/scope";
@@ -8,6 +8,8 @@ import { LevelList, LocationForm } from "./LocationForm";
 import { LiveRefresh } from "./LiveRefresh";
 import { Card, CardGrid, Chip, EmptyState, Icon, LibraryToolbar, Section, buttonClasses } from "@wanderlust/ui";
 import { DiscoveriesHere } from "./DiscoveryPages";
+import { AddMap, LocationMap, NewLocationForm, ScaleStep } from "./W2Location";
+import { TOKEN_FEET } from "../lib/guide";
 
 /**
  * A world's or a campaign's maps (F4a): locations as a tree of cards, a location's page with what's inside it and its
@@ -166,5 +168,91 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
         audio={audio.map((a) => ({ id: a.id, name: a.name, url: a.url, use: a.use }))} scripts={scripts.map((x) => ({ id: x.id, name: String(x.fields.name) }))} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
       <DiscoveriesHere p={p} kind="level" id={id} />
     </section>
+  );
+}
+
+/** W2: a new location in a world, on the spine (Figma page 1): its name and its map, then the scale step. */
+export async function NewLocationPage({ p, parent }: { p: Place; parent?: string }) {
+  return (
+    <>
+      <h1 className="m-0 text-display text-fg">A new location</h1>
+      <NewLocationForm scope={p.scope} base={p.base} parent={parent ?? null} />
+    </>
+  );
+}
+
+/** W2: a level's scale, set by fitting the circle over one token's space; Done opens its location. */
+export async function ScalePage({ p, id }: { p: Place; id: string }) {
+  const drafts = await draftsAt(p.scope);
+  const level = await drafts.levels.get(id);
+  if (!level.ok) notFound();
+  if (!level.value.mapUrl) redirect(`${p.base}/maps/${level.value.fields.location}`);
+  const location = `${p.base}/maps/${level.value.fields.location}`;
+  return <ScaleStep scope={p.scope} level={level.value} mapUrl={level.value.mapUrl} done={location} back={{ label: "Back to the location", href: location }} />;
+}
+
+/**
+ * W2, Location (Figma page 1, frames 3 and 3b): the map fills the view, with the location's name and scale over it,
+ * and the first thing it's missing: its map, its scale, or its lighting ("Add illumination", today's level page until
+ * W3 brings the map editor's Lighting layer). The location's details and levels are one click away.
+ */
+export async function LocationView({ p, id, note }: { p: Place; id: string; note?: string }) {
+  const drafts = await draftsAt(p.scope);
+  const all = await must(await drafts.locations.list());
+  const location = all.find((l) => l.id === id);
+  if (!location) notFound();
+  const levels = (await must(await drafts.levels.list())).filter((l) => l.fields.location === id);
+  const shown = levels.find((l) => l.mapUrl) ?? null;
+  const lights = shown ? await must(await drafts.lights.list(shown.id)) : [];
+  const details = <Link href={`${p.base}/maps/${id}/details`} className={buttonClasses("ghost")}>Details and levels</Link>;
+  const home = <Link href={p.base} className="text-small text-fg-secondary no-underline hover:text-fg">← {p.worldName}</Link>;
+  if (!shown) {
+    return (
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-6 md:px-12 md:pt-11">
+        {home}
+        <header className="flex items-center justify-between gap-4">
+          <h1 className="m-0 text-display text-fg">{location.fields.name}</h1>
+          {details}
+        </header>
+        <section aria-label="What's missing first" className="flex max-w-[640px] flex-col gap-4 rounded-[8px] border border-amber bg-amber-tint px-5 py-4">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="m-0 text-body-strong text-fg">{location.fields.name} has no map yet</h2>
+            <p className="m-0 text-small text-fg-secondary">A first campaign needs a location the party can see.</p>
+          </div>
+          {note && <p role="alert" className="m-0 text-small text-danger">{note}</p>}
+          <AddMap scope={p.scope} base={p.base} location={id} level={levels[0] ?? null} />
+        </section>
+      </div>
+    );
+  }
+  const scaled = !!shown.fields.pixelsPerFoot;
+  return (
+    <div className="relative min-h-0 flex-1 overflow-hidden" style={{ background: shown.fields.background }}>
+      <LocationMap mapUrl={shown.mapUrl!} label={`${location.fields.name}: ${shown.fields.name}, its map`} background={shown.fields.background} />
+      <div className="absolute left-5 top-5 flex max-w-[calc(100%-40px)] flex-col items-start gap-3">
+        <span className="rounded-[8px] bg-surface-1/95 px-3 py-1">{home}</span>
+        <header className="flex flex-wrap items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">
+          <h1 className="m-0 text-heading text-fg">{location.fields.name}</h1>
+          <Link href={`${p.base}/maps/levels/${shown.id}/scale`} title="Set the scale again" className="rounded-[4px] bg-surface-2 px-2 py-0.5 text-small text-fg-secondary no-underline hover:text-fg">
+            {scaled ? `Scale: one token's space = ${TOKEN_FEET} ft (measured)` : "Scale: not set yet"}
+          </Link>
+          {details}
+        </header>
+        {!scaled ? (
+          <section aria-label="What's missing first" className="flex items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">
+            <Icon name="info" />
+            <p className="m-0 text-small text-fg">This map has no scale yet, so nothing on it can be measured.</p>
+            <Link href={`${p.base}/maps/levels/${shown.id}/scale`} className={buttonClasses("primary")}>Set the scale</Link>
+          </section>
+        ) : !lights.length ? (
+          <section aria-label="What's missing first" className="flex items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">
+            <Icon name="info" />
+            <p className="m-0 text-small text-fg">{shown.fields.illumination >= 1 ? "This map has no lighting yet, so every token sees all of it." : "This map has no light sources yet."}</p>
+            <Link href={`${p.base}/maps/levels/${shown.id}`} className={buttonClasses("primary")}>Add illumination</Link>
+          </section>
+        ) : null}
+      </div>
+      <LiveRefresh url={liveUrl()} scope={p.scope} />
+    </div>
   );
 }

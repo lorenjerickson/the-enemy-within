@@ -128,16 +128,27 @@ export function ShellStatusBar() {
   return <StatusBar start={<ConnectionStatus state={state} ms={last} average={average} />} end={here} />;
 }
 
+/** W1–W2: whether a path is one of these, where `*` stands for any one segment ("/worlds/w/maps/*"). */
+export function onPath(patterns: string[] | undefined, path: string): boolean {
+  if (!patterns) return false;
+  const at = path.split("/");
+  return patterns.some((p) => {
+    const want = p.split("/");
+    return want.length === at.length && want.every((seg, i) => seg === "*" || seg === at[i]);
+  });
+}
+
 /** A level's secondary navigation (desktop), and its items for the mobile menu; the current item from the URL. */
-export function AreaNav({ label, title, subtitle, back, items, counts, hideOn }: Area & { subtitle?: string; counts?: Record<string, number>; hideOn?: string }) {
+export function AreaNav({ label, title, subtitle, back, items, counts, hideOn }: Area & { subtitle?: string; counts?: Record<string, number>; hideOn?: string[] }) {
   const path = usePathname();
   const { setArea } = useContext(ShellContext);
   useEffect(() => {
     setArea({ label, title, items, back });
     return () => setArea(null);
   }, [label, title, back?.href]); // eslint-disable-line react-hooks/exhaustive-deps
-  // W1: a level's home (World home) is laid out by itself in Figma, without the navigation; the area is still set.
-  if (hideOn && path === hideOn) return null;
+  // W1–W2: the spine's views (World home, a new location, Location) are laid out by themselves in Figma, without
+  // the navigation; the area is still set.
+  if (onPath(hideOn, path)) return null;
   const current = currentItem(items, path);
   return (
     <SideNav label={label} header={<NavHeader link={Link} title={title} subtitle={subtitle} back={back} />}>
@@ -150,9 +161,9 @@ export function AreaNav({ label, title, subtitle, back, items, counts, hideOn }:
  * The page header over a level's pages: the place as breadcrumb, the current item as title, its tabs, and the
  * level's actions (Rename, Versions); the tools panel's button.
  */
-export function AreaHeader({ crumbs, items, fallback, actions, hideOn }: { crumbs: ReactNode; items: Item[]; fallback: string; actions?: ReactNode; hideOn?: string }) {
+export function AreaHeader({ crumbs, items, fallback, actions, hideOn }: { crumbs: ReactNode; items: Item[]; fallback: string; actions?: ReactNode; hideOn?: string[] }) {
   const path = usePathname();
-  if (hideOn && path === hideOn) return null;
+  if (onPath(hideOn, path)) return null;
   const current = currentItem(items, path);
   const tabs = current?.tabs;
   return (
@@ -172,7 +183,15 @@ function ToolsButton() {
 }
 
 /** A level's body: its navigation, its main column, and the tools panel (a bottom sheet below 768 px). */
-export function AreaBody({ nav, children, tools }: { nav?: ReactNode; children: ReactNode; tools?: ReactNode }) {
+export function AreaBody({ nav, children, tools, spineOn, flushOn }: {
+  nav?: ReactNode; children: ReactNode; tools?: ReactNode;
+  /** W2: views laid out with Figma's 48 px margins (the spine's), and views whose map fills the area edge to edge. */
+  spineOn?: string[]; flushOn?: string[];
+}) {
+  const path = usePathname();
+  const layout = onPath(spineOn, path) ? "flex flex-col gap-5 px-4 pt-4 pb-6 md:px-12 md:pt-11"
+    : onPath(flushOn, path) ? "flex h-full flex-col"
+    : "flex flex-col gap-5 px-4 pt-4 pb-6 md:px-7 md:pt-5";
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(localStorage.getItem(TOOLS_KEY) === "open"), []);
   const toggle = () => setOpen((o) => (localStorage.setItem(TOOLS_KEY, o ? "closed" : "open"), !o));
@@ -180,7 +199,7 @@ export function AreaBody({ nav, children, tools }: { nav?: ReactNode; children: 
     <ToolsContext.Provider value={{ open, toggle }}>
       {nav}
       <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-5 px-4 pt-4 pb-6 md:px-7 md:pt-5">{children}</div>
+        <div className={layout}>{children}</div>
       </div>
       {open && (
         <aside aria-label="Tools" className="fixed inset-x-0 bottom-0 z-20 flex max-h-[60dvh] flex-col gap-3 rounded-t-[12px] border-t border-line bg-surface-1 p-4 md:static md:max-h-none md:w-[300px] md:shrink-0 md:rounded-none md:border-t-0 md:border-l md:border-line-subtle">

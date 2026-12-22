@@ -19,15 +19,18 @@ export const WorldHome = z.object({
     hasSystem: z.boolean(),
     locations: Count,
     locationsWithoutMap: Count,
+    locationsLit: Count,
     charactersAndCreatures: Count,
     characterCreation: Count,
     items: Count,
     discoveries: Count,
   }),
-  /** The first location still without a map, so World home can name it and open it ("Harbour Ward has no map yet"). */
-  unmapped: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** The first location still without a map, so World home can name it and open it ("Harbour Ward has no map yet"); W2: `level` when its map is uploaded but has no scale yet. */
+  unmapped: z.object({ id: z.string(), name: z.string(), level: z.string().nullable().optional() }).nullable(),
+  /** W2: the first mapped location with no light yet, and the level its map is on ("Harbour Ward has no lighting yet"). */
+  unlit: z.object({ id: z.string(), name: z.string(), level: z.string() }).nullable(),
   /** What a first campaign still needs, the first first (domain worldMissing). */
-  missing: z.array(z.enum(["location", "map", "inhabitants", "characterCreation"])),
+  missing: z.array(z.enum(["location", "map", "lighting", "inhabitants", "characterCreation"])),
 });
 export type WorldHome = z.infer<typeof WorldHome>;
 

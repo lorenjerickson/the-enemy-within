@@ -499,3 +499,67 @@ Loren chose "Use my signed-in browser pane" for the walkthrough, so no test sign
 **Matching the frames** (branch `slice/w1-world-home`):
 - **The top bar** now has the context switcher from the "Top bar / Desktop" component. It names the world you're in and opens All worlds to switch. Search is left out, because the app has no search yet and a control that does nothing would mislead.
 - **World home** is laid out on its own, as frame 2 shows it, without the world's side navigation and its Rename and Versions header. Every other world page keeps both, one click away through any tile. The frame doesn't show where Rename and Versions go on World home itself.
+
+## Proposed: slice W2, a location with its map and scale (2026-12-22; for Loren, before any code)
+
+**The outcome:** from World home, a GM adds the world's first location, gives it a map, sets the map's scale by measuring one token's space, and lands on Location. Location is frame 3 (and 3b at 2560) on page 1: the map fills the screen, with its header and scale, and a notice says the map has no lighting yet, with "Add illumination". World home and the guide then show "A location and its map" as done.
+
+**Where it starts.** Most of the pieces already exist in the new app from F4a–F4c, built on the old app's editor:
+- locations, with levels inside them;
+- uploading a level's map image;
+- the scale circle, so many feet across over something on the map (5 ft unless changed);
+- measuring in feet by dragging;
+- lights.
+
+What doesn't exist is the journey's shape. Today a location is a form page, with its levels as a list. W2 keeps the existing data and routes, and builds the views around them.
+
+**Views:**
+1. **Add a location** (from World home's "Add a location" and the guide's Continue). It asks for a name and the map image, uploaded as the background layer first; most maps start from one. Creating it makes the location and its first level in one step, then opens the scale step.
+2. **Set the scale.** The map with the scale circle on it: drag or resize the circle over the space one token takes up, and say what that is in the system's distance (5 ft). Then measuring by dragging, as today. "Done" goes to Location.
+3. **Location (frames 3 and 3b).** The map fills the view, drawn as it is today, with a header showing the name and "one token's space = 5 ft (measured)". The notice "This map has no lighting yet, so every token sees all of it" carries "Add illumination". The level's page and everything already on it stay one click away.
+4. **The guide and World home.** "A location and its map" is done once a location has a map and a scale. The next missing thing follows: "Add illumination" for now, then "Who and what lives there".
+5. **Leftovers from W1 on these views:** the 48 px page margins from Figma, on World home, New world and Location only. The app-wide 28 px margin stays until Loren asks.
+
+**Ends here** (to keep it one slice):
+- **"Add illumination"** opens today's level page until W3.
+- **W3, the map editor (frame 4):**
+  - the old app's layers panel, top first, each with show or hide, docked on the left;
+  - opened on the Lighting layer: global illumination from dark to bright, and light sources;
+  - replaces the W1 stand-in "a map counts as lighting done".
+- **Later:**
+  - generating a map from a description (the old app had it; the new app has no image generation yet, so it needs its own slice and a choice of provider);
+  - "Place a character or creature" and "See it as the party will" (Location's other two actions) are shown only once they work.
+
+**Every tier:**
+- **domain:** the spine's "location and its map" fact counts a map only when it has a scale.
+- **api:** World home's facts and `unmapped` follow that rule.
+- **The location and its level** are created through the existing routes, in one action.
+- **web:** the three views, in `apps/web`.
+
+No migration is expected, because the level already holds its map, scale and lights.
+
+**Acceptance criteria:**
+1. From World home, "Add a location" leads to a name and a map upload. Create stays disabled until both are given, and says what it waits for.
+2. After the upload, the scale step opens. Done stays disabled until the circle is set.
+3. Location shows the map filling the view, the scale line, and the "no lighting yet" notice with "Add illumination".
+4. Back on World home, the tiles show 1 location with a map. The guide shows "A location and its map" as done, and the next missing thing comes first.
+5. **Old app as the spec:** the location, its map and its scale behave as in the old app (the location page's map view, and its Map and Background layers). Loren approves any difference.
+6. **Design rules, as in W1:**
+   - domain words only;
+   - nothing under 12 px;
+   - laid out at 1920 × 1080 and checked at 2560 × 1080;
+   - matches frames 3 and 3b.
+
+**Verification, as in W1:**
+- unit and API tests;
+- a walkthrough in Loren's signed-in browser pane at both sizes, adding one location with a map only to "W1 walkthrough test world";
+- screenshots beside Figma frames 3 and 3b in `docs/evidence/w2/`;
+- one independent UX check;
+- typecheck, the dependency check, tests and build.
+
+The slice is built on `slice/w2-location`, off `main`, and isn't merged without Loren.
+
+**To confirm with Loren:**
+1. Lift the freeze for W2.
+2. W2 ends at Location, with lighting as W3.
+3. Map generation waits for its own slice.

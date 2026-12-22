@@ -25,11 +25,16 @@ export const worldSteps = (world: WorldFacts) => view(worldGuide(world), WORLD_W
 export const worldPart = `Part of "${SPINE_TITLE}" · step ${SPINE.indexOf("world")} of ${SPINE.length}`;
 
 /** World home's first missing thing: what it says, and its one action. */
-export function missingWords(m: WorldHome["missing"][number], w: string, unmapped: WorldHome["unmapped"] = null): { title: string; line: string; action: string; href: string } {
+/** One token's space, in feet, as a map's scale is measured (Loren, 2026-12-21: "the space a token should take up (5 ft)"). */
+export const TOKEN_FEET = 5;
+
+export function missingWords(m: WorldHome["missing"][number], w: string, unmapped: WorldHome["unmapped"] = null, unlit: WorldHome["unlit"] = null): { title: string; line: string; action: string; href: string } {
   const atlas = `/worlds/${w}/maps`;
   switch (m) {
     case "location": return { title: "No locations yet", line: "A first campaign needs a location the party can see.", action: "Add a location", href: `${atlas}/new` };
-    case "map": return { title: unmapped ? `${unmapped.name} has no map yet` : "No location has a map yet", line: "A first campaign needs a location the party can see.", action: "Add the map", href: unmapped ? `${atlas}/${unmapped.id}` : atlas };
+    case "map": if (unmapped?.level) return { title: `${unmapped.name}'s map has no scale yet`, line: "Its scale is one token's space on it; then everything on it can be measured.", action: "Set the scale", href: `${atlas}/levels/${unmapped.level}/scale` };
+      return { title: unmapped ? `${unmapped.name} has no map yet` : "No location has a map yet", line: "A first campaign needs a location the party can see.", action: "Add the map", href: unmapped ? `${atlas}/${unmapped.id}` : atlas };
+    case "lighting": return { title: unlit ? `${unlit.name} has no lighting yet` : "No map has lighting yet", line: "So every token sees all of it.", action: "Add illumination", href: unlit ? `${atlas}/levels/${unlit.level}` : atlas };
     case "inhabitants": return { title: "No one lives here yet", line: "Add the characters and creatures the party will meet.", action: "Add a character or creature", href: `/worlds/${w}/creatures/new` };
     case "characterCreation": return { title: "Character creation isn't set up", line: "Say how characters are made in this world.", action: "Set up character creation", href: `/worlds/${w}/professions/new` };
   }
