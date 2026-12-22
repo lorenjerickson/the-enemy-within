@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockers, breakLine, breakPoint, endAt, litArea, pieceAt, snapEnd, straighten, type Piece } from "../src/structureLines.ts";
+import { blockers, breakLine, breakPoint, brightness, endAt, lightAt, lightFade, litArea, pieceAt, snapEnd, straighten, type Piece } from "../src/structureLines.ts";
 import { insidePolygon } from "../src/visibility.ts";
 
 const wall = { a: { x: 0, y: 0 }, b: { x: 20, y: 0 } };
@@ -44,4 +44,31 @@ test("F4c: a lamp lights round it but not past a wall or a closed door; a cone l
   assert.ok(!insidePolygon({ x: 25, y: 0 }, lamp), "past the wall");
   const cone = litArea({ kind: "cone", at: { x: 0, y: 0 }, radius: 30, angle: 90, spread: 60 }, []);
   assert.ok(insidePolygon({ x: 0, y: 20 }, cone) && !insidePolygon({ x: 0, y: -20 }, cone) && !insidePolygon({ x: 20, y: 0 }, cone));
+});
+
+test("W3: a light fades with distance, with the old app's curve, to nothing at its range", () => {
+  assert.equal(lightFade(0), 1);
+  assert.ok(Math.abs(lightFade(0.6) - 0.8) < 1e-9);
+  assert.equal(lightFade(1), 0);
+  assert.ok(lightFade(0.3) > lightFade(0.5) && lightFade(0.7) > lightFade(0.9), "it only gets dimmer");
+});
+
+test("W3: no hard edges: a cone fades across its width too, and walls stop light", () => {
+  const cone = { kind: "cone" as const, at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 60 };
+  const area = litArea(cone, []);
+  const middle = lightAt(cone, { x: 10, y: 0 }, area), aside = lightAt(cone, { x: 10, y: 10 * Math.tan(Math.PI / 12) }, area);
+  assert.ok(middle > aside && aside > 0, "dimmer halfway to the beam's edge");
+  assert.equal(lightAt(cone, { x: 10, y: 10 * Math.tan(Math.PI / 6) + 0.01 }, area), 0, "nothing past its edge");
+  const wall = [{ a: { x: 5, y: -10 }, b: { x: 5, y: 10 } }];
+  const lamp = { kind: "point" as const, at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 360 };
+  assert.equal(lightAt(lamp, { x: 10, y: 0 }, litArea(lamp, wall)), 0, "behind a wall");
+  assert.equal(lightAt({ ...lamp, on: false }, { x: 1, y: 0 }, litArea(lamp, [])), 0, "switched off");
+});
+
+test("W3: a spot's brightness is the overall light plus its lights, at most 1", () => {
+  const lamp = { kind: "point" as const, at: { x: 0, y: 0 }, radius: 30, angle: 0, spread: 360 };
+  const lit = [{ l: lamp, area: litArea(lamp, []) }];
+  assert.equal(brightness({ x: 100, y: 0 }, 0.2, lit), 0.2);
+  assert.ok(brightness({ x: 10, y: 0 }, 0, lit) > 0.8);
+  assert.equal(brightness({ x: 0, y: 0 }, 0.5, lit), 1);
 });

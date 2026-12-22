@@ -24,7 +24,7 @@ test("W1: a location with no map is named, and Add the map opens it; the others 
 
 test("W2: a measured map with no light is named, and Add illumination opens its level", () => {
   const m = missingWords("lighting", "w1", null, { id: "loc1", name: "Harbour Ward", level: "lv1" });
-  assert.deepEqual([m.title, m.line, m.action, m.href], ["Harbour Ward has no lighting yet", "So every token sees all of it.", "Add illumination", "/worlds/w1/maps/levels/lv1"]);
+  assert.deepEqual([m.title, m.line, m.action, m.href], ["Harbour Ward has no lighting yet", "So every token sees all of it.", "Add illumination", "/worlds/w1/maps/levels/lv1/edit"]);
 });
 
 test("W2: an uploaded map with no scale says so, and opens its scale step", () => {

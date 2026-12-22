@@ -34,7 +34,7 @@ export function missingWords(m: WorldHome["missing"][number], w: string, unmappe
     case "location": return { title: "No locations yet", line: "A first campaign needs a location the party can see.", action: "Add a location", href: `${atlas}/new` };
     case "map": if (unmapped?.level) return { title: `${unmapped.name}'s map has no scale yet`, line: "Its scale is one token's space on it; then everything on it can be measured.", action: "Set the scale", href: `${atlas}/levels/${unmapped.level}/scale` };
       return { title: unmapped ? `${unmapped.name} has no map yet` : "No location has a map yet", line: "A first campaign needs a location the party can see.", action: "Add the map", href: unmapped ? `${atlas}/${unmapped.id}` : atlas };
-    case "lighting": return { title: unlit ? `${unlit.name} has no lighting yet` : "No map has lighting yet", line: "So every token sees all of it.", action: "Add illumination", href: unlit ? `${atlas}/levels/${unlit.level}` : atlas };
+    case "lighting": return { title: unlit ? `${unlit.name} has no lighting yet` : "No map has lighting yet", line: "So every token sees all of it.", action: "Add illumination", href: unlit ? `${atlas}/levels/${unlit.level}/edit` : atlas };
     case "inhabitants": return { title: "No one lives here yet", line: "Add the characters and creatures the party will meet.", action: "Add a character or creature", href: `/worlds/${w}/creatures/new` };
     case "characterCreation": return { title: "Character creation isn't set up", line: "Say how characters are made in this world.", action: "Set up character creation", href: `/worlds/${w}/professions/new` };
   }

@@ -10,6 +10,7 @@ import { Card, CardGrid, Chip, EmptyState, Icon, LibraryToolbar, Section, button
 import { DiscoveriesHere } from "./DiscoveryPages";
 import { AddMap, LocationMap, NewLocationForm, ScaleStep } from "./W2Location";
 import { TOKEN_FEET } from "../lib/guide";
+import { MapEditor } from "./W3MapEditor";
 
 /**
  * A world's or a campaign's maps (F4a): locations as a tree of cards, a location's page with what's inside it and its
@@ -191,10 +192,22 @@ export async function ScalePage({ p, id }: { p: Place; id: string }) {
   return <ScaleStep scope={p.scope} level={level.value} mapUrl={level.value.mapUrl} done={location} back={{ label: "Back to the location", href: location }} />;
 }
 
+/** W3, the map editor (frame 4), on the Lighting layer: a measured map is needed first (the scale step otherwise). */
+export async function EditorPage({ p, id }: { p: Place; id: string }) {
+  const drafts = await draftsAt(p.scope);
+  const level = await drafts.levels.get(id);
+  if (!level.ok) notFound();
+  const back = `${p.base}/maps/${level.value.fields.location}`;
+  if (!level.value.mapUrl) redirect(back);
+  if (!level.value.fields.pixelsPerFoot) redirect(`${p.base}/maps/levels/${id}/scale`);
+  const [location, lights, walls] = await Promise.all([drafts.locations.get(level.value.fields.location), drafts.lights.list(id).then(must), drafts.structures.list(id).then(must)]);
+  return <MapEditor scope={p.scope} level={level.value} mapUrl={level.value.mapUrl} lights={lights} walls={walls} back={back} levelPage={`${p.base}/maps/levels/${id}`}
+    locationName={location.ok ? location.value.fields.name : level.value.fields.name} />;
+}
+
 /**
  * W2, Location (Figma page 1, frames 3 and 3b): the map fills the view, with the location's name and scale over it,
- * and the first thing it's missing: its map, its scale, or its lighting ("Add illumination", today's level page until
- * W3 brings the map editor's Lighting layer). The location's details and levels are one click away.
+ * and the first thing it's missing: its map, its scale, or its lighting ("Add illumination", the map editor's Lighting layer, W3). The location's details and levels are one click away.
  */
 export async function LocationView({ p, id, note }: { p: Place; id: string; note?: string }) {
   const drafts = await draftsAt(p.scope);
@@ -248,7 +261,7 @@ export async function LocationView({ p, id, note }: { p: Place; id: string; note
           <section aria-label="What's missing first" className="flex items-center gap-3 rounded-[8px] border border-line bg-surface-1/95 px-3 py-2">
             <Icon name="info" />
             <p className="m-0 text-small text-fg">{shown.fields.illumination >= 1 ? "This map has no lighting yet, so every token sees all of it." : "This map has no light sources yet."}</p>
-            <Link href={`${p.base}/maps/levels/${shown.id}`} className={buttonClasses("primary")}>Add illumination</Link>
+            <Link href={`${p.base}/maps/levels/${shown.id}/edit`} className={buttonClasses("primary")}>Add illumination</Link>
           </section>
         ) : null}
       </div>

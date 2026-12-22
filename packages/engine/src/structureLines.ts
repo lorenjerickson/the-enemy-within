@@ -8,7 +8,7 @@
 export type Point = { x: number; y: number };
 export type Line = { a: Point; b: Point };
 export type Piece = Line & { id: string; kind: "wall" | "door" | "window" | "link" };
-import { blocks, visibilityPolygon, type Blocked, type Blocking } from "./visibility.ts";
+import { blocks, insidePolygon, visibilityPolygon, type Blocked, type Blocking } from "./visibility.ts";
 export { blocks, type Blocked, type Blocking };
 
 /** Feet kept to a twentieth. */
@@ -100,6 +100,44 @@ export function litArea(l: { kind: "point" | "cone"; at: Point; radius: number; 
   };
   const inside = all.filter((p) => Math.abs(off(p)) <= half).sort((p, q) => off(p) - off(q));
   return [{ ...l.at }, edge(-1), ...inside, edge(1)];
+}
+
+/**
+ * W3: how a light fades, the old app's curve (its radial gradient): full at the middle, 80% at 60% of the way out,
+ * nothing at the edge. `t` runs from 0 (the middle) to 1 (the edge).
+ */
+export function lightFade(t: number): number {
+  if (!(t < 1)) return 0;
+  if (t <= 0) return 1;
+  return t <= 0.6 ? 1 - (0.2 * t) / 0.6 : (0.8 * (1 - t)) / 0.4;
+}
+
+type Lamp = { kind: "point" | "cone"; at: Point; radius: number; angle: number; spread: number; on?: boolean };
+
+/**
+ * W3: how much one light lights a spot, 0 to 1 (Loren, 2026-12-22: "no hard edges, even for directional lights …
+ * a flashlight beam attenuates across its width"): it fades with distance to nothing at its range and, for a cone,
+ * across its width to nothing at the edge of its spread; walls and closed doors stop it. `area` is its litArea.
+ */
+export function lightAt(l: Lamp, p: Point, area: Point[]): number {
+  if (l.on === false) return 0;
+  const dx = p.x - l.at.x, dy = p.y - l.at.y, d = Math.hypot(dx, dy);
+  let v = lightFade(d / l.radius);
+  if (v > 0 && l.kind === "cone" && l.spread < 360 && d > 1e-9) {
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180), Math.cos(Math.atan2(dy, dx) - (l.angle * Math.PI) / 180)));
+    v *= lightFade(off / ((l.spread * Math.PI) / 360));
+  }
+  return v > 0 && insidePolygon(p, area) ? v : 0;
+}
+
+/**
+ * W3: how bright a spot is, 0 (dark) to 1 (bright): the level's overall light plus each light that reaches it.
+ * The platform's (Loren, 2026-12-22: light behaves as sound and movement do); what dim light means is a system's rule.
+ */
+export function brightness(p: Point, illumination: number, lights: { l: Lamp; area: Point[] }[]): number {
+  let b = illumination;
+  for (const { l, area } of lights) { if (b >= 1) break; b += lightAt(l, p, area); }
+  return Math.min(1, Math.max(0, b));
 }
 
 function rayTo(o: Point, dx: number, dy: number, s: Line): number | null {

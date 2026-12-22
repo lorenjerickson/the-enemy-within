@@ -1,0 +1,263 @@
+"use client";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { Level, Light, ScopeRef, Structure } from "@wanderlust/contracts";
+import { Button } from "@wanderlust/ui";
+import type { Point } from "@wanderlust/engine/mapScale";
+import { addPart, removePart, saveLevel, savePart } from "../app/maps-actions";
+import { useConfirm } from "./Confirm";
+import { SoftLight } from "./MapParts";
+import { useMapView, ZoomControls } from "./W2Location";
+import { EDITOR_LAYERS, LIGHT_KINDS, conePath, illuminationWords, lightWords, type LightTool } from "../lib/lighting";
+
+/**
+ * W3, the map editor (Figma page 1, frame 4), opened on the Lighting layer by "Add illumination". As the old app's
+ * editor: the map on its background, the layers panel (top first, each with show or hide; docked on the left, as the
+ * guide is in the right drawer), and the Lighting layer: global illumination, the tool for new lights ("Click the map to
+ * place a light"), and the lights list. Pan and zoom as on Location; the right button pans, the left places and moves.
+ */
+export function MapEditor({ scope, level, mapUrl, lights: first, walls, back, levelPage, locationName }: {
+  scope: ScopeRef; level: Level; mapUrl: string; lights: Light[]; walls: Structure[]; back: string; levelPage: string; locationName: string;
+}) {
+  const router = useRouter();
+  const confirm = useConfirm();
+  const svg = useRef<SVGSVGElement>(null);
+  const [loaded, setLoaded] = useState(level);
+  const [image, setImage] = useState<{ width: number; height: number } | null>(null);
+  const [lights, setLights] = useState(first);
+  const saved = useRef(new Map(first.map((l) => [l.id, l])));
+  const [illumination, setIllumination] = useState(level.fields.illumination);
+  const [tool, setTool] = useState<LightTool>({ kind: "point", radius: 20, angle: 0, spread: 60, flicker: false });
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [layer, setLayer] = useState("Lighting");
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState<string | null>(null);
+  const drag = useRef<{ kind: "pan"; x: number; y: number } | { kind: "light"; id: string; moved: boolean } | null>(null);
+  useEffect(() => {
+    const probe = new Image();
+    probe.onload = () => setImage({ width: probe.naturalWidth, height: probe.naturalHeight });
+    probe.onerror = () => setNote("The map couldn't be loaded. Reload the page to try again.");
+    probe.src = mapUrl;
+  }, [mapUrl]);
+  const W = image?.width ?? 1000, H = image?.height ?? 1000;
+  const perFoot = level.fields.pixelsPerFoot ?? 1;
+  const view = useMapView(svg, W, H);
+  const stroke = Math.max(W, H) / 600 / view.zoom;
+  const picked = lights.find((l) => l.id === chosen) ?? null;
+  const shown = (name: string) => !hidden.has(name);
+
+  const feetAt = (e: { clientX: number; clientY: number }): Point | null => {
+    const m = svg.current?.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return { x: Math.round((p.x / perFoot) * 10) / 10, y: Math.round((p.y / perFoot) * 10) / 10 };
+  };
+  const put = (l: Light, stored = true) => {
+    if (stored) saved.current.set(l.id, l);
+    setLights((all) => (all.some((x) => x.id === l.id) ? all.map((x) => (x.id === l.id ? l : x)) : [...all, l]));
+  };
+  async function change(l: Light, changes: Partial<Light["fields"]>) {
+    const was = saved.current.get(l.id) ?? l;
+    put({ ...l, fields: { ...l.fields, ...changes } }, false);
+    const r = await savePart(scope, "lights", was, changes);
+    if (!r.ok) { put(was); return setNote(r.message); }
+    setNote(null);
+    put(r.value as Light);
+  }
+  async function place(at: Point) {
+    if (layer !== "Lighting" || !shown("Lighting")) return;
+    setNote(null);
+    const r = await addPart(scope, "lights", { level: level.id, kind: tool.kind, at, radius: tool.radius, angle: tool.angle, spread: tool.spread, flicker: tool.flicker });
+    if (!r.ok) return setNote(r.message);
+    put(r.value as Light);
+    setChosen(r.value.id);
+  }
+  async function remove(l: Light) {
+    if (!(await confirm({ title: `Remove ${l.fields.name || "this light"}?`, message: "It stays in published versions.", confirm: "Remove", danger: true }))) return;
+    const r = await removePart(scope, "lights", saved.current.get(l.id) ?? l);
+    if (!r.ok) return setNote(r.message);
+    saved.current.delete(l.id);
+    setLights((all) => all.filter((x) => x.id !== l.id));
+    if (chosen === l.id) setChosen(null);
+  }
+  async function saveIllumination(v: number) {
+    if (v === loaded.fields.illumination) return;
+    const r = await saveLevel(scope, loaded, { illumination: v });
+    if (!r.ok) { setIllumination(loaded.fields.illumination); return setNote(r.message); }
+    setLoaded(r.value);
+  }
+
+  const down = (e: PointerEvent<SVGSVGElement>) => {
+    svg.current?.setPointerCapture(e.pointerId);
+    // The old editor: the right button pans; the left is the layer's tool.
+    if (e.button === 2) { drag.current = { kind: "pan", x: e.clientX, y: e.clientY }; return; }
+    if (e.button !== 0) return;
+    const on = (e.target as Element).closest?.("[data-light]")?.getAttribute("data-light");
+    if (on) { setChosen(on); drag.current = { kind: "light", id: on, moved: false }; return; }
+    const at = feetAt(e);
+    if (at) void place(at);
+  };
+  const move = (e: PointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (d.kind === "pan") { view.panBy(e.clientX - d.x, e.clientY - d.y); drag.current = { ...d, x: e.clientX, y: e.clientY }; return; }
+    const at = feetAt(e);
+    if (!at) return;
+    d.moved = true;
+    setLights((all) => all.map((l) => (l.id === d.id ? { ...l, fields: { ...l.fields, at } } : l)));
+  };
+  const up = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.kind !== "light" || !d.moved) return;
+    const now = lights.find((l) => l.id === d.id);
+    if (now) void change(now, { at: now.fields.at });
+  };
+  const key = (e: KeyboardEvent<SVGSVGElement>) => {
+    const step = e.shiftKey ? 200 : 60;
+    const keys: Record<string, () => void> = {
+      "+": () => view.zoomBy(1.25), "=": () => view.zoomBy(1.25), "-": () => view.zoomBy(1 / 1.25), "0": view.fit,
+      ArrowLeft: () => view.panBy(step, 0), ArrowRight: () => view.panBy(-step, 0), ArrowUp: () => view.panBy(0, step), ArrowDown: () => view.panBy(0, -step),
+    };
+    const k = keys[e.key];
+    if (!k) return;
+    e.preventDefault();
+    k();
+  };
+
+  // A light's settings: the chosen light's, or the tool's for new lights.
+  const editing: LightTool = picked ? { kind: picked.fields.kind, radius: picked.fields.radius, angle: picked.fields.angle, spread: picked.fields.spread, flicker: picked.fields.flicker } : tool;
+  const set = (changes: Partial<LightTool>) => (picked ? void change(picked, changes) : setTool({ ...tool, ...changes }));
+
+  return (
+    <div className="relative h-full min-h-[480px] w-full overflow-hidden" style={{ background: shown("Background") ? level.fields.background : undefined }}>
+      <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key}
+        aria-label={`${locationName}: the map, to light it. Click to place a light; drag a light to move it. Scroll or press plus and minus to zoom, right-drag or use the arrows to pan, 0 for the whole map.`}
+        className="absolute inset-0 h-full w-full touch-none cursor-crosshair focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+        onContextMenu={(e) => e.preventDefault()} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        {image && shown("Map") && <image href={mapUrl} width={W} height={H} />}
+        {image && <SoftLight lights={lights} walls={walls} perFoot={perFoot} view={{ width: W, height: H }} illumination={illumination} hidden={!shown("Lighting")} />}
+        {image && shown("Lighting") && lights.map((l) => {
+          const at = { x: l.fields.at.x * perFoot, y: l.fields.at.y * perFoot }, r = l.fields.radius * perFoot, mine = l.id === chosen;
+          const outline = { fill: "none", stroke: "rgb(253,224,71)", strokeOpacity: 0.6, strokeWidth: stroke, strokeDasharray: `${stroke * 4} ${stroke * 4}`, pointerEvents: "none" as const };
+          return (
+            <g key={l.id} data-light={l.id} className="cursor-move">
+              {mine && (l.fields.kind === "cone" ? <path d={conePath(at, r, l.fields.angle, l.fields.spread)} {...outline} /> : <circle cx={at.x} cy={at.y} r={r} {...outline} />)}
+              <circle cx={at.x} cy={at.y} r={stroke * 6} fill={l.fields.on ? l.fields.colour : "#555"} stroke={mine ? "white" : "black"} strokeWidth={stroke * 1.5} />
+              <title>{l.fields.name || "Light"}</title>
+            </g>
+          );
+        })}
+      </svg>
+
+      <div className="pointer-events-none absolute inset-y-5 left-5 flex w-[340px] max-w-[calc(100%-40px)] flex-col gap-3">
+        <header className="pointer-events-auto flex flex-col gap-2 rounded-[8px] border border-line bg-surface-1/95 px-4 py-3">
+          <Link href={back} className="text-small text-fg-secondary no-underline hover:text-fg">← {locationName}</Link>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="m-0 text-heading text-fg">{level.fields.name}</h1>
+            <Button onClick={() => router.push(back)}>Done</Button>
+          </div>
+        </header>
+
+        <nav aria-label="Layers" className="pointer-events-auto flex min-h-0 shrink-0 flex-col overflow-auto rounded-[8px] border border-line bg-surface-1/95 py-2">
+          <h2 className="m-0 px-4 pb-1 text-small font-semibold text-fg-secondary">Layers</h2>
+          <ul className="m-0 list-none p-0">
+            {EDITOR_LAYERS.map(({ name, here }) => (
+              <li key={name} className={`flex items-center gap-1 px-2 ${layer === name ? "bg-surface-2" : ""}`}>
+                <button type="button" aria-pressed={here ? shown(name) : undefined} disabled={!here}
+                  onClick={() => setHidden((h) => { const n = new Set(h); if (n.has(name)) n.delete(name); else n.add(name); return n; })}
+                  title={here ? (shown(name) ? `Hide ${name}` : `Show ${name}`) : "Not drawn here yet"} aria-label={here ? `${shown(name) ? "Hide" : "Show"} ${name}` : `${name}: not drawn here yet`}
+                  className="w-7 rounded-[4px] border-0 bg-transparent py-0.5 text-fg-secondary disabled:opacity-40">{here && !shown(name) ? "○" : "◉"}</button>
+                <button type="button" onClick={() => setLayer(name)} aria-current={layer === name ? "true" : undefined}
+                  className={`flex-1 border-0 bg-transparent py-0.5 text-left text-small ${layer === name ? "font-semibold text-fg" : "text-fg-secondary"}`}>{name}</button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <section aria-label={`${layer} layer`} className="pointer-events-auto flex min-h-0 flex-col gap-3 overflow-auto rounded-[8px] border border-line bg-surface-1/95 px-4 py-3">
+          <h2 className="m-0 text-small font-semibold text-fg">{layer} layer</h2>
+          {layer !== "Lighting" ? (
+            <p className="m-0 text-small text-fg-secondary">
+              {layer === "Map" || layer === "Background" ? "Shown here; changed on the level page for now." : "Edited on the level page for now."}{" "}
+              <Link href={levelPage}>Open the level page</Link>
+            </p>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1 text-small text-fg">
+                <span className="flex justify-between"><span>Global illumination</span><span className="text-fg-secondary">{illuminationWords(illumination)}</span></span>
+                <input type="range" min={0} max={100} value={Math.round(illumination * 100)} aria-label="Global illumination"
+                  onChange={(e) => setIllumination(Number(e.target.value) / 100)}
+                  onPointerUp={(e) => void saveIllumination(Number(e.currentTarget.value) / 100)} onKeyUp={(e) => void saveIllumination(Number(e.currentTarget.value) / 100)} />
+                <span className="flex justify-between text-fg-secondary"><span>dark</span><span>bright</span></span>
+              </label>
+
+              <div className="flex flex-col gap-2 border-t border-line pt-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="m-0 text-small font-semibold text-fg">{picked ? (picked.fields.name || "This light") : "New lights"}</h3>
+                  {picked && <button type="button" onClick={() => setChosen(null)} className="border-0 bg-transparent text-small text-fg-secondary">Done with it</button>}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-small text-fg">
+                  <select aria-label="Light kind" value={editing.kind} onChange={(e) => set({ kind: e.target.value as LightTool["kind"] })} className="rounded-[4px] border border-line bg-surface-2 px-1 py-0.5 text-fg">
+                    {LIGHT_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                  </select>
+                  <Num label="Light range" unit="ft" value={editing.radius} min={1} step={5} onCommit={(n) => set({ radius: n })} />
+                  {editing.kind === "cone" && <>
+                    <Num label="Light direction" unit="°" value={editing.angle} min={-360} max={360} step={15} onCommit={(n) => set({ angle: n })} />
+                    <Num label="Light spread" unit="°" value={editing.spread} min={5} max={360} step={5} onCommit={(n) => set({ spread: n })} />
+                  </>}
+                  <label className="flex items-center gap-1"><input type="checkbox" aria-label="Flicker" checked={editing.flicker} onChange={(e) => set({ flicker: e.target.checked })} /> Flicker</label>
+                </div>
+                {!picked && <p className="m-0 text-small text-fg-secondary">Click the map to place a light.</p>}
+              </div>
+
+              <div className="flex flex-col gap-1 border-t border-line pt-3">
+                <h3 className="m-0 text-small font-semibold text-fg">{lights.length ? `Lights (${lights.length})` : "No lights yet"}</h3>
+                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                  {lights.map((l) => (
+                    <li key={l.id} className={`grid grid-cols-[auto_1fr_auto] items-center gap-x-2 rounded-[4px] px-1 py-0.5 ${l.id === chosen ? "bg-surface-2" : ""}`}>
+                      <input type="checkbox" aria-label={`${l.fields.name || "Light"} on`} title="On / off" checked={l.fields.on} onChange={(e) => void change(l, { on: e.target.checked })} />
+                      <NameField value={l.fields.name} onRename={(name) => void change(l, { name })} />
+                      <button type="button" onClick={() => void remove(l)} aria-label={`Remove ${l.fields.name || "light"}`} className="border-0 bg-transparent text-small text-danger">Remove</button>
+                      <button type="button" onClick={() => setChosen(l.id)} className="col-start-2 border-0 bg-transparent p-0 text-left text-small text-fg-secondary" title="Select it">{lightWords(l.fields)}{l.fields.on ? "" : " (off)"}</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+          {note && <p role="alert" className="m-0 text-small text-danger">{note}</p>}
+        </section>
+      </div>
+      <div className="absolute bottom-5 right-5"><ZoomControls view={view} /></div>
+    </div>
+  );
+}
+
+/** A number saved when it's left or Enter is pressed; out of range, it goes back. */
+function Num({ label, unit, value, onCommit, min, max, step }: { label: string; unit: string; value: number; onCommit: (n: number) => void; min?: number; max?: number; step?: number }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = Number(text);
+    if (text.trim() === "" || !Number.isFinite(n) || (min !== undefined && n < min) || (max !== undefined && n > max)) return setText(String(value));
+    if (n !== value) onCommit(n);
+  };
+  return (
+    <span className="flex items-center gap-1">
+      <input type="number" aria-label={label} title={label} value={text} min={min} max={max} step={step} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()}
+        className="w-16 rounded-[4px] border border-line bg-surface-2 px-1 py-0.5 text-fg" />
+      <span className="text-fg-secondary">{unit}</span>
+    </span>
+  );
+}
+
+/** A light's name, saved when it's left or Enter is pressed. */
+function NameField({ value, onRename }: { value: string; onRename: (name: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const commit = () => { if (text.trim() !== value) onRename(text.trim()); };
+  return <input aria-label="Light name" placeholder="Light" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()}
+    className="min-w-0 flex-1 rounded-[4px] border border-line bg-surface-2 px-1 py-0.5 text-small text-fg" />;
+}

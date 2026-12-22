@@ -20,7 +20,7 @@ export default async function WorldArea({ children, params }: { children: ReactN
   // W1–W2: the spine's views, laid out as Figma's frames: without the world's navigation and header; Location's
   // map edge to edge.
   const spine = [`/worlds/${w}`, `/worlds/${w}/maps/new`];
-  const flush = [`/worlds/${w}/maps/*`, `/worlds/${w}/maps/levels/*/scale`];
+  const flush = [`/worlds/${w}/maps/*`, `/worlds/${w}/maps/levels/*/scale`, `/worlds/${w}/maps/levels/*/edit`];
   const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w, home.value.unmapped, home.value.unlit) : null;
   return (
     <>

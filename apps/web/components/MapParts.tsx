@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type DiscoverySpot, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
-import { blockers, litArea } from "@wanderlust/engine/structureLines";
+import { blockers, brightness, lightAt, litArea } from "@wanderlust/engine/structureLines";
 import type { Point } from "@wanderlust/engine/mapScale";
 import { StructureShapes } from "./Structures";
 
@@ -63,14 +63,58 @@ export function TileShapes({ tiles, images, perFoot, stroke, chosen, placing }: 
   );
 }
 
+/**
+ * W3: the darkness and the lights' glow, drawn from the engine's brightness so nothing has a hard edge (Loren,
+ * 2026-12-22: "no hard edges, even for directional lights"): sampled over the map, smoothed as it's scaled up, and
+ * blurred a little so walls cast soft shadows. What's drawn is what the platform computes.
+ */
+export function SoftLight({ lights, walls, perFoot, view, illumination, hidden }: {
+  lights: Light[]; walls: Structure[]; perFoot: number; view: { width: number; height: number }; illumination: number; hidden?: boolean;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  const on = useMemo(() => {
+    const stops = blockers(walls.map((w) => ({ ...w.fields, a: w.fields.a, b: w.fields.b })), "light");
+    return lights.filter((l) => l.fields.on).map((l) => ({ l: l.fields, area: litArea(l.fields, stops) }));
+  }, [lights, walls]);
+  const feet = { w: view.width / perFoot, h: view.height / perFoot };
+  const cols = Math.max(1, Math.round(feet.w >= feet.h ? 192 : (192 * feet.w) / feet.h)), rows = Math.max(1, Math.round(feet.h >= feet.w ? 192 : (192 * feet.h) / feet.w));
+  useEffect(() => {
+    if (illumination >= 1 && !on.length) return setUrl(null);
+    const c = document.createElement("canvas");
+    c.width = cols; c.height = rows;
+    const g = c.getContext("2d");
+    if (!g) return;
+    const img = g.createImageData(cols, rows);
+    const tint = on.map(({ l }) => [parseInt(l.colour.slice(1, 3), 16), parseInt(l.colour.slice(3, 5), 16), parseInt(l.colour.slice(5, 7), 16)] as const);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const p = { x: ((x + 0.5) * feet.w) / cols, y: ((y + 0.5) * feet.h) / rows };
+      const dark = 0.7 * (1 - brightness(p, illumination, on));
+      // The lights' warm glow, fading as their light does.
+      let gr = 0, gg = 0, gb = 0, glow = 0;
+      on.forEach(({ l, area }, i) => { const v = lightAt(l, p, area); if (v > 0) { const t = tint[i]!; gr += t[0] * v; gg += t[1] * v; gb += t[2] * v; glow += v; } });
+      const ga = Math.min(1, glow) * 0.18, a = ga + dark * (1 - ga), k = (y * cols + x) * 4;
+      if (glow > 0) { img.data[k] = gr / glow; img.data[k + 1] = gg / glow; img.data[k + 2] = gb / glow; }
+      img.data[k + 3] = Math.round(a * 255);
+      if (a > 0 && glow > 0) { const m = ga / a; img.data[k] *= m; img.data[k + 1] *= m; img.data[k + 2] *= m; }
+    }
+    g.putImageData(img, 0, 0);
+    setUrl(c.toDataURL());
+  }, [on, illumination, cols, rows, feet.w, feet.h]);
+  if (!url || hidden) return null;
+  const blur = view.width / cols;
+  return (
+    <g pointerEvents="none">
+      <defs><filter id="soft-light" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation={blur * 0.8} /></filter></defs>
+      <image href={url} width={view.width} height={view.height} preserveAspectRatio="none" filter="url(#soft-light)" className="soft-light" />
+    </g>
+  );
+}
+
 /** Map effects, the darkness with what the lights light, and the lights' markers: over the walls. */
 export function LightAndEffects({ parts, walls, perFoot, view, illumination, stroke, font, chosen, placing, markers }: {
   parts: Parts; walls: Structure[]; perFoot: number; view: { width: number; height: number }; illumination: number;
   stroke: number; font: number; chosen: Chosen; placing: { a: Point; b: Point } | null; markers: boolean;
 }) {
-  const stops = blockers(walls.map((w) => ({ ...w.fields, a: w.fields.a, b: w.fields.b })), "light");
-  const lit = parts.lights.filter((l) => l.fields.on).map((l) => ({ l, area: litArea(l.fields, stops).map((p) => `${p.x * perFoot},${p.y * perFoot}`).join(" ") }));
-  const dark = (1 - illumination) * 0.7;
   const gap = font * 1.2;
   return (
     <g className="light-and-effects" pointerEvents="none">
@@ -81,10 +125,6 @@ export function LightAndEffects({ parts, walls, perFoot, view, illumination, str
         <pattern id="fx-dots" width={gap} height={gap} patternUnits="userSpaceOnUse">
           <circle cx={gap / 2} cy={gap / 2} r={stroke * 1.2} fill="white" opacity={0.8} />
         </pattern>
-        <mask id="unlit">
-          <rect width={view.width} height={view.height} fill="white" />
-          {lit.map(({ l, area }) => <polygon key={l.id} points={area} fill="black" />)}
-        </mask>
       </defs>
       {parts.effects.map((e) => {
         const r = e.fields.area ? box(e.fields.area.a, e.fields.area.b) : null;
@@ -102,10 +142,7 @@ export function LightAndEffects({ parts, walls, perFoot, view, illumination, str
           </g>
         );
       })}
-      {dark > 0 && <rect width={view.width} height={view.height} fill="black" opacity={dark} mask="url(#unlit)" />}
-      {lit.map(({ l, area }) => (
-        <polygon key={l.id} points={area} fill={l.fields.colour} opacity={0.18} className={l.fields.flicker ? "flicker" : undefined} />
-      ))}
+      <SoftLight lights={parts.lights} walls={walls} perFoot={perFoot} view={view} illumination={illumination} />
       {markers && parts.lights.map((l) => {
         const picked = chosen?.kind === "light" && chosen.id === l.id;
         return (
