@@ -51,11 +51,11 @@ Anything that would block the first session (GP9) shows as a warning on the step
 | 2. What my game is made of, starting with the character | SD2, SD11 | the domain model, opening on the character kind | the character's data; then the kinds, their data, how they relate, their events; the platform's own concepts and events | the character kind has data, and at least one kind of my own |
 | 3. How characters advance | SD8 | advancement | what can advance, and how | the structure exists |
 | 4. Write a rule | SD3, SD7 | the rule | the events it can react to; the values in scope; the rule in plain words; for an action, its requirements and the explanation players will see | a rule exists |
-| 5. Prove it with an example | SD4, SD6 | the same rule | each example passing or failing, and why; once they pass, "See it in a session" (SD6) beside the rule | every rule has a passing example |
+| 5. Prove it with an example | SD4, SD6 | the same rule | each example passing or failing, and why; once they pass, "Try it" (SD6) beside the rule, opening the system's sandbox (no world, campaign or players) | every rule has a passing example |
 
-### Change a system that's in play (SD9)
+### Release a change to a system GMs use (SD9)
 
-No journey: a notice in the view being changed. **When it appears:** a designer opens a system that campaigns are using. **What it shows:** the campaigns using it and their next sessions (live at once where no players are present; the GM chooses "now or next session" where they are), with "Try it in a session" (SD6). **Done when:** the change is saved and every affected GM has been told.
+No journey: a notice in the view being changed (Loren, 2026-12-22: "Yes, update them to match"). **When it appears:** a designer opens a shared system that worlds use. **What it shows:** how many worlds use it (never their campaigns or sessions, which are the GMs'), with "Try it" (SD6) and "Release". **Done when:** the change is released as a new version with a line on what changed, and each GM using it is told; each GM chooses when their world takes it (now or next session).
 
 ## GM preparing
 
