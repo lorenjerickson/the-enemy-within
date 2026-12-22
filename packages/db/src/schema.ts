@@ -14,6 +14,7 @@ import {
   foreignKey,
   index,
   integer,
+  json,
   jsonb,
   numeric,
   pgEnum,
@@ -68,6 +69,22 @@ export const invitation = pgTable("invitation", {
   createdAt: created(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+});
+
+// ── V1: system designers' own systems ──────────────────────────────────────────
+
+/** V1: a system a designer made, as its whole bundle; only its owner sees it until sharing (V8). */
+export const designedSystem = pgTable("designed_system", {
+  id: text("id").primaryKey(),
+  ownerUserId: uuid("owner_user_id").notNull().references(() => appUser.id),
+  name: text("name").notNull(),
+  /** json, not jsonb: a bundle's key order is meaningful (a rule's `let` steps run in order). */
+  bundle: json("bundle").notNull(),
+  /** The system it was started from (id and name), shown only. */
+  startedFrom: jsonb("started_from"),
+  revision: integer("revision").notNull(),
+  createdAt: created(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ── Worlds, campaigns, runs, layers (D7, D8) ─────────────────────────────────────────────────────────────────────

@@ -57,7 +57,7 @@ export const LayerKind = z.enum(["world", "campaign", "run"]);
 export type LayerKind = z.infer<typeof LayerKind>;
 
 /** An account's roles (G0b M1). */
-export const AccountRole = z.enum(["player", "gm", "admin", "spectator"]);
+export const AccountRole = z.enum(["player", "gm", "admin", "spectator", "designer"]);
 export type AccountRole = z.infer<typeof AccountRole>;
 
 /** A run's status (G0b M9, M11). */

@@ -6,6 +6,7 @@
 import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunEvent, type RunState } from "@wanderlust/engine/run";
 import type { MediaRepository, MediaState } from "./media.ts";
 import { today, type UsageDay, type UsageRepository } from "./usage.ts";
+import type { StoredSystem, SystemsRepository } from "./systems.ts";
 import { digest, runStatusOf, type Appended, type AppendRequest, type Recorded, type RunsRepository, type Snapshot } from "./runs.ts";
 import {
   ArtifactFields,
@@ -859,5 +860,25 @@ export function inMemoryRepositories() {
     },
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring), runs: runsRepo, media, usage };
+  // V1: system designers' own systems.
+  const sysRows = new Map<string, StoredSystem>();
+  const systems: SystemsRepository = {
+    async mine(ownerId) { return [...sysRows.values()].filter((x) => x.ownerId === ownerId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((x) => structuredClone(x)); },
+    async byId(ownerId, id) { const x = sysRows.get(id); return x && x.ownerId === ownerId ? structuredClone(x) : undefined; },
+    async create(s) {
+      const now = new Date(), row = { ...structuredClone(s), revision: 1, createdAt: now, updatedAt: now };
+      sysRows.set(s.id, row);
+      return structuredClone(row);
+    },
+    async change(ownerId, id, revision, to) {
+      const x = sysRows.get(id);
+      if (!x || x.ownerId !== ownerId) throw notFound("There's no such system.");
+      if (x.revision !== revision) throw conflict("This system was changed since you opened it. Reload to see the change.");
+      const row = { ...x, ...(to.name !== undefined ? { name: to.name } : {}), ...(to.bundle ? { bundle: structuredClone(to.bundle) } : {}), revision: x.revision + 1, updatedAt: new Date() };
+      sysRows.set(id, row);
+      return structuredClone(row);
+    },
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs: runsRepo, media, usage, systems };
 }

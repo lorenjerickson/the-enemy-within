@@ -20,6 +20,8 @@ export const has = (a: Pick<Account, "roles" | "removedAt"> | undefined, role: A
 export function grantRefusal(by: Account, target: Account, role: AccountRole): Refusal | undefined {
   if (target.removedAt) return no("removed", "That account has been removed.");
   if (role === "admin") return has(by, "admin") ? undefined : no("admin-only", "Only an admin can grant admin.");
+  // V1 (Loren, 2026-12-22: "new system designer role"): given by admin, as admin is.
+  if (role === "designer") return has(by, "admin") ? undefined : no("admin-only", "Only an admin can make someone a system designer.");
   return has(by, "gm") || has(by, "admin") ? undefined : no("gm-only", "Only a GM or an admin can grant roles.");
 }
 
@@ -32,6 +34,7 @@ export function revokeRefusal(by: Account, target: Account, role: AccountRole, a
     if (!has(by, "admin")) return no("admin-only", "Only an admin can take the GM role.");
     return by.id === target.id ? no("own-gm", "An admin can't take their own GM role.") : undefined;
   }
+  if (role === "designer") return has(by, "admin") ? undefined : no("admin-only", "Only an admin can take the system designer role.");
   if (role === "admin") {
     if (!has(by, "admin")) return no("admin-only", "Only an admin can take the admin role.");
     return has(target, "admin") && admins <= 1 ? no("last-admin", "There must always be an admin.") : undefined;

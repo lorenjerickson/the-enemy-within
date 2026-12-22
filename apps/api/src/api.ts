@@ -1,3 +1,4 @@
+import { V1_CONTROLLERS } from "./v1.systems.ts";
 import "reflect-metadata";
 import { Controller, Get, Module, type Type } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
@@ -51,7 +52,7 @@ export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
   @Module({
     imports: [CqrsModule.forRoot()],
-    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...F2A_CONTROLLERS, ...F2B_CONTROLLERS, ...F2D_CONTROLLERS, ...F2E_CONTROLLERS, ...F2F_CONTROLLERS, ...F3A_CONTROLLERS, ...F3C_CONTROLLERS, SystemController, SightController, ...F4A_CONTROLLERS, ...F4B_CONTROLLERS, ...F4C_CONTROLLERS, ...F5A_CONTROLLERS, ...F5B_CONTROLLERS, ...F5E_CONTROLLERS, ...U3_CONTROLLERS, ...W1_CONTROLLERS, ...controllers],
+    controllers: [HealthController, ...G2_CONTROLLERS, ...G3_CONTROLLERS, ...G4_CONTROLLERS, ...G6_CONTROLLERS, ...F1_CONTROLLERS, ...F2A_CONTROLLERS, ...F2B_CONTROLLERS, ...F2D_CONTROLLERS, ...F2E_CONTROLLERS, ...F2F_CONTROLLERS, ...F3A_CONTROLLERS, ...F3C_CONTROLLERS, SystemController, SightController, ...F4A_CONTROLLERS, ...F4B_CONTROLLERS, ...F4C_CONTROLLERS, ...F5A_CONTROLLERS, ...F5B_CONTROLLERS, ...F5E_CONTROLLERS, ...U3_CONTROLLERS, ...W1_CONTROLLERS, ...V1_CONTROLLERS, ...controllers],
     providers: [
       DraftsGateway,
       RunsGateway,
