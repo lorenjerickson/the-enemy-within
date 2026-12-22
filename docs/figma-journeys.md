@@ -563,3 +563,51 @@ The slice is built on `slice/w2-location`, off `main`, and isn't merged without 
 1. Lift the freeze for W2.
 2. W2 ends at Location, with lighting as W3.
 3. Map generation waits for its own slice.
+
+## Proposed: slice W3, add illumination in the map editor (2026-12-22; for Loren, before any code)
+
+**The outcome:** on Location, "Add illumination" opens the map editor, which is frame 4 on page 1, already on the Lighting layer. There the GM:
+- sets the map's overall light, from dark to bright;
+- places light sources by clicking the map;
+- changes each one's range, direction, spread and flicker, and switches it on or off;
+- clicks Done to go back to Location.
+
+Once a light is on the map, Location's notice is gone. World home and the guide show "Add illumination" as done, and "Who and what lives there" comes next.
+
+**What's built:**
+1. **The map editor** (`/worlds/<w>/maps/levels/<id>/edit`):
+   - **Map:** it fills the screen over its background, panning and zooming as Location does (rule 9). The old map's right-button pan is kept, because the left button places and moves lights.
+   - **Header:** a header card with the location's name, its scale chip, a "← Location" link and Done.
+   - **Layers panel:** the old app's panel, docked on the left (the guide is in the right drawer). It lists the layers top first, as the old app does, each with show or hide, and opens on Lighting.
+   - **The other layers in W3:** they're listed and can be shown or hidden. Their editors say "Edited on the level page for now", with a link there. They aren't rebuilt in this slice.
+2. **The Lighting layer**, as in the old app (`LightingEditor.tsx`):
+   - **Overall light:** the "Global illumination" slider, from dark to bright, shown live on the map and saved when you let go.
+   - **The tool for new lights:**
+     - point or directional;
+     - range, in feet;
+     - direction and spread, for directional lights only;
+     - flicker.
+     "Click the map to place a light" uses these settings.
+   - **On the map:** each light is drawn with its range and cone. Drag a light to move it; click it to select it and change it.
+   - **The lights list:** each light with on or off, its name, and remove. Remove asks first, in the app's dialog.
+3. **The notices:** Location's "Add illumination" and World home's "… has no lighting yet" open the map editor, not the level page.
+4. **Pan and zoom:** the code shared with Location and Set the scale (`useMapView`, `ZoomControls`).
+
+**No new data:** lights, their fields (kind, at, radius, angle, spread, colour, flicker, on, name) and the level's illumination already exist in the API (F4c). The domain and API counting from W2 already treats a placed light as lighting done. So W3 is web only, with tests for the editor's word and number helpers.
+
+**Differences from the old app, for Loren:**
+- **Kind names:** the new app calls a directional light a "cone". The editor says "directional", as the old app did.
+- **Units:** range is in feet, where the old app used grid squares (scale is measured, not counted in squares).
+- **Colour:** each light has a colour in the new app's data. The old editor had no colour control, so W3 shows none and new lights use the default warm colour.
+
+**Ends here** (to keep it one slice):
+- **The other 13 layers:** their editors in the map editor, one slice or more each later; the level page keeps them meanwhile.
+- **"See it as the party will"** and the token's view of the lighting come in a later slice, with placing a character.
+- **Sight and fog in play:** unchanged.
+
+**Checks:** the same as W1 and W2:
+- typecheck, the dependency check, tests and build;
+- a walkthrough in your browser pane at 1920 and 2560, on Harbour Ward only, comparing the editor with frame 4;
+- one independent UX check.
+
+**Bounds:** 5 points of the 5-hour limit, starting from today's reading.
