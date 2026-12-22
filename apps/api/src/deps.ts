@@ -1,9 +1,9 @@
-import type { AccountsRepository, AuthoringRepository, MediaRepository, RunsRepository, ScopesRepository, UsageRepository } from "@wanderlust/services";
+import type { AccountsRepository, AuthoringRepository, MediaRepository, RunsRepository, ScopesRepository, SystemsRepository, UsageRepository } from "@wanderlust/services";
 
 /** What the API is built from, so tests can give it in-memory stores and their own token keys. */
 export type Repos = {
   accounts: AccountsRepository; scopes: ScopesRepository; authoring: AuthoringRepository; runs: RunsRepository;
-  media: MediaRepository; usage: UsageRepository;
+  media: MediaRepository; usage: UsageRepository; systems: SystemsRepository;
 };
 export type Settings = { firstAdminEmail: string | null; appBaseUrl: string };
 export const REPOS = Symbol("repos");

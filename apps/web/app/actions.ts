@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Role } from "@wanderlust/contracts";
+import type { Role, SystemView } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 
 /** What a form shows after its action: a message, or the error the API gave (API-3's message is for the screen). */
@@ -40,6 +40,16 @@ export async function createWorldOnSystem(_: Outcome, f: FormData): Promise<Outc
   redirect(`/worlds/${r.value.id}`);
 }
 
+/** V1: New system: from a starting point, or from nothing; opens the new system's view. */
+export async function createSystem(_: Outcome, f: FormData): Promise<Outcome> {
+  const name = text(f, "name"), from = text(f, "from");
+  if (!name) return { error: "Please give the system a name." };
+  const r = await (await api()).designer.create({ name, ...(from && from !== "nothing" ? { from } : {}) });
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath("/systems");
+  redirect(`/systems/${r.value.id}`);
+}
+
 export async function invite(_: Outcome, f: FormData): Promise<Outcome> {
   const roles = f.getAll("roles").map(String) as ("player" | "gm" | "spectator")[];
   const name = text(f, "name"), email = text(f, "email");
@@ -67,4 +77,12 @@ export async function changeRole(_: Outcome, f: FormData): Promise<Outcome> {
   if (!r.ok) return failed(r);
   revalidatePath("/users");
   return {};
+}
+
+/** V1: a system's attributes, in order, checked whole by the API; the refusal (each problem on its own line) comes back to show. */
+export async function setSystemAttributes(systemId: string, attributes: string[], revision: number): Promise<{ view?: SystemView; problems?: string[] }> {
+  const r = await (await api()).designer.setAttributes(systemId, attributes, revision);
+  if (!r.ok) return { problems: r.error.message.split("\n") };
+  revalidatePath(`/systems/${systemId}`, "layout");
+  return { view: r.value };
 }

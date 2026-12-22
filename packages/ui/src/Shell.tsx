@@ -35,10 +35,12 @@ export function AppBar({ destinations, link: Link = "a", start, context, end }: 
   );
 }
 
-export type NavItemProps = { label: string; href: string; icon?: IconName; count?: number; current?: boolean; link?: LinkComponent };
+export type NavItemProps = { label: string; href: string; icon?: IconName; count?: number; current?: boolean; link?: LinkComponent;
+  /** V1: a word beside the label, as Figma's "Platform" tag on a platform kind. */
+  tag?: string };
 
 /** A secondary navigation item (Figma: 32 px, the current one on surface/3 in Medium text/primary). */
-export function NavItem({ label, href, icon, count, current, link: Link = "a" }: NavItemProps) {
+export function NavItem({ label, href, icon, count, current, tag, link: Link = "a" }: NavItemProps) {
   return (
     <Link
       href={href}
@@ -51,6 +53,7 @@ export function NavItem({ label, href, icon, count, current, link: Link = "a" }:
       {icon && <Icon name={icon} className={current ? "text-fg" : "text-fg-muted"} />}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined && <span className="text-small text-fg-muted">{count}</span>}
+      {tag && <span className="rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-small text-fg-muted">{tag}</span>}
     </Link>
   );
 }

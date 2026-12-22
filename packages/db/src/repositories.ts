@@ -68,6 +68,8 @@ import {
   type MediaRepository,
   type MediaState,
   type UsageRepository,
+  type StoredSystem,
+  type SystemsRepository,
 } from "@wanderlust/services";
 import { closes, DEFAULT_START, EMPTY, fold as foldRun, gmOnly, RULES_VERSION, snapshotAfter, type RunEvent, type RunState } from "@wanderlust/engine/run";
 import { inScope, withContext, type Context } from "./tx.ts";
@@ -943,5 +945,26 @@ export function postgresRepositories(pool: pg.Pool) {
       (await c.query("SELECT to_char(day, 'YYYY-MM-DD') AS day, kind, count, bytes::float8 AS bytes FROM usage ORDER BY day, kind")).rows),
   };
 
-  return { accounts, scopes, authoring: typedByKind(authoring), runs, media, usage };
+  // V1: a designer's own systems; row security keeps each to its owner.
+  const sysOf = (r: Record<string, unknown>): StoredSystem => ({
+    id: r.id as string, ownerId: r.owner_user_id as UserId, name: r.name as string, bundle: r.bundle as Record<string, unknown>,
+    startedFrom: (r.started_from as StoredSystem["startedFrom"]) ?? null, revision: r.revision as number, createdAt: r.created_at as Date, updatedAt: r.updated_at as Date,
+  });
+  const systems: SystemsRepository = {
+    mine: (owner) => ctx({ userId: owner }, async (c) => (await c.query("SELECT * FROM designed_system ORDER BY created_at DESC")).rows.map(sysOf)),
+    byId: (owner, id) => ctx({ userId: owner }, async (c) => { const r = (await c.query("SELECT * FROM designed_system WHERE id = $1", [id])).rows[0]; return r && sysOf(r); }),
+    create: (s) => ctx({ userId: s.ownerId }, async (c) => sysOf((await c.query(
+      "INSERT INTO designed_system (id, owner_user_id, name, bundle, started_from, revision) VALUES ($1, $2, $3, $4, $5, 1) RETURNING *",
+      [s.id, s.ownerId, s.name, JSON.stringify(s.bundle), s.startedFrom ? JSON.stringify(s.startedFrom) : null])).rows[0])),
+    change: (owner, id, revision, to) => ctx({ userId: owner }, async (c) => {
+      const now = (await c.query("SELECT revision FROM designed_system WHERE id = $1 FOR UPDATE", [id])).rows[0];
+      if (!now) throw notFound("There's no such system.");
+      if (now.revision !== revision) throw conflict("This system was changed since you opened it. Reload to see the change.");
+      return sysOf((await c.query(
+        "UPDATE designed_system SET name = coalesce($2, name), bundle = coalesce($3, bundle), revision = revision + 1, updated_at = now() WHERE id = $1 RETURNING *",
+        [id, to.name ?? null, to.bundle ? JSON.stringify(to.bundle) : null])).rows[0]);
+    }),
+  };
+
+  return { accounts, scopes, authoring: typedByKind(authoring), runs, media, usage, systems };
 }

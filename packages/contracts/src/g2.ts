@@ -8,7 +8,7 @@ const Id = z.uuid();
 const Email = z.email().max(254);
 const When = z.iso.datetime();
 
-export const Role = z.enum(["player", "gm", "admin", "spectator"]);
+export const Role = z.enum(["player", "gm", "admin", "spectator", "designer"]);
 export type Role = z.infer<typeof Role>;
 
 /** Headers every call carries: the Auth0 access token, and while a GM or player is playing a character, its id (API-8). */
@@ -43,7 +43,7 @@ export type CreateWorld = z.infer<typeof CreateWorld>;
 export const CreateInvitation = z.object({
   name: z.string().trim().min(1).max(80),
   email: Email,
-  roles: z.array(Role.exclude(["admin"])).min(1).refine((r) => new Set(r).size === r.length, "each role once"),
+  roles: z.array(Role.exclude(["admin", "designer"])).min(1).refine((r) => new Set(r).size === r.length, "each role once"),
 });
 export type CreateInvitation = z.infer<typeof CreateInvitation>;
 export const Invitation = z.object({
