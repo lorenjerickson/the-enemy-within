@@ -162,6 +162,10 @@ Review (UX Researcher and UX Architect, one sonnet agent, from the page descript
 
 ## Page 3: Journey: After the session
 
+**Accepted by Loren, 2026-12-22 ("very good, now \"at the table\"").** The two questions are settled as drawn:
+1. Each player's version is the shared recap plus what only their character knew (GA6, Loren's earlier confirmation).
+2. The example data stands: Maya plays Wren Ashdown, Jonas plays Ilse, Sam plays Tobin Reed.
+
 Page: https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust?node-id=3061-1613. Flows start at Recap (the GM) and Recap (player). Built 2026-12-22 after Loren's "go". The same rules apply:
 - a new page only, built from the design system only;
 - 12 px minimum text;
