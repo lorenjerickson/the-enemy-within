@@ -285,4 +285,51 @@ Gaps in the design system:
 - no dice, fog or sight components (the dice are drawn shapes, and the sight is a dimmed overlay);
 - no journal-entry component.
 
-Review: pending.
+Review (UX Researcher and UX Architect, one sonnet agent, from four screenshots and the page description, against the player personas, PW1–PW14, PL1–PL3, Session (player) and the player strips):
+- **Fixed:**
+  1. **Moving:** my token is ringed and labelled ("Wren (you)"), with "Drag your token to move: the path and what it costs show as you drag" (PW7). "You can act now" says why.
+  2. **Sight:** what the character can't see is opaque, not faintly dimmed. Only her sight is visible (PW2).
+  3. **Action wording:**
+     - "Climb" no longer reveals the stair's harm, only "You'll be asked to roll (Saltwater: Climbing under pressure)";
+     - the suggested chain reads "Light the lantern first: you'll see the stair when you climb".
+  4. **Roll requests:** they say what is rolled ("one die, as Saltwater's rule asks") and who sees it. The blind request adds "Neither the dice nor the result are shown to you".
+  5. **Journal:**
+     - the recap entry shows its opening line, with my addition beneath it and "Open recap" (editing stays in Recap (player));
+     - each entry has its own "Add a note" or "Edit".
+  6. **Joining late, Tobin's own data:** Tobin has his own values, items, omens and discovery.
+  7. **Joining late, the catch-up:**
+     - the handover comes first, with "Seen by you and your GM";
+     - the catch-up covers only what Tobin saw or was told, links the recap, and ends with "Hide catch-up".
+- **Left as it is, for Loren:**
+  8. **Why it happened:** it still opens in the left drawer, as an outcome does for the GM (GR8), and says it opened from Resolve. For a blind roll it shows only what the character noticed. The reviewer suggested an expandable line under Resolve instead.
+
+## Proposal: archive the old pages, then Figma is the source of truth again
+
+These are proposals only. Nothing changes in Figma or in the repository until Loren approves.
+
+**1. Archive the old inventory pages, without deleting anything.**
+- Rename the old pages to "Archive · Home", "Archive · Systems", "Archive · Worlds", "Archive · Campaigns" and "Archive · Missing", and move them after the journey pages.
+- Their frames stay exactly as they are, for reference and for the old app's importer (F8).
+- Setup stays where it is: it holds the design system (variables, text styles, Button, Chip, icons), which every journey page uses. Rename it to "Design system".
+- Undo: rename the pages back and move them to the top.
+
+**2. Close the design-system gaps the journey pages found, before any code.**
+- These parts are drawn by hand on the pages, and become components on the design-system page:
+  - top bar with switcher;
+  - guide drawer and step strip;
+  - drawer tabs;
+  - input field;
+  - list row;
+  - roster member;
+  - map token with name label;
+  - sight and fog;
+  - 3D dice;
+  - journal entry;
+  - disabled button.
+- Then swap the journey pages' hand-drawn parts for instances.
+
+**3. Then make Figma the source of truth again, once Loren approves all five journey pages.**
+- Update AGENTS.md, docs/visual-design.md and BACKLOG item W, closing step 9 and recording the approval. Figma becomes the source of truth for layout, navigation and screens, organised by journey pages, as well as its aesthetic.
+- Carry forward the deferred details: Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows.
+- Item 10 (every UI/UX choice reviewed with agents) continues for each new page or change.
+- Code starts only after that, slice by slice, from the approved journey pages.
