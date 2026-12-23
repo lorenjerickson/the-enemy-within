@@ -154,7 +154,7 @@ export function PlayerCharacter({ w, c, initial, images }: { w: string; c: strin
  * F6a1: the campaign's runs for a player: their character joins one (one at a time) or leaves it; the party of the run
  * it's in. Leaving isn't possible while a session is being played (the API's message says so).
  */
-export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; initial: MyRuns; party: Party | null }) {
+export function MyRunsPanel({ w, c, initial, party, approved = true }: { w: string; c: string; initial: MyRuns; party: Party | null; approved?: boolean }) {
   const [view, setView] = useState(initial);
   const [note, setNote] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -187,7 +187,7 @@ export function MyRunsPanel({ w, c, initial, party }: { w: string; c: string; in
             <li key={r.id}>
               <strong>{r.name}</strong> <span className="muted">{r.status === "playing" ? "being played" : r.status === "ended" ? "ended" : "not started"}{r.invited ? ", you're invited to play" : ""}</span>{" "}
               {r.mine ? <button type="button" className="secondary small" disabled={busy} onClick={() => void leave(r.name)}>Leave this run</button>
-                : !inRun && r.status !== "ended" && view.character ? <button type="button" className="small" disabled={busy} onClick={() => join(r.id)}>Join with {name}</button> : null}
+                : !inRun && r.status !== "ended" && view.character ? (approved ? <button type="button" className="small" disabled={busy} onClick={() => join(r.id)}>Join with {name}</button> : <span className="muted">Joins once the GM approves {name}</span>) : null}
             </li>
           ))}
         </ul>

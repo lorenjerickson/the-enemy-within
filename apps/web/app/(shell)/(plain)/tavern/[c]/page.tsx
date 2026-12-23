@@ -21,7 +21,7 @@ export default async function TavernCharacter({ params }: { params: Promise<{ c:
       <p><Link href="/tavern">← Tavern</Link> <span className="muted">· {it.campaignName} in {it.worldName}{it.gmName ? `, run by ${it.gmName}` : ""}</span></p>
       {/* C1c (frame 5b): only an approved character is admitted to a run; a player's change waits for the GM again. */}
       {!mine.approved && <p className="text-warning">{mine.character.fields.name} is waiting for {it.gmName ?? "the GM"} to approve it. Until then it can't come into a run. If you change it after it's approved, it waits for the GM again.</p>}
-      <MyRunsPanel w={it.worldId} c={c} initial={runs} party={party} />
+      <MyRunsPanel w={it.worldId} c={c} initial={runs} party={party} approved={mine.approved} />
       <PlayerCharacter w={it.worldId} c={c} initial={mine} images={options.images} />
     </main>
   );

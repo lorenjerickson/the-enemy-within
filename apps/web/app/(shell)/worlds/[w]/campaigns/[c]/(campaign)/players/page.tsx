@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { api, must } from "../../../../../../../../lib/api";
 import { ActionForm } from "../../../../../../../../components/ActionForm";
 import { invitePlayer, withdrawPlayer } from "../../../../../../../players-actions";
@@ -42,7 +43,7 @@ export default async function Players({ params }: { params: Promise<{ w: string;
             {players.map((p) => (
               <tr key={p.userId} className={p.status === "withdrawn" ? "muted" : undefined}>
                 <td><strong>{p.name ?? p.email}</strong>{p.name && <span className="muted"> {p.email}</span>}</td>
-                <td>{STATUS[p.status]} {day(p.status === "joined" ? p.joinedAt : p.invitedAt)}{p.status === "joined" && (p.characterName ? <> · plays <strong>{p.characterName}</strong></> : " · making their character")}</td>
+                <td>{STATUS[p.status]} {day(p.status === "joined" ? p.joinedAt : p.invitedAt)}{p.status === "joined" && (p.characterName ? <> · plays <strong>{p.characterName}</strong>{!p.approved && <> · <Link href={`/worlds/${w}/campaigns/${c}/characters`} className="text-warning">waiting for your approval</Link></>}</> : " · making their character")}</td>
                 <td>
                   {p.status === "waiting" && (
                     <>
