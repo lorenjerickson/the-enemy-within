@@ -1152,3 +1152,71 @@ Planned 2026-12-22 (Loren: "plan the lists slice"). A plan, no code: the freeze 
 5. **The rule's new condition:** "is" and "is not" a list value, chosen from the list, on what the event carries. I recommend yes, and no "is one of several" yet.
 6. **The GM's side:** the editors read the lists from the world's system now, with no visible change until V8, proven by a test. I recommend yes, so V8 doesn't have to reach into every editor.
 7. **Figma frame 9 first:** I recommend yes, as for V3.
+
+### V4 in detail: set how my system measures distance
+
+Planned 2026-12-23 (Loren: "plan V4"). A plan, no code: the freeze stays on until Loren's go. It's a thin vertical through J2 step 5. It ends where the GM's side begins: the map scale step a world shows, in my system's words.
+
+**The rule this keeps:** a map's scale is set by measuring the space one token takes up on the map, never by squares (Loren, W2: "squares are irrelevant… 5 ft"). V4 makes "5 ft" the system's own words, not the code's.
+
+**Platform physics:**
+- Distance, movement, sight and light are the platform's. The platform measures in its own base length, feet, as it does now: `pixelsPerFoot` on a level, speeds in ft/s, light radii and darkvision in ft.
+- A system only names two things: the unit it speaks in, and the space one token takes up in that unit. So V4 changes words and inputs, never physics. Every stored distance stays as it is.
+
+**Today:**
+- The bundle's `moving.feetPer` already converts ft, yd, m, mi and km for creature speeds.
+- `round.ranges.square` says "5 ft".
+- The web has `TOKEN_FEET = 5` in `lib/guide.ts`. The scale step (`W2Location.tsx`), the Map list's "Scale: one token's space = 5 ft" (`MapPages.tsx`) and the level editor's marker default (`LevelEditor.tsx`) use it.
+- The engine's `FEET_PER_SQUARE = 5` (movement, areas, auras, light, round resolution) is the platform's internal grid unit for area geometry, not a scale.
+
+**The first change, and why:** a system that speaks in metres, with a token's space of 1.5 m ("Saltwater"). It's the narrowest change a designer can see end to end: two values, one page, and the GM's scale step reading them. It touches no rule, kind or event.
+
+**What the designer sees and does:**
+1. **Distances** is a new item in the system's nav, after Lists. The page says: "Saltwater measures distance in [feet | metres | yards]" and "One token takes up [5] ft". Each change is saved at once and checked whole.
+2. **Change the unit to metres.** The token's space keeps its real size and says so: "5 ft is 1.5 m". It's rounded to a tenth, and the designer can type another value.
+3. **Set the token's space to 1.5 m.** Refusals are in words: more than 0, up to 30 m (100 ft); a number.
+4. **See it where it's used**, on the same page with no world needed. Each line is in the system's unit:
+   - "What a GM sees when they set a map's scale: Click the space one token takes up on the map (1.5 m)."
+   - "A sample character walks 1.5 m/s and runs 3 m/s" (from `moving.defaults`, converted).
+   - "Platform: the platform measures; your system names the unit."
+
+**What's behind it:**
+- **Bundle:** `distance: { unit: "ft" | "m" | "yd", tokenSpace: number }`, with tokenSpace in that unit. Turn of the Century gets `{ unit: "ft", tokenSpace: 5 }`.
+  - A system made before V4 reads Turn of the Century's when it's read, and writes it on its next save; no migration.
+  - `round.ranges.square` is left as it is (out of scope).
+- **Engine (`designer.ts`):** `distanceOf(b)` gives the unit, the token's space and its space in feet. `withDistance(b, next)` is checked whole. A unit change converts the space through `moving.feetPer`. `speedWords(b)` gives the sample character's speeds in the unit.
+- **API:** the system view gains `distance` (unit, tokenSpace, feet, words); `PUT /systems/:id/distance`; `GET /worlds/:w/home/lists` gains the world system's `distance`.
+- **Web (designer):** the Distances page and nav item, and its "where it's used" lines.
+- **Web (GM):**
+  - The scale step (`W2Location`), the Map list's scale line (`MapPages`) and the level editor's marker default (`LevelEditor`) read the token's space from the world's system, through V3b's `SystemListsProvider`, instead of `TOKEN_FEET`.
+  - The scale is still saved as `pixelsPerFoot` (the token's feet over the circle's pixels).
+  - Every world plays on Turn of the Century until sharing (V8), so a GM still sees "5 ft".
+  - A test proves the step reads the system: a world on a system of 1.5 m shows 1.5 m and saves the same `pixelsPerFoot` as 4.92 ft would.
+
+**Seen at the end:** on Distances, Saltwater speaks in metres; a token takes up 1.5 m; the scale step preview reads "(1.5 m)"; the sample character walks 1.5 m/s. In the W1 walkthrough test world, still on Turn of the Century, the scale step reads "(5 ft)" as before.
+
+**Out of scope:**
+- Other distances a GM reads in a world: light radii, darkvision, creature speeds, area sizes, action ranges and the map's measuring readout. They stay in feet until worlds play on other systems (V8), which must convert them before a GM sees a mix.
+- `FEET_PER_SQUARE`, the platform's grid unit for area geometry.
+- `round.ranges` in squares.
+- Rules on distance (no event carries one yet).
+- Units other than feet, metres and yards.
+
+**Figma:** yes, one frame before code: frame 10, "Domain model · Distances", on "Make a system of my own". It shows the nav with Distances selected, the unit chooser set to metres, "One token takes up 1.5 m" with "5 ft is 1.5 m", and the "where it's used" lines, marked Platform where they're the platform's. It's built from frame 9's components, with versions saved before and after, and needs Loren's approval before code.
+
+**Size and budget:** smaller than V3b.
+- Engine: two functions and a converter.
+- API: one route and the view.
+- Web: one page and three GM components reading the provider.
+
+Budget 4 points of the 5-hour limit, one independent UX check, branch `slice/v4-distance`.
+
+**Questions, with my recommendations:**
+1. **Units:** feet, metres and yards, the platform's own (`moving.feetPer`). I recommend yes; miles and kilometres don't fit a token.
+2. **The platform keeps measuring in feet;** the system's unit is words and inputs only. I recommend yes: nothing stored changes, and it's platform physics.
+3. **Changing the unit keeps the token's real size** (5 ft becomes 1.5 m, shown), rather than keeping the number (5 m). I recommend keeping the real size.
+4. **Where:** a Distances item in the system's nav, after Lists. I recommend yes.
+5. **The designer's visible outcome:** the "where it's used" preview (the scale step's words, the sample character's speeds) with no world needed. I recommend yes; trying it in a world waits for sharing (V8).
+6. **The GM's side now:** the scale step, the Map list's scale line and the level editor's marker read the world's system (5 ft, unchanged). Every other distance stays in feet until V8. I recommend yes.
+7. **`FEET_PER_SQUARE`** (area geometry) stays the platform's. I recommend yes.
+8. **Frame 10 in Figma** before code. I recommend yes.
