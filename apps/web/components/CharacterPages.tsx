@@ -1,13 +1,17 @@
 import Link from "next/link";
+import { buttonClasses } from "@wanderlust/ui";
 import { notFound } from "next/navigation";
 import { api, must } from "../lib/api";
 import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
-import { CharacterEditor } from "./CharacterEditor";
+import { CreatureEditor } from "./CreatureEditor";
+import { CREATURE_TYPES } from "../lib/labels";
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 import { LiveRefresh } from "./LiveRefresh";
 import { RunParty, RunRoster } from "./RunRoster";
 import { DiscoveriesHere, LearnedInRun } from "./DiscoveryPages";
 
-/** A campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
+/** A world's (C1a) or a campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
 export async function CharactersPage({ p }: { p: Place }) {
   const [characters, images] = await Promise.all([(async () => must(await (await draftsAt(p.scope)).characters.list()))(), worldImages(p.scope.worldId)]);
   const pictures = Object.fromEntries(images.map((a) => [a.id, a.url]));
@@ -23,36 +27,43 @@ export async function CharactersPage({ p }: { p: Place }) {
           {party && <RunParty key={JSON.stringify(party.members)} scope={p.scope} initial={party} />}
         </>
       )}
-      <p className="actions"><Link className="button" href={`${p.base}/characters/new`}>Add character</Link></p>
+      {!p.scope.campaignId && <p className="muted">The world&apos;s characters. Every campaign on {p.worldName} can use them.</p>}
+      <p className="actions">{p.scope.campaignId
+        ? <Link className="button" href={`${p.base}/characters/new`}>Add character</Link>
+        : <Link className={buttonClasses("primary")} href={`${p.base}/characters/new`}>New character</Link>}</p>
       {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} /> : characters.length ? (
-        <ul className="cards">
+        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
           {characters.map((c) => (
             <li key={c.id}>
-              <Link href={`${p.base}/characters/${c.id}`} className="card">
+              {/* C1a rework (frame 2b): rows; a rank always with its profession. Placement comes in C1b. */}
+              <Link href={`${p.base}/characters/${c.id}`} className="flex items-center gap-3 rounded-md px-2 py-2 no-underline hover:bg-surface-raised">
                 {c.sheet.image && pictures[c.sheet.image]
-                  ? <img src={pictures[c.sheet.image]} alt="" className="picture" />
-                  : <span className="picture placeholder">{c.creatureName}</span>}
-                <span className="card-body">
-                  <strong>{c.fields.name}</strong>
-                  <span className="muted">{c.rank ? `${c.rank.name}, ${c.creatureName}` : c.creatureName}</span>
-                  <span className="clamp">{c.card.slice(c.card.indexOf(`${c.creatureName}: `) + c.creatureName.length + 2)}</span>
+                  ? <img src={pictures[c.sheet.image]} alt="" className="size-9 rounded-full object-cover" />
+                  : <span className="flex size-9 items-center justify-center rounded-full bg-surface-raised text-small text-fg-secondary">{initials(c.fields.name)}</span>}
+                <span className="flex min-w-0 flex-col">
+                  <strong className="text-body text-fg">{c.fields.name}</strong>
+                  <span className="text-small text-fg-muted">{[c.rank ? `${c.rank.name}, ${c.rank.profession}` : "No profession", CREATURE_TYPES[c.sheet.type], ...(p.scope.campaignId ? [] : ["not placed"])].join(" · ")}</span>
                 </span>
               </Link>
             </li>
           ))}
         </ul>
-      ) : <p className="muted">{p.scope.runId ? "No characters in this run yet. The campaign's come in with the campaign version the run plays (update the run on the Runs tab), or add one here." : "No characters yet. A character is built on one of the campaign's creatures."}</p>}
+      ) : <p className="muted">{p.scope.runId ? "No characters in this run yet. The campaign's come in with the campaign version the run plays (update the run on the Runs tab), or add one here." : p.scope.campaignId ? "No characters yet. A character is built on one of the campaign's creatures." : "No characters yet."}</p>}
+      {!p.scope.campaignId && <p className="muted">Creatures are in the <Link href={`${p.base}/creatures`}>Bestiary</Link>. A new character starts from one and is its own after that.</p>}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </section>
   );
 }
 
-/** One character's page, or a new one's (id null), with the campaign's creatures, ranks and professions. */
-export async function CharacterPage({ p, id }: { p: Place; id: string | null }) {
+/**
+ * One character's page, or a new one's (id null). C1a rework: it's the creature page, filled in. A new one first asks
+ * which creature to start from (the GM: any creature; Loren, 2026-12-23), then opens filled in with its values.
+ */
+export async function CharacterPage({ p, id, from }: { p: Place; id: string | null; from?: string | null }) {
   const drafts = await draftsAt(p.scope);
-  const [creatures, ranks, professions, items] = await Promise.all([
+  const [creatures, ranks, professions, items, effects, actions, images] = await Promise.all([
     (async () => must(await drafts.creatures.list()))(), (async () => must(await drafts.ranks.list()))(), (async () => must(await drafts.professions.list()))(),
-    (async () => must(await drafts.items()))(),
+    (async () => must(await drafts.items()))(), (async () => must(await drafts.effects.list()))(), (async () => must(await drafts.actions.list()))(), worldImages(p.scope.worldId),
   ]);
   let character = null;
   if (id) {
@@ -60,14 +71,30 @@ export async function CharacterPage({ p, id }: { p: Place; id: string | null }) 
     if (!r.ok && r.error.error === "not-found") notFound();
     character = await must(r);
   }
+  const start = character ? null : creatures.find((c) => c.id === from) ?? null;
   return (
     <section>
-      <p className="crumbs"><Link href={`${p.base}/characters`}>{p.campaignName}: characters</Link></p>
+      <p className="crumbs"><Link href={`${p.base}/characters`}>{p.campaignName ?? p.worldName}: characters</Link></p>
       <h2>{character ? character.fields.name : "New character"}</h2>
       {p.scope.runId && character && (
         <p className="muted">{character.origin === "run" ? "Made in this run." : character.origin === "changed-here" ? "Changed in this run; the campaign's is unchanged." : "As the campaign has it. Changes here are this run's only."}</p>
       )}
-      <CharacterEditor key={character?.id ?? "new"} scope={p.scope} base={p.base} url={liveUrl()} initial={character} creatures={creatures} ranks={ranks} professions={professions} items={items} />
+      {!character && !start ? (
+        creatures.length ? (
+          <form className="flex flex-wrap items-end gap-3" method="get">
+            <label className="flex flex-col gap-1 text-small text-fg-secondary">Start from a creature
+              <select name="from" className="input" defaultValue={creatures[0]!.id}>
+                {creatures.map((c) => <option key={c.id} value={c.id}>{c.fields.name}</option>)}
+              </select>
+            </label>
+            <button className={buttonClasses("primary")}>Start</button>
+            <p className="muted w-full">The new character is filled in with the creature&apos;s values; after that, every value is the character&apos;s own.</p>
+          </form>
+        ) : <p className="muted">Add a creature to the <Link href={`${p.base}/creatures`}>Bestiary</Link> first: a character starts from one.</p>
+      ) : (
+        <CreatureEditor key={character?.id ?? `new-${start!.id}`} scope={p.scope} base={p.base} url={liveUrl()} initial={null} images={images} items={items} effects={effects} actions={actions}
+          character={{ initial: character, from: character ? { id: character.fields.creature, name: character.creatureName } : { id: start!.id, name: start!.fields.name, fields: start!.fields }, ranks, professions }} />
+      )}
       {character && <DiscoveriesHere p={p} kind="character" id={character.id} />}
       {character && p.scope.runId && <LearnedInRun p={p} id={character.id} />}
     </section>

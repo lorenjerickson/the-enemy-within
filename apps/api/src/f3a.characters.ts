@@ -23,7 +23,7 @@ import { capital, gearOf, settleCopies } from "./f2c.items.ts";
 import { equipLink, fieldsOf as creatureFieldsOf, PICTURES, PICTURE_WORDS } from "./f2d.creatures.ts";
 
 /**
- * F3a's calls: a campaign's characters (packages/contracts/src/f3a.ts; G0d D17). A character keeps its name and its
+ * F3a's calls: a world's and a campaign's characters (C1a) (packages/contracts/src/f3a.ts; G0d D17). A character keeps its name and its
  * own values under the creature's field names (null: the creature's); its creature, rank, own pictures and, when its
  * equipment is its own, the items in its slots are links, every one checked in the campaign. Reading it lays its own
  * values over its creature as the campaign sees it now, and assembles what it can do (G5).
@@ -79,6 +79,16 @@ export const linksOf = (creature: string, rank: string | null, own: OwnFields): 
   ...(own.gear ? gearStored(own.gear).links : []),
 ];
 
+/**
+ * C1a rework (Loren, 2026-12-23: a character is "simply initialized from a template (creature)"): every value the
+ * creature has, copied into the character once, under what it was given; after this nothing reads through.
+ */
+export function materialize(creature: CreatureFields, own: OwnFields): OwnFields {
+  const { name: _n, playable: _p, equipment, ...rest } = creature;
+  const copied = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== null)) as OwnFields;
+  return { ...copied, equipment, gear: fromEquipment(own.equipment ?? equipment), ...own };
+}
+
 /** What's stored for these own values: each field, null where the creature's is used again. */
 export function storedOf(own: Record<string, unknown>, keys: string[]) {
   const out: Record<string, unknown> = {};
@@ -108,14 +118,15 @@ const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: 
 
 export type CampaignWorld = Awaited<ReturnType<typeof campaignWorld>>;
 
-/** A character as the API answers it: its sheet over its creature, its rank, what it can do and its gear. */
+/** A character as the API answers it: its sheet (its own values, copied from its creature when it was made), its rank, what it can do and its gear. */
   export function characterView(f: Folded, w: CampaignWorld): Character {
     const creatureId = linkTo(f, "creature")!;
     const rankId = linkTo(f, "rank");
     const c = w.creatures.find((x) => x.id === creatureId);
-    const creature: CreatureFields = c ? creatureFieldsOf(c.fields, c.links, w.itemIds) : creatureFieldsOf({ name: "(removed)" }, [], w.itemIds);
+    // C1a rework: the character's own values only; nothing reads through to the creature it started from.
+    const creature: CreatureFields = creatureFieldsOf({ name: f.fields.name }, [], w.itemIds);
     const own = ownOf(f, w.itemIds);
-    const gear = own.gear ?? fromEquipment(creature.equipment);
+    const gear = own.gear ?? fromEquipment(own.equipment ?? {});
     const { gear: _ownGear, ...ownSheet } = own;
     const sheet = { ...(overlay(creature as unknown as Record<string, unknown>, ownSheet as Record<string, unknown>, f.fields.name) as unknown as CreatureFields), equipment: worn(gear) };
     const professionName = (id: string | null) => String(w.professions.find((p) => p.id === id)?.fields.name ?? "");
@@ -139,9 +150,9 @@ export type CampaignWorld = Awaited<ReturnType<typeof campaignWorld>>;
   }
 
 
-@Controller("worlds/:w/campaigns/:c")
-export class CampaignCharactersController {
-  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(DRAFTS) private readonly drafts: Drafts) {}
+/** A world's or a campaign's characters (C1a: a world has its own, which every campaign on it can use). */
+class CharactersRoutes {
+  constructor(protected readonly repos: Repos, protected readonly drafts: Drafts) {}
   private scope = (req: unknown) => signed(req).scope as AuthoringScope;
   private announce(s: AuthoringScope, id: string, revision: number, removed = false) {
     this.drafts.changed({ ref: { scope: ref(s), kind: "character", id, revision }, removed });
@@ -176,7 +187,10 @@ export class CampaignCharactersController {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const s = this.scope(req);
     const { name, creature, rank, own = {} } = CreateCharacter.parse(body).fields;
-    const settled = await this.check(s, creature, rank, own, null);
+    const w = await this.world(s);
+    const c = w.creatures.find((x) => x.id === creature);
+    const full = c ? materialize(creatureFieldsOf(c.fields, c.links, w.itemIds), own) : own;
+    const settled = await this.check(s, creature, rank, full, null);
     const made = await this.repos.authoring.create(s, {
       kind: "character", fields: { name, ...storedOf(settled, Object.keys(settled)) } as never, links: linksOf(creature, rank, settled),
     });
@@ -212,6 +226,20 @@ export class CampaignCharactersController {
     const base = ifMatch(req);
     await this.repos.authoring.remove(s, "character", id as ArtifactId, base);
     this.announce(s, id, base + 1, true);
+  }
+}
+
+@Controller("worlds/:w")
+export class WorldCharactersController extends CharactersRoutes {
+  constructor(@Inject(REPOS) repos: Repos, @Inject(DRAFTS) drafts: Drafts) {
+    super(repos, drafts);
+  }
+}
+
+@Controller("worlds/:w/campaigns/:c")
+export class CampaignCharactersController extends CharactersRoutes {
+  constructor(@Inject(REPOS) repos: Repos, @Inject(DRAFTS) drafts: Drafts) {
+    super(repos, drafts);
   }
 }
 
@@ -330,7 +358,10 @@ export class RunCharactersController {
     const s = this.scope(req);
     const { name, creature, rank, own = {} } = CreateCharacter.parse(body).fields;
     if (own.effects?.length || own.actions?.length) throw refused("campaign-only", "A character's own effects and actions are given in the campaign, not in a run.");
-    const settled = await this.check(s, creature, rank, own, null);
+    const w = await campaignWorld(this.repos, s);
+    const c = w.creatures.find((x) => x.id === creature);
+    const full = c ? materialize(creatureFieldsOf(c.fields, c.links, w.itemIds), own) : own; // C1a rework: copied once
+    const settled = await this.check(s, creature, rank, full, null);
     const id = newId<ArtifactId>();
     await this.record(s, { type: "RunCharacterWritten", id, made: true, fields: { name, ...storedOf(settled, Object.keys(settled)) }, links: linksOf(creature, rank, settled) });
     return characterView((await this.repos.authoring.get(s, "character", id))!, await campaignWorld(this.repos, s));
@@ -369,16 +400,19 @@ export class RunCharactersController {
   }
 }
 
-export const F3A_CONTROLLERS = [CampaignCharactersController, RunCharactersController];
+export const F3A_CONTROLLERS = [WorldCharactersController, CampaignCharactersController, RunCharactersController];
 
 /** A character's own values checked (and its copied effects and actions settled), refused saying why; F3c2b uses it for the player's changes too. */
 export async function checkOwn(repos: Repos, s: ReadScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
   const problems: string[] = [];
+  // C1a rework: only a new character needs its creature; after that its slots are its own.
   const theCreature = await repos.authoring.get(s, "creature", creature as ArtifactId);
-  if (!theCreature) problems.push("there's no such creature here");
-  if (own.gear && theCreature) {
+  if (!theCreature && !was) problems.push("there's no such creature here");
+  const slotsOf = (items: GearItem[]) => Object.keys(own.equipment ?? was?.equipment
+    ?? (theCreature ? creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment : {})) as EquipSlot[];
+  if (own.gear) {
     const items = (await repos.authoring.list(s, "item")).map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> }));
-    const slots = Object.keys(creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment) as EquipSlot[];
+    const slots = slotsOf(items);
     problems.push(...gearProblems(own.gear, slots, items, theSystem.gearRules()).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
   }
   if (rank && !(await repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");

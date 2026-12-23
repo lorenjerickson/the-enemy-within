@@ -72,10 +72,13 @@ for (const [where, stores] of [
       assert.deepEqual(h.unlit, { id: ward.id, name: "Harbour Ward", level: street.id }, "World home names the map and opens its level");
 
       await t.call(`${at}/lights`, loren, { method: "POST", json: { fields: { level: street.id, at: { x: 10, y: 10 } } } });
-      await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Dock rat" } } });
+      const rat = (await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Dock rat" } } })).body;
       await t.call(`${at}/professions`, loren, { method: "POST", json: { fields: { name: "Law Enforcement", description: "" }, firstRank: "Beat Cop" } });
       h = (await t.call(`${at}/home`, loren)).body;
       assert.deepEqual([h.facts.locationsWithoutMap, h.facts.locationsLit, h.facts.charactersAndCreatures, h.facts.characterCreation], [0, 1, 1, 1]);
+      // C1a: the world's own characters count with its creatures.
+      await t.call(`${at}/characters`, loren, { method: "POST", json: { fields: { name: "Old Whiskers", creature: rat.id, rank: null, own: {} } } });
+      assert.equal((await t.call(`${at}/home`, loren)).body.facts.charactersAndCreatures, 2);
       assert.deepEqual(h.missing, [], "nothing a first campaign needs is missing");
       assert.deepEqual([h.unmapped, h.unlit], [null, null]);
 

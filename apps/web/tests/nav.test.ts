@@ -4,8 +4,11 @@ import { campaignNav, currentItem, destinations, runNav, setupNav, worldNav } fr
 
 test("a world's navigation is U0's, in its order, on today's routes", () => {
   const nav = worldNav("w1");
-  assert.deepEqual(nav.map((i) => i.label), ["Atlas", "Bestiary", "Items", "Characters", "Effects", "Rules", "Discoveries", "Objectives", "Media", "Campaigns"]);
+  assert.deepEqual(nav.map((i) => i.label), ["Atlas", "Bestiary", "Items", "Characters", "Professions", "Effects", "Rules", "Discoveries", "Objectives", "Media", "Campaigns"]);
   assert.equal(nav[0]!.href, "/worlds/w1/maps");
+  // C1a: the world's characters, and Professions as its own entry (ranks are under it).
+  assert.deepEqual(nav.filter((i) => ["characters", "professions"].includes(i.key)).map((i) => [i.href, i.tabs]), [["/worlds/w1/characters", undefined], ["/worlds/w1/professions", undefined]]);
+  assert.equal(currentItem(nav, "/worlds/w1/professions/ranks/r1")?.key, "professions");
   assert.equal(nav[1]!.href, "/worlds/w1/creatures");
   assert.deepEqual(nav.find((i) => i.key === "rules")!.tabs, [{ label: "Actions", href: "/worlds/w1/actions" }, { label: "Scripts", href: "/worlds/w1/scripts" }]);
 });

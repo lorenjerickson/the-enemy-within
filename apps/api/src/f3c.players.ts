@@ -14,7 +14,7 @@ import {
 import { PICTURES } from "./f2d.creatures.ts";
 import { stateView } from "./runs.views.ts";
 import { partyTokenChange } from "./f6b.tokens.ts";
-import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, storedOf } from "./f3a.characters.ts";
+import { campaignWorld, characterView, checkOwn, gearItem, ifMatch, linksOf, materialize, storedOf } from "./f3a.characters.ts";
 import { itemView } from "./authoring.routes.ts";
 import { fieldsOf as creatureFieldsOf } from "./f2d.creatures.ts";
 import { signed } from "./auth/guard.ts";
@@ -416,7 +416,8 @@ export class MyCharacterController {
       ...(m.image ? { image: m.image } : {}), ...(m.tokenOverhead ? { tokenOverhead: m.tokenOverhead } : {}), ...(m.tokenSide ? { tokenSide: m.tokenSide } : {}),
       ...(gear ? { gear } : {}),
     };
-    return { fields: { name: m.name, ...storedOf(own, Object.keys(own)) } as never, links: linksOf(c.id, rank, own as never) as never };
+    const full = materialize(c.fields as never, own as never); // C1a rework: copied from the creature once
+    return { fields: { name: m.name, ...storedOf(full, Object.keys(full)) } as never, links: linksOf(c.id, rank, full) as never };
   }
 }
 
