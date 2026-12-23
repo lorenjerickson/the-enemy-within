@@ -1242,7 +1242,7 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
 - Both need Loren's approval before V4a's code. V4b changes words in existing frames only (units in readouts), so it needs no new frame.
 
 **Loren's answers (2026-12-23, 01:31 UTC):** all nine are agreed as recommended, with two changes:
-- **US English** (question 2: "please use the US english term: meters, this has crept in elsewhere, I have not addressed internationalization at all and this is a US market release first"). The units are meters, decimeters and kilometers, and the metric ton is written "metric ton" (my reading of US English; Loren said yes to "tonnes" before this note, so it's flagged to confirm).
+- **US English** (question 2: "please use the US english term: meters, this has crept in elsewhere, I have not addressed internationalization at all and this is a US market release first"). The units are meters, decimeters and kilometers, and the metric ton is written "metric ton" (Loren, 01:35 UTC: "metric tons, not tonnes").
 - **The token's space is defined by the system** (question 3: "this is defined by the system"). The platform has no default.
   - A copy carries its source's value (Turn of the Century: 5 ft).
   - A system started from nothing has no value until its designer sets one. Lists asks for it: "How much space does one token take up? [ ] ft". A world can't play on the system until it's set, which is checked when the system is shared (V8).
