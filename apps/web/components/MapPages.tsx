@@ -135,7 +135,7 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
   ]);
   const [placements, partyStart, creatures, characters] = await Promise.all([
     drafts.placements.list(id).then(must), drafts.partyStart.list(id).then(must), drafts.creatures.list().then(must),
-    p.scope.campaignId ? drafts.characters.list().then(must) : Promise.resolve([]),
+    drafts.characters.list().then(must), // C1b: a world places its characters too
   ]);
   const [terrain, hazards, triggers, gameEffects] = await Promise.all([
     drafts.terrain.list(id).then(must), drafts.hazards.list(id).then(must), drafts.triggers.list(id).then(must), drafts.effects.list().then(must),
@@ -146,7 +146,7 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
   const placeable = discoveries.filter((d) => d.origin === madeHere).map((d) => ({ id: d.id, name: d.fields.name }));
   const placedElsewhere = discoveries.filter((d) => d.spot && d.spot.level !== id).map((d) => d.id);
   const cast = [
-    ...characters.map((c) => ({ id: c.id, name: c.fields.name, kind: "character" as const })),
+    ...characters.map((c) => ({ id: c.id, name: c.fields.name, kind: "character" as const, own: c.origin === "campaign" })),
     ...creatures.map((c) => ({ id: c.id, name: String(c.fields.name), kind: "creature" as const })),
   ].sort((a, b) => a.name.localeCompare(b.name));
   // Images uploaded for maps or backgrounds, and the one it has now whatever its use. Any image can be a tile (F4c).

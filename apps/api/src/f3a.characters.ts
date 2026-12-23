@@ -170,8 +170,22 @@ class CharactersRoutes {
   @Get("characters")
   async list(@Req() req: unknown) {
     const s = this.scope(req);
-    const w = await this.world(s);
-    return (await this.repos.authoring.list(s, "character")).map((f) => this.view(f, w));
+    const [w, placements, levels, locations] = await Promise.all([this.world(s),
+      this.repos.authoring.list(s, "placement"), this.repos.authoring.list(s, "level"), this.repos.authoring.list(s, "location")]);
+    // C1b: where each is placed, for reference (the placements this scope sees: the world's, with a campaign's moves).
+    const placeOf = (level: string) => {
+      const l = levels.find((x) => x.id === level);
+      const at = l?.links.find((k) => k.kind === "location")?.to;
+      return String(locations.find((x) => x.id === at)?.fields.name ?? l?.fields.name ?? "");
+    };
+    const placed = new Map<string, Set<string>>();
+    for (const p of placements) {
+      const who = p.links.find((k) => k.kind === "character")?.to, level = p.links.find((k) => k.kind === "level")?.to;
+      if (!who || !level) continue;
+      const name = placeOf(level);
+      if (name) placed.set(who, (placed.get(who) ?? new Set()).add(name));
+    }
+    return (await this.repos.authoring.list(s, "character")).map((f) => ({ ...this.view(f, w), placedAt: [...(placed.get(f.id) ?? [])].sort() }));
   }
 
   @Get("characters/:id")

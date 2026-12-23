@@ -28,8 +28,9 @@ export async function CharactersPage({ p }: { p: Place }) {
         </>
       )}
       {!p.scope.campaignId && <p className="muted">The world&apos;s characters. Every campaign on {p.worldName} can use them.</p>}
+      {p.scope.campaignId && !p.scope.runId && <p className="muted">Who this campaign can use: every character of {p.worldName}, and the campaign&apos;s own. Where each is placed is for reference; move one on a map.</p>}
       <p className="actions">{p.scope.campaignId
-        ? <Link className="button" href={`${p.base}/characters/new`}>Add character</Link>
+        ? <Link className={buttonClasses("primary")} href={`${p.base}/characters/new`}>{p.scope.runId ? "Add character" : "New character for this campaign"}</Link>
         : <Link className={buttonClasses("primary")} href={`${p.base}/characters/new`}>New character</Link>}</p>
       {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} /> : characters.length ? (
         <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
@@ -40,15 +41,16 @@ export async function CharactersPage({ p }: { p: Place }) {
                 {c.sheet.image && pictures[c.sheet.image]
                   ? <img src={pictures[c.sheet.image]} alt="" className="size-9 rounded-full object-cover" />
                   : <span className="flex size-9 items-center justify-center rounded-full bg-surface-raised text-small text-fg-secondary">{initials(c.fields.name)}</span>}
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 flex-1 flex-col">
                   <strong className="text-body text-fg">{c.fields.name}</strong>
-                  <span className="text-small text-fg-muted">{[c.rank ? `${c.rank.name}, ${c.rank.profession}` : "No profession", CREATURE_TYPES[c.sheet.type], ...(p.scope.campaignId ? [] : ["not placed"])].join(" · ")}</span>
+                  <span className="text-small text-fg-muted">{[c.rank ? `${c.rank.name}, ${c.rank.profession}` : "No profession", CREATURE_TYPES[c.sheet.type], c.placedAt?.length ? `placed at ${c.placedAt.join(", ")}` : "not placed"].join(" · ")}</span>
                 </span>
+                {p.scope.campaignId && !p.scope.runId && <span className="text-small text-fg-muted">{c.origin === "campaign" ? "This campaign's" : "The world's"}</span>}
               </Link>
             </li>
           ))}
         </ul>
-      ) : <p className="muted">{p.scope.runId ? "No characters in this run yet. The campaign's come in with the campaign version the run plays (update the run on the Runs tab), or add one here." : p.scope.campaignId ? "No characters yet. A character is built on one of the campaign's creatures." : "No characters yet."}</p>}
+      ) : <p className="muted">{p.scope.runId ? "No characters in this run yet. The campaign's come in with the campaign version the run plays (update the run on the Runs tab), or add one here." : p.scope.campaignId ? "No characters yet. The world's come in with the world version this campaign uses, or make one for this campaign." : "No characters yet."}</p>}
       {!p.scope.campaignId && <p className="muted">Creatures are in the <Link href={`${p.base}/creatures`}>Bestiary</Link>. A new character starts from one and is its own after that.</p>}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </section>
