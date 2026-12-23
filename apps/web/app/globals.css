@@ -56,6 +56,9 @@ table { border-collapse: collapse; width: 100%; } td { padding: .5rem .4rem; bor
 .note { background: var(--wl-brand-amber-tint); border: 1px solid var(--wl-brand-amber-tint); padding: .6rem .8rem; border-radius: 6px; }
 .worlds { padding-left: 1.1rem; } .rename { margin-top: 2.5rem; }
 main.wide { max-width: 72rem; }
+/* C1c (UW1): the run view uses the whole window, as Figma's session frames (11, 11b) do. */
+main.play-page { max-width: none; margin: 0.75rem 0; padding: 0 0.75rem; }
+main.play-page .play { height: calc(100vh - 4.5rem); }
 .crumbs { margin: 0 0 .5rem; font-size: .9rem; }
 .tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--wl-border-subtle); margin-bottom: 1.25rem; padding-bottom: .4rem; }
 .actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
@@ -371,6 +374,8 @@ ol.grants { padding-left: 1.25rem; }
 /* F6b1: the play screen (Figma "Session · GM / Player free exploration"). */
 .play { display: grid; grid-template-columns: 0 1fr 300px; grid-template-rows: 44px 1fr 32px; height: calc(100vh - 120px); min-height: 520px; background: var(--color-canvas); border: 1px solid var(--color-line-subtle); }
 .play-gm { grid-template-columns: 260px 1fr 300px; }
+/* C1c (UW1): a player has no left panel, so two columns; with three, the map fell into the empty first one. */
+.play-player { grid-template-columns: 1fr 300px; }
 .play-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--color-line-subtle); background: var(--color-surface-1); }
 .play-top h1 { font-size: 15px; margin: 0 6px 0 0; }
 .play .chip { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--color-surface-3); color: var(--color-fg-secondary); }
@@ -394,6 +399,8 @@ ol.grants { padding-left: 1.25rem; }
 .play .avatar.amber { background: var(--color-amber-tint); color: var(--color-amber); }
 .play .avatar.teal { background: var(--color-teal-tint); color: var(--color-teal); }
 .play-map { position: relative; overflow: hidden; background: var(--color-map-ground); }
+/* C1c (UW1): the map is a <main>, so the page's main rule (56rem wide, auto margins) boxed it in: the "narrow well". */
+main.play-map { max-width: none; margin: 0; padding: 0; }
 .play-map svg { width: 100%; height: 100%; display: block; }
 .play-wall { stroke: var(--color-fg-secondary); stroke-width: .5; stroke-linecap: round; }
 .play-door { stroke: var(--color-amber); stroke-width: .6; }

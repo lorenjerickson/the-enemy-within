@@ -40,7 +40,7 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
   const lists = view.viewer === "gm" ? await client.world(w).lists() : null;
   const campaignName = (await client.myCampaigns().then((x) => (x.ok ? x.value.campaigns.find((k) => k.campaignId === c)?.campaignName : undefined)).catch(() => undefined)) ?? "";
   return (
-    <main className="wide">
+    <main className="play-page">
       <p className="crumbs">
         <Link href="/">Home</Link>
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
