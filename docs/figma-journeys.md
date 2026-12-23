@@ -1517,3 +1517,17 @@ Loren, 2026-12-23 07:19 UTC: "plan C1c". Plan only. Re-read: docs/domain-ownersh
 1. **Who can change a player's character once it's made:** the player and the GM? *Recommendation: yes, both (I haven't checked the old app on this).*
 2. **What the player's form lets them change:** *Recommendation: what `/join` lets them change today (name, description, background, artwork), with the creature's other values copied and not editable by the player; the GM can change the rest.*
 3. **UW1's player:** will you sign in a test player account for the closing walkthrough, or play it yourself? *Recommendation: you play it, with me guiding.*
+
+**Loren's answers, 2026-12-23 07:50 UTC, word for word:**
+1. Who can change a player's character after it's made: "both".
+2. What the player can change: "this is a tough one, today there are a lot of things that a player has to change about their current character, in the beginning, equipment selection, background, etc., maybe a better approach would be to let the player do what they want and  require the GM to approve the character before play".
+3. UW1's player: "test account i will sign in on the internal browser".
+
+**Revised by answer 2** (neither the old app nor the docs define a character approval, so this is the smallest form that fits):
+- The player's form is the whole creature page, filled in from the creature. The player changes whatever they want, equipment and background included.
+- A new player's character is **waiting for the GM**. At the table and in the campaign's Characters, the GM sees it marked "Waiting for your approval" and has an **Approve** button. Until it's approved, it can't come into a run, and the player sees "Waiting for the GM to approve".
+- Nothing else is added: no approval history, no field-by-field differences, no sending it back with a note. The GM can change the character (answer 1) or talk to the player first.
+- **UW1:** Loren signs in a test player account in the built-in browser and plays the player, and I guide. I don't sign in.
+- **Size:** about 2 points for C1c (it was 1.5). That covers the approval mark and the GM's Approve, the run refusing an unapproved character, and their tests. Frame 5's addition becomes the player's page plus the GM's "Waiting for your approval" row, about 0.25 points, drawn first for approval. UW1 stays at about 0.5 points.
+
+**One question left:** does a change the player makes after approval need approving again? *Recommendation: no. Approval is once, before first play, and the GM can see and change the character any time.*
