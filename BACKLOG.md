@@ -18,6 +18,7 @@ All work, done and to do, is tracked here: one row per item, its write-up under 
 
 | ID | Title | Track | Status | Updated | Notes |
 |---|---|---|---|---|---|
+| [UW1](#item-uw1) | Unwind to where C1 started: walk G1a by hand with a player's character | Verification | Pinned, waiting (2026-12-23) | 2026-12-23 | Loren, 2026-12-23 05:53 UTC: "don't forget that we went down this rabbit hole when you asked me to test something by creating a character, and I couldn't, we'll need to unwind to that point someday". Unblocked once a player's character can join the test run (C1c, or sooner if a run can use a GM's character). |
 | [W](#item-w) | Reinvent every persona's workflows | Product design | Approved, next (2026-12-21) | 2026-12-21 | Loren, 2026-12-21. No code until it's done; see the write-up. Held meanwhile: F6c4, built and tested, unmerged on `m/f6c4`; the play map's darkness and darkvision mask, parked. |
 
 In-progress work Loren has approved, to finish (2026-12-18, Loren). F6: F6a, F6b1 and F6b2 merged into main 2026-12-18; **F6b3 (interrupted movement waits for the GM) merged into main 2026-12-18** (it also ends the players/sight import cycle that failed the deploy's pnpm deps at 6c885ea2): a walk cut short by a trigger or hazard it enters, a level link it reaches or a creature coming into view (engine walkStops.ts) stops there and is held; the GM settles the holds in order (Carry on, Stop there, Step in with a note), and a held player sees "Waiting for the GM". Checks: engine 6 new tests, API F4e on both stores, web words test; typecheck 15/15, deps 0 errors. Not checked in the browser (needs Loren's sign-in). F6b4 goes in three parts (Loren, 2026-12-19): **F6b4a ("Go to …?" on a level link, E5) merged into main 2026-12-19:** a walk that reaches a level link stops on it and asks whoever moves the token "Go to [level]?" (Go, Stay) instead of holding it for the GM (Loren's choice); Go puts the token on the other level, on the link there that leads back (else the same spot), and a player's map becomes that level; walking on is staying; the GM answers for creatures in "Waiting for you", or for any picked token; the log says reached, went or stayed. Checks: API F4e on both stores, web words test; typecheck 15/15, deps 0 errors, 1,366 tests (0 fail), build 4/4, api and web Docker builds. Not checked in the browser (needs Loren's sign-in). Left out: the GM choosing which level they see, where everyone is, a split party (row 63). **F6b4b (pings, E11) merged into main 2026-12-19:** as the old app had it (Loren asked why it first used a Ping button): press and hold on the map for half a second without moving (moving 6 px or letting go cancels; a quick click stays a move), the GM and players while a session is on, spectators not; everyone shown that level sees two growing rings, a dot and the pinger's name (their own as "You") for 3 seconds, the GM's yellow and players' blue, the same size at any zoom. Differences: a player pings only where their character can see; the GM's log says "… pinged a spot". Checks: API F4e on both stores, web words test; typecheck 15/15, deps 0 errors, 1,367 tests (0 fail), build 4/4, api and web Docker builds. Not checked in the browser (needs Loren's sign-in). Left out: map effects played by scripts (F6d). **Parity with the old app (2026-12-19, Loren: the old app is the functional spec):** [docs/spec/f6-parity.md](docs/spec/f6-parity.md) lists how F6a–F6b4a differ from it: 31 bugs to fix, 17 approved, 6 known losses; none fixed yet. Then F6b4c (standing orders) and F6c–F6g as planned in [docs/spec/f6-tasks.md](docs/spec/f6-tasks.md), with Y, 58, 57 and 48 inside them. U3: U3a–U3c merged; U3d (the Atlas map editor) left, planned in docs/spec/u3d-tasks.md.
@@ -222,6 +223,17 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 ## Details
 
 <a id="item-w"></a>
+<a id="item-uw1"></a>
+### UW1. Unwind to where C1 started
+
+Loren, 2026-12-23 05:53 UTC: "don't forget that we went down this rabbit hole when you asked me to test something by creating a character, and I couldn't, we'll need to unwind to that point someday".
+
+G1a's hand walkthrough couldn't run: the W3b test run has no player's character, and a routed walk needs one. When a player's character can join the test run (after C1c, or sooner if a run can use a GM's character), walk G1a by hand in that run:
+- zones and tripwires stop at their drawn edges;
+- a 3 ft door;
+- a walking token keeps half a token's space from walls;
+- the 5 ft gap.
+
 ### W. Reinvent every persona's workflows
 
 2026-12-21 · Approved (Loren). "This project exists to solve an overabundance of QoL issues with current VTT RPG
@@ -319,7 +331,7 @@ Proof:
 - The API's end-to-end walks (f4c, f6p5, f6p6) pass unchanged, in memory and on PostgreSQL.
 - Checks: typecheck 15/15, deps clean, tests 14/14, build 4/4.
 
-Not walked by hand in the browser: the W3b test run has no player's character, and the GM moves a token by dragging (no route, no zones), so a routed walk needs a player in the run.
+Not walked by hand in the browser: the W3b test run has no player's character, and the GM moves a token by dragging (no route, no zones), so a routed walk needs a player in the run. This is where C1 started (Loren, 2026-12-23: "don't forget that we went down this rabbit hole when you asked me to test something by creating a character, and I couldn't, we'll need to unwind to that point someday"): pinned as UW1.
 
 **G1e done 2026-12-23**, merged as 400d0918 (Loren: "merge it"): the play screen's 5 ft grid pattern and its style are gone (evidence `docs/evidence/g1/g1e-play-no-grid.jpg`; checks: typecheck 15/15, deps clean, tests 14/14, build 4/4). The `map/grid` color token stays in the design tokens page, as Figma has it. Planned 2026-12-23 in [docs/figma-journeys.md](docs/figma-journeys.md) ("G1 in detail"): five slices, G1a–G1e, and six questions. Correction: the play screen does draw a 5 ft grid (`PlayScreen.tsx`); otherwise the new app doesn't snap to one: its maps, levels and stored areas are in feet, and the only snapping is a wall's end to another wall's. But the engine still carries the old app's grid underneath:
 - positions and areas are converted to "grid units (1 = 5 ft)" for traps and zones (`apps/api/src/f6b.sight.ts` `areaOf`, `engine/walkStops.ts`, `engine/traps.ts`, `engine/aoe.ts`, `domain/hazards.ts`);
