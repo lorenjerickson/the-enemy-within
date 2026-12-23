@@ -55,8 +55,11 @@ export function routeTo(reach: Reach, key: string): { col: number; row: number }
   return route;
 }
 
-/** How close a token's centre may come to a wall on gridless maps: tokens are about a unit (5 ft) across, so their body
- * doesn't slide over a free-standing wall's end; a little under half, so a one-unit doorway still fits. */
+/**
+ * How close a token's centre may come to a wall, in grid units, for the round engine until G1c (0.4 of a 5 ft unit).
+ * Live walking passes its own: half the token (Loren, 2026-12-23: "why not token dimension / 2?"), which until token
+ * sizes (BACKLOG T1) is half the system's character token space.
+ */
 export const BODY = 0.4;
 
 /** How far a point is from segment a–b. */
@@ -70,14 +73,15 @@ const segmentGap = (p: Point, q: Point, s: Segment) =>
   crosses(p, q, s) ? 0 : Math.min(pointToSegment(p, s.a, s.b), pointToSegment(q, s.a, s.b), pointToSegment(s.a, p, q), pointToSegment(s.b, p, q));
 
 /**
- * Whether a straight move from a to b is clear of walls and closed doors (gridless maps): it doesn't cross one, and the
- * token's body (BODY from its centre) doesn't pass over one. A token already standing that close may still move away.
+ * Whether a straight move from a to b is clear of walls and closed doors: it doesn't cross one, and the token's body
+ * (`body` from its centre) doesn't pass over one; a gap exactly as wide as the token fits. A token already standing that
+ * close may still move away.
  */
-export const clearPath = (a: Point, b: Point, walls: Segment[]) =>
+export const clearPath = (a: Point, b: Point, walls: Segment[], body = BODY) =>
   !walls.some((w) => {
     if (crosses(a, b, w)) return true;
     const gap = segmentGap(a, b, w);
-    return gap < BODY && gap < pointToSegment(a, w.a, w.b) - 1e-6;
+    return gap < body - 1e-6 && gap < pointToSegment(a, w.a, w.b) - 1e-6;
   });
 
 /**
@@ -124,19 +128,31 @@ export function squareRoute(
 }
 
 /**
- * Free movement on gridless maps: the shortest path from a to b around walls and closed doors, through points
- * `allowed` says are fine (e.g. seen). Waypoints sit just off wall ends, so paths hug corners. Null if there's none.
+ * Free movement: the shortest path from a to b around walls and closed doors, through points `allowed` says are fine
+ * (e.g. seen), for a token whose body reaches `body` from its centre. Waypoints sit just off wall ends, so paths hug
+ * corners, and in the middle of narrow gaps between wall ends (doorways), so a gap as wide as the token still lets it
+ * through. Null if there's none.
  */
-export function shortestPath(a: Point, b: Point, walls: Segment[], allowed: (p: Point) => boolean): Point[] | null {
-  if (clearPath(a, b, walls)) return [a, b];
-  const OFF = BODY + 0.15; // diagonally off each wall end, clear of the token's body
+export function shortestPath(a: Point, b: Point, walls: Segment[], allowed: (p: Point) => boolean, body = BODY): Point[] | null {
+  if (clearPath(a, b, walls, body)) return [a, b];
+  const OFF = body + 0.15; // diagonally off each wall end, clear of the token's body
   const nodes: Point[] = [a, b];
-  for (const w of walls) {
-    for (const p of [w.a, w.b]) {
-      for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const n = { x: p.x + dx * OFF, y: p.y + dy * OFF };
-        if (allowed(n)) nodes.push(n);
-      }
+  const ends = walls.flatMap((w) => [w.a, w.b]);
+  for (const p of ends) {
+    for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const n = { x: p.x + dx * OFF, y: p.y + dy * OFF };
+      if (allowed(n)) nodes.push(n);
+    }
+  }
+  // A doorway: two wall ends close enough that the corner waypoints can't thread it. Its middle, and a little to
+  // either side of it across the gap, are waypoints too.
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+    const p = ends[i]!, q = ends[j]!, d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d < 1e-6 || d > 4 * OFF) continue;
+    const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, nx = -(q.y - p.y) / d, ny = (q.x - p.x) / d;
+    for (const k of [0, OFF, -OFF]) {
+      const n = { x: m.x + nx * k, y: m.y + ny * k };
+      if (allowed(n)) nodes.push(n);
     }
   }
   // Dijkstra over straight, clear hops between nodes.
@@ -151,7 +167,7 @@ export function shortestPath(a: Point, b: Point, walls: Segment[], allowed: (p: 
     for (let v = 0; v < nodes.length; v++) {
       if (done[v] || v === u) continue;
       const d = dist[u] + Math.hypot(nodes[v].x - nodes[u].x, nodes[v].y - nodes[u].y);
-      if (d < dist[v] && clearPath(nodes[u], nodes[v], walls)) {
+      if (d < dist[v] && clearPath(nodes[u], nodes[v], walls, body)) {
         dist[v] = d;
         from[v] = u;
       }

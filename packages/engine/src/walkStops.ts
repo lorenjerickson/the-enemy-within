@@ -3,15 +3,14 @@
  * decided here: it walks the route in short steps and asks the rules already in the engine at each one: a trigger or
  * hazard it comes into (traps.ts `firedByStep`, with who it's for and how often), a level link it reaches
  * (levelLinks.ts `linkEntered`), or someone coming into view (the caller's sight, from visibility.ts and light.ts).
- * The route is in feet; zones and links are in grid units (1 = 5 ft), as those rules have them.
+ * The route, zones and links are all in feet (G1: no grids).
  */
 import { firedByStep, type Zone } from "./traps.ts";
 import { linkEntered, type LevelLink } from "./levelLinks.ts";
 import type { Allegiance } from "./sides.ts";
 import type { Point } from "./visibility.ts";
 
-const FEET = 5; // a grid unit
-const STEP = 2.5; // how far apart, in feet, the walk is checked (half a square; zones check in between themselves)
+const STEP = 2.5; // how far apart, in feet, the walk is checked (zones check in between themselves)
 
 export type WalkStop<Z> = {
   /** Where the walker stops (feet). */
@@ -30,8 +29,6 @@ export function firstStop<Z extends Zone>(path: Point[], o: {
   zones: Z[]; links: LevelLink[]; token: number; side: Allegiance; sees?: (at: Point) => string[];
 }): WalkStop<Z> | null {
   if (path.length < 2) return null;
-  const grid = (p: Point) => ({ x: p.x / FEET, y: p.y / FEET });
-  const corner = (p: Point) => ({ x: p.x / FEET - 0.5, y: p.y / FEET - 0.5 }); // levelLinks takes a token's corner
   const known = new Set(o.sees?.(path[0]!) ?? []);
   let from = path[0]!;
   for (let i = 1; i < path.length; i++) {
@@ -42,9 +39,9 @@ export function firstStop<Z extends Zone>(path: Point[], o: {
       const stop = (cause: WalkStop<Z>["cause"]): WalkStop<Z> => ({
         at: to, done: [...path.slice(0, i), to], rest: k === n ? [to, ...path.slice(i + 1)] : [to, ...path.slice(i)], cause,
       });
-      const zone = firedByStep(o.zones, o.token, o.side, grid(from), grid(to))[0];
+      const zone = firedByStep(o.zones, o.token, o.side, from, to)[0];
       if (zone) return stop({ kind: "zone", zone });
-      const link = linkEntered(o.links, corner(from), corner(to));
+      const link = linkEntered(o.links, from, to);
       if (link) return stop({ kind: "link", link });
       if (o.sees) {
         const now = o.sees(to).filter((x) => !known.has(x));

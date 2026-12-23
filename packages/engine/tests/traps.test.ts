@@ -2,10 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mayFire, describeTrapArea, distanceToTrap, entersTrap, inTrap, firedByStep, firedWhereStanding, type Trap, type TrapArea } from "../src/traps.ts";
 
-const pit: TrapArea = { shape: "rect", x: 3, y: 0, w: 1, h: 1 }; // one square, col 3 row 0
-const plate: TrapArea = { shape: "circle", x: 5.5, y: 5.5, r: 0.4 }; // a small plate in the middle of a square
-const wire: TrapArea = { shape: "line", x1: 6, y1: -2, x2: 6, y2: 2 }; // across a corridor at x = 6
-const c = (col: number, row: number) => ({ x: col + 0.5, y: row + 0.5 }); // a token's centre
+// G1: in feet, at the size drawn.
+const pit: TrapArea = { shape: "rect", x: 15, y: 0, w: 5, h: 5 }; // 5 ft across, from 15 ft
+const plate: TrapArea = { shape: "circle", x: 27.5, y: 27.5, r: 2 }; // a small plate, 4 ft across
+const wire: TrapArea = { shape: "line", x1: 30, y1: -10, x2: 30, y2: 10 }; // across a corridor at x = 30 ft
+const c = (i: number, j: number) => ({ x: i * 5 + 2.5, y: j * 5 + 2.5 }); // a token's centre, on 5 ft spacing
 
 const trap = (area: TrapArea, t: Partial<Trap> = {}): Trap => ({
   id: 1, name: "Trap", area, firesWhen: ["enter"], who: "", often: "once", damage: "2d6", damageType: "piercing", saveAttr: "agility", saveDc: 12, saveHalf: true,
@@ -17,16 +18,16 @@ test("inside a circle, a rectangle, or standing on a tripwire", () => {
   assert.ok(!inTrap(pit, c(4, 0)));
   assert.ok(inTrap(plate, c(5, 5)));
   assert.ok(!inTrap(plate, c(5, 6)));
-  assert.ok(inTrap(wire, { x: 6.2, y: 0 }));
-  assert.ok(!inTrap(wire, c(6, 0)), "a square's centre is half a square from its edge");
+  assert.ok(inTrap(wire, { x: 31, y: 0 }), "within 1.25 ft of a tripwire is on it");
+  assert.ok(!inTrap(wire, c(6, 0)), "2.5 ft from it isn't");
 });
 
 test("coming in: stepping onto it, passing through a small one, crossing a tripwire; starting inside doesn't count", () => {
   assert.ok(entersTrap(pit, c(2, 0), c(3, 0)));
   assert.ok(!entersTrap(pit, c(3, 0), c(4, 0)), "leaving isn't coming in");
-  assert.ok(entersTrap(plate, c(4, 5), c(6, 5)), "a two-square step right over it");
+  assert.ok(entersTrap(plate, c(4, 5), c(6, 5)), "a 10 ft step right over it");
   assert.ok(!entersTrap(plate, c(4, 4), c(6, 4)), "passing beside it");
-  assert.ok(entersTrap(wire, c(5, 0), c(6, 0)), "crossing the wire between squares");
+  assert.ok(entersTrap(wire, c(5, 0), c(6, 0)), "crossing the wire");
   assert.ok(!entersTrap(wire, c(4, 0), c(5, 0)));
 });
 
@@ -54,15 +55,23 @@ test("standing in one at the start of a round, or at the end of a move", () => {
   assert.deepEqual(firedWhereStanding(traps, 9, "party", c(4, 0), "end"), []);
 });
 
+test("any size: a 7 by 3 ft zone and a 3 ft tripwire work at their drawn edges", () => {
+  const odd: TrapArea = { shape: "rect", x: 10, y: 10, w: 7, h: 3 };
+  assert.ok(inTrap(odd, { x: 17, y: 13 }) && !inTrap(odd, { x: 17.2, y: 13 }) && !inTrap(odd, { x: 12, y: 13.2 }));
+  assert.ok(entersTrap(odd, { x: 12, y: 8 }, { x: 12, y: 11 }), "coming in across its top edge");
+  const short: TrapArea = { shape: "line", x1: 5, y1: 0, x2: 5, y2: 3 };
+  assert.ok(entersTrap(short, { x: 3, y: 1 }, { x: 7, y: 1 }) && !entersTrap(short, { x: 3, y: 6 }, { x: 7, y: 6 }), "crossing it, not passing beyond its end");
+});
+
 test("descriptions in feet", () => {
-  assert.equal(describeTrapArea({ shape: "circle", x: 0, y: 0, r: 2 }), "10 ft radius");
-  assert.equal(describeTrapArea({ shape: "rect", x: 0, y: 0, w: 3, h: 2 }), "15 × 10 ft");
+  assert.equal(describeTrapArea({ shape: "circle", x: 0, y: 0, r: 10 }), "10 ft radius");
+  assert.equal(describeTrapArea({ shape: "rect", x: 0, y: 0, w: 15, h: 7.5 }), "15 × 7.5 ft");
   assert.equal(describeTrapArea(wire), "a 20 ft tripwire");
 });
 
 test("distance to a trap's edge", () => {
   assert.equal(distanceToTrap(pit, c(3, 0)), 0);
-  assert.equal(distanceToTrap(pit, c(5, 0)), 1.5);
-  assert.equal(distanceToTrap({ shape: "circle", x: 0, y: 0, r: 1 }, { x: 3, y: 0 }), 2);
-  assert.equal(distanceToTrap(wire, { x: 8, y: 0 }), 2);
+  assert.equal(distanceToTrap(pit, c(5, 0)), 7.5);
+  assert.equal(distanceToTrap({ shape: "circle", x: 0, y: 0, r: 5 }, { x: 15, y: 0 }), 10);
+  assert.equal(distanceToTrap(wire, { x: 40, y: 0 }), 10);
 });

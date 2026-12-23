@@ -6,7 +6,7 @@ import type { LevelLink } from "../src/levelLinks.ts";
 
 // A corridor walked east from (2.5, 2.5) to (52.5, 2.5) ft.
 const path = [{ x: 2.5, y: 2.5 }, { x: 52.5, y: 2.5 }];
-const zone = (x: number, z: Partial<Zone> = {}): Zone & { id: string } => ({ id: "pit", area: { shape: "rect", x, y: 0, w: 1, h: 1 }, firesWhen: ["enter"], who: "", often: "once", firedFor: [], ...z });
+const zone = (x: number, z: Partial<Zone> = {}): Zone & { id: string } => ({ id: "pit", area: { shape: "rect", x: x * 5, y: 0, w: 5, h: 5 }, firesWhen: ["enter"], who: "", often: "once", firedFor: [], ...z });
 const base = { zones: [] as (Zone & { id: string })[], links: [] as LevelLink[], token: 1, side: "party" as const };
 
 test("a walk with nothing on the way isn't cut short", () => {
@@ -34,7 +34,7 @@ test("starting inside a zone isn't entering it (carrying on after a hold)", () =
 });
 
 test("a level link reached stops the walk on it", () => {
-  const link: LevelLink = { id: 1, kind: "staircase", x1: 6, y1: 0, x2: 6, y2: 0, targetLevelId: 2 }; // the square from 30 to 35 ft
+  const link: LevelLink = { id: 1, kind: "staircase", x1: 30, y1: 0, x2: 35, y2: 5, targetLevelId: 2 }; // from 30 to 35 ft
   const s = firstStop(path, { ...base, links: [link] })!;
   assert.equal(s.cause.kind, "link");
   assert.ok(s.at.x >= 30 && s.at.x <= 35, String(s.at.x));
