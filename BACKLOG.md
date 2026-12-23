@@ -282,6 +282,12 @@ systems, not add to that problem." No more code until these are fulfilled:
 
 **TE1. An editor's hidden tab says why it won't save** (Loren, 2026-12-23 03:26 UTC: "the add creature button in that flow does nothing"). Not started; it needs Loren's go. The cause: the tabbed editor keeps every tab in one form, hidden but not removed. A required or out-of-range field on a hidden tab (the creature's empty Name, on Description) makes the browser refuse the submit without showing anything ("An invalid form control … is not focusable" in the console). The fix is in `packages/ui` TabbedEditor, for every tabbed editor: switch to the first failing field's tab, focus it, and let the browser show its message. About a quarter of a point.
 
+**TE1b. A new rank says what's missing** (Loren, 2026-12-23 03:32 UTC: "adding subranks in a profession in the new rank page also doesn't work"). Not started; goes with TE1, needs Loren's go. On the new rank page (after Seargent, in Law Enforcement) the Name was empty. Two things hide that:
+- `Field` in `packages/ui` passes `required: undefined` to its control when it isn't marked required itself, which wipes the rank Name input's own `required`. So the browser never says "Please fill out this field".
+- The API refuses the empty name, and the web turns that into "Please check what you entered." beside Add rank, which doesn't say what.
+
+The fix: mark the Name field required on the rank (and any other editor with the same pattern), have `Field` keep a control's own `required`, and name the refusal ("Name the rank first."). About a quarter of a point with TE1.
+
 **TE2. Discoveries are a tab** (Loren, 2026-12-23 03:29 UTC: "Discoveries on a creature should be a tab like description, artwork, attributes, etc."). Not started; it needs Loren's go, after TE1, since both touch the tabbed editor.
 - Today `DiscoveriesHere` (DiscoveryPages.tsx) is a section below the editor on five pages: creature, character, item, level (map) and objective.
 - The change: a Discoveries tab in the creature's editor, and the same for the character's, item's and objective's editors, since they share the pattern. A level's map page isn't a tabbed editor, so it keeps its section unless Loren says otherwise.
