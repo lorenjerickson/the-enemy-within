@@ -1270,3 +1270,100 @@ The rest stand as recommended:
 7. **Redraw frame 10 and the New system frame** before V4a's code. Yes?
 8. **The weight units:** imperial ounces, pounds and tons (2,000 lb); metric grams, kilograms and metric tons, with the pound and the kilogram as base units. Yes, or a different list?
 9. **Turn of the Century's weights:** it's imperial, so its item weights become pounds. Existing item weights, entered as kilograms, are converted once (× 2.2046, rounded to a tenth), and the importer (F8) converts the old app's kilograms the same way. I recommend yes; the alternative is to make Turn of the Century metric, which would change every distance instead.
+
+### G1 in detail: no grids, anywhere
+
+Loren, 2026-12-23: "plan G1". Principle 19: "there are no grids, anywhere… areas are defined by geometry and can be any arbitrary size". G1 removes every grid concept from `apps/*` and `packages/*`. Afterwards the engine works in plain base units, which are feet today; V4b makes the base unit the system's own. Plan only: the code freeze stays on until Loren's go.
+
+**What I found.** The new app already stores everything in feet, so no stored position needs a migration:
+- positions, walls, areas and run events (contracts f4b, f4c; engine `run.ts`);
+- the API's walking: `shortestPath` and the 2.5 and 5 ft steps;
+- sight rays and speeds.
+
+The grid survives in three places:
+
+1. **Live conversions at the edges.** The API turns feet into the old app's grid units (1 = 5 ft) to call engine code written for the grid, then turns them back:
+
+   | Where | What it does in grid units |
+   |---|---|
+   | `f6b.sight.ts` `areaOf` | zone areas, feet / 5 |
+   | `f6b.sight.ts` links | link rectangles / 5, with `max/5 − 1`: a link narrower than 5 ft is widened to 5 ft |
+   | `f6b.sight.ts` `passedBy` | walker positions / 5 |
+   | `walkStops.ts` | /5, and /5 − 0.5 for links |
+   | `traps.ts` | a tripwire's half-width and sample step of 0.25 (1.25 ft) |
+   | `levelLinks.ts` | a centre is a corner + 0.5; cells are inclusive + 1 |
+   | `actionCard.ts` (used by f2b routes and the action interview) | `rangeFt / 5` rounded, at least 1, then × 5 in the card's text: a 12 ft range reads "within 10 feet" |
+
+2. **Grid code the new app never runs.** It's reached only by tests and the old app's paths. No file in `apps/` imports standing, resolveRound or auras, and nothing passes `gridless`.
+   - `movement.ts`: `FEET_PER_SQUARE`, `reachableSquares`, `squareRoute`, `reachPolygons`.
+   - `standing.ts`, `resolveRound.ts`, `auras.ts`: the `gridless` branches, Chebyshev (square) distances, square budgets, and unit constants (0.5 radius, 0.9, 1.05, a 1/20 snap).
+   - `aoe.ts`, `templates.ts`, `light.ts` `brightEnough`, `effects.ts` `blindRangeOf`, `traps.ts` `distanceToTrap`.
+   - Ranges in squares in `playerActions.ts`, `roundPlan.ts`, `actor.ts` and domain `plans.ts`.
+   - Domain `maps.ts` (`MapGrid`, the grid layer), `tokens.ts` and `hazards.ts` (grid-unit shapes).
+
+3. **What a person sees.**
+   - **The play screen draws a 5 ft grid** (`PlayScreen.tsx`, `GRID = 5`, the `play-grid` pattern). This contradicts BACKLOG G1's "no grid on screen", which I wrote; I've corrected it.
+   - Turn of the Century's bundle has "squares" wording (e.g. in its descriptions), a `round.ranges` block that nothing reads, and rules using `distance` and `within`, which the new API's platform doesn't provide.
+
+**A unit mismatch to decide on.** The gridless wall clearance `BODY = 0.4` was meant as 0.4 of a 5 ft unit (2 ft). The live `shortestPath` is called in feet, so tokens clear walls by only 0.4 ft today. `OFF`, the offset for corner nodes, has the same problem. Keeping 0.4 ft keeps play identical; using 2 ft is closer to the intent but changes routes near walls.
+
+**What replaces the grid:**
+- **Areas** are geometry in feet of any size: a circle, rectangle or line (and later polygons). Inside and crossing tests are geometric, with no cells and no +1 or −0.5 corrections.
+- **Movement** is continuous: the existing `shortestPath` (visibility graph) and its feet budgets. `reachableSquares` and `squareRoute` are deleted.
+- **Distances** are Euclidean in feet: the gridless branches become the only branches, and Chebyshev goes.
+- **Ranges** are in feet, as written (`rangeFt`), and the card says "within 12 feet".
+- **Links** (stairs and doors between levels) are their drawn rectangles, as large or small as drawn.
+
+**The slices.** Each is small, keeps tests green, and is proved before the next one starts.
+
+- **G1a. Live walking in feet.**
+  - Convert `areaOf`, links, `passedBy`, walkStops, traps and levelLinks, along with their tests, to feet. Triggers and hazards share these shapes and get the same check.
+  - To keep play identical: the tripwire is 1.25 ft. A narrow link keeps its 5 ft minimum unless Loren says otherwise (question 2).
+  - **Proof:**
+    - f4c's end-to-end walks, holds and links, plus f6p5 and f6p6, pass unchanged.
+    - A seeded comparison, like the SYS one: about 200 random walks over a test level with zones, tripwires and links, each run through the old and the new code, give the same stops, triggers and level changes.
+- **G1b. Ranges in feet.**
+  - Change `UsableAction.range`, actionCard, playerActions, actor, roundPlan and domain plans to feet.
+  - **Proof:** actionCard and actionInterview tests show ranges as written. This changes the visible text unless Loren keeps the 5 ft rounding (question 3).
+- **G1c. One geometry for the round engine.**
+  - Keep only the gridless behavior in resolveRound, standing and auras, with every unit constant × 5. Delete `reachableSquares`, `squareRoute` and `reachPolygons`, and turn `aoe`, `templates`, `light` and `effects` into feet.
+  - **Proof:** the grid-mode tests are rewritten to gridless equivalents, and a seeded comparison checks that gridless results match before and after.
+  - Most of this code isn't live, so its risk is to future work, not today's play.
+- **G1d. Names, types and the bundle.**
+  - Remove `FEET_PER_SQUARE`, `MapGrid`, the grid layer, and grid-unit token and hazard shapes from domain.
+  - In Turn of the Century's bundle:
+    - "squares" becomes feet in its words;
+    - `round.ranges` goes;
+    - its `distance`/`within` rules are checked: kept in feet if anything will read them, otherwise noted.
+  - Stored bundles (`designed_system.bundle`) are read tolerantly: an old `round.ranges` is ignored. No migration is needed.
+  - A grep check in `pnpm deps` (or a test) fails on `grid`, `square`, `FEET_PER_SQUARE` or `gridless` outside `legacy/`, with a short allowlist (e.g. "square" in a shape's name).
+- **G1e. The play screen's grid.** Remove the 5 ft grid pattern from `PlayScreen.tsx` and its CSS. This is the one visible change, so the Figma play frames are checked to confirm they show no grid. It can go first, on its own.
+
+**What a person can see:**
+- G1e: no grid lines on the play map.
+- G1b: a 7.5 ft or 12 ft range reads as written and works in play.
+- Walkthrough (G1a and G1c): on the W1 test world,
+  - draw an odd-sized zone (say 7 by 3 ft) and a tripwire, and check that a walk stops and triggers exactly at the drawn edges, not at 5 ft cells;
+  - draw a link 3 ft wide and check that it works, at 5 ft (kept) or at 3 ft (if dropped).
+
+**Stored data.** Positions, walls, areas, placements and events are all in feet, so nothing needs migrating. The legacy importer (F8, not built) converts the old app's grid data when it comes. Copies of Turn of the Century in `designed_system.bundle` carry the old wording and `round.ranges`. They're read tolerantly, and the wording stays as the designer left it in their copy.
+
+**Risks:**
+- The conversions are subtle (inclusive cells, −0.5 centers, the narrow-link minimum), so a careless change can move stops or triggers by up to 5 ft. The seeded comparison is what catches this.
+- G1c touches resolveRound (about 1,400 lines) and its tests. It isn't live, but the round engine will be once combat is built.
+- The `BODY`/`OFF` decision (question 1) changes routes near walls if 2 ft is chosen.
+
+**Size and budget:**
+- G1a and G1e: small, about 1 point each.
+- G1b: small, about 1 point.
+- G1c: the largest, about 3 points.
+- G1d: about 1 point.
+- Total: about 7 points of the 5-hour limit, in five slices, each with its own checks and one "merge it". I'd run G1e, G1a and G1b first, since they touch live play, and stop to report before G1c.
+
+**Questions, with my recommendations:**
+1. **Wall clearance:** tokens clear walls by 0.4 ft today, not the intended 2 ft. *Recommendation: keep 0.4 ft in G1, so play doesn't change, and note it; revisit with token sizes (T1), since a large token needs more clearance anyway.*
+2. **Narrow links:** a link drawn narrower than 5 ft works as 5 ft wide. *Recommendation: drop the minimum, so a link is the size it's drawn ("any arbitrary size"); the walkthrough shows a 3 ft door working.*
+3. **Range rounding:** a 12 ft range reads, and works, as 10 ft. *Recommendation: drop the rounding, so a range is as written.*
+4. **The play grid:** *Recommendation: remove it (G1e), per "no grids, anywhere".*
+5. **Turn of the Century's `distance`/`within` rules:** nothing in the new app evaluates them. *Recommendation: keep them in feet, reworded where they say "squares", and leave evaluating them to combat's own slice.*
+6. **Order:** *Recommendation: G1e, G1a, G1b, then G1c and G1d, one "merge it" each. Or, if you prefer fewer stops, G1e + G1a + G1b as one slice.*
