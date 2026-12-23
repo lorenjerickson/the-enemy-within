@@ -1482,3 +1482,38 @@ Loren, 2026-12-23 05:53 UTC: "C1b is next". This replaces the C1b bullet above w
 1. **Unplaced characters at the party's start.** The campaign map's panel says "The campaign's characters with no place of their own start in the party's start", but the run's tokens don't do that (F6P9: the GM places each player's character in play). With every world character now in every campaign, that sentence would mean dozens of characters at the party's start. *Recommendation: correct the sentence to what the code does: a character is on a map only where it's placed.*
 
 **Approved** (Loren, 2026-12-23 06:19 UTC: "agreed", on correcting the party-start sentence, then "go"). Budget: about 1 point; stop and ask before more.
+
+### C1c in detail (planned 2026-12-23, for Loren's approval)
+
+Loren, 2026-12-23 07:19 UTC: "plan C1c". Plan only. Re-read: docs/domain-ownership.md Q2 (a character belongs to its player and one world, joins one campaign at a time, and is in the Tavern between campaigns); the principles; frame 5 (Character creation: "the steps a player follows, and a preview as a player will see it"); frames 10 and 13 (the table's "Make a character"); C1a's rework (a character is a copy of its creature, on the creature page); Loren's rule that players start only from creatures marked "Players can start as this".
+
+**What the code does today:** `/join/[c]` makes a player's character in the *campaign's* layer (`createPlayerCharacter`, linked by `campaign_player.character_id`), from a playable creature, with rolled health, a profession's first rank, its words and pictures, and starting equipment from the rank. The Tavern's tables (`player_character` per world, `character_loadout` per campaign, F6a1a) exist. The local database holds no player characters, so the migration is empty, as C1a's was.
+
+**The player's steps:**
+1. At the table (frames 10, 13), a player with no character in this campaign sees **Make a character**; one with a character in the Tavern sees **Bring a character** as well (F6a1a, as today).
+2. **Make a character** opens Character creation's steps, as `/join` has them today: choose a creature marked "Players can start as this"; roll its health (the player rolls; principle: players roll their own dice); choose a profession, then its first rank; then the creature page, filled in from the creature (the same page as C1a's, in a player's form: name, description, background, artwork; what the system lets a player change).
+3. Saving makes the character **in the world, as the player's** (Q2), and joins it to this campaign. It's the player's in every later campaign on the world, through the Tavern.
+
+**What the GM sees in Character creation** (its own world entry, frame 5; separate from Professions):
+- the steps a player follows, as the world has them: which creatures players can start as (with a link to each in the Bestiary), the professions and their first ranks (link to Professions), how health is rolled, what each first rank starts with;
+- a preview "as a player will see it": the player's form, filled in from the first playable creature, read-only.
+- Nothing new to configure: everything shown is edited where it already lives (the playable mark, professions, ranks). Not inventing requirements.
+
+**Joining a campaign or a run:** unchanged except where the character lives. A run reads the campaign's players and their characters (`campaign_player`), and a player's token comes in as today (the GM places it in play, F6P9). A character is in one campaign at a time (Q2).
+
+**The Tavern:** as already built (F6a1a); in scope only in that a player's character now lives in the world, so bringing one from the Tavern reads the world's.
+
+**Storage:** a player's character is made in the world's layer, authored by the player, and only that player (and the GM) can change it. `campaign_player.character_id` keeps pointing at it. **Migration:** one-time, moving player characters from campaign layers to the world; today's local data has none, so, as with C1a, I'd skip the script unless Loren says staging has some.
+
+**Closing walkthrough: UW1.** With a test player's character made through Make a character and in the W3b test run, walk G1a by hand: zones and tripwires at their drawn edges, a 3 ft door, half a token's space from walls, the 5 ft gap. This needs a second account signed in as the player; I can't sign in, so Loren (or a test player account Loren signs in) plays the player's part.
+
+**Out of scope:** new configuration in Character creation; the paper doll (EQ1); the review's leftovers (the rank's actions, a searchable Profession); rights beyond "the player and the GM can change it".
+
+**Size:** about 1.5 points: the world entry and its preview, Make a character on the creature page in a player's form, the player's character in the world's layer (API, in memory and on PostgreSQL), checks, a walkthrough, one UX check against frame 5. UW1 is its own walkthrough after, about 0.5 points, with Loren playing the player.
+
+**Frames:** frame 5 and frames 10 and 13 are approved and enough. The player's form on the creature page needs a small addition to frame 5's preview (the same page as 2c, player's fields), drawn first for Loren's approval, about 0.25 points.
+
+**Questions:**
+1. **Who can change a player's character once it's made:** the player and the GM? *Recommendation: yes, both; the old app let both.*
+2. **What the player's form lets them change:** *Recommendation: what `/join` lets them change today (name, description, background, artwork), with the creature's other values copied and not editable by the player; the GM can change the rest.*
+3. **UW1's player:** will you sign in a test player account for the closing walkthrough, or play it yourself? *Recommendation: you play it, with me guiding.*
