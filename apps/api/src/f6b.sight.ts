@@ -149,7 +149,7 @@ export class SightController {
     const pace = run ? speeds.running : speeds.walking;
     if (pace <= 0) throw refused(run ? "cant-run" : "cant-move", run ? WALK_WORDS.cantRun : WALK_WORDS.cantMove);
     const walls = await walkBlockersOn(this.repos, scope, token.level, speeds);
-    const path = shortestPath(token.at, to, walls, inSight);
+    const path = shortestPath(token.at, to, walls, inSight, theSystem.tokenReach());
     if (!path) throw refused("no-route", WALK_WORDS.noRoute);
     if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.sightFor(scope, undefined, acting);
     await recordInRun(this.repos, this.queue, this.gateway, scope, await this.walk(scope, token, path, to, pace));
@@ -188,7 +188,7 @@ export class SightController {
     if (!hold) throw refused("no-hold", "That walk isn't waiting any more.");
     const settled: RunEvent = { type: "HoldSettled", hold: hold.hold, token: hold.token, name: hold.name, how, note: how === "step-in" ? note : "" };
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === hold.token);
-    const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await walkBlockersOn(this.repos, scope, token.level, await speedsOf(this.repos, scope, token)), () => true) : null;
+    const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await walkBlockersOn(this.repos, scope, token.level, await speedsOf(this.repos, scope, token)), () => true, theSystem.tokenReach()) : null;
     const going = token && path && path.length >= 2 && Math.hypot(hold.to.x - token.at.x, hold.to.y - token.at.y) >= 0.1;
     await recordInRun(this.repos, this.queue, this.gateway, scope, going ? [settled, ...await this.walk(scope, token, path, hold.to)] : [settled]);
     return this.sightFor(signed(req).scope as RunScope);
@@ -485,14 +485,13 @@ export function rayFeet(mapFeet: { width: number; height: number } | null, on: P
   return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
 }
 
-/** A stored area (feet) as the engine's zones have it (grid units, 1 = 5 ft); a thing at a spot has none. */
+/** A stored area as the engine's zones have it: both in feet, at the size drawn (G1); a thing at a spot has none. */
 function areaOf(shape: { kind: string; at?: Point; radius?: number; a?: Point; b?: Point } | undefined): TrapArea | null {
-  const g = (n: number) => n / 5;
-  if (shape?.kind === "circle" && shape.at && shape.radius) return { shape: "circle", x: g(shape.at.x), y: g(shape.at.y), r: g(shape.radius) };
+  if (shape?.kind === "circle" && shape.at && shape.radius) return { shape: "circle", x: shape.at.x, y: shape.at.y, r: shape.radius };
   if ((shape?.kind === "rect" || shape?.kind === "line") && shape.a && shape.b) {
     const { a, b } = shape;
-    return shape.kind === "line" ? { shape: "line", x1: g(a.x), y1: g(a.y), x2: g(b.x), y2: g(b.y) }
-      : { shape: "rect", x: g(Math.min(a.x, b.x)), y: g(Math.min(a.y, b.y)), w: g(Math.abs(a.x - b.x)), h: g(Math.abs(a.y - b.y)) };
+    return shape.kind === "line" ? { shape: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y }
+      : { shape: "rect", x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
   }
   return null;
 }
@@ -531,8 +530,8 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
     const f = s.fields as { kind: string; a: Point; b: Point };
     const to = s.links.find((l) => l.kind === "leads-to")?.to as string | undefined;
     if (f.kind !== "link" || !to) return [];
-    const x1 = Math.min(f.a.x, f.b.x) / 5, y1 = Math.min(f.a.y, f.b.y) / 5;
-    return [{ id: i, kind: "staircase", x1, y1, x2: Math.max(x1, Math.max(f.a.x, f.b.x) / 5 - 1), y2: Math.max(y1, Math.max(f.a.y, f.b.y) / 5 - 1), targetLevelId: 0,
+    // G1: the rectangle as drawn, in feet; a link narrower than 5 ft is that narrow ("that's on the map image, not the engine").
+    return [{ id: i, kind: "staircase", x1: Math.min(f.a.x, f.b.x), y1: Math.min(f.a.y, f.b.y), x2: Math.max(f.a.x, f.b.x), y2: Math.max(f.a.y, f.b.y), targetLevelId: 0,
       cause: { kind: "link", id: s.id as string, name: levelName.get(to) || "another level" }, leadsTo: to }];
   });
   const others = tokens.filter((t) => t.id !== token.id && t.level === token.level && t.from !== "party");
@@ -545,7 +544,7 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
   if (!stop) {
     const end = path[path.length - 1]!;
     const gone = new Set<string | null>(wentOff.map((w) => w.zone.id));
-    for (const z of firedWhereStanding(zones.filter((x) => !gone.has(x.cause.id)), me, side, { x: end.x / 5, y: end.y / 5 }, "end")) wentOff.push(asOff(z, "end-move"));
+    for (const z of firedWhereStanding(zones.filter((x) => !gone.has(x.cause.id)), me, side, end, "end")) wentOff.push(asOff(z, "end-move"));
   }
   if (!stop) return wentOff.length ? { at: path[path.length - 1]!, done: path, cause: null, leadsTo: null, wentOff } : null;
   const link = stop.cause.kind === "link" ? stop.cause.link as LevelLink & { cause: Cause; leadsTo: string } : null;
@@ -619,14 +618,13 @@ export function backFrom(done: Point[]): Point {
 /** F6P6: the zones a walk comes into along `path` (feet), each once, checked every 2.5 ft as firstStop does. */
 function passedBy<Z extends Zone>(path: Point[], zones: Z[], token: number, side: "party" | "hostile"): Z[] {
   const out: Z[] = [];
-  const g = (p: Point) => ({ x: p.x / 5, y: p.y / 5 });
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1]!, b = path[i]!;
     const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2.5));
     let from = a;
     for (let k = 1; k <= n; k++) {
       const to = { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
-      for (const z of firedByStep(zones.filter((x) => !out.includes(x)), token, side, g(from), g(to))) out.push(z);
+      for (const z of firedByStep(zones.filter((x) => !out.includes(x)), token, side, from, to)) out.push(z);
       from = to;
     }
   }

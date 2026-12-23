@@ -301,7 +301,21 @@ systems, not add to that problem." No more code until these are fulfilled:
 
 **E1. US English in the product** (Loren, 2026-12-23: "this has crept in elsewhere… this is a US market release first"; design principle 20). The docs were changed to US spelling the same day, leaving code names in backticks as they are. Not started in code or Figma; it needs Loren's go, since the code freeze is on. British spellings in the new code (`apps/web`, `apps/api`, `packages/engine`, `packages/contracts`), many in identifiers rather than copy: colour/colours (78), centre/centred/centres (33), catalogue (21), metres (4), behaviour (2), coloured (1), cancelled (1). Done means every word a person reads (UI copy, the bundle's words, Figma's text) is US English; identifiers change only where cheap and safe. The legacy app stays frozen.
 
-**G1. Remove the old app's grid units from the engine** (Loren, 2026-12-23: "there are no grids, anywhere"; design principle 19). Not started; it needs Loren's go. **G1e done 2026-12-23**, merged as 400d0918 (Loren: "merge it"): the play screen's 5 ft grid pattern and its style are gone (evidence `docs/evidence/g1/g1e-play-no-grid.jpg`; checks: typecheck 15/15, deps clean, tests 14/14, build 4/4). The `map/grid` color token stays in the design tokens page, as Figma has it. Planned 2026-12-23 in [docs/figma-journeys.md](docs/figma-journeys.md) ("G1 in detail"): five slices, G1a–G1e, and six questions. Correction: the play screen does draw a 5 ft grid (`PlayScreen.tsx`); otherwise the new app doesn't snap to one: its maps, levels and stored areas are in feet, and the only snapping is a wall's end to another wall's. But the engine still carries the old app's grid underneath:
+**G1. Remove the old app's grid units from the engine** (Loren, 2026-12-23: "there are no grids, anywhere"; design principle 19). Not started; it needs Loren's go. **G1a built 2026-12-23** on `slice/g1a-feet`, waiting for "merge it". It covers:
+- zones, tripwires and level links are geometry in feet at their drawn size (engine `traps.ts`, `levelLinks.ts`, `walkStops.ts`; the API's `areaOf`, links, `passedBy` and the end-of-move check no longer divide by 5);
+- a link narrower than 5 ft is that narrow;
+- a walking token keeps half its size from walls: half the system's character token space (`theSystem.tokenReach()`, 2.5 ft on Turn of the Century), with waypoints in the middle of doorways so a 5 ft token passes a 5 ft gap;
+- the round engine (not live) converts at its edge until G1c.
+
+Proof:
+- `packages/engine/tests/g1a-feet.test.ts`: a seeded comparison of 200 walks against the old grid rules (same stops, zones and links wherever the old rules didn't widen a link) and 200 steps for zones passed by; a 5 ft token through a 5 ft gap (and not a 4 ft one); 2.5 ft kept from a wall's end.
+- The traps, levelLinks and walkStops tests in feet, with a 7 by 3 ft zone and a 3 ft tripwire and link.
+- The API's end-to-end walks (f4c, f6p5, f6p6) pass unchanged, in memory and on PostgreSQL.
+- Checks: typecheck 15/15, deps clean, tests 14/14, build 4/4.
+
+Not walked by hand in the browser: the W3b test run has no player's character, and the GM moves a token by dragging (no route, no zones), so a routed walk needs a player in the run.
+
+**G1e done 2026-12-23**, merged as 400d0918 (Loren: "merge it"): the play screen's 5 ft grid pattern and its style are gone (evidence `docs/evidence/g1/g1e-play-no-grid.jpg`; checks: typecheck 15/15, deps clean, tests 14/14, build 4/4). The `map/grid` color token stays in the design tokens page, as Figma has it. Planned 2026-12-23 in [docs/figma-journeys.md](docs/figma-journeys.md) ("G1 in detail"): five slices, G1a–G1e, and six questions. Correction: the play screen does draw a 5 ft grid (`PlayScreen.tsx`); otherwise the new app doesn't snap to one: its maps, levels and stored areas are in feet, and the only snapping is a wall's end to another wall's. But the engine still carries the old app's grid underneath:
 - positions and areas are converted to "grid units (1 = 5 ft)" for traps and zones (`apps/api/src/f6b.sight.ts` `areaOf`, `engine/walkStops.ts`, `engine/traps.ts`, `engine/aoe.ts`, `domain/hazards.ts`);
 - `FEET_PER_SQUARE = 5` and square routing (`reachableSquares`, `squareRoute`) are in `engine/movement.ts`;
 - grid branches sit behind `gridless` flags in `standing.ts`, `resolveRound.ts` and `auras.ts`;

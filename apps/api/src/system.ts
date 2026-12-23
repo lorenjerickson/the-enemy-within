@@ -1,4 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
+import { measurementOf } from "@wanderlust/engine/system/designer";
 import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
@@ -31,6 +32,8 @@ const lists = sys.lists as { attribute: { values: string[] }; skill: { byAttribu
 
 export const theSystem = {
   id: turnOfTheCentury.system.id,
+  /** G1a: how far a character token's body reaches from its centre, for walking past walls: half its space (feet). */
+  tokenReach: (): number => (measurementOf(turnOfTheCentury as never).tokenSpace ?? 5) / 2,
   name: (turnOfTheCentury.system as { name?: string }).name ?? turnOfTheCentury.system.id,
   /** The attributes, in the system's order. */
   attributes: (): string[] => lists.attribute.values,

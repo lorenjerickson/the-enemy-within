@@ -689,7 +689,7 @@ export function resolveMovement(
     for (const id of [...fighters.keys()]) {
       const from = before.get(id), to = pos.get(id);
       if (down.has(id) || !from || !to || unmoved(from, to) || linksReached.some((l) => l.tokenId === id)) continue;
-      const l = linkEntered(links, { x: from.col, y: from.row }, { x: to.col, y: to.row });
+      const l = links.find((x) => linkEntered([feetLink(x)], centreOf(from), centreOf(to)));
       if (!l) continue;
       trapped.add(id);
       linksReached.push({ linkId: l.id, tokenId: id, sec, back: from });
@@ -697,7 +697,12 @@ export function resolveMovement(
       story.push({ sec, k: "link", who: id, to: l.targetName ?? "another level" });
     }
   };
-  const centreOf = (p: Pos) => ({ x: p.col + 0.5, y: p.row + 0.5 });
+  // G1a: zones and links are in feet now; this round engine still works in grid units (1 = 5 ft) until G1c, so its
+  // centres, trap areas and link cells are turned into feet where it asks them.
+  const centreOf = (p: Pos) => ({ x: (p.col + 0.5) * 5, y: (p.row + 0.5) * 5 });
+  const feetArea = (a: Trap["area"]): Trap["area"] => a.shape === "circle" ? { shape: "circle", x: a.x * 5, y: a.y * 5, r: a.r * 5 }
+    : a.shape === "rect" ? { shape: "rect", x: a.x * 5, y: a.y * 5, w: a.w * 5, h: a.h * 5 } : { shape: "line", x1: a.x1 * 5, y1: a.y1 * 5, x2: a.x2 * 5, y2: a.y2 * 5 };
+  const feetLink = (l: LevelLink): LevelLink => ({ ...l, x1: Math.min(l.x1, l.x2) * 5, x2: (Math.max(l.x1, l.x2) + 1) * 5, y1: Math.min(l.y1, l.y2) * 5, y2: (Math.max(l.y1, l.y2) + 1) * 5 });
   const order = [...movers].sort((a, b) => b.initiative - a.initiative);
   const wants = new Map(order.map((m) => [m.tokenId, planner(m, walls, gridless)]));
   const lag = new Map(order.map((m) => [m.tokenId, 0])); // seconds each has been held back
@@ -867,8 +872,8 @@ export function resolveMovement(
     const fx: Fx[] = [];
     // The start of the round: lasting areas that catch whoever starts a round in them (Spirit Guardians).
     if (sec === 1) for (const l of lasting) areaCatch(l, sec, "start", fx);
-    if (sec === 1) trapsFor("start", sec, (t, id) => inTrap(t.area, centreOf(where(id)!))); // traps that catch whoever starts the round in them
-    if (sec === 1) triggersFor("start", sec, (t, id) => inTrap(t.area, centreOf(where(id)!)));
+    if (sec === 1) trapsFor("start", sec, (t, id) => inTrap(feetArea(t.area), centreOf(where(id)!))); // traps that catch whoever starts the round in them
+    if (sec === 1) triggersFor("start", sec, (t, id) => inTrap(feetArea(t.area), centreOf(where(id)!)));
     const lagBefore = new Map(lag);
     const autoPursue = new Set<number>(); // closing in on an out-of-reach target this second (their plan waits)
     // Evaluation: where each would like to be at the end of this second (Evade / Pursue decided afresh from where their target is now).
@@ -1058,8 +1063,8 @@ export function resolveMovement(
       wasIn.set(l.id, now);
     }
     // Traps that spring on whoever comes into one this second (stepping onto it, through it, across a tripwire).
-    trapsFor("enter", sec, (t, id) => { const from = before.get(id), to = pos.get(id); return !!from && !!to && !unmoved(from, to) && entersTrap(t.area, centreOf(from), centreOf(to)); });
-    triggersFor("enter", sec, (t, id) => { const from = before.get(id), to = pos.get(id); return !!from && !!to && !unmoved(from, to) && entersTrap(t.area, centreOf(from), centreOf(to)); });
+    trapsFor("enter", sec, (t, id) => { const from = before.get(id), to = pos.get(id); return !!from && !!to && !unmoved(from, to) && entersTrap(feetArea(t.area), centreOf(from), centreOf(to)); });
+    triggersFor("enter", sec, (t, id) => { const from = before.get(id), to = pos.get(id); return !!from && !!to && !unmoved(from, to) && entersTrap(feetArea(t.area), centreOf(from), centreOf(to)); });
     linksFor(sec, before);
     // Hidden ones given away: moving into an enemy's view, or an enemy right next to them.
     for (const [id] of [...hidden]) {
@@ -1473,8 +1478,8 @@ export function resolveMovement(
         }
         exposure.set(id, keep);
       }
-      trapsFor("end", sec, (t, id) => inTrap(t.area, centreOf(where(id)!))); // traps that catch whoever ends the round in them
-      triggersFor("end", sec, (t, id) => inTrap(t.area, centreOf(where(id)!)));
+      trapsFor("end", sec, (t, id) => inTrap(feetArea(t.area), centreOf(where(id)!))); // traps that catch whoever ends the round in them
+      triggersFor("end", sec, (t, id) => inTrap(feetArea(t.area), centreOf(where(id)!)));
       // Effects tick: damage or healing, a round off each, then a save to shake it off.
       const beforeTick = new Map(hp);
       tickEffectInstances(effectsOn, { hp, fighters, down, nameOf, log, story, sec, hurt, roll: endRoll, damageRoll: (id, attr, dc, what, s) => saveRoll(id, attr, dc, `dmg:${s}:${what}:${id}`, `${what} damage`, s) }); // players roll their own saves (to end effects, against their damage)
