@@ -24,7 +24,6 @@ const LIFT_MS = 350;
 const PING_MS = 3000;
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
-const GRID = 5;
 
 /**
  * F6b1: the play screen, as Figma's "Session · GM free exploration" and "Player free exploration" frames lay it out:
@@ -499,16 +498,14 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
           <svg ref={svg} viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" style={{ background: level.background }} onClick={choose}
             onPointerDown={press} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo} onPointerLeave={letGo} onContextMenu={(e) => (hold.current || gm) && e.preventDefault()}>
             <defs>
-              <pattern id="play-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse"><path d={`M ${GRID} 0 L 0 0 0 ${GRID}`} className="play-gridline" /></pattern>
               {fog && <mask id="play-sight"><rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="white" /><polygon points={fog.map((p) => `${p.x},${p.y}`).join(" ")} fill="black" /></mask>}
             </defs>
-            {/* F6P4 (the old play map): the map image, then its tiles, under the grid, the fog and the tokens. */}
+            {/* F6P4 (the old play map): the map image, then its tiles, under the fog and the tokens (G1: no grid, anywhere). */}
             {level.map && mapFeet && <image href={level.map.url} x={0} y={0} width={mapFeet.width} height={mapFeet.height} preserveAspectRatio="none" />}
             {level.tiles.map((t, i) => (
               <image key={i} href={t.url} x={t.x} y={t.y} width={t.width} height={t.height} preserveAspectRatio="none"
                 transform={t.rotation ? `rotate(${t.rotation} ${t.x + t.width / 2} ${t.y + t.height / 2})` : undefined} />
             ))}
-            <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} fill="url(#play-grid)" />
             {/* W3b: the level's lighting, as the editor draws it, flickering on the server's clock. */}
             <SoftLamps lamps={level.lights} perFoot={1} view={mapFeet ?? { width: 100, height: 100 }} illumination={level.illumination} clock={clock} />
             {gm && showWalls && level.walls.map((s, i) => <line key={i} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} className={s.door ? (s.open ? "play-door open" : "play-door") : "play-wall"} />)}
