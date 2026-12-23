@@ -23,8 +23,8 @@ test("V4a: a system from nothing measures as chosen, with no token's space until
 
 test("V4a: the token's space is refused in words; switching keeps its size", () => {
   const b = copyBundle(tew as never, "s3", "Mine");
-  assert.deepEqual(withTokenSpace(b, 0), { ok: false, problems: ["One token's space is a number more than 0."] });
-  assert.deepEqual(withTokenSpace(b, 120), { ok: false, problems: ["One token's space is at most 100 ft."] });
+  assert.deepEqual(withTokenSpace(b, 0), { ok: false, problems: ["A character token's space is a number more than 0."] });
+  assert.deepEqual(withTokenSpace(b, 120), { ok: false, problems: ["A character token's space is at most 100 ft."] });
   assert.deepEqual(withMeasurement(b, "furlongs"), { ok: false, problems: ["A system measures in imperial or metric."] });
   const metric = withMeasurement(b, "metric"); assert.ok(metric.ok);
   assert.equal(measurementOf(metric.bundle).tokenSpace, 1.52);

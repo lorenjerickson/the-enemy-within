@@ -29,7 +29,7 @@ for (const [where, stores] of [
       assert.equal(sw.body.measurement.tokenSpace, null);
 
       const tooBig = await t.call(`/systems/${sw.body.id}/token-space`, loren, { method: "PUT", json: { value: 40, revision: sw.body.revision } });
-      assert.deepEqual([tooBig.status, tooBig.body.message], [400, "One token's space is at most 30 m."]);
+      assert.deepEqual([tooBig.status, tooBig.body.message], [400, "A character token's space is at most 30 m."]);
       const set = await t.call(`/systems/${sw.body.id}/token-space`, loren, { method: "PUT", json: { value: 1.5, revision: sw.body.revision } });
       assert.equal(set.body.measurement.tokenSpace, 1.5);
       const imperial = await t.call(`/systems/${sw.body.id}/measurement`, loren, { method: "PUT", json: { measures: "imperial", revision: set.body.revision } });

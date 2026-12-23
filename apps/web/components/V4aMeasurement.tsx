@@ -9,7 +9,7 @@ const card = "flex flex-col gap-2 rounded-[8px] border border-line bg-surface-1 
 const chip = "rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-small text-fg-muted";
 const amount = (n: number) => (n >= 1000 ? n.toLocaleString("en-US") : [12, 16].includes(Math.round(1 / n)) ? `1/${Math.round(1 / n)}` : String(n));
 /** What the token's space is the space of, in the designer's and the GM's words. */
-export const TOKEN_SPACE_LABEL = "One token takes up";
+export const TOKEN_SPACE_LABEL = "A character token (medium) takes up";
 
 /**
  * V4a (frame 10): how my system measures, in one place. The choice (imperial or metric) sets both its distances and its
@@ -36,8 +36,8 @@ export function Measurement({ system }: { system: SystemView }) {
   const change = () => { setFocusId("measurement-change"); start(async () => saved(await setSystemMeasurement(view.id, other, view.revision), `${view.name} measures in ${other} now.`)); };
   const setToken = () => { setFocusId("token-space"); start(async () => {
     const n = Number(space);
-    if (space.trim() === "" || !Number.isFinite(n)) { setStatus(""); setProblems(["One token's space is a number more than 0."]); return; }
-    saved(await setSystemTokenSpace(view.id, n, view.revision), `Saved: one token takes up ${n} ${m.unit}. GMs are asked for that space when they set a map's scale.`);
+    if (space.trim() === "" || !Number.isFinite(n)) { setStatus(""); setProblems(["A character token's space is a number more than 0."]); return; }
+    saved(await setSystemTokenSpace(view.id, n, view.revision), `Saved: a character token takes up ${n} ${m.unit}. GMs are asked for that space when they set a map's scale.`);
   }); };
   const units = (title: string, xs: { name: string; unit: string; base: number }[], base: string) => (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -69,11 +69,13 @@ export function Measurement({ system }: { system: SystemView }) {
         <span className="text-body text-fg">{m.unit}</span>
         <Button kind="secondary" type="submit" disabled={saving}>Save</Button>
       </form>
-      {m.tokenSpace == null && <p className="m-0 text-small text-amber">How much space does one token take up? {view.name} needs this before a world can play on it.</p>}
+      {m.tokenSpace == null && <p className="m-0 text-small text-amber">How much space does a character token take up on a map? {view.name} needs this before a world can play on it.</p>}
       {problems.length > 0 && <ul role="alert" className="m-0 list-none rounded-[6px] border border-danger bg-danger-tint px-3 py-2 text-small text-fg">{problems.map((l) => <li key={l}>{l}</li>)}</ul>}
       <p id="token-space-note" className="m-0 text-small text-fg-muted">
-        Distances and weights both come from {view.name}&apos;s measurement system: everything built on {view.name} measures and weighs in these. You can change it until a world plays on {view.name}. One token&apos;s space is {view.name}&apos;s own; GMs are asked to click the space one token takes up on the map{m.tokenSpace != null ? ` (${m.tokenSpace} ${m.unit})` : ""}.
+        Distances and weights both come from {view.name}&apos;s measurement system: everything built on {view.name} measures and weighs in these. You can change it until a world plays on {view.name}. A character token&apos;s space is {view.name}&apos;s own; GMs are asked to click the space a character token takes up on the map{m.tokenSpace != null ? ` (${m.tokenSpace} ${m.unit})` : ""}.
       </p>
+      {/* Loren, 2026-12-23: other tokens scale from the character token in graduated sizes (not built yet: BACKLOG T1). */}
+      <p className="m-0 text-small text-fg-muted">Other tokens scale from it by size: tiny, small, medium (the default), large, giant, enormous.</p>
       <p role="status" aria-live="polite" className="m-0 text-small text-fg-secondary">{status}</p>
     </section>
   );

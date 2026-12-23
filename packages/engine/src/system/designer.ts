@@ -642,8 +642,8 @@ export function withMeasurement(b: Bundle, measures: string): { ok: true; bundle
 export function withTokenSpace(b: Bundle, value: number): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
   const m = measurementOf(b);
   const max = TOKEN_SPACE_MAX[m.measures];
-  if (!Number.isFinite(value) || value <= 0) return { ok: false, problems: ["One token's space is a number more than 0."] };
-  if (value > max) return { ok: false, problems: [`One token's space is at most ${max} ${m.unit}.`] };
+  if (!Number.isFinite(value) || value <= 0) return { ok: false, problems: ["A character token's space is a number more than 0."] };
+  if (value > max) return { ok: false, problems: [`A character token's space is at most ${max} ${m.unit}.`] };
   return { ok: true, bundle: withMeta(b, { tokenSpace: Math.round(value * 100) / 100 }) };
 }
 

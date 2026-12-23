@@ -1248,6 +1248,8 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
   - A system started from nothing has no value until its designer sets one. Lists asks for it: "How much space does one token take up? [ ] ft". A world can't play on the system until it's set, which is checked when the system is shared (V8).
   - Switching between imperial and metric converts a value already set, rounded to a tenth.
 
+**Token size (Loren, 01:38 UTC):** "tokens will be different sizes, a character token will be a certain size, but a vehicle token might be much bigger. so for now, just qualify that token size in this context refers a character token on a map, and other token sizes will scale relative to that along graduated size slices: tiny, small, medium (default), large, giant, enormous". So the system's value is "A character token (medium) takes up [N]", and the scale step asks the GM to "click the space a character token takes up on the map". A note says other tokens scale from it by size. The sizes themselves aren't built in V4a (BACKLOG T1).
+
 The rest stand as recommended:
 - The choice is made on New system and shown on Lists, changeable until a world plays on the system.
 - The base units are feet and meters, with speeds per second.
