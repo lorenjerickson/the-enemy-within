@@ -271,6 +271,7 @@ systems, not add to that problem." No more code until these are fulfilled:
   - Before V8, a system with no token's space must be refused at sharing (the GM side falls back to 5 in the system's unit).
 
 **C1. A world's characters, and character creation, as the journeys draw them** (Loren, 2026-12-23 03:30 UTC, on the world's Characters page: "why does this screen not allow me to create a creature? it's only professions? wth?"). Not started; it needs Loren's go and a plan.
+- **Decided** (Loren, 2026-12-23 03:37 UTC, decision card: "Follow the journeys"): characters belong to the world, a campaign's Cast picks which it uses, players use Character creation. Planned in [docs/figma-journeys.md](docs/figma-journeys.md) ("C1 in detail"): four slices C1a–C1d and six questions; waiting for Loren's approval.
 - **Today:** the world's "Characters" entry holds only professions and ranks (`lib/nav.ts` worldNav). Creatures are made in the world's Bestiary. Characters are made only in a campaign (Campaign › Characters › Catalog), because they're stored per campaign (F3a).
 - **The approved journeys** (docs/figma-journeys.md, "From nothing to your first session"):
   - the world home has a tile for "characters and creatures" and one for "character creation" (frame 2);
