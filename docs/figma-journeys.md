@@ -76,7 +76,7 @@ Changed for the principles, for Loren:
 ## Built from the design system, and gaps
 
 **Used as they are:**
-- the Ember & Brass variables, for every colour;
+- the Ember & Brass variables, for every color;
 - the Redesign text styles (Display, Heading, Body, Small, Label, Caption, Numeric);
 - the Button, Chip and Status bar components;
 - the icon set.
@@ -342,7 +342,7 @@ These are proposals only. Nothing changes in Figma or in the repository until Lo
 - Then swap the journey pages' hand-drawn parts for instances.
 
 **3. Then make Figma the source of truth again, once Loren approves all five journey pages.**
-- Update AGENTS.md, docs/visual-design.md and BACKLOG item W, closing step 9 and recording the approval. Figma becomes the source of truth for layout, navigation and screens, organised by journey pages, as well as its aesthetic.
+- Update AGENTS.md, docs/visual-design.md and BACKLOG item W, closing step 9 and recording the approval. Figma becomes the source of truth for layout, navigation and screens, organized by journey pages, as well as its aesthetic.
 - Carry forward the deferred details: Advancement's editing controls; System overview's headers and ordering; Domain model's links and event rows.
 - Item 10 (every UI/UX choice reviewed with agents) continues for each new page or change.
 - Code starts only after that, slice by slice, from the approved journey pages.
@@ -395,7 +395,7 @@ Loren chose "Finish the swaps first" on the card "What comes next: finish the co
 
 **Swapped:**
 - **Top bars:** 22 session and other top bars. The state chip, roster, End session or Done, search and avatar are carried over, along with the prototype links on their buttons.
-- **Tokens:** 65 tokens, each keeping its colour. Tokens named "me" use the Me variant.
+- **Tokens:** 65 tokens, each keeping its color. Tokens named "me" use the Me variant.
 - **On the player page:** 8 sight overlays and 2 dice.
 - **Disabled buttons:** 3.
 - **Inputs:** 6, on the spine page.
@@ -443,7 +443,7 @@ Today no world records which system it uses (use-cases.md, the spine, step 1). T
 | Input | Form's field |
 | List row and the tiles | Lists |
 
-The Ember & Brass colours and type styles map to `theme.css` and `tokens.ts`.
+The Ember & Brass colors and type styles map to `theme.css` and `tokens.ts`.
 
 **Acceptance criteria** (from the spine guide, GP1, GP22 and the design rules):
 1. A GM with no world sees Home · first run, and the guide is on "A system to play".
@@ -595,19 +595,19 @@ Once a light is on the map, Location's notice is gone. World home and the guide 
 4. **Pan and zoom:** the code shared with Location and Set the scale (`useMapView`, `ZoomControls`).
 
 5. **How light behaves is the platform's** (Loren, 2026-12-22: "how is how a light behaves any different than how sound behaves, or movement, which are platform functions, right?"):
-   - **Brightness at a spot,** from 0 to 1: the overall light, plus each light that's on and reaches the spot. A light is brightest at its centre and fades smoothly to nothing at the edge of its range, with distance as the inverse square softly cut to 0 at the range (Loren, 2026-12-22: "can we try B instead?"), as steep as the light's falloff: 0 is soft, exactly A, (1 − t²)², a lantern; 8, the default, is B as Loren chose it, a lamp; 24 is sharp, a candle, and across a beam with (1 − t²)²; this replaced the old app's 80%-at-60% curve, which drew a band and a rim), and lights combine smoothly rather than being capped at full. No light has a hard edge, directional ones included (Loren, 2026-12-22: "no hard edges, even for directional lights … a flashlight beam attenuates across its width"):
+   - **Brightness at a spot,** from 0 to 1: the overall light, plus each light that's on and reaches the spot. A light is brightest at its center and fades smoothly to nothing at the edge of its range, with distance as the inverse square softly cut to 0 at the range (Loren, 2026-12-22: "can we try B instead?"), as steep as the light's falloff: 0 is soft, exactly A, (1 − t²)², a lantern; 8, the default, is B as Loren chose it, a lamp; 24 is sharp, a candle, and across a beam with (1 − t²)²; this replaced the old app's 80%-at-60% curve, which drew a band and a rim), and lights combine smoothly rather than being capped at full. No light has a hard edge, directional ones included (Loren, 2026-12-22: "no hard edges, even for directional lights … a flashlight beam attenuates across its width"):
      - a directional light fades with distance as a point light does;
      - it also fades across its width, brightest along its direction and down to nothing at the edge of its spread;
      - walls and closed doors block light, and the shadow's edge is softened when drawn (as backlog item 30 asks for hazards, blurring the wall clip a few pixels). This lives in `packages/engine/src/light.ts`, with tests.
    - **On the map:** the editor and the play map draw that brightness, so a light's range, its beam's sides and its wall shadows have no hard edge. The light's true range and spread still show as a faint outline when it's selected in the editor. Backlog item 30 (softer edges on hazard areas) is the same rule for effects; it stays its own item.
    - **What follows is the system's:** the platform makes no rule of dim light. With no system rule, any light above zero lets a token see, as today, so nothing changes in play. Each spot's brightness (the number, plus the system's own named bands if it defines them) is there for a system's rules to read. Defining those bands and rules is part of the later system designer work.
 
-**New data: one field.** Lights gain `falloff`, 0 to 24, default 8 (Loren, 2026-12-22: "include falloff in this slice"); lights saved before it read as 8, so nothing needs migrating. Their other fields (kind, at, radius, angle, spread, colour, flicker, on, name) and the level's illumination already exist in the API (F4c). The domain and API counting from W2 already treats a placed light as lighting done. The brightness in item 5 is the only engine change. Everything else is web, with tests for the editor's word and number helpers.
+**New data: one field.** Lights gain `falloff`, 0 to 24, default 8 (Loren, 2026-12-22: "include falloff in this slice"); lights saved before it read as 8, so nothing needs migrating. Their other fields (kind, at, radius, angle, spread, color, flicker, on, name) and the level's illumination already exist in the API (F4c). The domain and API counting from W2 already treats a placed light as lighting done. The brightness in item 5 is the only engine change. Everything else is web, with tests for the editor's word and number helpers.
 
 **Differences from the old app, for Loren:**
 - **Kind names:** the new app calls a directional light a "cone". The editor says "directional", as the old app did.
 - **Units:** range is in feet, where the old app used grid squares (scale is measured, not counted in squares).
-- **Colour:** each light has a colour in the new app's data. The old editor had no colour control, so W3 shows none and new lights use the default warm colour.
+- **Color:** each light has a color in the new app's data. The old editor had no color control, so W3 shows none and new lights use the default warm color.
 
 **Ends here** (to keep it one slice):
 - **The other 13 layers:** their editors in the map editor, one slice or more each later; the level page keeps them meanwhile.
@@ -645,14 +645,14 @@ In the editor "Flicker" names the whole section, since flickering means any effe
   - **Amount:** how far it dims, as a share of its strength; its range shrinks with it. It never goes past the range the light is set to (decision 4), unlike the old app, which reached 105%.
   - **Frequency:** how often a new change starts.
   - **Duration:** how long each change takes to happen. It eases in, so there are no jumps.
-- **Temperature:** the light switches to another colour.
-  - **Colours:** one or more, picked as colours or as temperatures: candle about 1,900 K, lamp about 2,700 K, daylight about 6,500 K.
+- **Temperature:** the light switches to another color.
+  - **Colors:** one or more, picked as colors or as temperatures: candle about 1,900 K, lamp about 2,700 K, daylight about 6,500 K.
   - **Frequency** and **duration**, as for brightness.
 
 **How effects stack:**
 - On/off gates everything: when any on/off effect is off, the light is off.
 - Brightness effects multiply: two at 80% give 64%.
-- Temperature effects move the light's own colour to the picked colours. With more than one, the temperature effect last in the list wins. The order can be changed in the editor.
+- Temperature effects move the light's own color to the picked colors. With more than one, the temperature effect last in the list wins. The order can be changed in the editor.
 - A light switched off in the list, or by a script, stays off whatever its effects are doing.
 
 **2. The same flicker for everyone:** an effect isn't random in each browser. It's a fixed timeline worked out from the light's id, the effect's place in the list and the time.
@@ -813,7 +813,7 @@ What I get: a system of my own, with a name, that already works if I started fro
 2. I change what a character records: add Nerve, rename an attribute, remove one I don't use. The view tells me at once if a rule still needs what I removed, in my words.
 3. I add a kind of my own (Omens), what it records and how it relates to others (an omen belongs to a character).
 4. For each kind I see what can happen to it (its events, platform events marked) and who else takes part.
-5. I set how far things are measured (feet or metres, and the space a token takes).
+5. I set how far things are measured (feet or meters, and the space a token takes).
 
 What I get: my system's things in my words, which worlds on my system use.
 
@@ -1167,24 +1167,24 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
 - **A system declares one measurement system:** imperial or metric.
 - **Its distances are predefined from that choice,** and no designer adds to them:
   - imperial: inches, feet, yards, miles;
-  - metric: decimetres, metres, kilometres.
+  - metric: decimeters, meters, kilometers.
 - **Everything built on the system uses it:** its content, and the worlds and campaigns played on it, for all content and all calculations. There's no mixing and no conversion between systems.
 - **Weights follow the same choice** (my proposal; question 8):
   - imperial: ounces, pounds, tons (2,000 lb);
-  - metric: grams, kilograms, tonnes (1,000 kg).
+  - metric: grams, kilograms, metric tons (1,000 kg).
   - The base unit is the pound or the kilogram. Every item weight, and any carrying or load calculation, is in it.
-- **Base unit:** every stored distance and every calculation is in the system's base unit. That's the foot (imperial) or the metre (metric). The other units are fixed multiples, used only to name a distance (inputs and readouts): 1/12, 3 and 5,280 ft; 0.1 and 1,000 m.
+- **Base unit:** every stored distance and every calculation is in the system's base unit. That's the foot (imperial) or the meter (metric). The other units are fixed multiples, used only to name a distance (inputs and readouts): 1/12, 3 and 5,280 ft; 0.1 and 1,000 m.
 - **No grids, anywhere** (principle 19, still in force). Areas are geometry of any size.
 - **Scale is measured, not counted:** a map's scale is set by measuring the space one token takes up (W2).
 
 **Existing data:**
 - Turn of the Century is imperial, and every world now plays on it. Its stored distances are already in feet, so they stay valid with no migration.
-- A metric world stores metres everywhere: a level's scale (pixels per metre), positions, walls, areas, light radii, darkvision, speeds (m/s) and ranges.
+- A metric world stores meters everywhere: a level's scale (pixels per meter), positions, walls, areas, light radii, darkvision, speeds (m/s) and ranges.
 - The stored field `pixelsPerFoot` becomes "pixels per unit" of the world's system. The old name is read as it is, since every existing world is imperial.
 
 **Where the code assumes a weight unit today:**
 - Item weights are a bare number: `domain/artifacts.ts` item fields, `engine/characterSheet.ts`, and the item editor's "Weight" field (`apps/web/components/ItemEditor.tsx`), which names no unit.
-- The catalogue says kilograms: `domain/catalog.ts` and `engine/catalog.ts` (`weight: number; // kg`), as the old app's item form did ("Weight (kg)").
+- The catalog says kilograms: `domain/catalog.ts` and `engine/catalog.ts` (`weight: number; // kg`), as the old app's item form did ("Weight (kg)").
 - So Turn of the Century today measures distance in feet and weight in kilograms. Under the new rule that's a mix, and an imperial system's weights must be pounds (question 9).
 - Nothing calculates carrying or load yet: no encumbrance or carrying capacity in the engine or the bundle.
 
@@ -1221,33 +1221,50 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
 **Slices,** each a thin vertical with a visible outcome:
 
 1. **V4a: my system declares its measurement system** (the designer, and the GM's scale step).
-   - **The choice:** on New system, "Starting from nothing" asks "Imperial (feet) or Metric (metres)". Starting from Turn of the Century carries imperial.
+   - **The choice:** on New system, "Starting from nothing" asks "Imperial (feet) or Metric (meters)". Starting from Turn of the Century carries imperial.
    - **On Lists, Distances** shows the predefined units from the choice, each marked Platform, with "Saltwater measures in metric". The choice can be changed there until a world plays on the system. A system made before V4 reads imperial.
-   - **"One token takes up [N] [ft|m]"** is editable: 5 ft imperial and 1.5 m metric by default. Changing the measurement system converts it (5 ft becomes 1.5 m), rounded to a tenth. One line says what GMs see: "GMs are asked to click the space one token takes up on the map (1.5 m)".
+   - **"One token takes up [N] [ft|m]"** is the system's own value, with no platform default. A copy carries its source's, and a system from nothing asks for it. Changing the measurement system converts a value already set (5 ft becomes 1.5 m), rounded to a tenth. One line says what GMs see: "GMs are asked to click the space one token takes up on the map (1.5 m)".
    - **The GM's side:** the scale step, the Map list's scale line and the level editor's marker read the token's space and the unit from the world's system, replacing `TOKEN_FEET`. Worlds are all imperial until sharing, so a GM still sees 5 ft.
    - **Weights** shows the predefined weight units beside Distances, marked Platform.
-   - **Visible:** Saltwater set to metric shows decimetres, metres and kilometres, grams, kilograms and tonnes, and a token's space of 1.5 m.
+   - **Visible:** Saltwater set to metric shows decimeters, meters and kilometers, grams, kilograms and metric tons, and a token's space of 1.5 m.
    - **Budget:** 3 points.
 2. **G1: remove grid units** (play, no visible change). Everything is in feet, with no grid branch, square or `FEET_PER_SQUARE`, and play behaves the same. Budget to be set when it's planned.
 3. **V4b: a world plays in its system's unit** (engine, API, GM and player).
    - Every distance calculation and stored value is in the base unit, through `unitsOf(system)`. Platform constants are per unit: sight distance, walk check step, snapping tolerance and light-nudge step.
    - Every input and readout names the world's units: map measuring, light radius, darkvision, speeds, area sizes, ranges, effect words and creature cards. Item weight in the item editor and on the character sheet shows the world's weight unit ("Weight (lb)" or "Weight (kg)").
    - `pixelsPerFoot` becomes pixels per unit.
-   - **Visible:** a metric test world (made in the tests; a GM gets one once a metric system can be shared, V8) measures, lights and moves in metres. Every imperial world plays exactly as before.
+   - **Visible:** a metric test world (made in the tests; a GM gets one once a metric system can be shared, V8) measures, lights and moves in meters. Every imperial world plays exactly as before.
    - It lands before V8, so sharing a metric system works on day one.
 
 **Frame changes:**
-- **Frame 10 (Lists · Distances)** is redrawn for Saltwater on metric. It shows "Saltwater measures in metric" with a Change control, the predefined decimetres, metres and kilometres marked Platform, a Weights list (grams, kilograms, tonnes) marked Platform, and "One token takes up [1.5] m".
+- **Frame 10 (Lists · Distances)** is redrawn for Saltwater on metric. It shows "Saltwater measures in metric" with a Change control, the predefined decimeters, meters and kilometers marked Platform, a Weights list (grams, kilograms, metric tons) marked Platform, and "One token takes up [1.5] m".
 - **The New system frame** gains the Imperial or Metric choice under "Start from nothing".
 - Both need Loren's approval before V4a's code. V4b changes words in existing frames only (units in readouts), so it needs no new frame.
 
-**Questions, with my recommendations:**
+**Loren's answers (2026-12-23, 01:31 UTC):** all nine are agreed as recommended, with two changes:
+- **US English** (question 2: "please use the US english term: meters, this has crept in elsewhere, I have not addressed internationalization at all and this is a US market release first"). The units are meters, decimeters and kilometers, and the metric ton is written "metric ton" (my reading of US English; Loren said yes to "tonnes" before this note, so it's flagged to confirm).
+- **The token's space is defined by the system** (question 3: "this is defined by the system"). The platform has no default.
+  - A copy carries its source's value (Turn of the Century: 5 ft).
+  - A system started from nothing has no value until its designer sets one. Lists asks for it: "How much space does one token take up? [ ] ft". A world can't play on the system until it's set, which is checked when the system is shared (V8).
+  - Switching between imperial and metric converts a value already set, rounded to a tenth.
+
+The rest stand as recommended:
+- The choice is made on New system and shown on Lists, changeable until a world plays on the system.
+- The base units are feet and meters, with speeds per second.
+- Turn of the Century stays imperial, and nothing stored changes for distance.
+- The order is V4a, then G1, then V4b, all before sharing.
+- A metric test world proves V4b until sharing.
+- Both frames are redrawn before code.
+- The weight units are as proposed.
+- Turn of the Century's item weights become pounds, converted once from kilograms.
+
+**The questions as asked:**
 1. **Where the choice is made:** on New system and shown on Lists, changeable until a world plays on the system, then locked. Yes?
-2. **Base units:** feet for imperial, metres for metric; speeds in ft/s or m/s. Yes?
+2. **Base units:** feet for imperial, meters for metric; speeds in ft/s or m/s. Yes?
 3. **The token's space:** defaults are 5 ft and 1.5 m. Switching the system converts it, rounded to a tenth. Yes?
 4. **Existing data:** Turn of the Century stays imperial and nothing stored changes; `pixelsPerFoot` is read as pixels per unit. Yes?
 5. **Order:** V4a, then G1, then V4b, before sharing (V8). Yes?
 6. **V4b's outcome:** shown by a metric test world in the tests until sharing lets a GM play one. Yes?
 7. **Redraw frame 10 and the New system frame** before V4a's code. Yes?
-8. **The weight units:** imperial ounces, pounds and tons (2,000 lb); metric grams, kilograms and tonnes, with the pound and the kilogram as base units. Yes, or a different list?
+8. **The weight units:** imperial ounces, pounds and tons (2,000 lb); metric grams, kilograms and metric tons, with the pound and the kilogram as base units. Yes, or a different list?
 9. **Turn of the Century's weights:** it's imperial, so its item weights become pounds. Existing item weights, entered as kilograms, are converted once (× 2.2046, rounded to a tenth), and the importer (F8) converts the old app's kilograms the same way. I recommend yes; the alternative is to make Turn of the Century metric, which would change every distance instead.

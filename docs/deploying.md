@@ -86,7 +86,7 @@ every password and key they print in your password manager: Fly doesn't show sec
 5. **Auth0**, in the application's settings: add `https://wanderlust-staging.fly.dev/auth/callback` to Allowed Callback
    URLs, and `https://wanderlust-staging.fly.dev` to Allowed Logout URLs and Allowed Web Origins.
 6. **GitHub**, in the repository's settings: a secret `FLY_STAGING_TOKEN` (from `fly tokens create org`, or skip it if
-   `FLY_API_TOKEN` is already an organisation token), then a variable `STAGING_ENABLED` set to `true`.
+   `FLY_API_TOKEN` is already an organization token), then a variable `STAGING_ENABLED` set to `true`.
 7. Push `main` (or run the Deploy workflow by hand). CI deploys the API (its release command runs the migrations), then
    the web app. Check https://wanderlust-staging.fly.dev/health and https://wanderlust-staging-api.fly.dev/health.
 

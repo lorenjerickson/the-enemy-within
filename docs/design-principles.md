@@ -40,6 +40,7 @@ Each rule comes from Loren's account below and can be checked on a design.
 17. **Domain language.** Loren, 2026-12-21: "use domain language please: \"characters\"". Docs and UI use the domain's own words for game things (characters, creatures, locations, items, discoveries), one word per concept, the same word in the docs, the UI and the model. Everyday words are kept only for real users ("six people at the table"). Check: every noun for a game thing in a view or doc is the domain's word for it. Player- and GM-facing words also assume no mechanic the system doesn't define (Loren, 2026-12-21: "be careful about assuming gameplay mechanics"): turns, rounds, initiative, health or combat appear only as examples ("such as a roll"), unless the platform itself guarantees them (dice, time, movement, sight, knowledge).
 18. **No text under 12 px.** Loren, 2026-12-21: "10px is too small, 12px min". Figma's Caption style and the Chip label were raised to 12 px.
 19. **No grids, anywhere. One measurement system per system.** Loren, 2026-12-23: "there are no grids, anywhere, stop thinking about grids, areas are defined by geometry and can be any arbitrary size". And, replacing "always feet" the same day: "the system should declare a measurement system choice: metric or imperial and based on that choice the list of distances should be predefined (inches, feet, yards, miles) for imperial, (decimeters, meters, kilometers) for metric and the engine and worlds and campaigns built on that system MUST use that measurement system for all content and calculations". Check: nothing counts, snaps to or ranges in squares; every distance a view shows or takes is in its system's units; nothing mixes imperial and metric or converts between systems.
+20. **US English.** Loren, 2026-12-23: "please use the US english term: meters, this has crept in elsewhere, I have not addressed internationalization at all and this is a US market release first". Check: UI copy, content, docs and Figma use US spelling (meter, color, center, behavior, catalog, gray); no internationalization is built until Loren asks.
 
 ## Checklist for every view
 
@@ -61,7 +62,7 @@ Every view design is reviewed against these, with the relevant agents and person
 - [ ] **Text size:** nothing under 12 px (rule 18)
 - [ ] **Screen use:** designed for 16:9 or wider, with no fixed-width well; the map fills the screen, ultrawide included, in play and editing; in a session, the left drawer is the selected character (or the GM panel) and the right the planning interface; outside a session, the right drawer is the quick-start guide (rule 9).
 - [ ] **Quick start** *(reset)*: if the use case takes more than one step, a visible, navigable quick-start guide.
-- [ ] **Aesthetic** *(reset)*: follows the Figma file's look (colour, type, components; [visual-design.md](visual-design.md)).
+- [ ] **Aesthetic** *(reset)*: follows the Figma file's look (color, type, components; [visual-design.md](visual-design.md)).
 
 ## Two more pains (Loren, 2026-12-21, after the message below)
 

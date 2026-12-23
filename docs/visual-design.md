@@ -4,7 +4,7 @@
 > [figma-journeys.md](figma-journeys.md); the old inventory pages are archived and superseded.
 >
 > **2026-12-21 (Loren): Figma is no longer the source of truth for UI/UX.** Its design aesthetic (the foundations
-> below: colour, type, components, density) is still followed strictly. Layout, navigation and screens are being
+> below: color, type, components, density) is still followed strictly. Layout, navigation and screens are being
 > reinvented from personas and use cases ([BACKLOG](../BACKLOG.md), item W), and Figma will be reorganised around
 > user journeys rather than an inventory of screens. When Loren approves those designs, Figma becomes the source of
 > truth for UI/UX again. Until then, read "Follow Figma … layout and navigation" below as superseded.
@@ -12,7 +12,7 @@
 The Figma file **Wanderlust** (https://www.figma.com/design/S7tO3QWu6FD5D4P9xSq38f/Wanderlust, Loren, 2026-12-16)
 was a strong source of truth for the app's visual design, layout and navigation:
 
-- **Follow Figma** for branding (colour, type, components), layout and navigation.
+- **Follow Figma** for branding (color, type, components), layout and navigation.
 - **Gaps are negotiated**: where Figma differs from the spec or the current app, the gap is resolved case by case
   in the UI/UX refinement's requirements sessions with Loren, and Figma wins unless that resolution says otherwise.
   Settled so far: Bestiary over Creatures; probably runs over instances; world-level discoveries are in Figma.

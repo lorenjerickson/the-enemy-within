@@ -306,7 +306,7 @@ Truth (rule 15): the GM's notes, session plans, NPC motives and the consequences
 ## Constraints, not personas
 
 - **The platform admin.** Today that's Loren; the role exists (the Admin badge, platform invitations). Admin controls never appear in prep or play. Operations (deploys, mail) aren't product UI. Backups belong to the GM, as campaign export (item 68).
-- **Accessibility:** important, but not a v1 requirement (Loren, answer 9). Design choices shouldn't close it off (colour-vision differences in the fog and map colours, low vision, keyboard use).
+- **Accessibility:** important, but not a v1 requirement (Loren, answer 9). Design choices shouldn't close it off (color-vision differences in the fog and map colors, low vision, keyboard use).
 
 ## Not yet personas (open questions)
 

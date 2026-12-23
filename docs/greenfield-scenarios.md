@@ -123,7 +123,7 @@ PS = the Phase 2 play session (2026-12-04); R = the playtest notes (2026-11-25).
 
 56. The GM asks a player for a roll and chooses who sees it: everyone, GM only, GM and player, or player only. [BY]
 57. A double click asks for the same roll twice: the prompt already on screen still rolls it. [B40]
-58. A +1 ring tuned to +2: the item's tuned copy is what its wearer gets; the catalogue's stays +1. [W]
+58. A +1 ring tuned to +2: the item's tuned copy is what its wearer gets; the catalog's stays +1. [W]
 59. An item that grants an effect while equipped: unequipped, its "runs" effects stay on. [E6-5]
 60. Item damage: equipped gear is exposed to an acid splash; anything in a pack is protected; at 0 durability it
     breaks. [BM]

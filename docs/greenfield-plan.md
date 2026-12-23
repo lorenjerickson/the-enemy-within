@@ -75,10 +75,10 @@ domain model, so it's checked from every side we know before G1 starts:
    the model, not later in code.
 2. **Every item waiting in Tiers 2–4.** Each (25, 26, 27, 28, 32, 38, 42, 43, 44, 50, M, S, Y, P2-D13, P2-D14…)
    checked to fit the model without reshaping it, or the model changes now.
-3. **Worked scenarios, on paper, end to end:** every scenario in the catalogue,
+3. **Worked scenarios, on paper, end to end:** every scenario in the catalog,
    [greenfield-scenarios.md](greenfield-scenarios.md) (78 so far, gathered from the project's history: versions and
    pins, characters and the actor, maps and tokens, hazards, rounds, rolls and items, the story, sessions, replay).
-   Each written as the commands, events and rows it produces. The catalogue grows during G0 as the inventory (1) and
+   Each written as the commands, events and rows it produces. The catalog grows during G0 as the inventory (1) and
    the waiting items (2) turn up cases it doesn't cover.
    Every way play changes a run today (from the inventory in 1) is checked to be an event, with nothing changed
    behind the store's back.
@@ -130,7 +130,7 @@ existing media moved with every reference checked.
 Parity first, area by area on the new base (each a vertical slice: schema, repositories, API, screens, tests):
 
 - **F1.** Worlds, campaigns, runs; publishing versions and updating pins.
-- **F2.** The catalogue: items (with rarity and quality, 25), creatures, effects, actions, professions and ranks,
+- **F2.** The catalog: items (with rarity and quality, 25), creatures, effects, actions, professions and ranks,
   scripts.
 - **F3.** Characters as instances (campaign, player, run), with inventory and equipment redesigned simpler (44).
 - **F4.** Maps: locations, levels, walls and doors, lights, sounds, triggers, hazards, placements (no separate secrets:

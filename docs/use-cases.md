@@ -21,7 +21,7 @@ Approved by Loren, 2026-12-21 ("use cases are approved"). Draft 2, 2026-12-21 (B
 | PL | Player, absent or late |
 | AD | Platform admin (a constraint, not a persona) |
 
-**Ranking.** ★ marks each persona's top three tasks (from personas.md), which a view must put front and centre (checklist: Focused). The GM-running and system-designer rankings are inferred and need Loren's confirmation (Still open, 1).
+**Ranking.** ★ marks each persona's top three tasks (from personas.md), which a view must put front and center (checklist: Focused). The GM-running and system-designer rankings are inferred and need Loren's confirmation (Still open, 1).
 
 **Versions and publishing.** Loren (answer 10): "this depends on how much either approach disrupts the personal experiences". Where they would add friction, a use case is marked ⚠ with a proposal. The general proposal is at the end.
 

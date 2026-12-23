@@ -63,11 +63,11 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
   **Done**.
 - **The old app is the functional spec** (Loren, 2026-12-18: it was functionally mature and lacked only a common
   domain model and a sufficient architecture; 2026-12-19, on pings first built as a button). For every feature the old
-  app had, its behaviour (how it's started, what it shows, the rules, the wording) is the baseline, read from
-  legacy/apps and legacy/packages before any task list is written. A slice's summary lists the old behaviour and says,
+  app had, its behavior (how it's started, what it shows, the rules, the wording) is the baseline, read from
+  legacy/apps and legacy/packages before any task list is written. A slice's summary lists the old behavior and says,
   for each part, same or different and why. A difference ships only if Loren approved it. The same goes for the map
   editor and placement.
-- **Behaviour from the old app, look from the documented design** (Loren, 2026-12-19). Where the old app's styling and
+- **Behavior from the old app, look from the documented design** (Loren, 2026-12-19). Where the old app's styling and
   the documented look and feel (Figma, [visual-design.md](visual-design.md)) differ, the documented look is preferred.
 
 ## The green-field plan (Loren, 2026-12-08; this section wins over everything below)
@@ -95,7 +95,7 @@ The current app is frozen at main and keeps running the campaign until the impor
 
 ## Milestones (Loren, 2026-12-03; for the frozen app; the section above wins)
 
-- **A milestone is 30–60 minutes and ends with something Loren can see:** a screen, a click, a behaviour (not only "the app still runs"). Before it starts, Claude lists its tasks (about 5 minutes each) and what Loren will be able to see at the end; Loren approves the list.
+- **A milestone is 30–60 minutes and ends with something Loren can see:** a screen, a click, a behavior (not only "the app still runs"). Before it starts, Claude lists its tasks (about 5 minutes each) and what Loren will be able to see at the end; Loren approves the list.
 - **The task list is the scope.** Anything not on it goes to BACKLOG.md, not into the milestone. The milestone's budget is its tasks plus 10%: past that, stop and report (with an audit, rules below) rather than carry on.
 - **Overhead is at most 10% of a milestone.** Per task: a commit on the milestone's branch and the clock, nothing else. The full checks (type check, tests, `pnpm deps`, build) run once, at the end of the milestone, before the merge to main; anything they turn up is fixed as a task in the same milestone.
 - **Work in the repo itself, on one branch per milestone** (`git switch -c m/<id>`), not in worktrees; main gets only finished, checked milestones (fast-forward merge). Main carries no half-done work of Claude's. The build is the exception: `apps/web/.next` is Loren's (his `next dev`), so the milestone's build runs in a scratch worktree under `/tmp` (the session disk is too small), removed afterwards.
@@ -188,13 +188,13 @@ The current app is frozen at main and keeps running the campaign until the impor
 ## Inventory (decided 2026-11-07)
 
 - Containers (an item with a capacity: belt, pack…) each have their own inventory per character (`container_items`), kept with the container: unequip and re-equip it and its contents are still there. A stack fills one slot, up to the item's max stack.
-- The GM fills them on the character's page (Containers section: add from the catalogue, take out); players see what they carry on their character sheet.
+- The GM fills them on the character's page (Containers section: add from the catalog, take out); players see what they carry on their character sheet.
 
 ## Round actions (decided 2026-11-07, after the first playtest)
 
 - One action, one bonus action and one reaction a round; movement (Move, Dash, Evade, Pursue, Follow) as time allows.
 - Reactions are readied and cost planned time (Dodge 1 s). A reaction only takes effect from the second it's planned for: move first, then Dodge, and an attack during the move isn't dodged. Declare reactions first. Dodge: beat DC 12 (d20 + agility) and attacks against them have disadvantage for the rest of the round.
-- Refit (bonus action, 2 s; 2026-11-24: also puts something equipped away into a worn container with room, leaving the slot empty, or brings one thing out of a pack onto the belt, where Use reaches it later in the plan): swap what's in one equipment slot for something carried in a worn container (the GM's creatures, which carry nothing, can pick any catalogue item). Picked when planning; later planning assumes it (a new weapon's actions can be planned); it happens when the refit finishes and is kept after the round: the new item comes out of its container and what it replaced goes back in (a creature token keeps its own equipment, not its template's). A two-handed item empties the other hand.
+- Refit (bonus action, 2 s; 2026-11-24: also puts something equipped away into a worn container with room, leaving the slot empty, or brings one thing out of a pack onto the belt, where Use reaches it later in the plan): swap what's in one equipment slot for something carried in a worn container (the GM's creatures, which carry nothing, can pick any catalog item). Picked when planning; later planning assumes it (a new weapon's actions can be planned); it happens when the refit finishes and is kept after the round: the new item comes out of its container and what it replaced goes back in (a creature token keeps its own equipment, not its template's). A two-handed item empties the other hand.
 - Plan dice: a player rolls their plan's dice before Ready (each damaging attack's to-hit and damage, a Dodge's check), all at once with 3D dice; the GM sees "rolling…". Once rolled the plan is set. To-hit and check d20s are thrown twice; advantage/disadvantage when it happens picks which counts (else the first). Modifiers and statuses are added at resolution. Creatures and GM-planned characters are rolled by the server; a player's saves mid-round are asked as they come up (the round waits).
 - Abilities without damage (Mesmerize, Case the Scene) take no attack roll: their effects apply if the target is in range. A health boost heals straight away (up to full health) and doesn't linger.
 - Being hit interrupts an action under way, but not in the second it finishes (blows landing in the same second both count).
@@ -208,7 +208,7 @@ The current app is frozen at main and keeps running the campaign until the impor
 - Hide (2026-11-24): see its own section.
 - Disengage and Ready were removed entirely (2026-11-26, not required).
 - Routes on grid maps: of equally short routes, the straightest wins (diagonals count √2 when breaking ties), so open ground walks a straight line.
-- Stop short (2026-11-25): a planned move into a token that is standing still, or coming to meet the mover, ends touching it (centres 1.0 apart), said once, no time lost; a token merely passing through still holds the mover back.
+- Stop short (2026-11-25): a planned move into a token that is standing still, or coming to meet the mover, ends touching it (centers 1.0 apart), said once, no time lost; a token merely passing through still holds the mover back.
 
 ## Movement out of encounters (decided 2026-11-05; written up 2026-11-23)
 
@@ -252,11 +252,11 @@ The current app is frozen at main and keeps running the campaign until the impor
 ## Visual effects and areas (decided 2026-11-06)
 
 - The server records what happened; the client draws it from a library of named looks (`lib/vfx.ts`), by progress 0..1 from a shared start time (so replays, scrubbing and all clients stay in sync).
-- Map effects (`lib/effects.ts`, `drawEffect`) are drawn from above, as the map is seen (2026-11-26): fire as flickering tongues across the area with embers drifting out; rain as crisp splash rings (distinct from poison's soft green mist); snow drifting sideways and settling; acid and oil as filled bubbles that swell and pop; radiant as small sharp motes with a glint; "Electricity" (stored kind `lightning`) as thin arcs spreading from a point, forking as they crawl, the centre fading first. No canvas blur per particle (it made the browser crawl): glow is a wider faint stroke under the bright one, drawn in batches.
+- Map effects (`lib/effects.ts`, `drawEffect`) are drawn from above, as the map is seen (2026-11-26): fire as flickering tongues across the area with embers drifting out; rain as crisp splash rings (distinct from poison's soft green mist); snow drifting sideways and settling; acid and oil as filled bubbles that swell and pop; radiant as small sharp motes with a glint; "Electricity" (stored kind `lightning`) as thin arcs spreading from a point, forking as they crawl, the center fading first. No canvas blur per particle (it made the browser crawl): glow is a wider faint stroke under the bright one, drawn in batches.
 - Geometry is in grid units on both grid and gridless maps (1 unit = 5 ft); sizes are given in feet on actions.
-- An area of effect decides both what is drawn and who is affected (one shape, `lib/aoe.ts`). A creature is caught if its token's centre is inside and no wall or closed door stands between it and where the area starts. Friendly fire applies unless the action targets only enemies/friendlies (not the attacker).
+- An area of effect decides both what is drawn and who is affected (one shape, `lib/aoe.ts`). A creature is caught if its token's center is inside and no wall or closed door stands between it and where the area starts. Friendly fire applies unless the action targets only enemies/friendlies (not the attacker).
 - Area attacks: everyone caught takes the damage, unless it has a save against its damage (see Saves): d20 + ability modifier vs its DC, half or none on a success. Damage dice rolled once for all (by the player with their plan, if a player's). Players' characters roll their own saves (the round waits).
-- A circle is aimed at a spot within the action's range, or centred where the user stands (`area_at` "self"); a cone (as wide at its end as it is long) or a 5 ft wide line goes from the actor towards the aim.
+- A circle is aimed at a spot within the action's range, or centered where the user stands (`area_at` "self"); a cone (as wide at its end as it is long) or a 5 ft wide line goes from the actor towards the aim.
 - Brief effects (attack swing, projectile, hit flash, area sweep) are replay-frame events only.
 - Lasting areas: an area action with "stays on the map" ticked leaves a hazard (always active) for the action's duration (see Hazards), drawn with the effect for its damage type, appearing in replays from the second it's made (`Replay.newAreas`). Each resolved round advances game time by 6 s (0.1 min).
 - Script effects: `fx()` queues effects saved with the script's changes (`map_fx` table), scheduled 1.5 s ahead; session maps poll each second (alongside pings) and play them at their start time.
@@ -324,7 +324,7 @@ The current app is frozen at main and keeps running the campaign until the impor
 - A profession (Law Enforcement, Military, Mysticism…) is a progression of ranks (Beat Cop → Detective → Private Eye). Ranks are rows of `professions` with `group_id` → `profession_groups`; advancements link ranks within one profession.
 - The professions page lists professions only; a profession's page lists its starting rank(s); each rank's page lists its next ranks, with "Back to [parent rank]" (or the profession) at the top. Rank pages: `/campaign/professions/ranks/[id]`.
 - A character has one rank (`characters.rank_id`) and holds every rank before it: modifiers and actions are cumulative. Players making their own character start at a profession's starting rank; the GM can set any rank.
-- Starting gear (2026-11-22): items handed to whoever takes a rank (`profession_items`). Each profession's typical period kit is in the catalogue and linked to the rank it fits, mostly the starting rank. Every item has artwork (2026-11-26: Loren supplied the last eight).
+- Starting gear (2026-11-22): items handed to whoever takes a rank (`profession_items`). Each profession's typical period kit is in the catalog and linked to the rank it fits, mostly the starting rank. Every item has artwork (2026-11-26: Loren supplied the last eight).
 
 ## Reactions (decided 2026-11-10)
 

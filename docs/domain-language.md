@@ -11,8 +11,8 @@ The words the domain model (`packages/domain`), the engine, the API and the scre
 | **Character** | A person in the story, owned by a player, belonging to one world: name, portrait, attributes, professions, equipment, health, strain | its player, in a world | who they are and what they have | maps, turns | `characters` |
 | **Campaign membership** | A character taking part in a campaign: one campaign at a time per character, one character per player per campaign. Bound to it until the campaign ends or the character dies; never taken out part-way (a player who withdraws leaves the character in it, missing sessions) (Loren, 2026-12-04) | the campaign | who's in it | | (new) |
 | **The Tavern** | Where a character is between campaigns: in no campaign, waiting for an invitation. Inferred, never set: a character whose campaign has ended (or who never had one) is in the Tavern | | | | (new) |
-| **Bestiary** | A world's catalogue of creatures (Loren, 2026-12-02): what the GM builds once for every campaign in the world | the world | its creatures | anything placed | `/campaign/bestiary` |
-| **Creature** | An entry in the bestiary ("Rat", "Cultist"): its attributes, gear and innate abilities. On screen "creature" also means one on a map (the rat in the cellar), as "item" means both a catalogue item and the lantern someone carries: the screen says which (Loren, 2026-12-02). In code the one on a map is its token; the domain's world-building placement (Phase 5: where the GM put it, its side, its state per campaign) is a `PlacedCreature`. Never "creature instance" or "creature kind" | the world | what any creature of its sort is like | where one stands, its health now | `creatures` (renamed back from `creature_kinds`, B2) |
+| **Bestiary** | A world's catalog of creatures (Loren, 2026-12-02): what the GM builds once for every campaign in the world | the world | its creatures | anything placed | `/campaign/bestiary` |
+| **Creature** | An entry in the bestiary ("Rat", "Cultist"): its attributes, gear and innate abilities. On screen "creature" also means one on a map (the rat in the cellar), as "item" means both a catalog item and the lantern someone carries: the screen says which (Loren, 2026-12-02). In code the one on a map is its token; the domain's world-building placement (Phase 5: where the GM put it, its side, its state per campaign) is a `PlacedCreature`. Never "creature instance" or "creature kind" | the world | what any creature of its sort is like | where one stands, its health now | `creatures` (renamed back from `creature_kinds`, B2) |
 
 ## On the map
 
@@ -28,8 +28,8 @@ One word for both (Loren, 2026-11-30): an effect may help or harm, and "afflicti
 
 | Word | Meaning | Responsible for | Not responsible for | Today's code |
 |---|---|---|---|---|
-| **Effect** | A set of beneficial or harmful things that can be applied to a creature (Poisoned, Blessed, Hobbled): its rules (modifiers), how long it lasts, its saves and what ends it. The world's catalogue holds them; an action, item, creature kind or hazard that applies one keeps its own copy | what it does, how long, how it ends | who has it now | `effects` table, `Effect` (`packages/engine/src/effects.ts`), `actions.effects` |
-| **Effect instance** (`EffectInstance`) | A specific manifestation of an effect on a creature: the effect as it was when it landed (later catalogue edits don't reach it), the rounds left, who put it there, and whether it lasts only while they stay in an aura or a hazard. Players hear it as the effect itself ("Poisoned, 2 rounds left") | this creature, now | the catalogue | `EffectInstance`, `effect_instances`, its snapshot an `Effect` |
+| **Effect** | A set of beneficial or harmful things that can be applied to a creature (Poisoned, Blessed, Hobbled): its rules (modifiers), how long it lasts, its saves and what ends it. The world's catalog holds them; an action, item, creature kind or hazard that applies one keeps its own copy | what it does, how long, how it ends | who has it now | `effects` table, `Effect` (`packages/engine/src/effects.ts`), `actions.effects` |
+| **Effect instance** (`EffectInstance`) | A specific manifestation of an effect on a creature: the effect as it was when it landed (later catalog edits don't reach it), the rounds left, who put it there, and whether it lasts only while they stay in an aura or a hazard. Players hear it as the effect itself ("Poisoned, 2 rounds left") | this creature, now | the catalog | `EffectInstance`, `effect_instances`, its snapshot an `Effect` |
 | **VFX**, **SFX** | Visual and audio effects: the map's animated looks (fire, fog, a green haze) and sounds. Never "effects" alone, which always means Effect (Loren, 2026-12-01) | | | `lib/vfxDraw.ts`, `VfxKind`, `map_vfx`, the map's VFX layer (`vfx`) |
 | **Condition** | Only what must be true for something to happen: an objective's success or failure condition, a script trigger's `ON` condition, a hazard's activate-when | | effects (never) | `successCheck`, `failureCheck`, a trigger's `condition` |
 
@@ -44,7 +44,7 @@ One word for both (Loren, 2026-11-30): an effect may help or harm, and "afflicti
 
 ## Separation
 
-- Character, creature and token are data: they hold state and no behaviour.
+- Character, creature and token are data: they hold state and no behavior.
 - Actor and capabilities are worked out, never stored: from data, by the engine's pure functions.
 - Capabilities are combined from independent sources: adding a source (backgrounds, after productization) means adding one source, nothing else.
 
@@ -53,7 +53,7 @@ One word for both (Loren, 2026-11-30): an effect may help or harm, and "afflicti
 To align in Phase 2, area by area, as the services take over (docs/productization.md). Not optional: tick each off when it's done; Phase 2 isn't finished until this list is empty.
 
 - [x] **Activate, not set off** (done in M-D and M-E, 2026-12-03): hazards and map triggers. The domain says activate / deactivate, activated by, activated on, fires when, fired for; the app's code, the hazard interview ("Waits to be set off", "Set off by"), the trigger editor's outcomes (on / off / set off), the Hazards list, logs and players' messages ("You set off…") still say set off, sprung, switched on / off, springs.
-- [x] **Bestiary and creature (Loren, 2026-12-02; replaces "creature kind"):** the catalogue is the Bestiary (`/campaign/bestiary`); each entry is a Creature (`Creature`, `creatures`, `creature_id`, `services.creatures`, grantor kind `creature`); one on a map is its token. B1 code names, B2 storage (`ac50844`, `8d2d688`), B3 screens (the Bestiary page, its redirect from `/campaign/creatures`). Done 2026-12-02.
+- [x] **Bestiary and creature (Loren, 2026-12-02; replaces "creature kind"):** the catalog is the Bestiary (`/campaign/bestiary`); each entry is a Creature (`Creature`, `creatures`, `creature_id`, `services.creatures`, grantor kind `creature`); one on a map is its token. B1 code names, B2 storage (`ac50844`, `8d2d688`), B3 screens (the Bestiary page, its redirect from `/campaign/creatures`). Done 2026-12-02.
 - [ ] **Token, not "the character on the map":** one token per individual; `MapPosition` (location, level, cell) where the app passes level, col, row.
 - [ ] **Actor and capabilities:** the engine's `Fighter`, `Combatant` and `Mover` become one actor; `gearActions`, `professionStatuses`, `standingEffects` become capability sources.
 - [ ] **Characters are their players':** campaign membership and the Tavern (new screens). Nothing to build while there's one campaign that hasn't ended: every character is in it (Loren, 2026-12-04). Comes with P5b, when campaigns can end and others start.

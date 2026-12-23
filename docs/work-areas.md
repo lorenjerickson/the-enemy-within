@@ -59,7 +59,7 @@ Which level owns a table's rows is in its name, and `tests/db/tableNames.test.ts
 - `run_*`: a run's game state; every row has its `run_id`. No other table has a `run_id`.
 - `campaign_*`: definitions only a campaign has (each row's `campaign_id`); `world_*`: only a world has.
 - `player_*`: a player's own (each row's `user_id`, or its player's character's).
-- **Shared catalogue** (items, creatures, effects, actions, professions, scripts, locations and their maps): a world's
+- **Shared catalog** (items, creatures, effects, actions, professions, scripts, locations and their maps): a world's
   entries and a campaign's additions in one table, because a reference to "an item" can be to either and a foreign key
   points at one table. Who owns a row is to become an explicit, checked `tier` column (backlog), not the absence of a
   campaign id.

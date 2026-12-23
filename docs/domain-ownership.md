@@ -26,13 +26,13 @@ The engine owns no tables: it's rules only.
 | Table | Rows | What it is | Notes |
 |---|---|---|---|
 | assets | 231 | media: images, audio, video | mostly world-owned; some campaign-owned (Q1) |
-| items | 96 | the item catalogue | |
+| items | 96 | the item catalog | |
 | creatures | 9 | creature templates (stats, gear, standing effects) | |
 | actions | 42 | actions on items, professions, creatures | |
-| effects | 57 | the effect catalogue (Poisoned, Hobbled…) | uses copy effects into themselves (backlog W) |
+| effects | 57 | the effect catalog (Poisoned, Hobbled…) | uses copy effects into themselves (backlog W) |
 | professions, profession_groups, profession_advancements, profession_items, profession_modifiers | 106, 11, 72, 78, 11 | professions and how they advance | |
 | locations | 9 | places, nested | |
-| map_levels | 18 | a location's maps: image, grid, light, template colours | |
+| map_levels | 18 | a location's maps: image, grid, light, template colors | |
 | map_tiles | 0 | tiles placed on a map | |
 | map_notes | 0 | the GM's sticky notes on a map | |
 | map_controls | 9 | map buttons that run scripts | |
@@ -102,4 +102,4 @@ Each is defined in the world; the campaign overlay holds what play changes.
 - **Q4. Lore and story:** the ownership runs **World → Campaign → Story → Discovery**. Discoveries are how a story advances, and stories belong to a campaign, so discoveries and objectives are a story's, and a campaign can have several stories. Stories aren't modelled yet: today each campaign has one implicit story, and Phase 5 migrates today's objectives and discoveries into it. A world's map secret says which discovery it reveals through the campaign's overlay, since the discovery isn't the world's.
 - **Q5. Hazards:** both. Those the GM draws are world-owned with a campaign overlay; those left by play (a fire wall, spilt oil) belong to the campaign.
 
-**The hierarchy:** Platform (users, who own characters in a world) → World (catalogue, maps, world media) → Campaign (its members' characters while they're in it, game time, sessions, campaign media, map overlays, live play) → Story (objectives, discoveries) → Discovery.
+**The hierarchy:** Platform (users, who own characters in a world) → World (catalog, maps, world media) → Campaign (its members' characters while they're in it, game time, sessions, campaign media, map overlays, live play) → Story (objectives, discoveries) → Discovery.
