@@ -1514,6 +1514,6 @@ Loren, 2026-12-23 07:19 UTC: "plan C1c". Plan only. Re-read: docs/domain-ownersh
 **Frames:** frame 5 and frames 10 and 13 are approved and enough. The player's form on the creature page needs a small addition to frame 5's preview (the same page as 2c, player's fields), drawn first for Loren's approval, about 0.25 points.
 
 **Questions:**
-1. **Who can change a player's character once it's made:** the player and the GM? *Recommendation: yes, both; the old app let both.*
+1. **Who can change a player's character once it's made:** the player and the GM? *Recommendation: yes, both (I haven't checked the old app on this).*
 2. **What the player's form lets them change:** *Recommendation: what `/join` lets them change today (name, description, background, artwork), with the creature's other values copied and not editable by the player; the GM can change the rest.*
 3. **UW1's player:** will you sign in a test player account for the closing walkthrough, or play it yourself? *Recommendation: you play it, with me guiding.*
