@@ -1237,7 +1237,7 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
    - It lands before V8, so sharing a metric system works on day one.
 
 **Frame changes:**
-- **Frame 10 (Lists · Distances)** is redrawn for Saltwater on metric. It shows "Saltwater measures in metric" with a Change control, the predefined decimeters, meters and kilometers marked Platform, a Weights list (grams, kilograms, metric tons) marked Platform, and "One token takes up [1.5] m".
+- **Frame 10 (Lists · Distances)** is redrawn for Saltwater on metric. It shows one Measurement view (Loren, 01:35 UTC: "combining the two views to better illustrate the consequence of choosing one system over another in one place"). At the top is "Saltwater measures in metric: its distances and weights" with Change. Under it, side by side, are Distances (decimeters, meters, kilometers) and Weights (grams, kilograms, metric tons), marked Platform. Then come "One token takes up [1.5] m" and one note.
 - **The New system frame** gains the Imperial or Metric choice under "Start from nothing".
 - Both need Loren's approval before V4a's code. V4b changes words in existing frames only (units in readouts), so it needs no new frame.
 
