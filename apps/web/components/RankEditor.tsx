@@ -3,7 +3,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Action, Effect, Item, Profession, Rank, RankFields, ScopeRef } from "@wanderlust/contracts";
 import { isModifierFormula } from "@wanderlust/engine/itemTypes";
-import { MODIFIER_TARGET_GROUPS } from "@wanderlust/engine/modifiers";
+import { useSystemLists } from "./SystemLists";
 import { afterRemoving, modifierLabel, rankLine, wouldLoop } from "@wanderlust/engine/rankCard";
 import { addRank, getRank, removeRank, revertRank, saveRank } from "../app/professions-actions";
 import { useConfirm } from "./Confirm";
@@ -30,6 +30,7 @@ export function RankEditor({ scope, base, url, initial, start: preset, professio
   /** The scope's professions, ranks, items, effects and actions. */
   professions: Profession[]; ranks: Rank[]; items: Item[]; effects: Effect[]; actions: Action[];
 }) {
+  const lists = useSystemLists(); // V3b: what a rank's modifiers change, from the world's system
   const router = useRouter();
   const blank: RankFields = { name: "", description: "", profession: preset.profession, follows: preset.follows, modifiers: [], startsWith: [], actions: [] };
   const [loaded, setLoaded] = useState<Rank | null>(initial);
@@ -213,7 +214,7 @@ export function RankEditor({ scope, base, url, initial, start: preset, professio
                   {form.modifiers.map((m, i) => (
                     <div key={i} className="flex flex-wrap items-center gap-2">
                       <div className="w-full md:max-w-xs"><Select aria-label="What it changes" value={m.target} onChange={(e) => set("modifiers", form.modifiers.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}>
-                        {MODIFIER_TARGET_GROUPS.map(([group, opts]) => (
+                        {lists.modifierTargets.map(([group, opts]) => (
                           <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
                         ))}
                       </Select></div>

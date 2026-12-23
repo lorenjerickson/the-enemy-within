@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
 import {
   attributesOf, copyBundle, happen, listsOf, listValues, modifierTargetsOf, runExample, sentenceWords, thingsFrom, valuesInScope, withAttributes,
-  withExample, withListValues, withRule, type Example, type Sentence,
+  withExample, withListValues, withRule, worldListsOf, type Example, type Sentence,
 } from "../src/system/designer.ts";
 import { MODIFIER_TARGET_GROUPS } from "../src/modifiers.ts";
 import { DAMAGE_TYPES, DURATION_UNITS } from "../src/actions.ts";
@@ -63,4 +63,12 @@ test("V3b: refusals in words: a locked list, twice, a value that isn't the list'
   assert.deepEqual(listValues(old as never, "durationUnit"), ["turn", "round", "short rest", "long rest"], "a system made before V3b reads Turn of the Century's");
   const saved = ok(withListValues(old as never, "damageType", [...listValues(old as never, "damageType"), "brine"])).bundle as unknown as { lists: Record<string, unknown> };
   assert.ok(saved.lists.durationUnit && saved.lists.modifierTarget, "and writes them on its next save");
+});
+
+test("V3b: a world's GM chooses from its system's lists: Turn of the Century's are the code's, and a system with brine offers brine", () => {
+  const tew = worldListsOf(turnOfTheCentury);
+  assert.deepEqual([tew.damageTypes, tew.durations], [[...DAMAGE_TYPES], DURATION_UNITS.filter(Boolean)]);
+  assert.deepEqual(tew.modifierTargets, MODIFIER_TARGET_GROUPS.map(([g, opts]) => [g, opts.map(([v, l]) => [v, l])]));
+  assert.ok(worldListsOf(brine()).damageTypes.includes("brine"));
+  assert.ok(worldListsOf(base()).modifierTargets.find(([g]) => g === "Attributes")![1].some(([v]) => v === "attribute:resolve"), "an attribute of my own can be modified");
 });

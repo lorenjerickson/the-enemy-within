@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { AskedRoll, MyRolls, RunAddress } from "@wanderlust/contracts";
-import { MODIFIER_TARGET_GROUPS } from "@wanderlust/engine/modifiers";
+import { useSystemLists } from "./SystemLists";
 import { askRoll, closeMine, rollMine, rollPreset } from "../app/run-actions";
 import { ROLL_WORDS, modeLabel, modeNote, moreRolls, partFormula, rollName, rollPrompt } from "../lib/runWords";
 import { Dice } from "./Dice";
@@ -65,14 +65,17 @@ export function RollPrompt({ run, rolls, playing, onChange }: { run: RunAddress;
   );
 }
 
-const ROLLABLE = MODIFIER_TARGET_GROUPS.filter(([group]) => group === "Attributes" || group === "Skills");
-const ATTRIBUTES = (MODIFIER_TARGET_GROUPS.find(([g]) => g === "Attributes")?.[1] ?? []) as [string, string][];
+
 
 /**
  * F6c1: the GM asks a character for a roll on the spot (a check or a save, blind or not), and sees every roll asked:
  * waiting, or its total; a blind roll's dice too (item 58).
  */
 export function RollAsk({ run, who, asked, onAsked }: { run: RunAddress; who: { id: string; name: string }[]; asked: AskedRoll[]; onAsked: () => void }) {
+  // V3b: what can be rolled comes from the world's system.
+  const groups = useSystemLists().modifierTargets;
+  const ROLLABLE = groups.filter(([group]) => group === "Attributes" || group === "Skills");
+  const ATTRIBUTES = groups.find(([g]) => g === "Attributes")?.[1] ?? [];
   const [character, setCharacter] = useState(who[0]?.id ?? "");
   const [kind, setKind] = useState<"check" | "save">("check");
   const [roll, setRoll] = useState("skill:perception");

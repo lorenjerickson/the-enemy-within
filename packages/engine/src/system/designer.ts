@@ -574,3 +574,16 @@ export function withListValues(b: Bundle, list: string, next: string[]): { ok: t
   const checked = validateBundle(out as never);
   return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out };
 }
+
+/**
+ * What a world's GM chooses from, from the world's system (V3b, question 6): its damage types, durations (the
+ * platform's, then the system's) and what modifiers change, by group. Every world plays on Turn of the Century until
+ * sharing (V8), so a GM sees the same choices as before; the editors read them from here, not from the code.
+ */
+export function worldListsOf(b: Bundle) {
+  return {
+    damageTypes: listValues(b, "damageType"),
+    durations: durationsOf(b),
+    modifierTargets: modifierTargetsOf(b).map((g) => [g.group, g.targets.map((t) => [t.value, t.label] as [string, string])] as [string, [string, string][]]),
+  };
+}

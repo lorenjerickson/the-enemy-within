@@ -255,7 +255,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
               <Button kind="ghost" aria-label={`Change "${e.name}"`} onClick={() => { setDraft(e); setN(i); setProblems([]); }}>Change</Button>
             </div>
             <p className="m-0 text-small text-fg-secondary">
-              Given {e.given.filter((g) => Object.keys(g.values ?? {}).length).map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${nice(k)} ${v}`).join(", ")}`).join("; ")} · when {view.phrase}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
+              Given {e.given.filter((g) => Object.keys(g.values ?? {}).length).map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${nice(k)} ${v}`).join(", ")}`).join("; ")} · when {view.phrase}{Object.entries(e.when.with).filter(([k, v]) => typeof v === "number" || view.scope.fields.some((f) => f.name === k && f.list)).map(([k, v]) => `, ${words(k)} ${v}`).join("")}
             </p>
             {r.passes ? <p className="m-0 text-small text-teal">{r.expected.join(" · ")}</p> : (
               <p className="m-0 text-small text-fg"><span className="text-fg-secondary">Expected:</span> {r.expected.join(" · ")} <span className="text-fg-secondary">· Got:</span> {r.ran ? r.got.join(" · ") : `it couldn't run (${r.why})`}{r.reads ? <span className="text-fg-secondary"> ({r.reads})</span> : null}</p>

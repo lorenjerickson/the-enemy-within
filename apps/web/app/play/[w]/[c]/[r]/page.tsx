@@ -6,6 +6,7 @@ import { PlayScreen } from "../../../../../components/PlayScreen";
 import { RunPage } from "../../../../../components/RunPage";
 import { RunControls } from "../../../../../components/RunControls";
 import { noteOpened } from "../../../../f1-actions";
+import { SystemListsProvider } from "../../../../../components/SystemLists";
 
 /** A run's page (G4), for its GM or an admitted spectator: the view the server folded for them, then live updates. */
 export default async function Run({ params }: { params: Promise<{ w: string; c: string; r: string }> }) {
@@ -35,6 +36,8 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
   const watchers = view.viewer === "gm"
     ? await (async () => { const [ids, users] = await Promise.all([must(await client.spectators(w, c, r)), must(await client.users())]); return users.users.filter((u) => ids.userIds.includes(u.id)).map((u) => u.name ?? u.email); })()
     : [];
+  // V3b: what the table's choices come from (rolls, what modifiers change): the world's system; its GM can read them.
+  const lists = view.viewer === "gm" ? await client.world(w).lists() : null;
   const campaignName = (await client.myCampaigns().then((x) => (x.ok ? x.value.campaigns.find((k) => k.campaignId === c)?.campaignName : undefined)).catch(() => undefined)) ?? "";
   return (
     <main className="wide">
@@ -42,8 +45,10 @@ export default async function Run({ params }: { params: Promise<{ w: string; c: 
         <Link href="/">Home</Link>
         {view.viewer === "gm" && <> · <Link href={`/worlds/${w}/campaigns/${c}/runs`}>Runs</Link></>}
       </p>
+      <SystemListsProvider lists={lists?.ok ? lists.value : null}>
       <PlayScreen view={view} sight={sight} party={party} spectators={watchers} campaignName={campaignName} liveUrl={liveUrl()} me={me?.id}
         log={<RunPage initial={view} liveUrl={liveUrl()} party={view.viewer === "gm" ? party : null} />} />
+      </SystemListsProvider>
       {view.viewer === "gm" && <RunControls w={w} c={c} r={r} ended={view.state.status === "ended"} />}
     </main>
   );

@@ -5,16 +5,16 @@ import { useRouter } from "next/navigation";
 import type { Action, ActionFields, Effect as SavedEffect, ScopeRef } from "@wanderlust/contracts";
 import { actionCard } from "@wanderlust/engine/actionCard";
 import { AFFECTS, affectsFor, answerLine, answersFromAction, fieldsFromAnswers, questions, type Affect, type ActionType, type Answers, type Question } from "@wanderlust/engine/actionInterview";
-import { DAMAGE_TYPES, DURATION_UNITS } from "@wanderlust/engine/actions";
 import { useSystem } from "./System";
 import { effectFromFields } from "@wanderlust/engine/effectGrammar";
 import { isDiceFormula, isModifierFormula } from "@wanderlust/engine/itemTypes";
-import { MODIFIER_TARGET_GROUPS, type ModifierTarget } from "@wanderlust/engine/modifiers";
+import type { ModifierTarget } from "@wanderlust/engine/modifiers";
+import { useSystemLists } from "./SystemLists";
 import { addAction, removeAction, revertAction, saveAction } from "../app/actions-actions";
 import { useConfirm } from "./Confirm";
 
 // What Aid can raise: attributes, skills, rolls, and to-hit or damage (health and defense have their own questions).
-const AID_GROUPS = MODIFIER_TARGET_GROUPS.filter(([g]) => g !== "Movement").map(([g, opts]) => [g, opts.filter(([t]) => t !== "health" && t !== "defense")] as const);
+const aidGroups = (groups: [string, [string, string][]][]) => groups.filter(([g]) => g !== "Movement").map(([g, opts]) => [g, opts.filter(([t]) => t !== "health" && t !== "defense")] as const);
 const AFFECT_LABELS: Record<Affect, [string, string]> = {
   attack: ["Attack", "Deals damage"], defend: ["Defend", "Raises defense for a while"], heal: ["Heal", "Gives back health"],
   aid: ["Aid", "A bonus to a skill, attribute or roll for a while"], effect: ["Apply an effect", "Prone, Poisoned, Burning… from your effects"],
@@ -59,6 +59,8 @@ export function ActionInterview({ scope, base, initial, effects, onSave, itemRan
   /** F2c, an item's own action: the answers go back to the item's page instead of the library, read at the item's reach. */
   onSave?: (fields: ActionFields) => void; itemRangeFt?: number;
 }) {
+  // V3b: damage types, durations and what Aid can raise come from the world's system.
+  const lists = useSystemLists();
   const { attributes } = useSystem();
   const router = useRouter();
   const confirm = useConfirm();
@@ -203,7 +205,7 @@ export function ActionInterview({ scope, base, initial, effects, onSave, itemRan
             </div></>)}
           {at === "damage" && (<><p className="m-0 text-label text-fg">How much damage, and of what type?</p>
             <p className="m-0 flex flex-wrap items-center gap-2"><Input autoFocus className="w-32!" aria-label="Damage dice" value={a.damage} onChange={(e) => set({ damage: e.target.value })} placeholder="e.g. 1d8 or 2d6+1" />
-              <Select className="w-auto!" aria-label="Damage type" value={a.damageType} onChange={(e) => set({ damageType: e.target.value as Answers["damageType"] })}><option value="">no type</option>{DAMAGE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</Select></p></>)}
+              <Select className="w-auto!" aria-label="Damage type" value={a.damageType} onChange={(e) => set({ damageType: e.target.value as Answers["damageType"] })}><option value="">no type</option>{lists.damageTypes.map((t) => <option key={t} value={t}>{t}</option>)}</Select></p></>)}
           {at === "damageSave" && (<><p className="m-0 text-label text-fg">Can those caught make a save against the damage?</p>
             <Choices value={a.damageSave ? "yes" : "no"} options={[["no", "No", "Everyone caught takes it in full."], ["yes", "Yes", "A save for half or none."]]} onPick={(v) => set({ damageSave: v === "yes" })} />
             {a.damageSave && <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto!" aria-label="Save" value={a.saveAttr} onChange={(e) => set({ saveAttr: e.target.value as Answers["saveAttr"] })}>{attributes.map((x) => <option key={x} value={x}>{cap(x)}</option>)}</Select>
@@ -217,11 +219,11 @@ export function ActionInterview({ scope, base, initial, effects, onSave, itemRan
             <Input autoFocus className="w-32!" aria-label="Healing" value={a.heal} onChange={(e) => set({ heal: e.target.value })} placeholder="e.g. 2d4+2" /></>)}
           {at === "aid" && (<><p className="m-0 text-label text-fg">Which skill, attribute or roll does it help, and by how much?</p>
             <p className="m-0 flex flex-wrap items-center gap-2"><Select className="w-auto!" aria-label="Helps" value={a.aidTarget} onChange={(e) => set({ aidTarget: e.target.value as ModifierTarget | "" })}><option value="">Pick one…</option>
-              {AID_GROUPS.map(([g, opts]) => <optgroup key={g} label={g}>{opts.map(([t, label]) => <option key={t} value={t}>{label}</option>)}</optgroup>)}</Select>
+              {aidGroups(lists.modifierTargets).map(([g, opts]) => <optgroup key={g} label={g}>{opts.map(([t, label]) => <option key={t} value={t}>{label}</option>)}</optgroup>)}</Select>
               +<Input className="w-32!" aria-label="By" value={a.aid} onChange={(e) => set({ aid: e.target.value })} placeholder="e.g. 1d4" /></p></>)}
           {at === "duration" && (<><p className="m-0 text-label text-fg">How long does it last?</p>
             <p className="m-0 flex flex-wrap items-center gap-2"><Num label="How long" min={1} value={a.durationAmount} onChange={(n) => set({ durationAmount: Math.round(n) })} />
-              <Select className="w-auto!" aria-label="Unit" value={a.durationUnit} onChange={(e) => set({ durationUnit: e.target.value as Answers["durationUnit"] })}>{DURATION_UNITS.filter(Boolean).map((u) => <option key={u} value={u}>{u}{a.durationAmount > 1 && !u.endsWith("rest") ? "s" : ""}</option>)}</Select></p></>)}
+              <Select className="w-auto!" aria-label="Unit" value={a.durationUnit} onChange={(e) => set({ durationUnit: e.target.value as Answers["durationUnit"] })}>{lists.durations.map((u) => <option key={u} value={u}>{u}{a.durationAmount > 1 && !u.endsWith("rest") ? "s" : ""}</option>)}</Select></p></>)}
           {at === "effects" && (<><p className="m-0 text-label text-fg">Which effects does it apply{a.affects.includes("attack") ? (a.who === "area" ? " to everyone caught" : " on a hit") : ""}?</p>
             <div className="grid gap-2 md:grid-cols-2">
               {effects.map((e) => (
