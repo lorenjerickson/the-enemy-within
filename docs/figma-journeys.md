@@ -1367,3 +1367,12 @@ The grid survives in three places:
 4. **The play grid:** *Recommendation: remove it (G1e), per "no grids, anywhere".*
 5. **Turn of the Century's `distance`/`within` rules:** nothing in the new app evaluates them. *Recommendation: keep them in feet, reworded where they say "squares", and leave evaluating them to combat's own slice.*
 6. **Order:** *Recommendation: G1e, G1a, G1b, then G1c and G1d, one "merge it" each. Or, if you prefer fewer stops, G1e + G1a + G1b as one slice.*
+
+**Loren's comments (2026-12-23 02:47 UTC, "review comments, then go"):**
+1. "remove the rounding code if it's not used, zones, tripwires, doors and stairs, should all be gridless". So ranges are as written, and zones, tripwires, doors and stairs are geometry at their drawn size.
+2. On wall clearance: "why 0.4? why not token dimension / 2?" There's no good reason for 0.4: it was meant as a little under half of a 5 ft unit, and lost its unit. A token keeps half its own size from walls. Until token sizes (T1) arrive, that's half the system's character token space: 2.5 ft on Turn of the Century. This visibly changes how close tokens get to walls, so G1a checks that a 5 ft token still passes through a 5 ft gap (exactly at the limit, so the test allows for floating point).
+3. On narrow doors and stairs: "setting the scale of the map should allow for level links, if the stairs on a map are not drawn to scale with the rest of the map (how the scale is set) then that's on the map image, not the enigne". So a level link works at its drawn size, with no 5 ft minimum.
+
+Questions 4–6 stand as recommended: the play grid goes; Turn of the Century's distance rules stay in feet, reworded; the order is G1e, G1a, G1b, then G1c and G1d, one "merge it" each.
+
+**Budget:** the baseline is 13% of the 5-hour limit at 02:47 UTC (it resets at 03:20; measurements are carried across the reset). The bound for G1e, G1a and G1b together is 3 points. I stop and report at the end of each slice, or before going over.
