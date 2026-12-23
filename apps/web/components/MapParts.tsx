@@ -748,7 +748,7 @@ export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoo
           {tool?.kind === "placement" && <p className="muted">Click where {picked?.name ?? "it"} starts. Click again to place another. Choose one to drag it somewhere else.</p>}
           {tool?.kind === "party" && <p className="muted">Drag out where the party starts.</p>}
           {tool?.kind !== "placement" && tool?.kind !== "party" && (
-            <p className="muted">A run&apos;s tokens start here. A character is on a map only where it&apos;s placed.{campaign ? " Moving the world's here is this campaign's change; the world's stays as it is." : ""}</p>
+            <p className="muted">A run&apos;s tokens start here. A character is on a map only where it&apos;s placed.{campaign ? " Moving a world character here changes it for this campaign only; the world's placement stays as it is." : ""}</p>
           )}
         </>
       )}

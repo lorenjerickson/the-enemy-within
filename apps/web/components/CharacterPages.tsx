@@ -13,7 +13,9 @@ import { DiscoveriesHere, LearnedInRun } from "./DiscoveryPages";
 
 /** A world's (C1a) or a campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
 export async function CharactersPage({ p }: { p: Place }) {
-  const [characters, images] = await Promise.all([(async () => must(await (await draftsAt(p.scope)).characters.list()))(), worldImages(p.scope.worldId)]);
+  const [listed, images] = await Promise.all([(async () => must(await (await draftsAt(p.scope)).characters.list()))(), worldImages(p.scope.worldId)]);
+  // C1b (frame 8): in a campaign, the world's characters first, then the campaign's own.
+  const characters = p.scope.campaignId && !p.scope.runId ? [...listed.filter((c) => c.origin !== "campaign"), ...listed.filter((c) => c.origin === "campaign")] : listed;
   const pictures = Object.fromEntries(images.map((a) => [a.id, a.url]));
   // F3d2: in a run, the roster: each character's health, the living first.
   const roster = p.scope.runId ? await must(await (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId).roster()) : null;
