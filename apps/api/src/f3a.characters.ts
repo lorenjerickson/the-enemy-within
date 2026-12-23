@@ -23,7 +23,7 @@ import { capital, gearOf, settleCopies } from "./f2c.items.ts";
 import { equipLink, fieldsOf as creatureFieldsOf, PICTURES, PICTURE_WORDS } from "./f2d.creatures.ts";
 
 /**
- * F3a's calls: a campaign's characters (packages/contracts/src/f3a.ts; G0d D17). A character keeps its name and its
+ * F3a's calls: a world's and a campaign's characters (C1a) (packages/contracts/src/f3a.ts; G0d D17). A character keeps its name and its
  * own values under the creature's field names (null: the creature's); its creature, rank, own pictures and, when its
  * equipment is its own, the items in its slots are links, every one checked in the campaign. Reading it lays its own
  * values over its creature as the campaign sees it now, and assembles what it can do (G5).
@@ -139,9 +139,9 @@ export type CampaignWorld = Awaited<ReturnType<typeof campaignWorld>>;
   }
 
 
-@Controller("worlds/:w/campaigns/:c")
-export class CampaignCharactersController {
-  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(DRAFTS) private readonly drafts: Drafts) {}
+/** A world's or a campaign's characters (C1a: a world has its own, which every campaign on it can use). */
+class CharactersRoutes {
+  constructor(protected readonly repos: Repos, protected readonly drafts: Drafts) {}
   private scope = (req: unknown) => signed(req).scope as AuthoringScope;
   private announce(s: AuthoringScope, id: string, revision: number, removed = false) {
     this.drafts.changed({ ref: { scope: ref(s), kind: "character", id, revision }, removed });
@@ -212,6 +212,20 @@ export class CampaignCharactersController {
     const base = ifMatch(req);
     await this.repos.authoring.remove(s, "character", id as ArtifactId, base);
     this.announce(s, id, base + 1, true);
+  }
+}
+
+@Controller("worlds/:w")
+export class WorldCharactersController extends CharactersRoutes {
+  constructor(@Inject(REPOS) repos: Repos, @Inject(DRAFTS) drafts: Drafts) {
+    super(repos, drafts);
+  }
+}
+
+@Controller("worlds/:w/campaigns/:c")
+export class CampaignCharactersController extends CharactersRoutes {
+  constructor(@Inject(REPOS) repos: Repos, @Inject(DRAFTS) drafts: Drafts) {
+    super(repos, drafts);
   }
 }
 
@@ -369,7 +383,7 @@ export class RunCharactersController {
   }
 }
 
-export const F3A_CONTROLLERS = [CampaignCharactersController, RunCharactersController];
+export const F3A_CONTROLLERS = [WorldCharactersController, CampaignCharactersController, RunCharactersController];
 
 /** A character's own values checked (and its copied effects and actions settled), refused saying why; F3c2b uses it for the player's changes too. */
 export async function checkOwn(repos: Repos, s: ReadScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {

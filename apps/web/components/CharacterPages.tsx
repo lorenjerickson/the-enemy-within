@@ -7,7 +7,7 @@ import { LiveRefresh } from "./LiveRefresh";
 import { RunParty, RunRoster } from "./RunRoster";
 import { DiscoveriesHere, LearnedInRun } from "./DiscoveryPages";
 
-/** A campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
+/** A world's (C1a) or a campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
 export async function CharactersPage({ p }: { p: Place }) {
   const [characters, images] = await Promise.all([(async () => must(await (await draftsAt(p.scope)).characters.list()))(), worldImages(p.scope.worldId)]);
   const pictures = Object.fromEntries(images.map((a) => [a.id, a.url]));
@@ -23,7 +23,8 @@ export async function CharactersPage({ p }: { p: Place }) {
           {party && <RunParty key={JSON.stringify(party.members)} scope={p.scope} initial={party} />}
         </>
       )}
-      <p className="actions"><Link className="button" href={`${p.base}/characters/new`}>Add character</Link></p>
+      {!p.scope.campaignId && <p className="muted">The world&apos;s characters. Every campaign on {p.worldName} can use them.</p>}
+      <p className="actions"><Link className="button" href={`${p.base}/characters/new`}>{p.scope.campaignId ? "Add character" : "New character"}</Link></p>
       {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} /> : characters.length ? (
         <ul className="cards">
           {characters.map((c) => (
@@ -41,13 +42,14 @@ export async function CharactersPage({ p }: { p: Place }) {
             </li>
           ))}
         </ul>
-      ) : <p className="muted">{p.scope.runId ? "No characters in this run yet. The campaign's come in with the campaign version the run plays (update the run on the Runs tab), or add one here." : "No characters yet. A character is built on one of the campaign's creatures."}</p>}
+      ) : <p className="muted">{p.scope.runId ? "No characters in this run yet. The campaign's come in with the campaign version the run plays (update the run on the Runs tab), or add one here." : p.scope.campaignId ? "No characters yet. A character is built on one of the campaign's creatures." : "No characters yet."}</p>}
+      {!p.scope.campaignId && <p className="muted">Creatures are in the <Link href={`${p.base}/creatures`}>Bestiary</Link>. A character is built on one, with its own name, rank and values.</p>}
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </section>
   );
 }
 
-/** One character's page, or a new one's (id null), with the campaign's creatures, ranks and professions. */
+/** One character's page, or a new one's (id null), with the world's or campaign's creatures, ranks and professions. */
 export async function CharacterPage({ p, id }: { p: Place; id: string | null }) {
   const drafts = await draftsAt(p.scope);
   const [creatures, ranks, professions, items] = await Promise.all([
@@ -62,7 +64,7 @@ export async function CharacterPage({ p, id }: { p: Place; id: string | null }) 
   }
   return (
     <section>
-      <p className="crumbs"><Link href={`${p.base}/characters`}>{p.campaignName}: characters</Link></p>
+      <p className="crumbs"><Link href={`${p.base}/characters`}>{p.campaignName ?? p.worldName}: characters</Link></p>
       <h2>{character ? character.fields.name : "New character"}</h2>
       {p.scope.runId && character && (
         <p className="muted">{character.origin === "run" ? "Made in this run." : character.origin === "changed-here" ? "Changed in this run; the campaign's is unchanged." : "As the campaign has it. Changes here are this run's only."}</p>

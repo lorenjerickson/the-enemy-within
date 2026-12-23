@@ -11,14 +11,16 @@ const item = (key: string, label: string, icon: IconName, base: string, paths: s
   ...(tabs ? { tabs: tabs.map(([l, p]) => ({ label: l, href: `${base}/${p}` })) } : {}),
 });
 
-/** A world's navigation: Atlas, Bestiary, Items, Characters, Effects, Rules, Discoveries, Objectives, Media, Campaigns. */
+/** A world's navigation: Atlas, Bestiary, Items, Characters, Professions, Effects, Rules, Discoveries, Objectives, Media, Campaigns. */
 export function worldNav(w: string): Item[] {
   const b = `/worlds/${w}`;
   return [
     item("atlas", "Atlas", "map", b, ["maps"]),
     item("bestiary", "Bestiary", "ghost", b, ["creatures"]),
     item("items", "Items", "box", b, ["items"]),
-    item("characters", "Characters", "user", b, ["professions"], [["Professions", "professions"]]),
+    // C1a (Loren: "Professions deserve their own navigation entry"): the world's characters, and its professions.
+    item("characters", "Characters", "user", b, ["characters"]),
+    item("professions", "Professions", "crown", b, ["professions"]),
     item("effects", "Effects", "zap", b, ["effects"]),
     item("rules", "Rules", "branch", b, ["actions", "scripts"], [["Actions", "actions"], ["Scripts", "scripts"]]),
     item("discoveries", "Discoveries", "eye", b, ["discoveries"]),

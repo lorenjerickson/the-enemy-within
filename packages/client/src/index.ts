@@ -288,7 +288,7 @@ export function wanderlustClient(o: ClientOptions) {
       hazards: partsAt<Hazard, z.input<typeof CreateHazard>["fields"]>(base, "hazards", Hazard),
       triggers: partsAt<MapTrigger, z.input<typeof CreateTrigger>["fields"]>(base, "triggers", MapTrigger),
       /**
-       * F3a: a campaign's characters (a world has none: these answer not-found there). Each reads over its creature;
+       * F3a, C1a: a world's or a campaign's characters (a world's are every campaign's on it). Each reads over its creature;
        * in a save's `own`, null gives a field back to the creature.
        */
       characters: charactersAt(base),

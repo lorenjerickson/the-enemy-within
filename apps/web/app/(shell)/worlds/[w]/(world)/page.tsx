@@ -13,7 +13,7 @@ function tiles(h: Home, w: string): Tile[] {
   return [
     { key: "locations", label: "Locations", href: `${b}/maps`, count: String(f.locations),
       chip: f.locations === 0 ? { tone: "amber", text: "None yet" } : f.locationsWithoutMap === f.locations ? { tone: "amber", text: "No map yet" } : null },
-    { key: "inhabitants", label: "Characters and creatures", href: `${b}/creatures`, count: String(f.charactersAndCreatures),
+    { key: "inhabitants", label: "Characters and creatures", href: `${b}/characters`, count: String(f.charactersAndCreatures),
       chip: f.charactersAndCreatures === 0 ? { tone: "amber", text: "None yet" } : null },
     { key: "characterCreation", label: "Character creation", href: `${b}/professions`, count: f.characterCreation ? String(f.characterCreation) : "—",
       chip: f.characterCreation === 0 ? { tone: "amber", text: "Not set up" } : null },

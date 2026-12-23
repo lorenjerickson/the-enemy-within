@@ -1,0 +1,10 @@
+import { CharacterPage, CharactersPage } from "../../../../../../../components/CharacterPages";
+import { place } from "../../../../../../../lib/scope";
+
+/** A world's characters (C1a): the list, `new`, or one character. Every campaign on the world can use them. */
+export default async function WorldCharacters({ params }: { params: Promise<{ w: string; id?: string[] }> }) {
+  const { w, id } = await params;
+  const p = await place(w);
+  if (!id?.length) return <CharactersPage p={p} />;
+  return <CharacterPage p={p} id={id[0] === "new" ? null : id[0]!} />;
+}

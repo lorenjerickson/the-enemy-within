@@ -42,8 +42,8 @@ export class WorldHomeController {
   async home(@Req() req: unknown): Promise<WorldHome> {
     const s = signed(req).scope as WorldScope;
     const list = this.repos.authoring.list.bind(this.repos.authoring);
-    const [world, locations, levels, lights, creatures, professions, items, discoveries] = await Promise.all([
-      this.repos.scopes.world(s), list(s, "location"), list(s, "level"), list(s, "light"), list(s, "creature"), list(s, "profession"), list(s, "item"), list(s, "discovery"),
+    const [world, locations, levels, lights, creatures, characters, professions, items, discoveries] = await Promise.all([
+      this.repos.scopes.world(s), list(s, "location"), list(s, "level"), list(s, "light"), list(s, "creature"), list(s, "character"), list(s, "profession"), list(s, "item"), list(s, "discovery"),
     ]);
     // W2: a location has its map once one of its levels has a map image and its scale; it's lit once that level has a light.
     const lit = new Set(lights.map((l) => linkTo(l.links, "level")).filter(Boolean));
@@ -63,8 +63,8 @@ export class WorldHomeController {
       locations: locations.length,
       locationsWithoutMap: locations.filter((l) => !mapLevel.has(l.id)).length,
       locationsLit: litLocations.size,
-      // A world's characters are its creatures until the campaign brings its own (characters live in campaigns).
-      charactersAndCreatures: creatures.length,
+      // C1a: the world's own characters and its creatures.
+      charactersAndCreatures: characters.length + creatures.length,
       characterCreation: professions.length,
       items: items.length,
       discoveries: discoveries.length,

@@ -12,7 +12,7 @@ import { GearPanel } from "./GearPanel";
 import { useLive } from "./useLive";
 
 /**
- * A campaign character's page (F3a, D17): its name, the creature it's over, its rank, and each of the creature's
+ * A world's or a campaign's character's page (F3a, D17; C1a): its name, the creature it's over, its rank, and each of the creature's
  * fields either from the creature (and following it) or its own; "Use the creature's" gives a field back. What it can
  * do is the server's reading of the saved character. Equipment, effects, actions and pictures show the creature's
  * here; making those its own comes with the inventory (F3b).
@@ -182,7 +182,7 @@ export function CharacterEditor({ scope, base, url, initial, creatures, ranks, p
 
   if (!creatures.length) return <p className="muted">{scope.runId
     ? "A character is built on a creature, and the campaign version this run plays has none. Update the run (on the Runs tab) to a version that has them."
-    : "A character is built on a creature. Add a creature to this campaign or its world first."}</p>;
+    : scope.campaignId ? "A character is built on a creature. Add a creature to this campaign or its world first." : "A character is built on a creature. Add one to the world's Bestiary first."}</p>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!healthBad) save(); }}>
       {conflict && (
