@@ -12,7 +12,7 @@ So New character works like this:
 - The GM changes whatever they like and saves. The character holds every value itself.
 - A later change to the creature doesn't touch the character. To start from a different creature, the GM starts over.
 
-The old app's screen worked the same way: the creature form, filled in. The new app instead added a live link (the character's `own` values read through to the creature as it is now) and showed that mechanism on screen. Both the link and the mechanism go.
+**This differs from the old app, by Loren's decision.** The old app showed the creature form, filled in, but it stored only what differed and read the rest through to the creature, so a later change to the creature reached its characters. The new app kept that live read-through (F3a's `own` over the creature) and showed its mechanism on screen. Loren's decision above overrides the old app here: no read-through, and nothing of it on screen.
 
 ## Loren's points
 
@@ -117,4 +117,5 @@ The drift is mine to own, not Loren's. F3a's planning should have read the old a
   - The page (the creature page in a character mode, the start-from choice, profession then rank, Artwork, Equipment slots from the defined list, "Equipment" on screen) and moving campaign and run characters onto it: about 1.5 points.
   - In all, about 3.5 points, in two steps with a "merge it" each: storage and migration first, then the page.
 
-**Questions:** none open. Loren's answers settle them: one Equipment tab; start only from a creature that supports characters, not changeable; no striking out. "Supporting characters" is the creature's existing `playable` mark, so no new mark is needed, unless Loren wants it named differently on screen.
+**Questions:** one. Loren's answers settle the rest: one Equipment tab; start only from a creature that supports characters, not changeable; no striking out.
+1. **"Marked as supporting characters":** creatures already have a mark, `playable`, on the creature page's Description tab ("Players can start as this"), which today means a player may pick it at the table. Is that the same mark for New character, or does a GM's character need its own? *Recommendation: the same mark, since a character is a character whoever makes it.*
