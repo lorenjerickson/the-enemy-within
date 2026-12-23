@@ -1,16 +1,18 @@
-# Review: the character page (C1a's New character), 2026-12-23
+# Review: the character page (C1a's New character), 2026-12-23 (revised)
 
-Loren asked for this review, 2026-12-23 04:44 UTC: "I need a thorough UX review of the new character page." Their eight points are quoted below, each with what I found and what I propose. It's a review only: nothing is built from it until Loren approves a plan.
+Loren asked for this review, 2026-12-23 04:44 UTC: "I need a thorough UX review of the new character page." Their eight points are quoted below, with what I found and what I propose. Loren's comments on the first version (04:53 UTC) are folded in. It's a review only: nothing is built from it until Loren approves a plan.
 
-## The short answer
+## The short answer (revised)
 
-The old app (the spec) got this right, and the new app drifted from it. In the old app, a new character page **is the creature form**, prefilled from the creature it's based on ("Based on": Human by default). The GM edits any field, and only what differs from the creature is stored (`legacy/.../characters/new/page.tsx` renders `CreatureForm` with the creature's values; `campaignCharacters.ts` keeps `own` as the differences). The new app (F3a) kept the storage, which is right, but put the storage's mechanism on the screen:
-- one "Change for this character" button per field;
-- a "What it takes from Human" table;
-- no artwork, no actions and no equipment slots to edit;
-- a separate editor that looks nothing like the creature's.
+**A character is initialized from a creature, and that's all.** Loren, 04:53 UTC: "the character's properties don't "shadow" anything, they are simply initialized from a template (creature), stop assuming that there's any relationship between creature and character except that one was bootstrapped from the other."
 
-That was never a decision of Loren's. It's a difference from the old app that nobody approved, and I should have caught it when I drew 2c.
+So New character works like this:
+- The GM picks a creature marked as supporting characters (creatures already have `playable`).
+- The creature page opens, filled in with that creature's values. It's the same page, the same tabs, nothing marked "from Human", and no reset.
+- The GM changes whatever they like and saves. The character holds every value itself.
+- A later change to the creature doesn't touch the character. To start from a different creature, the GM starts over.
+
+The old app's screen worked the same way: the creature form, filled in. The new app instead added a live link (the character's `own` values read through to the creature as it is now) and showed that mechanism on screen. Both the link and the mechanism go.
 
 ## Loren's points
 
@@ -32,24 +34,10 @@ That was never a decision of Loren's. It's a difference from the old app that no
 ### 2. The creature as a template
 > "there are six "change this for this character", doesn't that suggest that perhaps we should treat the creature as a fully customizable template rather than a concrete pattern? think about how this would be expressed in OOP."
 
-**Found:** the storage is already a template with overrides:
-- a character's `own` values shadow the creature's;
-- what it doesn't set is read from the creature as it is now.
-
-Only the screen treats the creature as fixed, with an opt-in button per field.
-
-**In OOP terms** it's prototype delegation, as in JavaScript's `Object.create(human)`:
-- The creature is the prototype.
-- The character is an object whose own properties shadow it.
-- Any property it hasn't set is looked up on the prototype, live: a later change to Human reaches every character that hasn't set that field.
-
-It isn't class inheritance (a character isn't a subtype of Human with new members), and it isn't a copy (a copy would lose later changes to the creature).
-
-**Proposal:**
-- Every field is editable directly, as on the creature page.
-- An inherited value is shown with a quiet "from Human" mark.
-- Changing it makes it the character's own, marked with a single "Use Human's" reset.
-- That one affordance, the same on every field, replaces the six bespoke buttons and the "What it takes" table.
+**Revised** (Loren: "simply initialized from a template"):
+- The creature is a template the character is made from once: in OOP terms, a factory or copy at creation, not inheritance or delegation.
+- After that there's no relationship. Every field is just the character's own, edited as on the creature page.
+- There are no "from Human" marks and no reset.
 
 ### 3. Equipment
 > "Gear: what if i want to grant a character based on a creature additional gear slots? and by the way, where did "gear" come from? this has always been "equipment""
@@ -62,7 +50,8 @@ It isn't class inheritance (a character isn't a subtype of Human with new member
 
 **Proposal:**
 - **One word on screen: Equipment**, for what's worn and what's carried. "Gear" goes from the screens and from domain-language.md's creature row. It's renamed in code only where code is changed anyway, as the working agreement says.
-- The character's Equipment tab is the creature's: its slots (inherited, "from Human"), plus "Add a slot" for one of the character's own, plus what's in each.
+- The character's Equipment tab is the creature's: its slots (copied from the creature, then its own), adding or removing slots **from the system's defined list only**, with no new kinds of slot (Loren: "as long as this means slots from the defined list, no new slot creation"), and what's in each.
+- Later, the Equipment tab becomes a paper doll: a silhouette with boxes for the equipped items' icons, and a grid of slots for each container the character or creature carries (Loren: "we'll (eventually) get to fleshing this out"). It's not part of this rework.
 
 ### 4. Actions
 > "the actions of the base creature are nowhere to be found on the character page. I think I'd want to see the complete picture, don't you?"
@@ -71,12 +60,7 @@ It isn't class inheritance (a character isn't a subtype of Human with new member
 - The page says "Its portrait, tokens, effects and actions are Human's" but doesn't show them.
 - "What it can do" lists them only after saving, read-only.
 
-**Proposal:** the Attributes and skills tab shows every action and effect:
-- the creature's ("from Human");
-- the rank's ("from Journeyman, Smiths' Guild");
-- the character's own.
-
-The GM can add an action, or remove one of the creature's for this character. The storage supports this: `own.actions` and `own.effects` replace the creature's list when set.
+**Proposal:** the character's actions and effects (copied from the creature when it's made) are on its Attributes and skills tab, edited exactly as the creature's are. The rank's are shown beside them, read-only, since they come with the rank. Nothing more (Loren, on striking out one of the creature's: "no, too complicated, don't invent requirements").
 
 ### 5. Character first
 > "promoting the concept of creature over character is hampering the creativity of the GM."
@@ -85,15 +69,15 @@ The GM can add an action, or remove one of the creature's for this character. Th
 
 **Proposal:**
 - The page is the character's: its name, its picture and its story first.
-- The creature is a starting point, named once in the header ("Started from Human", with "Change").
-- New character opens on the Description tab, prefilled from the world's default creature (Human, as in the old app). The GM picks another creature first only if they want to.
+- New character asks one thing first: which creature to start from, out of those marked as supporting characters. Then the page opens, filled in from that creature.
+- The creature can't be changed afterward (Loren: "if they want a different base then start over").
 
 ### 6. Artwork
 > "there's no artwork input offered a character, which is exactly the first thing a GM is going to want to change"
 
 **Found:** none on the page, though the storage has the character's own portrait and tokens (`PICTURES` links).
 
-**Proposal:** an **Artwork** tab, the creature page's own: the portrait and map tokens, each "from Human" until replaced, then "Use Human's".
+**Proposal:** an **Artwork** tab, the creature page's own: the portrait and map tokens, copied from the creature and replaced like any other value.
 
 ### 7. Same page
 > "WHY DOESN'T THE CHARACTER PAGE LOOK EXACTLY LIKE THE CREATURE PAGE, just prefilled with what the creature offers?"
@@ -105,7 +89,7 @@ The GM can add an action, or remove one of the creature's for this character. Th
   - Attributes and skills;
   - Equipment;
   - Discoveries, as a tab once TE2 lands.
-- **Prefilled** from the creature, with the "from Human" marks.
+- **Filled in** from the creature when it's made, with nothing marked.
 - **Character-only parts:**
   - profession and rank, on Description;
   - later, its player, for C1c.
@@ -114,30 +98,23 @@ The GM can add an action, or remove one of the creature's for this character. Th
 ### 8.
 > "this was very poorly conceived, and I apologize for not keeping a tighter rein on how this creature->character relationship evolved."
 
-The drift is mine to own, not Loren's. F3a's planning should have read the old app's character page (the spec) before designing a new one, and 2c should have been drawn from the creature page. I've recorded the lesson in the domain-rules skill: show a template's overrides with the template's own editor, and read the old app's screen before designing over it.
+The drift is mine to own, not Loren's. F3a's planning should have read the old app's character page (the spec) before designing a new one, and it shouldn't have invented a live link between character and creature. I've recorded the lesson in the domain-rules skill: a template initializes an instance and is then gone, unless the user says otherwise; don't invent relationships or requirements.
 
-## What it means for the rest
+## What it means for the rest (revised)
 
-- **Data model:** nothing new for the fields. The character's `own` already holds a per-field override of any creature field, with pictures, slots, equipment, actions and effects. The one open point is the carried items, the F3b stacks: whether "Equipment" on screen covers them too (question 1 below).
-- **Migration:** none. The stored shape doesn't change. C1a's walkthrough character was removed.
-- **C1a:** keep its API, the world's routes, the Professions entry, the navigation counts and the home tile. Replace its New character and character page with the character mode of the creature page. Frame **2c** is redrawn as the creature page, prefilled. Frame **2b** keeps its rows, with "Journeyman, Smiths' Guild" style ranks.
-- **C1b:** unchanged. Campaign and run character pages get the same page for free.
-- **C1c:** a player's Character creation keeps its steps (frame 5), but it shows the same sheet as its preview, and the profession-then-rank choice.
+- **Data model:** a character stores all its values itself: the creature's field set, plus name, profession and rank, and later its player. The live read-through (`own` values over the creature's, F3a's `overlay`) goes, and so does the character's `creature` link. The engine's character sheet reads the character alone.
+- **Migration, run once, with a backup and a reverse script:** every existing character (a world's, a campaign's, a run's, a player's) gets every value it now reads from its creature written into it, so nothing it shows changes. Its creature link then goes. As with C1's migration, it lists what it will do on today's data first.
+- **C1a:** keeps its API routes, the navigation, the counts and the home tile. New character becomes: choose a creature that supports characters, then the creature page, filled in. Frame **2c** is redrawn as that page. Frame **2b** keeps its rows, with ranks as "Journeyman, Smiths' Guild".
+- **C1b:** unchanged. The migration of campaign characters to the world becomes simpler, since nothing reads through to a creature any more.
+- **C1c:** the player's Character creation starts the same way (a creature that supports characters), then its steps.
 
-## Recommendation and size
+## Recommendation and size (revised)
 
-- **Don't merge C1a as is.** Its main screen is the page Loren is reviewing. Rework it on the same branch: redraw 2c and adjust 2b first, for Loren's approval, then build.
-- **Size:** about 0.5 points for the frames, and about 2 points for the build, covering:
-  - the creature editor's character mode, with "from Human" marks and "Use Human's";
-  - profession then rank;
-  - actions and effects listed with add and remove;
-  - Artwork;
-  - Equipment slots of the character's own;
-  - "Gear" renamed to "Equipment" on screen;
-  - the campaign's and run's pages moved onto it;
-  - tests and a walkthrough.
+- **Don't merge C1a as is.** Rework it on the same branch: redraw 2c (and adjust 2b) first for Loren's approval, then build.
+- **Size:**
+  - Frames: about 0.5 points.
+  - The storage change, the engine's sheet and the migration: about 1.5 points.
+  - The page (the creature page in a character mode, the start-from choice, profession then rank, Artwork, Equipment slots from the defined list, "Equipment" on screen) and moving campaign and run characters onto it: about 1.5 points.
+  - In all, about 3.5 points, in two steps with a "merge it" each: storage and migration first, then the page.
 
-**Questions, with my recommendations:**
-1. **Carried items:** should "Equipment" on screen cover what's worn and what's carried (the old "gear")? *Recommendation: yes, one Equipment tab with the slots first, then what's carried.*
-2. **A new character's starting creature:** Human by default, as in the old app? *Recommendation: the world's first playable creature, which is Human in today's worlds, changeable from the header.*
-3. **Removing a creature's action for one character:** allowed? *Recommendation: yes, shown struck through with "Use Human's" to bring it back.*
+**Questions:** none open. Loren's answers settle them: one Equipment tab; start only from a creature that supports characters, not changeable; no striking out. "Supporting characters" is the creature's existing `playable` mark, so no new mark is needed, unless Loren wants it named differently on screen.
