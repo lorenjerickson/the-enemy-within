@@ -1436,4 +1436,6 @@ Roles came from frame 8 and views.md's Cast ("gives the world's characters their
 
 **Checked again** against domain-ownership.md and the principles: the campaign only reads world characters and keeps its own state of their placement (World + overlay, Q3); a player's character is the player's, in one world (Q2); the migration is the platform's bookkeeping (principle 12); Characters and Professions are separate entries (principle 2).
 
-**To confirm:** "available" means the character is listed in the campaign's Characters and can be moved there; on a map it shows only where it's placed (the world's placement, or the campaign's move). A world character with no placement is on no map until the GM puts it somewhere. *Recommendation: as written.*
+**Confirmed** (Loren, 2026-12-23 04:08 UTC: "confirmed, continue"): frame 8 becomes the campaign's Characters view and the name Cast goes; "available" is as written below. The plan is approved; C1a starts. Budget: C1a at most 1.5 points of the 5-hour limit (baseline 3% at 03:50 UTC); stop and ask before more.
+
+**Was to confirm:** "available" means the character is listed in the campaign's Characters and can be moved there; on a map it shows only where it's placed (the world's placement, or the campaign's move). A world character with no placement is on no map until the GM puts it somewhere. *Recommendation: as written.*
