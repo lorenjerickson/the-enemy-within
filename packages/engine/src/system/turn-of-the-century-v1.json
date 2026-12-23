@@ -1,6 +1,8 @@
 {
   "$format": "wanderlust.system-bundle/0.1",
   "system": {
+    "measures": "imperial",
+    "tokenSpace": 5,
     "id": "turn-of-the-century",
     "name": "Turn of the Century",
     "version": "1.0.0-dryrun",

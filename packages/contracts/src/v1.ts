@@ -23,7 +23,9 @@ export const StartingPoint = z.object({ id: z.string(), name: z.string(), line: 
 export type StartingPoint = z.infer<typeof StartingPoint>;
 
 /** POST /systems: a new system, from a starting point's id, or from nothing (`from` left out). */
-export const CreateSystem = z.object({ name: z.string().trim().min(1).max(80), from: z.string().min(1).optional() });
+/** V4a: a system from nothing chooses how it measures (a copy carries its source's). */
+export const Measures = z.enum(["imperial", "metric"]);
+export const CreateSystem = z.object({ name: z.string().trim().min(1).max(80), from: z.string().min(1).optional(), measures: Measures.optional() });
 export type CreateSystem = z.infer<typeof CreateSystem>;
 
 /** GET /systems/:id: what the system's own view shows (the domain model, read only but for attributes, and the sample character). */
@@ -53,6 +55,12 @@ export const SystemView = z.object({
     values: z.array(z.object({ value: z.string(), users: z.array(z.string()) })),
     groups: z.array(z.object({ group: z.string(), from: z.string().optional(), targets: z.array(z.object({ value: z.string(), label: z.string() })) })).optional(),
   })),
+  /** V4a: how the system measures: its distances and weights, predefined from the choice, and one token's space (its own). */
+  measurement: z.object({
+    measures: Measures, unit: z.string(), weightUnit: z.string(), tokenSpace: z.number().nullable(),
+    distances: z.array(z.object({ name: z.string(), unit: z.string(), base: z.number() })),
+    weights: z.array(z.object({ name: z.string(), unit: z.string(), base: z.number() })),
+  }),
   /** V2: the rules written in the designer's words, each with the event it reacts to and whether all its examples pass. */
   written: z.array(z.object({ id: z.string(), name: z.string(), when: z.string(), examples: Count, passing: Count })),
 });
@@ -65,6 +73,12 @@ export type RenameSystem = z.infer<typeof RenameSystem>;
 /** PUT /systems/:id/lists/:list: a list's values in order (V3b); one gone is removed or renamed (refused while in use). */
 export const SetListValues = z.object({ values: z.array(z.string().max(60)).max(60), revision: z.number().int().positive() });
 export type SetListValues = z.infer<typeof SetListValues>;
+
+/** PUT /systems/:id/measurement: imperial or metric (V4a); PUT /systems/:id/token-space: one token's space, in its unit. */
+export const SetMeasurement = z.object({ measures: Measures, revision: z.number().int().positive() });
+export type SetMeasurement = z.infer<typeof SetMeasurement>;
+export const SetTokenSpace = z.object({ value: z.number().finite(), revision: z.number().int().positive() });
+export type SetTokenSpace = z.infer<typeof SetTokenSpace>;
 
 /** PUT /systems/:id/attributes: the attributes in order; one gone is removed or renamed (refused while in use). */
 export const SetAttributes = z.object({ attributes: z.array(z.string().max(60)).max(40), revision: z.number().int().positive() });

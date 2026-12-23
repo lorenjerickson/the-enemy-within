@@ -7,7 +7,7 @@ import { Button, Field, Input } from "@wanderlust/ui";
 import { mapFeet, markerDiameter, scaleFromMarker, type Point } from "@wanderlust/engine/mapScale";
 import { addLevel, addLocation, saveLevel } from "../app/maps-actions";
 import { uploadFile } from "../lib/upload";
-import { TOKEN_FEET } from "../lib/guide";
+import { useTokenSpace } from "./SystemLists";
 import { clampZoom, zoomLabel } from "../lib/mapWords";
 import { checkMediaFile } from "@wanderlust/client";
 
@@ -229,7 +229,8 @@ export function ScaleStep({ scope, level, mapUrl, done, back }: { scope: ScopeRe
   const router = useRouter();
   const svg = useRef<SVGSVGElement>(null);
   const [image, setImage] = useState<{ width: number; height: number } | null>(null);
-  const feet = TOKEN_FEET;
+  // V4a: the space one token takes up, in the world's system's unit (Turn of the Century: 5 ft); the scale is pixels per that unit.
+  const { space: feet, unit } = useTokenSpace();
   const [marker, setMarker] = useState<Marker | null>(null);
   const drag = useRef<{ kind: "move"; dx: number; dy: number } | { kind: "resize" } | { kind: "pan"; x: number; y: number; at: Point; moved: boolean } | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -309,7 +310,7 @@ export function ScaleStep({ scope, level, mapUrl, done, back }: { scope: ScopeRe
   const save = () => start(async () => {
     if (!marker || !image) return;
     const perFoot = scaleFromMarker(marker.d, feet);
-    if (!perFoot) return setNote("Make the circle bigger than nothing, and say how many feet across it is.");
+    if (!perFoot) return setNote("Make the circle bigger than nothing.");
     const pixelsPerFoot = Math.round(perFoot * 1000) / 1000;
     const r = await saveLevel(scope, level, { pixelsPerFoot, mapFeet: mapFeet(image, pixelsPerFoot) });
     if (!r.ok) return setNote(r.message);
@@ -333,7 +334,7 @@ export function ScaleStep({ scope, level, mapUrl, done, back }: { scope: ScopeRe
       <section aria-label="Set the scale" className="absolute left-5 top-5 flex max-w-[420px] flex-col gap-3 rounded-[8px] border border-line bg-surface-1/95 p-4">
         <a href={back.href} className="text-small text-fg-secondary">← {back.label}</a>
         <h1 className="m-0 text-heading text-fg">Set the scale</h1>
-        <p className="m-0 text-small text-fg-secondary">Click the space one token takes up on the map ({feet} ft), then fit the circle to it: drag inside it to move it, and its handle to size it. Scroll to zoom in; drag outside the circle to pan.</p>
+        <p className="m-0 text-small text-fg-secondary">Click the space one token takes up on the map ({feet} {unit}), then fit the circle to it: drag inside it to move it, and its handle to size it. Scroll to zoom in; drag outside the circle to pan.</p>
         <div className="flex items-center gap-3">
           <Button kind="primary" onClick={save} disabled={!!waits || busy} aria-describedby={waits ? "scale-waits" : undefined}>Done</Button>
           {waits && <span id="scale-waits" className="text-small text-fg-secondary">{waits}</span>}

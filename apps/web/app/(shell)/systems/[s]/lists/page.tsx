@@ -1,5 +1,6 @@
 import { api, must } from "../../../../../lib/api";
 import { ListValues, ShownList, type Carrier } from "../../../../../components/V3bLists";
+import { Measurement } from "../../../../../components/V4aMeasurement";
 
 /** V3b (frame 9): the system's own lists: damage types to change; durations and what modifiers change shown until effects. */
 export default async function Lists({ params }: { params: Promise<{ s: string }> }) {
@@ -18,7 +19,9 @@ export default async function Lists({ params }: { params: Promise<{ s: string }>
       <div className="grid items-start gap-4 md:grid-cols-[1fr_1fr]">
         <ListValues system={sys} list="damageType" carrier={carrier} />
         <div className="flex flex-col gap-4">
-          {sys.lists.filter((l) => !l.editable).map((l) => <ShownList key={l.id} list={l} />)}
+          {sys.lists.filter((l) => l.id === "durationUnit").map((l) => <ShownList key={l.id} list={l} />)}
+          <Measurement system={sys} />
+          {sys.lists.filter((l) => !l.editable && l.id !== "durationUnit").map((l) => <ShownList key={l.id} list={l} />)}
         </div>
       </div>
     </div>

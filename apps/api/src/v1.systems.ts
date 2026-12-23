@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
   attributeUsers, attributesOf, copyBundle, domainOf, examplesOf, happen, runExample, sampleCharacter, scratchBundle, sentenceWords, thingsFrom,
-  valuesInScope, withAttributes, withExample, listsOf, withListValues, withRule, writtenRules, type Example, type Sentence,
+  valuesInScope, withAttributes, withExample, listsOf, withListValues, measurementOf, withMeasurement, withTokenSpace, withRule, writtenRules, type Example, type Sentence,
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
@@ -26,7 +26,7 @@ const view = (s: StoredSystem): SystemView => {
   return {
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
-    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b),
+    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), measurement: measurementOf(b),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };
@@ -55,10 +55,10 @@ export class MySystemsController {
   @Needs({ roles: ["designer"], changes: true })
   async create(@Req() req: unknown, @Body() body: unknown): Promise<SystemView> {
     const me = signed(req).account.id;
-    const { name, from } = CreateSystem.parse(body);
+    const { name, from, measures } = CreateSystem.parse(body);
     const id = newId();
     let bundle: Bundle, startedFrom: StoredSystem["startedFrom"] = null;
-    if (!from) bundle = scratchBundle(id, name, platformOf());
+    if (!from) bundle = scratchBundle(id, name, platformOf(), measures ?? "imperial");
     else {
       const shared = SHARED_BUNDLES[from];
       const own = shared ? undefined : await this.repos.systems.byId(me, from);
@@ -101,6 +101,22 @@ export class MySystemsController {
   async listValues(@Req() req: unknown, @Param("id") id: string, @Param("list") list: string, @Body() body: unknown): Promise<SystemView> {
     const { values, revision } = SetListValues.parse(body);
     return this.change(req, id, revision, (b) => withListValues(b, list, values));
+  }
+
+  /** V4a: imperial or metric. It can change until a world plays on the system (none does before sharing, V8). */
+  @Put(":id/measurement")
+  @Needs({ roles: ["designer"], changes: true })
+  async measurement(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<SystemView> {
+    const { measures, revision } = SetMeasurement.parse(body);
+    return this.change(req, id, revision, (b) => withMeasurement(b, measures));
+  }
+
+  /** V4a: one token's space, the system's own, in its unit. */
+  @Put(":id/token-space")
+  @Needs({ roles: ["designer"], changes: true })
+  async tokenSpace(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<SystemView> {
+    const { value, revision } = SetTokenSpace.parse(body);
+    return this.change(req, id, revision, (b) => withTokenSpace(b, value));
   }
 
   // ── V3: a kind of my own, its data, and what can happen to it ──

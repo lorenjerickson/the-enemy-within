@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useTransition, type PointerEvent } from "react";
+import { useTokenSpace } from "./SystemLists";
 import { useRouter } from "next/navigation";
 import { STRUCTURE_PRESETS, type AreaShape, type EffectLook, type Level, type LevelFields, type Perspective, type ScopeRef, type Structure } from "@wanderlust/contracts";
 import { feetBetween, feetLabel, mapFeet, markerDiameter, scaleFromMarker, type Point } from "@wanderlust/engine/mapScale";
@@ -83,7 +84,9 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   const size = src ? (image ? mapFeet(image, form.pixelsPerFoot) : null) : mapFeet(null, null);
   const svg = useRef<SVGSVGElement>(null);
   const [mode, setMode] = useState<"measure" | "scale">("measure");
-  const [markerFeet, setMarkerFeet] = useState(5);
+  // V4a: the marker starts at one token's space, from the world's system (Turn of the Century: 5 ft).
+  const token = useTokenSpace();
+  const [markerFeet, setMarkerFeet] = useState(token.space);
   const [marker, setMarker] = useState<Marker | null>(null);
   const [line, setLine] = useState<{ a: Point; b: Point } | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -631,7 +634,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
                 <g>
                   <circle cx={marker.x} cy={marker.y} r={marker.d / 2} className="scale-marker" strokeWidth={stroke} />
                   <circle cx={marker.x + marker.d / 2} cy={marker.y} r={dot} className="scale-handle" strokeWidth={stroke} />
-                  <text x={marker.x} y={marker.y - marker.d / 2 - font / 2} fontSize={font} textAnchor="middle" className="map-label">{markerFeet} ft</text>
+                  <text x={marker.x} y={marker.y - marker.d / 2 - font / 2} fontSize={font} textAnchor="middle" className="map-label">{markerFeet} {token.unit}</text>
                 </g>
               )}
               {mode === "measure" && line && measured !== null && (
