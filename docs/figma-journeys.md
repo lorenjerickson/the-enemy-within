@@ -1159,7 +1159,7 @@ Planned 2026-12-23 (Loren: "plan V4") and re-cut twice the same day. The second 
 
 > "the system should declare a measurement system choice: metric or imperial and based on that choice the list of distances should be predefined (inches, feet, yards, miles) for imperial, (decimeters, meters, kilometers) for metric and the engine and worlds and campaigns built on that system MUST use that measurement system for all content and calculations"
 
-Loren added the same day, as relayed: "note the same choice applies to weights as well".
+Loren added the same day (01:26 UTC): "note the same choice applies to weights as well".
 
 A plan, no code: the freeze is back on, and frame 10's approval no longer starts code (it shows feet only).
 
