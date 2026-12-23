@@ -118,3 +118,5 @@ The drift is mine to own, not Loren's. F3a's planning should have read the old a
   - In all, about 3.5 points, in two steps with a "merge it" each: storage and migration first, then the page.
 
 **Questions:** none open. Loren, 04:57 UTC: "players can only make characters from creatures marked as "players can start as this", the GM can create a character from any creature". So the GM's New character offers every creature in the Bestiary; a player's Character creation (C1c) offers only those marked "Players can start as this" (the existing `playable` mark). No new mark.
+
+**Approved** (Loren, 2026-12-23 04:57 UTC: "budget is approved, proceed"): the rework at about 3.5 points (frames 0.5; storage and migration 1.5; the page 1.5), baseline 6% of the 5-hour window; stop and ask before exceeding it.
