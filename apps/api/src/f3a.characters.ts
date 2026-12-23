@@ -79,6 +79,16 @@ export const linksOf = (creature: string, rank: string | null, own: OwnFields): 
   ...(own.gear ? gearStored(own.gear).links : []),
 ];
 
+/**
+ * C1a rework (Loren, 2026-12-23: a character is "simply initialized from a template (creature)"): every value the
+ * creature has, copied into the character once, under what it was given; after this nothing reads through.
+ */
+export function materialize(creature: CreatureFields, own: OwnFields): OwnFields {
+  const { name: _n, playable: _p, equipment, ...rest } = creature;
+  const copied = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== null)) as OwnFields;
+  return { ...copied, equipment, gear: fromEquipment(equipment), ...own };
+}
+
 /** What's stored for these own values: each field, null where the creature's is used again. */
 export function storedOf(own: Record<string, unknown>, keys: string[]) {
   const out: Record<string, unknown> = {};
@@ -108,14 +118,15 @@ const ref = (s: AuthoringScope): ScopeRef => ({ worldId: s.worldId, campaignId: 
 
 export type CampaignWorld = Awaited<ReturnType<typeof campaignWorld>>;
 
-/** A character as the API answers it: its sheet over its creature, its rank, what it can do and its gear. */
+/** A character as the API answers it: its sheet (its own values, copied from its creature when it was made), its rank, what it can do and its gear. */
   export function characterView(f: Folded, w: CampaignWorld): Character {
     const creatureId = linkTo(f, "creature")!;
     const rankId = linkTo(f, "rank");
     const c = w.creatures.find((x) => x.id === creatureId);
-    const creature: CreatureFields = c ? creatureFieldsOf(c.fields, c.links, w.itemIds) : creatureFieldsOf({ name: "(removed)" }, [], w.itemIds);
+    // C1a rework: the character's own values only; nothing reads through to the creature it started from.
+    const creature: CreatureFields = creatureFieldsOf({ name: f.fields.name }, [], w.itemIds);
     const own = ownOf(f, w.itemIds);
-    const gear = own.gear ?? fromEquipment(creature.equipment);
+    const gear = own.gear ?? fromEquipment(own.equipment ?? {});
     const { gear: _ownGear, ...ownSheet } = own;
     const sheet = { ...(overlay(creature as unknown as Record<string, unknown>, ownSheet as Record<string, unknown>, f.fields.name) as unknown as CreatureFields), equipment: worn(gear) };
     const professionName = (id: string | null) => String(w.professions.find((p) => p.id === id)?.fields.name ?? "");
@@ -176,7 +187,10 @@ class CharactersRoutes {
   async create(@Req() req: unknown, @Body() body: unknown) {
     const s = this.scope(req);
     const { name, creature, rank, own = {} } = CreateCharacter.parse(body).fields;
-    const settled = await this.check(s, creature, rank, own, null);
+    const w = await this.world(s);
+    const c = w.creatures.find((x) => x.id === creature);
+    const full = c ? materialize(creatureFieldsOf(c.fields, c.links, w.itemIds), own) : own;
+    const settled = await this.check(s, creature, rank, full, null);
     const made = await this.repos.authoring.create(s, {
       kind: "character", fields: { name, ...storedOf(settled, Object.keys(settled)) } as never, links: linksOf(creature, rank, settled),
     });
@@ -344,7 +358,10 @@ export class RunCharactersController {
     const s = this.scope(req);
     const { name, creature, rank, own = {} } = CreateCharacter.parse(body).fields;
     if (own.effects?.length || own.actions?.length) throw refused("campaign-only", "A character's own effects and actions are given in the campaign, not in a run.");
-    const settled = await this.check(s, creature, rank, own, null);
+    const w = await campaignWorld(this.repos, s);
+    const c = w.creatures.find((x) => x.id === creature);
+    const full = c ? materialize(creatureFieldsOf(c.fields, c.links, w.itemIds), own) : own; // C1a rework: copied once
+    const settled = await this.check(s, creature, rank, full, null);
     const id = newId<ArtifactId>();
     await this.record(s, { type: "RunCharacterWritten", id, made: true, fields: { name, ...storedOf(settled, Object.keys(settled)) }, links: linksOf(creature, rank, settled) });
     return characterView((await this.repos.authoring.get(s, "character", id))!, await campaignWorld(this.repos, s));

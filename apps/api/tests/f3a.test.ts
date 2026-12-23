@@ -18,7 +18,7 @@ const onPostgres: Stores = async () => {
 };
 
 for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
-  test(`${where}: a character reads through its creature, holds its own values and ranks, and says what it can do`, async () => {
+  test(`${where}: a character is copied from its creature once, holds its own values and ranks, and says what it can do`, async () => {
     const s = await stores();
     const t0 = await setUp([], undefined, s.repos);
     try {
@@ -39,15 +39,12 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.match(whiskers.card, /^Detective \(Law Enforcement\)\. Cave rat: Beast/);
       assert.deepEqual(whiskers.abilities.attributes.find((a) => a.name === "Intellect"), { name: "Intellect", value: "11", from: ["+1 from Detective (Law Enforcement)"] });
 
-      // The creature changed in the campaign reaches what the character hasn't made its own.
+      // C1a rework (Loren: "simply initialized from a template"): a later change to the creature doesn't reach it.
       const ratHere = (await t0.call(`${c}/creatures/${rat.id}`, loren)).body;
       await t0.call(`${c}/creatures/${rat.id}`, loren, { method: "PATCH", ifMatch: ratHere.revision, json: { fields: { height: 0.4, health: "1d6" } } });
       const now = (await t0.call(`${c}/characters/${whiskers.id}`, loren)).body as Character;
-      assert.deepEqual([now.sheet.height, now.sheet.health], [0.4, "2d4"]);
-
-      const back = await t0.call(`${c}/characters/${whiskers.id}`, loren, { method: "PATCH", ifMatch: now.revision, json: { fields: { own: { health: null } } } });
-      assert.equal(back.status, 200, JSON.stringify(back.body));
-      assert.deepEqual([back.body.sheet.health, back.body.fields.own], ["1d6", {}]);
+      assert.deepEqual([now.sheet.height, now.sheet.health], [whiskers.sheet.height, "2d4"]);
+      assert.equal(now.fields.own.height, whiskers.sheet.height, "it holds the creature's height as its own");
 
       const bad = await t0.call(`${c}/characters`, loren, { method: "POST", json: { fields: { name: "Nobody", creature: det.id, rank: null, own: { health: "lots" } } } });
       assert.deepEqual([bad.status, bad.body.message], [400, `There's no such creature here. The health "lots" isn't dice (like 2d8+4).`]);

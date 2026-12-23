@@ -4,9 +4,9 @@ import { CreatureFields } from "./f2d.ts";
 import { Gear } from "./f3b.ts";
 
 /**
- * F3a's contracts: the GM's named characters, a campaign's (G0b M27, M28; G0d D17). A character is an instance of a
- * creature: it holds only what's its own, and every other field reads through from its creature, so a later change to
- * the creature reaches every field the character hasn't made its own. It may hold a profession's rank. Zod only.
+ * F3a's contracts: the GM's named characters (G0b M27, M28; G0d D17). C1a rework (Loren, 2026-12-23): a character is
+ * initialized from a creature once, holding every value as its own; `creature` names what it started from, and nothing
+ * reads through to it after. It may hold a profession's rank. Zod only.
  */
 
 const Id = z.uuid();
@@ -21,11 +21,11 @@ export type OwnKey = keyof OwnFields;
 
 export const CharacterFields = z.object({
   name: z.string().trim().min(1).max(120),
-  /** The creature it's an instance of: the world's or the campaign's. */
+  /** The creature it started from (copied once when it was made; never read again for its values). */
   creature: Id,
   /** The rank it holds (it has every rank before it in its profession's chain), or none. */
   rank: Id.nullable(),
-  /** Its own values; a field not here reads from the creature. */
+  /** Its values, every one its own (copied from the creature when it was made). */
   own: OwnFields,
 });
 export type CharacterFields = z.infer<typeof CharacterFields>;
