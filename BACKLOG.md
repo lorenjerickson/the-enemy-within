@@ -261,7 +261,8 @@ systems, not add to that problem." No more code until these are fulfilled:
   - a newer revision resets the space field;
   - errors are tied to the field (aria-invalid), clear on edit and give the limit;
   - the saved message uses the stored value.
-- **Left for Loren:**
+- **Loren's answers (02:07 UTC, "two comments, otherwise approved"):** (1) the note adds "Other distances in your content aren't converted yet"; (2) the button reads "Change to metric/imperial"; (3) the scale step is unit-agnostic: "Find a space on the map that a creature of medium size would fill"; (4) shown values are rounded to a tenth while the stored space keeps full precision (saving the shown number unchanged doesn't overwrite it). Frame 10 updated to match.
+- **Asked of Loren before the answers:**
   - (1) The note says everything built on the system measures in its units, but only the token's space converts. Other content (the bundle's speeds and ranges) waits for V4b.
   - (2) A visible "Change to metric" label.
   - (3) The scale step's wording for a map with no token on it.

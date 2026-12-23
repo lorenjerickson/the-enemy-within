@@ -33,7 +33,7 @@ for (const [where, stores] of [
       const set = await t.call(`/systems/${sw.body.id}/token-space`, loren, { method: "PUT", json: { value: 1.5, revision: sw.body.revision } });
       assert.equal(set.body.measurement.tokenSpace, 1.5);
       const imperial = await t.call(`/systems/${sw.body.id}/measurement`, loren, { method: "PUT", json: { measures: "imperial", revision: set.body.revision } });
-      assert.deepEqual([imperial.body.measurement.measures, imperial.body.measurement.tokenSpace, imperial.body.measurement.unit], ["imperial", 4.92, "ft"]);
+      assert.deepEqual([imperial.body.measurement.measures, Math.round(imperial.body.measurement.tokenSpace * 10) / 10, imperial.body.measurement.unit], ["imperial", 4.9, "ft"]);
     } finally { await t.app.close(); await s.drop(); }
   });
 }

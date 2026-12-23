@@ -22,7 +22,8 @@ export const useSystemLists = () => useContext(Lists);
 /** V4a: one token's space and its unit, from the world's system (the map's scale step asks for it). Unset reads the platform's 5 ft only where no world is known. */
 export function useTokenSpace() {
   const m = useContext(Lists).measurement;
-  return { space: m.tokenSpace ?? TOKEN_FEET, unit: m.unit, words: `${m.tokenSpace ?? TOKEN_FEET} ${m.unit}` };
+  const space = m.tokenSpace ?? TOKEN_FEET;
+  return { space, unit: m.unit, words: `${Math.round(space * 10) / 10} ${m.unit}` };
 }
 /** V4a: one token's space in the world's system's words ("5 ft"), for a page drawn on the server. */
 export function TokenSpaceWords() { return <>{useTokenSpace().words}</>; }

@@ -27,7 +27,7 @@ test("V4a: the token's space is refused in words; switching keeps its size", () 
   assert.deepEqual(withTokenSpace(b, 120), { ok: false, problems: ["A character token's space is at most 100 ft."] });
   assert.deepEqual(withMeasurement(b, "furlongs"), { ok: false, problems: ["A system measures in imperial or metric."] });
   const metric = withMeasurement(b, "metric"); assert.ok(metric.ok);
-  assert.equal(measurementOf(metric.bundle).tokenSpace, 1.52);
+  assert.equal(Math.round(measurementOf(metric.bundle).tokenSpace! * 10) / 10, 1.5);
   const back = withMeasurement(metric.bundle, "imperial"); assert.ok(back.ok);
   assert.equal(measurementOf(back.bundle).tokenSpace, 5);
 });

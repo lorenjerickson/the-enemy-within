@@ -634,7 +634,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
                 <g>
                   <circle cx={marker.x} cy={marker.y} r={marker.d / 2} className="scale-marker" strokeWidth={stroke} />
                   <circle cx={marker.x + marker.d / 2} cy={marker.y} r={dot} className="scale-handle" strokeWidth={stroke} />
-                  <text x={marker.x} y={marker.y - marker.d / 2 - font / 2} fontSize={font} textAnchor="middle" className="map-label">{markerFeet} {token.unit}</text>
+                  <text x={marker.x} y={marker.y - marker.d / 2 - font / 2} fontSize={font} textAnchor="middle" className="map-label">{Math.round(markerFeet * 10) / 10} {token.unit}</text>
                 </g>
               )}
               {mode === "measure" && line && measured !== null && (

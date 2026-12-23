@@ -230,7 +230,7 @@ export function ScaleStep({ scope, level, mapUrl, done, back }: { scope: ScopeRe
   const svg = useRef<SVGSVGElement>(null);
   const [image, setImage] = useState<{ width: number; height: number } | null>(null);
   // V4a: the space one token takes up, in the world's system's unit (Turn of the Century: 5 ft); the scale is pixels per that unit.
-  const { space: feet, unit } = useTokenSpace();
+  const { space: feet } = useTokenSpace();
   const [marker, setMarker] = useState<Marker | null>(null);
   const drag = useRef<{ kind: "move"; dx: number; dy: number } | { kind: "resize" } | { kind: "pan"; x: number; y: number; at: Point; moved: boolean } | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -321,7 +321,7 @@ export function ScaleStep({ scope, level, mapUrl, done, back }: { scope: ScopeRe
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden" style={{ background: level.fields.background }}>
       <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key}
-        aria-label={`${level.fields.name}: the map. Click the space a character token takes up, or press Enter and use the arrows to move the circle and plus or minus to size it. Scroll to zoom; drag outside the circle to pan.`}
+        aria-label={`${level.fields.name}: the map. Find a space a creature of medium size would fill, click it, or press Enter and use the arrows to move the circle and plus or minus to size it. Scroll to zoom; drag outside the circle to pan.`}
         className="absolute inset-0 h-full w-full touch-none cursor-crosshair focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber" onContextMenu={(e) => e.preventDefault()} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <image href={mapUrl} width={W} height={H} />
         {marker && (
@@ -334,7 +334,7 @@ export function ScaleStep({ scope, level, mapUrl, done, back }: { scope: ScopeRe
       <section aria-label="Set the scale" className="absolute left-5 top-5 flex max-w-[420px] flex-col gap-3 rounded-[8px] border border-line bg-surface-1/95 p-4">
         <a href={back.href} className="text-small text-fg-secondary">← {back.label}</a>
         <h1 className="m-0 text-heading text-fg">Set the scale</h1>
-        <p className="m-0 text-small text-fg-secondary">Click the space a character token takes up on the map ({feet} {unit}), then fit the circle to it: drag inside it to move it, and its handle to size it. Scroll to zoom in; drag outside the circle to pan.</p>
+        <p className="m-0 text-small text-fg-secondary">Find a space on the map that a creature of medium size would fill, then fit the circle to it: drag inside it to move it, and its handle to size it. Scroll to zoom in; drag outside the circle to pan.</p>
         <div className="flex items-center gap-3">
           <Button kind="primary" onClick={save} disabled={!!waits || busy} aria-describedby={waits ? "scale-waits" : undefined}>Done</Button>
           {waits && <span id="scale-waits" className="text-small text-fg-secondary">{waits}</span>}

@@ -612,8 +612,8 @@ export function measurementOf(b: Bundle) {
   const tokenSpace = m.tokenSpace === undefined ? (m.measures ? null : TEW_META.tokenSpace ?? null) : m.tokenSpace;
   const def = MEASUREMENT[measures];
   return {
-    // Shown to a hundredth; kept exact, so switching to metric and back gives the same space.
-    measures, unit: def.unit, weightUnit: def.weightUnit, tokenSpace: tokenSpace == null ? null : Math.round(tokenSpace * 100) / 100,
+    // Kept exact, so switching to metric and back gives the same space; a view rounds it (Loren, 2026-12-23).
+    measures, unit: def.unit, weightUnit: def.weightUnit, tokenSpace,
     distances: def.distances.map((d) => ({ ...d })), weights: def.weights.map((w) => ({ ...w })),
   };
 }
@@ -644,7 +644,7 @@ export function withTokenSpace(b: Bundle, value: number): { ok: true; bundle: Bu
   const max = TOKEN_SPACE_MAX[m.measures];
   if (!Number.isFinite(value) || value <= 0) return { ok: false, problems: ["A character token's space is a number more than 0."] };
   if (value > max) return { ok: false, problems: [`A character token's space is at most ${max} ${m.unit}.`] };
-  return { ok: true, bundle: withMeta(b, { tokenSpace: Math.round(value * 100) / 100 }) };
+  return { ok: true, bundle: withMeta(b, { tokenSpace: value }) };
 }
 
 /**
