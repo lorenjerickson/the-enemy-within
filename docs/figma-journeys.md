@@ -723,7 +723,7 @@ Loren, 2026-12-22: "i'd like to pivot to system building". The code freeze stays
 |---|---|---|---|---|
 | **S1** | 1 New system, 2 Domain model (read only) | SD1, SD15 | Make a system from scratch or as an independent copy of Turn of the Century, see it in "My systems", and land on its domain model: its kinds, the character's data, and the events that happen to each kind, platform ones marked | creates and stores a whole bundle; reads `kinds`, `events`, `lists` |
 | **S2** | 2 Domain model (editing) | SD2, SD11 | Add and change kinds, their typed fields and their lists. Events belong to the kind they happen to and name the others as participants (an owning-role marker per event; the SD2 design note). Platform kinds and events can't be removed | writes `kinds`, `lists`, `events`. **Moves in:** damage types, duration units and modifier targets become the system's lists. **Later pass (page 2):** related kinds as links; event rows expand to who takes part and what they carry, with "Open rule" |
-| **S3** | Domain model, a "Distances" part | SD2 | Distances (feet, yards, miles) are the platform's, on Lists; the system sets one token's space in feet (Turn of the Century: 5 ft), and a world's map scale step reads it (Loren, 2026-12-23: always feet, no grids) | writes `moving` (it already has `feetPer`) and a new `space`. **Moves in:** the 5 ft token space, today fixed (W2, Loren: "agreed") |
+| **S3** | Domain model, a "Distances" part | SD2 | The system declares imperial or metric; its distances are predefined from it and shown on Lists; it sets one token's space (Turn of the Century: imperial, 5 ft); worlds on it use that unit for everything (Loren, 2026-12-23, 01:25 UTC; no grids) | writes `moving` (it already has `feetPer`) and a new `space`. **Moves in:** the 5 ft token space, today fixed (W2, Loren: "agreed") |
 | **S4** | 4 Rule | SD3, SD7 | Write a rule that reacts to an event, in plain words (when, if, then), with the script view on request; see the values in scope and what players see. Actions carry their requirements and explanation | writes `rules` (when, inputs, where, let, if, then, else), `formulas`, `dice`; the parser and checks answer as you type |
 | **S5** | 5 Rule examples | SD4 | Give a rule given/when/then examples. The failing one comes first, with what was expected and what came out. "See it in a session" stays disabled until all pass | writes `specs`; runs them with the existing specs runner |
 | **S6** | 3 Advancement | SD8 | Choose how characters advance (award a currency and spend it, milestones raise a level, advance what you use, or describe my own), and what can advance. Campaigns' milestones and objectives award into it | writes `progression` (today a placeholder). **Later pass (page 2):** Advancement's add and edit controls belong here |
@@ -865,7 +865,7 @@ Each slice is a goal a designer completes end to end, from the top nav to an out
 | **V1** | "Start my system from Turn of the Century, add an attribute, and see it on a character" | J1 (all), J2 step 2 (add or rename an attribute only) | **Role and nav:** the system designer role and Systems. **UI:** My systems, New system, the domain model on the character (its attributes editable; the rest shown, not editable). **API:** a systems table, create from any system I have access to, change the attribute list, refusals in my words. **Bundle:** a copy, `lists.attribute` written and checked whole (renaming an attribute a skill or formula uses is refused, naming which). **Seen:** a sample character built from my system, in the system's own view, shows my attributes, including the new one |
 | **V2** | "Make one thing happen by itself, prove it, and try it" | J3 (one rule: when an event, if a condition, then change a value), J4 | **UI:** Write a rule from an event, plain-words view, one example, the failing one first, Try it. **API:** rules and examples saved, run on save. **Bundle:** `rules`, `specs`. **Sandbox:** the sample character, the event made to happen, the rule resolving in the log, all on the system's own interpreter |
 | **V3** | "Add a kind of my own and give it what can happen to it" | J2 steps 3–4 | kinds, fields, relations, events owned by their kind (the owning-role marker), all in the bundle; the later-pass notes (related kinds as links, event rows that expand, with Open rule) |
-| **V4** | "Set how my system measures distance" | J2 step 5 | Distances (feet, yards, miles: the platform's) on Lists, and one token's space in feet; a world's map scale step reads it (replacing the fixed 5 ft) |
+| **V4** | "Set how my system measures distance" | J2 step 5 | the system's measurement system (imperial or metric), its predefined distances on Lists and one token's space; worlds on it use that unit for all content and calculations (V4a, G1, V4b) |
 | **V5** | "Let characters advance my way" | J5 | `progression`; the later-pass add and edit controls; a campaign's milestone awarding into it |
 | **V6** | "Write an action players are offered only when it's valid" | J3 step 2 (actions), J4 | requirements and explanations; offered to the right characters in a session |
 | **V7** | "See my whole system and find what's missing" | J6 | the overview, with its later-pass notes (column headers, failing first, every event, rows that open the rule) |
@@ -1155,42 +1155,84 @@ Planned 2026-12-22 (Loren: "plan the lists slice"). A plan, no code: the freeze 
 
 ### V4 in detail: set how my system measures distance
 
-Planned 2026-12-23 (Loren: "plan V4"), then re-cut the same day from Loren's answers. A plan, no code: the freeze stays on until Loren's go. It's a thin vertical through J2 step 5. It ends where the GM's side begins: the map scale step a world shows, in my system's words.
+Planned 2026-12-23 (Loren: "plan V4") and re-cut twice the same day. The second re-cut follows Loren's pivot (01:25 UTC), which replaces "always feet":
 
-**Loren's rules this keeps (2026-12-23):**
-- **Always feet, everywhere.** The platform measures in feet. No metric and no unit changes ("no metric (sorry), just feet, yards"; "always feet, everywhere"; "no unit changes").
-- **Distances are just another list:** feet, yards and miles, the platform's own. They aren't a page of their own.
-- **No grids, anywhere** ("stop thinking about grids, areas are defined by geometry and can be any arbitrary size").
-- **Scale is measured, not counted:** a map's scale is set by measuring the space one token takes up on the map (W2).
+> "the system should declare a measurement system choice: metric or imperial and based on that choice the list of distances should be predefined (inches, feet, yards, miles) for imperial, (decimeters, meters, kilometers) for metric and the engine and worlds and campaigns built on that system MUST use that measurement system for all content and calculations"
 
-**Platform physics:** distance, movement, sight and light are the platform's, in feet. A system names nothing about how they work. It only says how much space one token takes up, in feet.
+A plan, no code: the freeze is back on, and frame 10's approval no longer starts code (it shows feet only).
 
-**What the designer sees and does, on Lists (V3b's page):**
-1. **Distances** is a new list beside Durations. It holds feet, yards and miles, each marked Platform, with "You can't change these yet." Yards and miles are fixed multiples of feet (3 and 5,280). Rules and a GM's inputs name a distance with them; the platform turns it into feet.
-2. **One token takes up [5] ft.** This is the system's one number about distance, and the designer can change it. Refusals are in words: a number, more than 0, up to 100 ft. It's saved and checked whole, like a list.
-3. **What GMs will see.** Under the number, one line: "GMs are asked to click the space one token takes up on the map (5 ft)." It changes as the number does.
+**The rules:**
+- **A system declares one measurement system:** imperial or metric.
+- **Its distances are predefined from that choice,** and no designer adds to them:
+  - imperial: inches, feet, yards, miles;
+  - metric: decimetres, metres, kilometres.
+- **Everything built on the system uses it:** its content, and the worlds and campaigns played on it, for all content and all calculations. There's no mixing and no conversion between systems.
+- **Base unit:** every stored distance and every calculation is in the system's base unit. That's the foot (imperial) or the metre (metric). The other units are fixed multiples, used only to name a distance (inputs and readouts): 1/12, 3 and 5,280 ft; 0.1 and 1,000 m.
+- **No grids, anywhere** (principle 19, still in force). Areas are geometry of any size.
+- **Scale is measured, not counted:** a map's scale is set by measuring the space one token takes up (W2).
 
-**What's behind it:**
-- **Bundle:** `lists.distanceUnit` holds the platform's feet, yards and miles. They're shown and not written, as `PLATFORM_DURATIONS` is. The system's new value is `tokenSpace` (feet), 5 in Turn of the Century.
-  - A system made before V4 reads 5 when it's read, and writes it on its next save; no migration.
-- **Engine (`designer.ts`):** `PLATFORM_DISTANCES` (`{ft: 1, yd: 3, mi: 5280}`), `tokenSpaceOf(b)` and `withTokenSpace(b, feet)`, checked whole. `worldListsOf(b)` gains `tokenSpace`.
-- **API:** the system view's `lists` gains distances and `tokenSpace`; `PUT /systems/:id/token-space`. `GET /worlds/:w/home/lists` gains `tokenSpace`.
-- **Web (designer):** the Distances list and the token's space on the Lists page.
-- **Web (GM):**
-  - The scale step (`W2Location`), the Map list's scale line (`MapPages`) and the level editor's marker (`LevelEditor`) read the token's space from the world's system, through V3b's `SystemListsProvider`. They replace the web's `TOKEN_FEET = 5`.
-  - The scale is still saved as `pixelsPerFoot`.
-  - Worlds play on Turn of the Century until sharing (V8), so a GM still sees 5 ft.
-  - A test proves the step reads the system: a world on a system whose token takes up 4 ft shows "(4 ft)" and saves `pixelsPerFoot` from 4 ft.
+**Existing data:**
+- Turn of the Century is imperial, and every world now plays on it. Its stored distances are already in feet, so they stay valid with no migration.
+- A metric world stores metres everywhere: a level's scale (pixels per metre), positions, walls, areas, light radii, darkvision, speeds (m/s) and ranges.
+- The stored field `pixelsPerFoot` becomes "pixels per unit" of the world's system. The old name is read as it is, since every existing world is imperial.
 
-**Seen at the end:** on the V1 walkthrough test system's Lists, Distances shows feet, yards and miles. I set the token's space to 4 ft, and the line reads "GMs are asked to click the space one token takes up on the map (4 ft)". In the W1 walkthrough test world, still on Turn of the Century, the scale step reads "(5 ft)" as before.
+**Where the code assumes feet today,** about 450 mentions in 59 files (not the frozen legacy app):
+- **Map and level editing:**
+  - `apps/web/components/LevelEditor.tsx` (46): scale marker, measuring, tolerances, `toFeet`.
+  - `MapParts.tsx` (23).
+  - `W2Location.tsx` (12): the scale step.
+  - `W3MapEditor.tsx` (6): moving a light "a foot; Shift, 5 ft".
+  - `MapPages.tsx` (5) and `Structures.tsx` (4).
+  - `apps/web/lib/guide.ts`: `TOKEN_FEET`.
+- **Sight, light and moving in play:**
+  - `apps/api/src/f6b.sight.ts` (31): the 2,500 ft sight distance, areas converted to "grid units", speeds.
+  - `f6b.tokens.ts` (3).
+  - `apps/web/components/PlayScreen.tsx` (9).
+  - `apps/web/lib/walkView.ts` and `lighting.ts`.
+- **Engine:**
+  - `mapScale.ts` (19).
+  - `speed.ts` (19): ft/s, `feetPer`.
+  - `resolveRound.ts` (13).
+  - `effectGrammar.ts` (13): "10 ft" in effect words.
+  - `effects.ts` (11) and `aoe.ts` (11).
+  - `structureLines.ts` (9).
+  - `playerActions.ts` and `actionCard.ts` (7 each).
+  - `walkStops.ts`, `auras.ts`, `traps.ts`, `templates.ts`, `roundPlan.ts`, `movement.ts`, `light.ts`, `starterEffects.ts`, `run.ts`, `actor.ts` and `actionInterview.ts` (2–6 each).
+- **Contracts and domain:**
+  - `contracts/g4.ts` (9), `f4a.ts` (8), `f4c.ts` (4) and `f2c`, `f2d`, `f4b`, `f5c` (2–3 each).
+  - `domain/plans.ts` (7), `artifacts.ts` (4) and `basics.ts` (3).
+- **Content:** the Turn of the Century bundle (11): `moving` (ft/s defaults, `feetPer`) and `round.ranges` (squares of 5 ft).
+- **The GM's editors:** `DiscoveryForm.tsx` (6) and `ActionInterview.tsx` (4).
 
-**Out of scope:**
-- Other distances a GM reads in a world stay as they are: light radii, darkvision, speeds, area sizes and the measuring readout.
-- Rules on distance (no event carries one yet).
-- Removing the old app's grid units from the engine. That's a separate BACKLOG item (G1), because it changes play, not the system designer's page.
+**The interaction with G1 (removing grid units):** the hardest feet assumptions are the old app's grid units, "1 = 5 ft", used for traps, zones, areas and ranges. If G1 goes first, the engine is in plain feet everywhere. Then making "feet" mean "the base unit" is a rename with per-system constants, not a second rewrite of the same code. I recommend G1 goes first.
 
-**Figma:** frame 10, "Lists · Distances", on "Make a system of my own". It's frame 9's Lists page with the Distances list and the token's space added, and one line saying what GMs will see. I'll save versions before and after, and it needs Loren's approval before code.
+**Slices,** each a thin vertical with a visible outcome:
 
-**Size and budget:** small: one engine function pair, one route, one section on an existing page, and three GM components reading the provider. Budget 3 points of the 5-hour limit, one independent UX check, branch `slice/v4-distance`.
+1. **V4a: my system declares its measurement system** (the designer, and the GM's scale step).
+   - **The choice:** on New system, "Starting from nothing" asks "Imperial (feet) or Metric (metres)". Starting from Turn of the Century carries imperial.
+   - **On Lists, Distances** shows the predefined units from the choice, each marked Platform, with "Saltwater measures in metric". The choice can be changed there until a world plays on the system. A system made before V4 reads imperial.
+   - **"One token takes up [N] [ft|m]"** is editable: 5 ft imperial and 1.5 m metric by default. Changing the measurement system converts it (5 ft becomes 1.5 m), rounded to a tenth. One line says what GMs see: "GMs are asked to click the space one token takes up on the map (1.5 m)".
+   - **The GM's side:** the scale step, the Map list's scale line and the level editor's marker read the token's space and the unit from the world's system, replacing `TOKEN_FEET`. Worlds are all imperial until sharing, so a GM still sees 5 ft.
+   - **Visible:** Saltwater set to metric shows decimetres, metres and kilometres, and a token's space of 1.5 m.
+   - **Budget:** 3 points.
+2. **G1: remove grid units** (play, no visible change). Everything is in feet, with no grid branch, square or `FEET_PER_SQUARE`, and play behaves the same. Budget to be set when it's planned.
+3. **V4b: a world plays in its system's unit** (engine, API, GM and player).
+   - Every distance calculation and stored value is in the base unit, through `unitsOf(system)`. Platform constants are per unit: sight distance, walk check step, snapping tolerance and light-nudge step.
+   - Every input and readout names the world's units: map measuring, light radius, darkvision, speeds, area sizes, ranges, effect words and creature cards.
+   - `pixelsPerFoot` becomes pixels per unit.
+   - **Visible:** a metric test world (made in the tests; a GM gets one once a metric system can be shared, V8) measures, lights and moves in metres. Every imperial world plays exactly as before.
+   - It lands before V8, so sharing a metric system works on day one.
 
-**The one question left:** should the token's space sit on Lists, under Distances (my recommendation), or with the character kind? I recommend Lists: it's the system's one number about distance, and it isn't a field a character carries.
+**Frame changes:**
+- **Frame 10 (Lists · Distances)** is redrawn for Saltwater on metric. It shows "Saltwater measures in metric" with a Change control, the predefined decimetres, metres and kilometres marked Platform, and "One token takes up [1.5] m".
+- **The New system frame** gains the Imperial or Metric choice under "Start from nothing".
+- Both need Loren's approval before V4a's code. V4b changes words in existing frames only (units in readouts), so it needs no new frame.
+
+**Questions, with my recommendations:**
+1. **Where the choice is made:** on New system and shown on Lists, changeable until a world plays on the system, then locked. Yes?
+2. **Base units:** feet for imperial, metres for metric; speeds in ft/s or m/s. Yes?
+3. **The token's space:** defaults are 5 ft and 1.5 m. Switching the system converts it, rounded to a tenth. Yes?
+4. **Existing data:** Turn of the Century stays imperial and nothing stored changes; `pixelsPerFoot` is read as pixels per unit. Yes?
+5. **Order:** V4a, then G1, then V4b, before sharing (V8). Yes?
+6. **V4b's outcome:** shown by a metric test world in the tests until sharing lets a GM play one. Yes?
+7. **Redraw frame 10 and the New system frame** before V4a's code. Yes?
