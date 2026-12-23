@@ -1377,63 +1377,55 @@ Questions 4–6 stand as recommended: the play grid goes; Turn of the Century's 
 
 **Budget:** the baseline is 13% of the 5-hour limit at 02:47 UTC (it resets at 03:20; measurements are carried across the reset). The bound for G1e, G1a and G1b together is 3 points. I stop and report at the end of each slice, or before going over.
 
-### C1 in detail: characters belong to the world
+### C1 in detail: characters belong to the world (revised)
 
-Loren, 2026-12-23 03:30 UTC, on the world's Characters page: "why does this screen not allow me to create a creature? it's only professions? wth?", then "that's so superficial compared to the fact that there's no way to create a character right now". On the decision card, 03:37 UTC, Loren chose "Follow the journeys": characters are made in the world, a campaign's Cast picks which it uses, and players use Character creation. Plan only: the code freeze stays on until Loren approves it.
+Loren, 2026-12-23 03:30 UTC, on the world's Characters page: "why does this screen not allow me to create a creature? it's only professions? wth?", then "that's so superficial compared to the fact that there's no way to create a character right now". On the decision card, 03:37 UTC: "Follow the journeys". Then "regardless Professions does not belong on the Characters page", and at 03:45 UTC the comments below, ending "merge G1a, then review my comments, I am concerned your thinking is drifting from standards and patterns established a while ago". Plan only: the code freeze stays on until Loren approves it.
 
-**What the journeys draw** ("From nothing to your first session"):
-- **Frame 2, World home:** tiles for "characters and creatures" and for "character creation", each with a count and what's missing.
-- **Frame 5, Character creation:** "the steps a player follows, and a preview as a player will see it" (GP22: how characters are made belongs to the world).
-- **Frame 8, Cast:** "the world's characters, each with its role in this campaign" (GP15; views.md, Cast).
-- **Frames 10 and 13:** the run's table offers "Make a character"; the player plays it in the session.
+**Loren's comments on the first draft, word for word:**
+- On professions under Character creation: "Professions deserve their own navigation entry in the left panel, its a large enough feature that embedding it in character creation would be confusing".
+- On the cast: "if a world character exists at a world location that is used in a campaign, that character should be automatically included in the \"cast\"".
+- On leaving campaign characters with "Move to the world": "no, i want them migrated to the world"; and on existing data: "no, migrate them now".
+- On a player's character belonging to the world: "absolutely, i thought we decided this a long time ago".
+- On campaign-only characters: "yes, but no, there is not move to world option for a campaign specific character. if the GM wants a campaign character in the world they will have to create it there. we should not be looking for opportunities to break the rules: campaigns read from worlds, not write to them".
+- The cast role (in the cast, plus a short free-text role) and the order had no comment, so they stand as recommended.
 
-**The old app (the spec) differs, with Loren's OK.** The old app never had world characters. A campaign owned its characters (`campaign_characters`): the GM made them in the campaign, "Based on" a creature (Human by default), or in a run. A player made theirs on one form, always based on Human, with a starting rank. Nothing cast world characters into a campaign. Choosing "Follow the journeys" is Loren's OK for that difference.
+**Where the first draft drifted from what was already settled:**
+1. **Campaigns read from worlds, never write to them** (docs/domain-ownership.md, "World + overlay", settled 2026-11-27). "Move to the world" had a campaign write into its world. Removed.
+2. **A player's character belongs to the player and one world** (Q2, Loren, 2026-11-28: carried from campaign to campaign, one campaign at a time, the Tavern in between). I asked it again as an open question. It's a given here, not a question.
+3. **Placed things are world + overlay** (Q3: a creature placed while building the world is the world's; each campaign keeps its own state of it). A world character placed at a world location follows the same pattern, which is what Loren's automatic cast says. I had invented a separate hand-kept cast list instead.
+4. **The platform does the bookkeeping** (design principle 12). Leaving existing characters for the GM to move one by one was bookkeeping for the GM. They're migrated instead.
+5. **Views follow intent, not the domain model** (design principle 2). Professions went under Character creation because a profession is part of how a character is made, a domain grouping; for the GM it's a large feature of its own. It gets its own entry.
 
-**What the new app has today:**
-- A character is an artifact of kind `character` (name, creature, rank, its own values; contracts f3a). It's layered world, campaign and run, with `origin`, as creatures are.
-- GM characters are made in a campaign (or as run events); there are no world routes or pages. The world's "Characters" entry holds only professions and ranks (`lib/nav.ts`).
-- Players make theirs at `/join/[c]`: a playable creature, rolled health, a profession's first rank, words and pictures; or they bring a Tavern character. They're stored one per campaign (`character_loadout`, `campaign_player.character_id`).
-- World scope already works for any kind (`authoring.create/list`), and `character` can be overridden in a campaign. A run's tokens point to the artifact's id (`of: { kind: "character", id }`), which stays the same across layers.
+**What the journeys draw:** world home tiles for "characters and creatures" and "character creation" (frame 2); Character creation, "the steps a player follows, and a preview as a player will see it" (frame 5, GP22); Cast, "the world's characters, each with its role in this campaign" (frame 8, GP15); the table's "Make a character" (frames 10 and 13).
 
-**What moving to the world brings:**
-- **Versions:** a campaign sees the world through its pinned world version, so a new world character shows in a campaign only after a world version and a campaign update, as creatures do.
-- **No casting:** every visible world character would appear in every campaign, so a real cast choice is needed (slice C1b).
-- **Placements:** the world scope refuses character placements today (f4c.parts).
-- **Links:** a world character can use only world content (its creature, rank and gear).
-- **Players' characters** are per campaign today (C1c decides where they live).
-- **Existing data:** campaign-made characters stay valid as the campaign's own (C1d).
+**The old app (the spec) differs, with Loren's OK** ("Follow the journeys"). It had no world characters: a campaign owned its GM's characters (`campaign_characters`), and a player made theirs on one form based on Human.
 
-**The slices,** thinnest first. Each ends in something a person does, with its own checks, walkthrough, UX check and "merge it".
+**What the new app has today:** a character is an artifact of kind `character`, layered world, campaign and run with `origin`, as creatures are. GM characters are made only in a campaign or a run. A player's is a campaign-layer artifact, with `player_character` per world and `character_loadout` per campaign. A run's tokens point to the artifact's id, which stays the same across layers. The world scope refuses character placements today.
+
+**The slices,** thinnest first, one "merge it" each, each with its own checks, walkthrough and UX check against the frames:
 
 - **C1a. I make a character in my world, and see it** (about 1 point).
-  - World nav: "Characters" lists the world's characters (cards: picture, name, creature and rank), with **New character**. Professions move under **Character creation**, its own entry (frame 5's home, built out in C1c).
-  - New character: built on a creature from the world's Bestiary (name, creature, profession and rank, own values), with the same editor the campaign uses today, at world scope.
-  - World home: the "characters and creatures" tile counts both, and says what's missing ("No characters yet", with "New character").
-  - The API: world routes for characters, as campaigns have (list, add, get, save, remove). Tests in memory and on PostgreSQL.
-  - Walkthrough: on the W1 test world, make a character on a creature, see it listed and on the home tile, change it, remove it.
-- **C1b. My campaign's cast** (about 1 point).
-  - Cast (frame 8): the world's characters, each with a role in this campaign ("in the cast", or not, plus a short role, like "the harbormaster, an ally"). Only those in the cast show in the campaign's Characters, its runs and placements.
-  - A campaign may still make a character of its own, for this campaign only (as today), marked "This campaign's".
-  - Stored as a campaign-layer cast list (character ids and roles), not copies; a character's own changes stay the world's, and a campaign's change to one is an override, as for creatures.
-  - Placements: a world character placed on a world map shows in a campaign only when cast.
-  - Walkthrough: cast the C1a character in the W3b test campaign, place it, update the run, and see its token; uncast it and it's gone from the next update.
+  - World nav: **Characters** (the world's characters as cards, with **New character**) and **Professions** (professions and ranks, as today), two entries. The Bestiary stays as it is.
+  - New character, at world scope: built on a creature from the world's Bestiary, with its profession and rank and its own values; the editor the campaign uses today.
+  - World home: the "characters and creatures" tile counts both and says what's missing.
+  - API: world routes for characters (list, add, get, save, remove), tested in memory and on PostgreSQL.
+  - Walkthrough on the W1 test world: make a character on a creature, see it listed and on the tile, change it, remove it.
+- **C1b. My campaign's cast, and today's campaign characters migrated** (about 1.5 points).
+  - Placing: a world character can be placed at a world location, as a creature is (world + overlay: each campaign keeps where it is now, its health and side).
+  - Cast (frame 8): every world character placed at a world location the campaign uses is in its cast automatically; the GM can add other world characters and give each a short role. Only the cast shows in the campaign, its runs and its maps. The campaign reads all of this from its world version, and writes only its own overlay.
+  - Campaign-only characters stay: made in the campaign, for the campaign, never written to the world.
+  - **Migration:** each existing campaign-made character becomes a world character, added to that campaign's cast with its placements, so nothing disappears from a campaign or run. A backup of the affected rows first, and a reverse script that restores them, both tested on a PostgreSQL copy before staging.
 - **C1c. A player makes their character through Character creation** (about 1 point).
-  - Character creation (frame 5): the world's steps a player follows (a playable creature, rolled health, a profession's first rank, words and pictures, as `/join` does today) and a preview "as a player will see it".
-  - The run's table (frame 10) offers "Make a character", which goes through these steps.
-  - Where a player's character lives: recommended, the world (a player's character is theirs across the world's campaigns, like the Tavern's), cast into the campaign they joined. That changes `character_loadout` and `campaign_player.character_id` (question 3).
-- **C1d. Today's campaign characters** (about a quarter of a point).
-  - They stay as each campaign's own characters (origin "campaign"), shown with "This campaign's" and a **Move to the world** action that makes it a world character and casts it, so the GM chooses. No silent migration.
+  - Character creation (frame 5), its own world entry: the steps a player follows (a playable creature, rolled health, a profession's first rank, words and pictures, as `/join` does today) and a preview as a player will see it.
+  - The table's "Make a character" (frame 10) goes through it. The character is the player's, in the world (Q2): it joins this campaign, and goes back to the Tavern between campaigns.
+  - **Migration:** existing players' characters move from the campaign layer to the world as theirs, still joined to their campaign, with the same backup and reverse script.
 
-Total: about 3.25 points, in four slices.
+Total: about 3.5 points, in three slices.
 
-**Proof, for each slice:** API tests in memory and on PostgreSQL; the web checks; a walkthrough on the W1 test world and W3b test campaign; one independent UX check against the journey frames.
-
-**Figma:** frames 2, 5 and 8 already draw this. Changes: the world's nav ("Characters" and "Character creation" as two entries), the world's Characters list and New character (no frame yet: drawn in C1a, from the campaign's character editor), and the Cast frame's role field, if it isn't drawn.
+**Figma:** frames 2, 5 and 8 already draw this. To draw first: the world's nav (Characters, Professions, Character creation), the world's character list and New character, and the Cast's automatic entries ("placed at Harbor Ward") beside the ones the GM added.
 
 **Questions, with my recommendations:**
-1. **Where professions and ranks live:** *Recommendation: under Character creation, since they're "the choices a character makes here" (GP22).*
-2. **A cast role:** in the cast or not, plus a short free-text role? *Recommendation: yes, both; no fixed list of roles.*
-3. **Players' characters:** the world's (shared across its campaigns) or each campaign's? *Recommendation: the world's, cast into each campaign they join.*
-4. **Campaign-only characters:** keep them? *Recommendation: yes, for a campaign's own one-offs, marked "This campaign's", with Move to the world.*
-5. **Existing data:** migrate silently, or leave and offer Move to the world? *Recommendation: leave and offer (C1d).*
-6. **Order:** C1a, C1b, C1c, C1d, one "merge it" each. *Recommendation: as listed; C1a alone already lets you make a character in the world.*
+1. **"A world location that is used in a campaign":** *Recommendation: its start place and every location reached from it by a level link, plus any location the GM adds to the campaign.*
+2. **The world's version:** a campaign sees a new world character only after a world version and a campaign update, as for creatures. *Recommendation: keep that; the Cast says "New in the world since this campaign's version" with "Update".*
+3. **Migration with unsaved world changes:** the migration writes into the world, so it needs a world version that the migrated campaigns move to. *Recommendation: the migration saves a world version only of the migrated characters on top of each campaign's pinned version, and stops with a message if that can't be done cleanly; on today's data I'll list what it would do first.*
+4. **Two campaigns with the same character name** (two "Bartender"s) become two world characters. *Recommendation: keep both, each named as it is and cast in its own campaign; no merging.*
