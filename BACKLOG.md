@@ -265,9 +265,10 @@ systems, not add to that problem." No more code until these are fulfilled:
       - (5) The header says "Each damage type says what uses it".
       - (7) The "brine" placeholder is gone.
       - The examples screenshot was retaken: each summary names its damage type.
-    - **For Loren (they change the approved wording):**
-      - (6) Name the rule in the sandbox's log line, e.g. "Ada: Resolve 10 → 9 (Brine stings)".
-      - (8) "Shown, not changed, until effects" could read "You can't change these yet".
+    - **Agreed by Loren (2026-12-23 00:37 UTC, "agreed, go") and done:**
+      - (6) Try it's log names the rule: "Ada: Resolve 10 → 9 (Brine stings)."
+      - (8) The locked lists read "You can't change these yet", and the refusal reads "You can't change durations yet."
+      - Frame 9's note and label were changed to match (Figma version 2435971860194915016 saved first).
     - **Also deferred:** usage shown for durations and modifier targets, once a designer edits them (effects, after V6). Refusing a rename when the pencil is pressed, not after saving.
   - **A difference from frame 9 (illustrative counts):** a value's users are the rules and examples that name it, so brine is "used by the rule Brine stings and the example 'Brine stings Ada'", not "2 examples" (the fire example doesn't use brine).
 - **Decided by the coordinator, accepted with the merge** (22:53 UTC, under Loren's "approved, continue", while Loren was away; both can be reversed on the branch):

@@ -404,7 +404,7 @@ export function eventWords(b: Bundle, e: { type: string; [k: string]: unknown },
   try { return say ? fill(say, e) : nice(asWords(e.type)) + "."; } catch { return nice(asWords(e.type)) + "."; }
 }
 
-export type LogLine = { event: string; words: string; told?: { who: string; words: string }; rule?: string };
+export type LogLine = { event: string; words: string; told?: { who: string; words: string }; rule?: string; ruleName?: string };
 
 /**
  * Something made to happen to things built from the system (the sandbox, and an example's "when"): every event it
@@ -419,7 +419,8 @@ export function happen(b: Bundle, things: Thing[], when: { event: string; with: 
   const log: LogLine[] = run.events.map((e) => ({
     event: e.type, words: eventWords(b, e, sys.words),
     ...(e.type === "ValueChanged" && e.told ? { told: { who: (e.thing as Thing).name, words: String(e.told) } } : {}),
-    ...(e.type === "ValueChanged" ? { rule: String(e.by) } : {}),
+    // V3b (Loren, 2026-12-23): a change names the rule that made it, where the rule has a name ("Brine stings").
+    ...(e.type === "ValueChanged" ? { rule: String(e.by), ...(rulesOf(b).find((r) => r.id === String(e.by))?.name ? { ruleName: rulesOf(b).find((r) => r.id === String(e.by))!.name } : {}) } : {}),
   }));
   return { log, events: run.events, things, rejected: run.rejected?.say ?? null };
 }
@@ -553,7 +554,7 @@ export function listsOf(b: Bundle) {
  */
 export function withListValues(b: Bundle, list: string, next: string[]): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
   if (!(list in LIST_NAMES)) return { ok: false, problems: [`This system has no list called ${asWords(list)}.`] };
-  if (!EDITABLE_LISTS.includes(list)) return { ok: false, problems: [`${listName(list)} are shown, not changed, until effects.`] };
+  if (!EDITABLE_LISTS.includes(list)) return { ok: false, problems: [`You can't change ${listName(list).toLowerCase()} yet.`] };
   const one = listName(list).toLowerCase().replace(/s$/, "");
   const clean = next.map((x) => x.trim().toLowerCase());
   const problems: string[] = [];

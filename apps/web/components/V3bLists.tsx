@@ -132,7 +132,7 @@ export function ShownList({ list }: { list: List }) {
           {list.values.map((v) => <li key={v.value} className="flex items-center justify-between gap-2 border-b border-line-subtle py-1.5 last:border-0"><span className="text-body text-fg">{v.value}</span><span className="text-small text-fg-muted">the system&apos;s</span></li>)}
         </ul>
       )}
-      <p className="m-0 pt-2 text-small text-fg-muted">Shown, not changed, until effects.{list.platform.length ? " The platform's units are the same in every system." : ""}</p>
+      <p className="m-0 pt-2 text-small text-fg-muted">You can&apos;t change these yet.{list.platform.length ? " The platform's units are the same in every system." : ""}</p>
     </section>
   );
 }

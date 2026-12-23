@@ -127,7 +127,7 @@ export type RuleStart = z.infer<typeof RuleStart>;
 export const Happen = z.object({ given: z.array(Given).min(1).max(4), event: z.string(), with: z.record(z.string(), z.union([z.string(), z.number()])) });
 export type Happen = z.infer<typeof Happen>;
 export const Happened = z.object({
-  log: z.array(z.object({ event: z.string(), words: z.string(), told: z.object({ who: z.string(), words: z.string() }).optional(), rule: z.string().optional() })),
+  log: z.array(z.object({ event: z.string(), words: z.string(), told: z.object({ who: z.string(), words: z.string() }).optional(), rule: z.string().optional(), ruleName: z.string().optional() })),
   things: z.array(z.object({ name: z.string(), values: z.record(z.string(), z.number()), health: z.number() })),
   refused: z.string().nullable(),
 });

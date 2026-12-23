@@ -453,7 +453,7 @@ export function Sandbox({ systemId, start: first, events, defaults, kinds, prese
             <ol key={entry.at} className="m-0 flex list-none flex-col gap-1 border-b border-line-subtle p-0 pb-2 last:border-0">
               {entry.lines.map((l, i) => (
                 <li key={i} className="flex flex-col text-small">
-                  <span className="text-fg">{l.words}</span>
+                  <span className="text-fg">{l.ruleName ? <>{l.words.replace(/\.$/, "")} <span className="text-fg-muted">({l.ruleName})</span>.</> : l.words}</span>
                   {l.told && <span className="pl-3 text-teal">{l.told.who} is told: "{l.told.words}"</span>}
                 </li>
               ))}

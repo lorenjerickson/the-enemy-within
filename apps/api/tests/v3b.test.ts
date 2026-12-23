@@ -27,7 +27,7 @@ for (const [where, stores] of [
       assert.equal(added.status, 200, JSON.stringify(added.body));
       rev = added.body.revision;
       const locked = await t.call(`/systems/${sw.id}/lists/durationUnit`, loren, { method: "PUT", json: { values: ["turn"], revision: rev } });
-      assert.deepEqual([locked.status, locked.body.message], [400, "Durations are shown, not changed, until effects."]);
+      assert.deepEqual([locked.status, locked.body.message], [400, "You can't change durations yet."]);
 
       const start = (await t.call(`/systems/${sw.id}/write?when=DamageDealt&who=target`, loren)).body;
       assert.ok(start.scope.fields.find((f: { name: string }) => f.name === "damageType").choices.includes("brine"));
@@ -45,7 +45,7 @@ for (const [where, stores] of [
       const tried = await t.call(`/systems/${sw.id}/sandbox/happen`, loren, { method: "POST", json: {
         given: [{ character: "Wren" }, { character: "Ada", values: { resolve: 4 } }], event: "DamageDealt", with: { source: "Wren", target: "Ada", amount: 3, damageType: "brine" } } });
       assert.equal(tried.status, 201, JSON.stringify(tried.body));
-      assert.ok(tried.body.log.some((l: { words: string }) => /Resolve 4 → 3/i.test(l.words)), JSON.stringify(tried.body.log));
+      assert.ok(tried.body.log.some((l: { words: string; ruleName?: string }) => /Resolve 4 → 3/i.test(l.words) && l.ruleName === "Brine stings"), JSON.stringify(tried.body.log));
 
       const sys = (await t.call(`/systems/${sw.id}`, loren)).body;
       const values = sys.lists.find((l: { id: string }) => l.id === "damageType").values;

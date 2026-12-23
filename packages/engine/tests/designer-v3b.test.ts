@@ -48,11 +48,11 @@ test("V3b: add brine, use it in a rule and two examples, and it can't be removed
   assert.deepEqual(gone, { ok: false, problems: ["Brine is used by the rule Brine stings and the example \"brine damage\", so it can't be removed or renamed. To free it, change them to another damage type."] });
   const ada = thingsFrom(b, [{ character: "Ada", values: { resolve: 4 } }]);
   const { log } = happen(b, ada, { event: "DamageDealt", with: { target: "Ada", amount: 3, damageType: "brine" } });
-  assert.ok(log.some((l) => /Resolve 4 → 3/i.test(l.words)), JSON.stringify(log));
+  assert.ok(log.some((l) => /Resolve 4 → 3/i.test(l.words) && l.ruleName === "Brine stings"), JSON.stringify(log));
 });
 
 test("V3b: refusals in words: a locked list, twice, a value that isn't the list's, a list value with a number comparison", () => {
-  assert.deepEqual(withListValues(base(), "durationUnit", ["turn"]), { ok: false, problems: ["Durations are shown, not changed, until effects."] });
+  assert.deepEqual(withListValues(base(), "durationUnit", ["turn"]), { ok: false, problems: ["You can't change durations yet."] });
   assert.deepEqual((withListValues(base(), "damageType", [...listValues(base(), "damageType"), "fire"]) as { problems: string[] }).problems, ["Fire is there twice."]);
   assert.deepEqual((withRule(base(), stings) as { problems: string[] }).problems, ["Brine isn't one of the system's damage types."]);
   assert.deepEqual((withRule(brine(), { ...stings, if: { ...stings.if!, is: "atLeast" } }) as { problems: string[] }).problems,
