@@ -45,7 +45,7 @@ test("V3b: add brine, use it in a rule and two examples, and it can't be removed
   assert.deepEqual(lists.find((l) => l.id === "damageType")!.values.find((v) => v.value === "brine")!.users, ["the rule Brine stings", `the example "brine damage"`]);
   assert.deepEqual(lists.find((l) => l.id === "durationUnit")!.platform, ["minute", "hour", "day"]);
   const gone = withListValues(b, "damageType", listValues(b, "damageType").filter((v) => v !== "brine"));
-  assert.deepEqual(gone, { ok: false, problems: ["Brine is used by the rule Brine stings and the example \"brine damage\", so it can't be removed or renamed yet."] });
+  assert.deepEqual(gone, { ok: false, problems: ["Brine is used by the rule Brine stings and the example \"brine damage\", so it can't be removed or renamed. To free it, change them to another damage type."] });
   const ada = thingsFrom(b, [{ character: "Ada", values: { resolve: 4 } }]);
   const { log } = happen(b, ada, { event: "DamageDealt", with: { target: "Ada", amount: 3, damageType: "brine" } });
   assert.ok(log.some((l) => /Resolve 4 → 3/i.test(l.words)), JSON.stringify(log));

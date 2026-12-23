@@ -167,7 +167,7 @@ export function RuleEditor({ systemId, start, view, justSaved, preset }: { syste
             {!s.name.trim() && <span id="rule-needs-name" className="text-small text-fg-muted">Give the rule a name to save it.</span>}
             {view && (dirty ? <Button kind="secondary" disabled aria-describedby="rule-unsaved">Prove it</Button>
               : <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}/examples`} className={buttonClasses("secondary")}>Prove it</Link>)}
-            {view && proven && !dirty && <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}`} className={buttonClasses("secondary")}>Try it</Link>}
+            {view && proven && !dirty && <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}${tryOn(view.sentence)}`} className={buttonClasses("secondary")}>Try it</Link>}
             {view && <Button kind="ghost" onClick={() => setScript(!script)} aria-expanded={script}>{script ? "Hide the script" : "Script view"}</Button>}
             <span role="status" className="text-small text-fg-secondary">
               {pending ? "Checking against the whole system…" : dirty ? <span id="rule-unsaved">Unsaved changes: save to run the examples on them.</span> : saved ? (proven ? `Saved. Its ${total} examples pass.` : "Saved. Prove it does what you mean with an example.") : ""}
@@ -194,6 +194,9 @@ export function RuleEditor({ systemId, start, view, justSaved, preset }: { syste
     </div>
   );
 }
+
+/** V3b: Try it opens with the rule's list value chosen (brine), so the rule fires on the first try. */
+const tryOn = (s: Sentence) => (s.if?.is === "is" && "event" in s.if.left && "choice" in s.if.right ? `&on=${encodeURIComponent(s.if.left.event)}&is=${encodeURIComponent(s.if.right.choice)}` : "");
 
 /** The values an example sets and checks: the numbers the rule's sentence names. */
 const named = (s: Sentence) => {
@@ -326,7 +329,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle pt-3">
         <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}`} className={buttonClasses("ghost")}>Back to the rule</Link>
-        {all ? <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}`} className={buttonClasses("primary")}>Try it</Link>
+        {all ? <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}${tryOn(view.sentence)}`} className={buttonClasses("primary")}>Try it</Link>
           : <><Button kind="primary" disabled aria-describedby="try-waits">Try it</Button><span id="try-waits" className="text-small text-fg-muted">Try it opens the system's sandbox once every example passes.</span></>}
       </div>
     </div>
@@ -342,7 +345,7 @@ export type SandboxKind = { id: string; name: string; numbers: string[] };
  * V2 (J4, SD6): the system's sandbox: two sample characters built from the system, something made to happen, and a
  * log in the system's own words. It runs on the system's interpreter; nothing is kept and no one plays.
  */
-export function Sandbox({ systemId, start: first, events, defaults, kinds }: { systemId: string; start: RuleStart; events: { name: string; phrase: string }[]; defaults: Record<string, number>; kinds: SandboxKind[] }) {
+export function Sandbox({ systemId, start: first, events, defaults, kinds, preset }: { systemId: string; start: RuleStart; events: { name: string; phrase: string }[]; defaults: Record<string, number>; kinds: SandboxKind[]; preset?: Record<string, string> }) {
   const [start, setStart] = useState(first);
   const [was, setWas] = useState<Record<string, Record<string, number>>>({});
   const [samples, setSamples] = useState<Sample[]>(["Ada", "Wren"].map((c) => ({ character: c, values: { ...defaults }, health: 20 })));
@@ -359,7 +362,7 @@ export function Sandbox({ systemId, start: first, events, defaults, kinds }: { s
   const [nums, setNums] = useState<Record<string, number>>(numsFor(first));
   // V3b: what the event carries from one of the system's lists, chosen from it (none, where it's optional).
   const picksFor = (st: RuleStart) => Object.fromEntries(st.scope.fields.filter((f) => f.list).map((f) => [f.name, f.type.endsWith("?") ? "" : f.choices?.[0] ?? ""]));
-  const [picks, setPicks] = useState<Record<string, string>>(picksFor(first));
+  const [picks, setPicks] = useState<Record<string, string>>({ ...picksFor(first), ...Object.fromEntries(Object.entries(preset ?? {}).filter(([k, v]) => first.scope.fields.some((f) => f.name === k && f.choices?.includes(v)))) });
   const choose = (when: string) => run(async () => {
     const st = await eventScope(systemId, when);
     if (!st) { setProblem("That can't happen in this system."); return; }

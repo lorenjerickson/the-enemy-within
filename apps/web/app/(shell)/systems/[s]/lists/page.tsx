@@ -13,7 +13,7 @@ export default async function Lists({ params }: { params: Promise<{ s: string }>
     <div className="flex max-w-[1100px] flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h1 className="m-0 text-display text-fg">Lists</h1>
-        <p className="m-0 text-small text-fg-secondary">What {sys.name}&apos;s values are chosen from. Each value says what uses it.</p>
+        <p className="m-0 text-small text-fg-secondary">What {sys.name}&apos;s values are chosen from. Each damage type says what uses it.</p>
       </header>
       <div className="grid items-start gap-4 md:grid-cols-[1fr_1fr]">
         <ListValues system={sys} list="damageType" carrier={carrier} />

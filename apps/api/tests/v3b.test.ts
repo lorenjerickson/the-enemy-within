@@ -51,7 +51,7 @@ for (const [where, stores] of [
       const values = sys.lists.find((l: { id: string }) => l.id === "damageType").values;
       assert.deepEqual(values.find((v: { value: string }) => v.value === "brine").users, ["the rule Brine stings", `the example "Brine stings"`]);
       const gone = await t.call(`/systems/${sw.id}/lists/damageType`, loren, { method: "PUT", json: { values: values.map((v: { value: string }) => v.value).filter((v: string) => v !== "brine"), revision: sys.revision } });
-      assert.deepEqual([gone.status, gone.body.message], [400, `Brine is used by the rule Brine stings and the example "Brine stings", so it can't be removed or renamed yet.`]);
+      assert.deepEqual([gone.status, gone.body.message], [400, `Brine is used by the rule Brine stings and the example "Brine stings", so it can't be removed or renamed. To free it, change them to another damage type.`]);
     } finally {
       await t.app.close();
       await s.drop();

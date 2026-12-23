@@ -563,7 +563,7 @@ export function withListValues(b: Bundle, list: string, next: string[]): { ok: t
   if (dup) problems.push(`${nice(dup)} is there twice.`);
   for (const gone of listValues(b, list).filter((v) => !clean.includes(v))) {
     const users = listUsers(b, list, gone);
-    if (users.length) problems.push(`${nice(gone)} is used by ${words(users)}, so it can't be removed or renamed yet.`);
+    if (users.length) problems.push(`${nice(gone)} is used by ${words(users)}, so it can't be removed or renamed. To free it, change ${users.length > 1 ? "them" : "it"} to another ${one}.`);
   }
   if (problems.length) return { ok: false, problems };
   const out = clone(b);

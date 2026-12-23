@@ -31,16 +31,24 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
   const [adding, setAdding] = useState("");
   const [editing, setEditing] = useState<{ i: number; v: string } | null>(null);
   const [saving, start] = useTransition();
+  // Focus goes where the designer was once the save is done (the buttons are disabled while it runs).
+  const [focusId, setFocusId] = useState<string | null>(null);
+  useEffect(() => { if (!saving && focusId) { document.getElementById(focusId)?.focus(); setFocusId(null); } }, [saving, focusId]);
   const current = list.values.map((v) => v.value);
-  const save = (next: string[], at: number | null, said: string, done?: () => void, focus?: string) => start(async () => {
+  const save = (next: string[], at: number | null, said: string, done?: () => void, focus?: string, back?: string) => start(async () => {
     const r = await setSystemList(view.id, id, next, view.revision);
-    if (r.view) {
-      setView(r.view); setProblems({ at: null, lines: [] }); setStatus(said); done?.();
-      if (focus) requestAnimationFrame(() => document.getElementById(focus)?.focus());
-    } else { setStatus(""); setProblems({ at, lines: r.problems ?? ["That change couldn't be saved."] }); }
+    if (r.view) { setView(r.view); setProblems({ at: null, lines: [] }); setStatus(said); done?.(); if (focus) setFocusId(focus); }
+    else { setStatus(""); setProblems({ at, lines: r.problems ?? ["That change couldn't be saved."] }); if (back) setFocusId(back); }
   });
-  const move = (i: number, by: -1 | 1) => { const next = [...current]; [next[i], next[i + by]] = [next[i + by]!, next[i]!]; save(next, i, `${nice(current[i]!)} moved ${by < 0 ? "up" : "down"}.`, undefined, `value-${by < 0 ? "up" : "down"}-${i + by}`); };
-  const ruleOn = (v: string) => carrier && `/systems/${view.id}/rules/new?when=${encodeURIComponent(carrier.event)}&who=${encodeURIComponent(carrier.who)}&on=${encodeURIComponent(carrier.field)}&is=${encodeURIComponent(v)}`;
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...current]; [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+    const to = i + by, end = to === 0 || to === current.length - 1;
+    save(next, i, `${nice(current[i]!)} moved ${by < 0 ? "up" : "down"}.`, undefined, `value-${end ? (by < 0 ? "down" : "up") : by < 0 ? "up" : "down"}-${to}`, `value-${by < 0 ? "up" : "down"}-${i}`);
+  };
+  const remove = (i: number) => save(current.filter((_, j) => j !== i), i, `${nice(current[i]!)} removed.`, undefined, current.length > 1 ? `value-remove-${Math.min(i, current.length - 2)}` : "add-value", `value-remove-${i}`);
+  const ruleOn = (v?: string) => carrier && `/systems/${view.id}/rules/new?when=${encodeURIComponent(carrier.event)}&who=${encodeURIComponent(carrier.who)}${v ? `&on=${encodeURIComponent(carrier.field)}&is=${encodeURIComponent(v)}` : ""}`;
+  // The rules a refused value's users name, to open and change.
+  const usersOf = (v: List["values"][number]) => view.written.filter((r) => v.users.some((u) => u.includes(r.name)));
   const next = added && current.includes(added) ? added : null;
   return (
     <div className="flex flex-col gap-4">
@@ -66,17 +74,25 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
                   <IconButton id={`value-up-${i}`} icon="chevU" label={`Move ${v.value} up`} disabled={saving || i === 0} onClick={() => move(i, -1)} />
                   <IconButton id={`value-down-${i}`} icon="chevD" label={`Move ${v.value} down`} disabled={saving || i === list.values.length - 1} onClick={() => move(i, 1)} />
                   <IconButton id={`value-edit-${i}`} icon="edit" label={`Rename ${v.value}`} disabled={saving} onClick={() => { setProblems({ at: null, lines: [] }); setEditing({ i, v: v.value }); }} />
-                  <IconButton icon="trash" label={`Remove ${v.value}`} disabled={saving} onClick={() => save(current.filter((_, j) => j !== i), i, `${nice(v.value)} removed.`, undefined, "add-value")} />
+                  <IconButton id={`value-remove-${i}`} icon="trash" label={`Remove ${v.value}`} disabled={saving} onClick={() => remove(i)} />
                 </>
               )}
               {problems.at === i && <Refusal lines={problems.lines} />}
+              {problems.at === i && usersOf(v).length > 0 && (
+                <p className="m-0 flex w-full flex-wrap gap-3 text-small">
+                  {usersOf(v).flatMap((r) => [
+                    <Link key={`r-${r.id}`} href={`/systems/${view.id}/rules/${encodeURIComponent(r.id)}`} className="text-amber underline-offset-2 hover:underline">Open the rule {r.name}</Link>,
+                    <Link key={`e-${r.id}`} href={`/systems/${view.id}/rules/${encodeURIComponent(r.id)}/examples`} className="text-amber underline-offset-2 hover:underline">Its examples</Link>,
+                  ])}
+                </p>
+              )}
             </li>
           ))}
         </ol>
         <form className="flex flex-wrap items-end gap-2 border-t border-line-subtle pt-3" onSubmit={(e) => { e.preventDefault(); const v = adding.trim().toLowerCase(); if (v) save([...current, v], null, `${nice(v)} added.`, () => { setAdding(""); setAdded(v); }, "add-value"); }}>
           <label className="flex flex-col gap-1">
             <span className="text-label text-fg-secondary">Add a {one}</span>
-            <Input id="add-value" value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="brine" className="max-w-[240px]" />
+            <Input id="add-value" value={adding} onChange={(e) => setAdding(e.target.value)} className="max-w-[240px]" />
           </label>
           <Button type="submit" kind="secondary" icon="plus" disabled={saving || !adding.trim()}>Add</Button>
           {problems.at === null && problems.lines.length > 0 && <Refusal lines={problems.lines} />}
@@ -87,9 +103,9 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
         <section aria-label="Next" className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-line bg-surface-1 px-4 py-3">
           <p className="m-0 text-small text-fg">
             {next ? <>{nice(next)} added. Next: write a rule on it: &ldquo;When {carrier.phrase}, if the {carrier.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()} is {next}, …&rdquo;</>
-              : <>A rule can react to a {one}: &ldquo;When {carrier.phrase}, if the {carrier.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()} is …&rdquo;</>}
+              : <>A rule can react to a {one}: &ldquo;When {carrier.phrase}, if the {carrier.field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()} is …&rdquo; Choose which in the rule.</>}
           </p>
-          <Link href={ruleOn(next ?? current[0] ?? "")!} className={buttonClasses(next ? "primary" : "secondary")}>{next ? `Write a rule on ${next}` : "Write a rule"}</Link>
+          <Link href={ruleOn(next ?? undefined)!} className={buttonClasses(next ? "primary" : "secondary")}>{next ? `Write a rule on ${next}` : "Write a rule"}</Link>
         </section>
       )}
     </div>
