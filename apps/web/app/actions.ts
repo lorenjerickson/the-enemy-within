@@ -122,6 +122,9 @@ const systemOutcome = (systemId: string, r: { ok: true; value: SystemView } | { 
 export async function addSystemKind(systemId: string, name: string, revision: number): Promise<SystemOutcome> {
   return systemOutcome(systemId, await (await api()).designer.addKind(systemId, name, revision));
 }
+export async function setSystemList(systemId: string, list: string, values: string[], revision: number): Promise<SystemOutcome> {
+  return systemOutcome(systemId, await (await api()).designer.setList(systemId, list, values, revision));
+}
 export async function setKindFields(systemId: string, kind: string, fields: FieldIn[], revision: number): Promise<SystemOutcome> {
   return systemOutcome(systemId, await (await api()).designer.setFields(systemId, kind, fields, revision));
 }

@@ -34,7 +34,16 @@ export const WorldHome = z.object({
 });
 export type WorldHome = z.infer<typeof WorldHome>;
 
+/** GET /worlds/:w/home/lists (V3b): what the world's GM chooses from, from the world's system, not the code. */
+export const WorldLists = z.object({
+  damageTypes: z.array(z.string()),
+  durations: z.array(z.string()),
+  modifierTargets: z.array(z.tuple([z.string(), z.array(z.tuple([z.string(), z.string()]))])),
+});
+export type WorldLists = z.infer<typeof WorldLists>;
+
 export const W1_ROUTES = {
   systems: { method: "GET", path: "/systems", body: null, answer: z.array(SharedSystem) },
   worldHome: { method: "GET", path: "/worlds/:w/home", body: null, answer: WorldHome },
+  worldLists: { method: "GET", path: "/worlds/:w/home/lists", body: null, answer: WorldLists },
 } as const;

@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
   attributeUsers, attributesOf, copyBundle, domainOf, examplesOf, happen, runExample, sampleCharacter, scratchBundle, sentenceWords, thingsFrom,
-  valuesInScope, withAttributes, withExample, withRule, writtenRules, type Example, type Sentence,
+  valuesInScope, withAttributes, withExample, listsOf, withListValues, withRule, writtenRules, type Example, type Sentence,
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
@@ -26,7 +26,7 @@ const view = (s: StoredSystem): SystemView => {
   return {
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
-    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b),
+    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };
@@ -93,6 +93,14 @@ export class MySystemsController {
     const next = withAttributes(s.bundle as unknown as Bundle, attributes);
     if (!next.ok) throw invalid(next.problems.join("\n"));
     return view(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }));
+  }
+
+  /** V3b: a list's values, checked against the whole system: one in use can't be removed or renamed. */
+  @Put(":id/lists/:list")
+  @Needs({ roles: ["designer"], changes: true })
+  async listValues(@Req() req: unknown, @Param("id") id: string, @Param("list") list: string, @Body() body: unknown): Promise<SystemView> {
+    const { values, revision } = SetListValues.parse(body);
+    return this.change(req, id, revision, (b) => withListValues(b, list, values));
   }
 
   // ── V3: a kind of my own, its data, and what can happen to it ──

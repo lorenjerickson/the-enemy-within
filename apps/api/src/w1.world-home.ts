@@ -1,5 +1,7 @@
 import { Controller, Get, Inject, Req } from "@nestjs/common";
-import type { SharedSystem, WorldHome } from "@wanderlust/contracts";
+import type { SharedSystem, WorldHome, WorldLists } from "@wanderlust/contracts";
+import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
+import { worldListsOf } from "@wanderlust/engine/system/designer";
 import { worldMissing, type WorldFacts } from "@wanderlust/domain";
 import { invalid, type FoldedLink, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -76,4 +78,17 @@ export class WorldHomeController {
   }
 }
 
-export const W1_CONTROLLERS = [SystemsController, WorldHomeController];
+@Controller("worlds/:w/home/lists")
+export class WorldListsController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
+  /** V3b: what the GM chooses from, from the world's system. Every world plays on Turn of the Century until V8. */
+  @Get()
+  async lists(@Req() req: unknown): Promise<WorldLists> {
+    const world = await this.repos.scopes.world(signed(req).scope as WorldScope);
+    const bundles: Record<string, unknown> = { [turnOfTheCentury.system.id]: turnOfTheCentury };
+    return worldListsOf((bundles[world.systemId] ?? turnOfTheCentury) as never);
+  }
+}
+
+export const W1_CONTROLLERS = [SystemsController, WorldHomeController, WorldListsController];

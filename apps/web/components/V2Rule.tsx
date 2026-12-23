@@ -58,11 +58,11 @@ function OperandPick({ label, value, onChange, scope }: { label: string; value: 
  * V2 (frame 4): a rule, built as a sentence from choices: when (the event it reacts to), if (optional), then one
  * value changes, and the words players see. Save checks it against the whole system; a refusal says what's wrong.
  */
-export function RuleEditor({ systemId, start, view, justSaved }: { systemId: string; start: RuleStart; view?: RuleView; justSaved?: boolean }) {
+export function RuleEditor({ systemId, start, view, justSaved, preset }: { systemId: string; start: RuleStart; view?: RuleView; justSaved?: boolean; preset?: Sentence["if"] }) {
   const router = useRouter();
   const creatures = start.scope.roles.filter((r) => r.kind === "creature" || r.kind === "character");
   const [s, setS] = useState<Sentence>(view?.sentence ?? {
-    name: "", when: start.when, who: start.who,
+    name: "", when: start.when, who: start.who, ...(preset ? { if: preset } : {}),
     change: { value: start.scope.holds[0] ?? "", way: "lose", amount: { number: 1 } },
   });
   const [problems, setProblems] = useState<string[]>([]);
@@ -78,6 +78,10 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
   });
   const passing = view?.examples.filter((e) => e.result.passes).length ?? 0, total = view?.examples.length ?? 0;
   const firstNumber = start.scope.fields.find((f) => f.number);
+  // V3b: what the event carries from one of the system's lists (its damage type), compared with "is" or "is not".
+  const listFields = start.scope.fields.filter((f) => f.list && f.choices?.length);
+  const onList = s.if && "event" in s.if.left ? listFields.find((f) => "event" in s.if!.left && f.name === s.if!.left.event) : undefined;
+  const listIf = (f: (typeof listFields)[number]): NonNullable<Sentence["if"]> => ({ left: { event: f.name }, is: "is", right: { choice: f.choices![0]! } });
   const dirty = !!view && JSON.stringify(s) !== JSON.stringify(view.sentence);
   const proven = total > 0 && passing === total;
   return (
@@ -107,7 +111,21 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
             )},
           </p>
           <div className="flex flex-wrap items-center gap-1.5 text-body text-fg">
-            {s.if ? (
+            {s.if && onList ? (
+              <>
+                if the
+                <select aria-label="If: what it carries" className={select} value={onList.name} onChange={(e) => set({ if: listIf(listFields.find((f) => f.name === e.target.value)!) })}>
+                  {listFields.map((f) => <option key={f.name} value={f.name}>{words(f.name)}</option>)}
+                </select>
+                <select aria-label="If: is or is not" className={select} value={s.if.is} onChange={(e) => set({ if: { ...s.if!, is: e.target.value as never } })}>
+                  <option value="is">is</option><option value="isNot">is not</option>
+                </select>
+                <select aria-label={`If: which ${words(onList.name)}`} className={select} value={"choice" in s.if.right ? s.if.right.choice : ""} onChange={(e) => set({ if: { ...s.if!, right: { choice: e.target.value } } })}>
+                  {onList.choices!.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>,
+                <Button kind="ghost" onClick={() => set({ if: undefined })}>Remove the condition</Button>
+              </>
+            ) : s.if ? (
               <>
                 if
                 <OperandPick label="If: the first value" value={s.if.left} scope={start.scope} onChange={(left) => set({ if: { ...s.if!, left } })} />
@@ -118,7 +136,10 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
                 <Button kind="ghost" onClick={() => set({ if: undefined })}>Remove the condition</Button>
               </>
             ) : (
-              <Button kind="secondary" icon="plus" onClick={() => set({ if: { left: firstNumber ? { event: firstNumber.name } : { number: 1 }, is: "more", right: start.scope.holds[0] ? { character: start.scope.holds[0] } : { number: 1 } } })}>Add a condition (if…)</Button>
+              <>
+                <Button kind="secondary" icon="plus" onClick={() => set({ if: { left: firstNumber ? { event: firstNumber.name } : { number: 1 }, is: "more", right: start.scope.holds[0] ? { character: start.scope.holds[0] } : { number: 1 } } })}>{listFields.length ? "Add a condition on a number" : "Add a condition (if…)"}</Button>
+                {listFields.map((f) => <Button key={f.name} kind="secondary" icon="plus" onClick={() => set({ if: listIf(f) })}>Add a condition on the {words(f.name)}</Button>)}
+              </>
             )}
           </div>
           <p className="m-0 flex flex-wrap items-center gap-1.5 text-body text-fg">
@@ -146,7 +167,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
             {!s.name.trim() && <span id="rule-needs-name" className="text-small text-fg-muted">Give the rule a name to save it.</span>}
             {view && (dirty ? <Button kind="secondary" disabled aria-describedby="rule-unsaved">Prove it</Button>
               : <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}/examples`} className={buttonClasses("secondary")}>Prove it</Link>)}
-            {view && proven && !dirty && <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}`} className={buttonClasses("secondary")}>Try it</Link>}
+            {view && proven && !dirty && <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}${tryOn(view.sentence)}`} className={buttonClasses("secondary")}>Try it</Link>}
             {view && <Button kind="ghost" onClick={() => setScript(!script)} aria-expanded={script}>{script ? "Hide the script" : "Script view"}</Button>}
             <span role="status" className="text-small text-fg-secondary">
               {pending ? "Checking against the whole system…" : dirty ? <span id="rule-unsaved">Unsaved changes: save to run the examples on them.</span> : saved ? (proven ? `Saved. Its ${total} examples pass.` : "Saved. Prove it does what you mean with an example.") : ""}
@@ -159,7 +180,7 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
             <h2 id="scope-h" className="m-0 text-body-strong text-fg">Values in scope</h2>
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small">
               {start.scope.roles.map((r) => <li key={r.name} className="flex justify-between gap-2"><span className="text-fg">{words(r.name)}</span><span className="text-fg-muted">{r.name === s.who ? "the character" : `${/^[aeiou]/.test(words(r.kind)) ? "an" : "a"} ${words(r.kind === "creature" ? "character" : r.kind)}`}{r.optional ? ", optional" : ""}</span></li>)}
-              {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{typeWords(f.type)}</span></li>)}
+              {start.scope.fields.map((f) => <li key={f.name} className="flex justify-between gap-2"><span className="text-fg">{words(f.name)}</span><span className="text-fg-muted">{f.list ? `one of the system's ${words(f.type.replace("?", ""))}s${f.type.endsWith("?") ? ", optional" : ""}` : typeWords(f.type)}</span></li>)}
             </ul>
             <p className="m-0 text-small text-fg-muted">The character holds: {start.scope.holds.map(nice).join(", ")}.</p>
             {start.scope.others.filter((t) => t.numbers.length).map((t) => <p key={t.role} className="m-0 text-small text-fg-muted">The {words(t.role)} holds: {t.numbers.map(nice).join(", ")}.</p>)}
@@ -174,12 +195,18 @@ export function RuleEditor({ systemId, start, view, justSaved }: { systemId: str
   );
 }
 
+/** V3b: Try it opens with the rule's list value chosen (brine), so the rule fires on the first try. */
+const tryOn = (s: Sentence) => (s.if?.is === "is" && "event" in s.if.left && "choice" in s.if.right ? `&on=${encodeURIComponent(s.if.left.event)}&is=${encodeURIComponent(s.if.right.choice)}` : "");
+
 /** The values an example sets and checks: the numbers the rule's sentence names. */
 const named = (s: Sentence) => {
   const ops = [s.if?.left, s.if?.right, s.change.amount].filter(Boolean) as Operand[];
+  const lists: Record<string, string> = s.if && "event" in s.if.left && "choice" in s.if.right ? { [s.if.left.event]: s.if.right.choice } : {};
   return {
     holds: [...new Set([s.change.value, ...ops.flatMap((o) => ("character" in o ? [o.character] : []))])],
-    fields: [...new Set(ops.flatMap((o) => ("event" in o ? [o.event] : [])))],
+    fields: [...new Set(ops.flatMap((o) => ("event" in o ? [o.event] : [])))].filter((f) => !lists[f]),
+    /** V3b: what the event carries from a list, with the value the rule names: { damageType: "brine" }. */
+    lists,
     /** V3: the other things' numbers it names: { omen: ["strength"] }. */
     things: ops.reduce<Record<string, string[]>>((m, o) => ("thing" in o ? { ...m, [o.thing]: [...new Set([...(m[o.thing] ?? []), o.value])] } : m), {}),
   };
@@ -191,12 +218,12 @@ const named = (s: Sentence) => {
  */
 export function RuleExamples({ systemId, view }: { systemId: string; view: RuleView }) {
   const router = useRouter();
-  const { holds, fields, things } = named(view.sentence);
+  const { holds, fields, things, lists } = named(view.sentence);
   // V3: each other kind taking part (an omen) gets a sample of its own, so the event has all it needs.
   const others = view.scope.roles.filter((r) => r.kind !== "creature" && r.kind !== "character" && !r.optional).map((r) => ({ role: r.name, kind: r.kind, name: `${nice(r.kind)} 1` }));
   const blank = (): Example => ({
     name: "", given: [{ character: "Ada", values: Object.fromEntries(holds.map((h) => [h, 2])) }, ...others.map((o) => ({ character: o.name, kind: o.kind, values: Object.fromEntries((things[o.role] ?? []).map((v) => [v, 2])) }))],
-    when: { event: view.sentence.when, with: { [view.sentence.who]: "Ada", ...Object.fromEntries(others.map((o) => [o.role, o.name])), ...Object.fromEntries(fields.map((f) => [f, 3])) } },
+    when: { event: view.sentence.when, with: { [view.sentence.who]: "Ada", ...Object.fromEntries(others.map((o) => [o.role, o.name])), ...Object.fromEntries(fields.map((f) => [f, 3])), ...lists } },
     then: [{ value: view.sentence.change.value, of: "Ada", is: 1 }, ...(view.sentence.told ? [{ told: "Ada" }] : [])],
   });
   const [draft, setDraft] = useState<Example | null>(null);
@@ -231,7 +258,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
               <Button kind="ghost" aria-label={`Change "${e.name}"`} onClick={() => { setDraft(e); setN(i); setProblems([]); }}>Change</Button>
             </div>
             <p className="m-0 text-small text-fg-secondary">
-              Given {e.given.filter((g) => Object.keys(g.values ?? {}).length).map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${nice(k)} ${v}`).join(", ")}`).join("; ")} · when {view.phrase}{Object.entries(e.when.with).filter(([, v]) => typeof v === "number").map(([k, v]) => `, ${words(k)} ${v}`).join("")}
+              Given {e.given.filter((g) => Object.keys(g.values ?? {}).length).map((g) => `${g.character}: ${Object.entries(g.values ?? {}).map(([k, v]) => `${nice(k)} ${v}`).join(", ")}`).join("; ")} · when {view.phrase}{Object.entries(e.when.with).filter(([k, v]) => typeof v === "number" || view.scope.fields.some((f) => f.name === k && f.list)).map(([k, v]) => `, ${words(k)} ${v}`).join("")}
             </p>
             {r.passes ? <p className="m-0 text-small text-teal">{r.expected.join(" · ")}</p> : (
               <p className="m-0 text-small text-fg"><span className="text-fg-secondary">Expected:</span> {r.expected.join(" · ")} <span className="text-fg-secondary">· Got:</span> {r.ran ? r.got.join(" · ") : `it couldn't run (${r.why})`}{r.reads ? <span className="text-fg-secondary"> ({r.reads})</span> : null}</p>
@@ -272,7 +299,13 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
               <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
                 <NumberInput className="w-24" value={Number(draft.when.with[f] ?? 0)} onChange={(v) => setDraft({ ...draft, when: { ...draft.when, with: { ...draft.when.with, [f]: v } } })} /></label>
             ))}
-            {fields.length === 0 && <span className="text-small text-fg-muted">Nothing to set.</span>}
+            {Object.keys(lists).map((f) => (
+              <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
+                <select className={select} value={String(draft.when.with[f] ?? "")} onChange={(e) => setDraft({ ...draft, when: { ...draft.when, with: { ...draft.when.with, [f]: e.target.value } } })}>
+                  {(view.scope.fields.find((x) => x.name === f)?.choices ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
+                </select></label>
+            ))}
+            {fields.length === 0 && Object.keys(lists).length === 0 && <span className="text-small text-fg-muted">Nothing to set.</span>}
           </fieldset>
           <fieldset className="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
             <legend className="mb-1 text-small text-fg-secondary">Then</legend>
@@ -296,7 +329,7 @@ export function RuleExamples({ systemId, view }: { systemId: string; view: RuleV
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle pt-3">
         <Link href={`/systems/${systemId}/rules/${encodeURIComponent(view.id)}`} className={buttonClasses("ghost")}>Back to the rule</Link>
-        {all ? <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}`} className={buttonClasses("primary")}>Try it</Link>
+        {all ? <Link href={`/systems/${systemId}/sandbox?when=${encodeURIComponent(view.sentence.when)}${tryOn(view.sentence)}`} className={buttonClasses("primary")}>Try it</Link>
           : <><Button kind="primary" disabled aria-describedby="try-waits">Try it</Button><span id="try-waits" className="text-small text-fg-muted">Try it opens the system's sandbox once every example passes.</span></>}
       </div>
     </div>
@@ -312,7 +345,7 @@ export type SandboxKind = { id: string; name: string; numbers: string[] };
  * V2 (J4, SD6): the system's sandbox: two sample characters built from the system, something made to happen, and a
  * log in the system's own words. It runs on the system's interpreter; nothing is kept and no one plays.
  */
-export function Sandbox({ systemId, start: first, events, defaults, kinds }: { systemId: string; start: RuleStart; events: { name: string; phrase: string }[]; defaults: Record<string, number>; kinds: SandboxKind[] }) {
+export function Sandbox({ systemId, start: first, events, defaults, kinds, preset }: { systemId: string; start: RuleStart; events: { name: string; phrase: string }[]; defaults: Record<string, number>; kinds: SandboxKind[]; preset?: Record<string, string> }) {
   const [start, setStart] = useState(first);
   const [was, setWas] = useState<Record<string, Record<string, number>>>({});
   const [samples, setSamples] = useState<Sample[]>(["Ada", "Wren"].map((c) => ({ character: c, values: { ...defaults }, health: 20 })));
@@ -327,17 +360,20 @@ export function Sandbox({ systemId, start: first, events, defaults, kinds }: { s
   const numsFor = (st: RuleStart) => Object.fromEntries(st.scope.fields.filter((f) => f.number).map((f) => [f.name, 3]));
   const [roles, setRoles] = useState<Record<string, string>>(rolesFor(first, othersFor(first)));
   const [nums, setNums] = useState<Record<string, number>>(numsFor(first));
+  // V3b: what the event carries from one of the system's lists, chosen from it (none, where it's optional).
+  const picksFor = (st: RuleStart) => Object.fromEntries(st.scope.fields.filter((f) => f.list).map((f) => [f.name, f.type.endsWith("?") ? "" : f.choices?.[0] ?? ""]));
+  const [picks, setPicks] = useState<Record<string, string>>({ ...picksFor(first), ...Object.fromEntries(Object.entries(preset ?? {}).filter(([k, v]) => first.scope.fields.some((f) => f.name === k && f.choices?.includes(v)))) });
   const choose = (when: string) => run(async () => {
     const st = await eventScope(systemId, when);
     if (!st) { setProblem("That can't happen in this system."); return; }
-    const os = othersFor(st, others); setStart(st); setOthers(os); setRoles(rolesFor(st, os)); setNums(numsFor(st)); setProblem("");
+    const os = othersFor(st, others); setStart(st); setOthers(os); setRoles(rolesFor(st, os)); setNums(numsFor(st)); setPicks(picksFor(st)); setProblem("");
   });
   const [log, setLog] = useState<{ at: number; lines: Happened["log"]; refused: string | null }[]>([]);
   const [problem, setProblem] = useState("");
   const [pending, run] = useTransition();
   const holds = Object.keys(defaults);
   const happen = () => run(async () => {
-    const r = await makeItHappen(systemId, { given: [...samples, ...others], event: start.when, with: { ...Object.fromEntries(Object.entries(roles).filter(([, v]) => v)), ...nums } });
+    const r = await makeItHappen(systemId, { given: [...samples, ...others], event: start.when, with: { ...Object.fromEntries(Object.entries(roles).filter(([, v]) => v)), ...nums, ...Object.fromEntries(Object.entries(picks).filter(([, v]) => v)) } });
     if (!r.happened) { setProblem(r.problem ?? "That couldn't happen."); return; }
     setProblem("");
     setWas(Object.fromEntries(samples.map((s) => { const t = r.happened!.things.find((x) => x.name === s.character); return [s.character, Object.fromEntries([...Object.entries(s.values).filter(([k, v]) => t && t.values[k] !== undefined && t.values[k] !== v), ...(t && t.health !== s.health ? [["health", s.health] as [string, number]] : [])])]; })));
@@ -399,6 +435,13 @@ export function Sandbox({ systemId, start: first, events, defaults, kinds }: { s
             <label key={f} className="flex flex-col gap-1 text-small text-fg">{nice(f)}
               <NumberInput className="w-20" value={nums[f] ?? 0} onChange={(v) => setNums({ ...nums, [f]: v })} /></label>
           ))}
+          {start.scope.fields.filter((f) => f.list).map((f) => (
+            <label key={f.name} className="flex flex-col gap-1 text-small text-fg">{nice(f.name)}
+              <select className={select} value={picks[f.name] ?? ""} onChange={(e) => setPicks({ ...picks, [f.name]: e.target.value })}>
+                {f.type.endsWith("?") && <option value="">none</option>}
+                {(f.choices ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
+              </select></label>
+          ))}
           <Button kind="primary" icon="play" onClick={happen} disabled={pending}>{pending ? "Happening…" : "Make it happen"}</Button>
         </div>
         {problem && <p role="alert" className="m-0 text-small text-danger">{problem}</p>}
@@ -410,7 +453,7 @@ export function Sandbox({ systemId, start: first, events, defaults, kinds }: { s
             <ol key={entry.at} className="m-0 flex list-none flex-col gap-1 border-b border-line-subtle p-0 pb-2 last:border-0">
               {entry.lines.map((l, i) => (
                 <li key={i} className="flex flex-col text-small">
-                  <span className="text-fg">{l.words}</span>
+                  <span className="text-fg">{l.ruleName ? <>{l.words.replace(/\.$/, "")} <span className="text-fg-muted">({l.ruleName})</span>.</> : l.words}</span>
                   {l.told && <span className="pl-3 text-teal">{l.told.who} is told: "{l.told.words}"</span>}
                 </li>
               ))}

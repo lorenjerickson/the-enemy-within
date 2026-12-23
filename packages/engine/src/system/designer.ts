@@ -6,6 +6,7 @@
 import { loadSystem, type Bundle } from "./interpreter.ts";
 import { possession as gear } from "../gear.ts";
 import { validateBundle } from "./validate.ts";
+import { turnOfTheCentury as tew } from "./bundles.ts";
 
 type Loose = Record<string, unknown>;
 const clone = <T>(x: T): T => structuredClone(x);
@@ -243,8 +244,9 @@ export function withPhrase(b: Bundle, event: string, phrase: string): { ok: true
 
 /** A value in a sentence: something the event carries, something the character holds, or a number. */
 /** V3: `thing` is another role of the event (the omen), `value` a number its kind holds (Strength). */
-export type Operand = { event: string } | { character: string } | { number: number } | { thing: string; value: string };
-export type Comparison = "more" | "less" | "equal" | "atLeast" | "atMost";
+/** V3b: `choice` is a value of one of the system's lists (brine), compared with what the event carries ("is", "is not"). */
+export type Operand = { event: string } | { character: string } | { number: number } | { thing: string; value: string } | { choice: string };
+export type Comparison = "more" | "less" | "equal" | "atLeast" | "atMost" | "is" | "isNot";
 /** A rule as the designer builds it from choices (frame 4): when, if, then one value changes, and what players see. */
 export type Sentence = {
   name: string;
@@ -255,8 +257,8 @@ export type Sentence = {
   change: { value: string; way: "lose" | "gain" | "becomes"; amount: Operand };
   told?: string;
 };
-export const COMPARISON_WORDS: Record<Comparison, string> = { more: "is more than", less: "is less than", equal: "equals", atLeast: "is at least", atMost: "is at most" };
-const COMPARISON_OP: Record<Comparison, string> = { more: ">", less: "<", equal: "==", atLeast: ">=", atMost: "<=" };
+export const COMPARISON_WORDS: Record<Comparison, string> = { more: "is more than", less: "is less than", equal: "equals", atLeast: "is at least", atMost: "is at most", is: "is", isNot: "is not" };
+const COMPARISON_OP: Record<Comparison, string> = { more: ">", less: "<", equal: "==", atLeast: ">=", atMost: "<=", is: "==", isNot: "!=" };
 
 type Ev = { roles?: Record<string, { kind?: string; count?: string }>; fields?: Record<string, string>; say?: string };
 const eventsOf = (b: Bundle) => ((b as unknown as Loose).events ?? {}) as Record<string, Ev>;
@@ -270,7 +272,8 @@ export function valuesInScope(b: Bundle, when: string, who: string) {
   if (!e) return null;
   return {
     roles: Object.entries(e.roles ?? {}).map(([name, r]) => ({ name, kind: r.kind ?? "", optional: r.count === "optional" })),
-    fields: Object.entries(e.fields ?? {}).map(([name, type]) => ({ name, type, number: type === "int" })),
+    // V3b: a field typed by one of the system's lists ("damageType?") offers that list's values.
+    fields: Object.entries(e.fields ?? {}).map(([name, type]) => { const l = listOfType(b, type); return { name, type, number: type === "int", ...(l ? { list: l, choices: listValues(b, l) } : {}) }; }),
     holds: holdsNumbers(b),
     who,
     /** V3: the numbers each other thing taking part holds (the omen's Strength). */
@@ -280,7 +283,7 @@ export function valuesInScope(b: Bundle, when: string, who: string) {
 }
 
 const operandExpr = (b: Bundle, o: Operand) =>
-  "number" in o ? String(o.number) : "thing" in o ? `${o.thing}.${o.value}` : "event" in o ? o.event : isAttribute(b, o.character) ? `character.attributes.${o.character.replace(/ /g, "_")}` : `character.${o.character}`;
+  "choice" in o ? `'${o.choice.replace(/'/g, "")}'` : "number" in o ? String(o.number) : "thing" in o ? `${o.thing}.${o.value}` : "event" in o ? o.event : isAttribute(b, o.character) ? `character.attributes.${o.character.replace(/ /g, "_")}` : `character.${o.character}`;
 
 /** A bundle rule from a sentence; the sentence rides on it (`written`) so the rule reads back in the same words. */
 export function ruleFromSentence(b: Bundle, s: Sentence, id?: string) {
@@ -299,7 +302,7 @@ export function ruleFromSentence(b: Bundle, s: Sentence, id?: string) {
 
 /** A sentence in words, as frame 4 reads it. */
 export function sentenceWords(s: Sentence, phrase?: string): string[] {
-  const op = (o: Operand) => ("number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${asWords(o.value)}` : "event" in o ? `the ${asWords(o.event)}` : `their ${asWords(o.character)}`);
+  const op = (o: Operand) => ("choice" in o ? o.choice : "number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${asWords(o.value)}` : "event" in o ? `the ${asWords(o.event)}` : `their ${asWords(o.character)}`);
   const amount = op(s.change.amount);
   return [
     phrase ? `When ${phrase}${/\bcharacter\b/.test(phrase) ? "" : ` (about the ${asWords(s.who)})`},` : `When ${asWords(s.who) === "target" ? "a character" : `the ${asWords(s.who)}`} ${eventVerb(s.when)},`,
@@ -323,7 +326,16 @@ export function withRule(b: Bundle, s: Sentence, id?: string): { ok: true; bundl
   else if (!eventsOf(b)[s.when]!.roles?.[s.who]) problems.push(`${nice(asWords(s.when))} isn't about a ${asWords(s.who)}.`);
   if (!holdsNumbers(b).includes(s.change.value)) problems.push(`A character holds no number called ${asWords(s.change.value)}.`);
   const fields = eventsOf(b)[s.when]?.fields ?? {};
-  for (const o of [s.if?.left, s.if?.right, s.change.amount]) {
+  // V3b: "is" and "is not" compare what the event carries from a list with a value of that list.
+  const listed = !!s.if && (s.if.is === "is" || s.if.is === "isNot");
+  if (s.if && listed) {
+    const { left, right } = s.if;
+    const l = "event" in left ? listOfType(b, fields[left.event] ?? "") : null;
+    if (!("event" in left) || !l) problems.push(`"Is" compares something ${phraseOf(b, s.when)} carries from a list, such as its damage type.`);
+    else if (!("choice" in right) || !listValues(b, l).includes(right.choice)) problems.push(`${"choice" in right ? nice(right.choice) : "That"} isn't one of the system's ${listName(l).toLowerCase()}.`);
+  } else if (s.if && [s.if.left, s.if.right].some((o) => "choice" in o)) problems.push(`A value from a list is compared with "is" or "is not".`);
+  if ("choice" in s.change.amount) problems.push("A value changes by a number.");
+  for (const o of listed ? [s.change.amount] : [s.if?.left, s.if?.right, s.change.amount]) {
     if (o && "event" in o && fields[o.event] !== "int") problems.push(`${nice(asWords(s.when))} carries no number called ${asWords(o.event)}.`);
     if (o && "character" in o && !holdsNumbers(b).includes(o.character)) problems.push(`A character holds no number called ${asWords(o.character)}.`);
     if (o && "thing" in o) {
@@ -392,7 +404,7 @@ export function eventWords(b: Bundle, e: { type: string; [k: string]: unknown },
   try { return say ? fill(say, e) : nice(asWords(e.type)) + "."; } catch { return nice(asWords(e.type)) + "."; }
 }
 
-export type LogLine = { event: string; words: string; told?: { who: string; words: string }; rule?: string };
+export type LogLine = { event: string; words: string; told?: { who: string; words: string }; rule?: string; ruleName?: string };
 
 /**
  * Something made to happen to things built from the system (the sandbox, and an example's "when"): every event it
@@ -407,7 +419,8 @@ export function happen(b: Bundle, things: Thing[], when: { event: string; with: 
   const log: LogLine[] = run.events.map((e) => ({
     event: e.type, words: eventWords(b, e, sys.words),
     ...(e.type === "ValueChanged" && e.told ? { told: { who: (e.thing as Thing).name, words: String(e.told) } } : {}),
-    ...(e.type === "ValueChanged" ? { rule: String(e.by) } : {}),
+    // V3b (Loren, 2026-12-23): a change names the rule that made it, where the rule has a name ("Brine stings").
+    ...(e.type === "ValueChanged" ? { rule: String(e.by), ...(rulesOf(b).find((r) => r.id === String(e.by))?.name ? { ruleName: rulesOf(b).find((r) => r.id === String(e.by))!.name } : {}) } : {}),
   }));
   return { log, events: run.events, things, rejected: run.rejected?.say ?? null };
 }
@@ -446,8 +459,8 @@ export function runExample(b: Bundle, ex: Example): ExampleResult {
     const s = writtenRules(b).find((r) => r.id === ex.rule)?.written;
     let reads: string | undefined;
     if (!passes && s?.if) {
-      const g = ex.given[0], val = (o: Operand) => ("number" in o ? o.number : "thing" in o ? ex.given.find((x) => x.character === ex.when.with[o.thing])?.values?.[o.value] ?? 0 : "event" in o ? ex.when.with[o.event] : g?.values?.[o.character] ?? thingsFrom(b, [{ character: "x" }])[0]!.attributes[o.character.replace(/ /g, "_")]);
-      const op = (o: Operand) => ("number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${nice(asWords(o.value))}` : "event" in o ? `the ${asWords(o.event)}` : `their ${nice(asWords(o.character))}`);
+      const g = ex.given[0], val = (o: Operand) => ("choice" in o ? o.choice : "number" in o ? o.number : "thing" in o ? ex.given.find((x) => x.character === ex.when.with[o.thing])?.values?.[o.value] ?? 0 : "event" in o ? ex.when.with[o.event] : g?.values?.[o.character] ?? thingsFrom(b, [{ character: "x" }])[0]!.attributes[o.character.replace(/ /g, "_")]);
+      const op = (o: Operand) => ("choice" in o ? o.choice : "number" in o ? String(o.number) : "thing" in o ? `the ${asWords(o.thing)}'s ${nice(asWords(o.value))}` : "event" in o ? `the ${asWords(o.event)}` : `their ${nice(asWords(o.character))}`);
       reads = `the rule reads "if ${op(s.if.left)} ${COMPARISON_WORDS[s.if.is]} ${op(s.if.right)}", and here that's ${val(s.if.left)} and ${val(s.if.right)}`;
     }
     return { name: ex.name, passes, expected, got, ran: true, ...(reads ? { reads } : {}) };
@@ -464,6 +477,11 @@ export function withExample(b: Bundle, ex: Example, at?: number): { ok: true; bu
   if (!ex.name.trim()) problems.push("An example needs a name.");
   if (!eventsOf(b)[ex.when.event]) problems.push(`${nice(asWords(ex.when.event))} isn't something that can happen in this system.`);
   if (!ex.given.length) problems.push("An example needs someone it happens to.");
+  // V3b: what the event carries from a list must be one of that list's values.
+  for (const [k, v] of Object.entries(ex.when.with)) {
+    const l = listOfType(b, eventsOf(b)[ex.when.event]?.fields?.[k] ?? "");
+    if (l && v !== undefined && v !== "" && !listValues(b, l).includes(String(v))) problems.push(`${nice(String(v))} isn't one of the system's ${listName(l).toLowerCase()}.`);
+  }
   for (const g of ex.given) for (const k of Object.keys(g.values ?? {})) {
     const kind = g.kind && g.kind !== "character" ? kindsOf(b)[g.kind] : undefined;
     if (g.kind && g.kind !== "character" && !kind) problems.push(`There's no kind ${g.kind}.`);
@@ -476,4 +494,97 @@ export function withExample(b: Bundle, ex: Example, at?: number): { ok: true; bu
   if (at === undefined) all.push(ex); else if (mine[at]) all[mine[at]![1]] = ex; else return { ok: false, problems: ["There's no such example."] };
   out.specs = all;
   return { ok: true, bundle: out as unknown as Bundle };
+}
+
+// ── V3b (docs/figma-journeys.md, "V3b in detail"): the system's own lists ───────────────────────────────────────
+
+/** The platform's time (platform physics): every system's durations start with these, and no system changes them. */
+export const PLATFORM_DURATIONS = ["minute", "hour", "day"] as const;
+type ModifierGroup = { name: string; each?: string; value?: string; label?: string; values?: { value: string; label: string }[]; after?: { value: string; label: string }[] };
+type ListDef = { values?: string[]; groups?: ModifierGroup[] };
+/** What a system made before V3b lacks, filled from Turn of the Century when it's read, and written on its next save. */
+const DEFAULT_LISTS = (tew as unknown as { lists: Record<string, ListDef> }).lists;
+const LIST_NAMES: Record<string, string> = { damageType: "Damage types", durationUnit: "Durations", modifierTarget: "What modifiers change" };
+/** The lists a designer changes now; durations and what modifiers change wait for effects (Loren, 2026-12-22, question 1). */
+export const EDITABLE_LISTS = ["damageType"];
+export const listName = (id: string) => LIST_NAMES[id] ?? nice(asWords(id));
+const listDef = (b: Bundle, id: string): ListDef => (lists(b)[id] as ListDef | undefined) ?? DEFAULT_LISTS[id] ?? {};
+export const listValues = (b: Bundle, id: string): string[] => [...(listDef(b, id).values ?? [])];
+/** A field's type when it's one of the system's lists ("damageType?" is the damage types), else null. */
+export const listOfType = (b: Bundle, type: string) => { const id = type.replace(/\?$/, ""); return id in LIST_NAMES && listDef(b, id).values ? id : null; };
+/** Durations as a world uses them: the platform's, then the system's own. */
+export const durationsOf = (b: Bundle) => [...PLATFORM_DURATIONS, ...listValues(b, "durationUnit")];
+
+/** Where a list's value is used, in the designer's words: rules that name it, and examples that use it. */
+export function listUsers(b: Bundle, list: string, value: string): string[] {
+  const out: string[] = [];
+  const named = (r: SystemRule) => (r.written ? JSON.stringify(r.written.if ?? {}).includes(`"choice":"${value}"`) : JSON.stringify(r).includes(`'${value}'`));
+  const rules = rulesOf(b).filter(named).map((r) => r.name ?? asWords(r.id.replace(/[._]/g, " ")));
+  if (rules.length) out.push(`the rule${rules.length > 1 ? "s" : ""} ${words(rules)}`);
+  const field = `"${list}":"${value}"`;
+  const specs = examplesOf(b).filter((x) => JSON.stringify(x).includes(field));
+  if (specs.length) out.push(specs.length === 1 ? `the example "${specs[0]!.name}"` : `${specs.length} examples`);
+  return out;
+}
+
+/** What modifiers can change, by group: built from the system's own lists (each attribute, skill, movement) and its fixed targets. */
+export function modifierTargetsOf(b: Bundle): { group: string; from?: string; targets: { value: string; label: string }[] }[] {
+  const each = (from: string) => (from === "skill"
+    ? [...new Set(Object.values(((lists(b).skill ?? DEFAULT_LISTS.skill) as { byAttribute?: Record<string, string[]> }).byAttribute ?? {}).flat())].sort()
+    : from === "attribute" ? attributesOf(b) : listValues(b, from));
+  const fill = (t: string, v: string) => t.replace("{v}", v).replace("{V}", nice(v));
+  return (listDef(b, "modifierTarget").groups ?? []).map((g) => ({
+    group: g.name, ...(g.each ? { from: g.each } : {}),
+    targets: [...(g.values ?? []), ...(g.each ? each(g.each).map((v) => ({ value: fill(g.value ?? "{v}", v), label: fill(g.label ?? "{V}", v) })) : []), ...(g.after ?? [])],
+  }));
+}
+
+/** The system's lists as the designer sees them (frame 9): each value with what uses it; platform values marked. */
+export function listsOf(b: Bundle) {
+  return [
+    { id: "damageType", name: listName("damageType"), editable: true, platform: [] as string[], values: listValues(b, "damageType").map((v) => ({ value: v, users: listUsers(b, "damageType", v) })) },
+    { id: "durationUnit", name: listName("durationUnit"), editable: false, platform: [...PLATFORM_DURATIONS] as string[], values: listValues(b, "durationUnit").map((v) => ({ value: v, users: [] as string[] })) },
+    { id: "modifierTarget", name: listName("modifierTarget"), editable: false, platform: [] as string[], values: [] as { value: string; users: string[] }[], groups: modifierTargetsOf(b) },
+  ];
+}
+
+/**
+ * The system with a list's values set to `next` (in order), like attributes: a new value is added; one that's gone was
+ * removed or renamed, and is refused while anything uses it, naming what does. The lists a system lacked are written too.
+ */
+export function withListValues(b: Bundle, list: string, next: string[]): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
+  if (!(list in LIST_NAMES)) return { ok: false, problems: [`This system has no list called ${asWords(list)}.`] };
+  if (!EDITABLE_LISTS.includes(list)) return { ok: false, problems: [`You can't change ${listName(list).toLowerCase()} yet.`] };
+  const one = listName(list).toLowerCase().replace(/s$/, "");
+  const clean = next.map((x) => x.trim().toLowerCase());
+  const problems: string[] = [];
+  if (clean.some((x) => !x)) problems.push(`A ${one} needs a name.`);
+  else if (clean.some((x) => !/^[a-z][a-z ]{0,29}$/.test(x))) problems.push(`A ${one}'s name is letters and spaces, up to 30.`);
+  const dup = clean.find((x, i) => x && clean.indexOf(x) !== i);
+  if (dup) problems.push(`${nice(dup)} is there twice.`);
+  for (const gone of listValues(b, list).filter((v) => !clean.includes(v))) {
+    const users = listUsers(b, list, gone);
+    if (users.length) problems.push(`${nice(gone)} is used by ${words(users)}, so it can't be removed or renamed. To free it, change ${users.length > 1 ? "them" : "it"} to another ${one}.`);
+  }
+  if (problems.length) return { ok: false, problems };
+  const out = clone(b);
+  const l = lists(out);
+  if (!(out as unknown as Loose).lists) (out as unknown as Loose).lists = l;
+  for (const id of Object.keys(LIST_NAMES)) if (!l[id] && DEFAULT_LISTS[id]) l[id] = clone(DEFAULT_LISTS[id]);
+  l[list] = { ...((l[list] ?? {}) as Loose), values: clean };
+  const checked = validateBundle(out as never);
+  return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out };
+}
+
+/**
+ * What a world's GM chooses from, from the world's system (V3b, question 6): its damage types, durations (the
+ * platform's, then the system's) and what modifiers change, by group. Every world plays on Turn of the Century until
+ * sharing (V8), so a GM sees the same choices as before; the editors read them from here, not from the code.
+ */
+export function worldListsOf(b: Bundle) {
+  return {
+    damageTypes: listValues(b, "damageType"),
+    durations: durationsOf(b),
+    modifierTargets: modifierTargetsOf(b).map((g) => [g.group, g.targets.map((t) => [t.value, t.label] as [string, string])] as [string, [string, string][]]),
+  };
 }

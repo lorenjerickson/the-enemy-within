@@ -7,7 +7,8 @@ import {
   type Attachable, type AttachableThing, type AttachedName, type Discovery, type DeadlineUnit, type Grant, type GrantKind, type ScopeRef, type Veracity,
 } from "@wanderlust/contracts";
 import { REVEAL_HOWS, REVEAL_HOW_LABELS, type Reveal, type RevealHow, type RunCheck } from "@wanderlust/contracts";
-import { MODIFIER_TARGET_GROUPS, isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
+import { isModifierTarget, targetLabel } from "@wanderlust/engine/modifiers";
+import { useSystemLists } from "./SystemLists";
 import { addDiscovery, attachableThings, removeDiscovery, saveDiscovery, revealDiscovery, retractReveal, rollCheck } from "../app/discoveries-actions";
 import { useConfirm } from "./Confirm";
 import { VERACITY_LABELS, grantLine } from "../lib/grantWords";
@@ -255,6 +256,7 @@ function GrantsEditor({ scope, grants, names, choices, onChange }: {
 }
 
 function GrantFields({ scope, g, names, choices, onChange }: { scope: ScopeRef; g: Grant; names: Record<string, string>; choices: GrantChoices; onChange: (g: Grant) => void }) {
+  const lists = useSystemLists(); // V3b: from the world's system
   const num = (v: string, min = 0) => Math.max(min, Math.round(Number(v) || 0));
   switch (g.kind) {
     case "item":
@@ -270,7 +272,7 @@ function GrantFields({ scope, g, names, choices, onChange }: { scope: ScopeRef; 
       return (
         <p className={ROW}>
           <Select className="w-auto!" aria-label="What it changes" value={g.target} onChange={(e) => onChange({ ...g, target: e.target.value })}>
-            {MODIFIER_TARGET_GROUPS.map(([group, opts]) => <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>)}
+            {lists.modifierTargets.map(([group, opts]) => <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>)}
           </Select>
           <Input aria-label="By how much" className="w-20!" value={g.value} placeholder="+1" onChange={(e) => onChange({ ...g, value: e.target.value })} />
           <label className={TICK}><input type="checkbox" checked={!g.lasts} onChange={(e) => onChange({ ...g, lasts: e.target.checked ? null : { amount: 1, unit: "days" } })} /> For good</label>
@@ -388,7 +390,7 @@ function Triggers({ loaded, base }: { loaded: Discovery | null; base: string }) 
   return <>{loaded.triggers.map((t) => <li key={t.id}>The map trigger <a href={`${base}/maps/levels/${t.level}`}>{t.name}</a> (set on the trigger)</li>)}</>;
 }
 
-const ROLLABLE = MODIFIER_TARGET_GROUPS.filter(([group]) => group === "Attributes" || group === "Skills");
+const rollable = (groups: [string, [string, string][]][]) => groups.filter(([group]) => group === "Attributes" || group === "Skills");
 const NONE = "00000000-0000-0000-0000-000000000000";
 const blankPath = (kind: PathKind, c: GrantChoices): Path => {
   const check = null;
@@ -411,6 +413,7 @@ void NONE;
 function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
   scope: ScopeRef; paths: Path[]; names: Record<string, string>; choices: GrantChoices; triggers: React.ReactNode; onChange: (p: Path[]) => void;
 }) {
+  const lists = useSystemLists(); // V3b: from the world's system
   const [adding, setAdding] = useState<PathKind | "">("");
   const put = (i: number, x: Path) => onChange(paths.map((y, j) => (j === i ? x : y)));
   const num = (v: string) => Math.round(Number(v) || 0);
@@ -441,7 +444,7 @@ function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
                 {x.check && (
                   <>
                     <Select className="w-auto!" aria-label="What's rolled" value={x.check.roll} onChange={(e) => put(i, { ...x, check: { ...x.check!, roll: e.target.value } })}>
-                      {ROLLABLE.map(([group, opts]) => <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>)}
+                      {rollable(lists.modifierTargets).map(([group, opts]) => <optgroup key={group} label={group}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>)}
                     </Select>
                     <label className={TICK}>total from <Input type="number" className="w-20!" value={x.check.from} onChange={(e) => put(i, { ...x, check: { ...x.check!, from: num(e.target.value) } })} /></label>
                     <label className={TICK}>to <Input type="number" className="w-20!" placeholder="and up" value={x.check.to ?? ""} onChange={(e) => put(i, { ...x, check: { ...x.check!, to: e.target.value === "" ? null : num(e.target.value) } })} /></label>

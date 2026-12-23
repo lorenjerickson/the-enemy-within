@@ -41,6 +41,11 @@ for (const [where, stores] of [
       const home = await t.call(`${at}/home`, loren);
       assert.equal(home.status, 200, JSON.stringify(home.body));
       assert.deepEqual(home.body.system, { id: TURN_OF_THE_CENTURY, name: "Turn of the Century" });
+      // V3b: what the GM chooses from comes from the world's system: Turn of the Century's, the same as the code's.
+      const lists = await t.call(`${at}/home/lists`, loren);
+      assert.equal(lists.status, 200, JSON.stringify(lists.body));
+      assert.deepEqual([lists.body.damageTypes.length, lists.body.durations], [13, ["minute", "hour", "day", "turn", "round", "short rest", "long rest"]]);
+      assert.deepEqual(lists.body.modifierTargets.map((g: [string]) => g[0]), ["Attributes", "Skills", "Combat", "Rolls", "Movement"]);
       assert.deepEqual(home.body.facts, { hasSystem: true, locations: 0, locationsWithoutMap: 0, locationsLit: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 });
       assert.deepEqual(home.body.missing, ["location", "inhabitants", "characterCreation"], "a new world: no locations yet, first");
 

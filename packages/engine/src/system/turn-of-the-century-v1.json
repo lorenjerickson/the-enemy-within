@@ -152,6 +152,79 @@
       "source": "packages/engine/src/actions.ts",
       "note": "Also duplicated in packages/domain/src/basics.ts."
     },
+    "durationUnit": {
+      "values": [
+        "turn",
+        "round",
+        "short rest",
+        "long rest"
+      ],
+      "source": "packages/engine/src/actions.ts DURATION_UNITS",
+      "note": "The system's own units. Minute, hour and day are the platform's time (platform physics), not the system's; the designer sees them marked Platform."
+    },
+    "modifierTarget": {
+      "groups": [
+        {
+          "name": "Attributes",
+          "each": "attribute",
+          "value": "attribute:{v}",
+          "label": "{V}"
+        },
+        {
+          "name": "Skills",
+          "each": "skill",
+          "value": "skill:{v}",
+          "label": "{V}"
+        },
+        {
+          "name": "Combat",
+          "values": [
+            {
+              "value": "health",
+              "label": "Health"
+            },
+            {
+              "value": "attack",
+              "label": "Attack (to-hit)"
+            },
+            {
+              "value": "damage",
+              "label": "Damage"
+            },
+            {
+              "value": "defense",
+              "label": "Defense"
+            }
+          ]
+        },
+        {
+          "name": "Rolls",
+          "values": [
+            {
+              "value": "save",
+              "label": "All saving throws"
+            }
+          ],
+          "each": "attribute",
+          "value": "save:{v}",
+          "label": "{V} saves",
+          "after": [
+            {
+              "value": "check",
+              "label": "All ability and skill checks"
+            }
+          ]
+        },
+        {
+          "name": "Movement",
+          "each": "movementType",
+          "value": "movement:{v}",
+          "label": "{V}"
+        }
+      ],
+      "source": "packages/engine/src/modifiers.ts MODIFIER_TARGET_GROUPS",
+      "note": "Groups built from the system's own lists (each), and the system's fixed targets."
+    },
     "resistLevel": {
       "values": [
         "none",
@@ -5153,7 +5226,7 @@
     }
   ],
   "voice": {
-    "note": "Each event's `say` is the sentence the round log shows, in the system's voice. {\u2026} holds an expression over the event's roles and fields. The platform adds the time ('3 s:') and the GM-only or player view; the system owns the words. An event with no `say` is silent (AttackStands, SaveRequested, AuraTouched). `say` can be a map keyed by a field, as EffectEnded uses `why`.",
+    "note": "Each event's `say` is the sentence the round log shows, in the system's voice. {…} holds an expression over the event's roles and fields. The platform adds the time ('3 s:') and the GM-only or player view; the system owns the words. An event with no `say` is silent (AttackStands, SaveRequested, AuraTouched). `say` can be a map keyed by a field, as EffectEnded uses `why`.",
     "source": "packages/engine/src/resolveRound.ts (log.push and say calls throughout)"
   }
 }
