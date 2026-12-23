@@ -1410,22 +1410,30 @@ Loren, 2026-12-23 03:30 UTC, on the world's Characters page: "why does this scre
   - World home: the "characters and creatures" tile counts both and says what's missing.
   - API: world routes for characters (list, add, get, save, remove), tested in memory and on PostgreSQL.
   - Walkthrough on the W1 test world: make a character on a creature, see it listed and on the tile, change it, remove it.
-- **C1b. My campaign's cast, and today's campaign characters migrated** (about 1.5 points).
-  - Placing: a world character can be placed at a world location, as a creature is (world + overlay: each campaign keeps where it is now, its health and side).
-  - Cast (frame 8): every world character placed at a world location the campaign uses is in its cast automatically; the GM can add other world characters and give each a short role. Only the cast shows in the campaign, its runs and its maps. The campaign reads all of this from its world version, and writes only its own overlay.
+- **C1b. World characters in a campaign, and today's campaign characters migrated** (about 1.25 points).
+  - **Every world character is available to every campaign in that world** (Loren, 04:00 UTC: "ANY character created for the world should be available to the campaign"), read from the campaign's world version, wherever it's placed. There's no cast list and no roles.
+  - Placing: a world character can be placed at a world location, as a creature is. In a campaign, the GM can move it, for example to where the party will go ("the GM may choose to move them (in the campaign) to somewhere the party will visit"). The move is the campaign's overlay (world + overlay, Q3); the world's placement doesn't change.
+  - The campaign's Characters view lists the world's characters and the campaign's own, each with where it is in this campaign, and "Move".
   - Campaign-only characters stay: made in the campaign, for the campaign, never written to the world.
-  - **Migration:** each existing campaign-made character becomes a world character, added to that campaign's cast with its placements, so nothing disappears from a campaign or run. A backup of the affected rows first, and a reverse script that restores them, both tested on a PostgreSQL copy before staging.
+  - **Migration, a one-time event:** each existing campaign-made character becomes a world character, keeping its placements in its campaign as that campaign's overlay, so nothing disappears from a campaign or run. It saves one world version holding only the migrated characters, and lists what it will do on today's data before it runs. Backup first and a reverse script, both tested on a PostgreSQL copy before staging. It's a script run once, not a feature in the app.
 - **C1c. A player makes their character through Character creation** (about 1 point).
   - Character creation (frame 5), its own world entry: the steps a player follows (a playable creature, rolled health, a profession's first rank, words and pictures, as `/join` does today) and a preview as a player will see it.
   - The table's "Make a character" (frame 10) goes through it. The character is the player's, in the world (Q2): it joins this campaign, and goes back to the Tavern between campaigns.
   - **Migration:** existing players' characters move from the campaign layer to the world as theirs, still joined to their campaign, with the same backup and reverse script.
 
-Total: about 3.5 points, in three slices.
+Total: about 3.25 points, in three slices.
 
-**Figma:** frames 2, 5 and 8 already draw this. To draw first: the world's nav (Characters, Professions, Character creation), the world's character list and New character, and the Cast's automatic entries ("placed at Harbor Ward") beside the ones the GM added.
+**Figma:** frames 2 and 5 already draw this. Frame 8 ("Cast", "each with its role in this campaign") goes against Loren's answer. Proposed: replace it with the campaign's Characters view (the world's characters and the campaign's own, each with where it is in this campaign and "Move"), and drop the name "Cast". Also to draw: the world's nav (Characters, Professions, Character creation) and the world's character list and New character.
 
-**Questions, with my recommendations:**
-1. **"A world location that is used in a campaign":** *Recommendation: its start place and every location reached from it by a level link, plus any location the GM adds to the campaign.*
-2. **The world's version:** a campaign sees a new world character only after a world version and a campaign update, as for creatures. *Recommendation: keep that; the Cast says "New in the world since this campaign's version" with "Update".*
-3. **Migration with unsaved world changes:** the migration writes into the world, so it needs a world version that the migrated campaigns move to. *Recommendation: the migration saves a world version only of the migrated characters on top of each campaign's pinned version, and stops with a message if that can't be done cleanly; on today's data I'll list what it would do first.*
-4. **Two campaigns with the same character name** (two "Bartender"s) become two world characters. *Recommendation: keep both, each named as it is and cast in its own campaign; no merging.*
+**Loren's answers, 2026-12-23 04:00 UTC, word for word:**
+1. Roles: "we have never discussed character roles, I don't even know what this means, ANY character created for the world should be available to the campaign".
+2. Locations: "revise my assertion by just saying that any character in a world is available to a campaign, regardless of their location, the GM may choose to move them (in the campaign) to somewhere the party will visit".
+3. New world characters reach a campaign after a world version and a campaign update: "yes".
+4. The migration's world version, and its list first: "sure, this should be a one time event".
+5. Two "Bartender"s become two world characters: "yes".
+
+Roles came from frame 8 and views.md's Cast ("gives the world's characters their roles in this campaign"), which no conversation had settled; I built it in instead of asking. views.md's Cast is corrected.
+
+**Checked again** against domain-ownership.md and the principles: the campaign only reads world characters and keeps its own state of their placement (World + overlay, Q3); a player's character is the player's, in one world (Q2); the migration is the platform's bookkeeping (principle 12); Characters and Professions are separate entries (principle 2).
+
+**To confirm:** "available" means the character is listed in the campaign's Characters and can be moved there; on a map it shows only where it's placed (the world's placement, or the campaign's move). A world character with no placement is on no map until the GM puts it somewhere. *Recommendation: as written.*

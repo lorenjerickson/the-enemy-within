@@ -215,9 +215,9 @@ Rules for every view:
 - **One click away:** milestones (inline, each with what it gives in the system's advancement structure).
 
 ### Cast
-- **Responsibility:** gives the world's characters their roles in this campaign.
+- **Responsibility:** shows the world's characters (all available to this campaign) and the campaign's own, with where each is in this campaign; the GM moves one there for this campaign (Loren, 2026-12-23: "any character in a world is available to a campaign, regardless of their location"; no roles). Proposed: becomes the campaign's Characters view, without the name Cast.
 - **For:** GM (GP15).
-- **Shows:** the world's characters; this campaign's roles.
+- **Shows:** the world's characters and the campaign's own; where each is in this campaign.
 - **Arrive / leave:** Campaign home (1) → Character (1).
 - **Guide:** "Build a campaign", step 3.
 
