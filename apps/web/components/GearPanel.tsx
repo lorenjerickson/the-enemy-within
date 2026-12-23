@@ -25,8 +25,10 @@ const same = (a: Target, b: Target) => a.slot === b.slot && JSON.stringify(a.int
 /** What's picked: an item from the catalogue (no `from`), or a stack on the character. */
 type Picked = { item: string; count: number; from?: At };
 
-export function GearPanel({ gear, own, creatureName, slots, items, onChange, catalogue = true, stash = [] }: {
+export function GearPanel({ gear, own, creatureName, slots, items, onChange, catalogue = true, stash = [], bare = false }: {
   gear: Gear; own: boolean; creatureName: string;
+  /** C1a rework: a GM's character, whose gear is simply its own (no "from" mark, no giving back). */
+  bare?: boolean;
   /** The player's Tavern stash, as much as is left to put back: picking from it adds that much. */
   stash?: { item: string; name: string; count: number }[];
   /** F3c2b: false for a player, who moves and takes out what their character has, but adds nothing from the catalogue. */
@@ -117,10 +119,10 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange, cat
 
   return (
     <fieldset className="gear">
-      <legend>Gear</legend>
+      <legend>{bare ? "What it carries" : "Equipment"}</legend>
       <p>
-        {own ? <span className="mark">Its own</span> : <span className="muted">From {creatureName}</span>}
-        {own && catalogue && <button type="button" className="secondary" onClick={() => { setPicked(null); onChange(undefined); }}>Use {creatureName}&apos;s</button>}
+        {bare ? null : own ? <span className="mark">Its own</span> : <span className="muted">From {creatureName}</span>}
+        {!bare && own && catalogue && <button type="button" className="secondary" onClick={() => { setPicked(null); onChange(undefined); }}>Use {creatureName}&apos;s</button>}
       </p>
       {picked && (
         <p className="picking" role="status">
@@ -128,7 +130,7 @@ export function GearPanel({ gear, own, creatureName, slots, items, onChange, cat
           <button type="button" className="secondary" onClick={() => setPicked(null)}>Cancel</button>
         </p>
       )}
-      {slots.length ? <ul className="slots-list">{slots.map(row)}</ul> : <p className="muted">{creatureName} has no slots, so it carries nothing.</p>}
+      {slots.length ? <ul className="slots-list">{slots.map(row)}</ul> : <p className="muted">{bare ? "It has" : `${creatureName} has`} no slots, so it carries nothing.</p>}
       {problems.length > 0 && <p className="error" role="alert">{problems.join(" ")}</p>}
       {catalogue && <details className="catalogue">
         <summary>Add from the catalogue</summary>

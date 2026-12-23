@@ -405,11 +405,14 @@ export const F3A_CONTROLLERS = [WorldCharactersController, CampaignCharactersCon
 /** A character's own values checked (and its copied effects and actions settled), refused saying why; F3c2b uses it for the player's changes too. */
 export async function checkOwn(repos: Repos, s: ReadScope, creature: string, rank: string | null, own: OwnFields, was: OwnFields | null) {
   const problems: string[] = [];
+  // C1a rework: only a new character needs its creature; after that its slots are its own.
   const theCreature = await repos.authoring.get(s, "creature", creature as ArtifactId);
-  if (!theCreature) problems.push("there's no such creature here");
-  if (own.gear && theCreature) {
+  if (!theCreature && !was) problems.push("there's no such creature here");
+  const slotsOf = (items: GearItem[]) => Object.keys(own.equipment ?? was?.equipment
+    ?? (theCreature ? creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment : {})) as EquipSlot[];
+  if (own.gear) {
     const items = (await repos.authoring.list(s, "item")).map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> }));
-    const slots = Object.keys(creatureFieldsOf(theCreature.fields, theCreature.links, new Set(items.map((i) => i.id))).equipment) as EquipSlot[];
+    const slots = slotsOf(items);
     problems.push(...gearProblems(own.gear, slots, items, theSystem.gearRules()).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
   }
   if (rank && !(await repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");

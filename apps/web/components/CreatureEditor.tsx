@@ -11,6 +11,8 @@ import { uploadFile } from "../lib/upload";
 import { useConfirm } from "./Confirm";
 import { CopiedActions, CopiedEffects } from "./ItemGear";
 import { useLive } from "./useLive";
+import { GearPanel } from "./GearPanel";
+import { fromEquipment } from "@wanderlust/engine/gear";
 import { CREATURE_TYPES } from "../lib/labels";
 import { Button, Chip, Field, Input, Section, Select, TabbedEditor, Textarea } from "@wanderlust/ui";
 
@@ -86,6 +88,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
   const [form, setForm] = useState<CreatureFields>(ch ? (ch.initial ? asCreature(ch.initial).fields : { ...(ch.from.fields ?? NEW_CREATURE), name: "", playable: undefined }) : initial?.fields ?? NEW_CREATURE);
   const [char, setChar] = useState<Character | null>(ch?.initial ?? null);
   const [rank, setRank] = useState<string | null>(ch?.initial?.fields.rank ?? null);
+  const [gear, setGear] = useState<Gear | null>(ch?.initial?.gear ?? null);
   const [profession, setProfession] = useState<string>(ch?.ranks.find((r) => r.id === rank)?.fields.profession ?? "");
   const [conflict, setConflict] = useState<{ saved: Creature; mine: Partial<CreatureFields> } | null>(null);
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
@@ -101,7 +104,9 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
   const changes = (): Partial<CreatureFields> =>
     Object.fromEntries(KEYS.filter((k) => !same(form[k], loaded?.fields[k])).map((k) => [k, form[k]])) as Partial<CreatureFields>;
   const pending = loaded ? changes() : {};
-  const dirty = loaded ? Object.keys(pending).length > 0 || (!!char && rank !== char.fields.rank) : true;
+  const rankChanged = !!char && rank !== char.fields.rank;
+  const gearChanged = !!char && !!gear && !same(gear, char.gear);
+  const dirty = loaded ? Object.keys(pending).length > 0 || rankChanged || gearChanged : true;
   const noun = ch ? "character" : "creature";
   const set = <K extends Key>(k: K, v: CreatureFields[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -118,13 +123,14 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
     });
   });
 
-  const took = (c: Character) => { setChar(c); setLoaded(asCreature(c)); setForm(asCreature(c).fields); setRank(c.fields.rank); };
+  const took = (c: Character) => { setChar(c); setLoaded(asCreature(c)); setForm(asCreature(c).fields); setRank(c.fields.rank); setGear(c.gear); };
   const saveCharacterNow = () =>
     start(async () => {
       setNote(null);
       if (!char) {
         const own: Record<string, unknown> = ownOf(form);
         if (scope.runId) { delete own.effects; delete own.actions; } // a run's are the creature's, copied by the server
+        if (gear) own.gear = gear;
         const r = await addCharacter(scope, { name: form.name, creature: ch!.from.id, rank, own: own as never });
         if (!r.ok) return setNote({ text: r.message, error: true });
         router.replace(`${base}/characters/${r.value.id}`);
@@ -132,12 +138,14 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
       }
       const wanted = changes();
       const own: Record<string, unknown> = ownOf(wanted);
-      if ("equipment" in wanted) own.gear = regear(char.gear, form.equipment);
+      if (gearChanged) own.gear = "equipment" in wanted ? regear(gear!, form.equipment) : gear;
+      else if ("equipment" in wanted) own.gear = regear(char.gear, form.equipment);
       const r = await saveCharacter(scope, char, {
         ...("name" in wanted ? { name: form.name } : {}), ...(rank !== char.fields.rank ? { rank } : {}), ...(Object.keys(own).length ? { own } : {}),
       } as never);
       if (r.ok) { took(r.value); return setNote({ text: "Saved." }); }
-      if (r.saved) took(r.saved);
+      // Someone saved meanwhile: keep what's on screen, over their revision, so saving again keeps it.
+      if (r.saved) { setChar(r.saved); setLoaded(asCreature(r.saved)); return setNote({ text: `${r.saved.fields.name} was changed while you were editing. Your changes are kept: save again to keep them over theirs, or reload to take theirs.`, error: true }); }
       setNote({ text: r.message, error: true });
     });
 
@@ -177,6 +185,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
   const revert = () =>
     loaded && start(async () => {
       if (char) {
+        if (!(await confirm({ title: `Revert ${char.fields.name}?`, message: "It goes back to the campaign's, and this run's changes to it are gone.", confirm: "Revert", danger: true }))) return;
         const g = await giveBackCharacter(scope, char);
         if (!g.ok) return setNote({ text: g.message, error: true });
         took(g.value);
@@ -247,7 +256,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
         {ch && <p className="m-0 mb-2 text-body text-fg-secondary">Started from {ch.from.name}. Everything below is this character&apos;s own: change anything.</p>}
         <TabbedEditor
           label={ch ? "Character" : "Creature"}
-          changed={TABS.filter(([, keys]) => keys.some((k) => k in pending)).map(([key]) => key)}
+          changed={[...TABS.filter(([, keys]) => keys.some((k) => k in pending)).map(([key]) => key), ...(rankChanged ? ["description"] : []), ...(gearChanged ? ["equipment"] : [])]}
           tabs={[
             {
               key: "description", label: "Description", content: (
@@ -286,7 +295,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                   <Section title="Health and size">
                     <div className="grid gap-4 md:grid-cols-2">
                       <Field id="creature-health" label="Health dice" error={healthBad ? "Dice, like 2d8+4" : undefined}><Input value={form.health} onChange={(e) => set("health", e.target.value.trim())} placeholder="e.g. 2d8+4" /></Field>
-                      <Field id="creature-height" label="Height in metres"><Input type="number" min={0.05} max={50} step={0.05} value={form.height} onChange={(e) => set("height", Number(e.target.value || 0))} /></Field>
+                      <Field id="creature-height" label="Height in meters"><Input type="number" min={0.05} max={50} step={0.05} value={form.height} onChange={(e) => set("height", Number(e.target.value || 0))} /></Field>
                     </div>
                   </Section>
                   <Section title="Movement" description="Distance over time, in any units (0: it can't move that way).">
@@ -348,6 +357,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                       ))}
                     </div>
                   </Section>
+                  {ch && scope.runId && <p className="m-0 text-small text-fg-muted">In a run, a character&apos;s effects and actions are the campaign&apos;s: change them on the campaign&apos;s character.</p>}
                   <CopiedEffects title="Effects it always has" list={form.effects} onChange={(l) => set("effects", l.map(({ from, effect }) => ({ from, effect })))} effects={effects} owner="creature" />
                   <CopiedActions list={form.actions} onChange={(l) => set("actions", l)} effects={effects} actions={actions} scope={scope} base={base} owner="creature" />
                 </>
@@ -355,6 +365,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
             },
             {
               key: "equipment", label: "Equipment", content: (
+                <>
                 <Section title="Equipment" description="The slots it has, and what's in each.">
                   <div className="flex flex-col gap-2">
                     {SLOTS.map((slot) => {
@@ -375,6 +386,11 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                     })}
                   </div>
                 </Section>
+                {ch && (
+                  <GearPanel bare gear={gear ?? fromEquipment(form.equipment)} own creatureName={ch.from.name} slots={Object.keys(form.equipment) as EquipSlot[]} items={items}
+                    onChange={(g) => setGear(g ?? fromEquipment(form.equipment))} />
+                )}
+                </>
               ),
             },
           ]}
