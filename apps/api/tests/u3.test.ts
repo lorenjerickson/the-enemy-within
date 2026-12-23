@@ -24,7 +24,7 @@ for (const [where, stores] of [
       await t.call(`${at}/creatures`, loren, { method: "POST", json: { fields: { ...NEW_CREATURE, name: "Skeleton" } } });
       await t.call(`${at}/locations`, loren, { method: "POST", json: { fields: { name: "The crypt", description: "", parent: null } } });
       const empty = (await t.call(`/worlds/${(await t.call("/worlds", loren, { method: "POST", json: { name: "Empty" } })).body.id}/counts`, loren)).body;
-      assert.deepEqual(empty, { atlas: 0, bestiary: 0, items: 0, effects: 0, rules: 0, discoveries: 0, objectives: 0, characters: 0, media: 0, campaigns: 0 });
+      assert.deepEqual(empty, { atlas: 0, bestiary: 0, items: 0, effects: 0, rules: 0, discoveries: 0, objectives: 0, characters: 0, professions: 0, media: 0, campaigns: 0 });
 
       const world = await t.call(`${at}/counts`, loren);
       assert.equal(world.status, 200, JSON.stringify(world.body));

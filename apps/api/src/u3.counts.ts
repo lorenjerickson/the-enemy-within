@@ -28,7 +28,7 @@ export class WorldCountsController {
   async counts(@Req() req: unknown): Promise<AreaCounts> {
     const s = signed(req).scope as WorldScope;
     const [own, campaigns] = await Promise.all([
-      tally(this.repos, s, { ...AREAS, characters: ["profession"], media: ["media"] }),
+      tally(this.repos, s, { ...AREAS, characters: ["character"], professions: ["profession"], media: ["media"] }), // C1a: two entries
       this.repos.scopes.campaigns(s),
     ]);
     return { ...own, campaigns: campaigns.length };
