@@ -47,6 +47,12 @@ export const SystemView = z.object({
   platformEvents: z.array(z.object({ name: z.string(), rules: Count })),
   counts: z.object({ kinds: Count, events: Count, rules: Count, examples: Count }),
   sample: z.object({ attributes: z.array(z.object({ name: z.string(), value: z.number() })), data: z.array(Field) }),
+  /** V3b: the system's own lists (frame 9): each value with what uses it, the platform's marked; only some are changed now. */
+  lists: z.array(z.object({
+    id: z.string(), name: z.string(), editable: z.boolean(), platform: z.array(z.string()),
+    values: z.array(z.object({ value: z.string(), users: z.array(z.string()) })),
+    groups: z.array(z.object({ group: z.string(), from: z.string().optional(), targets: z.array(z.object({ value: z.string(), label: z.string() })) })).optional(),
+  })),
   /** V2: the rules written in the designer's words, each with the event it reacts to and whether all its examples pass. */
   written: z.array(z.object({ id: z.string(), name: z.string(), when: z.string(), examples: Count, passing: Count })),
 });
@@ -56,19 +62,23 @@ export type SystemView = z.infer<typeof SystemView>;
 export const RenameSystem = z.object({ name: z.string().trim().min(1).max(80), revision: z.number().int().positive() });
 export type RenameSystem = z.infer<typeof RenameSystem>;
 
+/** PUT /systems/:id/lists/:list: a list's values in order (V3b); one gone is removed or renamed (refused while in use). */
+export const SetListValues = z.object({ values: z.array(z.string().max(60)).max(60), revision: z.number().int().positive() });
+export type SetListValues = z.infer<typeof SetListValues>;
+
 /** PUT /systems/:id/attributes: the attributes in order; one gone is removed or renamed (refused while in use). */
 export const SetAttributes = z.object({ attributes: z.array(z.string().max(60)).max(40), revision: z.number().int().positive() });
 export type SetAttributes = z.infer<typeof SetAttributes>;
 
 // ── V2: one rule from a sentence, its examples, the sandbox ─────────────────────────────────────────────────────
 
-const Operand = z.union([z.object({ event: z.string() }), z.object({ character: z.string() }), z.object({ number: z.number().int().min(-999).max(999) }), z.object({ thing: z.string(), value: z.string() })]);
+const Operand = z.union([z.object({ event: z.string() }), z.object({ character: z.string() }), z.object({ number: z.number().int().min(-999).max(999) }), z.object({ thing: z.string(), value: z.string() }), z.object({ choice: z.string().min(1).max(30) })]);
 /** A rule as built from choices (frame 4). */
 export const Sentence = z.object({
   name: z.string().trim().min(1).max(80),
   when: z.string().min(1),
   who: z.string().min(1),
-  if: z.object({ left: Operand, is: z.enum(["more", "less", "equal", "atLeast", "atMost"]), right: Operand }).optional(),
+  if: z.object({ left: Operand, is: z.enum(["more", "less", "equal", "atLeast", "atMost", "is", "isNot"]), right: Operand }).optional(),
   change: z.object({ value: z.string().min(1), way: z.enum(["lose", "gain", "becomes"]), amount: Operand }),
   told: z.string().max(300).optional(),
 });
@@ -100,7 +110,7 @@ export const RuleView = z.object({
   script: z.string(),
   scope: z.object({
     roles: z.array(z.object({ name: z.string(), kind: z.string(), optional: z.boolean() })),
-    fields: z.array(z.object({ name: z.string(), type: z.string(), number: z.boolean() })),
+    fields: z.array(z.object({ name: z.string(), type: z.string(), number: z.boolean(), list: z.string().optional(), choices: z.array(z.string()).optional() })),
     holds: z.array(z.string()),
     who: z.string(),
     others: z.array(z.object({ role: z.string(), kind: z.string(), numbers: z.array(z.string()) })),

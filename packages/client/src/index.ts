@@ -531,6 +531,8 @@ export function wanderlustClient(o: ClientOptions) {
       system: (systemId: string) => call("GET", `/systems/${id(systemId)}`, SystemView),
       rename: (systemId: string, name: string, revision: number) => call("PATCH", `/systems/${id(systemId)}`, SystemView, { name, revision }),
       setAttributes: (systemId: string, attributes: string[], revision: number) => call("PUT", `/systems/${id(systemId)}/attributes`, SystemView, { attributes, revision }),
+      /** V3b: a list's values in order (damage types now); refused while a value that's gone is in use. */
+      setList: (systemId: string, list: string, values: string[], revision: number) => call("PUT", `/systems/${id(systemId)}/lists/${id(list)}`, SystemView, { values, revision }),
       /** V3: a kind of my own, its data, and what can happen to it. */
       addKind: (systemId: string, name: string, revision: number) => call("POST", `/systems/${id(systemId)}/kinds`, SystemView, { name, revision }),
       setFields: (systemId: string, kind: string, fields: FieldIn[], revision: number) => call("PUT", `/systems/${id(systemId)}/kinds/${id(kind)}/fields`, SystemView, { fields, revision }),
