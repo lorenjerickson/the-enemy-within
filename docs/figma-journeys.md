@@ -1159,6 +1159,8 @@ Planned 2026-12-23 (Loren: "plan V4") and re-cut twice the same day. The second 
 
 > "the system should declare a measurement system choice: metric or imperial and based on that choice the list of distances should be predefined (inches, feet, yards, miles) for imperial, (decimeters, meters, kilometers) for metric and the engine and worlds and campaigns built on that system MUST use that measurement system for all content and calculations"
 
+Loren added the same day, as relayed: "note the same choice applies to weights as well".
+
 A plan, no code: the freeze is back on, and frame 10's approval no longer starts code (it shows feet only).
 
 **The rules:**
@@ -1167,6 +1169,10 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
   - imperial: inches, feet, yards, miles;
   - metric: decimetres, metres, kilometres.
 - **Everything built on the system uses it:** its content, and the worlds and campaigns played on it, for all content and all calculations. There's no mixing and no conversion between systems.
+- **Weights follow the same choice** (my proposal; question 8):
+  - imperial: ounces, pounds, tons (2,000 lb);
+  - metric: grams, kilograms, tonnes (1,000 kg).
+  - The base unit is the pound or the kilogram. Every item weight, and any carrying or load calculation, is in it.
 - **Base unit:** every stored distance and every calculation is in the system's base unit. That's the foot (imperial) or the metre (metric). The other units are fixed multiples, used only to name a distance (inputs and readouts): 1/12, 3 and 5,280 ft; 0.1 and 1,000 m.
 - **No grids, anywhere** (principle 19, still in force). Areas are geometry of any size.
 - **Scale is measured, not counted:** a map's scale is set by measuring the space one token takes up (W2).
@@ -1175,6 +1181,12 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
 - Turn of the Century is imperial, and every world now plays on it. Its stored distances are already in feet, so they stay valid with no migration.
 - A metric world stores metres everywhere: a level's scale (pixels per metre), positions, walls, areas, light radii, darkvision, speeds (m/s) and ranges.
 - The stored field `pixelsPerFoot` becomes "pixels per unit" of the world's system. The old name is read as it is, since every existing world is imperial.
+
+**Where the code assumes a weight unit today:**
+- Item weights are a bare number: `domain/artifacts.ts` item fields, `engine/characterSheet.ts`, and the item editor's "Weight" field (`apps/web/components/ItemEditor.tsx`), which names no unit.
+- The catalogue says kilograms: `domain/catalog.ts` and `engine/catalog.ts` (`weight: number; // kg`), as the old app's item form did ("Weight (kg)").
+- So Turn of the Century today measures distance in feet and weight in kilograms. Under the new rule that's a mix, and an imperial system's weights must be pounds (question 9).
+- Nothing calculates carrying or load yet: no encumbrance or carrying capacity in the engine or the bundle.
 
 **Where the code assumes feet today,** about 450 mentions in 59 files (not the frozen legacy app):
 - **Map and level editing:**
@@ -1213,18 +1225,19 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
    - **On Lists, Distances** shows the predefined units from the choice, each marked Platform, with "Saltwater measures in metric". The choice can be changed there until a world plays on the system. A system made before V4 reads imperial.
    - **"One token takes up [N] [ft|m]"** is editable: 5 ft imperial and 1.5 m metric by default. Changing the measurement system converts it (5 ft becomes 1.5 m), rounded to a tenth. One line says what GMs see: "GMs are asked to click the space one token takes up on the map (1.5 m)".
    - **The GM's side:** the scale step, the Map list's scale line and the level editor's marker read the token's space and the unit from the world's system, replacing `TOKEN_FEET`. Worlds are all imperial until sharing, so a GM still sees 5 ft.
-   - **Visible:** Saltwater set to metric shows decimetres, metres and kilometres, and a token's space of 1.5 m.
+   - **Weights** shows the predefined weight units beside Distances, marked Platform.
+   - **Visible:** Saltwater set to metric shows decimetres, metres and kilometres, grams, kilograms and tonnes, and a token's space of 1.5 m.
    - **Budget:** 3 points.
 2. **G1: remove grid units** (play, no visible change). Everything is in feet, with no grid branch, square or `FEET_PER_SQUARE`, and play behaves the same. Budget to be set when it's planned.
 3. **V4b: a world plays in its system's unit** (engine, API, GM and player).
    - Every distance calculation and stored value is in the base unit, through `unitsOf(system)`. Platform constants are per unit: sight distance, walk check step, snapping tolerance and light-nudge step.
-   - Every input and readout names the world's units: map measuring, light radius, darkvision, speeds, area sizes, ranges, effect words and creature cards.
+   - Every input and readout names the world's units: map measuring, light radius, darkvision, speeds, area sizes, ranges, effect words and creature cards. Item weight in the item editor and on the character sheet shows the world's weight unit ("Weight (lb)" or "Weight (kg)").
    - `pixelsPerFoot` becomes pixels per unit.
    - **Visible:** a metric test world (made in the tests; a GM gets one once a metric system can be shared, V8) measures, lights and moves in metres. Every imperial world plays exactly as before.
    - It lands before V8, so sharing a metric system works on day one.
 
 **Frame changes:**
-- **Frame 10 (Lists · Distances)** is redrawn for Saltwater on metric. It shows "Saltwater measures in metric" with a Change control, the predefined decimetres, metres and kilometres marked Platform, and "One token takes up [1.5] m".
+- **Frame 10 (Lists · Distances)** is redrawn for Saltwater on metric. It shows "Saltwater measures in metric" with a Change control, the predefined decimetres, metres and kilometres marked Platform, a Weights list (grams, kilograms, tonnes) marked Platform, and "One token takes up [1.5] m".
 - **The New system frame** gains the Imperial or Metric choice under "Start from nothing".
 - Both need Loren's approval before V4a's code. V4b changes words in existing frames only (units in readouts), so it needs no new frame.
 
@@ -1236,3 +1249,5 @@ A plan, no code: the freeze is back on, and frame 10's approval no longer starts
 5. **Order:** V4a, then G1, then V4b, before sharing (V8). Yes?
 6. **V4b's outcome:** shown by a metric test world in the tests until sharing lets a GM play one. Yes?
 7. **Redraw frame 10 and the New system frame** before V4a's code. Yes?
+8. **The weight units:** imperial ounces, pounds and tons (2,000 lb); metric grams, kilograms and tonnes, with the pound and the kilogram as base units. Yes, or a different list?
+9. **Turn of the Century's weights:** it's imperial, so its item weights become pounds. Existing item weights, entered as kilograms, are converted once (× 2.2046, rounded to a tenth), and the importer (F8) converts the old app's kilograms the same way. I recommend yes; the alternative is to make Turn of the Century metric, which would change every distance instead.
