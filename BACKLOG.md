@@ -252,6 +252,30 @@ systems, not add to that problem." No more code until these are fulfilled:
 
 **Status of V4 (set how my system measures distance):** re-planned 2026-12-23 after Loren's pivot (01:25 UTC). A system declares imperial or metric, its distances are predefined from it, and everything built on it uses that unit. Frame 10 was approved earlier (01:22 UTC), but it shows feet only, so its approval no longer starts code. Before the pivot, the branch `slice/v4-distance` was made from main and holds no code; it waits for the new plan. The plan is in [docs/figma-journeys.md](docs/figma-journeys.md), "V4 in detail": three slices (V4a declare it; G1 remove grid units; V4b a world plays in its unit), nine questions (all answered by Loren at 01:31 UTC; the token's space is the system's own, with no platform default), and two frames, now redrawn and waiting for Loren's approval before V4a's code. Frame 1 (New system, 3057:1362) gains "Measures in": Metric or Imperial. Frame 10 (3099:1506) shows Saltwater on metric in one Measurement view (Loren's note, 01:35 UTC): the choice with Change at the top, then Distances and Weights side by side, marked Platform, and one token's space (1.5 m). Figma versions were saved before (2435984667776771066) and after (2435966972502867012); evidence is in `docs/evidence/v4`. The same choice sets weights (Loren, 01:26 UTC: "note the same choice applies to weights as well"). Turn of the Century's item weights are kilograms today (as in the old app), which must become pounds (question 9). The freeze stays on.
 
+**V4a status (2026-12-23):** built on `slice/v4-distance` after Loren's "approved" (01:35 UTC) and waiting for "merge it". It covers New system's "Measures in", Lists' Measurement view (predefined distances and weights; "A character token (medium) takes up [N]", the system's own) and the GM's scale step, scale line and marker reading it from the world's system.
+- **Checks:** typecheck 15/15, deps clean, tests 14/14, build 4/4. New tests: engine `designer-v4a` (3), API `v4a` (in memory and on PostgreSQL); W1 asserts the world's measurement.
+- **Walkthrough:** on the V1 test system, imperial to metric (1.52 m) and back (exactly 5 ft). The New system form shows Measures in, with nothing created. On the W1 world, the scale line and step read 5 ft.
+- **UX check** (one sonnet reviewer, 8 findings). Fixed now:
+  - the status names the converted space ("1.52 m (was 5 ft)");
+  - the input is described by a short hint only;
+  - a newer revision resets the space field;
+  - errors are tied to the field (aria-invalid), clear on edit and give the limit;
+  - the saved message uses the stored value.
+- **Loren's answers (02:07 UTC, "two comments, otherwise approved"):** (1) the note adds "Other distances in your content aren't converted yet"; (2) the button reads "Change to metric/imperial"; (3) the scale step is unit-agnostic: "Find a space on the map that a creature of medium size would fill"; (4) shown values are rounded to a tenth while the stored space keeps full precision (saving the shown number unchanged doesn't overwrite it). Frame 10 updated to match.
+- **Asked of Loren before the answers:**
+  - (1) The note says everything built on the system measures in its units, but only the token's space converts. Other content (the bundle's speeds and ranges) waits for V4b.
+  - (2) A visible "Change to metric" label.
+  - (3) The scale step's wording for a map with no token on it.
+  - (4) A shorter note.
+  - (8) The converted space shows to a hundredth (1.52 m), so a round trip is exact; frame 10 shows 1.5 m.
+  - Before V8, a system with no token's space must be refused at sharing (the GM side falls back to 5 in the system's unit).
+
+**T1. Token sizes** (Loren, 2026-12-23 01:38 UTC: "tokens will be different sizes, a character token will be a certain size, but a vehicle token might be much bigger… other token sizes will scale relative to that along graduated size slices: tiny, small, medium (default), large, giant, enormous"). Not started; it needs Loren's go. V4a names the system's value as a medium character token's space on a map, with one note naming the sizes. Still to decide:
+- each size's ratio to medium;
+- who sets them (the platform, or the system);
+- which kinds carry a size (characters, creatures, vehicles, items), and where a GM chooses one;
+- how the map draws a token at its size.
+
 **E1. US English in the product** (Loren, 2026-12-23: "this has crept in elsewhere… this is a US market release first"; design principle 20). The docs were changed to US spelling the same day, leaving code names in backticks as they are. Not started in code or Figma; it needs Loren's go, since the code freeze is on. British spellings in the new code (`apps/web`, `apps/api`, `packages/engine`, `packages/contracts`), many in identifiers rather than copy: colour/colours (78), centre/centred/centres (33), catalogue (21), metres (4), behaviour (2), coloured (1), cancelled (1). Done means every word a person reads (UI copy, the bundle's words, Figma's text) is US English; identifiers change only where cheap and safe. The legacy app stays frozen.
 
 **G1. Remove the old app's grid units from the engine** (Loren, 2026-12-23: "there are no grids, anywhere"; design principle 19). Not started; it needs Loren's go. The new app has no grid on screen and doesn't snap to one: its maps, levels and stored areas are in feet, and the only snapping is a wall's end to another wall's. But the engine still carries the old app's grid underneath:

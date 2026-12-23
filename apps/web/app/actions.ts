@@ -42,9 +42,11 @@ export async function createWorldOnSystem(_: Outcome, f: FormData): Promise<Outc
 
 /** V1: New system: from a starting point, or from nothing; opens the new system's view. */
 export async function createSystem(_: Outcome, f: FormData): Promise<Outcome> {
-  const name = text(f, "name"), from = text(f, "from");
+  const name = text(f, "name"), from = text(f, "from"), measures = text(f, "measures");
   if (!name) return { error: "Please give the system a name." };
-  const r = await (await api()).designer.create({ name, ...(from && from !== "nothing" ? { from } : {}) });
+  const scratch = !from || from === "nothing";
+  if (scratch && measures !== "metric" && measures !== "imperial") return { error: "Please choose how it measures: metric or imperial." };
+  const r = await (await api()).designer.create({ name, ...(scratch ? { measures: measures as "metric" | "imperial" } : { from }) });
   if (!r.ok) return { error: r.error.message };
   revalidatePath("/systems");
   redirect(`/systems/${r.value.id}`);
@@ -124,6 +126,13 @@ export async function addSystemKind(systemId: string, name: string, revision: nu
 }
 export async function setSystemList(systemId: string, list: string, values: string[], revision: number): Promise<SystemOutcome> {
   return systemOutcome(systemId, await (await api()).designer.setList(systemId, list, values, revision));
+}
+/** V4a: imperial or metric, and one token's space in the system's unit. */
+export async function setSystemMeasurement(systemId: string, measures: "imperial" | "metric", revision: number): Promise<SystemOutcome> {
+  return systemOutcome(systemId, await (await api()).designer.setMeasurement(systemId, measures, revision));
+}
+export async function setSystemTokenSpace(systemId: string, value: number, revision: number): Promise<SystemOutcome> {
+  return systemOutcome(systemId, await (await api()).designer.setTokenSpace(systemId, value, revision));
 }
 export async function setKindFields(systemId: string, kind: string, fields: FieldIn[], revision: number): Promise<SystemOutcome> {
   return systemOutcome(systemId, await (await api()).designer.setFields(systemId, kind, fields, revision));

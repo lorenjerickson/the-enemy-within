@@ -39,6 +39,8 @@ export const WorldLists = z.object({
   damageTypes: z.array(z.string()),
   durations: z.array(z.string()),
   modifierTargets: z.array(z.tuple([z.string(), z.array(z.tuple([z.string(), z.string()]))])),
+  /** V4a: how the world's system measures, and one token's space in its unit (the map's scale step asks for it). */
+  measurement: z.object({ measures: z.enum(["imperial", "metric"]), unit: z.string(), weightUnit: z.string(), tokenSpace: z.number().nullable() }),
 });
 export type WorldLists = z.infer<typeof WorldLists>;
 

@@ -46,6 +46,8 @@ for (const [where, stores] of [
       assert.equal(lists.status, 200, JSON.stringify(lists.body));
       assert.deepEqual([lists.body.damageTypes.length, lists.body.durations], [13, ["minute", "hour", "day", "turn", "round", "short rest", "long rest"]]);
       assert.deepEqual(lists.body.modifierTargets.map((g: [string]) => g[0]), ["Attributes", "Skills", "Combat", "Rolls", "Movement"]);
+      // V4a: the map's scale step asks for one token's space, from the world's system (Turn of the Century: 5 ft).
+      assert.deepEqual(lists.body.measurement, { measures: "imperial", unit: "ft", weightUnit: "lb", tokenSpace: 5 });
       assert.deepEqual(home.body.facts, { hasSystem: true, locations: 0, locationsWithoutMap: 0, locationsLit: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 });
       assert.deepEqual(home.body.missing, ["location", "inhabitants", "characterCreation"], "a new world: no locations yet, first");
 

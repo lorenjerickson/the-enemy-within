@@ -12,10 +12,11 @@ type Loose = Record<string, unknown>;
 const clone = <T>(x: T): T => structuredClone(x);
 
 /** The platform's own concepts, with no rules: what "Nothing yet" starts from. */
-export function scratchBundle(id: string, name: string, platform: unknown): Bundle {
+export function scratchBundle(id: string, name: string, platform: unknown, measures: Measures = "imperial"): Bundle {
   return {
     $format: "wanderlust.system-bundle/0.1",
-    system: { id, name, version: "0.1.0", summary: "", requiresPlatform: clone(platform) },
+    // V4a: a system from nothing measures as its designer chose, and has no token's space until they set one.
+    system: { id, name, version: "0.1.0", summary: "", requiresPlatform: clone(platform), measures, tokenSpace: null },
     lists: { attribute: { values: [] }, skill: { byAttribute: {} } },
     kinds: { character: { extends: "platform:character", fields: { attributes: { type: "map<attribute, int>", default: 10 } } } },
     formulas: {},
@@ -577,6 +578,76 @@ export function withListValues(b: Bundle, list: string, next: string[]): { ok: t
 }
 
 /**
+ * V4a (Loren, 2026-12-23): a system declares a measurement system, imperial or metric. Its distances and weights are
+ * predefined from it, and everything built on it stores and calculates in its base unit (the foot or the meter, the
+ * pound or the kilogram). The other units are fixed multiples, used only to name an amount. No grids, anywhere.
+ */
+export type Measures = "imperial" | "metric";
+export const MEASUREMENT = {
+  imperial: {
+    unit: "ft", weightUnit: "lb",
+    distances: [{ name: "inches", unit: "in", base: 1 / 12 }, { name: "feet", unit: "ft", base: 1 }, { name: "yards", unit: "yd", base: 3 }, { name: "miles", unit: "mi", base: 5280 }],
+    weights: [{ name: "ounces", unit: "oz", base: 1 / 16 }, { name: "pounds", unit: "lb", base: 1 }, { name: "tons", unit: "ton", base: 2000 }],
+  },
+  metric: {
+    unit: "m", weightUnit: "kg",
+    distances: [{ name: "decimeters", unit: "dm", base: 0.1 }, { name: "meters", unit: "m", base: 1 }, { name: "kilometers", unit: "km", base: 1000 }],
+    weights: [{ name: "grams", unit: "g", base: 0.001 }, { name: "kilograms", unit: "kg", base: 1 }, { name: "metric tons", unit: "t", base: 1000 }],
+  },
+} as const;
+const FEET_PER_METER = 1 / 0.3048;
+/** The most a token's space can be: 100 ft, or 30 m. */
+const TOKEN_SPACE_MAX: Record<Measures, number> = { imperial: 100, metric: 30 };
+type SystemMeta = { measures?: Measures; tokenSpace?: number | null };
+const meta = (b: Bundle) => (b as unknown as { system: SystemMeta }).system;
+const TEW_META = (tew as unknown as { system: SystemMeta }).system;
+
+/**
+ * How a system measures. A system made before V4a reads Turn of the Century's (imperial, a token's space of 5 ft), as its
+ * lists do, and writes it on its next save; one from nothing has its designer's choice and no token's space until set.
+ */
+export function measurementOf(b: Bundle) {
+  const m = meta(b);
+  const measures: Measures = m.measures ?? TEW_META.measures ?? "imperial";
+  const tokenSpace = m.tokenSpace === undefined ? (m.measures ? null : TEW_META.tokenSpace ?? null) : m.tokenSpace;
+  const def = MEASUREMENT[measures];
+  return {
+    // Kept exact, so switching to metric and back gives the same space; a view rounds it (Loren, 2026-12-23).
+    measures, unit: def.unit, weightUnit: def.weightUnit, tokenSpace,
+    distances: def.distances.map((d) => ({ ...d })), weights: def.weights.map((w) => ({ ...w })),
+  };
+}
+
+const withMeta = (b: Bundle, patch: SystemMeta) => {
+  const out = clone(b);
+  const m = meta(b), now = measurementOf(b);
+  (out as unknown as { system: SystemMeta }).system = { ...meta(out), measures: now.measures, tokenSpace: m.tokenSpace === undefined ? now.tokenSpace : m.tokenSpace, ...patch };
+  return out;
+};
+
+/**
+ * The system measuring in `measures`. Its token's space, if set, keeps its size (5 ft becomes 1.52 m, and back again). It can
+ * change until a world plays on the system; no world plays on a designer's own system until sharing (V8), which locks it.
+ */
+export function withMeasurement(b: Bundle, measures: string): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
+  if (measures !== "imperial" && measures !== "metric") return { ok: false, problems: ["A system measures in imperial or metric."] };
+  const now = measurementOf(b);
+  if (now.measures === measures) return { ok: true, bundle: withMeta(b, {}) };
+  const t = meta(b).tokenSpace === undefined ? now.tokenSpace : meta(b).tokenSpace;
+  const tokenSpace = t == null ? null : measures === "metric" ? t / FEET_PER_METER : t * FEET_PER_METER;
+  return { ok: true, bundle: withMeta(b, { measures, tokenSpace }) };
+}
+
+/** The system with one token's space set, in its own unit: a number more than 0, up to 100 ft or 30 m. */
+export function withTokenSpace(b: Bundle, value: number): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
+  const m = measurementOf(b);
+  const max = TOKEN_SPACE_MAX[m.measures];
+  if (!Number.isFinite(value) || value <= 0) return { ok: false, problems: ["A character token's space is a number more than 0."] };
+  if (value > max) return { ok: false, problems: [`A character token's space is at most ${max} ${m.unit}.`] };
+  return { ok: true, bundle: withMeta(b, { tokenSpace: value }) };
+}
+
+/**
  * What a world's GM chooses from, from the world's system (V3b, question 6): its damage types, durations (the
  * platform's, then the system's) and what modifiers change, by group. Every world plays on Turn of the Century until
  * sharing (V8), so a GM sees the same choices as before; the editors read them from here, not from the code.
@@ -586,5 +657,6 @@ export function worldListsOf(b: Bundle) {
     damageTypes: listValues(b, "damageType"),
     durations: durationsOf(b),
     modifierTargets: modifierTargetsOf(b).map((g) => [g.group, g.targets.map((t) => [t.value, t.label] as [string, string])] as [string, [string, string][]]),
+    measurement: (({ measures, unit, weightUnit, tokenSpace }) => ({ measures, unit, weightUnit, tokenSpace }))(measurementOf(b)),
   };
 }
