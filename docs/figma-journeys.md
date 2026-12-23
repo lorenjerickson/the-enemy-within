@@ -1537,3 +1537,8 @@ Loren, 2026-12-23 07:19 UTC: "plan C1c". Plan only. Re-read: docs/domain-ownersh
 - While it's waiting, it can't be brought into a run, as before approval.
 - **Order of work:** (1) draw frame 5's addition (the player's page, the GM's "Waiting for your approval" row and Approve) for Loren's approval; (2) build on `slice/c1c-character-creation`; (3) checks, a walkthrough, one UX check; (4) "merge it"; (5) UW1 with Loren's test player account.
 - **Budget:** about 2.25 points, from the usage at the start.
+
+**Frames drawn for approval (2026-12-23), on the spine page beside 2b and 2c** (Figma version saved first):
+- **5b · Make your character** (3111:1388): the whole creature page in the player's view, with no world navigation or world guide; "Send to the GM"; under the intro, "Waiting for the GM to approve" and that a change after approval waits for the GM again.
+- **5c · Waiting for your approval** (3111:1607): the campaign's Characters, where a player's row reads "Rowan's character · … · Waiting for your approval" with **Approve**.
+- **The edge case, for Loren to confirm (in 5c's label):** a character already in a run when the player changes it stays in that run, and can't come into the next run until approved.
