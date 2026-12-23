@@ -612,29 +612,29 @@ export function measurementOf(b: Bundle) {
   const tokenSpace = m.tokenSpace === undefined ? (m.measures ? null : TEW_META.tokenSpace ?? null) : m.tokenSpace;
   const def = MEASUREMENT[measures];
   return {
-    measures, unit: def.unit, weightUnit: def.weightUnit, tokenSpace,
+    // Shown to a hundredth; kept exact, so switching to metric and back gives the same space.
+    measures, unit: def.unit, weightUnit: def.weightUnit, tokenSpace: tokenSpace == null ? null : Math.round(tokenSpace * 100) / 100,
     distances: def.distances.map((d) => ({ ...d })), weights: def.weights.map((w) => ({ ...w })),
   };
 }
 
 const withMeta = (b: Bundle, patch: SystemMeta) => {
   const out = clone(b);
-  const now = measurementOf(b);
-  (out as unknown as { system: SystemMeta }).system = { ...meta(out), measures: now.measures, tokenSpace: now.tokenSpace, ...patch };
+  const m = meta(b), now = measurementOf(b);
+  (out as unknown as { system: SystemMeta }).system = { ...meta(out), measures: now.measures, tokenSpace: m.tokenSpace === undefined ? now.tokenSpace : m.tokenSpace, ...patch };
   return out;
 };
-const tenth = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * The system measuring in `measures`. Its token's space, if set, keeps its size (5 ft becomes 1.5 m, to a tenth). It can
+ * The system measuring in `measures`. Its token's space, if set, keeps its size (5 ft becomes 1.52 m, and back again). It can
  * change until a world plays on the system; no world plays on a designer's own system until sharing (V8), which locks it.
  */
 export function withMeasurement(b: Bundle, measures: string): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
   if (measures !== "imperial" && measures !== "metric") return { ok: false, problems: ["A system measures in imperial or metric."] };
   const now = measurementOf(b);
   if (now.measures === measures) return { ok: true, bundle: withMeta(b, {}) };
-  const t = now.tokenSpace;
-  const tokenSpace = t == null ? null : tenth(measures === "metric" ? t / FEET_PER_METER : t * FEET_PER_METER);
+  const t = meta(b).tokenSpace === undefined ? now.tokenSpace : meta(b).tokenSpace;
+  const tokenSpace = t == null ? null : measures === "metric" ? t / FEET_PER_METER : t * FEET_PER_METER;
   return { ok: true, bundle: withMeta(b, { measures, tokenSpace }) };
 }
 
@@ -644,7 +644,7 @@ export function withTokenSpace(b: Bundle, value: number): { ok: true; bundle: Bu
   const max = TOKEN_SPACE_MAX[m.measures];
   if (!Number.isFinite(value) || value <= 0) return { ok: false, problems: ["One token's space is a number more than 0."] };
   if (value > max) return { ok: false, problems: [`One token's space is at most ${max} ${m.unit}.`] };
-  return { ok: true, bundle: withMeta(b, { tokenSpace: tenth(value) }) };
+  return { ok: true, bundle: withMeta(b, { tokenSpace: Math.round(value * 100) / 100 }) };
 }
 
 /**

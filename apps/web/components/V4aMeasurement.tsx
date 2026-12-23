@@ -7,7 +7,7 @@ import { setSystemMeasurement, setSystemTokenSpace } from "../app/actions";
 
 const card = "flex flex-col gap-2 rounded-[8px] border border-line bg-surface-1 px-4 py-3";
 const chip = "rounded-[4px] bg-surface-3 px-1.5 py-0.5 text-small text-fg-muted";
-const amount = (n: number) => (n >= 1000 ? n.toLocaleString("en-US") : String(Math.round(n * 1000) / 1000));
+const amount = (n: number) => (n >= 1000 ? n.toLocaleString("en-US") : [12, 16].includes(Math.round(1 / n)) ? `1/${Math.round(1 / n)}` : String(n));
 /** What the token's space is the space of, in the designer's and the GM's words. */
 export const TOKEN_SPACE_LABEL = "One token takes up";
 
@@ -26,16 +26,19 @@ export function Measurement({ system }: { system: SystemView }) {
   const [problems, setProblems] = useState<string[]>([]);
   const [status, setStatus] = useState("");
   const [saving, start] = useTransition();
+  // Focus goes back where the designer was once the save is done (the buttons are disabled while it runs).
+  const [focusId, setFocusId] = useState<string | null>(null);
+  useEffect(() => { if (!saving && focusId) { document.getElementById(focusId)?.focus(); setFocusId(null); } }, [saving, focusId]);
   const saved = (r: { view?: SystemView; problems?: string[] }, said: string) => {
     if (r.view) { setView(r.view); setSpace(r.view.measurement.tokenSpace == null ? "" : String(r.view.measurement.tokenSpace)); setProblems([]); setStatus(said); router.refresh(); }
     else { setStatus(""); setProblems(r.problems ?? ["That change couldn't be saved."]); }
   };
-  const change = () => start(async () => saved(await setSystemMeasurement(view.id, other, view.revision), `${view.name} measures in ${other} now.`));
-  const setToken = () => start(async () => {
+  const change = () => { setFocusId("measurement-change"); start(async () => saved(await setSystemMeasurement(view.id, other, view.revision), `${view.name} measures in ${other} now.`)); };
+  const setToken = () => { setFocusId("token-space"); start(async () => {
     const n = Number(space);
     if (space.trim() === "" || !Number.isFinite(n)) { setStatus(""); setProblems(["One token's space is a number more than 0."]); return; }
     saved(await setSystemTokenSpace(view.id, n, view.revision), `Saved: one token takes up ${n} ${m.unit}. GMs are asked for that space when they set a map's scale.`);
-  });
+  }); };
   const units = (title: string, xs: { name: string; unit: string; base: number }[], base: string) => (
     <div className="flex min-w-0 flex-1 flex-col">
       <h3 className="m-0 text-small text-fg-secondary">{title}</h3>
@@ -50,19 +53,19 @@ export function Measurement({ system }: { system: SystemView }) {
     </div>
   );
   return (
-    <section aria-labelledby="measurement-h" className={card}>
+    <section aria-labelledby="measurement-h" className={`@container ${card}`}>
       <h2 id="measurement-h" className="m-0 text-body-strong text-fg">Measurement</h2>
       <div className="flex items-center justify-between gap-3">
         <span className="text-body text-fg">{view.name} measures in {m.measures}: its distances and weights</span>
-        <Button kind="secondary" onClick={change} disabled={saving} aria-label={`Change to ${other}`}>Change</Button>
+        <Button id="measurement-change" kind="secondary" onClick={change} disabled={saving} aria-label={`Change to ${other}`}>Change</Button>
       </div>
-      <div className="flex flex-col gap-4 sm:flex-row">
+      <div className="flex flex-col gap-4 @md:flex-row">
         {units("Distances", m.distances, m.unit)}
         {units("Weights", m.weights, m.weightUnit)}
       </div>
       <form className="flex flex-wrap items-center gap-2 pt-1" onSubmit={(e) => { e.preventDefault(); setToken(); }}>
         <label htmlFor="token-space" className="text-body text-fg">{TOKEN_SPACE_LABEL}</label>
-        <Input id="token-space" inputMode="decimal" value={space} onChange={(e) => setSpace(e.target.value)} className="w-[88px]" aria-describedby="token-space-note" />
+        <div className="w-[88px]"><Input id="token-space" inputMode="decimal" value={space} onChange={(e) => setSpace(e.target.value)} aria-describedby="token-space-note" /></div>
         <span className="text-body text-fg">{m.unit}</span>
         <Button kind="secondary" type="submit" disabled={saving}>Save</Button>
       </form>
