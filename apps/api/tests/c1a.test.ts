@@ -40,11 +40,23 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const changed = await t0.call(`${w}/characters/${quill.id}`, loren, { method: "PATCH", ifMatch: quill.revision, json: { fields: { name: "Harbormaster Quill" } } });
       assert.equal(changed.status, 200, JSON.stringify(changed.body));
 
-      // A campaign reads the world's character through its pinned world version.
+      // C1b: placed at a world location, as a creature is; the list says where.
+      const ward = (await t0.call(`${w}/locations`, loren, { method: "POST", json: { fields: { name: "Harbor Ward", description: "", parent: null } } })).body;
+      const ground = (await t0.call(`${w}/levels`, loren, { method: "POST", json: { fields: { name: "Ground floor", location: ward.id }, place: null } })).body;
+      const put = await t0.call(`${w}/placements`, loren, { method: "POST", json: { fields: { level: ground.id, at: { x: 10, y: 10 }, character: quill.id } } });
+      assert.equal(put.status, 201, JSON.stringify(put.body));
+      assert.deepEqual(((await t0.call(`${w}/characters`, loren)).body as Character[]).map((x) => x.placedAt), [["Harbor Ward"]]);
+
+      // A campaign reads the world's character, and where it's placed, through its pinned world version.
       await t0.call(`${w}/versions`, loren, { method: "POST", json: {} });
       const c = `${w}/campaigns/${(await t0.call(`${w}/campaigns`, loren, { method: "POST", json: { name: "The Drowned Bell" } })).body.id}`;
       const inCampaign = (await t0.call(`${c}/characters`, loren)).body as Character[];
-      assert.deepEqual(inCampaign.map((x) => [x.fields.name, x.origin]), [["Harbormaster Quill", "world"]]);
+      assert.deepEqual(inCampaign.map((x) => [x.fields.name, x.origin, x.placedAt]), [["Harbormaster Quill", "world", ["Harbor Ward"]]]);
+      // And its own one-off, never the world's.
+      await t0.call(`${c}/characters`, loren, { method: "POST", json: { fields: { name: "Tam the ferryman", creature: human.id, rank: null } } });
+      assert.deepEqual(((await t0.call(`${c}/characters`, loren)).body as Character[]).map((x) => [x.fields.name, x.origin, x.placedAt]).sort(),
+        [["Harbormaster Quill", "world", ["Harbor Ward"]], ["Tam the ferryman", "campaign", []]]);
+      assert.deepEqual(((await t0.call(`${w}/characters`, loren)).body as Character[]).map((x) => x.fields.name), ["Harbormaster Quill"]);
 
       // Not on a creature of the world: refused, saying why.
       const bad = await t0.call(`${w}/characters`, loren, { method: "POST", json: { fields: { name: "Nobody", creature: master.id, rank: null, own: {} } } });

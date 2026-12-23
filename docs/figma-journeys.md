@@ -1480,3 +1480,5 @@ Loren, 2026-12-23 05:53 UTC: "C1b is next". This replaces the C1b bullet above w
 
 **One question:**
 1. **Unplaced characters at the party's start.** The campaign map's panel says "The campaign's characters with no place of their own start in the party's start", but the run's tokens don't do that (F6P9: the GM places each player's character in play). With every world character now in every campaign, that sentence would mean dozens of characters at the party's start. *Recommendation: correct the sentence to what the code does: a character is on a map only where it's placed.*
+
+**Approved** (Loren, 2026-12-23 06:19 UTC: "agreed", on correcting the party-start sentence, then "go"). Budget: about 1 point; stop and ask before more.

@@ -174,9 +174,10 @@ class PartsRoutes {
     }
     if (sp.kind === "placement") {
       if (Boolean(f.creature) === Boolean(f.character)) throw invalid("A placement is of one creature or one character: choose one.");
-      if (f.character && s.level !== "campaign") throw invalid("A world places creatures: place characters in a campaign.");
+      // C1b: a world places its characters as it places creatures (World + overlay; a campaign may move them).
+      if (f.character && s.level !== "campaign" && s.level !== "world") throw invalid("Place characters in the world or a campaign.");
       const of = f.creature ? await this.repos.authoring.get(s, "creature", f.creature as ArtifactId) : await this.repos.authoring.get(s, "character", f.character as ArtifactId);
-      if (!of) throw invalid(f.creature ? "There's no such creature here." : "There's no such character in this campaign.");
+      if (!of) throw invalid(f.creature ? "There's no such creature here." : "There's no such character here.");
     }
     if (sp.kind === "discovery_placement") {
       const d = await this.repos.authoring.get(s, "discovery", f.discovery as ArtifactId);

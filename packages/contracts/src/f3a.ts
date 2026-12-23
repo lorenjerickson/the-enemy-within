@@ -54,6 +54,8 @@ export const Character = z.object({
   abilities: Abilities,
   /** Its gear: its own, or its creature's equipment (each slot's item, one of it, with nothing inside). */
   gear: Gear,
+  /** C1b: in a list, the locations where it's placed, as this scope sees them (empty: not placed). */
+  placedAt: z.array(z.string()).optional(),
 });
 export type Character = z.infer<typeof Character>;
 

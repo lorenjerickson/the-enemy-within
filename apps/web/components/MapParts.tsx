@@ -591,7 +591,7 @@ function NoteText({ value, onCommit }: { value: string; onCommit: (s: string) =>
 }
 
 /** F4e: who can be placed: the world's creatures, and in a campaign its characters. */
-export type CastMember = { id: string; name: string; kind: "creature" | "character" };
+export type CastMember = { id: string; name: string; kind: "creature" | "character"; /** C1b: a campaign's own one-off. */ own?: boolean };
 
 /** F4e: a token's mark: a disc with its initials, its name under it. Also drawn on a run's map. */
 export function TokenMark({ at, name, perFoot, stroke, font, picked, party }: {
@@ -725,8 +725,8 @@ export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoo
       )}
     </li>
   );
-  const group = (kind: CastMember["kind"], label: string) => {
-    const of = cast.filter((c) => c.kind === kind);
+  const group = (kind: CastMember["kind"], label: string, own?: boolean) => {
+    const of = cast.filter((c) => c.kind === kind && (own === undefined || !!c.own === own));
     return of.length ? <optgroup label={label}>{of.map((c) => <option key={c.id} value={`${kind}:${c.id}`}>{c.name}</option>)}</optgroup> : null;
   };
   return (
@@ -737,7 +737,8 @@ export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoo
           <p className="actions">
             <label className="inline">Who <select value={who} onChange={(e) => { setWho(e.target.value); const c = cast.find((x) => `${x.kind}:${x.id}` === e.target.value); if (c && tool?.kind === "placement") onTool({ kind: "placement", of: { kind: c.kind, id: c.id } }); }}>
               {!cast.length && <option value="">(No creatures yet)</option>}
-              {group("character", "This campaign's characters")}
+              {group("character", "The world's characters", false)}
+              {campaign && group("character", "This campaign's characters", true)}
               {group("creature", "Creatures")}
             </select></label>
             <button type="button" className={tool?.kind === "placement" ? "" : "secondary"} disabled={!picked} onClick={() => picked && onTool({ kind: "placement", of: { kind: picked.kind, id: picked.id } })}>Place</button>
@@ -747,7 +748,7 @@ export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoo
           {tool?.kind === "placement" && <p className="muted">Click where {picked?.name ?? "it"} starts. Click again to place another. Choose one to drag it somewhere else.</p>}
           {tool?.kind === "party" && <p className="muted">Drag out where the party starts.</p>}
           {tool?.kind !== "placement" && tool?.kind !== "party" && (
-            <p className="muted">A run&apos;s tokens start here.{campaign ? " The campaign's characters with no place of their own start in the party's start." : " A campaign places its characters, and the party's start is where those with no place of their own start."}</p>
+            <p className="muted">A run&apos;s tokens start here. A character is on a map only where it&apos;s placed.{campaign ? " Moving a world character here changes it for this campaign only; the world's placement stays as it is." : ""}</p>
           )}
         </>
       )}
