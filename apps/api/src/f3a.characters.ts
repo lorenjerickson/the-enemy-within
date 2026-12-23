@@ -86,7 +86,7 @@ export const linksOf = (creature: string, rank: string | null, own: OwnFields): 
 export function materialize(creature: CreatureFields, own: OwnFields): OwnFields {
   const { name: _n, playable: _p, equipment, ...rest } = creature;
   const copied = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== null)) as OwnFields;
-  return { ...copied, equipment, gear: fromEquipment(equipment), ...own };
+  return { ...copied, equipment, gear: fromEquipment(own.equipment ?? equipment), ...own };
 }
 
 /** What's stored for these own values: each field, null where the creature's is used again. */
