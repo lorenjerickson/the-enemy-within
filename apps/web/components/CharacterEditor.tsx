@@ -201,7 +201,7 @@ export function CharacterEditor({ scope, base, url, initial, creatures, ranks, p
       <fieldset disabled={busy}>
         <label>Name <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} autoFocus={!initial} /></label>
         <div className="row">
-          <label>Creature
+          <label>{scope.campaignId ? "Creature" : "Built on"}
             <select value={form.creature} onChange={(e) => setForm({ ...form, creature: e.target.value })}>
               {creatures.map((c) => <option key={c.id} value={c.id}>{c.fields.name}</option>)}
             </select>

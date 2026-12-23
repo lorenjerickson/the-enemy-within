@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buttonClasses } from "@wanderlust/ui";
 import { notFound } from "next/navigation";
 import { api, must } from "../lib/api";
 import { draftsAt, liveUrl, worldImages, type Place } from "../lib/scope";
@@ -24,7 +25,9 @@ export async function CharactersPage({ p }: { p: Place }) {
         </>
       )}
       {!p.scope.campaignId && <p className="muted">The world&apos;s characters. Every campaign on {p.worldName} can use them.</p>}
-      <p className="actions"><Link className="button" href={`${p.base}/characters/new`}>{p.scope.campaignId ? "Add character" : "New character"}</Link></p>
+      <p className="actions">{p.scope.campaignId
+        ? <Link className="button" href={`${p.base}/characters/new`}>Add character</Link>
+        : <Link className={buttonClasses("primary")} href={`${p.base}/characters/new`}>New character</Link>}</p>
       {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} /> : characters.length ? (
         <ul className="cards">
           {characters.map((c) => (
@@ -66,6 +69,7 @@ export async function CharacterPage({ p, id }: { p: Place; id: string | null }) 
     <section>
       <p className="crumbs"><Link href={`${p.base}/characters`}>{p.campaignName ?? p.worldName}: characters</Link></p>
       <h2>{character ? character.fields.name : "New character"}</h2>
+      {!p.scope.campaignId && !character && <p className="muted">Built on a creature from the Bestiary: it takes the creature&apos;s values unless you give it its own. Every campaign on {p.worldName} can use it.</p>}
       {p.scope.runId && character && (
         <p className="muted">{character.origin === "run" ? "Made in this run." : character.origin === "changed-here" ? "Changed in this run; the campaign's is unchanged." : "As the campaign has it. Changes here are this run's only."}</p>
       )}
