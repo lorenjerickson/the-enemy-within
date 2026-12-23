@@ -1531,3 +1531,9 @@ Loren, 2026-12-23 07:19 UTC: "plan C1c". Plan only. Re-read: docs/domain-ownersh
 - **Size:** about 2 points for C1c (it was 1.5). That covers the approval mark and the GM's Approve, the run refusing an unapproved character, and their tests. Frame 5's addition becomes the player's page plus the GM's "Waiting for your approval" row, about 0.25 points, drawn first for approval. UW1 stays at about 0.5 points.
 
 **One question left:** does a change the player makes after approval need approving again? *Recommendation: no. Approval is once, before first play, and the GM can see and change the character any time.*
+
+**Loren, 2026-12-23 07:56 UTC:** "reapproval required", "go".
+- A change the **player** makes after approval puts the character back to "Waiting for your approval", and the GM approves it again. A change the GM makes doesn't need approving.
+- While it's waiting, it can't be brought into a run, as before approval.
+- **Order of work:** (1) draw frame 5's addition (the player's page, the GM's "Waiting for your approval" row and Approve) for Loren's approval; (2) build on `slice/c1c-character-creation`; (3) checks, a walkthrough, one UX check; (4) "merge it"; (5) UW1 with Loren's test player account.
+- **Budget:** about 2.25 points, from the usage at the start.
