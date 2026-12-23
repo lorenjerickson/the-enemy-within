@@ -270,6 +270,16 @@ systems, not add to that problem." No more code until these are fulfilled:
   - (8) The converted space shows to a hundredth (1.52 m), so a round trip is exact; frame 10 shows 1.5 m.
   - Before V8, a system with no token's space must be refused at sharing (the GM side falls back to 5 in the system's unit).
 
+**C1. A world's characters, and character creation, as the journeys draw them** (Loren, 2026-12-23 03:30 UTC, on the world's Characters page: "why does this screen not allow me to create a creature? it's only professions? wth?"). Not started; it needs Loren's go and a plan.
+- **Today:** the world's "Characters" entry holds only professions and ranks (`lib/nav.ts` worldNav). Creatures are made in the world's Bestiary. Characters are made only in a campaign (Campaign › Characters › Catalog), because they're stored per campaign (F3a).
+- **The approved journeys** (docs/figma-journeys.md, "From nothing to your first session"):
+  - the world home has a tile for "characters and creatures" and one for "character creation" (frame 2);
+  - Character creation is its own screen: "the steps a player follows, and a preview as a player will see it" (frame 5);
+  - a campaign's Cast is "the world's characters, each with its role in this campaign" (frame 8).
+  So characters belong to the world, and a campaign casts them.
+- **The gap:** world-level characters, a Characters page in the world with "New character" (and a way to the Bestiary for creatures), Character creation as its own entry (professions and ranks under it), and the campaign's Cast picking from the world.
+- **Size:** a quick relabel ("Characters" → "Character creation", with links to the Bestiary and to a campaign's characters) is about a quarter of a point. World-level characters with the Cast is a slice of its own (moving characters from campaign to world touches storage, contracts, the API and the run's tokens), about 3 points; it needs the old app checked first (it's the spec) and Loren's OK on any difference.
+
 **TE1. An editor's hidden tab says why it won't save** (Loren, 2026-12-23 03:26 UTC: "the add creature button in that flow does nothing"). Not started; it needs Loren's go. The cause: the tabbed editor keeps every tab in one form, hidden but not removed. A required or out-of-range field on a hidden tab (the creature's empty Name, on Description) makes the browser refuse the submit without showing anything ("An invalid form control … is not focusable" in the console). The fix is in `packages/ui` TabbedEditor, for every tabbed editor: switch to the first failing field's tab, focus it, and let the browser show its message. About a quarter of a point.
 
 **TE2. Discoveries are a tab** (Loren, 2026-12-23 03:29 UTC: "Discoveries on a creature should be a tab like description, artwork, attributes, etc."). Not started; it needs Loren's go, after TE1, since both touch the tabbed editor.
