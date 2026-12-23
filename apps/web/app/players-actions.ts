@@ -26,6 +26,14 @@ export async function invitePlayer(w: string, c: string, _: Outcome, f: FormData
   return { done: r.value.sent ? `Invited ${who}. The email is on its way.` : `Invited ${who}, but the email didn't go out: share their Join link below.` };
 }
 
+/** C1c: the GM approves a player's character, from the campaign's Characters. */
+export async function approveCharacter(w: string, c: string, _: Outcome, f: FormData): Promise<Outcome> {
+  const r = await (await api()).world(w).campaign(c).players.approve(text(f, "userId"));
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(`/worlds/${w}/campaigns/${c}/characters`);
+  return { done: "Approved." };
+}
+
 export async function withdrawPlayer(w: string, c: string, _: Outcome, f: FormData): Promise<Outcome> {
   const r = await (await api()).world(w).campaign(c).players.withdraw(text(f, "userId"));
   if (!r.ok) return { error: r.error.message };

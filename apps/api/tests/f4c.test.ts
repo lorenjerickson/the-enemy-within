@@ -215,6 +215,8 @@ for (const [where, stores] of [
       await t.call(`${ca}/my-character/roll`, wp, { method: "POST", json: { creature: hero.id } });
       const made = await t.call(`${ca}/my-character`, wp, { method: "POST", json: { name: "Wren", creature: hero.id, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null } });
       assert.ok(made.status < 300, JSON.stringify(made.body));
+      const wpUser = (await t.call(`${ca}/players`, t.loren)).body.players.find((x: any) => x.email === "wren@example.test").userId;
+      await t.call(`${ca}/players/${wpUser}/approve`, t.loren, { method: "POST", json: {} }); // C1c
       assert.equal((await t.call(`${ca}/my-character/runs/${run}/join`, wp, { method: "POST", json: {} })).status, 200);
       // F6P9 (the old app): she's not on the map until the GM places her in the green start area, once the session begins.
       const unplaced = (await t.call(`${ca}/runs/${run}/sight`, wp)).body;

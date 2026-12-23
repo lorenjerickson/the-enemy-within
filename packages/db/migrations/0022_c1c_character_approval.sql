@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_player" ADD COLUMN "character_approved_at" timestamp with time zone;

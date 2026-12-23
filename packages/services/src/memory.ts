@@ -210,7 +210,7 @@ export function inMemoryRepositories() {
     const key = `${scope.campaignId}:${scope.userId}`, r = rolls.get(key);
     return {
       characterId: p.characterId ?? null, healthDice: r?.dice ?? null, healthRolls: r ? [...r.rolls] : null,
-      invitedAt: p.invitedAt, joinedAt: p.joinedAt, healthRolledAt: r?.at ?? null, characterMadeAt: made.get(key) ?? null,
+      invitedAt: p.invitedAt, joinedAt: p.joinedAt, healthRolledAt: r?.at ?? null, characterMadeAt: made.get(key) ?? null, characterApprovedAt: p.characterApprovedAt ?? null,
       stash: { ...(tavernOf(p)?.stash ?? stashes.get(key) ?? {}) }, runId: tavernOf(p)?.runId ?? null, runJoinedAt: tavernOf(p)?.runJoinedAt ?? null, invitedTo: p.invitedTo ? { ...p.invitedTo } : null,
     };
   };
@@ -307,6 +307,13 @@ export function inMemoryRepositories() {
       if (p.joinedAt) throw refused("joined", "They've already joined.");
       p.withdrawnAt = new Date();
     },
+    async approveCharacter(scope: CampaignScope, userId: UserId) {
+      asGm(scope);
+      campaignOf(scope);
+      const p = players.get(scope.campaignId)?.get(userId);
+      if (!p || p.withdrawnAt || !p.characterId) throw refused("no-character", "They haven't made a character in this campaign yet.");
+      p.characterApprovedAt = new Date();
+    },
     async campaignPlayers(scope: CampaignScope) {
       asGm(scope);
       campaignOf(scope);
@@ -373,6 +380,7 @@ export function inMemoryRepositories() {
         writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
         t.loadouts.push({ campaignId: scope.campaignId, artifactId: a.id });
       }
+      p.characterApprovedAt = null;
       p.characterId = a.id;
       rolls.set(key, { ...t.health, rolls: [...t.health.rolls] });
       made.set(key, t.madeAt);
@@ -395,6 +403,7 @@ export function inMemoryRepositories() {
       const prev = latestIn(layer.id, a.id);
       revisions.push({ worldId: a.worldId, artifactId: a.id, layer: layer.id, number: base + 1, fields: { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, gmFields: prev?.gmFields ?? null, tombstone: false });
       if (change.links) writeLinks(a.worldId, layer.id, a.id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
+      p.characterApprovedAt = null; // C1c: a player's change waits for the GM again
       if (change.stash) { const t = tavernOf(p); if (t) t.stash = Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)); }
       return forPlayer(scope, fold(scope, a)!);
     },
@@ -420,6 +429,7 @@ export function inMemoryRepositories() {
       if (r.status === "ended") throw refused("ended", "That run has ended.");
       if (t.runId) throw refused("in-a-run", "Your character is in another run: leave it first.");
       if (p.invitedTo?.runId !== runId) throw refused("not-invited", "You haven't been invited to play in that run.");
+      if (!p.characterApprovedAt) throw refused("not-approved", "Your character is waiting for the GM to approve it.");
       Object.assign(t, { campaignId: scope.campaignId, runId, runJoinedAt: new Date() });
       p.invitedTo = null;
       return placeOf(scope, p);

@@ -328,10 +328,16 @@ export function postgresRepositories(pool: pg.Pool) {
       if (p.joined_at) throw refused("joined", "They've already joined.");
       await c.query("UPDATE campaign_player SET withdrawn_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, userId]);
     }),
+    approveCharacter: (s: CampaignScope, userId: UserId) => scoped(s, async (c) => {
+      await asGm(c, s);
+      const p = isId(userId) ? (await c.query("SELECT character_id FROM campaign_player WHERE campaign_id = $1 AND user_id = $2 AND withdrawn_at IS NULL", [s.campaignId, userId])).rows[0] : undefined;
+      if (!p?.character_id) throw refused("no-character", "They haven't made a character in this campaign yet.");
+      await c.query("UPDATE campaign_player SET character_approved_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, userId]);
+    }),
     campaignPlayers: (s: CampaignScope) => scoped(s, async (c) => {
       await asGm(c, s);
       return (await c.query("SELECT * FROM campaign_player WHERE campaign_id = $1 ORDER BY invited_at, user_id", [s.campaignId])).rows
-        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at, characterId: r.character_id,
+        .map((r): CampaignPlayerRow => ({ userId: r.user_id, invitedBy: r.invited_by, invitedAt: r.invited_at, joinedAt: r.joined_at, withdrawnAt: r.withdrawn_at, characterId: r.character_id, characterApprovedAt: r.character_approved_at ?? null,
           invitedTo: r.run_id ? { runId: r.run_id, mode: r.character_mode ?? "either", at: r.run_joined_at } : null }));
     }),
     invitedTo: (user: UserId) => ctx({ userId: user }, async (c) =>
@@ -382,7 +388,7 @@ export function postgresRepositories(pool: pg.Pool) {
         await writeLinks(c, s, layer, id, input.links ?? [], []);
         await c.query("INSERT INTO character_loadout (world_id, character_id, campaign_id, artifact_id) VALUES ($1, $2, $3, $4)", [s.worldId, tid, s.campaignId, id]);
       }
-      await c.query(`UPDATE campaign_player SET character_id = $3, character_made_at = $4, health_dice = $5, health_rolls = $6, health_rolled_at = $7
+      await c.query(`UPDATE campaign_player SET character_approved_at = NULL, character_id = $3, character_made_at = $4, health_dice = $5, health_rolls = $6, health_rolled_at = $7
         WHERE campaign_id = $1 AND user_id = $2`, [s.campaignId, s.userId, id, t.made_at, t.health_dice, t.health_rolls, t.health_rolled_at]);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),
@@ -402,6 +408,8 @@ export function postgresRepositories(pool: pg.Pool) {
       await writeRevision(c, s, id, layer, base + 1, { ...(prev?.fields ?? {}), ...(change.fields ?? {}) }, prev?.gm_fields ?? null);
       if (change.links) await writeLinks(c, s, layer, id, [...change.links, ...f.links.filter((l) => l.gmOnly)], f.links);
       // F6a1b: the Tavern stash is the character's, whichever campaign it's in.
+      // C1c: a player's change waits for the GM again (Loren: "reapproval required").
+      await c.query("UPDATE campaign_player SET character_approved_at = NULL WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId]);
       if (change.stash) await c.query("UPDATE player_character SET stash = $2 FROM character_loadout l WHERE l.character_id = player_character.id AND l.artifact_id = $1",
         [id, JSON.stringify(Object.fromEntries(Object.entries(change.stash).filter(([, n]) => n > 0)))]);
       return forPlayer(s, (await getIn(c, s, id))!);
@@ -426,6 +434,7 @@ export function postgresRepositories(pool: pg.Pool) {
       if (r.status === "ended") throw refused("ended", "That run has ended.");
       if (t.run_id) throw refused("in-a-run", "Your character is in another run: leave it first.");
       if (p.run_id !== run) throw refused("not-invited", "You haven't been invited to play in that run.");
+      if (!p.character_approved_at) throw refused("not-approved", "Your character is waiting for the GM to approve it.");
       await c.query("UPDATE player_character SET campaign_id = $2, run_id = $3, run_joined_at = now() WHERE id = $1", [t.id, s.campaignId, run]);
       await c.query("UPDATE campaign_player SET run_id = NULL, run_joined_at = NULL, character_mode = NULL WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId]);
       return placeOf(await myRow(c, s));
@@ -668,7 +677,7 @@ export function postgresRepositories(pool: pg.Pool) {
   };
   const placeOf = (p: Record<string, any>): PlayerPlace => ({
     characterId: p.character_id ?? null, healthDice: p.health_dice ?? null, healthRolls: p.health_rolls ?? null,
-    invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null,
+    invitedAt: p.invited_at, joinedAt: p.joined_at ?? null, healthRolledAt: p.health_rolled_at ?? null, characterMadeAt: p.character_made_at ?? null, characterApprovedAt: p.character_approved_at ?? null,
     stash: { ...(p.tavern_stash ?? p.stash ?? {}) }, runId: p.tavern_run_id ?? null, runJoinedAt: p.tavern_run_joined_at ?? null,
     invitedTo: p.run_id ? { runId: p.run_id, mode: p.character_mode ?? "either", at: p.run_joined_at } : null,
   });

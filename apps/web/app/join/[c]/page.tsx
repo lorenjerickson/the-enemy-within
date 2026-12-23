@@ -50,6 +50,8 @@ export default async function Join({ params }: { params: Promise<{ c: string }> 
           {mine?.character && (
             <article className="made-character">
               <h2>{mine.character.fields.name}</h2>
+              {/* C1c (frame 5b): the GM approves a character before it plays, and again after the player changes it. */}
+              {!mine.approved && <p className="text-warning">Waiting for the GM to approve. If you change your character after it's approved, it waits for the GM again.</p>}
               <p>{mine.character.card}</p>
               {mine.health && <p>Health {mine.health.total} <span className="muted">(you rolled {mine.health.rolls.join(" + ")} on {mine.health.dice})</span></p>}
               {mine.character.sheet.description && <p>{mine.character.sheet.description}</p>}

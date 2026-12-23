@@ -302,6 +302,8 @@ export function wanderlustClient(o: ClientOptions) {
         list: () => call("GET", `${base}/players`, CampaignPlayers),
         invite: (who: InvitePlayer) => call("POST", `${base}/players`, InvitedPlayer, who),
         withdraw: (userId: string) => call("DELETE", `${base}/players/${id(userId)}`, null),
+        /** C1c: the GM approves a player's character here. */
+        approve: (userId: string) => call("POST", `${base}/players/${id(userId)}/approve`, null),
       },
       /** F3c2a: a joined player making their character: what they choose from, their health roll, making it. */
       myCharacter: {

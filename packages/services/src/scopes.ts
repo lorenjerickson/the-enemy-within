@@ -10,6 +10,8 @@ export type RunSummary = { id: RunId; campaignId: CampaignId; name: string; stat
 
 /** F3c: one of a campaign's players (invited by its GM; joined once they accept; withdrawn if the GM took it back). */
 export type CampaignPlayerRow = { userId: UserId; invitedBy: UserId; invitedAt: Date; joinedAt: Date | null; withdrawnAt: Date | null; characterId?: ArtifactId | null;
+  /** C1c: when the GM approved their character here (null: waiting for the GM). */
+  characterApprovedAt?: Date | null;
   /** F6a1: the run their character is in now (one at a time), and since when. */
   runId?: RunId | null; runJoinedAt?: Date | null;
   /** F6a1b: the run they're invited to play in (pending until their character joins it), and how it comes. */
@@ -20,6 +22,8 @@ export type PlayerPlace = {
   characterId: ArtifactId | null; healthDice: string | null; healthRolls: number[] | null;
   /** F3c2b: the times for the character's short history. */
   invitedAt: Date; joinedAt: Date | null; healthRolledAt: Date | null; characterMadeAt: Date | null;
+  /** C1c: when the GM approved their character (null: waiting for the GM). Only an approved character is admitted to a run. */
+  characterApprovedAt: Date | null;
   /** The Tavern stash: what they've taken out of their character's gear, by item, kept for putting back. */
   stash: Record<string, number>;
   /** F6a1: the run their character is in now, and since when (null: none). */
@@ -91,6 +95,8 @@ export interface ScopesRepository {
   invitePlayer(scope: CampaignScope, user: UserId, toRun?: RunInvitation): Promise<void>;
   /** F3c: the GM takes back an invitation not yet accepted; refused ("joined") once they've joined. GM only. */
   withdrawPlayer(scope: CampaignScope, user: UserId): Promise<void>;
+  /** C1c: the GM approves a player's character in this campaign, so it can be admitted to a run; refused ("no-character") without one. GM only. */
+  approveCharacter(scope: CampaignScope, user: UserId): Promise<void>;
   /** F3c: the campaign's players, for its GM, oldest invitation first. */
   campaignPlayers(scope: CampaignScope): Promise<CampaignPlayerRow[]>;
   /** F3c: the campaigns this user is invited to or has joined, in any world (not withdrawn), by campaign name. */

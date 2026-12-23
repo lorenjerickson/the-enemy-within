@@ -43,6 +43,8 @@ const playerView = (base: string, campaignId: string, p: CampaignPlayerRow, a: A
   joinedAt: p.joinedAt?.toISOString() ?? null,
   link: joinLink(base, campaignId),
   characterName: null,
+  characterId: p.characterId ?? null,
+  approved: !!p.characterApprovedAt,
 });
 
 @Controller("worlds/:w/campaigns/:c/players")
@@ -108,6 +110,14 @@ export class CampaignPlayersController {
   @Needs({ changes: true })
   async withdraw(@Req() req: unknown, @Param("user") user: string) {
     await this.repos.scopes.withdrawPlayer(this.scope(req), user as UserId);
+  }
+
+  /** C1c: the GM approves a player's character, so it can be admitted to a run. */
+  @Post(":user/approve")
+  @HttpCode(204)
+  @Needs({ changes: true })
+  async approve(@Req() req: unknown, @Param("user") user: string) {
+    await this.repos.scopes.approveCharacter(this.scope(req), user as UserId);
   }
 }
 
@@ -253,6 +263,7 @@ export class MyCharacterController {
       character: f ? characterView(f, await campaignWorld(this.repos, s)) : null,
       items: f ? (await this.repos.authoring.list(s, "item")).map(itemView) : [],
       stash: await this.stashOf(s, place.stash),
+      approved: !!place.characterApprovedAt,
     };
   }
 

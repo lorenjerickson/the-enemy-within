@@ -254,12 +254,30 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       assert.ok(made.status < 300, JSON.stringify(made.body));
       assert.equal((await t0.call(`${c}/runs/${r1}/my-party`, ada)).status, 403, "not in the run yet");
 
+      // C1c: only a character the GM approved is admitted to a run.
+      assert.equal((await t0.call(mine, ada)).body.approved, false);
+      const unapproved = await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
+      assert.deepEqual([unapproved.status, unapproved.body.message], [422, "Your character is waiting for the GM to approve it."]);
+      const adaRow = (await t0.call(`${c}/players`, loren)).body.players.find((x: any) => x.email === "ada@example.test");
+      assert.deepEqual([adaRow.characterId, adaRow.approved], [made.body.character.id, false], "the GM sees it waiting");
+      assert.equal((await t0.call(`${c}/players/${adaRow.userId}/approve`, ada, { method: "POST", json: {} })).status, 403, "a player can't approve");
+      assert.equal((await t0.call(`${c}/players/${adaRow.userId}/approve`, loren, { method: "POST", json: {} })).status, 204);
+      assert.equal((await t0.call(mine, ada)).body.approved, true);
+
       const joined = await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
       assert.equal(joined.status, 200, JSON.stringify(joined.body));
       assert.deepEqual(joined.body.runs.map((r: any) => [r.name, r.mine, r.invited]), [["Night one", true, null]]);
       assert.equal((await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} })).status, 200, "joining again changes nothing");
       const second = await t0.call(`${mine}/runs/${r2}/join`, ada, { method: "POST", json: {} });
       assert.deepEqual([second.status, second.body.message], [422, "Your character is in another run: leave it first."]);
+      // C1c (Loren: "reapproval required"): a player's change waits for the GM again; it stays in the run it's in.
+      const before = (await t0.call(mine, ada)).body.character;
+      const changedBg = await t0.call(mine, ada, { method: "PATCH", ifMatch: before.revision, json: { background: "Grew up on the ferry docks." } });
+      assert.equal(changedBg.status, 200, JSON.stringify(changedBg.body));
+      assert.equal((await t0.call(mine, ada)).body.approved, false);
+      assert.equal((await t0.call(`${c}/players`, loren)).body.players.find((x: any) => x.email === "ada@example.test").approved, false);
+      assert.deepEqual((await t0.call(`${mine}/runs`, ada)).body.runs.map((r: any) => [r.name, r.mine]), [["Night one", true]], "still in the run it's in");
+      assert.equal((await t0.call(`${c}/players/${adaRow.userId}/approve`, loren, { method: "POST", json: {} })).status, 204);
       const tavern = (await t0.call("/me/campaigns/tavern", ada)).body.characters;
       assert.deepEqual(tavern.map((x: any) => [x.name, x.worldName, x.run?.name ?? null, x.campaigns.map((k: any) => k.name)]), [["Wren", "Valdris", "Night one", ["Undercity"]]]);
       const party = (await t0.call(`${c}/runs/${r1}/my-party`, ada)).body;
@@ -369,6 +387,10 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const brought = await t0.call(`${c2}/my-character/bring`, ada, { method: "POST", json: { character: bringable[0].id, creature: rat.id, profession: null } });
       assert.equal(brought.status, 201, JSON.stringify(brought.body));
       assert.equal(brought.body.character.fields.name, "Wren");
+      // C1c: a character brought to another campaign waits for that campaign's GM.
+      assert.equal((await t0.call(`${c2}/my-character/runs/${r3}/join`, ada, { method: "POST", json: {} })).status, 422);
+      const ada2 = (await t0.call(`${c2}/players`, loren)).body.players.find((x: any) => x.email === "ada@example.test");
+      await t0.call(`${c2}/players/${ada2.userId}/approve`, loren, { method: "POST", json: {} });
       assert.equal((await t0.call(`${c2}/my-character/runs/${r3}/join`, ada, { method: "POST", json: {} })).status, 200);
       const tavern2 = (await t0.call("/me/campaigns/tavern", ada)).body.characters;
       assert.deepEqual(tavern2.map((x: any) => [x.name, x.run?.name ?? null, x.campaigns.length]), [["Wren", "Dawn", 2]], "one character, two loadouts");
@@ -402,6 +424,8 @@ for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPost
       const mine = `${c}/my-character`;
       await t0.call(`${mine}/roll`, ada, { method: "POST", json: { creature: rat.id } });
       await t0.call(mine, ada, { method: "POST", json: { name: "Wren", creature: rat.id, profession: null, description: "", background: "", image: null, tokenOverhead: null, tokenSide: null } });
+      const adaUser = (await t0.call(`${c}/players`, loren)).body.players.find((x: any) => x.email === "ada@example.test").userId;
+      await t0.call(`${c}/players/${adaUser}/approve`, loren, { method: "POST", json: {} });
       await t0.call(`${mine}/runs/${r1}/join`, ada, { method: "POST", json: {} });
       const cmd = (key: string, command: unknown) => t0.call(`${c}/runs/${r1}/commands`, loren, { method: "POST", json: { idempotencyKey: key, command } });
       const run = `${c}/runs/${r1}`;

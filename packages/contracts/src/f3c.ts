@@ -29,6 +29,9 @@ export const CampaignPlayer = z.object({
   link: z.string(),
   /** F3c2: their character's name once they've made it. */
   characterName: z.string().nullable().default(null),
+  /** C1c: their character here, and whether the GM approved it (a player's change waits for the GM again). */
+  characterId: Id.nullable().default(null),
+  approved: z.boolean().default(false),
 });
 export type CampaignPlayer = z.infer<typeof CampaignPlayer>;
 
@@ -122,6 +125,8 @@ export const MyCharacter = z.object({
   history: z.array(HistoryEntry).default([]),
   /** The Tavern stash: what they've taken out of their character's gear, to put back from the Gear panel. */
   stash: z.array(z.object({ item: Id, name: z.string(), count: z.number().int() })).default([]),
+  /** C1c: whether the GM approved it; only an approved character is admitted to a run. */
+  approved: z.boolean().default(false),
 });
 export type MyCharacter = z.infer<typeof MyCharacter>;
 

@@ -10,6 +10,8 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 import { LiveRefresh } from "./LiveRefresh";
 import { RunParty, RunRoster } from "./RunRoster";
 import { DiscoveriesHere, LearnedInRun } from "./DiscoveryPages";
+import { ActionForm } from "./ActionForm";
+import { approveCharacter } from "../app/players-actions";
 
 /** A world's (C1a) or a campaign's characters (F3a), as cards: portrait, name, and its rank and creature; the card opens it. */
 export async function CharactersPage({ p }: { p: Place }) {
@@ -20,6 +22,9 @@ export async function CharactersPage({ p }: { p: Place }) {
   // F3d2: in a run, the roster: each character's health, the living first.
   const roster = p.scope.runId ? await must(await (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId).roster()) : null;
   const party = p.scope.runId ? await must(await (await api()).world(p.scope.worldId).campaign(p.scope.campaignId!).run(p.scope.runId).party()) : null;
+  // C1c (frame 5c): in a campaign, whose each player's character is, and whether it waits for the GM's approval.
+  const players = p.scope.campaignId && !p.scope.runId ? (await must(await (await api()).world(p.scope.worldId).campaign(p.scope.campaignId).players.list())).players : [];
+  const playerOf = new Map(players.filter((x) => x.characterId && x.status === "joined").map((x) => [x.characterId!, x]));
   return (
     <section>
       {p.scope.runId && (
@@ -37,18 +42,25 @@ export async function CharactersPage({ p }: { p: Place }) {
       {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} /> : characters.length ? (
         <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
           {characters.map((c) => (
-            <li key={c.id}>
-              {/* C1a rework (frame 2b): rows; a rank always with its profession. Placement comes in C1b. */}
-              <Link href={`${p.base}/characters/${c.id}`} className="flex items-center gap-3 rounded-md px-2 py-2 no-underline hover:bg-surface-raised">
+            <li key={c.id} className="flex items-center gap-3">
+              {/* C1a rework (frame 2b): rows; a rank always with its profession. */}
+              <Link href={`${p.base}/characters/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 no-underline hover:bg-surface-raised">
                 {c.sheet.image && pictures[c.sheet.image]
                   ? <img src={pictures[c.sheet.image]} alt="" className="size-9 rounded-full object-cover" />
                   : <span className="flex size-9 items-center justify-center rounded-full bg-surface-raised text-small text-fg-secondary">{initials(c.fields.name)}</span>}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <strong className="text-body text-fg">{c.fields.name}</strong>
-                  <span className="text-small text-fg-muted">{[c.rank ? `${c.rank.name}, ${c.rank.profession}` : "No profession", CREATURE_TYPES[c.sheet.type], c.placedAt?.length ? `placed at ${c.placedAt.join(", ")}` : "not placed"].join(" · ")}</span>
+                  <span className="text-small text-fg-muted">{[playerOf.has(c.id) ? `${playerOf.get(c.id)!.name ?? playerOf.get(c.id)!.email}'s character` : null, c.rank ? `${c.rank.name}, ${c.rank.profession}` : "No profession", CREATURE_TYPES[c.sheet.type], c.placedAt?.length ? `placed at ${c.placedAt.join(", ")}` : "not placed"].filter(Boolean).join(" · ")}</span>
+                  {playerOf.has(c.id) && !playerOf.get(c.id)!.approved && <span className="text-small text-warning">Waiting for your approval</span>}
                 </span>
-                {p.scope.campaignId && !p.scope.runId && <span className="text-small text-fg-muted">{c.origin === "campaign" ? "This campaign's" : "The world's"}</span>}
+                {p.scope.campaignId && !p.scope.runId && <span className="text-small text-fg-muted">{playerOf.has(c.id) ? "A player's" : c.origin === "campaign" ? "This campaign's" : "The world's"}</span>}
               </Link>
+              {playerOf.has(c.id) && !playerOf.get(c.id)!.approved && (
+                <ActionForm action={approveCharacter.bind(null, p.scope.worldId, p.scope.campaignId!)}>
+                  <input type="hidden" name="userId" value={playerOf.get(c.id)!.userId} />
+                  <button type="submit" className={buttonClasses("primary")}>Approve</button>
+                </ActionForm>
+              )}
             </li>
           ))}
         </ul>
