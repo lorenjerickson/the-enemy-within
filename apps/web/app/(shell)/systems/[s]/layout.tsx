@@ -14,6 +14,8 @@ export default async function SystemArea({ children, params }: { children: React
   const items: Item[] = sys.kinds.map((k) => ({ key: k.id, label: k.name, icon: k.id === "character" ? "user" : "box", href: `/systems/${s}/kinds/${k.id}`, under: [`/systems/${s}/kinds/${k.id}`] }));
   // V2: the rules I wrote, and the system's sandbox (Try it).
   items.push({ key: "add-kind", label: "Add a kind", icon: "plus", href: `/systems/${s}/kinds/new`, under: [`/systems/${s}/kinds/new`] });
+  // V3b (frame 9): the system's own lists, after the kinds: a list serves several kinds, so it sits under none.
+  items.push({ key: "lists", label: "Lists", icon: "list", href: `/systems/${s}/lists`, under: [`/systems/${s}/lists`] });
   for (const r of sys.written) items.push({ key: `rule:${r.id}`, label: r.name, icon: "scroll", href: `/systems/${s}/rules/${encodeURIComponent(r.id)}`, under: [`/systems/${s}/rules/${encodeURIComponent(r.id)}`] });
   items.push({ key: "sandbox", label: "Try it (sandbox)", icon: "flask", href: `/systems/${s}/sandbox`, under: [`/systems/${s}/sandbox`] });
   const tags = Object.fromEntries([...sys.kinds.filter((k) => k.platform).map((k) => [k.id, "Platform"]), ...sys.written.map((r) => [`rule:${r.id}`, !r.examples ? "No examples" : r.passing === r.examples ? "Proven" : `${r.passing} of ${r.examples}`])]);
