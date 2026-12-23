@@ -1443,3 +1443,40 @@ Roles came from frame 8 and views.md's Cast ("gives the world's characters their
 **Frame 8 revised** (Loren, 04:19 UTC, then 04:20 UTC "that was the only comment, proceed"): it's about who the campaign can use; no Move and no "Moved" mark; placement for reference; the guide's step 3 reads "Its characters (optional)". Frames 2b and 2c approved; C1a code starts.
 
 **Was to confirm:** "available" means the character is listed in the campaign's Characters and can be moved there; on a map it shows only where it's placed (the world's placement, or the campaign's move). A world character with no placement is on no map until the GM puts it somewhere. *Recommendation: as written.*
+
+
+### C1b in detail (planned 2026-12-23, for Loren's approval)
+
+Loren, 2026-12-23 05:53 UTC: "C1b is next". This replaces the C1b bullet above with everything since: frame 8 approved (who the campaign can use; placement for reference; no Move, no "Moved" mark; no cast, no roles); the character page is the creature page, filled in, and a character is a copy of its creature (C1a rework, merged as cdd7fb65); the migration skipped, since there's no data (Loren's card, 05:13 UTC). Checked against docs/domain-ownership.md (World + overlay; Q3: placed things are world + overlay) and "don't invent requirements".
+
+**What the code already does** (read 2026-12-23): a campaign reads the world's characters through its world version, as it reads creatures (C1a's test proves it). A placement can already name a character, at world, campaign or run scope (`f4c.parts.ts`), and a run's tokens read placed characters by id through the layers. A campaign's map can place "This campaign's characters", which already includes the world's. What's missing is on the world's map and in the campaign's Characters view.
+
+**What the GM sees and does:**
+1. **The world's map places characters** as it places creatures. The "Who" list on a world map has the world's characters as well as the creatures (today it has only creatures). A world character placed there is the world's placement.
+2. **The campaign's Characters view** (frame 8), as rows like the world's:
+   - every world character, then the campaign's own, each row saying which ("The world's" or "This campaign's");
+   - where each is placed, for reference only ("placed at Harbor Ward", "not placed"), read from the placements the campaign sees;
+   - "New character for this campaign", the same page as the world's, made in the campaign.
+3. **Moving a character** is done where the GM moves anything placed, nothing new:
+   - on a campaign's map, dragging a world character's placement is the campaign's own change to it (World + overlay); the world's placement is untouched;
+   - in a run, moving its token is the run's own change, as it is today.
+4. **The campaign's own one-offs** stay campaign-only: made in the campaign, placeable on its maps, never written to the world (Loren: "campaigns read from worlds, not write to them"). There's no "move to the world".
+
+**How runs and tokens read characters:** unchanged. A run reads its campaign version, which reads its world version: a world character, its placements and any campaign move reach the run that way. A character shows on a map only where it's placed (frame 8's "available" means listed, not shown).
+
+**Out of scope:**
+- the migration (no data; Loren's card);
+- C1c (players' characters, Character creation);
+- UW1, walking G1a with a player's character (after C1c);
+- the review's leftovers (the rank's actions beside the character's, a player's background on the GM's page, a searchable Profession);
+- the paper doll (EQ1).
+
+**Size:** about 1 point. That covers:
+- the world map's "Who" list;
+- the campaign's Characters rows, with which is the world's and where each is placed (an API field listing each character's placements, tested in memory and on PostgreSQL);
+- the map panel's wording;
+- a walkthrough on the W1 test world: place a world character on a world map, see it in a campaign's Characters with its place after a world version, move it on the campaign's map, and check the world's placement is unchanged;
+- one UX check against frame 8.
+
+**One question:**
+1. **Unplaced characters at the party's start.** The campaign map's panel says "The campaign's characters with no place of their own start in the party's start", but the run's tokens don't do that (F6P9: the GM places each player's character in play). With every world character now in every campaign, that sentence would mean dozens of characters at the party's start. *Recommendation: correct the sentence to what the code does: a character is on a map only where it's placed.*
