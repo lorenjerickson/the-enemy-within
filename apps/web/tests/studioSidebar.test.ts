@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StudioSidebar, nextSidebarTab } from "../components/StudioSidebar.tsx";
+
+test("the vertical sidebar exposes named icon tabs and keeps the inactive panels mounted", () => {
+  const html = renderToStaticMarkup(createElement(StudioSidebar, { active: 0, setActive: () => {}, children: ["library", "steps", "links"] }));
+  assert.match(html, /role="tablist".*aria-orientation="vertical"/);
+  const buttons = [...html.matchAll(/<button (.*?)>(.*?)<\/button>/g)];
+  const panels = [...html.matchAll(/<div role="tabpanel"(.*?)>(.*?)<\/div>/g)];
+  assert.equal(buttons.length, 3);
+  assert.equal(panels.length, 3);
+  for (const [i, label] of ["Rules", "Diagram contents", "System tools"].entries()) {
+    const [, tab, icon] = buttons[i];
+    const [, panel, body] = panels[i];
+    assert.ok(tab.includes('role="tab"'));
+    assert.ok(tab.includes('aria-label="' + label + '"') && tab.includes('title="' + label + '"'));
+    assert.match(icon, /^<svg aria-hidden="true".*<\/svg>$/);
+    assert.ok(tab.includes('aria-selected="' + (i === 0) + '"'));
+    assert.ok(tab.toLowerCase().includes('tabindex="' + (i === 0 ? 0 : -1) + '"'));
+    assert.ok(panel.includes('aria-labelledby="' + tab.match(/id="([^"]+)"/)![1] + '"'));
+    assert.ok(tab.includes('aria-controls="' + panel.match(/id="([^"]+)"/)![1] + '"'));
+    assert.equal(panel.includes("hidden"), i !== 0);
+    assert.equal(body, "<h2>" + label + "</h2>" + ["library", "steps", "links"][i]);
+  }
+});
+
+test("vertical tabs wrap and leave unrelated keys to the browser", () => {
+  assert.equal(nextSidebarTab(0, "ArrowUp"), 2);
+  assert.equal(nextSidebarTab(2, "ArrowDown"), 0);
+  assert.equal(nextSidebarTab(0, "ArrowDown"), 1);
+  assert.equal(nextSidebarTab(1, "Home"), 0);
+  assert.equal(nextSidebarTab(1, "End"), 2);
+  assert.equal(nextSidebarTab(1, "Tab"), undefined);
+});

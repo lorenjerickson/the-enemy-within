@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
@@ -24,6 +24,7 @@ const view = (s: StoredSystem): SystemView => {
   const b = s.bundle as unknown as Bundle;
   const d = domainOf(b);
   return {
+    diagram: (s.bundle as {diagram?: Diagram}).diagram,
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
     kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), measurement: measurementOf(b),
@@ -73,6 +74,15 @@ export class MySystemsController {
   @Get(":id")
   async one(@Req() req: unknown, @Param("id") id: string): Promise<SystemView> {
     return view(await this.own(req, id));
+  }
+
+  /** Authoring drafts are separate from executable rules. Keep the rest of the bundle intact. */
+  @Put(":id/diagram")
+  @Needs({ roles: ["designer"], changes: true })
+  async saveDiagram(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
+    const { diagram, revision } = SaveDiagram.parse(body);
+    const s = await this.own(req, id);
+    return view(await this.repos.systems.change(s.ownerId, id, revision, {bundle: {...s.bundle, diagram}}));
   }
 
   @Patch(":id")

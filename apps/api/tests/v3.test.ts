@@ -56,6 +56,13 @@ for (const [where, stores] of [
       assert.equal(tried.status, 201, JSON.stringify(tried.body));
       assert.equal(tried.body.log[0].words, "An omen is revealed.");
 
+      const diagram = { version: 1, cards: [{ id: "trap", name: "Trap", kind: "entity", position: { x: 50, y: 70 }, rows: [] }], wires: [] };
+      const save = () => t.call(`/systems/${sw.id}/diagram`, loren, { method: "PUT", json: { revision: rule.body.system.revision, diagram } });
+      assert.equal((await save()).status, 200);
+      assert.equal((await save()).status, 409);
+      const loaded = (await t.call(`/systems/${sw.id}`, loren)).body;
+      assert.deepEqual(loaded.diagram, diagram);
+      assert.ok(loaded.written.some((r: {id:string}) => r.id === rule.body.id));
       const stale = await t.call(`/systems/${sw.id}/kinds`, loren, { method: "POST", json: { name: "Relic", revision: rev } });
       assert.equal(stale.status, 409);
     } finally {

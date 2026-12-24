@@ -1,0 +1,77 @@
+import type { Viewport } from "@xyflow/react";
+import type { Diagram } from "@wanderlust/contracts";
+import { groups, rulesView } from "./diagram";
+
+export type StudioView = {
+  rules: boolean | "all";
+  selected: string;
+  tab: number;
+  collapsed?: string[];
+  viewport?: Viewport;
+};
+
+export function sectionKey(id: string, group: string) {
+  return group + ":" + id;
+}
+
+export function toggleSection(keys: string[], key: string) {
+  return keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key];
+}
+
+function key(systemId: string) {
+  return "wanderlust:studio:view:v1:" + systemId;
+}
+
+export function readView(systemId: string) {
+  try {
+    return sessionStorage.getItem(key(systemId));
+  } catch {
+    return null;
+  }
+}
+
+export function writeView(systemId: string, revision: number, { rules, selected, tab, viewport, collapsed }: StudioView) {
+  try {
+    const camera = viewport && { x: viewport.x, y: viewport.y, zoom: viewport.zoom };
+    sessionStorage.setItem(key(systemId), JSON.stringify({ revision, rules, selected, tab, collapsed, viewport: camera }));
+  } catch {
+    // Storage may be disabled or full. The editor remains usable without it.
+  }
+}
+
+export function restoreView(raw: string | null, doc: Diagram, revision: number): StudioView {
+  const entity = doc.cards.find((c) => c.kind === "entity");
+  const fallback: StudioView = { rules: false, selected: entity?.id ?? "", tab: 0 };
+  if (!raw) return fallback;
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+  if (!value || ![false, true, "all"].includes(value.rules)) return fallback;
+  const tab = [0, 1, 2].includes(value.tab) ? value.tab : 0;
+  const card = doc.cards.find((c) => c.id === value.selected);
+  const visible = card && (value.rules === "all" || (value.rules
+    ? rulesView(doc, card.id).cards.some((c) => c.id === card.id)
+    : card.kind === "entity"));
+  if (!visible) {
+    const handler = doc.cards.find((c) => c.rule);
+    if (value.rules && handler) return { rules: value.rules, selected: handler.id, tab };
+    if (value.rules === "all" && entity) return { rules: "all", selected: entity.id, tab };
+    return { ...fallback, tab };
+  }
+  const view: StudioView = { rules: value.rules, selected: card.id, tab };
+  if (Array.isArray(value.collapsed)) {
+    const valid = new Set(doc.cards.filter((c) => c.kind === "entity")
+      .flatMap((c) => groups.map((g) => sectionKey(c.id, g))));
+    view.collapsed = [...new Set<unknown>(value.collapsed)]
+      .filter((key): key is string => typeof key === "string" && valid.has(key));
+  }
+  const v = value.viewport;
+  if (value.revision === revision && v && [v.x, v.y, v.zoom].every(Number.isFinite)
+      && v.zoom >= 0.1 && v.zoom <= 2) {
+    view.viewport = { x: v.x, y: v.y, zoom: v.zoom };
+  }
+  return view;
+}

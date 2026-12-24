@@ -1,0 +1,220 @@
+import { Duration, EffectFields } from "./f2a.ts";
+import { z } from "zod";
+const key = z.string().min(1).max(128);
+const label = z.string().max(160);
+const point = z.object({ x: z.number(), y: z.number() });
+const row = z.object({
+  id: key,
+  name: label,
+  type: label,
+  group: z.enum(["Fields", "Attributes", "Relationships", "Publishes", "Handles", "Inputs", "Outputs"]),
+  ref: key.optional(),
+  event: key.optional(),
+  property: z.object({ root: key, via: key.optional(), owner: key, field: key }).optional(),
+});
+const definition = z.object({
+  id: key,
+  name: z.string().trim().min(1).max(100),
+  parameters: z.object({ creature: z.literal("Creature"), area: z.literal("Area") }),
+  test: z.object({
+    operation: z.literal("inArea"),
+    point: z.literal("creature.tokenCenter"),
+    area: z.literal("area"),
+    negate: z.boolean(),
+  }),
+});
+// Authoring drafts can leave the initial save, modifiers or duration undecided.
+// The later save to end an effect is a different lifecycle event.
+export const boostTarget = z.enum(["attack", "defense", "damage", "save", "check", "health"]);
+export const diagramEffect = z.object({
+  id: key,
+  name: EffectFields.shape.name.max(100),
+  applySaveAttr: EffectFields.shape.applySaveAttr,
+  applySaveDc: EffectFields.shape.applySaveDc.nullable(),
+  applySaveOutcome: z.literal("negates"),
+  duration: Duration.refine((v) => v !== "instant").nullable(),
+  modifiers: z.array(z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("boost"), target: boostTarget, value: z.string().regex(/^-?[1-9]\d{0,5}$/) }),
+    z.object({ kind: z.literal("roll"), roll: z.enum(["attack", "attacked"]), mode: z.enum(["advantage", "disadvantage"]) }),
+  ])).max(40),
+});
+const mutation = z.discriminatedUnion("type", [
+  z.object({ owner: key, field: key, type: z.literal("Boolean"), way: z.literal("becomes"), value: z.boolean() }),
+  z.object({ owner: key, field: key, type: z.literal("Integer"), way: z.enum(["becomes", "gain", "lose"]), value: z.number().int() }),
+]);
+const card = z.object({
+  id: key,
+  name: label,
+  kind: z.enum(["entity", "step"]),
+  rule: key.optional(),
+  operation: label.optional(),
+  conditionId: key.optional(),
+  filterBy: z.enum(["condition", "item"]).optional(),
+  each: z.literal(true).optional(),
+  effectId: key.optional(),
+  action: z.enum(["save", "apply", "write"]).optional(),
+  mutation: mutation.optional(),
+  position: point,
+  rows: z.array(row).max(500),
+});
+const wire = z.object({ id: key, source: key, target: key, sourceHandle: key, targetHandle: key });
+const graph = z.object({
+  version: z.literal(1),
+  cards: z.array(card).max(500),
+  wires: z.array(wire).max(2000),
+  effects: z.array(diagramEffect).max(500).optional(),
+  conditions: z.array(definition).max(500).optional(),
+});
+
+export type Diagram = z.infer<typeof graph>;
+
+export function isEntityField(row: Diagram["cards"][number]["rows"][number]) {
+  return row.group === "Fields" || row.group === "Attributes";
+}
+
+// Keep version 1 readable. Only the group changes, never a row's identity or order.
+export function unifyFields(doc: Diagram): Diagram {
+  return {
+    ...doc,
+    cards: doc.cards.map((card) => card.kind !== "entity" ? card : {
+      ...card,
+      rows: card.rows.map((r) => r.group === "Attributes" ? { ...r, group: "Fields" as const } : r),
+    }),
+  };
+}
+
+// A draft may be incomplete. Once both inputs are wired, the condition
+// and the gate must refer to the same value, including the same loop instance.
+export function gateProblem(doc: Diagram): string | undefined {
+  const inputs = new Map(doc.wires.map((w) => [JSON.stringify([w.target, w.targetHandle]), w]));
+  const cards = new Map(doc.cards.map((c) => [c.id, c]));
+  const incoming = (id: string, port: string) => inputs.get(JSON.stringify([id, port]));
+  for (const gate of doc.cards) {
+    if (gate.filterBy !== "item") continue;
+    const item = incoming(gate.id, gate.rows[0].id);
+    const test = incoming(gate.id, gate.rows[1].id);
+    const condition = test && cards.get(test.source);
+    if (!condition?.conditionId || !item) continue;
+    const creature = incoming(condition.id, condition.rows[0].id);
+    if (creature && (item.source !== creature.source || item.sourceHandle !== creature.sourceHandle))
+      return "Connect the same Creature output to Condition.creature and Filter.item.";
+  }
+}
+
+const actions = {
+  save: ["Request save", "Inputs:creature:Creature", "Inputs:effect:Effect", "Outputs:pass:Signal", "Outputs:fail:Signal"],
+  apply: ["Apply effect", "Inputs:when:Signal", "Inputs:target:Creature", "Inputs:effect:Effect", "Outputs:applied:Signal"],
+  write: ["Change value", "Inputs:target:Any", "Inputs:when:Signal", "Outputs:changed:Signal"],
+  source: ["Effect", "Outputs:effect:Effect"],
+};
+
+// Resolve built-in Handler ports by identity, even for duplicate entity names.
+export function writeTarget(doc: Diagram, step: Diagram["cards"][number]) {
+  const wire = doc.wires.find((w) => w.target === step.id && w.targetHandle === step.rows[0]?.id);
+  const source = doc.cards.find((c) => c.id === wire?.source);
+  const port = source?.rows.find((r) => r.id === wire?.sourceHandle && r.group === "Outputs");
+  if (!source || !port) return;
+  const entities = doc.cards.filter((c) => c.kind === "entity");
+  if (source.rule && (source.rows[1] === port || source.rows[2] === port)) {
+    const receiver = entities.find((c) => c.rows.some((r) => r.id === source.rule));
+    const handler = receiver?.rows.find((r) => r.id === source.rule);
+    return source.rows[2] === port ? receiver : entities.find((c) => c.id === handler?.ref);
+  }
+  const matches = entities.filter((c) => c.name === port.type && port.type !== "Any" && !port.type.endsWith("[]"));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function actionProblem(doc: Diagram): string | undefined {
+  const effects = new Set(doc.effects?.map((d) => d.id));
+  if (effects.size !== (doc.effects?.length ?? 0)) return "Duplicate effect definition.";
+  const cards = new Map(doc.cards.map((c) => [c.id, c]));
+  const input = (id: string, handle: string) => doc.wires.find((w) => w.target === id && w.targetHandle === handle);
+  const same = (a?: Diagram["wires"][number], b?: Diagram["wires"][number]) =>
+    !a || !b || (a.source === b.source && a.sourceHandle === b.sourceHandle);
+  for (const c of doc.cards) {
+    if (c.mutation && c.action !== "write") return "Only Change value can write a field.";
+    const kind = c.effectId ? "source" : c.action;
+    if (!kind) continue;
+    if (c.conditionId || c.filterBy || c.each || (c.effectId && (c.action || !effects.has(c.effectId))))
+      return "Invalid effect or action reference.";
+    const [title, ...ports] = actions[kind];
+    if (c.operation !== title || c.kind !== "step" || ports.length !== c.rows.length ||
+        new Set(c.rows.map((r) => r.id)).size !== ports.length ||
+        c.rows.some((r, i) => [r.group, r.name, r.type].join(":") !== ports[i])) return "Invalid " + title + " ports.";
+    if (c.action === "write" && c.mutation) {
+      const m = c.mutation, owner = writeTarget(doc, c);
+      if (owner?.id !== m.owner || !owner.rows.some((r) => r.id === m.field && isEntityField(r) && r.type === m.type))
+        return "Select a writable field on the connected target.";
+      if (m.way !== "becomes" && m.value < 0) return "Use a positive amount for gain or loss.";
+    }
+  }
+  const occupied = new Set<string>();
+  for (const w of doc.wires) {
+    const s = cards.get(w.source), t = cards.get(w.target);
+    if (!s?.effectId && !s?.action && !t?.action && !t?.effectId) continue;
+    const out = s?.rows.find((r) => r.id === w.sourceHandle && r.group === "Outputs");
+    const dest = t?.rows.find((r) => r.id === w.targetHandle && r.group === "Inputs");
+    if (!s || !t || !out || !dest || s === t) return "Invalid action connection.";
+    if (s.effectId && (!t.action || dest.name !== "effect")) return "Connect an Effect to Request save or Apply effect.";
+    if (dest.type !== "Any" && dest.type !== out.type) return "Connect a " + dest.type + " to " + dest.name + ".";
+    if (!t.action) continue;
+    const key = JSON.stringify([t.id, dest.id]);
+    if (occupied.has(key)) return "Only one connection per action input.";
+    occupied.add(key);
+    if (dest.name === "effect" && !s.effectId) return "Use an Effect from the library.";
+    if (t.action === "write" && dest.name === "target" && !writeTarget(doc, t)) return "Connect an identifiable entity to target.";
+    if (t.action === "apply" && dest.name === "when") {
+      if (s.action !== "save" || out.name !== "fail") return "Connect Request save.fail to Apply effect.when.";
+      if (!same(input(s.id, s.rows[1].id), input(t.id, t.rows[2].id))) return "Use the same Effect output for both steps.";
+      if (!same(input(s.id, s.rows[0].id), input(t.id, t.rows[1].id))) return "Use the same Creature output for both steps.";
+    }
+  }
+}
+
+// The old list Filter and two-port predicate remain readable until explicitly upgraded.
+export const Diagram = graph.superRefine((doc, ctx) => {
+  const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+  const definitions = new Set(doc.conditions?.map((d) => d.id));
+  if (definitions.size !== (doc.conditions?.length ?? 0)) fail("Duplicate condition definition.");
+  const cards = new Map(doc.cards.map((c) => [c.id, c]));
+  const occupied = new Set<string>();
+  for (const c of doc.cards) {
+    if (!c.conditionId && !c.filterBy && !c.each) continue;
+    if (c.conditionId && (!definitions.has(c.conditionId) || c.filterBy) || c.each && (c.filterBy || c.conditionId))
+      return fail("Invalid condition reference.");
+    const signature = c.each
+      ? ["Inputs:collection:Any[]", "Outputs:current:" + c.rows[1]?.type, "Outputs:done:Signal"]
+      : c.conditionId
+        ? c.rows.length === 2
+          ? ["Inputs:area:Area", "Outputs:test:Predicate<Creature>"]
+          : ["Inputs:creature:Creature", "Inputs:area:Area", "Outputs:result:Boolean"]
+        : c.filterBy === "item"
+          ? ["Inputs:item:Creature", "Inputs:condition:Boolean", "Outputs:passed:Creature"]
+          : ["Inputs:list:Creature[]", "Inputs:condition:Predicate<Creature>", "Outputs:matches:Creature[]"];
+    if (c.kind !== "step" || c.operation !== (c.each ? "For each" : c.conditionId ? "Condition" : "Filter") ||
+        c.rows.length !== signature.length || new Set(c.rows.map((r) => r.id)).size !== signature.length ||
+        c.rows.some((r, i) => [r.group, r.name, r.type].join(":") !== signature[i])) return fail("Invalid step ports.");
+  }
+  for (const w of doc.wires) {
+    const s = cards.get(w.source), t = cards.get(w.target);
+    if (!t?.conditionId && !t?.filterBy && !s?.conditionId && !s?.filterBy && !s?.each && !t?.each) continue;
+    const out = s?.rows.find((r) => r.id === w.sourceHandle && r.group === "Outputs");
+    const input = t?.rows.find((r) => r.id === w.targetHandle && r.group === "Inputs");
+    if (!out || !input || s === t) return fail("Invalid step connection.");
+    if (t?.conditionId || t?.filterBy || t?.each) {
+      const key = JSON.stringify([t.id, input.id]);
+      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : out.type === input.type;
+      if (!typed || occupied.has(key) || (t.filterBy === "condition" && input.name === "condition" && !s?.conditionId))
+        return fail("Expected one correctly typed connection per input.");
+      occupied.add(key);
+    }
+    if (s?.conditionId && s.rows.length === 2 && (t?.filterBy !== "condition" || input.name !== "condition"))
+      return fail("Legacy tests require a list Filter.");
+    if ((s?.filterBy === "item" || s?.each || (s?.conditionId && s.rows.length === 3)) &&
+        out.type !== input.type && input.type !== "Any" && out.type !== "Any")
+      return fail("The connected port types do not match.");
+  }
+  const problem = gateProblem(doc) ?? actionProblem(doc);
+  if (problem) fail(problem);
+});
+export const SaveDiagram = z.object({ diagram: Diagram.transform(unifyFields), revision: z.number().int().positive() });

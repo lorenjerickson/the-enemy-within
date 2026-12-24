@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
+import { api, must } from "../../../../lib/api";
+import Studio from "../../../../components/Studio";
 
-/** V1: a system opens on its character, where a designer starts (frame 2). */
 export default async function SystemHome({ params }: { params: Promise<{ s: string }> }) {
-  redirect(`/systems/${(await params).s}/kinds/character`);
+  const sys = await must(await (await api()).designer.system((await params).s));
+  return <Studio key={sys.id} system={sys} />;
 }

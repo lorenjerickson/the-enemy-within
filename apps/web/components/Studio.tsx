@@ -1,0 +1,861 @@
+"use client";
+import { fieldLabel } from "../lib/field-labels";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import {
+  ReactFlow,
+  Controls,
+  Background,
+  Handle,
+  Position,
+  useUpdateNodeInternals,
+  ReactFlowProvider,
+  useReactFlow,
+  MarkerType,
+  type Dimensions,
+  type Connection,
+  type NodeProps,
+  type Node,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import "./studio.css";
+import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
+import { updateMeasurements } from "../lib/node-measurements";
+import { StudioSidebar } from "./StudioSidebar";
+import { LoopBoundary } from "./LoopBoundary";
+import { loopScopes } from "../lib/loop-scope";
+import { actionDetail, type EffectDraft } from "../lib/diagram-actions";
+import { EffectLibrary, effectMime } from "./EffectLibrary";
+import { MutationEditor } from "./MutationEditor";
+import { actionProblem, gateProblem, unifyFields } from "@wanderlust/contracts/diagram";
+import type { Diagram, SystemView } from "@wanderlust/contracts";
+import { edgeTypes, measure } from "./DiagramEdges";
+import { arrange, route } from "../lib/layout";
+import { ConditionLibrary, ConditionInfo, conditionMime } from "./ConditionLibrary";
+import { conditionConnection, type Definition } from "../lib/conditions";
+import { PropertyPicker } from "./PropertyPicker";
+import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
+import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
+import { saveDiagram } from "../app/diagram-actions";
+import {
+  type Card,
+  type Row,
+  rulesView,
+  cardPresentation,
+  effectUse,
+  poisonChain,
+  upgradePoison,
+  conditionUse,
+  canUpgradeFilter,
+  upgradeFilter,
+  uid,
+  groups,
+  row,
+  entity,
+  example,
+  fromSystem,
+  shapes,
+  step,
+  ports,
+  compatible,
+  bind,
+  prune,
+} from "../lib/diagram";
+type Data = {
+  collapsed: string[];
+  toggle: (key: string) => void;
+  card: Card;
+  doc: Diagram;
+  rules: boolean;
+  focused: boolean;
+  focus: (id: string) => void;
+};
+function Block({ data: { card: c, doc, rules, focused, focus, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
+  const { title, detail, slots } = cardPresentation(c);
+  const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
+  const update = useUpdateNodeInternals();
+  useLayoutEffect(() => update(c.id), [update, c.rows, c.id, rules, collapsed]);
+  const target = (id: string) => <Handle type="target" position={Position.Left} id={id} />;
+  const source = (id: string) => <Handle type="source" position={Position.Right} id={id} />;
+  return (
+    <div className={"sg-card " + (selected ? "chosen" : "")}>
+      <header>
+        {!rules && target("entity")}
+        <span>{c.kind === "entity" ? "◇" : "↳"}</span>
+        {title}
+        {slots && <div className="sg-detail" title={detail}>{detail}</div>}
+      </header>
+      {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
+      {(c.kind === "entity" ? groups : ["Inputs", "Outputs"]).map((g) => {
+        const rows = c.rows.filter((r) => r.group === g);
+        const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
+        const layout = count ? { minHeight: `calc(var(--sg-group-height) + ${count} * var(--sg-row-height))` } : undefined;
+        if (!rows.length && (focused || slots)) {
+          return count ? <div key={g} aria-hidden style={layout} /> : null;
+        }
+        const key = sectionKey(c.id, g);
+        const folded = !rules && collapsed.includes(key);
+        // Keep each wire on its own original handle, even in the compact heading.
+        const ports = folded && g === "Relationships" ? rows.filter((r) => r.ref) : [];
+        return (
+          <section key={g} style={layout}>
+            {rules ? <small>{g}</small> : (
+              <div className="sg-heading" style={{ minHeight: ports.length * 16 }}>
+                <button
+                  type="button"
+                  className="nodrag nopan"
+                  aria-label={g + " (" + rows.length + ") for " + title}
+                  aria-expanded={!folded}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggle(key);
+                  }}
+                >
+                  <span aria-hidden="true">{folded ? "▸" : "▾"}</span>
+                  {g} <span>{rows.length}</span>
+                </button>
+                {ports.map((r, i) => (
+                  <Handle key={r.id} type="source" position={Position.Right} id={r.id}
+                    title={relationshipLabel(r)} isConnectable={false} style={{ top: ((i + 0.5) * 100 / ports.length) + "%" }} />
+                ))}
+              </div>
+            )}
+            {!folded && rows.map((r) => {
+              const owner = doc.cards.find((t) => t.id === r.ref);
+              const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
+              const event = owner?.rows.find((v) => v.id === r.event);
+              return (
+                <div key={r.id} className="sg-row">
+                  {(g === "Inputs" || (g === "Handles" && rules)) && target(r.id)}
+                  <div>
+                    <b>
+                      {g === "Publishes" ? "ϟ " : ""}
+                      {event ? owner?.name + " · " + event.name : g === "Fields" ? fieldLabel(c, r) : r.name}
+                    </b>
+                    {origin && <div className="sg-muted">{origin}</div>}
+                    {g === "Publishes" && r.type && <div className="sg-muted">{r.type}</div>}
+                    {event && (
+                      <button
+                        className="nodrag"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          focus(doc.cards.find((t) => t.rule === r.id)!.id);
+                        }}
+                      >
+                        {r.name} ↗
+                      </button>
+                    )}
+                  </div>
+                  {g !== "Publishes" && !event && (
+                    <span>{owner && g === "Relationships"
+                      ? (isMany(r) ? "Many" : "One") + " · " + owner.name
+                      : r.type}</span>
+                  )}
+                  {(g === "Outputs" ||
+                    (rules && (g === "Publishes" || g === "Handles")) ||
+                    (!rules && g === "Relationships")) &&
+                    source(r.id)}
+                </div>
+              );
+            })}
+            {!folded && ((rules && !focused && g === "Handles") || (!rules && g === "Relationships") ? (
+              <div className="sg-row sg-slot">
+                {rules ? target("new") : source("new")}
+                {rules ? "Drop event here" : "Drag to an entity"}
+              </div>
+            ) : (
+              !rows.length && <i>None</i>
+            ))}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+const nodeTypes = { block: Block };
+export default function Studio({ system }: { system: SystemView }) {
+  // Resolve tab-local state after hydration, before React Flow fits its first set of nodes.
+  const [initial, setInitial] = useState<{ doc: Diagram; view: StudioView }>();
+  useLayoutEffect(() => {
+    if (initial) return;
+    const doc = system.diagram ? unifyFields(system.diagram) : fromSystem(system);
+    const view = restoreView(readView(system.id), doc, system.revision);
+    setInitial({ doc, view });
+  }, [system, initial]);
+  if (!initial) return null;
+  return (
+    <ReactFlowProvider>
+      <Editor system={system} initial={initial} />
+    </ReactFlowProvider>
+  );
+}
+function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagram; view: StudioView } }) {
+  const [doc, setDoc] = useState(initial.doc);
+  const [revision, setRevision] = useState(system.revision);
+  const [saved, setSaved] = useState(doc);
+  const [busy, setBusy] = useState(false);
+  const [rules, setRules] = useState(initial.view.rules);
+  const [selected, select] = useState(initial.view.selected);
+  const [tab, setTab] = useState(initial.view.tab);
+  const [collapsed, setCollapsed] = useState(initial.view.collapsed ?? []);
+  const [viewport, setViewport] = useState(initial.view.viewport);
+  const canvas = useRef<HTMLElement>(null);
+  const [query, search] = useState("");
+  const [canvasQuery, searchCanvas] = useState("");
+  const [message, say] = useState("");
+  const [link, choose] = useState("");
+  const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
+  const graph = useReactFlow();
+  useLayoutEffect(() => {
+    writeView(system.id, revision, { rules, selected, tab, viewport, collapsed });
+  }, [system.id, revision, rules, selected, tab, viewport, collapsed]);
+  useLayoutEffect(() => {
+    if (!graph.viewportInitialized) return;
+    // Check the actual rendered cards after zoom is applied. A resized window
+    // or reverted layout can leave the previous viewport completely empty.
+    const frame = requestAnimationFrame(() => {
+      const pane = canvas.current;
+      if (!pane) return;
+      const area = pane.getBoundingClientRect();
+      if (!area.width || !area.height) return;
+      const cards = pane.querySelectorAll(".sg-card");
+      const visible = Array.from(cards).some((card) => {
+        const r = card.getBoundingClientRect();
+        return r.left < area.right && r.right > area.left && r.top < area.bottom && r.bottom > area.top;
+      });
+      if (cards.length && (!initial.view.viewport || !visible)) void graph.fitView({ maxZoom: 1 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initial, graph]);
+  const undo = useRef<Diagram[]>([]);
+  const drag = useRef<Diagram | null>(null);
+  const current = doc.cards.find((c) => c.id === selected);
+  const dirty = doc !== saved;
+  const base = "/systems/" + system.id;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  function fit(id?: string) {
+    setTimeout(
+      () => void graph.fitView({ padding: 0.16, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) }),
+      90,
+    );
+  }
+  function focus(id: string) {
+    const card = doc.cards.find((c) => c.id === id);
+    if (card?.rule || (!rules && card?.kind === "step")) setRules(true);
+    else if (rules && card?.kind === "entity" && !cards.some((c) => c.id === id)) {
+      setRules(rulesView(doc, id).cards.some((c) => c.id === id) ? true : "all");
+    }
+    select(id);
+    choose("");
+    fit(card?.rule ? undefined : id);
+  }
+  function replace(d: Diagram) {
+    undo.current = [...undo.current.slice(-39), doc];
+    setDoc(d);
+    say("");
+    choose("");
+  }
+  function applyEdit(d: Diagram) {
+    prune(d);
+    const problem = gateProblem(d) ?? actionProblem(d);
+    if (problem) return say(problem);
+    const reads = new Set(doc.cards.filter((c) => c.operation === "Read property" || c.each).map((c) => c.id));
+    const cleared = doc.cards.some((c) => c.mutation && d.cards.some((next) => next.id === c.id && !next.mutation));
+    if (cleared && !confirm("This change clears a Mutation field and value. Continue?")) return;
+    const retained = new Set(d.wires.map((w) => w.id));
+    const lost = doc.wires.filter((w) => reads.has(w.source) && w.id !== link && !retained.has(w.id));
+    if (lost.length && !confirm(`This change removes ${lost.length} downstream connection(s). Continue?`)) return;
+    replace(d);
+  }
+  function edit(fn: (c: Card, d: Diagram) => void) {
+    const d = editableDiagram(doc),
+      c = d.cards.find((c) => c.id === selected);
+    if (!c) return;
+    fn(c, d);
+    applyEdit(d);
+  }
+  function add(op?: string) {
+    const right = Math.max(0, ...doc.cards.map((c) => c.position.x + 385));
+    const c = op ? step(op, right, 80) : entity("New entity", right, 80);
+    replace({ ...doc, cards: [...doc.cards, c] });
+    if (rules) setRules("all");
+    focus(c.id);
+  }
+  function connect({ source, target, sourceHandle: a, targetHandle: b }: Connection) {
+    const d = editableDiagram(doc),
+      s = d.cards.find((c) => c.id === source)!,
+      t = d.cards.find((c) => c.id === target)!;
+    const out = s.rows.find((r) => r.id === a),
+      input = t.rows.find((r) => r.id === b);
+    if (!rules && b === "entity" && (a === "new" || out?.group === "Relationships")) {
+      const r = out ?? row("Relationships", t.name.charAt(0).toLowerCase() + t.name.slice(1));
+      setRelationshipTarget(r, t);
+      if (!out) s.rows.push(r);
+      select(s.id);
+    } else if (rules && out?.group === "Publishes" && b === "new") {
+      if (t.rows.some((r) => r.event === a && r.ref === s.id)) return say("This event already has a handler here.");
+      const ctx = bind(d, s, out, t);
+      select(ctx.id);
+      fit(ctx.id);
+    } else if (out && input && out.group === "Outputs" && input.group === "Inputs" && !t.rule && s !== t) {
+      if (!conditionConnection(s, out, t, input))
+        return say("Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
+      const reading = t.operation === "Read property";
+      if (!reading && !compatible(out.type, input.type))
+        return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
+      d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
+      d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
+      if (reading) {
+        if (!propertySource(d, t).root) return say("Connect a single identifiable entity, such as Handler self.");
+        select(t.id);
+      }
+    } else
+      return say(
+        rules
+          ? "Drag a published event to Drop event here, or an output to a step input."
+          : "Drag a relationship to an entity header.",
+      );
+    applyEdit(d);
+  }
+  async function save() {
+    setBusy(true);
+    try {
+      const result = await saveDiagram(system.id, editableDiagram(doc), revision);
+      if (result.revision) {
+        setRevision(result.revision);
+        setSaved(doc);
+        say("Diagram saved.");
+      } else say(result.error ?? "Save failed. Your edits are still here.");
+    } catch {
+      say("Save failed. Check the connection before retrying.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const view = rules ? rulesView(doc, selected, rules === "all") : null;
+  const cards = view?.cards ?? doc.cards.filter((c) => c.kind === "entity");
+  const entries = cards
+    .filter((c) => !rules || c.kind === "step")
+    .map((c) => ({ id: c.id, ...cardPresentation(c) }))
+    .filter(({ title, detail }) => [title, detail].some((s) => s.toLowerCase().includes(canvasQuery.toLowerCase())));
+  const wires = view
+    ? view.wires
+    : cards.flatMap((c) =>
+        c.rows
+          .filter((r) => r.group === "Relationships" && r.ref)
+          .map((r) => ({
+            id: r.id,
+            source: c.id,
+            target: r.ref!,
+            sourceHandle: r.id,
+            targetHandle: "entity",
+            label: relationshipLabel(r),
+          })),
+      );
+  const scopes = rules ? loopScopes(cards, wires) : [];
+  function cleanUp() {
+    const { boxes, links } = measure(cards.map((c) => graph.getInternalNode(c.id)), wires);
+    if (boxes.length !== cards.length || links.length !== wires.length)
+      return say("Waiting for card and port measurements. Try Clean up again.");
+    const placed = arrange(boxes, links, scopes);
+    if (route(placed, links).size !== links.length)
+      return say("Could not find a clear path for every connection. Layout unchanged.");
+    const positions = new Map(placed.map(({ id, x, y }) => [id, { x, y }]));
+    if (cards.some((c) => {
+      const p = positions.get(c.id)!;
+      return c.position.x !== p.x || c.position.y !== p.y;
+    })) {
+      replace({ ...doc, cards: doc.cards.map((c) => {
+        const position = positions.get(c.id);
+        return position ? { ...c, position } : c;
+      }) });
+    }
+    fit();
+  }
+  function focusRules() {
+    setRules(true);
+    if (!current || !rulesView(doc, current.id).cards.some((c) => c.id === current.id))
+      select(doc.cards.find((c) => c.rule)?.id ?? selected);
+    choose("");
+    fit();
+  }
+  function removeLink() {
+    const d = editableDiagram(doc);
+    const wire = d.wires.find((w) => w.id === link);
+    if (wire) {
+      const ctx = d.cards.find((c) => c.id === wire.target);
+      if (ctx?.rule) return say("Remove the handler on its receiving entity to delete this binding.");
+      d.wires = d.wires.filter((w) => w.id !== link);
+    } else for (const c of d.cards) c.rows = c.rows.filter((r) => r.id !== link);
+    applyEdit(d);
+  }
+  function placeDefinition(def: Definition | EffectDraft, point?: { x: number; y: number }) {
+    const x = point?.x ?? Math.max(0, ...doc.cards.map((n) => n.position.x + 385)), y = point?.y ?? 80;
+    const c = "modifiers" in def ? effectUse(def, x, y) : conditionUse(def, x, y);
+    replace({ ...doc, cards: [...doc.cards, c] });
+    setRules("all");
+    select(c.id);
+    if (!point) fit(c.id);
+  }
+  function load() {
+    const d = example(doc.conditions, doc.effects);
+    replace({
+      ...doc,
+      effects: [...(doc.effects ?? []), ...d.effects!],
+      conditions: [...(doc.conditions ?? []), ...d.conditions!.filter((def) => !doc.conditions?.some((v) => v.id === def.id))],
+      cards: [
+        ...doc.cards,
+        ...d.cards.map((c) => ({
+          ...c,
+          position: { ...c.position, x: c.position.x + Math.max(0, ...doc.cards.map((n) => n.position.x + 400)) },
+        })),
+      ],
+      wires: [...doc.wires, ...d.wires],
+    });
+    setRules(true);
+    select(d.cards.find((c) => c.rule)!.id);
+    fit();
+  }
+  return (
+    <div className="studio">
+      <nav>
+        <a href="/systems">Systems</a> / <strong>{system.name}</strong>
+        {["Domain model", "Rules"].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={!!rules === !!i}
+            onClick={() => {
+              if (i) return focusRules();
+              setRules(false);
+              choose("");
+              if (current?.kind === "step") select(doc.cards[0]?.id);
+              fit();
+            }}
+          >
+            {name}
+          </button>
+        ))}
+        <button disabled={!cards.length} title="Arrange visible cards and route connections" onClick={cleanUp}>
+          Clean up
+        </button>
+        <button onClick={() => fit()}>Fit diagram</button>
+        <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Graph draft"}</span>
+        <button
+          disabled={!undo.current.length}
+          onClick={() => {
+            setDoc(undo.current.pop()!);
+            choose("");
+          }}
+        >
+          ↶ Undo
+        </button>
+        <button className="sg-primary" disabled={!dirty || busy} onClick={save}>
+          {busy ? "Saving…" : rules ? "Save rule" : "Save diagram"}
+        </button>
+      </nav>
+      <StudioSidebar active={tab} setActive={setTab}>
+        <>
+          <input
+            aria-label="Search entities"
+            placeholder="Search entities…"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {!rules && <button onClick={focusRules}>Open Rules editor</button>}
+          <small>Entities</small>
+          {rules && (
+            <button onClick={() => {
+              if (rules === "all") return focusRules();
+              setRules("all");
+              choose("");
+              fit();
+            }}>
+              {rules === "all" ? "Focus selection" : "Show all for wiring"}
+            </button>
+          )}
+          {doc.cards
+            .filter((c) => c.kind === "entity" && c.name.toLowerCase().includes(query.toLowerCase()))
+            .map((c) => (
+              <div key={c.id}>
+                <button aria-pressed={selected === c.id} onClick={() => focus(c.id)}>
+                  ◇ {c.name}
+                </button>
+                {rules &&
+                  c.rows
+                    .filter((r) => r.group === "Handles")
+                    .map((r) => (
+                      <button key={r.id} onClick={() => focus(doc.cards.find((t) => t.rule === r.id)!.id)}>
+                        　↳ {r.name}
+                      </button>
+                    ))}
+              </div>
+            ))}
+          <button onClick={() => add()}>＋ Add entity</button>
+          {rules && (
+            <>
+              <ConditionLibrary definitions={doc.conditions ?? []} place={placeDefinition} save={(def) => {
+                const library = doc.conditions ?? [];
+                replace({
+                  ...doc,
+                  conditions: library.some((v) => v.id === def.id)
+                    ? library.map((v) => v.id === def.id ? def : v) : [...library, def],
+                  cards: doc.cards.map((c) => c.conditionId === def.id ? { ...c, name: def.name } : c),
+                });
+              }} />
+              <EffectLibrary definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
+                const library = doc.effects ?? [];
+                replace({
+                  ...doc,
+                  effects: library.some((v) => v.id === def.id)
+                    ? library.map((v) => v.id === def.id ? def : v) : [...library, def],
+                  cards: doc.cards.map((c) => c.effectId === def.id ? { ...c, name: def.name } : c),
+                });
+              }} />
+              <small>Add a step</small>
+              {Object.keys(shapes).filter((op) => op !== "Condition" && op !== "Effect").map((op) => (
+                <button key={op} onClick={() => add(op)}>
+                  ＋ {op === "Change value" ? "Mutation" : op}
+                </button>
+              ))}
+            </>
+          )}
+          <small>Experiment</small>
+          <button onClick={load}>＋ Add trap example</button>
+        </>
+        <>
+          <input
+            aria-label="Search diagram"
+            placeholder="Search diagram…"
+            value={canvasQuery}
+            onChange={(e) => searchCanvas(e.target.value)}
+          />
+          <small>On the canvas</small>
+          {!entries.length && <p>{canvasQuery ? "No matches." : "Nothing on the canvas yet."}</p>}
+          {entries.map(({ id, title, detail }) => (
+            <button key={id} aria-pressed={selected === id} onClick={() => focus(id)}>
+              {title}
+              {detail && <span className="sg-muted">{detail}</span>}
+            </button>
+          ))}
+        </>
+        <>
+          <a href={base + "/lists"}>Lists</a>
+          <a href={base + "/kinds/character"}>Character & measurements</a>
+          <a href={base + "/sandbox"}>Existing sandbox</a>
+          {system.written.map((r) => (
+            <a key={r.id} href={base + "/rules/" + encodeURIComponent(r.id)}>
+              {r.name} ↗
+            </a>
+          ))}
+        </>
+      </StudioSidebar>
+      <main ref={canvas}
+        onDragOver={(e) => {
+          if (rules && e.dataTransfer.types.some((type) => type === conditionMime || type === effectMime)) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+          }
+        }}
+        onDrop={(e) => {
+          const id = e.dataTransfer.getData(conditionMime);
+          const def = doc.conditions?.find((d) => d.id === id) ?? doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
+          if (!rules || !def) return;
+          e.preventDefault();
+          placeDefinition(def, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+        }}
+      >
+        <ReactFlow
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          nodes={cards.map((c) => ({
+            id: c.id,
+            type: "block",
+            measured: measurements.get(c.id),
+            position: c.position,
+            selected: c.id === selected && !link,
+            data: {
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, collapsed,
+              toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
+            },
+          }))}
+          edges={wires.map((w) => ({
+            ...w,
+            type: "routed",
+            selected: w.id === link,
+            style: { stroke: link === w.id ? "#e9a23b" : "#c7a4f6", strokeWidth: 2 },
+            markerEnd: { type: MarkerType.ArrowClosed, color: "#c7a4f6" },
+            labelStyle: { fill: "#ede7db" },
+            labelBgStyle: { fill: "#161b22" },
+          }))}
+          onNodeClick={(_, n) => {
+            select(n.id);
+            choose("");
+          }}
+          onEdgeClick={(_, e) => choose(e.id)}
+          onPaneClick={() => choose("")}
+          onConnect={connect}
+          onNodeDragStart={() => {
+            drag.current = doc;
+          }}
+          onNodesChange={(changes) => {
+            setMeasurements((previous) => updateMeasurements(previous, changes));
+            for (const change of changes)
+              if (change.type === "position" && change.position)
+                setDoc((d) => ({
+                  ...d,
+                  cards: d.cards.map((c) => (c.id === change.id ? { ...c, position: change.position! } : c)),
+                }));
+          }}
+          onNodeDragStop={() => {
+            if (drag.current) undo.current = [...undo.current.slice(-39), drag.current];
+            drag.current = null;
+          }}
+          minZoom={0.1}
+          maxZoom={2}
+          defaultViewport={initial.view.viewport}
+          onMoveEnd={(_, next) => setViewport(next)}
+          deleteKeyCode={null}
+          colorMode="dark"
+        >
+          {scopes.length > 0 && <LoopBoundary scopes={scopes} />}
+          <Background color="#364251" gap={20} />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+        {message && (
+          <button className="sg-notice" role="status" onClick={() => say("")}>
+            {message} ×
+          </button>
+        )}
+      </main>
+      <aside>
+        <h2>{link ? "Connection" : (current ? cardPresentation(current).title : "Entity")}</h2>
+        {link ? (
+          <button onClick={removeLink}>Disconnect</button>
+        ) : (
+          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} />
+        )}
+        <small>Guide</small>
+        <p>
+          {view?.focused
+            ? "Only connected ports are shown. Choose Show all for wiring to edit connections."
+            : rules
+            ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
+            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Publish events with typed payloads."}
+        </p>
+        <p>Diagram edits are saved as a separate design draft. They do not run in play or change existing system rules.</p>
+      </aside>
+    </div>
+  );
+}
+function Inspector({
+  card,
+  doc,
+  edit,
+  focus,
+}: {
+  card: Card;
+  doc: Diagram;
+  edit: (fn: (c: Card, d: Diagram) => void) => void;
+  focus: (id: string) => void;
+}) {
+  const receiver = doc.cards.find((c) => c.rows.some((r) => r.id === card.rule));
+  return (
+    <>
+      {!card.conditionId && !card.effectId && !card.action && <label>
+        {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
+        <input
+          value={card.name}
+          maxLength={100}
+          onChange={(e) =>
+            edit((c, d) => {
+              c.name = e.target.value;
+              if (c.rule) for (const t of d.cards) for (const r of t.rows) if (r.id === c.rule) r.name = c.name;
+              for (const t of d.cards)
+                for (const r of t.rows)
+                  if (r.ref === c.id && r.group === "Relationships") setRelationshipTarget(r, c);
+            })
+          }
+        />
+      </label>}
+      {receiver && <button onClick={() => focus(receiver.id)}>← {receiver.name} · Handles</button>}
+      {canUpgradeFilter(doc, card) && (
+        <button onClick={() => edit((c, d) => upgradeFilter(d, c))}>
+          Upgrade to For each first
+        </button>
+      )}
+      {card.operation === "End" && <p>Ends this branch for the current creature. For each continues with the next creature.</p>}
+      {poisonChain(doc, card) && <>
+        <button onClick={() => edit((c, d) => upgradePoison(d, c))}>Upgrade to shared Poisoned effect</button>
+        <p>Replaces the difficulty wire. Choose the DC, duration and modifiers in Effects.</p>
+      </>}
+      {card.rule && !card.rows.some((r) => r.name === "triggered" && r.type === "Signal") &&
+        <button onClick={() => edit((c) => c.rows.push(row("Outputs", "triggered", "Signal")))}>Expose trigger signal</button>}
+      {card.action === "write" ? <MutationEditor card={card} doc={doc} edit={edit} /> :
+        card.effectId || card.action ? <>
+          <strong>{card.name}</strong>
+          <p>{actionDetail(doc, card)}</p>
+          <p>Edit the shared definition in Effects. Request save uses the initial save. Connect fail and the same target and Effect to Apply effect.</p>
+        </> :
+        card.each ? <p>Connect a collection. For each sends one current item at a time. A false Filter advances to the next item.</p> :
+        card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} /> :
+        card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
+        (card.kind === "entity" ? groups : (["Inputs", "Outputs"] as const)).map((g) => (
+        <div key={g}>
+          <small>{g}</small>
+          {card.rows
+            .filter((r) => r.group === g)
+            .map((r) => {
+              const owner = doc.cards.find((c) => c.id === r.ref);
+              const label = g === "Fields" ? fieldLabel(card, r) : r.name;
+              function change(field: "name" | "type", value: string) {
+                edit((c, d) => {
+                  const item = c.rows.find((i) => i.id === r.id)!;
+                  item[field] = value;
+                  if (g === "Publishes" && field === "type") {
+                    for (const receiver of d.cards)
+                      for (const h of receiver.rows.filter((i) => i.event === item.id)) {
+                        const ctx = d.cards.find((t) => t.rule === h.id)!;
+                        const trigger = ctx.rows.find((r) => r.name === "triggered" && r.type === "Signal");
+                        const existing = ctx.rows.slice(3).filter((r) => r !== trigger);
+                        ctx.rows = [
+                          ...ctx.rows.slice(0, 3),
+                          ...ports("Outputs", value).map(
+                            (p) => existing.find((i) => i.name === p.name && i.type === p.type) ?? p,
+                          ),
+                          ...(trigger ? [trigger] : []),
+                        ];
+                      }
+                  }
+                });
+              }
+              if (g === "Handles")
+                return (
+                  <div key={r.id}>
+                    <button onClick={() => focus(doc.cards.find((c) => c.rule === r.id)!.id)}>
+                      {owner?.name} · {r.name} ↗
+                    </button>
+                    <button
+                      onClick={() =>
+                        edit((c) => {
+                          c.rows = c.rows.filter((i) => i.id !== r.id);
+                        })
+                      }
+                    >
+                      Remove handler
+                    </button>
+                  </div>
+                );
+              if (card.rule)
+                return (
+                  <p key={r.id}>
+                    {r.name} · {r.type}
+                  </p>
+                );
+              return (
+                <div className="sg-field" key={r.id}>
+                  <input
+                    aria-label={g + " name" + (label !== r.name ? " · " + label : "")}
+                    value={r.name}
+                    maxLength={100}
+                    onChange={(e) => change("name", e.target.value)}
+                  />
+                  {g === "Relationships" && owner ? (
+                    <label className="sg-cardinality">
+                      Cardinality · {owner.name}
+                      <select
+                        aria-label={"Cardinality for " + r.name + " to " + owner.name}
+                        value={isMany(r) ? "many" : "one"}
+                        onChange={(e) => {
+                          const many = e.target.value === "many";
+                          edit((c) => setRelationshipTarget(c.rows.find((i) => i.id === r.id)!, owner, many));
+                        }}
+                      >
+                        <option value="one">One (1:1)</option>
+                        <option value="many">Many (1:N)</option>
+                      </select>
+                    </label>
+                  ) : (
+                    g !== "Publishes" && (
+                      <input
+                        aria-label={g + " type" + (label !== r.name ? " · " + label : "")}
+                        list="sg-types"
+                        value={r.type}
+                        maxLength={100}
+                        onChange={(e) => change("type", e.target.value)}
+                      />
+                    )
+                  )}
+                  <button
+                    aria-label={"Remove " + label}
+                    onClick={() =>
+                      edit((c) => {
+                        c.rows = c.rows.filter((i) => i.id !== r.id);
+                      })
+                    }
+                  >
+                    ×
+                  </button>
+                  {label !== r.name && (
+                    <span className="sg-muted" style={{ gridColumn: "1/-1" }}>Duplicate name · {label}</span>
+                  )}
+                  {g === "Publishes" && (
+                    <input
+                      style={{ gridColumn: "1/-1" }}
+                      aria-label="Payload"
+                      placeholder="amount:Integer, target:Creature"
+                      value={r.type}
+                      maxLength={160}
+                      onChange={(e) => change("type", e.target.value)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          {g === "Publishes" && <p>Payload fields use name:type, separated by commas.</p>}
+          {!card.rule && g !== "Handles" && g !== "Relationships" && (
+            <button
+              onClick={() =>
+                edit((c) => c.rows.push(row(g, "New " + g.slice(0, -1).toLowerCase(), g === "Publishes" ? "" : "Integer")))
+              }
+            >
+              ＋ Add {g.slice(0, -1).toLowerCase()}
+            </button>
+          )}
+        </div>
+      ))}
+      <datalist id="sg-types">
+        {[
+          "Integer",
+          "Text",
+          "Boolean",
+          "Signal",
+          "Any",
+          ...doc.cards.filter((c) => c.kind === "entity").map((c) => c.name),
+        ].map((name, i) => (
+          <option key={i}>{name}</option>
+        ))}
+      </datalist>
+      {!card.rule && (
+        <button
+          className="sg-delete"
+          onClick={() => {
+            if (confirm("Remove " + card.name + " and its connections?"))
+              edit((c, d) => {
+                d.cards = d.cards.filter((t) => t.id !== c.id);
+              });
+          }}
+        >
+          Remove {card.kind}
+        </button>
+      )}
+    </>
+  );
+}

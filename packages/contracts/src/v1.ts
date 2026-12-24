@@ -29,7 +29,9 @@ export const CreateSystem = z.object({ name: z.string().trim().min(1).max(80), f
 export type CreateSystem = z.infer<typeof CreateSystem>;
 
 /** GET /systems/:id: what the system's own view shows (the domain model, read only but for attributes, and the sample character). */
+import { Diagram } from "./diagram.ts";
 export const SystemView = z.object({
+  diagram: Diagram.optional(),
   id: z.string(),
   name: z.string(),
   revision: z.number().int().positive(),

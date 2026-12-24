@@ -1,0 +1,411 @@
+import { isEntityField, writeTarget } from "@wanderlust/contracts/diagram";
+import { poisonDraft, type EffectDraft } from "./diagram-actions";
+import { conditionConnection, defineCondition, type Definition } from "./conditions";
+import { editableDiagram, syncProperties } from "./properties";
+import type { Diagram, SystemView } from "@wanderlust/contracts";
+export type Card = Diagram["cards"][number];
+export type Row = Card["rows"][number];
+export type Wire = Diagram["wires"][number];
+export const uid = () => crypto.randomUUID();
+export const groups = ["Fields", "Relationships", "Publishes", "Handles"] as const;
+export function row(group: Row["group"], name: string, type = ""): Row {
+  return { id: uid(), group, name, type };
+}
+export function entity(name: string, x: number, y: number, rows: Row[] = []): Card {
+  return { id: uid(), name, position: { x, y }, kind: "entity", rows };
+}
+export const shapes: Record<string, [string, string]> = {
+  "Read property": ["source:Any", ""],
+  Filter: ["item:Creature,condition:Boolean", "passed:Creature"],
+  "For each": ["collection:Any[]", "current:Any,done:Signal"],
+  Condition: ["creature:Creature,area:Area", "result:Boolean"],
+  Effect: ["", "effect:Effect"],
+  "Request save": ["creature:Creature,effect:Effect", "pass:Signal,fail:Signal"],
+  "Change value": ["target:Any,when:Signal", "changed:Signal"],
+  "Apply effect": ["when:Signal,target:Creature,effect:Effect", "applied:Signal"],
+  "Ask player": ["player:Player", "yes:Signal,no:Signal"],
+  "Publish event": ["when:Signal,publisher:Any", "published:Signal"],
+  Constant: ["", "value:Integer"],
+  End: ["when:Signal", ""],
+};
+export function ports(group: "Inputs" | "Outputs", spec: string) {
+  return spec
+    .split(",")
+    .filter(Boolean)
+    .map((v) => {
+      const [name, type] = v.trim().split(":");
+      return row(group, name, type || "Any");
+    });
+}
+export function step(op: string, x: number, y: number): Card {
+  const [a, b] = shapes[op];
+  const action = op === "Request save" ? "save" : op === "Apply effect" ? "apply" : op === "Change value" ? "write" : undefined;
+  return { ...entity(op, x, y, [...ports("Inputs", a), ...ports("Outputs", b)]), kind: "step", operation: op,
+    ...(action ? { action } : {}),
+    ...(op === "Filter" ? { filterBy: "item" as const } : {}),
+    ...(op === "For each" ? { each: true as const } : {}) };
+}
+export function effectUse(def: EffectDraft, x: number, y: number): Card {
+  return { ...step("Effect", x, y), effectId: def.id, name: def.name };
+}
+export function conditionUse(def: Definition, x: number, y: number): Card {
+  return { ...step("Condition", x, y), conditionId: def.id, name: def.name };
+}
+export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes">): Diagram {
+  const cards = sys.kinds.map((k, i) => ({
+    ...entity(k.name, (i % 3) * 390, Math.floor(i / 3) * 850, [
+      ...k.fields.map((f) => row(f.link ? "Relationships" : "Fields", f.name, f.type)),
+      ...(k.id === "character" ? sys.attributes.map((a) => row("Fields", a.name, "Integer")) : []),
+      ...k.events.map((e) =>
+        row(
+          "Publishes",
+          e.phrase,
+          [...e.roles.map((r) => r.role + ":" + r.kind), ...e.fields.map((f) => f.field + ":" + f.type)]
+            .join(", ")
+            .slice(0, 160),
+        ),
+      ),
+    ]),
+    id: k.id,
+  }));
+  for (const card of cards)
+    for (const r of card.rows) if (r.group === "Relationships") {
+      const target = r.type.replace(/\[\]$/, "");
+      r.ref = cards.find((c) => c.id === target)?.id;
+    }
+  return { version: 1, cards, wires: [] };
+}
+export function compatible(a: string, b: string) {
+  return a === b || a === "Any" || b === "Any" || (a.endsWith("[]") && b.endsWith("[]") && (a === "Any[]" || b === "Any[]"));
+}
+// A binding owns a rule. Its context is a projection of this exact event and receiver.
+export function bind(doc: Diagram, source: Card, event: Row, target: Card, name = event.name) {
+  const handler = { ...row("Handles", name), event: event.id, ref: source.id };
+  target.rows.push(handler);
+  const context: Card = {
+    ...entity(
+      name,
+      target.position.x + 405,
+      target.position.y + doc.cards.filter((c) => c.rule && target.rows.some((r) => r.id === c.rule)).length * 320,
+      [
+        row("Inputs", "event", "Event"),
+        row("Outputs", "publisher", source.name),
+        row("Outputs", "self", target.name),
+        ...ports("Outputs", event.type),
+        row("Outputs", "triggered", "Signal"),
+      ],
+    ),
+    kind: "step",
+    operation: "Handler",
+    rule: handler.id,
+  };
+  doc.cards.push(context);
+  doc.wires.push({
+    id: uid(),
+    source: target.id,
+    sourceHandle: handler.id,
+    target: context.id,
+    targetHandle: context.rows[0].id,
+  });
+  return context;
+}
+export function subscriptions(doc: Diagram): Wire[] {
+  return doc.cards.flatMap((c) =>
+    c.rows.flatMap((r) =>
+      r.group === "Handles" && r.ref && r.event
+        ? [{ id: r.id, source: r.ref, sourceHandle: r.event, target: c.id, targetHandle: r.id }]
+        : [],
+    ),
+  );
+}
+export function prune(doc: Diagram) {
+  for (const c of doc.cards)
+    c.rows = c.rows.filter(
+      (r) => !r.ref || doc.cards.some((s) => s.id === r.ref && (!r.event || s.rows.some((v) => v.id === r.event))),
+    );
+  doc.cards = doc.cards.filter((c) => !c.rule || doc.cards.some((t) => t.rows.some((r) => r.id === c.rule)));
+  const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
+  doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
+  syncProperties(doc, compatible);
+  for (const c of doc.cards.filter((c) => c.mutation)) {
+    const root = writeTarget(doc, c), m = c.mutation!;
+    if (root?.id !== m.owner || !root.rows.some((r) => r.id === m.field && r.type === m.type && isEntityField(r)))
+      delete c.mutation;
+  }
+  // Upstream ports can change type in the inspector after a valid connection.
+  const cards = new Map(doc.cards.map((c) => [c.id, c]));
+  for (const loop of doc.cards.filter((c) => c.each)) {
+    const w = doc.wires.find((w) => w.target === loop.id);
+    const type = w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type;
+    loop.rows[1].type = type?.endsWith("[]") ? type.slice(0, -2) : "Any";
+  }
+  doc.wires = doc.wires.filter((w) => {
+    const s = cards.get(w.source)!, t = cards.get(w.target)!;
+    if (!t.conditionId && !t.filterBy && !t.each) {
+      if (!s.each && !s.conditionId && s.filterBy !== "item") return true;
+      return compatible(s.rows.find((r) => r.id === w.sourceHandle)!.type, t.rows.find((r) => r.id === w.targetHandle)!.type);
+    }
+    return conditionConnection(s, s.rows.find((r) => r.id === w.sourceHandle)!,
+      t, t.rows.find((r) => r.id === w.targetHandle)!);
+  });
+}
+function insideDefinition(library: Definition[]) {
+  const base = "Creature in Area";
+  let name = base;
+  for (let i = 2; ; i++) {
+    const found = library.find((d) => d.name.toLowerCase() === name.toLowerCase());
+    if (!found) return defineCondition(name);
+    if (!found.test.negate) return found;
+    name = base + " (" + i + ")";
+  }
+}
+
+// Identify the exact legacy chain by wire endpoints. Never infer ownership
+// from display names or mutate a predicate shared by another filter.
+function legacyChain(doc: Diagram, filter: Card) {
+  if (filter.operation !== "Filter" || filter.filterBy === "item" || filter.rows.length !== 3) return;
+  const [list, test, matches] = filter.rows;
+  const predicate = filter.filterBy === "condition";
+  if (list.name !== "list" || matches.name !== "matches" || test.name !== (predicate ? "condition" : "area")) return;
+  const only = (ws: Wire[]) => ws.length === 1 ? ws[0] : undefined;
+  const input = (c: Card, r: Row) => only(doc.wires.filter((w) => w.target === c.id && w.targetHandle === r.id));
+  const from = (w: Wire) => doc.cards.find((s) => s.id === w.source);
+  const output = (w: Wire) => from(w)?.rows.find((r) => r.id === w.sourceHandle && r.group === "Outputs");
+  const participants = input(filter, list), binding = input(filter, test);
+  const collection = only(doc.wires.filter((w) => w.source === filter.id));
+  if (!participants || output(participants)?.type !== "Creature[]" || !binding ||
+      !collection || collection.sourceHandle !== matches.id) return;
+  const loop = doc.cards.find((c) => c.id === collection.target);
+  if (loop?.operation !== "For each" || loop.rows.length !== 3 || loop.rows[0].name !== "collection" ||
+      loop.rows[1].name !== "current" || loop.rows[2].name !== "done" || input(loop, loop.rows[0]) !== collection) return;
+  const use = predicate ? from(binding) : undefined;
+  if (predicate && (!use?.conditionId || use.rows.length !== 2 || use.rows[1].id !== binding.sourceHandle ||
+      doc.wires.filter((w) => w.source === use.id).length !== 1)) return;
+  const area = use ? input(use, use.rows[0]) : binding;
+  if (!area || output(area)?.type !== "Area") return;
+  const consumers = doc.wires.filter((w) => w.source === loop.id && w.sourceHandle === loop.rows[1].id);
+  if (consumers.some((w) => {
+    const target = doc.cards.find((c) => c.id === w.target);
+    const port = target?.rows.find((r) => r.id === w.targetHandle);
+    return !port || !["Creature", "Any"].includes(port.type) || target === use || target === filter;
+  })) return;
+  return { loop, participants, collection, area, binding, use, consumers };
+}
+
+export function canUpgradeFilter(doc: Diagram, c: Card) {
+  return !!legacyChain(doc, c);
+}
+
+export function upgradeFilter(doc: Diagram, filter: Card) {
+  const chain = legacyChain(doc, filter);
+  if (!chain) return;
+  const { loop, participants, collection, area, binding, consumers } = chain;
+  let use = chain.use;
+  if (use) {
+    use.rows.unshift(row("Inputs", "creature", "Creature"));
+    Object.assign(use.rows[2], { name: "result", type: "Boolean" });
+  } else {
+    const def = insideDefinition(doc.conditions ?? []);
+    if (!doc.conditions?.some((d) => d.id === def.id)) (doc.conditions ??= []).push(def);
+    use = conditionUse(def, filter.position.x + 370, filter.position.y + 370);
+    doc.cards.push(use);
+    Object.assign(area, { target: use.id, targetHandle: use.rows[1].id });
+  }
+  [loop.position, filter.position] = [filter.position, loop.position];
+  loop.each = true;
+  loop.rows[0].type = "Any[]";
+  loop.rows[1].type = "Creature";
+  filter.filterBy = "item";
+  filter.rows = step("Filter", 0, 0).rows.map((r, i) => ({ ...r, id: filter.rows[i].id }));
+  Object.assign(participants, { target: loop.id, targetHandle: loop.rows[0].id });
+  Object.assign(collection, { source: loop.id, sourceHandle: loop.rows[1].id, target: filter.id, targetHandle: filter.rows[0].id });
+  doc.wires.push({ id: uid(), source: loop.id, sourceHandle: loop.rows[1].id, target: use.id, targetHandle: use.rows[0].id });
+  if (binding === area)
+    doc.wires.push({ id: uid(), source: use.id, sourceHandle: use.rows[2].id, target: filter.id, targetHandle: filter.rows[1].id });
+  for (const wire of consumers) Object.assign(wire, { source: filter.id, sourceHandle: filter.rows[2].id });
+}
+
+export function example(library: Definition[] = [], effects: EffectDraft[] = []): Diagram {
+  const poisonDef = poisonDraft(effects);
+  const def = insideDefinition(library);
+  const round = row("Publishes", "Round started", "participants:Creature[]");
+  const plate = row("Publishes", "Plate pressed", "visitor:Creature");
+  const encounter = entity("Encounter", 0, 0, [
+    row("Fields", "roundNumber", "Integer"),
+    row("Relationships", "participants", "Creature[]"),
+    round,
+    row("Publishes", "Round ended"),
+  ]);
+  const pressure = entity("Pressure plate", 0, 475, [row("Fields", "pressed", "Boolean"), plate]);
+  const trap = entity("Trap", 410, 135, [
+    row("Fields", "active", "Boolean"),
+    row("Fields", "roundsRemaining", "Integer"),
+    row("Relationships", "cloud", "Gas cloud"),
+    row("Publishes", "Trap activated"),
+  ]);
+  const cloud = entity("Gas cloud", 410, 790, [row("Fields", "area", "Area")]);
+  trap.rows[2].ref = cloud.id;
+  const attrs = entity(
+    "Attributes",
+    820,
+    940,
+    ["Strength", "Agility", "Fortitude"].map((n) => row("Fields", n, "Integer")),
+  );
+  const creature = entity("Creature", 0, 950, [
+    row("Fields", "health", "Integer"),
+    { ...row("Relationships", "attributes", "Attributes"), ref: attrs.id },
+    row("Publishes", "Health changed", "health:Integer"),
+  ]);
+  encounter.rows[1].ref = creature.id;
+  const d: Diagram = { version: 1, conditions: [def], effects: [poisonDef], cards: [encounter, pressure, trap, cloud, attrs, creature], wires: [] };
+  const ctx = bind(d, encounter, round, trap, "Resolve gas exposure");
+  const activate = bind(d, pressure, plate, trap, "Activate trap");
+  activate.position.y = 700;
+  const read = step("Read property", 1190, 450);
+  read.name = "Read cloud";
+  read.rows = [row("Inputs", "trap", "Trap"), row("Outputs", "area", "Area")];
+  const condition = conditionUse(def, 1570, 280);
+  const filter = step("Filter", 1950, 130);
+  filter.name = "Inside cloud?";
+  const loop = step("For each", 1190, 80),
+    save = step("Request save", 2710, 130);
+  const effect = effectUse(poisonDef, 2320, 870);
+  const write = step("Change value", 1200, 900);
+  write.mutation = { owner: trap.id, field: trap.rows[0].id, type: "Boolean", way: "becomes", value: true };
+  loop.rows[1].type = "Creature";
+  d.cards.push(loop, read, condition, filter, effect, save, write);
+  function link(a: Card, x: string, b: Card, y: string) {
+    d.wires.push({
+      id: uid(),
+      source: a.id,
+      target: b.id,
+      sourceHandle: a.rows.find((r) => r.name === x)!.id,
+      targetHandle: b.rows.find((r) => r.name === y)!.id,
+    });
+  }
+  link(ctx, "participants", loop, "collection");
+  link(ctx, "self", read, "trap");
+  link(loop, "current", condition, "creature");
+  link(loop, "current", filter, "item");
+  link(read, "area", condition, "area");
+  link(condition, "result", filter, "condition");
+  link(filter, "passed", save, "creature");
+  link(effect, "effect", save, "effect");
+  const resist = step("End", 3110, 80);
+  resist.name = "Resisted";
+  const poison = step("Apply effect", 3110, 400);
+  d.cards.push(resist, poison);
+  link(save, "pass", resist, "when");
+  link(save, "fail", poison, "when");
+  link(filter, "passed", poison, "target");
+  link(effect, "effect", poison, "effect");
+  link(activate, "self", write, "target");
+  link(activate, "triggered", write, "when");
+  finishApplication(d, poison);
+  return editableDiagram(d);
+}
+
+// Traverse steps only. A shared receiver or publisher does not join sibling rules.
+export function rulesView(doc: Diagram, selected: string, showAll = false) {
+  const bindings = subscriptions(doc);
+  const all = { cards: doc.cards, wires: [...bindings, ...doc.wires], focused: false };
+  if (showAll || !bindings.length) return all;
+
+  const steps = doc.cards.filter((c) => c.kind === "step");
+  const neighbors = new Map(steps.map((c) => [c.id, new Set<string>()]));
+  for (const w of doc.wires) {
+    if (!neighbors.has(w.source) || !neighbors.has(w.target)) continue;
+    neighbors.get(w.source)!.add(w.target);
+    neighbors.get(w.target)!.add(w.source);
+  }
+  const binding = bindings.find((w) => w.target === selected) ?? bindings.find((w) => w.source === selected);
+  const start = neighbors.has(selected) ? selected : steps.find((c) => c.rule === (binding ?? bindings[0]).id)?.id;
+  if (!start) return all;
+  const visible = new Set([start]);
+  for (const id of visible) for (const next of neighbors.get(id) ?? []) visible.add(next);
+  const handlers = new Set(steps.filter((c) => visible.has(c.id) && c.rule).map((c) => c.rule));
+  if (!handlers.size) return all;
+
+  const events = bindings.filter((w) => handlers.has(w.id));
+  for (const w of events) {
+    visible.add(w.source);
+    visible.add(w.target);
+  }
+  const wires = [...events, ...doc.wires.filter((w) => visible.has(w.source) && visible.has(w.target))];
+  const ports = new Set(wires.flatMap((w) => [w.sourceHandle, w.targetHandle]));
+  const cards = doc.cards.filter((c) => visible.has(c.id)).map((c) => ({
+    ...c,
+    rows: c.rows.filter((r) => ports.has(r.id) || (c.id === selected && r.property)),
+  }));
+  return { cards, wires, focused: true };
+}
+
+// The operation is the visual vocabulary. Instance names are editable annotations.
+// Reserve the standard port groups even when focus hides unconnected handles.
+export function cardPresentation(card: Card) {
+  if (card.kind === "entity") return { title: card.name || "Untitled", detail: "", slots: undefined };
+  const title = card.operation || "Step";
+  const [inputs, outputs] = Object.hasOwn(shapes, title) ? shapes[title] : ["", ""];
+  const slots = {
+    Inputs: title === "Handler" ? 1 : inputs.split(",").filter(Boolean).length,
+    // A property read may expose several selected values, as in the trap example.
+    Outputs: Math.max(title === "Read property" || title === "Handler" ? 2 : 0, outputs.split(",").filter(Boolean).length),
+  };
+  return { title: title === "Change value" ? "Mutation" : title, detail: card.name === title ? "" : card.name, slots };
+}
+
+// Only offer the previous poison example's exact local chain. Keep the
+// original cloud field and any other consumers of the old output.
+export function poisonChain(doc: Diagram, selected: Card) {
+  if (selected.action || !["Request save", "Apply effect"].includes(selected.operation ?? "")) return;
+  const incoming = (c: Card, name: string) => {
+    const port = c.rows.find((r) => r.group === "Inputs" && r.name === name);
+    const wires = doc.wires.filter((w) => w.target === c.id && w.targetHandle === port?.id);
+    return wires.length === 1 ? wires[0] : undefined;
+  };
+  const source = (w?: Wire) => doc.cards.find((c) => c.id === w?.source);
+  const save = selected.operation === "Request save" ? selected : source(incoming(selected, "when"));
+  if (save?.operation !== "Request save" || save.action || save.rows.length !== 4 || save.name !== "Fortitude") return;
+  if (save.rows.map((r) => r.name).join() !== "creature,difficulty,pass,fail") return;
+  const fails = doc.wires.filter((w) => w.source === save.id && w.sourceHandle === save.rows[3].id);
+  const apply = doc.cards.find((c) => c.id === fails[0]?.target);
+  if (fails.length !== 1 || apply?.operation !== "Apply effect" || apply.action || apply.name !== "Apply poison" ||
+      apply.rows.map((r) => r.name).join() !== "when,target,applied" || incoming(apply, "when") !== fails[0] || (selected !== save && selected !== apply)) return;
+  const difficulty = incoming(save, "difficulty"), read = source(difficulty);
+  const dc = read?.rows.find((r) => r.id === difficulty?.sourceHandle);
+  const creature = incoming(save, "creature"), target = incoming(apply, "target");
+  if (!difficulty || !read || read.operation !== "Read property" || dc?.name !== "saveDC" || dc.type !== "Integer" ||
+      !creature || !target || creature.source !== target.source || creature.sourceHandle !== target.sourceHandle ||
+      source(creature)?.filterBy !== "item") return;
+  return { save, apply, read, dc, difficulty };
+}
+
+export function upgradePoison(doc: Diagram, selected: Card) {
+  const chain = poisonChain(doc, selected);
+  if (!chain) return;
+  const { save, apply, read, dc, difficulty } = chain;
+  const def = poisonDraft(doc.effects ?? []);
+  (doc.effects ??= []).push(def);
+  const effect = effectUse(def, save.position.x - 385, Math.max(save.position.y, apply.position.y) + 500);
+  doc.cards.push(effect);
+  save.action = "save";
+  save.name = "Request save";
+  Object.assign(save.rows[1], { name: "effect", type: "Effect" });
+  apply.action = "apply";
+  apply.name = "Apply effect";
+  apply.rows.splice(2, 0, row("Inputs", "effect", "Effect"));
+  Object.assign(difficulty, { source: effect.id, sourceHandle: effect.rows[0].id });
+  doc.wires.push({ id: uid(), source: effect.id, sourceHandle: effect.rows[0].id, target: apply.id, targetHandle: apply.rows[2].id });
+  finishApplication(doc, apply);
+  if (!doc.wires.some((w) => w.source === read.id && w.sourceHandle === dc.id))
+    read.rows = read.rows.filter((r) => r.id !== dc.id);
+}
+
+function finishApplication(doc: Diagram, apply: Card) {
+  const port = apply.rows.find((r) => r.group === "Outputs" && r.name === "applied");
+  if (!port || doc.wires.some((w) => w.source === apply.id && w.sourceHandle === port.id)) return;
+  const end = step("End", apply.position.x + 400, apply.position.y);
+  end.name = "Effect applied";
+  doc.cards.push(end);
+  doc.wires.push({ id: uid(), source: apply.id, sourceHandle: port.id, target: end.id, targetHandle: end.rows[0].id });
+}

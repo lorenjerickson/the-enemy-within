@@ -1,0 +1,49 @@
+import { fieldLabel } from "../lib/field-labels";
+import { isEntityField, writeTarget } from "@wanderlust/contracts/diagram";
+import type { Diagram } from "@wanderlust/contracts";
+import type { Card } from "../lib/diagram";
+
+export function MutationEditor({ card, doc, edit }: {
+  card: Card; doc: Diagram; edit: (fn: (c: Card) => void) => void;
+}) {
+  const owner = writeTarget(doc, card);
+  const fields = owner?.rows.filter((r) => isEntityField(r) && ["Boolean", "Integer"].includes(r.type));
+  const m = card.mutation;
+  return (
+    <section className="sg-library">
+      <p>Connect a trigger to when and an entity to target. Write directly to its field, then emit changed.</p>
+      {!doc.wires.some((w) => w.target === card.id && w.targetHandle === card.rows[1].id) && <p>Trigger unconnected</p>}
+      {owner && <label>Writable field on {owner.name}
+        <select value={m?.field ?? ""} onChange={(e) => {
+          const f = fields?.find((r) => r.id === e.target.value);
+          edit((c) => {
+            if (!f) delete c.mutation;
+            else c.mutation = f.type === "Boolean"
+              ? { owner: owner.id, field: f.id, type: "Boolean", way: "becomes", value: true }
+              : { owner: owner.id, field: f.id, type: "Integer", way: "becomes", value: 0 };
+          });
+        }}>
+          <option value="">Choose a field</option>
+          {fields?.map((f) => <option key={f.id} value={f.id}>{fieldLabel(owner, f)} · {f.type}</option>)}
+        </select>
+      </label>}
+      {m?.type === "Boolean" && <label>Becomes
+        <select value={String(m.value)} onChange={(e) => edit((c) => { c.mutation = { ...m, value: e.target.value === "true" }; })}>
+          <option>true</option><option>false</option>
+        </select>
+      </label>}
+      {m?.type === "Integer" && <>
+        <select aria-label="Operation" value={m.way} onChange={(e) => edit((c) => {
+          c.mutation = { ...m, way: e.target.value as typeof m.way, value: Math.abs(m.value) };
+        })}>
+          <option>becomes</option><option>gain</option><option>lose</option>
+        </select>
+        <input type="number" key={m.field + m.way} aria-label="Integer value" defaultValue={m.value}
+          min={m.way === "becomes" ? undefined : 0} onChange={(e) => {
+            const value = e.target.valueAsNumber;
+            if (Number.isSafeInteger(value) && e.target.validity.valid) edit((c) => { c.mutation = { ...m, value }; });
+          }} onBlur={(e) => { e.target.value = String(m.value); }} />
+      </>}
+    </section>
+  );
+}
