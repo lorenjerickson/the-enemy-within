@@ -2,7 +2,7 @@
 
 ## System diagrams · 2026-12-24
 
-**To do: Filters in their own collection.** Loren, 2026-12-24: "if filters are used that much then I want them to be in their own collection of modeling elements on the left". A Filters tab beside Conditions. Not started; the shape is proposed to Loren.
+**To do: Filters in their own collection.** Loren, 2026-12-24: "if filters are used that much then I want them to be in their own collection of modeling elements on the left". A Filters tab beside Conditions. Loren agreed the shape ("go"); being built on `slice/filters`.
 
 **To do: a field of type "any".** Loren, 2026-12-24: "I need to be able to declare a field of type "any" so that I can capture the source of a modifier". The canvas's field type picker offers primitives, enums and entities; none fits a source that may be an item, an effect, a creature and so on. Not started.
 
@@ -11,7 +11,7 @@
 - Built: a Conditions tab with search and what uses each one, starting with the system's 10 yes/no formulas. A condition is one of the system's formulas, so editing it changes the rules that use it; there is no second copy. Its test is built in rows: all, any, not, at least one of a list, compare, calculate, platform facts, other conditions. Examples ask for each thing the test reads and never assume. On the canvas a condition is one block, and its inside shows in the inspector.
 - Refused, naming what uses it: removing a condition in use, or changing its inputs. The platform's four (Is down, Blocks walking, Zone stops, Zone fires once) keep their inputs; the last three have read-only tests and no examples yet.
 - An older diagram's inside/outside tests are read as the system's conditions and kept that way at the next save. No migration.
-- `relation(a, b)` fixed (branch `fix/allegiance-relation`, not merged; Loren agreed 2026-12-24): it gave the whole allegiance table, so no one ever had an enemy. It now reads how `a` regards `b`, as `sides.ts` does, wildcards included. The aura rule passed creatures where it takes allegiances; corrected. A system copied before the fix keeps its own copy of the old formula; nothing stored was changed.
+- `relation(a, b)` fixed (merged into local main 2026-12-24): it gave the whole allegiance table, so no one ever had an enemy. It now reads how `a` regards `b`, as `sides.ts` does, wildcards included. The aura rule passed creatures where it takes allegiances; corrected. A system copied before the fix keeps its own copy of the old formula; nothing stored was changed.
 - Bug found, not fixed: the aura rule (`aura.listen`) calls `matches`, which nothing defines, so it stops with an error whenever a creature has an aura. Live play uses `auras.ts` instead.
 - Known: a condition's text or number input can't be fed on the canvas yet (Constant only gives an unset Integer). Drawn rules still don't run.
 - Next, in the agreed order: existing rules drawn read-only with collapsible units; entities and events become the system's own; edit a simple rule and run it in Try it; character mapped to its creature; map fields. Watch for repeated filters worth naming.
