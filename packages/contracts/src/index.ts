@@ -25,3 +25,4 @@ export * from "./sys.ts";
 export * from "./w1.ts";
 export * from "./v1.ts";
 export * from "./diagram.ts";
+export * from "./conditions.ts";

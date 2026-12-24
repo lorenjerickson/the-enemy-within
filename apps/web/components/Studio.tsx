@@ -33,8 +33,10 @@ import { actionProblem, gateProblem, unifyFields } from "@wanderlust/contracts/d
 import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { arrange, route } from "../lib/layout";
-import { ConditionLibrary, ConditionInfo, conditionMime } from "./ConditionLibrary";
-import { conditionConnection, type Definition } from "../lib/conditions";
+import { ConditionInfo } from "./ConditionLibrary";
+import { ConditionEditor } from "./ConditionEditor";
+import { ConditionList, conditionMime } from "./ConditionList";
+import { conditionConnection } from "../lib/conditions";
 import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
@@ -47,7 +49,7 @@ import {
   effectUse,
   poisonChain,
   upgradePoison,
-  conditionUse,
+  conditionCard,
   canUpgradeFilter,
   upgradeFilter,
   uid,
@@ -210,6 +212,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [canvasQuery, searchCanvas] = useState("");
   const [message, say] = useState("");
   const [link, choose] = useState("");
+  // The condition open over the canvas: one of the system's, or a new one.
+  const [condition, openCondition] = useState<string | null>(null);
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const graph = useReactFlow();
   useLayoutEffect(() => {
@@ -248,11 +252,12 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  function fit(id?: string) {
-    setTimeout(
-      () => void graph.fitView({ padding: 0.16, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) }),
-      90,
-    );
+  function fit(id?: string, tries = 20) {
+    setTimeout(() => {
+      // Switching views draws the cards again: a card can't be brought into view until it has a size.
+      if (id && tries && !graph.getInternalNode(id)?.measured.width) return fit(id, tries - 1);
+      void graph.fitView({ padding: 0.16, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) });
+    }, 90);
   }
   function focus(id: string) {
     const card = doc.cards.find((c) => c.id === id);
@@ -320,7 +325,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       fit(ctx.id);
     } else if (out && input && out.group === "Outputs" && input.group === "Inputs" && !t.rule && s !== t) {
       if (!conditionConnection(s, out, t, input))
-        return say("Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
+        return say(t.condition ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
       const reading = t.operation === "Read property";
       if (!reading && !compatible(out.type, input.type))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
@@ -344,7 +349,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       const result = await saveDiagram(system.id, editableDiagram(doc), revision);
       if (result.revision) {
         setRevision(result.revision);
-        setSaved(doc);
+        // Older inside/outside tests came back as the system's conditions: show those, unless there are newer edits.
+        const next = doc.conditions?.length && result.diagram ? result.diagram : doc;
+        setSaved(next);
+        setDoc((now) => (now === doc ? next : now));
         say("Diagram saved.");
       } else say(result.error ?? "Save failed. Your edits are still here.");
     } catch {
@@ -414,9 +422,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     } else for (const c of d.cards) c.rows = c.rows.filter((r) => r.id !== link);
     applyEdit(d);
   }
-  function placeDefinition(def: Definition | EffectDraft, point?: { x: number; y: number }) {
+  function placeDefinition(def: SystemView["conditions"][number] | EffectDraft, point?: { x: number; y: number }) {
     const x = point?.x ?? Math.max(0, ...doc.cards.map((n) => n.position.x + 385)), y = point?.y ?? 80;
-    const c = "modifiers" in def ? effectUse(def, x, y) : conditionUse(def, x, y);
+    const c = "modifiers" in def ? effectUse(def, x, y) : conditionCard(def, x, y);
     replace({ ...doc, cards: [...doc.cards, c] });
     setRules("all");
     select(c.id);
@@ -535,15 +543,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           )}
           {rules && (
             <>
-              <ConditionLibrary definitions={doc.conditions ?? []} place={placeDefinition} save={(def) => {
-                const library = doc.conditions ?? [];
-                replace({
-                  ...doc,
-                  conditions: library.some((v) => v.id === def.id)
-                    ? library.map((v) => v.id === def.id ? def : v) : [...library, def],
-                  cards: doc.cards.map((c) => c.conditionId === def.id ? { ...c, name: def.name } : c),
-                });
-              }} />
               <EffectLibrary definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
                 const library = doc.effects ?? [];
                 replace({
@@ -564,6 +563,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <small>Experiment</small>
           <button onClick={load}>＋ Add trap example</button>
         </>
+        <ConditionList conditions={system.conditions} open={openCondition} place={(c) => placeDefinition(c)} />
         <>
           <input
             aria-label="Search diagram"
@@ -593,15 +593,15 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       </StudioSidebar>
       <main ref={canvas}
         onDragOver={(e) => {
-          if (rules && e.dataTransfer.types.some((type) => type === conditionMime || type === effectMime)) {
+          if (e.dataTransfer.types.some((type) => type === conditionMime || (rules && type === effectMime))) {
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
           }
         }}
         onDrop={(e) => {
           const id = e.dataTransfer.getData(conditionMime);
-          const def = doc.conditions?.find((d) => d.id === id) ?? doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
-          if (!rules || !def) return;
+          const def = system.conditions.find((d) => d.id === id) ?? doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
+          if (!def) return;
           e.preventDefault();
           placeDefinition(def, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
         }}
@@ -669,6 +669,23 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <Background color="#364251" gap={20} />
           <Controls showInteractive={false} />
         </ReactFlow>
+        {condition !== null && (
+          <ConditionEditor key={condition} system={system} revision={revision} condition={system.conditions.find((c) => c.id === condition)}
+            placed={doc.cards.some((c) => c.condition === condition)} close={() => openCondition(null)}
+            place={(c) => { openCondition(null); placeDefinition(c); }}
+            saved={(next, name) => {
+              setRevision(next);
+              if (condition && name) {
+                const named = (d: Diagram) => (d.cards.some((c) => c.condition === condition && c.name !== name)
+                  ? { ...d, cards: d.cards.map((c) => (c.condition === condition ? { ...c, name } : c)) } : d);
+                const shown = named(doc);
+                setDoc(shown);
+                setSaved(saved === doc ? shown : named(saved));
+              }
+              openCondition(null);
+              say(name ? "Condition saved." : "Condition removed.");
+            }} />
+        )}
         {message && (
           <button className="sg-notice" role="status" onClick={() => say("")}>
             {message} ×
@@ -680,7 +697,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         {link ? (
           <button onClick={removeLink}>Disconnect</button>
         ) : (
-          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} say={say} list={listOf(current)} base={base} />
+          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} say={say} list={listOf(current)} base={base}
+            condition={system.conditions.find((c) => c.id === current.condition)} openCondition={openCondition} />
         )}
         <small>Guide</small>
         <p>
@@ -690,7 +708,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
             : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Choose a field’s type here: a primitive, an enum or an entity."}
         </p>
-        <p>Enums are the system’s own lists, so saving changes them. The rest of the diagram is a separate design draft. It does not run in play or change existing system rules.</p>
+        <p>Enums and Conditions are the system’s own, so saving changes them. The rest of the diagram is a separate design draft. It does not run in play or change existing system rules.</p>
       </aside>
     </div>
   );
@@ -703,7 +721,11 @@ function Inspector({
   say,
   list,
   base,
+  condition,
+  openCondition,
 }: {
+  condition?: SystemView["conditions"][number];
+  openCondition: (id: string) => void;
   say: (message: string) => void;
   list?: SystemView["enums"][number];
   base: string;
@@ -716,7 +738,7 @@ function Inspector({
   return (
     <>
       {card.kind === "enum" && <EnumEditor card={card} list={list} base={base} edit={edit} />}
-      {card.kind !== "enum" && !card.conditionId && !card.effectId && !card.action && <label>
+      {card.kind !== "enum" && !card.condition && !card.conditionId && !card.effectId && !card.action && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
           value={card.name}
@@ -752,7 +774,7 @@ function Inspector({
           <p>Edit the shared definition in Effects. Request save uses the initial save. Connect fail and the same target and Effect to Apply effect.</p>
         </> :
         card.each ? <p>Connect a collection. For each sends one current item at a time. A false Filter advances to the next item.</p> :
-        card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} /> :
+        card.condition || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={condition} open={() => openCondition(card.condition!)} /> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
         (card.kind === "entity" ? groups : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>

@@ -400,3 +400,103 @@
   white-space: pre-line;
   text-align: left;
 }
+.sg-condition {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 6;
+  width: min(560px, 100%);
+  overflow: auto;
+  padding: 16px;
+  background: #161b22;
+  border-right: 1px solid #364251;
+  box-shadow: 12px 0 30px rgb(0 0 0 / 35%);
+}
+.sg-condition > header,
+.sg-condition > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sg-condition > header h2 {
+  flex: 1;
+  margin: 0;
+  outline: none;
+}
+.sg-condition > footer {
+  position: sticky;
+  bottom: -16px;
+  padding: 10px 0;
+  background: #161b22;
+}
+.sg-condition select,
+.sg-condition input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px;
+  background: #0f1217;
+  color: #ede7db;
+  border: 1px solid #323b48;
+  border-radius: 5px;
+}
+.sg-condition label {
+  display: block;
+  margin: 6px 0;
+}
+.sg-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, auto) auto;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0;
+}
+.sg-test {
+  margin: 6px 0;
+  padding: 8px 0 8px 10px;
+  border-left: 2px solid #364251;
+}
+.sg-test-kind {
+  display: flex;
+  gap: 6px;
+}
+.sg-compare,
+.sg-operand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.sg-operand .sg-operand {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 1px solid #364251;
+}
+.sg-test-rows {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.sg-test-rows li {
+  padding: 3px 0;
+}
+.sg-example {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: #1d232c;
+  border-radius: 5px;
+}
+.studio .sg-condition .sg-fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 170px);
+  align-items: center;
+  gap: 8px;
+}
+.sg-failing,
+.studio .sg-problem {
+  color: #f08a7e;
+  white-space: pre-line;
+}
+.sg-definition .sg-failing {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+}

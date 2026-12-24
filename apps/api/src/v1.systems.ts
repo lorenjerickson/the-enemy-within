@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { RemoveCondition, SaveCondition, TryCondition, type ConditionResult, SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
@@ -7,6 +7,7 @@ import {
   valuesInScope, withAttributes, withExample, listsOf, withListValues, measurementOf, withMeasurement, withTokenSpace, withRule, writtenRules, type Example, type Sentence,
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
+import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf, withCondition, withoutCondition } from "@wanderlust/engine/system/conditions";
 import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -22,14 +23,15 @@ const SHARED_BUNDLES: Record<string, Bundle> = { [turnOfTheCentury.system.id]: t
 const platformOf = () => (turnOfTheCentury as unknown as { system: { requiresPlatform: unknown } }).system.requiresPlatform;
 
 const view = (s: StoredSystem): SystemView => {
-  const b = s.bundle as unknown as Bundle;
+  // A diagram saved with its own inside/outside tests reads as using the system's conditions; the next save keeps it so.
+  const b = gatherConditions(s.bundle as unknown as Bundle);
   const d = domainOf(b);
-  const drawn = (s.bundle as { diagram?: Diagram }).diagram;
+  const drawn = (b as { diagram?: Diagram }).diagram;
   return {
     diagram: drawn && drawEnums(b, drawn),
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
-    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), measurement: measurementOf(b),
+    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };
@@ -83,7 +85,12 @@ export class MySystemsController {
   @Needs({ roles: ["designer"], changes: true })
   async saveDiagram(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
     const { diagram, revision } = SaveDiagram.parse(body);
-    return this.change(req, id, revision, (b) => withDiagram(b, diagram));
+    return this.change(req, id, revision, (b) => {
+      const next = withDiagram(b, diagram);
+      if (!next.ok) return next;
+      const bundle = gatherConditions(next.bundle), problems = useProblems(bundle);
+      return problems.length ? { ok: false, problems } : { ok: true, bundle };
+    });
   }
 
   @Patch(":id")
@@ -112,6 +119,39 @@ export class MySystemsController {
   async listValues(@Req() req: unknown, @Param("id") id: string, @Param("list") list: string, @Body() body: unknown): Promise<SystemView> {
     const { values, revision } = SetListValues.parse(body);
     return this.change(req, id, revision, (b) => withListValues(b, list, values));
+  }
+
+  // ── Conditions: the system's named yes/no tests, each one of its own formulas ──
+
+  @Post(":id/conditions")
+  @Needs({ roles: ["designer"], changes: true })
+  async addCondition(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<SystemView> {
+    const { condition, revision } = SaveCondition.parse(body);
+    return this.change(req, id, revision, (b) => withCondition(b, condition));
+  }
+
+  @Put(":id/conditions/:condition")
+  @Needs({ roles: ["designer"], changes: true })
+  async saveCondition(@Req() req: unknown, @Param("id") id: string, @Param("condition") at: string, @Body() body: unknown): Promise<SystemView> {
+    const { condition, revision } = SaveCondition.parse(body);
+    return this.change(req, id, revision, (b) => withCondition(b, condition, at));
+  }
+
+  /** Refused while anything uses it, naming what does. */
+  @Post(":id/conditions/:condition/remove")
+  @Needs({ roles: ["designer"], changes: true })
+  async removeCondition(@Req() req: unknown, @Param("id") id: string, @Param("condition") at: string, @Body() body: unknown): Promise<SystemView> {
+    const { revision } = RemoveCondition.parse(body);
+    return this.change(req, id, revision, (b) => withoutCondition(b, at));
+  }
+
+  /** An example tried on a condition as it's written now: its answer, or the next thing it needs to be told. Nothing is kept. */
+  @Post(":id/conditions/try")
+  async tryCondition(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<ConditionResult> {
+    const { id: at, condition, facts, expect } = TryCondition.parse(body);
+    const b = gatherConditions((await this.own(req, id)).bundle as unknown as Bundle), r = tryCondition(b, condition, { facts, expect }, at);
+    if (!r.ok) throw invalid(r.problems.join("\n"));
+    return r.result;
   }
 
   /** V4a: imperial or metric. It can change until a world plays on the system (none does before sharing, V8). */
@@ -170,7 +210,7 @@ export class MySystemsController {
 
   private async change(req: unknown, id: string, revision: number, to: (b: Bundle) => { ok: true; bundle: Bundle } | { ok: false; problems: string[] }) {
     const s = await this.own(req, id);
-    const next = to(s.bundle as unknown as Bundle);
+    const next = to(gatherConditions(s.bundle as unknown as Bundle));
     if (!next.ok) throw invalid(next.problems.join("\n"));
     return view(await this.repos.systems.change(s.ownerId, id, revision, { bundle: next.bundle as unknown as Record<string, unknown> }));
   }

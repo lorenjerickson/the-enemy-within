@@ -37,7 +37,7 @@ const lists = (b: Bundle) => ((b as unknown as Loose).lists ?? {}) as Loose;
 export const attributesOf = (b: Bundle): string[] => [...((lists(b).attribute as { values?: string[] } | undefined)?.values ?? [])];
 
 const words = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-const nice = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const nice = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** A name as words: "attackBonus" is "attack bonus". */
 export const asWords = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 

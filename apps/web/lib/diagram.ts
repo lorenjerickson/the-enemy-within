@@ -3,7 +3,7 @@ import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { editableDiagram, syncProperties } from "./properties";
 import { PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
-import type { Diagram, SystemView } from "@wanderlust/contracts";
+import type { ConditionView, Diagram, SystemView } from "@wanderlust/contracts";
 export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
 export type Wire = Diagram["wires"][number];
@@ -51,6 +51,11 @@ export function effectUse(def: EffectDraft, x: number, y: number): Card {
 }
 export function conditionUse(def: Definition, x: number, y: number): Card {
   return { ...step("Condition", x, y), conditionId: def.id, name: def.name };
+}
+/** One of the system's conditions as a single block: its inputs and a yes/no result, whatever its test holds. */
+export function conditionCard(c: Pick<ConditionView, "id" | "name" | "inputs">, x: number, y: number): Card {
+  return { ...entity(c.name, x, y, [...c.inputs.map((i) => row("Inputs", i.name, i.canvas)), row("Outputs", "result", "Boolean")]),
+    kind: "step", operation: "Condition", condition: c.id };
 }
 export function enumCard(name: string, x: number, y: number, list?: SystemView["enums"][number]): Card {
   return { ...entity(list?.name ?? name, x, y, list?.values.map((v) => row("Values", v.value))), kind: "enum",
@@ -166,8 +171,8 @@ export function prune(doc: Diagram) {
   }
   doc.wires = doc.wires.filter((w) => {
     const s = cards.get(w.source)!, t = cards.get(w.target)!;
-    if (!t.conditionId && !t.filterBy && !t.each) {
-      if (!s.each && !s.conditionId && s.filterBy !== "item") return true;
+    if (!t.condition && !t.conditionId && !t.filterBy && !t.each) {
+      if (!s.each && !s.condition && !s.conditionId && s.filterBy !== "item") return true;
       return compatible(s.rows.find((r) => r.id === w.sourceHandle)!.type, t.rows.find((r) => r.id === w.targetHandle)!.type);
     }
     return conditionConnection(s, s.rows.find((r) => r.id === w.sourceHandle)!,
@@ -371,7 +376,8 @@ export function cardPresentation(card: Card) {
   if (card.kind !== "step") return { title: card.name || "Untitled", detail: "", slots: undefined };
   const title = card.operation || "Step";
   const [inputs, outputs] = Object.hasOwn(shapes, title) ? shapes[title] : ["", ""];
-  const slots = {
+  const count = (g: string) => card.rows.filter((r) => r.group === g).length;
+  const slots = card.condition ? { Inputs: count("Inputs"), Outputs: 1 } : {
     Inputs: title === "Handler" ? 1 : inputs.split(",").filter(Boolean).length,
     // A property read may expose several selected values, as in the trap example.
     Outputs: Math.max(title === "Read property" || title === "Handler" ? 2 : 0, outputs.split(",").filter(Boolean).length),

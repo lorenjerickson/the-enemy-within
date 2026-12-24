@@ -2,7 +2,16 @@
 
 ## System diagrams · 2026-12-24
 
-**Modeling primitives, slice 1: enums** (branch `slice/enums-and-maps`, not merged). Loren, 2026-12-24: enums, and a map as a field, `Map<damagetype, somestructure>`. Decided the same day: an enum on the canvas is the system's own list, one source ("agreed"); no separate structure, an entity without handlers or events is enough ("let's not over complicate this"); a map's key type only limits which keys may be used, none is required ("maybe a set would be a better term").
+**Reusable Conditions** (branch `slice/conditions`, not merged). Loren, 2026-12-24: conditions are authored first, in their own tab, and act as black boxes in a larger diagram ("perfect, let's author these first"; "go").
+
+- Built: a Conditions tab with search and what uses each one, starting with the system's 10 yes/no formulas. A condition is one of the system's formulas, so editing it changes the rules that use it; there is no second copy. Its test is built in rows: all, any, not, at least one of a list, compare, calculate, platform facts, other conditions. Examples ask for each thing the test reads and never assume. On the canvas a condition is one block, and its inside shows in the inspector.
+- Refused, naming what uses it: removing a condition in use, or changing its inputs. The platform's four (Is down, Blocks walking, Zone stops, Zone fires once) keep their inputs; the last three have read-only tests and no examples yet.
+- An older diagram's inside/outside tests are read as the system's conditions and kept that way at the next save. No migration.
+- Bug found, not fixed (it changes what rules mean, so it needs Loren's decision): the shipped formula `relation(a, b)` is `lists.allegiance.relation`, the whole table, not the entry for the pair. So in the bundle Enemies is always empty, Enemy is adjacent and Seen by an enemy never see an enemy, and Can see treats a hidden friend as unseen. Live play doesn't ask the bundle for these (it uses `sides.ts`).
+- Known: a condition's text or number input can't be fed on the canvas yet (Constant only gives an unset Integer). Drawn rules still don't run.
+- Next, in the agreed order: existing rules drawn read-only with collapsible units; entities and events become the system's own; edit a simple rule and run it in Try it; character mapped to its creature; map fields. Watch for repeated filters worth naming.
+
+**Modeling primitives, slice 1: enums** (merged into local main 2026-12-24, `8a9f5fc0`). Loren, 2026-12-24: enums, and a map as a field, `Map<damagetype, somestructure>`. Decided the same day: an enum on the canvas is the system's own list, one source ("agreed"); no separate structure, an entity without handlers or events is enough ("let's not over complicate this"); a map's key type only limits which keys may be used, none is required ("maybe a set would be a better term").
 
 - Built: enum cards drawn from the system's lists, values added, renamed, reordered and removed in the panel; a field's type chosen from primitives, enums and entities, with a line to its card; Save diagram writes the drawing and the lists in one revision, or neither; the Lists page shows enums made on the canvas. Lists not editable before stay locked. Types written before the picker stay as they were.
 - Refused, naming the user: a value a rule or example uses, and any card a field uses.

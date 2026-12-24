@@ -734,9 +734,11 @@
   },
   "formulas": {
     "isHidden(c)": {
+      "condition": { "name": "Is hidden", "inputs": [{ "name": "creature", "type": "creature" }] },
       "expr": "c.hiding != none"
     },
     "canSee(v, t)": {
+      "condition": { "name": "Can see", "inputs": [{ "name": "viewer", "type": "creature" }, { "name": "target", "type": "creature" }] },
       "expr": "sees(v, t) and not (isHidden(t) and relation(v.allegiance, t.allegiance) != 'friendly')",
       "read": "raw sight, except that a hidden creature is unseen by anyone not on its side",
       "source": "packages/engine/src/resolveRound.ts:169, 398"
@@ -751,10 +753,12 @@
       "source": "packages/engine/src/resolveRound.ts:416"
     },
     "seenByEnemy(c)": {
+      "condition": { "name": "Seen by an enemy", "inputs": [{ "name": "creature", "type": "creature" }] },
       "expr": "inView(c, enemies(c))",
       "source": "packages/engine/src/hiding.ts"
     },
     "enemyAdjacent(c)": {
+      "condition": { "name": "Enemy is adjacent", "inputs": [{ "name": "creature", "type": "creature" }] },
       "expr": "enemies(c).some(e => adjacent(c, e))"
     },
     "enemies(c)": {
@@ -786,6 +790,7 @@
       "expr": "modifiers(c, kind)"
     },
     "has(c, kind)": {
+      "condition": { "name": "Has a modifier", "inputs": [{ "name": "creature", "type": "creature" }, { "name": "modifier kind", "type": "text" }] },
       "expr": "modifiers(c, kind).length > 0"
     },
     "combineResist(levels)": {
@@ -803,6 +808,7 @@
       "source": "packages/engine/src/status.ts:63-79"
     },
     "isDown(c)": {
+      "condition": { "name": "Is down", "inputs": [{ "name": "creature", "type": "creature" }] },
       "expr": "c.health.current <= 0"
     },
     "savePct(m)": {
@@ -844,16 +850,19 @@
       "note": "A terrain trait's property, through what it extends."
     },
     "blocksWalking(traits, speeds)": {
+      "condition": { "name": "Blocks walking", "inputs": [{ "name": "terrain traits", "type": "any" }, { "name": "speeds", "type": "any" }] },
       "expr": "(traits ?? []).some(t => traitProp(t, 'routesAvoid') or (traitProp(t, 'movesWith') != none and not (speeds[traitProp(t, 'movesWith')] > 0)))",
       "note": "Routes go around terrain that routesAvoid, and terrain that needs a speed the walker hasn't (Deep, for someone who can't swim).",
       "source": "apps/api/src/f6b.sight.ts:616-630"
     },
     "zoneStops(kind, zone)": {
+      "condition": { "name": "Zone stops", "inputs": [{ "name": "zone kind", "type": "text" }, { "name": "zone", "type": "any" }] },
       "expr": "kind == 'trigger' ? (zone.steps ?? []).some(x => x.do == 'stop') : zone.stops == true",
       "note": "A trigger holds a walk for the GM only with a Stop step; a hazard only when set to stop. The others go off as the walker passes.",
       "source": "apps/api/src/f6b.sight.ts:490"
     },
     "zoneOnce(kind, zone)": {
+      "condition": { "name": "Zone fires once", "inputs": [{ "name": "zone kind", "type": "text" }, { "name": "zone", "type": "any" }] },
       "expr": "zone.once ?? kind == 'trigger'",
       "note": "Whether it goes off once (then it's spent, for anyone it's for) or every time: a trigger once unless set, a hazard every time.",
       "source": "apps/api/src/f6b.sight.ts:493"
@@ -887,6 +896,7 @@
       "source": "packages/engine/src/attributes.ts"
     },
     "hasTrigger(c, on)": {
+      "condition": { "name": "Has a trigger", "inputs": [{ "name": "creature", "type": "creature" }, { "name": "what happened", "type": "text" }] },
       "expr": "modifiers(c, 'trigger').some(m => m.on == on)",
       "source": "packages/engine/src/resolveRound.ts:449"
     },
