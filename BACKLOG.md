@@ -2,6 +2,8 @@
 
 ## System diagrams · 2026-12-24
 
+**To do: Filters in their own collection.** Loren, 2026-12-24: "if filters are used that much then I want them to be in their own collection of modeling elements on the left". A Filters tab beside Conditions. Not started; the shape is proposed to Loren.
+
 **To do: a field of type "any".** Loren, 2026-12-24: "I need to be able to declare a field of type "any" so that I can capture the source of a modifier". The canvas's field type picker offers primitives, enums and entities; none fits a source that may be an item, an effect, a creature and so on. Not started.
 
 **Reusable Conditions** (merged into local main 2026-12-24). Loren, 2026-12-24: conditions are authored first, in their own tab, and act as black boxes in a larger diagram ("perfect, let's author these first"; "go").
