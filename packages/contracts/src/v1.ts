@@ -1,4 +1,4 @@
-import { ConditionView, ConditionVocabulary } from "./conditions.ts";
+import { ConditionView, ConditionVocabulary, FilterView } from "./conditions.ts";
 import { z } from "zod";
 
 /**
@@ -62,6 +62,8 @@ export const SystemView = z.object({
   enums: z.array(z.object({ id: z.string(), name: z.string(), mine: z.boolean(), editable: z.boolean(), values: z.array(z.object({ value: z.string(), users: z.array(z.string()) })) })),
   /** The system's named yes/no tests, and what one can be built from. */
   conditions: z.array(ConditionView),
+  /** Its named picks from a list. */
+  filters: z.array(FilterView),
   vocabulary: ConditionVocabulary,
   /** V4a: how the system measures: its distances and weights, predefined from the choice, and one token's space (its own). */
   measurement: z.object({

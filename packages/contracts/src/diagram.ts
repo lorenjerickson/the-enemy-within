@@ -62,6 +62,8 @@ const card = z.object({
   conditionId: key.optional(),
   // One of the system's conditions, used here with this card's own connections.
   condition: key.optional(),
+  // One of the system's filters: a list in, its matches out. (`filterBy` is the step inside a For each.)
+  filter: key.optional(),
   filterBy: z.enum(["condition", "item"]).optional(),
   each: z.literal(true).optional(),
   effectId: key.optional(),
@@ -148,7 +150,7 @@ export function actionProblem(doc: Diagram): string | undefined {
     if (c.mutation && c.action !== "write") return "Only Change value can write a field.";
     const kind = c.effectId ? "source" : c.action;
     if (!kind) continue;
-    if (c.conditionId || c.condition || c.filterBy || c.each || (c.effectId && (c.action || !effects.has(c.effectId))))
+    if (c.conditionId || c.condition || c.filter || c.filterBy || c.each || (c.effectId && (c.action || !effects.has(c.effectId))))
       return "Invalid effect or action reference.";
     const [title, ...ports] = actions[kind];
     if (c.operation !== title || c.kind !== "step" || ports.length !== c.rows.length ||
@@ -209,11 +211,11 @@ export const Diagram = graph.superRefine((doc, ctx) => {
   const cards = new Map(doc.cards.map((c) => [c.id, c]));
   const occupied = new Set<string>();
   for (const c of doc.cards) {
-    if (c.condition) {
+    if (c.condition || c.filter) {
       const outs = c.rows.filter((r) => r.group === "Outputs");
-      if (c.kind !== "step" || c.operation !== "Condition" || c.conditionId || c.filterBy || c.each || c.effectId || c.action ||
+      if (c.kind !== "step" || c.operation !== (c.filter ? "Filter list" : "Condition") || (c.condition && c.filter) || c.conditionId || c.filterBy || c.each || c.effectId || c.action ||
           c.rows.some((r) => r.group !== "Inputs" && r.group !== "Outputs") || new Set(c.rows.map((r) => r.id)).size !== c.rows.length ||
-          outs.length !== 1 || outs[0].name !== "result" || outs[0].type !== "Boolean") return fail("Invalid step ports.");
+          outs.length !== 1 || (c.filter ? outs[0].name !== (outs[0].type.endsWith("[]") ? "matches" : "match") : outs[0].name !== "result" || outs[0].type !== "Boolean")) return fail("Invalid step ports.");
       continue;
     }
     if (!c.conditionId && !c.filterBy && !c.each) continue;
@@ -234,21 +236,21 @@ export const Diagram = graph.superRefine((doc, ctx) => {
   }
   for (const w of doc.wires) {
     const s = cards.get(w.source), t = cards.get(w.target);
-    if (!t?.condition && !s?.condition && !t?.conditionId && !t?.filterBy && !s?.conditionId && !s?.filterBy && !s?.each && !t?.each) continue;
+    if (!t?.condition && !s?.condition && !t?.filter && !s?.filter && !t?.conditionId && !t?.filterBy && !s?.conditionId && !s?.filterBy && !s?.each && !t?.each) continue;
     const out = s?.rows.find((r) => r.id === w.sourceHandle && r.group === "Outputs");
     const input = t?.rows.find((r) => r.id === w.targetHandle && r.group === "Inputs");
     if (!out || !input || s === t) return fail("Invalid step connection.");
-    if (t?.condition || t?.conditionId || t?.filterBy || t?.each) {
+    if (t?.condition || t?.filter || t?.conditionId || t?.filterBy || t?.each) {
       const key = JSON.stringify([t.id, input.id]);
-      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : out.type === input.type || (!!t.condition && input.type === "Any");
+      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : out.type === input.type || (!!(t.condition || t.filter) && input.type === "Any");
       if (!typed || occupied.has(key) || (t.filterBy === "condition" && input.name === "condition" && !s?.conditionId))
         return fail("Expected one correctly typed connection per input.");
       occupied.add(key);
     }
     if (s?.conditionId && s.rows.length === 2 && (t?.filterBy !== "condition" || input.name !== "condition"))
       return fail("Legacy tests require a list Filter.");
-    if ((s?.filterBy === "item" || s?.condition || s?.each || (s?.conditionId && s.rows.length === 3)) &&
-        out.type !== input.type && input.type !== "Any" && out.type !== "Any")
+    if ((s?.filterBy === "item" || s?.condition || s?.filter || s?.each || (s?.conditionId && s.rows.length === 3)) &&
+        !t?.each && out.type !== input.type && input.type !== "Any" && out.type !== "Any")
       return fail("The connected port types do not match.");
   }
   const problem = gateProblem(doc) ?? actionProblem(doc) ?? typeProblem(doc);

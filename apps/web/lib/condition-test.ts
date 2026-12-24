@@ -1,4 +1,4 @@
-import type { ConditionDraft, ConditionTest, ConditionValue, ConditionView, ConditionVocabulary } from "@wanderlust/contracts";
+import type { FilterDraft, FilterView, ConditionDraft, ConditionTest, ConditionValue, ConditionView, ConditionVocabulary } from "@wanderlust/contracts";
 
 /** What a test can name where it stands: the inputs, and each list's "it". */
 export type Scope = { id: string; label: string; type: string }[];
@@ -10,6 +10,11 @@ export const compare = (a: ConditionValue = empty): ConditionTest => ({ is: "com
 export function draftOf(c?: ConditionView): ConditionDraft {
   return c ? { name: c.name, inputs: c.inputs.map(({ id, name, type }) => ({ id, name, type })), test: c.test, examples: c.examples.map((e) => e.example) }
     : { name: "", inputs: [{ id: "creature", name: "creature", type: "creature" }], test: compare(), examples: [] };
+}
+
+export function filterDraftOf(f?: FilterView): FilterDraft {
+  return f ? { name: f.name, inputs: f.inputs.map(({ id, name, type }) => ({ id, name, type })), list: f.list ?? empty, item: f.item, test: f.test, first: f.first, examples: f.examples.map((e) => e.example) }
+    : { name: "", inputs: [{ id: "creature", name: "creature", type: "creature" }], list: empty, item: "it", test: compare(), first: false, examples: [] };
 }
 
 export function inputId(name: string, taken: string[]) {
@@ -26,7 +31,8 @@ export function pathOf(v: ConditionValue, scope: Scope, words: Vocabulary) {
 }
 
 /** What a list holds, so "it" offers the right values. */
-export function heldBy(v: ConditionValue, words: Vocabulary) {
+export function heldBy(v: ConditionValue, words: Vocabulary, scope: Scope = []) {
+  if (v.is === "path") return scope.find((s) => s.id === v.root)?.type === "creatures" ? "creature" : "any";
   if (v.is !== "call") return "any";
   return words.facts.find((f) => f.fn === v.fn)?.of ?? words.formulas.find((f) => f.fn === v.fn)?.of ?? "any";
 }
@@ -34,9 +40,11 @@ export function heldBy(v: ConditionValue, words: Vocabulary) {
 /** A call with each input filled where only one thing of that type is at hand. */
 export function callOf(fn: string, inputs: string[], scope: Scope): { fn: string; args: ConditionValue[] } {
   const used = new Set<string>();
+  // Inside a list, a test is nearly always about "it".
+  const near = [...scope].sort((a, b) => Number(b.label === "it") - Number(a.label === "it"));
   return { fn, args: inputs.map((type) => {
     if (type === "text") return { is: "text", value: "" } as const;
-    const next = scope.find((s) => s.type === type && !used.has(s.id));
+    const next = near.find((s) => s.type === type && !used.has(s.id));
     if (next) used.add(next.id);
     return { is: "path", root: next?.id ?? "", path: [] } as const;
   }) };

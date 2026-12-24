@@ -7,7 +7,7 @@ export type ConditionValue =
   | { is: "number"; value: number } | { is: "text"; value: string } | { is: "yes"; value: boolean } | { is: "nothing" }
   | { is: "call"; fn: string; args: ConditionValue[] }
   | { is: "count"; of: ConditionValue }
-  | { is: "calc"; op: "+" | "-" | "*" | "/"; a: ConditionValue; b: ConditionValue };
+  | { is: "calc"; op: "+" | "-" | "*" | "/" | "??"; a: ConditionValue; b: ConditionValue };
 const CompareOp = z.enum(["==", "!=", ">", ">=", "<", "<="]);
 export type ConditionTest =
   | { is: "all" | "any"; of: ConditionTest[] }
@@ -25,7 +25,7 @@ const Value: z.ZodType<ConditionValue> = z.lazy(() => z.discriminatedUnion("is",
   z.object({ is: z.literal("nothing") }),
   z.object({ is: z.literal("call"), fn: root, args: z.array(Value).max(8) }),
   z.object({ is: z.literal("count"), of: Value }),
-  z.object({ is: z.literal("calc"), op: z.enum(["+", "-", "*", "/"]), a: Value, b: Value }),
+  z.object({ is: z.literal("calc"), op: z.enum(["+", "-", "*", "/", "??"]), a: Value, b: Value }),
 ]));
 const Test: z.ZodType<ConditionTest> = z.lazy(() => z.discriminatedUnion("is", [
   z.object({ is: z.enum(["all", "any"]), of: z.array(Test).max(20) }),
@@ -69,11 +69,31 @@ export const ConditionView = z.object({
 });
 export type ConditionView = z.infer<typeof ConditionView>;
 
+// ── Filters: a named pick from a list, kept as the system's own formula like a condition ──
+
+const Keep = z.array(z.string().max(300)).max(20);
+/** An example says who's in the list, by what the test reads, and which of them are kept. */
+export const FilterExample = z.object({ name: z.string().trim().min(1).max(100), facts: Facts, keep: Keep });
+export type FilterExample = z.infer<typeof FilterExample>;
+export const FilterResult = z.object({ got: Keep.nullable(), passes: z.boolean(), items: z.array(z.object({ key: z.string(), words: z.string() })), asked: z.array(Need), need: Need.nullable(), why: z.string().optional() });
+export type FilterResult = z.infer<typeof FilterResult>;
+export const FilterDraft = z.object({ name: z.string().max(100), inputs: z.array(Input).max(8), list: Value, item: word, test: Test.nullable(), first: z.boolean(), examples: z.array(FilterExample).max(40) });
+export type FilterDraft = z.infer<typeof FilterDraft>;
+export const SaveFilter = z.object({ filter: FilterDraft, revision: z.number().int().positive() });
+export const TryFilter = z.object({ id: z.string().max(60).optional(), filter: FilterDraft, facts: Facts, keep: Keep });
+export type TryFilter = z.infer<typeof TryFilter>;
+export const FilterView = z.object({
+  id: z.string(), name: z.string(), inputs: z.array(Input.extend({ canvas: z.string() })), output: z.object({ name: z.string(), type: z.string() }),
+  item: z.string(), first: z.boolean(), list: Value.nullable(), test: Test.nullable(), rows: z.array(z.object({ depth: z.number(), text: z.string() })), usedBy: z.array(z.string()),
+  examples: z.array(z.object({ example: FilterExample, result: FilterResult })),
+});
+export type FilterView = z.infer<typeof FilterView>;
+
 const Path = z.object({ path: z.array(z.string()), label: z.string(), type: z.string(), choices: z.array(z.string()).optional() });
 export const ConditionVocabulary = z.object({
   types: z.array(z.object({ id: z.string(), label: z.string(), canvas: z.string() })),
   facts: z.array(z.object({ fn: z.string(), label: z.string(), inputs: z.array(z.string()), gives: z.enum(["yesno", "number", "list"]), of: z.string().optional() })),
-  formulas: z.array(z.object({ fn: z.string(), label: z.string(), inputs: z.array(z.string()), of: z.string().optional() })),
+  formulas: z.array(z.object({ fn: z.string(), label: z.string(), inputs: z.array(z.string()), of: z.string().optional(), filter: z.boolean().optional(), first: z.boolean().optional() })),
   paths: z.record(z.string(), z.array(Path)),
 });
 export type ConditionVocabulary = z.infer<typeof ConditionVocabulary>;

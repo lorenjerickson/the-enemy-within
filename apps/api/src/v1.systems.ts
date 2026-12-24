@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { RemoveCondition, SaveCondition, TryCondition, type ConditionResult, SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { SaveFilter, TryFilter, type FilterResult, RemoveCondition, SaveCondition, TryCondition, type ConditionResult, SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
@@ -8,6 +8,7 @@ import {
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
 import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf, withCondition, withoutCondition } from "@wanderlust/engine/system/conditions";
+import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
 import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -31,7 +32,7 @@ const view = (s: StoredSystem): SystemView => {
     diagram: drawn && drawEnums(b, drawn),
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
-    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
+    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), filters: filtersOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };
@@ -150,6 +151,37 @@ export class MySystemsController {
   async tryCondition(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<ConditionResult> {
     const { id: at, condition, facts, expect } = TryCondition.parse(body);
     const b = gatherConditions((await this.own(req, id)).bundle as unknown as Bundle), r = tryCondition(b, condition, { facts, expect }, at);
+    if (!r.ok) throw invalid(r.problems.join("\n"));
+    return r.result;
+  }
+
+  // ── Filters: the system's named picks from a list, kept the same way ──
+
+  @Post(":id/filters")
+  @Needs({ roles: ["designer"], changes: true })
+  async addFilter(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<SystemView> {
+    const { filter, revision } = SaveFilter.parse(body);
+    return this.change(req, id, revision, (b) => withFilter(b, filter));
+  }
+
+  @Put(":id/filters/:filter")
+  @Needs({ roles: ["designer"], changes: true })
+  async saveFilter(@Req() req: unknown, @Param("id") id: string, @Param("filter") at: string, @Body() body: unknown): Promise<SystemView> {
+    const { filter, revision } = SaveFilter.parse(body);
+    return this.change(req, id, revision, (b) => withFilter(b, filter, at));
+  }
+
+  @Post(":id/filters/:filter/remove")
+  @Needs({ roles: ["designer"], changes: true })
+  async removeFilter(@Req() req: unknown, @Param("id") id: string, @Param("filter") at: string, @Body() body: unknown): Promise<SystemView> {
+    const { revision } = RemoveCondition.parse(body);
+    return this.change(req, id, revision, (b) => withoutFilter(b, at));
+  }
+
+  @Post(":id/filters/try")
+  async tryFilter(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<FilterResult> {
+    const { id: at, filter, facts, keep } = TryFilter.parse(body);
+    const b = gatherConditions((await this.own(req, id)).bundle as unknown as Bundle), r = tryFilter(b, filter, { facts, keep }, at);
     if (!r.ok) throw invalid(r.problems.join("\n"));
     return r.result;
   }

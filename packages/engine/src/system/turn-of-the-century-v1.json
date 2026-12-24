@@ -761,7 +761,28 @@
       "condition": { "name": "Enemy is adjacent", "inputs": [{ "name": "creature", "type": "creature" }] },
       "expr": "enemies(c).some(e => adjacent(c, e))"
     },
+    "enemyWatching(hider)": {
+      "filter": { "name": "Enemy who can see someone hiding", "inputs": [{ "name": "hider", "type": "creature" }] },
+      "expr": "enemies(hider).find(x => alive(x) and sees(x, hider))",
+      "note": "The first one, by raw sight (walls and light)."
+    },
+    "enemyBeside(hider)": {
+      "filter": { "name": "Enemy next to someone hiding", "inputs": [{ "name": "hider", "type": "creature" }] },
+      "expr": "enemies(hider).find(x => alive(x) and adjacent(x, hider))",
+      "note": "The first one."
+    },
+    "triggersThatApply(holder, other, on)": {
+      "filter": { "name": "Triggers that apply", "inputs": [{ "name": "holder", "type": "creature" }, { "name": "other", "type": "creature" }, { "name": "what happened", "type": "text" }] },
+      "expr": "modifiers(holder, 'trigger').filter(m => m.on == on and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+      "note": "The holder's triggers this sets off: by its word, its reach, who it's for, and a reaction still unspent."
+    },
+    "modifiersAffecting(c, kind, target)": {
+      "filter": { "name": "Modifiers that affect something", "inputs": [{ "name": "creature", "type": "creature" }, { "name": "modifier kind", "type": "text" }, { "name": "what they affect", "type": "text" }] },
+      "expr": "modifiers(c, kind).filter(m => m.target == target)",
+      "note": "Every modifier of one kind on that target."
+    },
     "enemies(c)": {
+      "filter": { "name": "Enemies", "inputs": [{ "name": "creature", "type": "creature" }] },
       "expr": "creatures().filter(x => relation(c.allegiance, x.allegiance) == 'enemy')"
     },
     "combineModes(modes)": {
@@ -773,18 +794,18 @@
       "expr": "modifiers(c, 'roll').filter(m => m.roll == kind).map(m => m.mode)"
     },
     "boosts(c, target)": {
-      "expr": "modifiers(c, 'boost').filter(m => m.target == target).map(m => roll(m.value))",
+      "expr": "modifiersAffecting(c, 'boost', target).map(m => roll(m.value))",
       "read": "each boost on that target, rolled (Bless: 1d4 each time)",
       "source": "packages/engine/src/status.ts:80"
     },
     "sets(c, target)": {
-      "expr": "modifiers(c, 'set').filter(m => m.target == target)"
+      "expr": "modifiersAffecting(c, 'set', target)"
     },
     "caps(c, target)": {
-      "expr": "modifiers(c, 'cap').filter(m => m.target == target).map(m => m.value)"
+      "expr": "modifiersAffecting(c, 'cap', target).map(m => m.value)"
     },
     "factors(c, target)": {
-      "expr": "modifiers(c, 'multiply').filter(m => m.target == target).map(m => m.factor)"
+      "expr": "modifiersAffecting(c, 'multiply', target).map(m => m.factor)"
     },
     "tweaks(c, kind)": {
       "expr": "modifiers(c, kind)"
@@ -3287,7 +3308,7 @@
         }
       },
       "let": {
-        "seer": "enemies(hider).find(x => alive(x) and sees(x, hider)) ?? none"
+        "seer": "enemyWatching(hider) ?? none"
       },
       "if": "seer != none",
       "then": [
@@ -3355,7 +3376,7 @@
         }
       },
       "let": {
-        "seer": "enemies(hider).find(x => alive(x) and sees(x, hider)) ?? none"
+        "seer": "enemyWatching(hider) ?? none"
       },
       "if": "isHidden(hider) and seer != none",
       "then": [
@@ -3384,7 +3405,7 @@
         }
       },
       "let": {
-        "near": "enemies(hider).find(x => alive(x) and adjacent(x, hider)) ?? none"
+        "near": "enemyBeside(hider) ?? none"
       },
       "if": "isHidden(hider) and near != none",
       "then": [
@@ -3576,7 +3597,7 @@
       },
       "then": [
         {
-          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'hit' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "forEach": "triggersThatApply(holder, other, 'hit')",
           "as": "m",
           "do": [
             {
@@ -3611,7 +3632,7 @@
       },
       "then": [
         {
-          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'hitting' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "forEach": "triggersThatApply(holder, other, 'hitting')",
           "as": "m",
           "do": [
             {
@@ -3646,7 +3667,7 @@
       },
       "then": [
         {
-          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'damaged' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "forEach": "triggersThatApply(holder, other, 'damaged')",
           "as": "m",
           "do": [
             {
@@ -3681,7 +3702,7 @@
       },
       "then": [
         {
-          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'attacked' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "forEach": "triggersThatApply(holder, other, 'attacked')",
           "as": "m",
           "do": [
             {
@@ -3716,7 +3737,7 @@
       },
       "then": [
         {
-          "forEach": "modifiers(holder, 'trigger').filter(m => m.on == 'would_hit' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))",
+          "forEach": "triggersThatApply(holder, other, 'would_hit')",
           "as": "m",
           "do": [
             {

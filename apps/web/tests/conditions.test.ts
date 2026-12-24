@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ConditionDraft, Diagram, SaveDiagram, type ConditionView } from "@wanderlust/contracts";
-import { ConditionList } from "../components/ConditionList.tsx";
+import { PieceList } from "../components/PieceList.tsx";
 import { callOf, draftOf, inputId, itemName } from "../lib/condition-test.ts";
 import { conditionConnection } from "../lib/conditions.ts";
 import { cardPresentation, conditionCard, prune, row, step } from "../lib/diagram.ts";
@@ -38,7 +38,7 @@ test("a condition's result feeds a Filter's test, and only a matching type feeds
 });
 
 test("the Conditions tab lists each with what uses it, by name", () => {
-  const html = renderToStaticMarkup(createElement(ConditionList, { conditions: [view("b", "Zebra", []), { ...sees, usedBy: ["the rule search"] }], open: () => {}, place: () => {} }));
+  const html = renderToStaticMarkup(createElement(PieceList<ConditionView>, { kind: "condition", pieces: [view("b", "Zebra", []), { ...sees, usedBy: ["the rule search"] }], open: () => {}, place: () => {} }));
   assert.ok(html.indexOf("Can see") < html.indexOf("Zebra"));
   assert.match(html, /Used by the rule search/);
   assert.match(html, /Not used yet/);

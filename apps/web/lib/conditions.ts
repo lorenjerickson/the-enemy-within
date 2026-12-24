@@ -20,7 +20,7 @@ export function logic(def: Definition) {
 export function conditionConnection(s: Card, out: Row, t: Card, input: Row) {
   if (s.conditionId && s.rows.length === 2)
     return t.filterBy === "condition" && input.name === "condition" && out.type === input.type;
-  if (t.condition) return out.type === input.type || input.type === "Any";
+  if (t.condition || t.filter) return out.type === input.type || input.type === "Any";
   if (t.each) return out.type.endsWith("[]");
   if (t.filterBy === "condition" && input.name === "condition") return false;
   if (t.conditionId || t.filterBy) return out.type === input.type;

@@ -1,4 +1,6 @@
 /**
+ * Filters (filters.ts) are kept the same way, and share what's here: a formula with a name, typed inputs and examples.
+ *
  * Conditions: a system's named yes/no tests (Loren, 2026-12-24). Each one is a formula of the system, so what the
  * designer edits is what the rules run; `condition` on the formula adds its name, its inputs' types and its examples.
  */
@@ -14,7 +16,7 @@ export type Value =
   | { is: "number"; value: number } | { is: "text"; value: string } | { is: "yes"; value: boolean } | { is: "nothing" }
   | { is: "call"; fn: string; args: Value[] }
   | { is: "count"; of: Value }
-  | { is: "calc"; op: "+" | "-" | "*" | "/"; a: Value; b: Value };
+  | { is: "calc"; op: "+" | "-" | "*" | "/" | "??"; a: Value; b: Value };
 export type CompareOp = "==" | "!=" | ">" | ">=" | "<" | "<=";
 export type Test =
   | { is: "all" | "any"; of: Test[] }
@@ -29,15 +31,18 @@ export type ConditionExample = { name: string; facts: Record<string, Fact>; expe
 export type ConditionDraft = { name: string; inputs: Input[]; test: Test | null; examples: ConditionExample[] };
 export type Need = { key: string; words: string; answer: "yesno" | "number" | "text" | "count" | "set"; choices?: string[] };
 export type ConditionResult = { got: boolean | null; passes: boolean; need: Need | null; asked: Need[]; why?: string };
-type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[] };
-type Formula = { expr: string; read?: string; condition?: Meta };
-type Result = { ok: true; bundle: Bundle; id: string } | { ok: false; problems: string[] };
-type UseCard = { id: string; name: string; kind: string; condition?: string; conditionId?: string; rows: { id: string; group: string; name: string; type: string }[] };
+export type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[] };
+/** A named piece of the system: what its formula is marked as. */
+export type Kind = "condition" | "filter";
+type Formula = { expr: string; read?: string; condition?: Meta; filter?: Meta };
+export type Saved = { ok: true; bundle: Bundle; id: string } | { ok: false; problems: string[] };
+type UseCard = { id: string; name: string; kind: string; condition?: string; filter?: string; conditionId?: string; rows: { id: string; group: string; name: string; type: string }[] };
 type AreaTest = { id: string; name: string; test: { negate: boolean } };
 type Drawing = { cards: UseCard[]; conditions?: AreaTest[] };
 
 /** What the platform itself can tell about creatures and areas: its own words, whatever the system. */
 const FACTS: Record<string, { label: string; inputs: string[]; gives: "yesno" | "number" | "list"; of?: string; say: string }> = {
+  alive: { label: "is alive", inputs: ["creature"], gives: "yesno", say: "{0} is alive" },
   sees: { label: "has in sight", inputs: ["creature", "creature"], gives: "yesno", say: "{0} has {1} in sight" },
   adjacent: { label: "is next to", inputs: ["creature", "creature"], gives: "yesno", say: "{0} is next to {1}" },
   isMelee: { label: "is within reach of", inputs: ["creature", "creature"], gives: "yesno", say: "{1} is within {0}'s reach" },
@@ -51,28 +56,36 @@ const FACTS: Record<string, { label: string; inputs: string[]; gives: "yesno" | 
   effectsOn: { label: "effects on", inputs: ["creature"], gives: "list", of: "effectInstance", say: "the effects on {0}" },
   worn: { label: "items worn or held by", inputs: ["creature"], gives: "list", of: "item", say: "what {0} wears or holds" },
 };
-const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most", in: "is one of", "+": "plus", "-": "minus", "*": "times", "/": "divided by" };
+const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most", "??": "or if not set", in: "is one of", "+": "plus", "-": "minus", "*": "times", "/": "divided by" };
 /** The platform calls these itself, so their inputs stay as it gives them. */
 const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]);
 /** An input's type, and how the canvas names it. */
-const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"]];
+const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"]];
 const SCALAR = new Set(["int", "text", "bool"]);
 
-const formulas = (b: Bundle) => ((b as unknown as { formulas?: Record<string, Formula> }).formulas ?? {});
-const parts = (sig: string) => { const m = /^(\w+)\(([^)]*)\)$/.exec(sig); return { id: m?.[1] ?? sig, params: (m?.[2] ?? "").split(",").map((p) => p.trim()).filter(Boolean) }; };
-const find = (b: Bundle, id: string) => Object.keys(formulas(b)).find((s) => parts(s).id === id);
+export const formulas = (b: Bundle) => ((b as unknown as { formulas?: Record<string, Formula> }).formulas ?? {});
+export const parts = (sig: string) => { const m = /^(\w+)\(([^)]*)\)$/.exec(sig); return { id: m?.[1] ?? sig, params: (m?.[2] ?? "").split(",").map((p) => p.trim()).filter(Boolean) }; };
+export const find = (b: Bundle, id: string) => Object.keys(formulas(b)).find((s) => parts(s).id === id);
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 /** A copy made before Conditions had names reads them from the shipped formula with the same name and inputs. */
-const metaOf = (b: Bundle, sig: string) => formulas(b)[sig]?.condition ?? formulas(turnOfTheCentury)[sig]?.condition;
-const conditionSigs = (b: Bundle) => Object.keys(formulas(b)).filter((s) => metaOf(b, s));
-const names = (b: Bundle) => new Map(conditionSigs(b).map((s) => [parts(s).id, metaOf(b, s)!.name]));
+export const metaOf = (b: Bundle, sig: string, kind: Kind = "condition") => formulas(b)[sig]?.[kind] ?? (kind === "filter" && !(formulas(b)[sig] && pickOf(parse(formulas(b)[sig]!.expr))) ? undefined : formulas(turnOfTheCentury)[sig]?.[kind]);
+export const sigsOf = (b: Bundle, kind: Kind) => Object.keys(formulas(b)).filter((s) => metaOf(b, s, kind));
+const conditionSigs = (b: Bundle) => sigsOf(b, "condition");
+const namesOf = (b: Bundle, kind: Kind) => new Map(sigsOf(b, kind).map((s) => [parts(s).id, metaOf(b, s, kind)!.name]));
+export const names = (b: Bundle) => new Map([...namesOf(b, "condition"), ...namesOf(b, "filter")]);
+/** A Filter's formula: a list, and the test each thing in it is put to; every match, or the first. */
+export function pickOf(n: Node): { list: Node; item: string; test: Node; first: boolean } | null {
+  if (n.t !== "call" || n.f.t !== "get" || !["filter", "find"].includes(n.f.k) || n.args.length !== 1) return null;
+  const each = n.args[0]!;
+  return "spread" in each || each.t !== "arrow" || each.params.length !== 1 ? null : { list: n.f.o, item: each.params[0]!, test: each.body, first: n.f.k === "find" };
+}
 
 // ── Reading a test ──
 
 const fill = (say: string, args: string[]) => say.replace(/\{(\d)\}/g, (_, i: string) => args[Number(i)] ?? "?");
 const ORDINAL = ["first", "second", "third", "fourth", "fifth"];
 
-function words(n: Node, called: Map<string, string>, as: Record<string, string>): string {
+export function words(n: Node, called: Map<string, string>, as: Record<string, string>): string {
   const w = (x: Node) => words(x, called, as);
   const args = (xs: (Node | { spread: Node })[]) => xs.map((x) => ("spread" in x ? `each of ${w(x.spread)}` : w(x)));
   switch (n.t) {
@@ -101,9 +114,9 @@ function words(n: Node, called: Map<string, string>, as: Record<string, string>)
   }
 }
 
-const flat = (n: Node, op: string): Node[] => (n.t === "bin" && n.op === op ? [...flat(n.a, op), ...flat(n.b, op)] : [n]);
+export const flat = (n: Node, op: string): Node[] => (n.t === "bin" && n.op === op ? [...flat(n.a, op), ...flat(n.b, op)] : [n]);
 
-function rowsOf(n: Node, called: Map<string, string>, as: Record<string, string>, depth = 0): { depth: number; text: string }[] {
+export function rowsOf(n: Node, called: Map<string, string>, as: Record<string, string>, depth = 0): { depth: number; text: string }[] {
   const under = (text: string, xs: Node[]) => [{ depth, text }, ...xs.flatMap((x) => rowsOf(x, called, as, depth + 1))];
   if (n.t === "bin" && n.op === "&&") return under("All of these", flat(n, "&&"));
   if (n.t === "bin" && n.op === "||") return under("Any of these", flat(n, "||"));
@@ -122,7 +135,7 @@ function rowsOf(n: Node, called: Map<string, string>, as: Record<string, string>
 
 const COMPARE = new Set(["==", "!=", ">", ">=", "<", "<="]);
 
-function valueOf(n: Node): Value | null {
+export function valueOf(n: Node): Value | null {
   if (n.t === "lit") return n.v === null ? { is: "nothing" } : typeof n.v === "number" && Number.isFinite(n.v) ? { is: "number", value: n.v } : typeof n.v === "boolean" ? { is: "yes", value: n.v } : typeof n.v === "string" ? { is: "text", value: n.v } : null;
   if (n.t === "name") return { is: "path", root: n.n, path: [] };
   if (n.t === "get" && !n.opt) {
@@ -137,7 +150,7 @@ function valueOf(n: Node): Value | null {
     const args = argsOf(n.args);
     return args && { is: "call", fn: n.f.n, args };
   }
-  if (n.t === "bin" && ["+", "-", "*", "/"].includes(n.op)) {
+  if (n.t === "bin" && ["+", "-", "*", "/", "??"].includes(n.op)) {
     const a = valueOf(n.a), b = valueOf(n.b);
     return a && b && { is: "calc", op: n.op as "+", a, b };
   }
@@ -148,7 +161,7 @@ function argsOf(xs: (Node | { spread: Node })[]): Value[] | null {
   return out.every((x) => x !== null) ? out as Value[] : null;
 }
 
-function testOf(n: Node, yes: (fn: string) => boolean): Test | null {
+export function testOf(n: Node, yes: (fn: string) => boolean): Test | null {
   const t = (x: Node) => testOf(x, yes);
   if (n.t === "bin" && (n.op === "&&" || n.op === "||")) {
     const of = flat(n, n.op).map(t);
@@ -170,7 +183,7 @@ function testOf(n: Node, yes: (fn: string) => boolean): Test | null {
 const name = (n: string): Node => ({ t: "name", n });
 const call = (fn: string, args: Value[]): Node => ({ t: "call", f: name(fn), opt: false,
   args: args.map((a, i) => (fn === "inArea" && i === 1 ? { t: "call", f: name("here"), args: [valueNode(a)], opt: false } : valueNode(a))) });
-function valueNode(v: Value): Node {
+export function valueNode(v: Value): Node {
   switch (v.is) {
     case "path": return v.path.reduce<Node>((o, k) => ({ t: "get", o, k, opt: false }), name(v.root));
     case "number": case "text": case "yes": return { t: "lit", v: v.value };
@@ -180,7 +193,7 @@ function valueNode(v: Value): Node {
     case "calc": return { t: "bin", op: v.op, a: valueNode(v.a), b: valueNode(v.b) };
   }
 }
-function testNode(t: Test): Node {
+export function testNode(t: Test): Node {
   switch (t.is) {
     case "all": case "any": return t.of.map(testNode).reduce((a, b) => ({ t: "bin", op: t.is === "all" ? "&&" : "||", a, b }));
     case "not": return { t: "unary", op: "!", a: testNode(t.of) };
@@ -196,7 +209,7 @@ function testNode(t: Test): Node {
 type Path = { path: string[]; label: string; type: string; choices?: string[] };
 
 /** What a creature, an item, a modifier and so on hold, as a test can read them. */
-function pathsOf(b: Bundle): Record<string, Path[]> {
+export function pathsOf(b: Bundle): Record<string, Path[]> {
   const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; fields?: Record<string, { type?: string; values?: string[] }> }> }).kinds ?? {});
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(kinds[kind]?.fields ?? {}).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = path.map(asWords).join(" · ");
@@ -212,17 +225,27 @@ function pathsOf(b: Bundle): Record<string, Path[]> {
   out.creature = [...(out.creature ?? []), ...(out.character ?? [])].filter((p) => { const k = p.path.join("."); return seen.has(k) ? false : !!seen.add(k); });
   // A modifier's own values are the ones the system's formulas and rules already read.
   const held = new Set<string>();
-  for (const text of JSON.stringify([formulas(b), rulesOf(b)]).split('"')) for (const m of text.matchAll(/modifiers\([^()]*\)\.\w+\((\w+) =>/g))
+  const lists = ["modifiers", ...Object.keys(formulas(b)).filter((s) => listOf(b, parse(formulas(b)[s]!.expr)) === "modifier").map((s) => parts(s).id)].join("|");
+  for (const text of JSON.stringify([formulas(b), rulesOf(b)]).split('"')) for (const m of text.matchAll(new RegExp(`(?:${lists})\\([^()]*\\)\\.\\w+\\((\\w+) =>`, "g")))
     for (const r of text.matchAll(new RegExp(`\\b${m[1]}\\.(\\w+)`, "g"))) held.add(r[1]!);
-  out.modifier = [...held].sort().map((k) => ({ path: [k], label: asWords(k), type: "text" }));
+  out.modifier = [...held].sort().map((k) => ({ path: [k], label: asWords(k), type: k === "reaction" ? "bool" : k === "source" ? "someone" : "text" }));
   return out;
 }
 
-/** What a formula's list holds, when it's one of the platform's lists or a filter of one. */
-function listOf(b: Bundle, n: Node): string | undefined {
+/** What a list holds: one of the platform's, an input that is one, or a filter of either. Not a list: undefined. */
+export function listOf(b: Bundle, n: Node, inputs: Input[] = [], seen: string[] = []): string | undefined {
+  if (n.t === "name") return inputs.find((i) => i.id === n.n)?.type === "creatures" ? "creature" : undefined;
   if (n.t !== "call") return undefined;
-  if (n.f.t === "get") return n.f.k === "filter" ? listOf(b, n.f.o) : undefined;
-  return n.f.t === "name" && FACTS[n.f.n]?.gives === "list" ? FACTS[n.f.n]!.of : undefined;
+  if (n.f.t === "get") return n.f.k === "filter" ? listOf(b, n.f.o, inputs, seen) : undefined;
+  if (n.f.t !== "name") return undefined;
+  if (FACTS[n.f.n]) return FACTS[n.f.n]!.of;
+  const at = find(b, n.f.n);
+  return at && !seen.includes(at) ? listOf(b, parse(formulas(b)[at]!.expr), inputsOf(b, at), [...seen, at]) : undefined;
+}
+/** A formula's inputs, with the names and types it's marked with. */
+export function inputsOf(b: Bundle, sig: string): Input[] {
+  const meta = metaOf(b, sig) ?? metaOf(b, sig, "filter");
+  return parts(sig).params.map((p, i) => ({ id: p, name: meta?.inputs[i]?.name ?? asWords(p), type: meta?.inputs[i]?.type ?? "any" }));
 }
 
 export function vocabularyOf(b: Bundle) {
@@ -233,30 +256,37 @@ export function vocabularyOf(b: Bundle) {
     types: [...TYPES.map(([id, label, canvas]) => ({ id, label, canvas })),
       ...["damageType", ...Object.entries((b.lists ?? {}) as Record<string, { mine?: boolean }>).filter(([, l]) => l.mine).map(([id]) => id)].map((id) => ({ id, label: typeName(b, id), canvas: typeName(b, id) }))],
     facts, paths: pathsOf(b),
-    formulas: Object.keys(formulas(b)).filter((s) => !marked.has(s)).map((s) => { const p = parts(s); const of = listOf(b, parse(formulas(b)[s]!.expr)); return { fn: p.id, label: nice(asWords(p.id)), inputs: p.params, ...(of ? { of } : {}) }; }),
+    formulas: Object.keys(formulas(b)).filter((s) => !marked.has(s)).map((s) => { 
+      const p = parts(s), n = parse(formulas(b)[s]!.expr), filter = metaOf(b, s, "filter"), first = !!filter && pickOf(n)!.first, of = listOf(b, first ? pickOf(n)!.list : n, inputsOf(b, s));
+      return { fn: p.id, label: filter?.name ?? nice(asWords(p.id)), inputs: filter ? inputsOf(b, s).map((i) => i.type) : p.params, ...(of ? { of } : {}), ...(filter ? { filter: true } : {}), ...(first ? { first } : {}) };
+    }),
   };
 }
 const typeName = (b: Bundle, id: string) => (b.lists as Record<string, { name?: string }> | undefined)?.[id]?.name ?? listName(id);
-const canvasType = (b: Bundle, type: string) => TYPES.find(([id]) => id === type)?.[2] ?? (type === "any" ? "Any" : typeName(b, type));
+export const canvasType = (b: Bundle, type: string) => TYPES.find(([id]) => id === type)?.[2] ?? (type === "any" ? "Any" : typeName(b, type));
 
 // ── The library ──
 
-/** What uses a condition, in the designer's words. */
+/** What uses a condition or a filter, in the designer's words. */
 export function conditionUsers(b: Bundle, id: string): string[] {
-  const uses = (x: unknown) => new RegExp(`\\b${id}\\(`).test(JSON.stringify({ ...(x as object), note: undefined, source: undefined, read: undefined, condition: undefined }));
+  const uses = (x: unknown) => new RegExp(`\\b${id}\\(`).test(JSON.stringify({ ...(x as object), note: undefined, source: undefined, read: undefined, condition: undefined, filter: undefined }));
   const out: string[] = [];
   const say = (one: string, xs: string[]) => { if (xs.length) out.push(`the ${one}${xs.length > 1 ? "s" : ""} ${list(xs)}`); };
   say("rule", rulesOf(b).filter(uses).map((r) => r.name ?? asWords(r.id.replace(/[._]/g, " "))));
   const others = Object.entries(formulas(b)).filter(([s, f]) => parts(s).id !== id && uses(f)).map(([s]) => s);
   say("condition", others.filter((s) => metaOf(b, s)).map((s) => metaOf(b, s)!.name));
-  say("formula", others.filter((s) => !metaOf(b, s)).map((s) => asWords(parts(s).id)));
-  if (((b as { diagram?: Drawing }).diagram?.cards ?? []).some((c) => c.condition === id)) out.push("the saved diagram");
+  say("filter", others.filter((s) => metaOf(b, s, "filter")).map((s) => metaOf(b, s, "filter")!.name));
+  say("formula", others.filter((s) => !metaOf(b, s) && !metaOf(b, s, "filter")).map((s) => asWords(parts(s).id)));
+  if (((b as { diagram?: Drawing }).diagram?.cards ?? []).some((c) => c.condition === id || c.filter === id)) out.push("the saved diagram");
   return out;
 }
 
+/** Whether a name answers yes or no: a condition, or a fact that does. */
+export const yesnoOf = (b: Bundle) => { const cs = namesOf(b, "condition"); return (fn: string) => cs.has(fn) || FACTS[fn]?.gives === "yesno"; };
+
 export function conditionsOf(b: Bundle) {
   const called = names(b);
-  const yes = (fn: string) => called.has(fn) || FACTS[fn]?.gives === "yesno";
+  const yes = yesnoOf(b);
   return conditionSigs(b).map((sig) => {
     const { id, params } = parts(sig), meta = metaOf(b, sig)!, n = parse(formulas(b)[sig]!.expr);
     const inputs = params.map((p, i) => ({ id: p, name: meta.inputs[i]?.name ?? asWords(p), type: meta.inputs[i]?.type ?? "any" }));
@@ -269,7 +299,7 @@ export function conditionsOf(b: Bundle) {
   });
 }
 
-function callsIn(n: unknown, out: { fn: string; args: Node[] }[] = []) {
+export function callsIn(n: unknown, out: { fn: string; args: Node[] }[] = []) {
   if (Array.isArray(n)) n.forEach((x) => callsIn(x, out));
   else if (n && typeof n === "object") {
     const x = n as Node;
@@ -279,13 +309,20 @@ function callsIn(n: unknown, out: { fn: string; args: Node[] }[] = []) {
   return out;
 }
 
-/** The system with this condition added (no id), or changed: checked whole, as every system is. */
-export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Result {
-  const problems: string[] = [];
+const metaOfKind = metaOf;
+
+/** The system with this condition added (no id), or changed. */
+export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Saved {
+  return withPiece(b, "condition", draft, draft.test && (blank(draft.test) ? "blank" : testNode(draft.test)), (n) => !!testOf(n, () => true), id);
+}
+
+/** A condition or filter kept as the system's own formula: checked whole, as every system is. No test: it stays as it is. */
+export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; examples: object[] }, test: Node | "blank" | null, editable: (n: Node) => boolean, id?: string): Saved {
+  const problems: string[] = [], metaOf = (x: Bundle, sig: string) => metaOfKind(x, sig, kind);
   const label = draft.name.trim().replace(/\s+/g, " "), old = id ? find(b, id) : undefined;
-  if (id && (!old || !metaOf(b, old))) return { ok: false, problems: ["There's no such condition in this system."] };
-  if (!label) problems.push("A condition needs a name.");
-  if ([...names(b)].some(([k, v]) => k !== id && v.toLowerCase() === label.toLowerCase())) problems.push(`There's already a condition called ${label}.`);
+  if (id && (!old || !metaOf(b, old))) return { ok: false, problems: [`There's no such ${kind} in this system.`] };
+  if (!label) problems.push(`A ${kind} needs a name.`);
+  if ([...namesOf(b, kind)].some(([k, v]) => k !== id && v.toLowerCase() === label.toLowerCase())) problems.push(`There's already a ${kind} called ${label}.`);
   const global = new Set([...Object.keys(formulas(b)).map((s) => parts(s).id), ...declaredPlatformFunctions(b), ...INTERPRETER_NAMES]);
   const ids = draft.inputs.map((i) => i.id);
   for (const i of draft.inputs) {
@@ -302,10 +339,10 @@ export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Re
     if (PLATFORM_CALLS.has(id!)) problems.push(`The platform uses ${metaOf(b, old)!.name}, so its inputs can't change.`);
     else if (users.length) problems.push(`${metaOf(b, old)!.name} is used by ${list(users)}, so its inputs can't change.`);
   }
-  if (!draft.test && !old) problems.push("A condition needs a test.");
-  if (draft.test && old && !testOf(parse(formulas(b)[old]!.expr), () => true)) problems.push(`${metaOf(b, old)!.name}'s test can't be changed here yet.`);
-  if (draft.test && blank(draft.test)) problems.push("Finish the test: part of it is still empty.");
-  if (problems.length) return { ok: false, problems };
+  if (!test && !old) problems.push(`A ${kind} needs a test.`);
+  if (test && old && !editable(parse(formulas(b)[old]!.expr))) problems.push(`${metaOf(b, old)!.name}'s test can't be changed here yet.`);
+  if (test === "blank") problems.push("Finish the test: part of it is still empty.");
+  if (problems.length || test === "blank") return { ok: false, problems };
 
   let key = id;
   if (!key) {
@@ -313,40 +350,45 @@ export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Re
     key = stem;
     for (let n = 2; global.has(key) || ids.includes(key); n++) key = stem + n;
   }
-  const expr = draft.test ? exprText(testNode(draft.test)) : formulas(b)[old!]!.expr;
+  const expr = test ? exprText(test) : formulas(b)[old!]!.expr;
   const out = structuredClone(b), all = formulas(out), sig = `${key}(${ids.join(", ")})`;
   const from = before?.from;
-  const condition: Meta = { name: label, inputs: draft.inputs.map(({ name: n, type }) => ({ name: n.trim(), type })), ...(from ? { from } : {}), ...(draft.examples.length ? { examples: draft.examples } : {}) };
+  const marked: Meta = { name: label, inputs: draft.inputs.map(({ name: n, type }) => ({ name: n.trim(), type })), ...(from ? { from } : {}), ...(draft.examples.length ? { examples: draft.examples as never } : {}) };
   // Unchanged words stay as they were written; only a changed test is written again.
-  const same = old && draft.test && JSON.stringify(parse(expr)) === JSON.stringify(parse(all[old]!.expr));
-  const next = { ...(old ? all[old] : {}), expr: same ? all[old]!.expr : expr, condition };
+  const same = old && test && JSON.stringify(parse(expr)) === JSON.stringify(parse(all[old]!.expr));
+  const next = { ...(old ? all[old] : {}), expr: same ? all[old]!.expr : expr, [kind]: marked } as Formula;
   (out as unknown as { formulas: Record<string, Formula> }).formulas = old
     ? Object.fromEntries(Object.entries(all).map(([s, f]) => (s === old ? [sig, next] : [s, f]))) : { ...all, [sig]: next };
 
   // Every condition, fact and formula it uses gets the inputs it takes, of the types it takes.
   const typed = new Map(draft.inputs.map((i) => [i.id, i.type]));
+  const pick = kind === "filter" ? pickOf(parse(next.expr)) : null, of = pick && listOf(out, pick.list, draft.inputs);
+  if (pick && !of) problems.push("Choose a list to pick from.");
+  if (pick) { if (ids.includes(pick.item) || global.has(pick.item)) problems.push(`Choose another name for the input ${draft.inputs.find((i) => i.id === pick.item)?.name ?? pick.item}.`); else if (of) typed.set(pick.item, of); }
   for (const c of callsIn(parse(next.expr))) {
-    const at = find(out, c.fn), meta = at ? metaOf(out, at) : undefined;
+    const at = find(out, c.fn), meta = at ? metaOfKind(out, at, "condition") ?? metaOfKind(out, at, "filter") : undefined;
     const takes = FACTS[c.fn]?.inputs ?? (at ? parts(at).params.map((_, i) => meta?.inputs[i]?.type ?? "any") : null);
     if (!takes) continue;
     const called = meta?.name ?? FACTS[c.fn]?.label ?? asWords(c.fn);
     if (takes.length !== c.args.length) problems.push(`“${nice(called)}” takes ${takes.length} input${takes.length === 1 ? "" : "s"}.`);
     c.args.forEach((a, i) => {
       const x = a.t === "call" && a.f.t === "name" && a.f.n === "here" ? a.args[0] as Node : a, got = x.t === "name" ? typed.get(x.n) : undefined, want = takes[i];
-      if (got && want && got !== "any" && want !== "any" && got !== want && !(want === "text" && !["creature", "hazard", "item"].includes(got))) problems.push(`“${nice(called)}” needs ${want === "creatures" ? "a list of creatures" : canvasType(out, want).toLowerCase()} there, not ${draft.inputs.find((n) => n.id === (x as { n: string }).n)!.name}.`);
+      if (got && want && got !== "any" && want !== "any" && got !== want && !(want === "text" && !["creature", "creatures", "hazard", "item"].includes(got))) problems.push(`“${nice(called)}” needs ${want === "creatures" ? "a list of creatures" : canvasType(out, want).toLowerCase()} there, not ${draft.inputs.find((n) => n.id === (x as { n: string }).n)?.name ?? "it"}.`);
     });
   }
   const reach = (fn: string, seen = new Set<string>()): boolean => {
     const at = find(out, fn);
     return !!at && callsIn(parse(formulas(out)[at]!.expr)).some((c) => c.fn === key || (!seen.has(c.fn) && !!seen.add(c.fn) && reach(c.fn, seen)));
   };
-  if (reach(key)) problems.push(`${label} would test itself.`);
+  if (reach(key)) problems.push(`${label} would ${kind === "filter" ? "pick from" : "test"} itself.`);
   if (!problems.length) problems.push(...validateBundle(out as never));
   return problems.length ? { ok: false, problems: [...new Set(problems)] } : { ok: true, bundle: out, id: key };
 }
 
-function blank(t: Test): boolean {
-  const v = (x: Value): boolean => (x.is === "path" ? !x.root : x.is === "call" ? !x.fn || x.args.some(v) : x.is === "count" ? v(x.of) : x.is === "calc" ? v(x.a) || v(x.b) : false);
+/** A part not chosen yet. */
+export const blankValue = (x: Value): boolean => (x.is === "path" ? !x.root : x.is === "call" ? !x.fn || x.args.some(blankValue) : x.is === "count" ? blankValue(x.of) : x.is === "calc" ? blankValue(x.a) || blankValue(x.b) : false);
+export function blank(t: Test): boolean {
+  const v = blankValue;
   switch (t.is) {
     case "all": case "any": return !t.of.length || t.of.some(blank);
     case "not": return blank(t.of);
@@ -357,9 +399,10 @@ function blank(t: Test): boolean {
   }
 }
 
-export function withoutCondition(b: Bundle, id: string): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
-  const sig = find(b, id), meta = sig && metaOf(b, sig);
-  if (!sig || !meta) return { ok: false, problems: ["There's no such condition in this system."] };
+export const withoutCondition = (b: Bundle, id: string) => withoutPiece(b, "condition", id);
+export function withoutPiece(b: Bundle, kind: Kind, id: string): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
+  const sig = find(b, id), meta = sig && metaOf(b, sig, kind);
+  if (!sig || !meta) return { ok: false, problems: [`There's no such ${kind} in this system.`] };
   const users = [...(PLATFORM_CALLS.has(id) ? ["the platform"] : []), ...conditionUsers(b, id)];
   if (users.length) return { ok: false, problems: [`${meta.name} is used by ${list(users)}, so it can't be removed.`] };
   const out = structuredClone(b);
@@ -373,42 +416,59 @@ export function withoutCondition(b: Bundle, id: string): { ok: true; bundle: Bun
 /** Stops an example that reads something nobody has said: it asks, and never assumes. */
 class Unsaid { constructor(readonly key: string) {} }
 
-/** A condition run on what an example says and nothing else, by the system's own interpreter. */
 export function runConditionExample(b: Bundle, id: string, ex: Pick<ConditionExample, "facts" | "expect">): ConditionResult {
-  const sig = find(b, id)!, meta = metaOf(b, sig)!, { params } = parts(sig), paths = pathsOf(b), { facts } = ex;
-  const as = Object.fromEntries(params.map((p, i) => [p, meta.inputs[i]?.name ?? p])), called = names(b), asked = new Map<string, Need>();
+  const { got: value, need, asked, why } = answerOf(b, id, ex.facts), got = need || why ? null : !!value;
+  return { got, passes: got === ex.expect, need, asked, ...(why ? { why } : {}) };
+}
+
+/** A formula run on what an example says and nothing else, by the system's own interpreter. Things come back as stand-ins with a key. */
+export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?: string): { got: unknown; need: Need | null; asked: Need[]; why?: string; items: { key: string; words: string }[]; keyOf: (v: unknown) => string } {
+  const sig = find(b, id)!, inputs = inputsOf(b, sig), params = inputs.map((i) => i.id), paths = pathsOf(b), items = new Map<string, string>();
+  const as = Object.fromEntries(inputs.map((i) => [i.id, i.name])), called = names(b), asked = new Map<string, Need>();
   const said = (key: string, type: string, choices?: string[]) => {
     const answer = type === "int" || type === "number" ? "number" : type === "yesno" || type === "bool" ? "yesno" : type === "count" || type === "set" ? type : "text";
-    asked.set(key, { key, words: words(parse(key), called, as), answer, ...(choices?.length ? { choices } : {}) });
+    asked.set(key, { key, words: words(parse(key), called, as), answer, ...(type === "someone" ? { choices: [...inputs.filter((i) => i.type === "creature").map((i) => i.id), "someone else"] } : choices?.length ? { choices } : {}) });
     if (!Object.hasOwn(facts, key)) throw new Unsaid(key);
     return facts[key];
   };
   const keys = new WeakMap<object, string>();
   const keyOf = (v: unknown): string => (v && typeof v === "object" ? keys.get(v) ?? (Array.isArray(v) ? `[${v.map(keyOf).join(", ")}]` : "it") : typeof v === "string" ? `'${v.replace(/'/g, "\\'")}'` : v == null ? "none" : String(v));
+  // The same thing asked for twice is the same stand-in, so "is" can compare them; next to words it reads as its key.
+  const made = new Map<string, object>();
   const thing = (key: string, type: string, at: string[] = []): object => {
+    if (made.has(key)) return made.get(key)!;
     const answer = (k: string | symbol) => {
       if (typeof k !== "string") return undefined;
+      if (k === "toString") return () => key;
+      if (k === "valueOf") return () => t;
       const path = [...at, k], known = (paths[type] ?? []).filter((p) => path.every((x, i) => p.path[i] === x)), leaf = known.find((p) => p.path.length === path.length);
       return known.length && !leaf ? thing(`${key}.${k}`, type, path) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
     };
     // The interpreter reads only what a thing owns: everything is its own here, and asked for when it's read.
-    const t = new Proxy({}, { getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true, writable: true, value: undefined }), get: (_, k) => answer(k) });
+    const t: object = new Proxy({}, { getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true, writable: true, value: undefined }), get: (_, k) => answer(k) });
     keys.set(t, key);
+    made.set(key, t);
     return t;
   };
+  const listed = (key: string, type: string) => Array.from({ length: Math.min(5, Math.max(0, Number(said(key, "count")) || 0)) }, (_, i) => {
+    const k = `${key}[${i}]`;
+    if (type === of) items.set(k, words(parse(k), called, as));
+    return thing(k, type);
+  });
   const platform = Object.fromEntries(Object.entries(FACTS).map(([fn, f]) => [fn, (...args: unknown[]) => {
     const key = `${fn}(${args.map(keyOf).join(", ")})`;
     if (f.gives !== "list") return said(key, f.gives);
-    return Array.from({ length: Math.min(5, Math.max(0, Number(said(key, "count")) || 0)) }, (_, i) => thing(`${key}[${i}]`, f.of!));
+    return listed(key, f.of!);
   }]));
+  const back = () => ({ asked: [...asked.values()], items: [...items].map(([key, words]) => ({ key, words })), keyOf });
   try {
     const sys = loadSystem(b, { ...platform, here: (c: unknown) => c } as never);
-    const args = params.map((p, i) => { const type = meta.inputs[i]?.type ?? "any"; return paths[type] || type === "any" ? thing(p, type) : said(p, type, listValues(b, type)); });
-    const got = !!sys.formula(id)(...args);
-    return { got, passes: got === ex.expect, need: null, asked: [...asked.values()] };
+    const args = inputs.map(({ id: p, type }) => { if (type === "creatures") return listed(p, "creature"); return paths[type] || type === "any" ? thing(p, type) : said(p, type, listValues(b, type)); });
+    const got: unknown = sys.formula(id)(...args);
+    return { got, need: null, ...back() };
   } catch (e) {
     const open = e instanceof Unsaid ? asked.get(e.key)! : null;
-    return { got: null, passes: false, need: open, asked: [...asked.values()], ...(open ? {} : { why: (e as Error).message }) };
+    return { got: null, need: open, ...back(), ...(open ? {} : { why: (e as Error).message }) };
   }
 }
 
@@ -445,6 +505,10 @@ export function gatherConditions(b: Bundle): Bundle {
   }
   const called = names(out), lib = new Map(conditionSigs(out).map((s) => [parts(s).id, metaOf(out, s)!]));
   const cards = drawing.cards.map((c) => {
+    if (c.filter) {
+      const at = find(out, c.filter), meta = at && metaOf(out, at, "filter");
+      return meta ? { ...c, name: meta.name, rows: c.rows.map((r, i) => (meta.inputs[i] && r.group === "Inputs" && r.name !== meta.inputs[i]!.name ? { ...r, name: meta.inputs[i]!.name } : r)) } : c;
+    }
     const id = c.condition ?? (c.rows.length === 3 ? moved.get(c.conditionId ?? "") : undefined);
     if (!id || !lib.has(id)) return c;
     const { conditionId: _old, ...rest } = c;
@@ -456,13 +520,19 @@ export function gatherConditions(b: Bundle): Bundle {
   return { ...out, diagram: { ...rest, ...(kept.length ? { conditions: kept } : {}), cards } } as unknown as Bundle;
 }
 
-/** Each use on the canvas is one of the system's conditions, with the inputs it takes. */
+/** Each use on the canvas is one of the system's conditions or filters, with the inputs it takes and what it gives. */
 export function useProblems(b: Bundle): string[] {
-  const lib = new Map(conditionSigs(b).map((s) => [parts(s).id, metaOf(b, s)!]));
-  return ((b as { diagram?: Drawing }).diagram?.cards ?? []).filter((c) => c.condition).flatMap((c) => {
-    const m = lib.get(c.condition!);
-    if (!m) return [`${c.name} is no longer one of the system's conditions. Remove it from the diagram.`];
-    const inputs = c.rows.filter((r) => r.group === "Inputs");
-    return inputs.length === m.inputs.length && inputs.every((r, i) => r.type === canvasType(b, m.inputs[i]!.type)) ? [] : [`${m.name}'s inputs have changed. Place it on the canvas again.`];
+  return ((b as { diagram?: Drawing }).diagram?.cards ?? []).filter((c) => c.condition || c.filter).flatMap((c) => {
+    const kind: Kind = c.filter ? "filter" : "condition", sig = find(b, (c.filter ?? c.condition)!), m = sig && metaOf(b, sig, kind);
+    if (!m) return [`${c.name} is no longer one of the system's ${kind}s. Remove it from the diagram.`];
+    const inputs = c.rows.filter((r) => r.group === "Inputs"), out = c.rows.find((r) => r.group === "Outputs");
+    const given = c.filter ? outputOf(b, sig) : { name: "result", type: "Boolean" };
+    return inputs.length === m.inputs.length && inputs.every((r, i) => r.type === canvasType(b, m.inputs[i]!.type)) && out?.name === given.name && out.type === given.type
+      ? [] : [`${m.name} has changed. Place it on the canvas again.`];
   });
+}
+/** What a filter gives on the canvas: every match, or the first. */
+export function outputOf(b: Bundle, sig: string) {
+  const pick = pickOf(parse(formulas(b)[sig]!.expr))!, type = nice(asWords(listOf(b, pick.list, inputsOf(b, sig)) ?? "any")).replace(/ instance$/, "");
+  return pick.first ? { name: "match", type } : { name: "matches", type: type + "[]" };
 }

@@ -1,0 +1,163 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { turnOfTheCentury } from "../src/system/bundles.ts";
+import { conditionUsers, gatherConditions, useProblems, withCondition, withoutCondition, type Test, type Value } from "../src/system/conditions.ts";
+import { copyBundle } from "../src/system/designer.ts";
+import { filtersOf, runFilterExample, tryFilter, withFilter, withoutFilter, type FilterDraft } from "../src/system/filters.ts";
+import { loadSystem, type Bundle } from "../src/system/interpreter.ts";
+
+type Raw = { formulas: Record<string, { expr: string; filter?: unknown }>; rules: { id: string; let?: Record<string, string>; then: { forEach?: string }[] }[] };
+const base = () => copyBundle(turnOfTheCentury, "mine", "Mine");
+const raw = (b: Bundle) => b as unknown as Raw;
+const ok = (r: { ok: true; bundle: Bundle } | { ok: false; problems: string[] }) => { assert.ok(r.ok, JSON.stringify(r)); return r.bundle; };
+const no = (r: { ok: boolean; problems?: string[] }) => { assert.equal(r.ok, false); return r.problems!.join("\n"); };
+const at = (root: string, ...path: string[]): Value => ({ is: "path", root, path });
+const get = (b: Bundle, id: string) => filtersOf(b).find((f) => f.id === id)!;
+const draftOf = (b: Bundle, id: string): FilterDraft => { const f = get(b, id); return { name: f.name, inputs: f.inputs.map(({ id, name, type }) => ({ id, name, type })), list: f.list!, item: f.item, test: f.test, first: f.first, examples: f.examples.map((e) => e.example) }; };
+const down: Test = { is: "check", fn: "isDown", args: [at("it")] };
+const enemiesDown: FilterDraft = { name: "Fallen enemies", inputs: [{ id: "creature", name: "creature", type: "creature" }], list: { is: "call", fn: "enemies", args: [at("creature")] }, item: "it", test: down, first: false, examples: [] };
+
+/** The shipped system as it was written before it had filters. */
+const TRIGGER = (on: string) => `modifiers(holder, 'trigger').filter(m => m.on == '${on}' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))`;
+const WORDS = ["hit", "hitting", "damaged", "attacked", "would_hit"];
+function before(): Bundle {
+  const b = base(), rule = (id: string) => raw(b).rules.find((r) => r.id === id)!;
+  for (const w of WORDS) rule(`effect.listen.${w}`).then[0]!.forEach = TRIGGER(w);
+  for (const id of ["hide.attempt", "hide.revealOnMove"]) rule(id).let!.seer = "enemies(hider).find(x => alive(x) and sees(x, hider)) ?? none";
+  rule("hide.revealAdjacent").let!.near = "enemies(hider).find(x => alive(x) and adjacent(x, hider)) ?? none";
+  for (const [f, k, end] of [["boosts", "boost", ".map(m => roll(m.value))"], ["sets", "set", ""], ["caps", "cap", ".map(m => m.value)"], ["factors", "multiply", ".map(m => m.factor)"]]) raw(b).formulas[`${f}(c, target)`]!.expr = `modifiers(c, '${k}').filter(m => m.target == target)${end}`;
+  return b;
+}
+let seed = 7;
+const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)]!;
+const outcome = (f: () => unknown) => { try { return f(); } catch (e) { return `error: ${(e as Error).message}`; } };
+
+test("each trigger word sets off what it did before filters, in 4,000 random cases", () => {
+  const now = base(), then = before(), hits: Record<string, number> = {};
+  const only = (b: Bundle) => ({ ...b, rules: b.rules.filter((r) => r.id.startsWith("effect.listen.")) }) as Bundle;
+  let mods: object[] = [], near = true, ready = true, all: object[] = [];
+  const platform = { modifiers: (c: object, k: string) => (k === "trigger" ? mods.filter((m) => (m as { on_: object }).on_ === c) : []), isMelee: () => near, unspent: () => ready, creatures: () => all } as never;
+  const a = loadSystem(only(then), platform), z = loadSystem(only(now), platform);
+  for (let i = 0; i < 4000; i++) {
+    const x = { name: "x" }, y = { name: "y" };
+    all = [x, y]; near = rnd() < 0.5; ready = rnd() < 0.5;
+    mods = Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => ({ on_: pick(all), on: pick([...WORDS, "moves", "start"]), reach: pick(["any", "melee", undefined]), from: pick(["source", undefined]), source: pick([x, y, undefined]), reaction: pick([true, false, undefined]), effect: "e" }));
+    const other = pick([y, null]);
+    const event = pick([{ type: "AttackHit", attacker: other ?? y, target: x }, { type: "DamageDealt", source: other, target: x, amount: 1 }, { type: "AttackDeclared", attacker: y, target: x }, { type: "AttackRolled", attacker: y, target: x, faces: [1, 2], mode: "normal", total: 3 }, { type: "TokenMoved", mover: x, other: y }, { type: "TimeReached", mark: "roundStart" }]);
+    const was = outcome(() => a.handle(event as never).events), is = outcome(() => z.handle(event as never).events);
+    assert.deepEqual(is, was);
+    if (Array.isArray(is)) for (const e of is as { type: string; on?: string }[]) if (e.type === "EffectTriggered") hits[e.on!] = (hits[e.on!] ?? 0) + 1;
+  }
+  for (const w of [...WORDS, "moves", "start"]) assert.ok(hits[w]! > 20, `${w}: ${hits[w]}`);
+});
+
+test("a move with no other creature named still works: 'moves' keeps its own test", () => {
+  const sys = loadSystem(turnOfTheCentury, { modifiers: () => [], effectsOn: () => [], creatures: () => [] } as never), me = { name: "me", allegiance: "party", hiding: null };
+  assert.deepEqual(sys.handle({ type: "TokenMoved", mover: me } as never).events.map((e) => e.type), ["TokenMoved"]);
+});
+
+test("hiding finds the same first enemy as before, in 2,000 random groups", () => {
+  let all: { alive: boolean; sees: boolean; near: boolean; allegiance: string }[] = [];
+  const platform = { creatures: () => all, alive: (c: { alive: boolean }) => c.alive, sees: (c: { sees: boolean }) => c.sees, adjacent: (c: { near: boolean }) => c.near } as never;
+  const now = loadSystem(base(), platform), was = loadSystem(before(), platform);
+  let failed = 0;
+  for (let i = 0; i < 2000; i++) {
+    const hider = { name: "h", allegiance: "party", hiding: pick([null, { stealth: 10 }]), alive: true, sees: false, near: false };
+    all = [hider, ...Array.from({ length: Math.floor(rnd() * 5) }, (_, n) => ({ name: `e${n}`, allegiance: pick(["party", "hostile", "neutral"]), alive: rnd() < 0.7, sees: rnd() < 0.5, near: rnd() < 0.5 }))];
+    for (const e of [{ type: "HideAttempted", hider, hurried: false }, { type: "TokenMoved", mover: hider }]) {
+      const run = (s: typeof now) => outcome(() => s.handle(e as never).events);
+      const [a, b] = [run(was), run(now)];
+      assert.deepEqual(b, a);
+      if (Array.isArray(b) && b.some((x) => ["HideFailed", "Revealed"].includes((x as { type: string }).type))) failed++;
+    }
+    const foes = all.filter((c) => c.allegiance === "hostile" && c.alive);
+    assert.equal(now.formula("enemyWatching")(hider), foes.find((c) => c.sees));
+    assert.equal(now.formula("enemyBeside")(hider), foes.find((c) => c.near));
+  }
+  assert.ok(failed > 200, String(failed));
+});
+
+test("boosts, sets, caps and factors read the same modifiers as before", () => {
+  const mods = ["boost", "set", "cap", "multiply"].flatMap((kind) => ["speed", "defense"].map((target, i) => ({ kind, target, value: i + 2, factor: i + 3 })));
+  const platform = { modifiers: (_: unknown, k: string) => mods.filter((m) => m.kind === k) } as never, now = loadSystem(base(), platform), was = loadSystem(before(), platform);
+  for (const f of ["boosts", "sets", "caps", "factors"]) for (const target of ["speed", "defense", "luck"]) assert.deepEqual(now.formula(f)({}, target), was.formula(f)({}, target), `${f} ${target}`);
+  assert.deepEqual(now.formula("caps")({}, "speed"), [2]);
+});
+
+test("the library starts with five filters, all editable; saving one unchanged keeps the bundle's words", () => {
+  const b = base(), all = filtersOf(b);
+  assert.deepEqual(all.map((f) => f.id).sort(), ["enemies", "enemyBeside", "enemyWatching", "modifiersAffecting", "triggersThatApply"]);
+  for (const f of all) { assert.ok(f.test, f.id); assert.deepEqual(raw(ok(withFilter(b, draftOf(b, f.id), f.id))).formulas, raw(b).formulas, f.id); }
+  assert.deepEqual(get(b, "enemies").output, { name: "matches", type: "Creature[]" });
+  assert.deepEqual(get(b, "enemyWatching").output, { name: "match", type: "Creature" });
+});
+
+test("a filter picks from another filter, uses a condition, and gives every match or the first", () => {
+  const b = ok(withFilter(base(), enemiesDown)), first = ok(withFilter(base(), { ...enemiesDown, first: true }));
+  assert.equal(raw(b).formulas["fallenEnemies(creature)"]!.expr, "enemies(creature).filter(it => isDown(it))");
+  const me = { allegiance: "party" }, rat = (current: number) => ({ allegiance: "hostile", health: { current } }), all = [rat(3), rat(0), rat(-1)];
+  const run = (x: Bundle) => loadSystem(x, { creatures: () => all } as never).formula("fallenEnemies")(me);
+  assert.deepEqual(run(b), [all[1], all[2]]);
+  assert.equal(run(first), all[1]);
+  assert.match(conditionUsers(b, "isDown").join("; "), /the filter Fallen enemies/);
+  assert.match(no(withoutCondition(ok(withCondition(b, { name: "Any fallen", inputs: enemiesDown.inputs, examples: [], test: { is: "some", list: { is: "call", fn: "fallenEnemies", args: [at("creature")] }, item: "it", of: down } })), "isDown")), /is used by/);
+});
+
+test("an example says who's in the list and who's kept, and asks for the rest", () => {
+  const b = base(), asks = runFilterExample(b, "enemies", { facts: {}, keep: [] });
+  assert.deepEqual([asks.got, asks.need?.key, asks.need?.answer], [null, "creatures()", "count"]);
+  const facts = { "creatures()": 3, "c.allegiance": "party", "creatures()[0].allegiance": "hostile", "creatures()[1].allegiance": "party", "creatures()[2].allegiance": "hostile" };
+  const r = runFilterExample(b, "enemies", { facts, keep: ["creatures()[0]", "creatures()[2]"] });
+  assert.ok(r.passes, JSON.stringify(r));
+  assert.equal(r.items.length, 3);
+  assert.equal(runFilterExample(b, "enemies", { facts, keep: ["creatures()[0]"] }).passes, false);
+  const seen = { "creatures()": 2, "hider.allegiance": "party", "creatures()[0].allegiance": "hostile", "creatures()[1].allegiance": "hostile", "alive(creatures()[0])": false, "alive(creatures()[1])": true, "sees(creatures()[1], hider)": true };
+  assert.ok(runFilterExample(b, "enemyWatching", { facts: seen, keep: ["creatures()[1]"] }).passes);
+  const m = "modifiers(holder, 'trigger')", trigger = { on: "hit", [m]: 1, [`${m}[0].on`]: "hit", [`${m}[0].reach`]: "any", [`${m}[0].from`]: "source", [`${m}[0].source`]: "other", [`${m}[0].reaction`]: false };
+  assert.ok(runFilterExample(b, "triggersThatApply", { facts: trigger, keep: [`${m}[0]`] }).passes);
+  assert.ok(runFilterExample(b, "triggersThatApply", { facts: { ...trigger, [`${m}[0].source`]: "someone else" }, keep: [] }).passes);
+});
+
+test("changing a filter changes its examples; trying one keeps nothing", () => {
+  const facts = { "creatures()": 1, "c.allegiance": "party", "creatures()[0].allegiance": "neutral" };
+  const b = ok(withFilter(base(), { ...draftOf(base(), "enemies"), examples: [{ name: "A bystander", facts, keep: [] }] }, "enemies"));
+  assert.ok(get(b, "enemies").examples[0]!.result.passes);
+  const d = draftOf(b, "enemies"), wider: FilterDraft = { ...d, test: { is: "compare", op: "!=", a: at("c", "allegiance"), b: at(d.item, "allegiance") } };
+  const tried = tryFilter(b, wider, { facts, keep: [] }, "enemies");
+  assert.ok(tried.ok && !tried.result.passes);
+  assert.ok(get(b, "enemies").examples[0]!.result.passes);
+  assert.equal(get(ok(withFilter(b, wider, "enemies")), "enemies").examples[0]!.result.passes, false);
+});
+
+test("what can't work is refused in plain words; one in use stays as its users need it", () => {
+  const b = ok(withFilter(base(), enemiesDown));
+  assert.match(no(withoutFilter(b, "enemies")), /^Enemies is used by .*the filters? .*so it can't be removed\.$/);
+  assert.match(no(withFilter(b, { ...draftOf(b, "enemies"), first: true }, "enemies")), /so what it gives can't change/);
+  assert.match(no(withFilter(b, { ...draftOf(b, "enemies"), inputs: [] }, "enemies")), /inputs can't change/);
+  assert.match(no(withFilter(b, enemiesDown)), /already a filter called/);
+  assert.match(no(withFilter(b, { ...enemiesDown, name: "Odd", list: { is: "path", root: "", path: [] } })), /still empty/);
+  assert.match(no(withFilter(b, { ...enemiesDown, name: "Odd", list: at("creature") })), /Choose a list to pick from/);
+  assert.match(no(withFilter(b, { ...enemiesDown, name: "Odd", list: { is: "call", fn: "enemyBeside", args: [at("creature")] } })), /Choose a list to pick from/);
+  assert.match(no(withFilter(b, { ...enemiesDown, list: { is: "call", fn: "fallenEnemies", args: [at("creature")] } }, "fallenEnemies")), /would pick from itself|Choose a list/);
+  const renamed = ok(withFilter(b, { ...draftOf(b, "enemies"), name: "Foes" }, "enemies"));
+  assert.equal(get(renamed, "enemies").name, "Foes");
+  assert.deepEqual(renamed.rules, b.rules);
+  assert.deepEqual(raw(ok(withoutFilter(b, "fallenEnemies"))).formulas, raw(base()).formulas);
+});
+
+test("a system saved before filters shows Enemies, and nothing it doesn't have", () => {
+  const old = before();
+  for (const id of ["enemyWatching(hider)", "enemyBeside(hider)", "triggersThatApply(holder, other, on)", "modifiersAffecting(c, kind, target)"]) delete raw(old).formulas[id];
+  delete raw(old).formulas["enemies(c)"]!.filter;
+  assert.deepEqual(filtersOf(old).map((f) => f.name), ["Enemies"]);
+});
+
+test("a use on the canvas follows a rename, and one that no longer fits is named", () => {
+  const card = (type: string, out = "matches") => ({ id: "u", name: "Old", kind: "step", operation: "Filter list", filter: "enemies", position: { x: 0, y: 0 }, rows: [{ id: "a", group: "Inputs", name: "x", type }, { id: "b", group: "Outputs", name: out, type: "Creature[]" }] });
+  const withCard = (c: object) => ({ ...base(), diagram: { version: 1, cards: [c], wires: [] } }) as unknown as Bundle;
+  const drawn = gatherConditions(withCard(card("Creature")));
+  assert.equal((drawn as unknown as { diagram: { cards: { name: string }[] } }).diagram.cards[0]!.name, "Enemies");
+  assert.deepEqual(useProblems(drawn), []);
+  assert.match(useProblems(withCard(card("Area"))).join(), /has changed/);
+  assert.match(no(withoutFilter(drawn, "enemies")), /the saved diagram/);
+});

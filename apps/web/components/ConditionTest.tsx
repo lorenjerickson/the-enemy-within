@@ -1,7 +1,7 @@
 import type { ConditionTest, ConditionValue, SystemView } from "@wanderlust/contracts";
 import { callOf, compare, empty, heldBy, itemName, pathOf, type Scope } from "../lib/condition-test";
 
-type Shared = { scope: Scope; system: SystemView; self?: string };
+export type Shared = { scope: Scope; system: SystemView; self?: string };
 const OPS = [["==", "is"], ["!=", "is not"], [">", "is more than"], [">=", "is at least"], ["<", "is less than"], ["<=", "is at most"]] as const;
 
 /** A row of a test: what kind it is, then its parts. All, any, not and "at least one of" hold more rows. */
@@ -52,19 +52,19 @@ export function TestEditor({ test, change, remove, ...shared }: Shared & { test:
       {test.is === "some" && <>
         <label>List<ValueEditor {...shared} label="List" value={test.list} change={(list) => change({ ...test, list })} lists /></label>
         <span>where “it”</span>
-        <TestEditor {...shared} scope={[...scope, { id: test.item, label: "it", type: heldBy(test.list, system.vocabulary) }]} test={test.of} change={(of) => change({ ...test, of })} />
+        <TestEditor {...shared} scope={[...scope, { id: test.item, label: "it", type: heldBy(test.list, system.vocabulary, scope) }]} test={test.of} change={(of) => change({ ...test, of })} />
       </>}
     </div>
   );
 }
 
 /** A value: something an input holds, one written here, or one the platform or the system works out. */
-function ValueEditor({ value, change, label, choices, lists, ...shared }: Shared & {
+export function ValueEditor({ value, change, label, choices, lists, ...shared }: Shared & {
   value: ConditionValue; change: (v: ConditionValue) => void; label: string; choices?: string[]; lists?: boolean;
 }) {
-  const { scope, system } = shared, words = system.vocabulary;
+  const { scope, system, self } = shared, words = system.vocabulary;
   const paths = scope.flatMap((s) => [{ key: s.id, text: s.label, group: s.label }, ...(words.paths[s.type] ?? []).map((p) => ({ key: [s.id, ...p.path].join("."), text: p.label, group: s.label }))]);
-  const facts = words.facts.filter((f) => f.gives !== "yesno" && (!lists || f.gives === "list")), formulas = words.formulas.filter((f) => !lists || f.of);
+  const facts = words.facts.filter((f) => f.gives !== "yesno" && (!lists || f.gives === "list")), formulas = words.formulas.filter((f) => (!lists || (f.of && !f.first)) && f.fn !== self), listed = scope.filter((s) => s.type === "creatures");
   const now = value.is === "path" ? (value.root ? "path:" + [value.root, ...value.path].join(".") : "") : value.is === "call" ? (value.fn ? "call:" + value.fn : "") : value.is;
   // A value the lists don't name still shows, and stays until another is chosen.
   const known = !now.includes(":") || paths.some((p) => "path:" + p.key === now) || [...facts, ...formulas].some((f) => "call:" + f.fn === now);
@@ -72,7 +72,7 @@ function ValueEditor({ value, change, label, choices, lists, ...shared }: Shared
     if (next.startsWith("path:")) { const [root, ...path] = next.slice(5).split("."); return change({ is: "path", root, path }); }
     if (next.startsWith("call:")) {
       const fn = next.slice(5), fact = facts.find((f) => f.fn === fn);
-      return change({ is: "call", ...callOf(fn, fact?.inputs ?? formulas.find((f) => f.fn === fn)?.inputs.map((p) => (p === "c" ? "creature" : "")) ?? [], scope) });
+      return change({ is: "call", ...callOf(fn, fact?.inputs ?? formulas.find((f) => f.fn === fn && f.filter)?.inputs ?? formulas.find((f) => f.fn === fn)?.inputs.map((p) => (p === "c" ? "creature" : "")) ?? [], scope) });
     }
     change(next === "number" ? { is: "number", value: 0 } : next === "text" ? { is: "text", value: choices?.[0] ?? "" } : next === "yes" ? { is: "yes", value: true }
       : next === "nothing" ? { is: "nothing" } : next === "count" ? { is: "count", of: empty } : { is: "calc", op: "+", a: empty, b: { is: "number", value: 1 } });
@@ -83,11 +83,13 @@ function ValueEditor({ value, change, label, choices, lists, ...shared }: Shared
       <select aria-label={label} value={now} onChange={(e) => choose(e.target.value)}>
         <option value="" disabled>Choose…</option>
         {!known && <option value={now}>{now.slice(5)}</option>}
+        {lists && listed.length > 0 && <optgroup label="Inputs">{listed.map((s) => <option key={s.id} value={"path:" + s.id}>{s.label}</option>)}</optgroup>}
         {!lists && scope.map((s) => <optgroup key={s.id} label={s.label}>{paths.filter((p) => p.key === s.id || p.key.startsWith(s.id + ".")).map((p) => <option key={p.key} value={"path:" + p.key}>{p.key === s.id ? s.label : s.label + " · " + p.text}</option>)}</optgroup>)}
         {!lists && <optgroup label="Written here"><option value="number">A number</option><option value="text">{choices ? "One of its values" : "Text"}</option><option value="yes">Yes or no</option><option value="nothing">Nothing</option></optgroup>}
         {!lists && <optgroup label="Work out"><option value="count">How many in a list</option><option value="calc">Calculate</option></optgroup>}
         <optgroup label="The platform knows">{facts.map((f) => <option key={f.fn} value={"call:" + f.fn}>{f.label}</option>)}</optgroup>
-        <optgroup label="The system works out">{formulas.map((f) => <option key={f.fn} value={"call:" + f.fn}>{f.label}</option>)}</optgroup>
+        {formulas.some((f) => f.filter) && <optgroup label="Filters">{formulas.filter((f) => f.filter).map((f) => <option key={f.fn} value={"call:" + f.fn}>{f.label}</option>)}</optgroup>}
+        {formulas.some((f) => !f.filter) && <optgroup label="The system works out">{formulas.filter((f) => !f.filter).map((f) => <option key={f.fn} value={"call:" + f.fn}>{f.label}</option>)}</optgroup>}
       </select>
       {value.is === "number" && <input type="number" aria-label={label + " number"} value={Number.isFinite(value.value) ? value.value : ""} onChange={(e) => change({ is: "number", value: e.target.valueAsNumber || 0 })} />}
       {value.is === "text" && (choices?.length
@@ -98,7 +100,7 @@ function ValueEditor({ value, change, label, choices, lists, ...shared }: Shared
       {value.is === "count" && <ValueEditor {...shared} label="List to count" lists value={value.of} change={(of) => change({ ...value, of })} />}
       {value.is === "calc" && <>
         <ValueEditor {...shared} label="Calculate from" value={value.a} change={(a) => change({ ...value, a })} />
-        <select aria-label="Calculation" value={value.op} onChange={(e) => change({ ...value, op: e.target.value as "+" })}><option value="+">plus</option><option value="-">minus</option><option value="*">times</option><option value="/">divided by</option></select>
+        <select aria-label="Calculation" value={value.op} onChange={(e) => change({ ...value, op: e.target.value as "+" })}><option value="+">plus</option><option value="-">minus</option><option value="*">times</option><option value="/">divided by</option><option value="??">or if not set</option></select>
         <ValueEditor {...shared} label="Calculate with" value={value.b} change={(b) => change({ ...value, b })} />
       </>}
     </span>

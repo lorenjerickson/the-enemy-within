@@ -500,3 +500,27 @@
   font-size: 12px;
   line-height: 16px;
 }
+.sg-or-nothing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.studio .sg-or-nothing button[aria-pressed="true"] {
+  background: #33281a;
+  color: #f4b85a;
+}
+.sg-example fieldset {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border: 1px solid #364251;
+  border-radius: 5px;
+}
+.studio .sg-example fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio .sg-example fieldset input {
+  width: auto;
+  margin: 0;
+}
