@@ -959,7 +959,8 @@
       "source": "packages/engine/src/attributes.ts:19-22"
     },
     "relation(a, b)": {
-      "expr": "lists.allegiance.relation",
+      "expr": "lists.allegiance.relation.table.find(r => (r.from == a or r.from == '*') and (r.to == b or r.to == '*'))?.is ?? (a == b ? 'friendly' : 'enemy')",
+      "note": "How `a` regards `b`: the first row that fits, where * is anyone. A side no row names is friendly to itself and an enemy to the rest.",
       "source": "packages/engine/src/sides.ts:14"
     }
   },
@@ -3927,7 +3928,7 @@
                 "holder": "holder",
                 "other": "other",
                 "effect": "m.given",
-                "inside": "distance(holder, other) <= m.radius and matches(m.who, relation(holder, other)) and (m.self or other != holder)"
+                "inside": "distance(holder, other) <= m.radius and matches(m.who, relation(holder.allegiance, other.allegiance)) and (m.self or other != holder)"
               }
             }
           ]
