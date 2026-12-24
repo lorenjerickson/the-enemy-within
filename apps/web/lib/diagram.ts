@@ -2,6 +2,7 @@ import { isEntityField, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { editableDiagram, syncProperties } from "./properties";
+import { PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
 import type { Diagram, SystemView } from "@wanderlust/contracts";
 export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
@@ -51,8 +52,12 @@ export function effectUse(def: EffectDraft, x: number, y: number): Card {
 export function conditionUse(def: Definition, x: number, y: number): Card {
   return { ...step("Condition", x, y), conditionId: def.id, name: def.name };
 }
-export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes">): Diagram {
-  const cards = sys.kinds.map((k, i) => ({
+export function enumCard(name: string, x: number, y: number, list?: SystemView["enums"][number]): Card {
+  return { ...entity(list?.name ?? name, x, y, list?.values.map((v) => row("Values", v.value))), kind: "enum",
+    ...(list ? { list: list.id } : {}) };
+}
+export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Partial<Pick<SystemView, "enums">>): Diagram {
+  const cards: Card[] = sys.kinds.map((k, i) => ({
     ...entity(k.name, (i % 3) * 390, Math.floor(i / 3) * 850, [
       ...k.fields.map((f) => row(f.link ? "Relationships" : "Fields", f.name, f.type)),
       ...(k.id === "character" ? sys.attributes.map((a) => row("Fields", a.name, "Integer")) : []),
@@ -73,7 +78,26 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes">): Diagr
       const target = r.type.replace(/\[\]$/, "");
       r.ref = cards.find((c) => c.id === target)?.id;
     }
-  return { version: 1, cards, wires: [] };
+  // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
+  const doc: Diagram = { version: 1, cards, wires: [] };
+  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Integer", text: "Text", bool: "Boolean" };
+  let y = 0;
+  for (const r of cards.flatMap((c) => c.rows)) {
+    if (r.group !== "Fields") continue;
+    const id = r.type.replace(/\?$/, "");
+    const list = sys.enums?.find((e) => e.id === id);
+    if (Object.hasOwn(primitives, id)) setFieldType(doc, r, { kind: "primitive", name: primitives[id] });
+    else if (list) {
+      let card = doc.cards.find((c) => c.list === id);
+      if (!card) {
+        card = { ...enumCard("", 1170, y, list), id: "enum:" + id };
+        y += 160 + card.rows.length * 28;
+        doc.cards.push(card);
+      }
+      setFieldType(doc, r, { kind: "enum", id: card.id });
+    } else if (sys.kinds.some((k) => k.id === id)) setFieldType(doc, r, { kind: "entity", id });
+  }
+  return doc;
 }
 export function compatible(a: string, b: string) {
   return a === b || a === "Any" || b === "Any" || (a.endsWith("[]") && b.endsWith("[]") && (a === "Any[]" || b === "Any[]"));
@@ -126,6 +150,7 @@ export function prune(doc: Diagram) {
   doc.cards = doc.cards.filter((c) => !c.rule || doc.cards.some((t) => t.rows.some((r) => r.id === c.rule)));
   const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
   doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
+  syncFieldTypes(doc);
   syncProperties(doc, compatible);
   for (const c of doc.cards.filter((c) => c.mutation)) {
     const root = writeTarget(doc, c), m = c.mutation!;
@@ -308,7 +333,7 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
 // Traverse steps only. A shared receiver or publisher does not join sibling rules.
 export function rulesView(doc: Diagram, selected: string, showAll = false) {
   const bindings = subscriptions(doc);
-  const all = { cards: doc.cards, wires: [...bindings, ...doc.wires], focused: false };
+  const all = { cards: doc.cards.filter((c) => c.kind !== "enum"), wires: [...bindings, ...doc.wires], focused: false };
   if (showAll || !bindings.length) return all;
 
   const steps = doc.cards.filter((c) => c.kind === "step");
@@ -343,7 +368,7 @@ export function rulesView(doc: Diagram, selected: string, showAll = false) {
 // The operation is the visual vocabulary. Instance names are editable annotations.
 // Reserve the standard port groups even when focus hides unconnected handles.
 export function cardPresentation(card: Card) {
-  if (card.kind === "entity") return { title: card.name || "Untitled", detail: "", slots: undefined };
+  if (card.kind !== "step") return { title: card.name || "Untitled", detail: "", slots: undefined };
   const title = card.operation || "Step";
   const [inputs, outputs] = Object.hasOwn(shapes, title) ? shapes[title] : ["", ""];
   const slots = {

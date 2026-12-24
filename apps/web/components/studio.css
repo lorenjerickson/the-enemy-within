@@ -88,7 +88,8 @@
   opacity: 0.5;
 }
 .studio input,
-.sg-cardinality select {
+.sg-field select,
+.sg-sidebar select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -360,4 +361,42 @@
 .sg-heading button:focus-visible {
   outline: 2px solid #e9a23b;
   outline-offset: -2px;
+}
+
+.sg-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 26px);
+  gap: 4px;
+  margin: 5px 0;
+}
+.sg-value p {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+}
+.studio .sg-value button {
+  padding: 4px 0;
+  text-align: center;
+}
+.studio .sg-value input:read-only {
+  color: #a7afba;
+}
+.sg-enum ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sg-enum li {
+  padding: 4px 0;
+}
+.sg-enum p a {
+  display: inline;
+  padding: 0;
+  color: #e9a23b;
+}
+.sg-card .react-flow__handle.sg-type-port {
+  background: #3db5a0;
+}
+.sg-notice {
+  white-space: pre-line;
+  text-align: left;
 }

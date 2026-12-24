@@ -54,7 +54,7 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
   const card = doc.cards.find((c) => c.id === value.selected);
   const visible = card && (value.rules === "all" || (value.rules
     ? rulesView(doc, card.id).cards.some((c) => c.id === card.id)
-    : card.kind === "entity"));
+    : card.kind !== "step"));
   if (!visible) {
     const handler = doc.cards.find((c) => c.rule);
     if (value.rules && handler) return { rules: value.rules, selected: handler.id, tab };
@@ -63,8 +63,8 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
   }
   const view: StudioView = { rules: value.rules, selected: card.id, tab };
   if (Array.isArray(value.collapsed)) {
-    const valid = new Set(doc.cards.filter((c) => c.kind === "entity")
-      .flatMap((c) => groups.map((g) => sectionKey(c.id, g))));
+    const valid = new Set(doc.cards.filter((c) => c.kind !== "step")
+      .flatMap((c) => (c.kind === "enum" ? ["Values"] : groups).map((g) => sectionKey(c.id, g))));
     view.collapsed = [...new Set<unknown>(value.collapsed)]
       .filter((key): key is string => typeof key === "string" && valid.has(key));
   }

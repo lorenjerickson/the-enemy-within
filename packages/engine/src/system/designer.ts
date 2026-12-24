@@ -502,7 +502,8 @@ export function withExample(b: Bundle, ex: Example, at?: number): { ok: true; bu
 /** The platform's time (platform physics): every system's durations start with these, and no system changes them. */
 export const PLATFORM_DURATIONS = ["minute", "hour", "day"] as const;
 type ModifierGroup = { name: string; each?: string; value?: string; label?: string; values?: { value: string; label: string }[]; after?: { value: string; label: string }[] };
-type ListDef = { values?: string[]; groups?: ModifierGroup[] };
+/** `mine`: an enum the designer made on the canvas, under its own `name`. */
+type ListDef = { name?: string; mine?: boolean; values?: string[]; groups?: ModifierGroup[] };
 /** What a system made before V3b lacks, filled from Turn of the Century when it's read, and written on its next save. */
 const DEFAULT_LISTS = (tew as unknown as { lists: Record<string, ListDef> }).lists;
 const LIST_NAMES: Record<string, string> = { damageType: "Damage types", durationUnit: "Durations", modifierTarget: "What modifiers change" };
@@ -546,6 +547,8 @@ export function listsOf(b: Bundle) {
     { id: "damageType", name: listName("damageType"), editable: true, platform: [] as string[], values: listValues(b, "damageType").map((v) => ({ value: v, users: listUsers(b, "damageType", v) })) },
     { id: "durationUnit", name: listName("durationUnit"), editable: false, platform: [...PLATFORM_DURATIONS] as string[], values: listValues(b, "durationUnit").map((v) => ({ value: v, users: [] as string[] })) },
     { id: "modifierTarget", name: listName("modifierTarget"), editable: false, platform: [] as string[], values: [] as { value: string; users: string[] }[], groups: modifierTargetsOf(b) },
+    // The enums a designer made on the canvas are lists like any other.
+    ...Object.keys(lists(b)).filter((id) => listDef(b, id).mine).map((id) => ({ id, name: listDef(b, id).name ?? listName(id), editable: true, platform: [] as string[], values: listValues(b, id).map((v) => ({ value: v, users: listUsers(b, id, v) })) })),
   ];
 }
 
@@ -554,9 +557,10 @@ export function listsOf(b: Bundle) {
  * removed or renamed, and is refused while anything uses it, naming what does. The lists a system lacked are written too.
  */
 export function withListValues(b: Bundle, list: string, next: string[]): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
-  if (!(list in LIST_NAMES)) return { ok: false, problems: [`This system has no list called ${asWords(list)}.`] };
-  if (!EDITABLE_LISTS.includes(list)) return { ok: false, problems: [`You can't change ${listName(list).toLowerCase()} yet.`] };
-  const one = listName(list).toLowerCase().replace(/s$/, "");
+  const mine = !!listDef(b, list).mine;
+  if (!(list in LIST_NAMES) && !mine) return { ok: false, problems: [`This system has no list called ${asWords(list)}.`] };
+  if (!EDITABLE_LISTS.includes(list) && !mine) return { ok: false, problems: [`You can't change ${listName(list).toLowerCase()} yet.`] };
+  const one = mine ? `value of ${listDef(b, list).name}` : listName(list).toLowerCase().replace(/s$/, "");
   const clean = next.map((x) => x.trim().toLowerCase());
   const problems: string[] = [];
   if (clean.some((x) => !x)) problems.push(`A ${one} needs a name.`);

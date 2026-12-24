@@ -20,6 +20,9 @@ import "@xyflow/react/dist/style.css";
 import "./studio.css";
 import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
+import { removalProblem, typeLines, typeTarget } from "../lib/field-types";
+import { EnumEditor } from "./EnumEditor";
+import { FieldTypePicker } from "./FieldTypePicker";
 import { StudioSidebar } from "./StudioSidebar";
 import { LoopBoundary } from "./LoopBoundary";
 import { loopScopes } from "../lib/loop-scope";
@@ -51,6 +54,7 @@ import {
   groups,
   row,
   entity,
+  enumCard,
   example,
   fromSystem,
   shapes,
@@ -80,12 +84,12 @@ function Block({ data: { card: c, doc, rules, focused, focus, collapsed, toggle 
     <div className={"sg-card " + (selected ? "chosen" : "")}>
       <header>
         {!rules && target("entity")}
-        <span>{c.kind === "entity" ? "◇" : "↳"}</span>
+        <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
         {title}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
-      {(c.kind === "entity" ? groups : ["Inputs", "Outputs"]).map((g) => {
+      {(c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
         const layout = count ? { minHeight: `calc(var(--sg-group-height) + ${count} * var(--sg-row-height))` } : undefined;
@@ -95,7 +99,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, collapsed, toggle 
         const key = sectionKey(c.id, g);
         const folded = !rules && collapsed.includes(key);
         // Keep each wire on its own original handle, even in the compact heading.
-        const ports = folded && g === "Relationships" ? rows.filter((r) => r.ref) : [];
+        const ports = folded ? rows.filter((r) => (g === "Relationships" ? r.ref : typeTarget(r))) : [];
         return (
           <section key={g} style={layout}>
             {rules ? <small>{g}</small> : (
@@ -116,7 +120,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, collapsed, toggle 
                 </button>
                 {ports.map((r, i) => (
                   <Handle key={r.id} type="source" position={Position.Right} id={r.id}
-                    title={relationshipLabel(r)} isConnectable={false} style={{ top: ((i + 0.5) * 100 / ports.length) + "%" }} />
+                    title={g === "Relationships" ? relationshipLabel(r) : r.name + " · " + r.type} isConnectable={false} style={{ top: ((i + 0.5) * 100 / ports.length) + "%" }} />
                 ))}
               </div>
             )}
@@ -155,6 +159,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, collapsed, toggle 
                     (rules && (g === "Publishes" || g === "Handles")) ||
                     (!rules && g === "Relationships")) &&
                     source(r.id)}
+                  {!rules && typeTarget(r) &&
+                    <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />}
                 </div>
               );
             })}
@@ -231,6 +237,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const drag = useRef<Diagram | null>(null);
   const current = doc.cards.find((c) => c.id === selected);
   const dirty = doc !== saved;
+  const right = Math.max(0, ...doc.cards.map((c) => c.position.x + 385));
   const base = "/systems/" + system.id;
   useEffect(() => {
     if (!dirty) return;
@@ -282,8 +289,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     fn(c, d);
     applyEdit(d);
   }
+  function addEnum(list?: SystemView["enums"][number]) {
+    const c = enumCard("New enum", right, 80, list);
+    replace({ ...doc, cards: [...doc.cards, c] });
+    select(c.id);
+    fit(c.id);
+  }
   function add(op?: string) {
-    const right = Math.max(0, ...doc.cards.map((c) => c.position.x + 385));
     const c = op ? step(op, right, 80) : entity("New entity", right, 80);
     replace({ ...doc, cards: [...doc.cards, c] });
     if (rules) setRules("all");
@@ -295,6 +307,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       t = d.cards.find((c) => c.id === target)!;
     const out = s.rows.find((r) => r.id === a),
       input = t.rows.find((r) => r.id === b);
+    if (t.kind === "enum") return say("Choose the enum as a field's type in the panel.");
     if (!rules && b === "entity" && (a === "new" || out?.group === "Relationships")) {
       const r = out ?? row("Relationships", t.name.charAt(0).toLowerCase() + t.name.slice(1));
       setRelationshipTarget(r, t);
@@ -340,15 +353,19 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       setBusy(false);
     }
   }
+  // An enum made here is always drawn, so only the lists the system came with are offered.
+  const offered = system.enums.filter((e) => !e.mine && !doc.cards.some((c) => c.list === e.id));
+  const listOf = (c: Card) => system.enums.find((e) =>
+    e.id === (c.list ?? system.diagram?.cards.find((p) => p.id === c.id)?.list));
   const view = rules ? rulesView(doc, selected, rules === "all") : null;
-  const cards = view?.cards ?? doc.cards.filter((c) => c.kind === "entity");
+  const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
   const entries = cards
     .filter((c) => !rules || c.kind === "step")
     .map((c) => ({ id: c.id, ...cardPresentation(c) }))
     .filter(({ title, detail }) => [title, detail].some((s) => s.toLowerCase().includes(canvasQuery.toLowerCase())));
   const wires = view
     ? view.wires
-    : cards.flatMap((c) =>
+    : [...typeLines(cards), ...cards.flatMap((c) =>
         c.rows
           .filter((r) => r.group === "Relationships" && r.ref)
           .map((r) => ({
@@ -359,7 +376,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             targetHandle: "entity",
             label: relationshipLabel(r),
           })),
-      );
+      )];
   const scopes = rules ? loopScopes(cards, wires) : [];
   function cleanUp() {
     const { boxes, links } = measure(cards.map((c) => graph.getInternalNode(c.id)), wires);
@@ -499,6 +516,23 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
               </div>
             ))}
           <button onClick={() => add()}>＋ Add entity</button>
+          {!rules && (
+            <>
+              <small>Enums</small>
+              {doc.cards
+                .filter((c) => c.kind === "enum" && c.name.toLowerCase().includes(query.toLowerCase()))
+                .map((c) => (
+                  <button key={c.id} aria-pressed={selected === c.id} onClick={() => focus(c.id)}>≡ {c.name || "Untitled"}</button>
+                ))}
+              <button onClick={() => addEnum()}>＋ Add enum</button>
+              {offered.length > 0 && (
+                <select aria-label="Show a system list" value="" onChange={(e) => addEnum(offered.find((l) => l.id === e.target.value))}>
+                  <option value="" disabled>Show a system list…</option>
+                  {offered.map((l) => <option key={l.id} value={l.id}>{l.name}{l.editable ? "" : " (locked)"}</option>)}
+                </select>
+              )}
+            </>
+          )}
           {rules && (
             <>
               <ConditionLibrary definitions={doc.conditions ?? []} place={placeDefinition} save={(def) => {
@@ -590,8 +624,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ...w,
             type: "routed",
             selected: w.id === link,
-            style: { stroke: link === w.id ? "#e9a23b" : "#c7a4f6", strokeWidth: 2 },
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#c7a4f6" },
+            ...(w.id.endsWith(":type")
+              ? { style: { stroke: "#3db5a0", strokeWidth: 2, strokeDasharray: "6 5" }, markerEnd: { type: MarkerType.ArrowClosed, color: "#3db5a0" } }
+              : { style: { stroke: link === w.id ? "#e9a23b" : "#c7a4f6", strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color: "#c7a4f6" } }),
             labelStyle: { fill: "#ede7db" },
             labelBgStyle: { fill: "#161b22" },
           }))}
@@ -599,7 +634,12 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             select(n.id);
             choose("");
           }}
-          onEdgeClick={(_, e) => choose(e.id)}
+          onEdgeClick={(_, e) => {
+            // A type line is changed on its field, not disconnected.
+            if (!e.id.endsWith(":type")) return choose(e.id);
+            select(e.source);
+            choose("");
+          }}
           onPaneClick={() => choose("")}
           onConnect={connect}
           onNodeDragStart={() => {
@@ -640,7 +680,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         {link ? (
           <button onClick={removeLink}>Disconnect</button>
         ) : (
-          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} />
+          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} say={say} list={listOf(current)} base={base} />
         )}
         <small>Guide</small>
         <p>
@@ -648,9 +688,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Only connected ports are shown. Choose Show all for wiring to edit connections."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Publish events with typed payloads."}
+            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Choose a field’s type here: a primitive, an enum or an entity."}
         </p>
-        <p>Diagram edits are saved as a separate design draft. They do not run in play or change existing system rules.</p>
+        <p>Enums are the system’s own lists, so saving changes them. The rest of the diagram is a separate design draft. It does not run in play or change existing system rules.</p>
       </aside>
     </div>
   );
@@ -660,7 +700,13 @@ function Inspector({
   doc,
   edit,
   focus,
+  say,
+  list,
+  base,
 }: {
+  say: (message: string) => void;
+  list?: SystemView["enums"][number];
+  base: string;
   card: Card;
   doc: Diagram;
   edit: (fn: (c: Card, d: Diagram) => void) => void;
@@ -669,7 +715,8 @@ function Inspector({
   const receiver = doc.cards.find((c) => c.rows.some((r) => r.id === card.rule));
   return (
     <>
-      {!card.conditionId && !card.effectId && !card.action && <label>
+      {card.kind === "enum" && <EnumEditor card={card} list={list} base={base} edit={edit} />}
+      {card.kind !== "enum" && !card.conditionId && !card.effectId && !card.action && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
           value={card.name}
@@ -707,7 +754,7 @@ function Inspector({
         card.each ? <p>Connect a collection. For each sends one current item at a time. A false Filter advances to the next item.</p> :
         card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} /> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
-        (card.kind === "entity" ? groups : (["Inputs", "Outputs"] as const)).map((g) => (
+        (card.kind === "entity" ? groups : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>
           <small>{g}</small>
           {card.rows
@@ -782,6 +829,9 @@ function Inspector({
                         <option value="many">Many (1:N)</option>
                       </select>
                     </label>
+                  ) : g === "Fields" ? (
+                    <FieldTypePicker doc={doc} row={r} label={"Fields type · " + label}
+                      change={(fn) => edit((c, d) => fn(c.rows.find((i) => i.id === r.id)!, d))} />
                   ) : (
                     g !== "Publishes" && (
                       <input
@@ -847,13 +897,17 @@ function Inspector({
         <button
           className="sg-delete"
           onClick={() => {
+            const problem = removalProblem(doc, card);
+            if (problem) return say(problem);
+            // A list the system came with only leaves the canvas.
+            if (card.kind === "enum" && list && !list.mine) return edit((c, d) => { d.cards = d.cards.filter((t) => t.id !== c.id); });
             if (confirm("Remove " + card.name + " and its connections?"))
               edit((c, d) => {
                 d.cards = d.cards.filter((t) => t.id !== c.id);
               });
           }}
         >
-          Remove {card.kind}
+          {card.kind === "enum" && list && !list.mine ? "Take off the canvas" : "Remove " + card.kind}
         </button>
       )}
     </>

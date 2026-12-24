@@ -3,13 +3,21 @@ import { z } from "zod";
 const key = z.string().min(1).max(128);
 const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
+// What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
+const fieldType = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("primitive"), name: z.enum(["Integer", "Text", "Boolean"]) }),
+  z.object({ kind: z.literal("enum"), id: key }),
+  z.object({ kind: z.literal("entity"), id: key }),
+]);
+export type FieldType = z.infer<typeof fieldType>;
 const row = z.object({
   id: key,
   name: label,
   type: label,
-  group: z.enum(["Fields", "Attributes", "Relationships", "Publishes", "Handles", "Inputs", "Outputs"]),
+  group: z.enum(["Fields", "Attributes", "Relationships", "Publishes", "Handles", "Inputs", "Outputs", "Values"]),
   ref: key.optional(),
   event: key.optional(),
+  fieldType: fieldType.optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key }).optional(),
 });
 const definition = z.object({
@@ -45,7 +53,9 @@ const mutation = z.discriminatedUnion("type", [
 const card = z.object({
   id: key,
   name: label,
-  kind: z.enum(["entity", "step"]),
+  kind: z.enum(["entity", "step", "enum"]),
+  // The system list an enum card draws. A new enum has none until it is saved.
+  list: key.optional(),
   rule: key.optional(),
   operation: label.optional(),
   conditionId: key.optional(),
@@ -171,6 +181,23 @@ export function actionProblem(doc: Diagram): string | undefined {
   }
 }
 
+function typeProblem(doc: Diagram): string | undefined {
+  const cards = new Map(doc.cards.map((c) => [c.id, c]));
+  const lists = new Set<string>();
+  for (const c of doc.cards) {
+    if (c.list && (c.kind !== "enum" || lists.has(c.list))) return "Each list is drawn by one enum.";
+    if (c.list) lists.add(c.list);
+    for (const r of c.rows) {
+      if ((c.kind === "enum") !== (r.group === "Values")) return "Only an enum holds values.";
+      const t = r.fieldType;
+      if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
+      if (t && t.kind !== "primitive" && cards.get(t.id)?.kind !== t.kind) return "A field's type is no longer on the canvas.";
+      if (r.ref && cards.get(r.ref)?.kind === "enum") return "Use an enum as a field's type, not a relationship.";
+    }
+  }
+  if (doc.wires.some((w) => [w.source, w.target].some((id) => cards.get(id)?.kind === "enum"))) return "An enum has no connections.";
+}
+
 // The old list Filter and two-port predicate remain readable until explicitly upgraded.
 export const Diagram = graph.superRefine((doc, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -214,7 +241,7 @@ export const Diagram = graph.superRefine((doc, ctx) => {
         out.type !== input.type && input.type !== "Any" && out.type !== "Any")
       return fail("The connected port types do not match.");
   }
-  const problem = gateProblem(doc) ?? actionProblem(doc);
+  const problem = gateProblem(doc) ?? actionProblem(doc) ?? typeProblem(doc);
   if (problem) fail(problem);
 });
 export const SaveDiagram = z.object({ diagram: Diagram.transform(unifyFields), revision: z.number().int().positive() });

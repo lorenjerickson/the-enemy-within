@@ -24,7 +24,8 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
   const [view, setView] = useState(system);
   useEffect(() => { if (system.revision > view.revision) setView(system); }, [system]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = view.lists.find((l) => l.id === id)!;
-  const one = list.name.toLowerCase().replace(/s$/, "");
+  // An enum made on the canvas keeps its own name, so its values are just values.
+  const one = id === "damageType" ? list.name.toLowerCase().replace(/s$/, "") : "value";
   const [problems, setProblems] = useState<{ at: number | null; lines: string[] }>({ at: null, lines: [] });
   const [status, setStatus] = useState("");
   const [added, setAdded] = useState<string | null>(null);
@@ -43,9 +44,9 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
   const move = (i: number, by: -1 | 1) => {
     const next = [...current]; [next[i], next[i + by]] = [next[i + by]!, next[i]!];
     const to = i + by, end = to === 0 || to === current.length - 1;
-    save(next, i, `${nice(current[i]!)} moved ${by < 0 ? "up" : "down"}.`, undefined, `value-${end ? (by < 0 ? "down" : "up") : by < 0 ? "up" : "down"}-${to}`, `value-${by < 0 ? "up" : "down"}-${i}`);
+    save(next, i, `${nice(current[i]!)} moved ${by < 0 ? "up" : "down"}.`, undefined, `${id}-value-${end ? (by < 0 ? "down" : "up") : by < 0 ? "up" : "down"}-${to}`, `${id}-value-${by < 0 ? "up" : "down"}-${i}`);
   };
-  const remove = (i: number) => save(current.filter((_, j) => j !== i), i, `${nice(current[i]!)} removed.`, undefined, current.length > 1 ? `value-remove-${Math.min(i, current.length - 2)}` : "add-value", `value-remove-${i}`);
+  const remove = (i: number) => save(current.filter((_, j) => j !== i), i, `${nice(current[i]!)} removed.`, undefined, current.length > 1 ? `${id}-value-remove-${Math.min(i, current.length - 2)}` : `${id}-add-value`, `${id}-value-remove-${i}`);
   const ruleOn = (v?: string) => carrier && `/systems/${view.id}/rules/new?when=${encodeURIComponent(carrier.event)}&who=${encodeURIComponent(carrier.who)}${v ? `&on=${encodeURIComponent(carrier.field)}&is=${encodeURIComponent(v)}` : ""}`;
   // The rules a refused value's users name, to open and change.
   const usersOf = (v: List["values"][number]) => view.written.filter((r) => v.users.some((u) => u.includes(r.name)));
@@ -59,11 +60,11 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
           {list.values.map((v, i) => (
             <li key={v.value} className={`flex flex-wrap items-center gap-2 border-b border-line-subtle py-1.5 last:border-0 ${v.value === next ? "rounded-[4px] bg-surface-2 px-1" : ""}`}>
               {editing?.i === i ? (
-                <form className="flex flex-1 flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); save(current.map((x, j) => (j === i ? editing.v : x)), i, `${nice(editing.v.trim())} saved.`, () => setEditing(null), `value-edit-${i}`); }}
-                  onKeyDown={(e) => { if (e.key === "Escape") { setEditing(null); requestAnimationFrame(() => document.getElementById(`value-edit-${i}`)?.focus()); } }}>
-                  <Input id={`value-name-${i}`} aria-label={`New name for ${v.value}`} value={editing.v} onChange={(e) => setEditing({ i, v: e.target.value })} className="max-w-[240px]" autoFocus />
+                <form className="flex flex-1 flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); save(current.map((x, j) => (j === i ? editing.v : x)), i, `${nice(editing.v.trim())} saved.`, () => setEditing(null), `${id}-value-edit-${i}`); }}
+                  onKeyDown={(e) => { if (e.key === "Escape") { setEditing(null); requestAnimationFrame(() => document.getElementById(`${id}-value-edit-${i}`)?.focus()); } }}>
+                  <Input id={`${id}-value-name-${i}`} aria-label={`New name for ${v.value}`} value={editing.v} onChange={(e) => setEditing({ i, v: e.target.value })} className="max-w-[240px]" autoFocus />
                   <Button type="submit" kind="primary" disabled={saving}>Save</Button>
-                  <Button type="button" kind="ghost" onClick={() => { setEditing(null); requestAnimationFrame(() => document.getElementById(`value-edit-${i}`)?.focus()); }}>Cancel</Button>
+                  <Button type="button" kind="ghost" onClick={() => { setEditing(null); requestAnimationFrame(() => document.getElementById(`${id}-value-edit-${i}`)?.focus()); }}>Cancel</Button>
                 </form>
               ) : (
                 <>
@@ -71,10 +72,10 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
                     <span className="text-body text-fg">{nice(v.value)}</span>
                     <span className="text-small text-fg-muted">{v.users.length ? `used by ${v.users.join(" and ")}` : "not used yet"}</span>
                   </span>
-                  <IconButton id={`value-up-${i}`} icon="chevU" label={`Move ${v.value} up`} disabled={saving || i === 0} onClick={() => move(i, -1)} />
-                  <IconButton id={`value-down-${i}`} icon="chevD" label={`Move ${v.value} down`} disabled={saving || i === list.values.length - 1} onClick={() => move(i, 1)} />
-                  <IconButton id={`value-edit-${i}`} icon="edit" label={`Rename ${v.value}`} disabled={saving} onClick={() => { setProblems({ at: null, lines: [] }); setEditing({ i, v: v.value }); }} />
-                  <IconButton id={`value-remove-${i}`} icon="trash" label={`Remove ${v.value}`} disabled={saving} onClick={() => remove(i)} />
+                  <IconButton id={`${id}-value-up-${i}`} icon="chevU" label={`Move ${v.value} up`} disabled={saving || i === 0} onClick={() => move(i, -1)} />
+                  <IconButton id={`${id}-value-down-${i}`} icon="chevD" label={`Move ${v.value} down`} disabled={saving || i === list.values.length - 1} onClick={() => move(i, 1)} />
+                  <IconButton id={`${id}-value-edit-${i}`} icon="edit" label={`Rename ${v.value}`} disabled={saving} onClick={() => { setProblems({ at: null, lines: [] }); setEditing({ i, v: v.value }); }} />
+                  <IconButton id={`${id}-value-remove-${i}`} icon="trash" label={`Remove ${v.value}`} disabled={saving} onClick={() => remove(i)} />
                 </>
               )}
               {problems.at === i && <Refusal lines={problems.lines} />}
@@ -89,10 +90,10 @@ export function ListValues({ system, list: id, carrier }: { system: SystemView; 
             </li>
           ))}
         </ol>
-        <form className="flex flex-wrap items-end gap-2 border-t border-line-subtle pt-3" onSubmit={(e) => { e.preventDefault(); const v = adding.trim().toLowerCase(); if (v) save([...current, v], null, `${nice(v)} added.`, () => { setAdding(""); setAdded(v); }, "add-value"); }}>
+        <form className="flex flex-wrap items-end gap-2 border-t border-line-subtle pt-3" onSubmit={(e) => { e.preventDefault(); const v = adding.trim().toLowerCase(); if (v) save([...current, v], null, `${nice(v)} added.`, () => { setAdding(""); setAdded(v); }, `${id}-add-value`); }}>
           <label className="flex flex-col gap-1">
             <span className="text-label text-fg-secondary">Add a {one}</span>
-            <Input id="add-value" value={adding} onChange={(e) => setAdding(e.target.value)} className="max-w-[240px]" />
+            <Input id={`${id}-add-value`} value={adding} onChange={(e) => setAdding(e.target.value)} className="max-w-[240px]" />
           </label>
           <Button type="submit" kind="secondary" icon="plus" disabled={saving || !adding.trim()}>Add</Button>
           {problems.at === null && problems.lines.length > 0 && <Refusal lines={problems.lines} />}

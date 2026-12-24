@@ -17,7 +17,10 @@ export default async function Lists({ params }: { params: Promise<{ s: string }>
         <p className="m-0 text-small text-fg-secondary">What {sys.name}&apos;s values are chosen from. Each damage type says what uses it.</p>
       </header>
       <div className="grid items-start gap-4 md:grid-cols-[1fr_1fr]">
-        <ListValues system={sys} list="damageType" carrier={carrier} />
+        <div className="flex flex-col gap-4">
+          <ListValues system={sys} list="damageType" carrier={carrier} />
+          {sys.enums.filter((e) => e.mine).map((e) => <ListValues key={e.id} system={sys} list={e.id} />)}
+        </div>
         <div className="flex flex-col gap-4">
           {sys.lists.filter((l) => l.id === "durationUnit").map((l) => <ShownList key={l.id} list={l} />)}
           <Measurement system={sys} />

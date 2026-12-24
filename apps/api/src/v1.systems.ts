@@ -7,6 +7,7 @@ import {
   valuesInScope, withAttributes, withExample, listsOf, withListValues, measurementOf, withMeasurement, withTokenSpace, withRule, writtenRules, type Example, type Sentence,
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
+import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -23,11 +24,12 @@ const platformOf = () => (turnOfTheCentury as unknown as { system: { requiresPla
 const view = (s: StoredSystem): SystemView => {
   const b = s.bundle as unknown as Bundle;
   const d = domainOf(b);
+  const drawn = (s.bundle as { diagram?: Diagram }).diagram;
   return {
-    diagram: (s.bundle as {diagram?: Diagram}).diagram,
+    diagram: drawn && drawEnums(b, drawn),
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
-    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), measurement: measurementOf(b),
+    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), measurement: measurementOf(b),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };
@@ -76,13 +78,12 @@ export class MySystemsController {
     return view(await this.own(req, id));
   }
 
-  /** Authoring drafts are separate from executable rules. Keep the rest of the bundle intact. */
+  /** The drawing is a draft beside the executable rules, but its enums are the system's lists: both are saved, or neither. */
   @Put(":id/diagram")
   @Needs({ roles: ["designer"], changes: true })
   async saveDiagram(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
     const { diagram, revision } = SaveDiagram.parse(body);
-    const s = await this.own(req, id);
-    return view(await this.repos.systems.change(s.ownerId, id, revision, {bundle: {...s.bundle, diagram}}));
+    return this.change(req, id, revision, (b) => withDiagram(b, diagram));
   }
 
   @Patch(":id")

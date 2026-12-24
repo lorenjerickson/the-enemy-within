@@ -57,6 +57,8 @@ export const SystemView = z.object({
     values: z.array(z.object({ value: z.string(), users: z.array(z.string()) })),
     groups: z.array(z.object({ group: z.string(), from: z.string().optional(), targets: z.array(z.object({ value: z.string(), label: z.string() })) })).optional(),
   })),
+  /** The system's lists of plain values, as the canvas draws them: `mine` made there; `editable` ones say what uses each value. */
+  enums: z.array(z.object({ id: z.string(), name: z.string(), mine: z.boolean(), editable: z.boolean(), values: z.array(z.object({ value: z.string(), users: z.array(z.string()) })) })),
   /** V4a: how the system measures: its distances and weights, predefined from the choice, and one token's space (its own). */
   measurement: z.object({
     measures: Measures, unit: z.string(), weightUnit: z.string(), tokenSpace: z.number().nullable(),
