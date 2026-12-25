@@ -319,6 +319,22 @@ type SystemRule = { id: string; name?: string; when: string | string[]; written?
 export const rulesOf = (b: Bundle) => ((b as unknown as Loose).rules ?? []) as SystemRule[];
 export const writtenRules = (b: Bundle) => rulesOf(b).filter((r) => r.written);
 
+/** Every rule by name, with the events that trigger it under the entity each belongs to; or the system's or platform's own. */
+export function rulesListed(b: Bundle) {
+  const kinds = kindsOf(b);
+  const owner = (name: string) => {
+    const e = eventsOf(b)[name] as (Ev & { owner?: string }) | undefined;
+    const kind = e?.owner ? e.roles?.[e.owner]?.kind : Object.values(e?.roles ?? {})[0]?.kind;
+    if (!e) return "Platform";
+    if (!kind) return "System";
+    return (kinds[kind] ?? (kind === "creature" ? kinds.character : undefined))?.name ?? nice(asWords(kind));
+  };
+  return rulesOf(b).map((r) => ({
+    id: r.id, name: r.name ?? nice(asWords(r.id.replace(/[._]/g, " "))), written: !!r.written,
+    when: [r.when].flat().map((event) => ({ entity: owner(event), event: phraseOf(b, event) })),
+  }));
+}
+
 /** The system with this rule added, or replaced (same id): checked whole, as every system is when it loads. */
 export function withRule(b: Bundle, s: Sentence, id?: string): { ok: true; bundle: Bundle; id: string } | { ok: false; problems: string[] } {
   const problems: string[] = [];

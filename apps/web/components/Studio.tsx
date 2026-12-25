@@ -36,6 +36,8 @@ import { arrange, route } from "../lib/layout";
 import { ConditionInfo } from "./ConditionLibrary";
 import { ConditionEditor, FilterEditor } from "./ConditionEditor";
 import { PieceList, pieceMime } from "./PieceList";
+import { RuleList } from "./RuleList";
+import { listRules } from "../lib/rule-list";
 import { conditionConnection } from "../lib/conditions";
 import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
@@ -204,6 +206,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [saved, setSaved] = useState(doc);
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState(initial.view.rules);
+  // The Rules tab lists the rules first; opening one shows what it is built with.
+  const [listing, setListing] = useState(true);
   const [selected, select] = useState(initial.view.selected);
   const [tab, setTab] = useState(initial.view.tab);
   const [collapsed, setCollapsed] = useState(initial.view.collapsed ?? []);
@@ -413,6 +417,21 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     choose("");
     fit();
   }
+  function openRule(id: string) {
+    const drawn = doc.cards.some((c) => c.id === id);
+    if (!drawn) return say("This rule came with the system. It can’t be shown on the canvas yet.");
+    setListing(false);
+    focus(id);
+  }
+  function newRule(name: string, source: string, event: string, target: string) {
+    const d = editableDiagram(doc), at = (id: string) => d.cards.find((c) => c.id === id)!;
+    const context = bind(d, at(source), at(source).rows.find((r) => r.id === event)!, at(target), name);
+    applyEdit(d);
+    setRules(true);
+    setListing(false);
+    select(context.id);
+    fit();
+  }
   function removeLink() {
     const d = editableDiagram(doc);
     const wire = d.wires.find((w) => w.id === link);
@@ -447,6 +466,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       wires: [...doc.wires, ...d.wires],
     });
     setRules(true);
+    setListing(false);
     select(d.cards.find((c) => c.rule)!.id);
     fit();
   }
@@ -459,6 +479,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             key={name}
             aria-pressed={!!rules === !!i}
             onClick={() => {
+              setTab(0);
+              setListing(true);
               if (i) return focusRules();
               setRules(false);
               choose("");
@@ -487,15 +509,20 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           {busy ? "Saving…" : rules ? "Save rule" : "Save diagram"}
         </button>
       </nav>
-      <StudioSidebar active={tab} setActive={setTab}>
-        <>
+      <StudioSidebar active={tab} setActive={setTab} first={rules ? "Rules" : "Domain model"}>
+        {rules && listing ? <>
+          <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} />
+          <small>Experiment</small>
+          <button onClick={load}>＋ Add trap example</button>
+        </> : <>
+          {rules && <button onClick={() => setListing(true)}>← All rules</button>}
           <input
             aria-label="Search entities"
             placeholder="Search entities…"
             value={query}
             onChange={(e) => search(e.target.value)}
           />
-          {!rules && <button onClick={focusRules}>Open Rules editor</button>}
+          {!rules && <button onClick={() => { setListing(true); focusRules(); }}>Open Rules editor</button>}
           <small>Entities</small>
           {rules && (
             <button onClick={() => {
@@ -563,7 +590,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           )}
           <small>Experiment</small>
           <button onClick={load}>＋ Add trap example</button>
-        </>
+        </>}
         <PieceList kind="condition" pieces={system.conditions} open={(id) => openPiece({ kind: "condition", id })} place={(c) => placeDefinition(c)} />
         <PieceList kind="filter" pieces={system.filters} open={(id) => openPiece({ kind: "filter", id })} place={(f) => placeDefinition(f)} />
         <>

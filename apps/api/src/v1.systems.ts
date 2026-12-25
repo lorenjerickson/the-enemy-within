@@ -4,7 +4,7 @@ import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
   attributeUsers, attributesOf, copyBundle, domainOf, examplesOf, happen, runExample, sampleCharacter, scratchBundle, sentenceWords, thingsFrom,
-  valuesInScope, withAttributes, withExample, listsOf, withListValues, measurementOf, withMeasurement, withTokenSpace, withRule, writtenRules, type Example, type Sentence,
+  valuesInScope, withAttributes, withExample, listsOf, withListValues, measurementOf, withMeasurement, withTokenSpace, withRule, rulesListed, writtenRules, type Example, type Sentence,
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
 import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf, withCondition, withoutCondition } from "@wanderlust/engine/system/conditions";
@@ -33,6 +33,7 @@ const view = (s: StoredSystem): SystemView => {
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
     kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), filters: filtersOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
+    rules: rulesListed(b),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };

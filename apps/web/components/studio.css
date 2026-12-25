@@ -524,3 +524,12 @@
   width: auto;
   margin: 0;
 }
+
+.sg-new-rule {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.sg-library > a > .sg-muted {
+  display: block;
+}

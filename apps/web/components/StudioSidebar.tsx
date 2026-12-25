@@ -18,17 +18,20 @@ export function nextSidebarTab(current: number, key: string) {
   }
 }
 
-export function StudioSidebar({ children, active, setActive }: {
+export function StudioSidebar({ children, active, setActive, first = "Rules" }: {
+  /** What the first tab holds: the rules, or the domain model. */
+  first?: string;
   children: [ReactNode, ReactNode, ReactNode, ReactNode, ReactNode];
   active: number;
   setActive: (tab: number) => void;
 }) {
   const prefix = useId();
+  const named = tabs.map((t, i) => (i ? t : { ...t, label: first }));
   return (
     <aside className="sg-sidebar" aria-label="System design">
       <div className="sg-tabs" role="tablist" aria-label="Sidebar" aria-orientation="vertical">
-        {tabs.map(({ label, path }, i) => (
-          <button key={label} type="button" role="tab" id={prefix + "-tab-" + i}
+        {named.map(({ label, path }, i) => (
+          <button key={i} type="button" role="tab" id={prefix + "-tab-" + i}
             aria-controls={prefix + "-panel-" + i} aria-selected={active === i}
             aria-label={label} title={label} tabIndex={active === i ? 0 : -1}
             onClick={(event) => { event.currentTarget.focus(); setActive(i); }}
@@ -47,8 +50,8 @@ export function StudioSidebar({ children, active, setActive }: {
         ))}
       </div>
       {/* Keep forms mounted so a look at the diagram list preserves unfinished definitions. */}
-      {tabs.map(({ label }, i) => (
-        <div role="tabpanel" key={label} id={prefix + "-panel-" + i}
+      {named.map(({ label }, i) => (
+        <div role="tabpanel" key={i} id={prefix + "-panel-" + i}
           aria-labelledby={prefix + "-tab-" + i} hidden={active !== i}>
           <h2>{label}</h2>
           {children[i]}
