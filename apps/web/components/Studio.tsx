@@ -23,6 +23,7 @@ import { removalProblem, typeLines, typeTarget } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
 import { FieldTypePicker } from "./FieldTypePicker";
 import { CanvasControls } from "./CanvasControls";
+import { DiagramOutline, reveal } from "./DiagramOutline";
 import { StudioSidebar } from "./StudioSidebar";
 import { LoopBoundary } from "./LoopBoundary";
 import { loopScopes } from "../lib/loop-scope";
@@ -214,7 +215,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [viewport, setViewport] = useState(initial.view.viewport);
   const canvas = useRef<HTMLElement>(null);
   const [query, search] = useState("");
-  const [canvasQuery, searchCanvas] = useState("");
   const [message, say] = useState("");
   const [link, choose] = useState("");
   // The condition or filter open over the canvas: one of the system's, or a new one ("").
@@ -370,12 +370,11 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const offered = system.enums.filter((e) => !e.mine && !doc.cards.some((c) => c.list === e.id));
   const listOf = (c: Card) => system.enums.find((e) =>
     e.id === (c.list ?? system.diagram?.cards.find((p) => p.id === c.id)?.list));
-  const view = rules ? rulesView(doc, selected, rules === "all") : null;
+  // Choosing something this rule shows, such as an entity other rules share, stays on this rule.
+  const shown = useRef(selected);
+  if (rules === true && (current?.kind === "step" || !rulesView(doc, shown.current).cards.some((c) => c.id === selected))) shown.current = selected;
+  const view = rules ? rulesView(doc, shown.current, rules === "all") : null;
   const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
-  const entries = cards
-    .filter((c) => !rules || c.kind === "step")
-    .map((c) => ({ id: c.id, ...cardPresentation(c) }))
-    .filter(({ title, detail }) => [title, detail].some((s) => s.toLowerCase().includes(canvasQuery.toLowerCase())));
   const wires = view
     ? view.wires
     : [...typeLines(cards), ...cards.flatMap((c) =>
@@ -390,6 +389,11 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             label: relationshipLabel(r),
           })),
       )];
+  // The outline names each connection by the event, output or relationship it leaves from.
+  const flows = wires.map((w) => {
+    const from = cards.find((c) => c.id === w.source)?.rows.find((r) => r.id === w.sourceHandle);
+    return { source: w.source, target: w.target, label: from && (from.group === "Relationships" ? relationshipLabel(from) : from.name) };
+  });
   const scopes = rules ? loopScopes(cards, wires) : [];
   function cleanUp() {
     const { boxes, links } = measure(cards.map((c) => graph.getInternalNode(c.id)), wires);
@@ -611,22 +615,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         </>}
         <PieceList kind="condition" pieces={system.conditions} open={(id) => openPiece({ kind: "condition", id })} place={(c) => placeDefinition(c)} />
         <PieceList kind="filter" pieces={system.filters} open={(id) => openPiece({ kind: "filter", id })} place={(f) => placeDefinition(f)} />
-        <>
-          <input
-            aria-label="Search diagram"
-            placeholder="Search diagram…"
-            value={canvasQuery}
-            onChange={(e) => searchCanvas(e.target.value)}
-          />
-          <small>On the canvas</small>
-          {!entries.length && <p>{canvasQuery ? "No matches." : "Nothing on the canvas yet."}</p>}
-          {entries.map(({ id, title, detail }) => (
-            <button key={id} aria-pressed={selected === id} onClick={() => focus(id)}>
-              {title}
-              {detail && <span className="sg-muted">{detail}</span>}
-            </button>
-          ))}
-        </>
+        <DiagramOutline nodes={cards.map((c) => ({ id: c.id, ...cardPresentation(c) }))} links={flows} selected={link ? undefined : selected}
+          select={(id) => { select(id); choose(""); reveal(graph, canvas.current, id); }} />
         <>
           <a href={base + "/lists"}>Lists</a>
           <a href={base + "/kinds/character"}>Character & measurements</a>

@@ -2,6 +2,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Diagram outline as a tree.** Loren, 2026-12-25: "a literal outline of the diagram showing directed flows and relationships as a hierarchical tree, where a given node is connected as a child of multiple other nodes show the node separately for each occurrence". Requirement 5 of the series. Built on `slice/diagram-outline`, not merged. One tree (`lib/outline.ts`, `DiagramOutline.tsx`) on the domain, rule, condition and filter canvases; the last two got an outline tab for it. Each line names the connection it came by. A loop is marked "repeats" and not opened again. Over 300 lines, it starts folded. Choosing a line selects its node and moves the canvas only if the node isn't wholly on it. Choosing an entity that other rules share now stays on the open rule.
+
+- Not checked: the signed-in app.
+
 **Studio navigation.** Loren, 2026-12-25: "domain model and rules from the top bar ... should be tabs on the left panel", in the order domain, rules, conditions, filters, diagram outline, tools; Clean up a floating icon button above zoom and fit; the header's Fit diagram gone. Requirement 4 of the series. Built on `slice/studio-tabs`, merged into local main 2026-12-25 on Loren's "merge it" (`95a9a3d9`), not pushed. Domain and Rules switch the canvas; the other tabs act on whichever is open. Rules opens on the list; coming back to it from another tab keeps the open rule, and pressing it again returns to the list. Clean up, zoom and fit are one component on all four canvases (`CanvasControls.tsx`). The Domain panel's "Open Rules editor" button went, its tab being beside it.
 
 - Not checked: the signed-in app.

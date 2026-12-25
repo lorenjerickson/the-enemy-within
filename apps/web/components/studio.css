@@ -327,6 +327,37 @@
   outline: 2px solid #ede7db;
   outline-offset: 1px;
 }
+.sg-outline [role="treeitem"] {
+  display: flex;
+  gap: 4px;
+  padding-block: 4px;
+  border-radius: 5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.sg-outline [role="treeitem"]:hover {
+  background: #232a34;
+}
+.sg-outline [aria-selected="true"] {
+  background: #33281a;
+  color: #e9a23b;
+}
+.sg-outline [role="treeitem"]:focus-visible {
+  outline: 2px solid #ede7db;
+  outline-offset: -2px;
+}
+.sg-outline .sg-twist {
+  flex: 0 0 16px;
+  text-align: center;
+  color: #a7afba;
+}
+.sg-outline .sg-muted {
+  display: block;
+}
+.sg-outline .sg-via {
+  color: #c7a4f6;
+  font-size: 12px;
+}
 /* Above the zoom and fit buttons: three of 27px, and a gap. */
 .studio .react-flow__controls.sg-clean-up {
   margin-bottom: 104px;

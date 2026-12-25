@@ -10,8 +10,10 @@ import { updateMeasurements } from "../lib/node-measurements";
 import { CanvasControls } from "./CanvasControls";
 import { ConditionRows } from "./ConditionLibrary";
 import { edgeTypes, measure } from "./DiagramEdges";
+import { DiagramOutline, reveal } from "./DiagramOutline";
 import { LoopBoundary } from "./LoopBoundary";
 import { PieceExamples } from "./PieceExamples";
+import { outlineTab, StudioSidebar } from "./StudioSidebar";
 
 const mime = "application/x-wanderlust-graph-node";
 type Drawn = Node<{ shown: Shown; failing: boolean }>;
@@ -75,6 +77,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
   const [busy, setBusy] = useState(false);
   const [asking, ask] = useState<"close" | "remove" | null>(null);
   const [query, search] = useState("");
+  const [tab, setTab] = useState(0);
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const flow = useReactFlow(), ready = useNodesInitialized(), pane = useRef<HTMLElement>(null), heading = useRef<HTMLElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -83,6 +86,10 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
   const cx = useMemo(() => contextFor(system.vocabulary, inputs, piece?.id, kind), [system.vocabulary, inputs, piece?.id, kind]);
   const problems = useMemo(() => graphProblems(graph, cx), [graph, cx]);
   const wires = useMemo(() => wiresOf(graph), [graph]), loops = useMemo(() => loopsOf(graph, cx), [graph, cx]);
+  const shown = useMemo(() => graph.nodes.map((n) => shownNode(graph, n, cx)), [graph, cx]);
+  // Most nodes give one thing, so the outline names a connection by the input it goes to; the first node's by which input it is.
+  const flows = wires.map((w) => ({ source: w.source, target: w.target,
+    label: w.sourceHandle === "out" ? shown.find((s) => s.id === w.target)?.inputs.find((i) => i.id === w.targetHandle)?.name : shown.find((s) => s.id === w.source)?.outputs.find((o) => o.id === w.sourceHandle)?.name }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(first);
   const node = graph.nodes.find((n) => n.id === chosen.node), wire = wires.find((w) => w.id === chosen.wire);
   // What uses it was built for the inputs it has.
@@ -169,8 +176,8 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
         <button disabled={!undo.current.length} onClick={() => { setDraft(undo.current.pop()!); tell(""); }}>↶ Undo</button>
         <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save " + kind}</button>
       </nav>
-      <aside aria-label={words.title + " nodes"}>
-        <h2>{words.title} nodes</h2>
+      <StudioSidebar name={words.title + " design"} active={tab} setActive={setTab} tabs={[{ label: words.title + " nodes", path: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z" }, outlineTab]}>
+        <>
         <input aria-label="Search nodes" placeholder="Search nodes…" value={query} onChange={(e) => search(e.target.value)} />
         <p>Drag one onto the canvas, or press it to add it.</p>
         {offers(system.vocabulary, piece?.id, query).map(([group, list]) => (
@@ -185,7 +192,9 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
             ))}
           </div>
         ))}
-      </aside>
+        </>
+        <DiagramOutline nodes={shown} links={flows} selected={chosen.node} select={(id) => { choose({ node: id }); reveal(flow, pane.current, id); }} />
+      </StudioSidebar>
       <main ref={pane}
         onDragOver={(e) => { if (e.dataTransfer.types.includes(mime)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
         onDrop={(e) => {
@@ -195,7 +204,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
           add(o, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
         }}>
         <ReactFlow nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-          nodes={graph.nodes.map((n): Drawn => ({ id: n.id, type: "graph", position: { x: n.x, y: n.y }, measured: measurements.get(n.id), selected: n.id === chosen.node, data: { shown: shownNode(graph, n, cx), failing: stuck.has(n.id) } }))}
+          nodes={graph.nodes.map((n, i): Drawn => ({ id: n.id, type: "graph", position: { x: n.x, y: n.y }, measured: measurements.get(n.id), selected: n.id === chosen.node, data: { shown: shown[i]!, failing: stuck.has(n.id) } }))}
           edges={wires.map((w) => { const color = w.id === chosen.wire ? "#e9a23b" : "#c7a4f6"; return { ...w, type: "routed", selected: w.id === chosen.wire, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color } }; })}
           onNodeClick={(_, n) => choose({ node: n.id })} onEdgeClick={(_, e) => choose({ wire: e.id })} onPaneClick={() => choose({})} onConnect={join}
           onNodeDragStart={() => { drag.current = draft; }}
