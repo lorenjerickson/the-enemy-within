@@ -2,7 +2,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Filters composed as graphs.** Loren, 2026-12-25: "great, now same exact pattern for filters on their own tab". Requirement 3 of the series. Built on `slice/filter-graph`, not merged. A filter opens on the same canvas as a condition (`PieceCanvas.tsx`, one component for both), with the same nodes, panels and save. Its Result takes matches: every path ends in a list, or every path in one thing or nothing. One node added, First match, because two shipped filters stop at the first. All five filters open as graphs and save back with the same formula; the block's output is as it was. Stored beside the formula: node positions only (`filter.layout`). The row editor is gone.
+**Filters composed as graphs.** Loren, 2026-12-25: "great, now same exact pattern for filters on their own tab". Requirement 3 of the series. Built on `slice/filter-graph`, merged into local main 2026-12-25 on Loren's "merge it" (`7fe811e3`), not pushed. A filter opens on the same canvas as a condition (`PieceCanvas.tsx`, one component for both), with the same nodes, panels and save. Its Result takes matches: every path ends in a list, or every path in one thing or nothing. One node added, First match, because two shipped filters stop at the first. All five filters open as graphs and save back with the same formula; the block's output is as it was. Stored beside the formula: node positions only (`filter.layout`). The row editor is gone.
 
 - Known: an example without all its answers counts as "not passing" in the list (conditions too). A step such as For each is only offered once a rule is open.
 - Not checked: the signed-in app.
