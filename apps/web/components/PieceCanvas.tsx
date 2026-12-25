@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Background, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
+import { Background, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
 import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView, SystemView } from "@wanderlust/contracts";
 import { graphProblems, isWire, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
 import { removeCondition, removeFilter, saveCondition, saveFilter, tryCondition, tryFilter } from "../app/condition-actions";
@@ -7,6 +7,7 @@ import { addNode, change, choicesFor, connect, contextFor, draftOf, inputId, let
   type Context, type Graph, type GraphNode, type Kind, type Lit, type Offer, type Shown } from "../lib/condition-graph";
 import { arrange, route } from "../lib/layout";
 import { updateMeasurements } from "../lib/node-measurements";
+import { CanvasControls } from "./CanvasControls";
 import { ConditionRows } from "./ConditionLibrary";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { LoopBoundary } from "./LoopBoundary";
@@ -162,8 +163,6 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
       <nav>
         <button onClick={() => (dirty ? ask("close") : close())}>← {words.tab}</button>
         <strong ref={heading} tabIndex={-1}>{words.title} · {title}</strong>
-        <button onClick={cleanUp}>Clean up</button>
-        <button onClick={() => fit()}>Fit diagram</button>
         {piece && <button disabled={dirty} title={dirty ? "Save it first" : undefined} onClick={() => place(piece)}>Place on rule canvas</button>}
         <span style={{ marginLeft: "auto" }}>{asking === "close" ? "Leave without saving your changes?" : dirty ? "Unsaved" : ""}</span>
         {asking === "close" && <><button onClick={close}>Discard changes</button><button onClick={() => ask(null)}>Keep editing</button></>}
@@ -209,7 +208,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
           minZoom={0.1} maxZoom={2} deleteKeyCode={null} colorMode="dark">
           {loops.length > 0 && <LoopBoundary scopes={loops} />}
           <Background color="#364251" gap={20} />
-          <Controls showInteractive={false} />
+          <CanvasControls cleanUp={cleanUp} />
         </ReactFlow>
         {message && <button className="sg-notice" role="status" onClick={() => tell("")}>{message} ×</button>}
       </main>

@@ -327,6 +327,16 @@
   outline: 2px solid #ede7db;
   outline-offset: 1px;
 }
+/* Above the zoom and fit buttons: three of 27px, and a gap. */
+.studio .react-flow__controls.sg-clean-up {
+  margin-bottom: 104px;
+}
+.studio .sg-clean-up svg {
+  max-width: 16px;
+  max-height: 16px;
+  fill: none;
+  stroke: currentColor;
+}
 .sg-heading {
   display: flex;
   position: relative;

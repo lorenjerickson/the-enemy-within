@@ -3,7 +3,6 @@ import { fieldLabel } from "../lib/field-labels";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
   ReactFlow,
-  Controls,
   Background,
   Handle,
   Position,
@@ -23,6 +22,7 @@ import { updateMeasurements } from "../lib/node-measurements";
 import { removalProblem, typeLines, typeTarget } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
 import { FieldTypePicker } from "./FieldTypePicker";
+import { CanvasControls } from "./CanvasControls";
 import { StudioSidebar } from "./StudioSidebar";
 import { LoopBoundary } from "./LoopBoundary";
 import { loopScopes } from "../lib/loop-scope";
@@ -417,6 +417,20 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     choose("");
     fit();
   }
+  // The first two tabs are the two canvases, so the one shown always matches the canvas; the rest act on whichever is open.
+  const shownTab = tab > 1 ? tab : rules ? 1 : 0;
+  function openTab(next: number) {
+    if (next === 0 && rules) {
+      setRules(false);
+      choose("");
+      if (current?.kind === "step") select(doc.cards[0]?.id);
+      fit();
+    } else if (next === 1 && !rules) {
+      setListing(true);
+      focusRules();
+    } else if (next === 1 && shownTab === 1) setListing(true);
+    setTab(next);
+  }
   function openRule(id: string) {
     const drawn = doc.cards.some((c) => c.id === id);
     if (!drawn) return say("This rule came with the system. It can’t be shown on the canvas yet.");
@@ -491,33 +505,55 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     };
     return <PieceCanvas key={kind + id} kind={kind} {...shared} piece={(kind === "filter" ? system.filters : system.conditions).find((p) => p.id === id)} />;
   }
+  const entityList = () => (
+    <>
+      <input
+        aria-label="Search entities"
+        placeholder="Search entities…"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
+      <small>Entities</small>
+      {rules && (
+        <button onClick={() => {
+          if (rules === "all") return focusRules();
+          setRules("all");
+          choose("");
+          fit();
+        }}>
+          {rules === "all" ? "Focus selection" : "Show all for wiring"}
+        </button>
+      )}
+      {doc.cards
+        .filter((c) => c.kind === "entity" && c.name.toLowerCase().includes(query.toLowerCase()))
+        .map((c) => (
+          <div key={c.id}>
+            <button aria-pressed={selected === c.id} onClick={() => focus(c.id)}>
+              ◇ {c.name}
+            </button>
+            {rules &&
+              c.rows
+                .filter((r) => r.group === "Handles")
+                .map((r) => (
+                  <button key={r.id} onClick={() => focus(doc.cards.find((t) => t.rule === r.id)!.id)}>
+                    　↳ {r.name}
+                  </button>
+                ))}
+          </div>
+        ))}
+      <button onClick={() => add()}>＋ Add entity</button>
+    </>
+  );
+  const trapExample = <>
+    <small>Experiment</small>
+    <button onClick={load}>＋ Add trap example</button>
+  </>;
   return (
     <div className="studio">
       {/* A condition or filter has a canvas of its own over all of this, which stays as it was underneath. */}
       <div style={{ display: "contents" }} inert={!!piece}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>
-        {["Domain model", "Rules"].map((name, i) => (
-          <button
-            key={name}
-            aria-pressed={!!rules === !!i}
-            onClick={() => {
-              setTab(0);
-              setListing(true);
-              if (i) return focusRules();
-              setRules(false);
-              choose("");
-              if (current?.kind === "step") select(doc.cards[0]?.id);
-              fit();
-            }}
-          >
-            {name}
-          </button>
-        ))}
-        <button disabled={!cards.length} title="Arrange visible cards and route connections" onClick={cleanUp}>
-          Clean up
-        </button>
-        <button onClick={() => fit()}>Fit diagram</button>
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Graph draft"}</span>
         <button
           disabled={!undo.current.length}
@@ -532,87 +568,46 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           {busy ? "Saving…" : rules ? "Save rule" : "Save diagram"}
         </button>
       </nav>
-      <StudioSidebar active={tab} setActive={setTab} first={rules ? "Rules" : "Domain model"}>
-        {rules && listing ? <>
-          <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} />
-          <small>Experiment</small>
-          <button onClick={load}>＋ Add trap example</button>
-        </> : <>
-          {rules && <button onClick={() => setListing(true)}>← All rules</button>}
-          <input
-            aria-label="Search entities"
-            placeholder="Search entities…"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-          {!rules && <button onClick={() => { setListing(true); focusRules(); }}>Open Rules editor</button>}
-          <small>Entities</small>
-          {rules && (
-            <button onClick={() => {
-              if (rules === "all") return focusRules();
-              setRules("all");
-              choose("");
-              fit();
-            }}>
-              {rules === "all" ? "Focus selection" : "Show all for wiring"}
-            </button>
-          )}
+      <StudioSidebar active={shownTab} setActive={openTab}>
+        <>
+          {entityList()}
+          <small>Enums</small>
           {doc.cards
-            .filter((c) => c.kind === "entity" && c.name.toLowerCase().includes(query.toLowerCase()))
+            .filter((c) => c.kind === "enum" && c.name.toLowerCase().includes(query.toLowerCase()))
             .map((c) => (
-              <div key={c.id}>
-                <button aria-pressed={selected === c.id} onClick={() => focus(c.id)}>
-                  ◇ {c.name}
-                </button>
-                {rules &&
-                  c.rows
-                    .filter((r) => r.group === "Handles")
-                    .map((r) => (
-                      <button key={r.id} onClick={() => focus(doc.cards.find((t) => t.rule === r.id)!.id)}>
-                        　↳ {r.name}
-                      </button>
-                    ))}
-              </div>
+              <button key={c.id} aria-pressed={selected === c.id} onClick={() => focus(c.id)}>≡ {c.name || "Untitled"}</button>
             ))}
-          <button onClick={() => add()}>＋ Add entity</button>
-          {!rules && (
-            <>
-              <small>Enums</small>
-              {doc.cards
-                .filter((c) => c.kind === "enum" && c.name.toLowerCase().includes(query.toLowerCase()))
-                .map((c) => (
-                  <button key={c.id} aria-pressed={selected === c.id} onClick={() => focus(c.id)}>≡ {c.name || "Untitled"}</button>
-                ))}
-              <button onClick={() => addEnum()}>＋ Add enum</button>
-              {offered.length > 0 && (
-                <select aria-label="Show a system list" value="" onChange={(e) => addEnum(offered.find((l) => l.id === e.target.value))}>
-                  <option value="" disabled>Show a system list…</option>
-                  {offered.map((l) => <option key={l.id} value={l.id}>{l.name}{l.editable ? "" : " (locked)"}</option>)}
-                </select>
-              )}
-            </>
+          <button onClick={() => addEnum()}>＋ Add enum</button>
+          {offered.length > 0 && (
+            <select aria-label="Show a system list" value="" onChange={(e) => addEnum(offered.find((l) => l.id === e.target.value))}>
+              <option value="" disabled>Show a system list…</option>
+              {offered.map((l) => <option key={l.id} value={l.id}>{l.name}{l.editable ? "" : " (locked)"}</option>)}
+            </select>
           )}
-          {rules && (
-            <>
-              <EffectLibrary definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
-                const library = doc.effects ?? [];
-                replace({
-                  ...doc,
-                  effects: library.some((v) => v.id === def.id)
-                    ? library.map((v) => v.id === def.id ? def : v) : [...library, def],
-                  cards: doc.cards.map((c) => c.effectId === def.id ? { ...c, name: def.name } : c),
-                });
-              }} />
-              <small>Add a step</small>
-              {Object.keys(shapes).filter((op) => op !== "Condition" && op !== "Effect").map((op) => (
-                <button key={op} onClick={() => add(op)}>
-                  ＋ {op === "Change value" ? "Mutation" : op === "Filter" ? "Filter one, inside a For each" : op}
-                </button>
-              ))}
-            </>
-          )}
-          <small>Experiment</small>
-          <button onClick={load}>＋ Add trap example</button>
+          {trapExample}
+        </>
+        {listing ? <>
+          <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} />
+          {trapExample}
+        </> : <>
+          <button onClick={() => setListing(true)}>← All rules</button>
+          {entityList()}
+          <EffectLibrary definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
+            const library = doc.effects ?? [];
+            replace({
+              ...doc,
+              effects: library.some((v) => v.id === def.id)
+                ? library.map((v) => v.id === def.id ? def : v) : [...library, def],
+              cards: doc.cards.map((c) => c.effectId === def.id ? { ...c, name: def.name } : c),
+            });
+          }} />
+          <small>Add a step</small>
+          {Object.keys(shapes).filter((op) => op !== "Condition" && op !== "Effect").map((op) => (
+            <button key={op} onClick={() => add(op)}>
+              ＋ {op === "Change value" ? "Mutation" : op === "Filter" ? "Filter one, inside a For each" : op}
+            </button>
+          ))}
+          {trapExample}
         </>}
         <PieceList kind="condition" pieces={system.conditions} open={(id) => openPiece({ kind: "condition", id })} place={(c) => placeDefinition(c)} />
         <PieceList kind="filter" pieces={system.filters} open={(id) => openPiece({ kind: "filter", id })} place={(f) => placeDefinition(f)} />
@@ -719,7 +714,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         >
           {scopes.length > 0 && <LoopBoundary scopes={scopes} />}
           <Background color="#364251" gap={20} />
-          <Controls showInteractive={false} />
+          <CanvasControls cleanUp={cleanUp} disabled={!cards.length} />
         </ReactFlow>
         {message && (
           <button className="sg-notice" role="status" onClick={() => say("")}>
