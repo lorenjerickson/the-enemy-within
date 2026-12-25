@@ -1,8 +1,10 @@
 import type { ConditionView, Diagram, FilterView } from "@wanderlust/contracts";
 import type { Card } from "../lib/diagram";
 import { logic } from "../lib/conditions";
-import { ConditionRows } from "./ConditionEditor";
 
+export function ConditionRows({ rows }: { rows: ConditionView["rows"] }) {
+  return <ul className="sg-test-rows">{rows.map((r, i) => <li key={i} style={{ paddingLeft: r.depth * 14 }}>{r.text}</li>)}</ul>;
+}
 export function ConditionInfo({ card, doc, condition, open }: { card: Card; doc: Diagram; condition?: ConditionView | FilterView; open: () => void }) {
   if (card.filterBy === "condition" || (card.conditionId && card.rows.length === 2))
     return <p>Legacy list filter. Select its Filter to upgrade a compatible loop.</p>;

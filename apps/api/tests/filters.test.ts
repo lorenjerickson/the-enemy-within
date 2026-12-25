@@ -6,7 +6,10 @@ import { postgresRepositories } from "@wanderlust/db";
 import { Outbox } from "../src/mail/mailer.ts";
 import { setUp } from "./helpers.ts";
 
-const at = (root: string, ...path: string[]) => ({ is: "path", root, path });
+/** Each enemy of the creature that is down; `loose`: the test itself reaches Result. */
+const fallen = (loose = false) => ({ nodes: [
+  { id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "foes", kind: "call", fn: "enemies", x: 300, y: 0, in: [{ from: "inputs", port: "creature" }] }, { id: "each", kind: "each", item: "it", x: 600, y: 0, in: [{ from: "foes" }] },
+  { id: "down", kind: "call", fn: "isDown", x: 900, y: 0, in: [{ from: "each" }] }, { id: "keep", kind: "filter", x: 1200, y: 0, in: [{ from: "each" }, { from: "down" }] }, { id: "result", kind: "result", x: 1500, y: 0, in: [{ from: loose ? "down" : "keep" }] }] });
 for (const [where, stores] of [
   ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
   ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
@@ -24,14 +27,17 @@ for (const [where, stores] of [
       const find = (sys: { filters: { id: string; name: string; examples: { result: { passes: boolean } }[] }[] }) => sys.filters.find((f) => f.id === "fallenEnemies");
       assert.equal(sw.filters.length, 5);
       const facts = { "creatures()": 1, "creature.allegiance": "party", "creatures()[0].allegiance": "hostile", "creatures()[0].health.current": 0 };
-      const filter = { name: "Fallen enemies", inputs: [{ id: "creature", name: "creature", type: "creature" }], list: { is: "call", fn: "enemies", args: [at("creature")] }, item: "it", first: false,
-        test: { is: "check", fn: "isDown", args: [at("it")] }, examples: [{ name: "One down", facts, keep: ["creatures()[0]"] }] };
+      const filter = { name: "Fallen enemies", inputs: [{ id: "creature", name: "creature", type: "creature" }], graph: fallen(),
+        examples: [{ name: "One down", facts, keep: ["creatures()[0]"] }] };
       const tried = await post("/filters/try", { filter, facts: {}, keep: [] });
       assert.equal(tried.body.need?.key, "creatures()", JSON.stringify(tried.body));
       assert.deepEqual(await read(), sw);
       const made = await post("/filters", { filter, revision: sw.revision });
       assert.ok(made.status < 300, JSON.stringify(made.body));
       assert.equal(find(made.body)!.examples[0].result.passes, true);
+      const stuck = await post("/filters", { filter: { ...filter, name: "Unfinished", graph: fallen(true) }, revision: made.body.revision });
+      assert.equal(stuck.status, 400);
+      assert.match(stuck.body.message, /Every path must end in matches/);
       assert.deepEqual(await read(), made.body);
       assert.equal((await post("/filters", { filter: { ...filter, name: "Late" }, revision: sw.revision })).status, 409);
       assert.ok((await post("/filters", { filter: { ...filter, name: "Not mine" }, revision: made.body.revision }, other)).status >= 400);

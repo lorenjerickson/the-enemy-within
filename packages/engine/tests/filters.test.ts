@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
-import { conditionUsers, gatherConditions, useProblems, withCondition, withoutCondition, type Test, type Value } from "../src/system/conditions.ts";
+import { conditionUsers, gatherConditions, useProblems, withCondition, withoutCondition, type Value } from "../src/system/conditions.ts";
+import { formulaOf, graphOf } from "../src/system/condition-graph.ts";
+import { parse } from "../src/system/expr.ts";
+import { exprText } from "../src/system/exprText.ts";
 import { copyBundle } from "../src/system/designer.ts";
 import { filtersOf, runFilterExample, tryFilter, withFilter, withoutFilter, type FilterDraft } from "../src/system/filters.ts";
 import { loadSystem, type Bundle } from "../src/system/interpreter.ts";
@@ -13,9 +16,10 @@ const ok = (r: { ok: true; bundle: Bundle } | { ok: false; problems: string[] })
 const no = (r: { ok: boolean; problems?: string[] }) => { assert.equal(r.ok, false); return r.problems!.join("\n"); };
 const at = (root: string, ...path: string[]): Value => ({ is: "path", root, path });
 const get = (b: Bundle, id: string) => filtersOf(b).find((f) => f.id === id)!;
-const draftOf = (b: Bundle, id: string): FilterDraft => { const f = get(b, id); return { name: f.name, inputs: f.inputs.map(({ id, name, type }) => ({ id, name, type })), list: f.list!, item: f.item, test: f.test, first: f.first, examples: f.examples.map((e) => e.example) }; };
-const down: Test = { is: "check", fn: "isDown", args: [at("it")] };
-const enemiesDown: FilterDraft = { name: "Fallen enemies", inputs: [{ id: "creature", name: "creature", type: "creature" }], list: { is: "call", fn: "enemies", args: [at("creature")] }, item: "it", test: down, first: false, examples: [] };
+const draftOf = (b: Bundle, id: string): FilterDraft => { const f = get(b, id); return { name: f.name, inputs: f.inputs.map(({ id, name, type }) => ({ id, name, type })), graph: f.graph, examples: f.examples.map((e) => e.example) }; };
+const drawn = (expr: string, ...inputs: string[]) => graphOf(parse(expr), inputs.length ? inputs : ["creature"])!;
+const enemiesDown: FilterDraft = { name: "Fallen enemies", inputs: [{ id: "creature", name: "creature", type: "creature" }], graph: drawn("enemies(creature).filter(it => isDown(it))"), examples: [] };
+const firstDown = drawn("enemies(creature).find(it => isDown(it))");
 
 /** The shipped system as it was written before it had filters. */
 const TRIGGER = (on: string) => `modifiers(holder, 'trigger').filter(m => m.on == '${on}' and (m.reach == 'any' or isMelee(holder, other ?? holder)) and (m.from != 'source' or other == m.source) and (not m.reaction or unspent(holder, 'reaction')))`;
@@ -87,20 +91,20 @@ test("boosts, sets, caps and factors read the same modifiers as before", () => {
 test("the library starts with five filters, all editable; saving one unchanged keeps the bundle's words", () => {
   const b = base(), all = filtersOf(b);
   assert.deepEqual(all.map((f) => f.id).sort(), ["enemies", "enemyBeside", "enemyWatching", "modifiersAffecting", "triggersThatApply"]);
-  for (const f of all) { assert.ok(f.test, f.id); assert.deepEqual(raw(ok(withFilter(b, draftOf(b, f.id), f.id))).formulas, raw(b).formulas, f.id); }
+  for (const f of all) { assert.ok(f.graph, f.id); assert.equal(exprText(formulaOf(f.graph, new Set(f.inputs.map((i) => i.id)))), exprText(parse(Object.entries(raw(b).formulas).find(([s]) => s.startsWith(f.id + "("))![1].expr))); assert.deepEqual(raw(ok(withFilter(b, draftOf(b, f.id), f.id))).formulas, raw(b).formulas, f.id); }
   assert.deepEqual(get(b, "enemies").output, { name: "matches", type: "Creature[]" });
   assert.deepEqual(get(b, "enemyWatching").output, { name: "match", type: "Creature" });
 });
 
 test("a filter picks from another filter, uses a condition, and gives every match or the first", () => {
-  const b = ok(withFilter(base(), enemiesDown)), first = ok(withFilter(base(), { ...enemiesDown, first: true }));
+  const b = ok(withFilter(base(), enemiesDown)), first = ok(withFilter(base(), { ...enemiesDown, graph: firstDown }));
   assert.equal(raw(b).formulas["fallenEnemies(creature)"]!.expr, "enemies(creature).filter(it => isDown(it))");
   const me = { allegiance: "party" }, rat = (current: number) => ({ allegiance: "hostile", health: { current } }), all = [rat(3), rat(0), rat(-1)];
   const run = (x: Bundle) => loadSystem(x, { creatures: () => all } as never).formula("fallenEnemies")(me);
   assert.deepEqual(run(b), [all[1], all[2]]);
   assert.equal(run(first), all[1]);
   assert.match(conditionUsers(b, "isDown").join("; "), /the filter Fallen enemies/);
-  assert.match(no(withoutCondition(ok(withCondition(b, { name: "Any fallen", inputs: enemiesDown.inputs, examples: [], test: { is: "some", list: { is: "call", fn: "fallenEnemies", args: [at("creature")] }, item: "it", of: down } })), "isDown")), /is used by/);
+  assert.match(no(withoutCondition(ok(withCondition(b, { name: "Any fallen", inputs: enemiesDown.inputs, examples: [], test: { is: "some", list: { is: "call", fn: "fallenEnemies", args: [at("creature")] }, item: "it", of: { is: "check", fn: "isDown", args: [at("it")] } } })), "isDown")), /is used by/);
 });
 
 test("an example says who's in the list and who's kept, and asks for the rest", () => {
@@ -122,7 +126,7 @@ test("changing a filter changes its examples; trying one keeps nothing", () => {
   const facts = { "creatures()": 1, "c.allegiance": "party", "creatures()[0].allegiance": "neutral" };
   const b = ok(withFilter(base(), { ...draftOf(base(), "enemies"), examples: [{ name: "A bystander", facts, keep: [] }] }, "enemies"));
   assert.ok(get(b, "enemies").examples[0]!.result.passes);
-  const d = draftOf(b, "enemies"), wider: FilterDraft = { ...d, test: { is: "compare", op: "!=", a: at("c", "allegiance"), b: at(d.item, "allegiance") } };
+  const d = draftOf(b, "enemies"), wider: FilterDraft = { ...d, graph: drawn("creatures().filter(x => c.allegiance != x.allegiance)", "c") };
   const tried = tryFilter(b, wider, { facts, keep: [] }, "enemies");
   assert.ok(tried.ok && !tried.result.passes);
   assert.ok(get(b, "enemies").examples[0]!.result.passes);
@@ -132,13 +136,23 @@ test("changing a filter changes its examples; trying one keeps nothing", () => {
 test("what can't work is refused in plain words; one in use stays as its users need it", () => {
   const b = ok(withFilter(base(), enemiesDown));
   assert.match(no(withoutFilter(b, "enemies")), /^Enemies is used by .*the filters? .*so it can't be removed\.$/);
-  assert.match(no(withFilter(b, { ...draftOf(b, "enemies"), first: true }, "enemies")), /so what it gives can't change/);
-  assert.match(no(withFilter(b, { ...draftOf(b, "enemies"), inputs: [] }, "enemies")), /inputs can't change/);
+  assert.match(no(withFilter(b, { ...draftOf(b, "enemies"), graph: drawn("creatures().find(x => isDown(x))", "c") }, "enemies")), /so what it gives can't change/);
+  assert.match(no(withFilter(b, { ...draftOf(b, "enemies"), inputs: [...draftOf(b, "enemies").inputs, { id: "far", name: "far", type: "int" }] }, "enemies")), /inputs can't change/);
   assert.match(no(withFilter(b, enemiesDown)), /already a filter called/);
-  assert.match(no(withFilter(b, { ...enemiesDown, name: "Odd", list: { is: "path", root: "", path: [] } })), /still empty/);
-  assert.match(no(withFilter(b, { ...enemiesDown, name: "Odd", list: at("creature") })), /Choose a list to pick from/);
-  assert.match(no(withFilter(b, { ...enemiesDown, name: "Odd", list: { is: "call", fn: "enemyBeside", args: [at("creature")] } })), /Choose a list to pick from/);
-  assert.match(no(withFilter(b, { ...enemiesDown, list: { is: "call", fn: "fallenEnemies", args: [at("creature")] } }, "fallenEnemies")), /would pick from itself|Choose a list/);
+  const odd = (expr: string, about: RegExp) => assert.match(no(withFilter(b, { ...enemiesDown, name: "Odd", graph: drawn(expr) })), about, expr);
+  odd("creature.health.current", /Every path must end in matches.*a number/);
+  odd("isDown(creature)", /Every path must end in matches.*a yes or no/);
+  odd("isDown(creature) ? enemies(creature) : enemyBeside(creature)", /Every path must give the same/);
+  odd("isDown(creature) ? enemies(creature) : none", /Every path must give the same.*nothing/);
+  odd("isDown(creature) ? enemies(creature) : creature.health.max", /“Branch”\.otherwise gets a number/);
+  odd("isDown(creature) ? none : none", /only gets nothing/);
+  odd("[]", /Nothing reaches Result/);
+  odd("enemyBeside(creature).filter(it => isDown(it))", /takes a list/);
+  assert.match(no(withFilter(b, { ...enemiesDown, graph: drawn("fallenEnemies(creature).filter(it => isDown(it))") }, "fallenEnemies")), /would pick from itself/);
+  // Around through a condition and back.
+  const mixed = ok(withCondition(b, { name: "Any fallen", inputs: enemiesDown.inputs, examples: [], graph: drawn("fallenEnemies(creature).length > 0") }));
+  assert.match(no(withFilter(mixed, { ...enemiesDown, graph: drawn("enemies(creature).filter(it => anyFallen(it))") }, "fallenEnemies")), /would pick from itself/);
+  assert.match(no(withCondition(mixed, { name: "Is down", inputs: [{ id: "c", name: "creature", type: "creature" }], examples: [], graph: drawn("anyFallen(c)", "c") }, "isDown")), /would test itself/);
   const renamed = ok(withFilter(b, { ...draftOf(b, "enemies"), name: "Foes" }, "enemies"));
   assert.equal(get(renamed, "enemies").name, "Foes");
   assert.deepEqual(renamed.rules, b.rules);
@@ -160,4 +174,19 @@ test("a use on the canvas follows a rename, and one that no longer fits is named
   assert.deepEqual(useProblems(drawn), []);
   assert.match(useProblems(withCard(card("Area"))).join(), /has changed/);
   assert.match(no(withoutFilter(drawn, "enemies")), /the saved diagram/);
+});
+
+test("a filter composed any other way gives its list or its one thing, with examples and its places kept", () => {
+  const make = (expr: string) => ok(withFilter(base(), { ...enemiesDown, graph: { nodes: drawn(expr).nodes.map((n, i) => ({ ...n, x: i * 10, y: i })) } }));
+  for (const [expr, output] of [
+    ["isDown(creature) ? enemies(creature) : []", { name: "matches", type: "Creature[]" }], ["[...enemies(creature), creature]", { name: "matches", type: "Creature[]" }],
+    ["enemyBeside(creature) ?? enemyWatching(creature)", { name: "match", type: "Creature" }], ["isDown(creature) ? none : enemyBeside(creature)", { name: "match", type: "Creature" }]] as const) {
+    const b = make(expr), f = get(b, "fallenEnemies");
+    assert.deepEqual(f.output, output, expr);
+    assert.deepEqual(f.graph!.nodes.map((n) => [n.x, n.y]), f.graph!.nodes.map((_, i) => [i * 10, i]), expr);
+    assert.deepEqual(ok(withFilter(b, draftOf(b, "fallenEnemies"), "fallenEnemies")), b);
+  }
+  const facts = { "creatures()": 1, "creature.allegiance": "party", "creatures()[0].allegiance": "hostile", "creature.health.current": 0 };
+  const r = runFilterExample(make("isDown(creature) ? enemies(creature) : []"), "fallenEnemies", { facts, keep: ["creatures()[0]"] });
+  assert.ok(r.passes && r.items.length === 1, JSON.stringify(r));
 });

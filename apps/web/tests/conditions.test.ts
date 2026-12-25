@@ -4,8 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ConditionDraft, Diagram, SaveDiagram, type ConditionView } from "@wanderlust/contracts";
 import { PieceList } from "../components/PieceList.tsx";
-import { callOf, inputId, itemName } from "../lib/condition-test.ts";
-import { conditionDraft } from "../lib/condition-graph.ts";
+import { draftOf, inputId } from "../lib/condition-graph.ts";
 import { conditionConnection } from "../lib/conditions.ts";
 import { cardPresentation, conditionCard, prune, row, step } from "../lib/diagram.ts";
 import { editableDiagram } from "../lib/properties.ts";
@@ -46,12 +45,8 @@ test("the Conditions tab lists each with what uses it, by name", () => {
   assert.match(html, /Search conditions/);
 });
 
-test("a new condition starts as a graph the form can send, and picks up inputs of the right type", () => {
-  assert.ok(ConditionDraft.safeParse(conditionDraft()).success);
+test("a new condition starts as a graph the form can send", () => {
+  assert.ok(ConditionDraft.safeParse(draftOf()).success);
   assert.equal(inputId("The 2nd area", []), "the2ndArea");
   assert.equal(inputId("creature", ["creature"]), "creature2");
-  const scope = [{ id: "a", label: "a", type: "creature" }, { id: "b", label: "b", type: "creature" }, { id: "z", label: "z", type: "hazard" }];
-  assert.deepEqual(callOf("sees", ["creature", "creature"], scope).args, [{ is: "path", root: "a", path: [] }, { is: "path", root: "b", path: [] }]);
-  assert.deepEqual(callOf("inArea", ["hazard", "creature"], scope).args.map((a) => a.is === "path" && a.root), ["z", "a"]);
-  assert.equal(itemName([{ id: "it", label: "it", type: "any" }]), "it2");
 });

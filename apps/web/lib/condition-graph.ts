@@ -1,4 +1,4 @@
-import type { ConditionDraft, ConditionGraph, ConditionView, ConditionVocabulary } from "@wanderlust/contracts";
+import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
 import { closes, contextOf, fits, insideOf, isOpenEnded, isWire, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
 
@@ -6,12 +6,20 @@ export type Graph = ConditionGraph;
 export type { Context, GraphNode, In, Lit };
 const open: In = { open: true };
 
-export function conditionDraft(c?: ConditionView): ConditionDraft {
-  return c ? { name: c.name, inputs: c.inputs.map(({ id, name, type }) => ({ id, name, type })), graph: c.graph, examples: c.examples.map((e) => e.example) }
+/** What's being drawn: a condition ends in a yes or no, a filter in its matches or the first of them. */
+export type Kind = "condition" | "filter";
+type Draft<E> = { name: string; inputs: ConditionDraft["inputs"]; graph: ConditionGraph | null; examples: E[] };
+export function draftOf<E>(p?: { name: string; inputs: ConditionDraft["inputs"]; graph: ConditionGraph | null; examples: { example: E }[] }): Draft<E> {
+  return p ? { name: p.name, inputs: p.inputs.map(({ id, name, type }) => ({ id, name, type })), graph: p.graph, examples: p.examples.map((e) => e.example) }
     : { name: "", inputs: [{ id: "creature", name: "creature", type: "creature" }], examples: [],
       graph: { nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "result", kind: "result", x: 900, y: 0, in: [open] }] } };
 }
-export const contextFor = (words: ConditionVocabulary, inputs: ConditionDraft["inputs"], id?: string) => contextOf(words, inputs, id);
+export function inputId(name: string, taken: string[]) {
+  const words = name.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(Boolean);
+  const stem = (words.map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w)).join("").replace(/^[0-9]+/, "") || "input").slice(0, 26);
+  for (let n = 1; ; n++) if (!taken.includes(n === 1 ? stem : stem + n)) return n === 1 ? stem : stem + n;
+}
+export const contextFor = (words: ConditionVocabulary, inputs: ConditionDraft["inputs"], id?: string, kind: Kind = "condition") => contextOf(words, inputs, id, kind === "filter" ? "matches" : "yesno");
 
 // ── What the panel offers ──
 
@@ -36,12 +44,13 @@ const own: Offer[] = [
   offer("Collections", "Every item", "Ends a For each: yes when all items pass", { kind: "every", in: 2 }),
   offer("Collections", "No item", "Ends a For each: yes when none pass", { kind: "no", in: 2 }),
   offer("Collections", "Filter", "Ends a For each: a list of the items that pass", { kind: "filter", in: 2 }),
+  offer("Collections", "First match", "Ends a For each: the first item that passes, or nothing", { kind: "first", in: 2 }),
   offer("Collections", "How many", "Counts a collection", { kind: "count", in: 1 }),
   offer("Collections", "Combine lists", "One collection from several places", { kind: "list", in: 0 }),
 ];
 const GROUPS: Record<Block["group"], string> = { platform: "From the map", condition: "Conditions", filter: "Filters", system: "System formulas" };
 
-/** Every node a condition can use, by group. Itself isn't one, and nothing that rolls dice is. */
+/** Every node a condition or a filter can use, by group. Itself isn't one, and nothing that rolls dice is. */
 export function offers(words: ConditionVocabulary, self?: string, query = ""): [string, Offer[]][] {
   const q = query.trim().toLowerCase(), order = Object.values(GROUPS);
   const blocks = words.blocks.filter((b) => b.fn !== self && !b.rolls).map((b): Offer => ({ key: b.fn, group: GROUPS[b.group], label: b.label,
@@ -100,7 +109,7 @@ export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   const path = n.kind === "read" ? cx.paths[typeOf(g, n.in[0], cx).type]?.find((p) => p.path.join(".") === n.path?.join("."))?.label ?? n.path?.join(" · ") : "";
   return {
     id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : "", more: isOpenEnded(n),
-    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: typeName(p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
+    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives === "matches" ? (isWire(x) ? typeName(typeOf(g, x, cx).type) : "A list, or one") : typeName(p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
     outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: typeName(i.type) })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: typeName(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }

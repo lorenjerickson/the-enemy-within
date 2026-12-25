@@ -34,8 +34,7 @@ import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { arrange, route } from "../lib/layout";
 import { ConditionInfo } from "./ConditionLibrary";
-import { FilterEditor } from "./ConditionEditor";
-import { ConditionCanvas } from "./ConditionCanvas";
+import { PieceCanvas } from "./PieceCanvas";
 import { PieceList, pieceMime } from "./PieceList";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
@@ -490,14 +489,12 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         say((kind === "filter" ? "Filter" : "Condition") + (name ? " saved." : " removed."));
       },
     };
-    return kind === "filter" ? <FilterEditor key={id} {...shared} piece={system.filters.find((f) => f.id === id)} />
-      : <ConditionCanvas key={id} {...shared} piece={system.conditions.find((c) => c.id === id)} />;
+    return <PieceCanvas key={kind + id} kind={kind} {...shared} piece={(kind === "filter" ? system.filters : system.conditions).find((p) => p.id === id)} />;
   }
-  const composing = piece?.kind === "condition";
   return (
     <div className="studio">
-      {/* A condition has a canvas of its own over all of this, which stays as it was underneath. */}
-      <div style={{ display: "contents" }} inert={composing}>
+      {/* A condition or filter has a canvas of its own over all of this, which stays as it was underneath. */}
+      <div style={{ display: "contents" }} inert={!!piece}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>
         {["Domain model", "Rules"].map((name, i) => (
@@ -724,7 +721,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <Background color="#364251" gap={20} />
           <Controls showInteractive={false} />
         </ReactFlow>
-        {!composing && openedPiece()}
         {message && (
           <button className="sg-notice" role="status" onClick={() => say("")}>
             {message} ×
@@ -751,7 +747,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         <p>Enums, Conditions and Filters are the system’s own, so saving changes them. The rest of the diagram is a separate design draft. It does not run in play or change existing system rules.</p>
       </aside>
       </div>
-      {composing && openedPiece()}
+      {openedPiece()}
     </div>
   );
 }

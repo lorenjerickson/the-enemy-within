@@ -4,14 +4,15 @@ import { ConditionDraft } from "@wanderlust/contracts";
 import { graphProblems } from "@wanderlust/engine/system/condition-graph";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { conditionsOf, vocabularyOf } from "@wanderlust/engine/system/conditions";
-import { addNode, conditionDraft, connect, contextFor, letGo, loopsOf, offers, removeInput, removeNode, setIn, shownNode, wiresOf, type Graph } from "../lib/condition-graph.ts";
+import { filtersOf } from "@wanderlust/engine/system/filters";
+import { addNode, draftOf, connect, contextFor, letGo, loopsOf, offers, removeInput, removeNode, setIn, shownNode, wiresOf, type Graph } from "../lib/condition-graph.ts";
 
 const words = vocabularyOf(turnOfTheCentury), cx = contextFor(words, [{ id: "creature", name: "creature", type: "creature" }]);
 const pick = (label: string) => offers(words).flatMap(([, l]) => l).find((o) => o.label === label)!;
 const wired = (g: Graph, ...w: [string, string, string, number]) => { const r = connect(g, cx, ...w); assert.ok("graph" in r, JSON.stringify(r)); return r.graph; };
 
 test("a condition is built from nodes: added, wired, and only finished once every path ends in yes or no", () => {
-  let g = conditionDraft().graph as Graph, each: string, down: string, end: string, all: string;
+  let g = draftOf().graph as Graph, each: string, down: string, end: string, all: string;
   ({ graph: g, id: all } = addNode(g, pick("Everyone on the map"), { x: 1, y: 1 }));
   ({ graph: g, id: each } = addNode(g, pick("For each"), { x: 2, y: 2 }));
   ({ graph: g, id: down } = addNode(g, pick("Is down"), { x: 3, y: 3 }));
@@ -26,14 +27,14 @@ test("a condition is built from nodes: added, wired, and only finished once ever
   assert.match((connect(g, cx, down, "out", each, 0) as { problem: string }).problem, /in a circle/);
   g = wired(g, end, "out", "result", 0);
   assert.deepEqual(graphProblems(g, cx), []);
-  assert.ok(ConditionDraft.safeParse({ ...conditionDraft(), graph: g }).success);
+  assert.ok(ConditionDraft.safeParse({ ...draftOf(), graph: g }).success);
   assert.deepEqual(loopsOf(g, cx).map((l) => [l.label, [...l.members].sort()]), [["For each creature", [down, end].sort()]]);
   assert.equal(shownNode(g, g.nodes.find((n) => n.id === each)!, cx).outputs[0]!.type, "Creature");
   assert.deepEqual(graphProblems(removeNode(g, down), cx).map((p) => p.node), [end]);
 });
 
 test("a node that takes any number grows and shrinks; taking an input away lets go of what it fed", () => {
-  let g = conditionDraft().graph as Graph, any: string, one: string;
+  let g = draftOf().graph as Graph, any: string, one: string;
   ({ graph: g, id: any } = addNode(g, pick("At least one of"), { x: 0, y: 9 }));
   ({ graph: g, id: one } = addNode(g, pick("Is down"), { x: 0, y: 5 }));
   g = wired(g, "inputs", "creature", one, 0);
@@ -50,5 +51,22 @@ test("the panel offers what Loren's list and the ten conditions need, never the 
   assert.ok(!all.some((o) => o.key === "isDown" || o.key === "boosts"));
   assert.deepEqual(offers(words, undefined, "divide").flatMap(([, l]) => l.map((o) => o.label)), ["Divide"]);
   const kinds = new Set(all.map((o) => o.node.kind)), fns = new Set(all.map((o) => o.node.fn));
-  for (const c of conditionsOf(turnOfTheCentury)) for (const n of c.graph!.nodes) if (!["inputs", "result"].includes(n.kind)) assert.ok(kinds.has(n.kind) && (!n.fn || fns.has(n.fn) || n.fn === "isDown"), `${c.id}: ${n.kind} ${n.fn ?? ""}`);
+  for (const c of [...conditionsOf(turnOfTheCentury), ...filtersOf(turnOfTheCentury)]) for (const n of c.graph!.nodes) if (!["inputs", "result"].includes(n.kind)) assert.ok(kinds.has(n.kind) && (!n.fn || fns.has(n.fn) || n.fn === "isDown"), `${c.id}: ${n.kind} ${n.fn ?? ""}`);
+});
+
+test("a filter is built from the same nodes, and only finished once it gives its matches or the first", () => {
+  const of = contextFor(words, [{ id: "creature", name: "creature", type: "creature" }], undefined, "filter");
+  for (const [closer, type] of [["Filter", "Creature[]"], ["First match", "Creature"]]) {
+    let g = draftOf().graph as Graph, all: string, each: string, down: string, end: string;
+    ({ graph: g, id: all } = addNode(g, pick("Everyone on the map"), { x: 1, y: 1 }));
+    ({ graph: g, id: each } = addNode(g, pick("For each"), { x: 2, y: 2 }));
+    ({ graph: g, id: down } = addNode(g, pick("Is down"), { x: 3, y: 3 }));
+    ({ graph: g, id: end } = addNode(g, pick(closer!), { x: 4, y: 4 }));
+    for (const w of [[all, each, 0], [each, down, 0], [each, end, 0], [down, end, 1]] as const) { const r = connect(g, of, w[0], "out", w[1], w[2]); assert.ok("graph" in r); g = r.graph; }
+    const wrong = connect(g, of, down, "out", "result", 0), right = connect(g, of, end, "out", "result", 0);
+    assert.ok("graph" in wrong && "graph" in right);
+    assert.match(graphProblems(wrong.graph, of).map((p) => p.text).join(), /Every path must end in matches/);
+    assert.deepEqual(graphProblems(right.graph, of), []);
+    assert.equal(shownNode(right.graph, right.graph.nodes.find((n) => n.id === "result")!, of).inputs[0]!.type, type);
+  }
 });

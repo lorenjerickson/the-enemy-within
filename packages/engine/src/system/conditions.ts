@@ -254,17 +254,11 @@ export function inputsOf(b: Bundle, sig: string): Input[] {
 }
 
 export function vocabularyOf(b: Bundle) {
-  const declared = new Set(declaredPlatformFunctions(b));
-  const facts = Object.entries(FACTS).filter(([fn]) => declared.has(fn)).map(([fn, f]) => ({ fn, label: f.label, inputs: f.inputs, gives: f.gives, ...(f.of ? { of: f.of } : {}) }));
-  const marked = new Set(conditionSigs(b)), paths = pathsOf(b);
+  const paths = pathsOf(b);
   return {
     types: [...TYPES.map(([id, label, canvas]) => ({ id, label, canvas })),
       ...["damageType", ...Object.entries((b.lists ?? {}) as Record<string, { mine?: boolean }>).filter(([, l]) => l.mine).map(([id]) => id)].map((id) => ({ id, label: typeName(b, id), canvas: typeName(b, id) }))],
-    facts, paths, blocks: blocksOf(b, paths),
-    formulas: Object.keys(formulas(b)).filter((s) => !marked.has(s)).map((s) => { 
-      const p = parts(s), n = parse(formulas(b)[s]!.expr), filter = metaOf(b, s, "filter"), first = !!filter && pickOf(n)!.first, of = listOf(b, first ? pickOf(n)!.list : n, inputsOf(b, s));
-      return { fn: p.id, label: filter?.name ?? nice(asWords(p.id)), inputs: filter ? inputsOf(b, s).map((i) => i.type) : p.params, ...(of ? { of } : {}), ...(filter ? { filter: true } : {}), ...(first ? { first } : {}) };
-    }),
+    paths, blocks: blocksOf(b, paths),
   };
 }
 /** Everything a graph can use as one closed block: the platform's facts, the system's conditions, filters and formulas, and what each gives. */
@@ -278,7 +272,7 @@ export function blocksOf(b: Bundle, paths = pathsOf(b)): Block[] {
     if (made.has(fn)) return made.get(fn);
     const sig = find(b, fn);
     if (!sig) return undefined;
-    const condition = metaOf(b, sig), filter = condition ? undefined : metaOf(b, sig, "filter"), n = parse(all[sig]!.expr), inputs = inputsOf(b, sig), first = filter && pickOf(n)!.first;
+    const condition = metaOf(b, sig), filter = condition ? undefined : metaOf(b, sig, "filter"), n = parse(all[sig]!.expr), inputs = inputsOf(b, sig), first = !!filter && !!pickOf(n)?.first;
     const out: Block = { fn, label: condition?.name ?? filter?.name ?? nice(asWords(fn)), group: condition ? "condition" : filter ? "filter" : "system", inputs: inputs.map((i) => ({ name: i.name, type: norm(i.type) })), gives: condition ? "bool" : "any", ...(rolls(fn) ? { rolls: true } : {}) };
     made.set(fn, out); // before it's worked out, so one that calls itself ends
     if (condition) return out;
@@ -286,7 +280,7 @@ export function blocksOf(b: Bundle, paths = pathsOf(b)): Block[] {
     if (of) Object.assign(out, first ? { gives: of, maybe: true } : { gives: of + "[]" });
     else {
       const g = graphOf(n, inputs.map((i) => i.id));
-      if (g) { const t = typeOf(g, g.nodes.at(-1)!.in[0], { inputs, block, paths }); out.gives = t.type; if (t.maybe) out.maybe = true; }
+      if (g) { const t = typeOf(g, g.nodes.at(-1)!.in[0], { inputs, block, paths, gives: "yesno" }); out.gives = t.type; if (t.maybe) out.maybe = true; }
     }
     return out;
   };
@@ -343,24 +337,28 @@ const metaOfKind = metaOf;
 
 /** The system with this condition added (no id), or changed. */
 export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Saved {
-  if (!draft.graph) return withPiece(b, "condition", draft, draft.test ? (blank(draft.test) ? "blank" : testNode(draft.test)) : null, () => true, id);
+  return draft.test ? withPiece(b, "condition", draft, blank(draft.test) ? "blank" : testNode(draft.test), id) : withGraph(b, "condition", draft, id);
+}
+/** A condition or filter as it's drawn. No graph: its formula stays as it is. */
+export function withGraph(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; graph?: Graph | null; examples: object[] }, id?: string): Saved {
+  if (!draft.graph) return withPiece(b, kind, draft, null, id);
   const graph = draft.graph, ids = draft.inputs.map((i) => i.id), paths = pathsOf(b), sig = id && find(b, id);
-  if (sig && metaOf(b, sig) && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
-  const problems = graphProblems(graph, contextOf({ blocks: blocksOf(b, paths), paths }, draft.inputs, id));
+  if (sig && metaOf(b, sig, kind) && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig, kind)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
+  const problems = graphProblems(graph, contextOf({ blocks: blocksOf(b, paths), paths }, draft.inputs, id, kind === "filter" ? "matches" : "yesno"));
   if (problems.length) return { ok: false, problems: problems.map((p) => p.text) };
   let node: Node;
-  try { node = formulaOf(graph, new Set([...globals(b), ...ids])); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: ["This is too much for one condition. Move part of it into a condition of its own."] }; throw e; }
-  const next = withPiece(b, "condition", draft, node, () => true, id);
+  try { node = formulaOf(graph, new Set([...globals(b), ...ids])); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
+  const next = withPiece(b, kind, draft, node, id);
   if (!next.ok) return next;
   // Where the nodes stand is kept beside the formula, in the order the formula reads back.
   const at = find(next.bundle, next.id)!, back = graphOf(parse(formulas(next.bundle)[at]!.expr), ids), layout = back && layoutOf(graph, back);
-  if (layout) formulas(next.bundle)[at]!.condition!.layout = layout;
+  if (layout?.some(([x, y]) => x || y)) formulas(next.bundle)[at]![kind]!.layout = layout;
   return next;
 }
 const globals = (b: Bundle) => new Set([...Object.keys(formulas(b)).map((s) => parts(s).id), ...declaredPlatformFunctions(b), ...INTERPRETER_NAMES]);
 
 /** A condition or filter kept as the system's own formula: checked whole, as every system is. No test: it stays as it is. */
-export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; examples: object[] }, test: Node | "blank" | null, editable: (n: Node) => boolean, id?: string): Saved {
+export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; examples: object[] }, test: Node | "blank" | null, id?: string): Saved {
   const problems: string[] = [], metaOf = (x: Bundle, sig: string) => metaOfKind(x, sig, kind);
   const label = draft.name.trim().replace(/\s+/g, " "), old = id ? find(b, id) : undefined;
   if (id && (!old || !metaOf(b, old))) return { ok: false, problems: [`There's no such ${kind} in this system.`] };
@@ -383,7 +381,6 @@ export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: 
     else if (users.length) problems.push(`${metaOf(b, old)!.name} is used by ${list(users)}, so its inputs can't change.`);
   }
   if (!test && !old) problems.push(`A ${kind} needs a test.`);
-  if (test && old && !editable(parse(formulas(b)[old]!.expr))) problems.push(`${metaOf(b, old)!.name}'s test can't be changed here yet.`);
   if (test === "blank") problems.push("Finish the test: part of it is still empty.");
   if (problems.length || test === "blank") return { ok: false, problems };
 
@@ -405,9 +402,6 @@ export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: 
 
   // Every condition, fact and formula it uses gets the inputs it takes, of the types it takes.
   const typed = new Map(draft.inputs.map((i) => [i.id, i.type]));
-  const pick = kind === "filter" ? pickOf(parse(next.expr)) : null, of = pick && listOf(out, pick.list, draft.inputs);
-  if (pick && !of) problems.push("Choose a list to pick from.");
-  if (pick) { if (ids.includes(pick.item) || global.has(pick.item)) problems.push(`Choose another name for the input ${draft.inputs.find((i) => i.id === pick.item)?.name ?? pick.item}.`); else if (of) typed.set(pick.item, of); }
   for (const c of callsIn(parse(next.expr))) {
     const at = find(out, c.fn), meta = at ? metaOfKind(out, at, "condition") ?? metaOfKind(out, at, "filter") : undefined;
     const takes = FACTS[c.fn]?.inputs ?? (at ? parts(at).params.map((_, i) => meta?.inputs[i]?.type ?? "any") : null);
@@ -574,8 +568,15 @@ export function useProblems(b: Bundle): string[] {
       ? [] : [`${m.name} has changed. Place it on the canvas again.`];
   });
 }
-/** What a filter gives on the canvas: every match, or the first. */
+/** What a filter gives: things of a type, every match or the first. */
+export function givesOf(b: Bundle, sig: string): { of: string; first: boolean } {
+  const pick = pickOf(parse(formulas(b)[sig]!.expr)), of = pick && listOf(b, pick.list, inputsOf(b, sig));
+  if (pick && of) return { of, first: pick.first };
+  const gives = blocksOf(b).find((x) => x.fn === parts(sig).id)?.gives ?? "any[]";
+  return gives.endsWith("[]") ? { of: gives.slice(0, -2), first: false } : { of: gives, first: true };
+}
+/** That, as the canvas names it. */
 export function outputOf(b: Bundle, sig: string) {
-  const pick = pickOf(parse(formulas(b)[sig]!.expr))!, type = nice(asWords(listOf(b, pick.list, inputsOf(b, sig)) ?? "any")).replace(/ instance$/, "");
-  return pick.first ? { name: "match", type } : { name: "matches", type: type + "[]" };
+  const { of, first } = givesOf(b, sig), type = nice(asWords(of)).replace(/ instance$/, "");
+  return first ? { name: "match", type } : { name: "matches", type: type + "[]" };
 }

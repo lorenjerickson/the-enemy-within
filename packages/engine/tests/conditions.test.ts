@@ -134,6 +134,6 @@ test("an older diagram's inside/outside tests become the system's conditions onc
 test("the pieces a test is built from come from the system: its own values, facts and formulas", () => {
   const v = vocabularyOf(base()), creature = v.paths.creature.map((p) => p.path.join("."));
   assert.ok(["health.current", "attributes.might", "hiding", "allegiance"].every((p) => creature.includes(p)), creature.join());
-  assert.ok(["sees", "adjacent", "distance", "inArea"].every((f) => v.facts.some((x) => x.fn === f)), v.facts.map((f) => f.fn).join());
-  assert.ok(!v.formulas.some((f) => f.fn === "isHidden"), "conditions are listed as conditions");
+  assert.ok(["sees", "adjacent", "distance", "inArea"].every((f) => v.blocks.some((x) => x.fn === f && x.group === "platform")));
+  assert.equal(v.blocks.find((x) => x.fn === "isHidden")!.group, "condition");
 });
