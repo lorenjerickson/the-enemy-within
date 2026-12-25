@@ -533,3 +533,83 @@
 .sg-library > a > .sg-muted {
   display: block;
 }
+
+/* A condition's own canvas, over the whole designer. */
+.studio {
+  position: relative;
+}
+.studio.sg-composer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  height: 100%;
+}
+.sg-composer nav strong {
+  outline: none;
+}
+.sg-composer .sg-definition.sg-node {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio.sg-composer .sg-node button {
+  border-left: 0;
+  border-radius: 5px;
+  display: block;
+  color: inherit;
+}
+.sg-node .sg-muted {
+  display: block;
+}
+.sg-card.sg-stuck {
+  border-color: #e2604e;
+  box-shadow: 0 0 0 3px #e2604e66;
+}
+.sg-card.sg-stuck.chosen {
+  outline-color: #e2604e;
+}
+.studio .sg-row .sg-written {
+  color: #f4b85a;
+  font-weight: 600;
+}
+.sg-details select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  background: #0f1217;
+  color: #ede7db;
+  border: 1px solid #323b48;
+  border-radius: 5px;
+}
+.sg-details label {
+  display: block;
+  margin: 6px 0;
+}
+.sg-port {
+  margin: 10px 0;
+}
+.sg-lit {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+.sg-case {
+  margin: 8px 0;
+  padding: 0 10px 8px;
+  border-left: 2px solid #364251;
+}
+.studio .sg-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio .sg-check input {
+  width: auto;
+}
+.studio .sg-details .sg-input button {
+  width: auto;
+}
+.studio .sg-details .sg-fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 150px);
+  align-items: center;
+  gap: 8px;
+}

@@ -34,7 +34,8 @@ import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { arrange, route } from "../lib/layout";
 import { ConditionInfo } from "./ConditionLibrary";
-import { ConditionEditor, FilterEditor } from "./ConditionEditor";
+import { FilterEditor } from "./ConditionEditor";
+import { ConditionCanvas } from "./ConditionCanvas";
 import { PieceList, pieceMime } from "./PieceList";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
@@ -470,8 +471,33 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(d.cards.find((c) => c.rule)!.id);
     fit();
   }
+  function openedPiece() {
+    if (!piece) return null;
+    const { kind, id } = piece;
+    const shared = {
+      system, revision, placed: !!id && doc.cards.some((c) => c[kind] === id), close: () => openPiece(null),
+      place: (p: SystemView["conditions"][number] | SystemView["filters"][number]) => { openPiece(null); placeDefinition(p); },
+      saved: (next: number, name?: string) => {
+        setRevision(next);
+        if (id && name) {
+          const named = (d: Diagram) => (d.cards.some((c) => c[kind] === id && c.name !== name)
+            ? { ...d, cards: d.cards.map((c) => (c[kind] === id ? { ...c, name } : c)) } : d);
+          const shown = named(doc);
+          setDoc(shown);
+          setSaved(saved === doc ? shown : named(saved));
+        }
+        openPiece(null);
+        say((kind === "filter" ? "Filter" : "Condition") + (name ? " saved." : " removed."));
+      },
+    };
+    return kind === "filter" ? <FilterEditor key={id} {...shared} piece={system.filters.find((f) => f.id === id)} />
+      : <ConditionCanvas key={id} {...shared} piece={system.conditions.find((c) => c.id === id)} />;
+  }
+  const composing = piece?.kind === "condition";
   return (
     <div className="studio">
+      {/* A condition has a canvas of its own over all of this, which stays as it was underneath. */}
+      <div style={{ display: "contents" }} inert={composing}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>
         {["Domain model", "Rules"].map((name, i) => (
@@ -698,27 +724,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <Background color="#364251" gap={20} />
           <Controls showInteractive={false} />
         </ReactFlow>
-        {piece && (() => {
-          const { kind, id } = piece;
-          const shared = {
-            system, revision, placed: !!id && doc.cards.some((c) => c[kind] === id), close: () => openPiece(null),
-            place: (p: SystemView["conditions"][number] | SystemView["filters"][number]) => { openPiece(null); placeDefinition(p); },
-            saved: (next: number, name?: string) => {
-              setRevision(next);
-              if (id && name) {
-                const named = (d: Diagram) => (d.cards.some((c) => c[kind] === id && c.name !== name)
-                  ? { ...d, cards: d.cards.map((c) => (c[kind] === id ? { ...c, name } : c)) } : d);
-                const shown = named(doc);
-                setDoc(shown);
-                setSaved(saved === doc ? shown : named(saved));
-              }
-              openPiece(null);
-              say((kind === "filter" ? "Filter" : "Condition") + (name ? " saved." : " removed."));
-            },
-          };
-          return kind === "filter" ? <FilterEditor key={id} {...shared} piece={system.filters.find((f) => f.id === id)} />
-            : <ConditionEditor key={id} {...shared} piece={system.conditions.find((c) => c.id === id)} />;
-        })()}
+        {!composing && openedPiece()}
         {message && (
           <button className="sg-notice" role="status" onClick={() => say("")}>
             {message} ×
@@ -744,6 +750,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         </p>
         <p>Enums, Conditions and Filters are the system’s own, so saving changes them. The rest of the diagram is a separate design draft. It does not run in play or change existing system rules.</p>
       </aside>
+      </div>
+      {composing && openedPiece()}
     </div>
   );
 }

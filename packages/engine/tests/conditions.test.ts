@@ -13,7 +13,7 @@ const raw = (b: Bundle) => b as unknown as Raw;
 const ok = (r: { ok: true; bundle: Bundle } | { ok: false; problems: string[] }) => { assert.ok(r.ok, JSON.stringify(r)); return r.bundle; };
 const no = (r: { ok: boolean; problems?: string[] }) => { assert.equal(r.ok, false); return r.problems!.join("\n"); };
 const at = (root: string, ...path: string[]): Value => ({ is: "path", root, path });
-const draftOf = (b: Bundle, id: string): ConditionDraft => { const c = conditionsOf(b).find((x) => x.id === id)!; return { name: c.name, inputs: c.inputs.map(({ id, name, type }) => ({ id, name, type })), test: c.test, examples: c.examples.map((e) => e.example) }; };
+const draftOf = (b: Bundle, id: string): ConditionDraft => { const c = conditionsOf(b).find((x) => x.id === id)!; return { name: c.name, inputs: c.inputs.map(({ id, name, type }) => ({ id, name, type })), graph: c.graph, examples: c.examples.map((e) => e.example) }; };
 const hurt: ConditionDraft = { name: "Is bloodied", inputs: [{ id: "creature", name: "creature", type: "creature" }], examples: [],
   test: { is: "compare", op: "<", a: at("creature", "health", "current"), b: { is: "calc", op: "/", a: at("creature", "health", "max"), b: { is: "number", value: 2 } } } };
 
@@ -27,7 +27,7 @@ test("every formula and rule expression reads back the same after it's written o
 test("the ten yes/no formulas are the library, and saving one unchanged keeps the bundle's words exactly", () => {
   const b = base(), all = conditionsOf(b);
   assert.deepEqual(all.map((c) => c.id).sort(), ["blocksWalking", "canSee", "enemyAdjacent", "has", "hasTrigger", "isDown", "isHidden", "seenByEnemy", "zoneOnce", "zoneStops"]);
-  assert.deepEqual(all.filter((c) => !c.test).map((c) => c.id).sort(), ["blocksWalking", "zoneOnce", "zoneStops"]);
+  assert.deepEqual(all.filter((c) => !c.graph), []);
   for (const c of all) {
     assert.ok(c.rows.length, c.id);
     const saved = raw(ok(withCondition(b, draftOf(b, c.id), c.id)));
@@ -53,14 +53,12 @@ test("a new condition becomes one of the system's formulas, and the rules' inter
   const run = loadSystem(b, {} as never).formula("isBloodied");
   assert.equal(run({ health: { current: 4, max: 10 } }), true);
   assert.equal(run({ health: { current: 5, max: 10 } }), false);
-  assert.deepEqual(conditionsOf(b).find((c) => c.id === "isBloodied")!.test, hurt.test);
 });
 
 test("tests combine: all, any, not, another condition, a platform fact and any of a list", () => {
   const each: Test = { is: "some", list: { is: "call", fn: "creatures", args: [] }, item: "it", of: { is: "all", of: [
     { is: "not", of: { is: "check", fn: "isDown", args: [at("it")] } }, { is: "any", of: [{ is: "check", fn: "adjacent", args: [at("creature"), at("it")] }, { is: "compare", op: "<=", a: { is: "call", fn: "distance", args: [at("creature"), at("it")] }, b: { is: "number", value: 2 } }] }] } };
   const b = ok(withCondition(base(), { ...hurt, name: "Has company", test: each }));
-  assert.deepEqual(conditionsOf(b).find((c) => c.id === "hasCompany")!.test, each);
   const facts: Record<string, number | string | boolean> = { "creatures()": 1, "creatures()[0].health.current": 3, "adjacent(creature, creatures()[0])": false, "distance(creature, creatures()[0])": 2 };
   assert.equal(runConditionExample(b, "hasCompany", { facts, expect: true }).passes, true);
   assert.equal(runConditionExample(b, "hasCompany", { facts: { ...facts, "creatures()[0].health.current": 0 }, expect: false }).passes, true);
@@ -79,7 +77,7 @@ test("changing a condition's test changes its examples' results and the rules th
   const kept = ok(withCondition(base(), { ...draftOf(base(), "isDown"), examples: [{ name: "One left", facts, expect: false }] }, "isDown"));
   assert.equal(conditionsOf(kept).find((c) => c.id === "isDown")!.examples[0].result.passes, true);
   const draft = draftOf(kept, "isDown");
-  const looser: ConditionDraft = { ...draft, test: { is: "compare", op: "<=", a: at("c", "health", "current"), b: { is: "number", value: 1 } } };
+  const looser: ConditionDraft = { ...draft, graph: undefined, test: { is: "compare", op: "<=", a: at("c", "health", "current"), b: { is: "number", value: 1 } } };
   const tried = tryCondition(kept, looser, { facts, expect: false }, "isDown");
   assert.ok(tried.ok && tried.result.got === true && !tried.result.passes);
   assert.equal(conditionsOf(kept).find((c) => c.id === "isDown")!.examples[0].result.passes, true, "trying keeps nothing");

@@ -6,8 +6,11 @@ import { postgresRepositories } from "@wanderlust/db";
 import { Outbox } from "../src/mail/mailer.ts";
 import { setUp } from "./helpers.ts";
 
-type Condition = { id: string; name: string; inputs: { id: string; name: string; type: string }[]; test: unknown; usedBy: string[]; examples: { example: object; result: { passes: boolean } }[] };
-const at = (root: string, ...path: string[]) => ({ is: "path", root, path });
+type Condition = { id: string; name: string; inputs: { id: string; name: string; type: string }[]; graph: { nodes: { kind: string; x: number; y: number }[] }; usedBy: string[]; examples: { example: object; result: { passes: boolean } }[] };
+/** creature.health.current < value, or with nothing reaching Result. */
+const lessThan = (value: number, unfinished = false) => ({ nodes: [
+  { id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "hp", kind: "read", x: 300, y: 20, path: ["health", "current"], in: [{ from: "inputs", port: "creature" }] },
+  { id: "low", kind: "compare", op: "<", x: 700, y: 20, in: [{ from: "hp" }, { value }] }, { id: "result", kind: "result", x: 1100, y: 0, in: [unfinished ? { from: "hp" } : { from: "low" }] }] });
 for (const [where, stores] of [
   ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
   ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
@@ -26,7 +29,7 @@ for (const [where, stores] of [
       assert.equal(sw.conditions.length, 10);
 
       const condition = { name: "Is bloodied", inputs: [{ id: "creature", name: "creature", type: "creature" }], examples: [{ name: "Nearly", facts: { "creature.health.current": 3 }, expect: true }],
-        test: { is: "compare", op: "<", a: at("creature", "health", "current"), b: { is: "number", value: 5 } } };
+        graph: lessThan(5) };
       const tried = await post("/conditions/try", { condition, facts: {}, expect: true });
       assert.equal(tried.body.need.key, "creature.health.current", JSON.stringify(tried.body));
       assert.deepEqual(await read(), sw, "trying keeps nothing");
@@ -36,10 +39,14 @@ for (const [where, stores] of [
       assert.equal(find(made.body, "isBloodied").examples[0].result.passes, true);
       assert.equal(made.body.revision, sw.revision + 1);
       assert.deepEqual(await read(), made.body);
+      assert.deepEqual(find(made.body, "isBloodied").graph.nodes.map((n) => [n.kind, n.x, n.y]), [["inputs", 0, 0], ["read", 300, 20], ["compare", 700, 20], ["result", 1100, 0]]);
+      const stuck = await post("/conditions", { condition: { ...condition, name: "Unfinished", graph: lessThan(5, true) }, revision: made.body.revision });
+      assert.equal(stuck.status, 400);
+      assert.match(stuck.body.message, /Every path must end in yes or no/);
       assert.equal((await post("/conditions", { condition: { ...condition, name: "Late" }, revision: sw.revision })).status, 409);
       assert.ok((await post("/conditions", { condition: { ...condition, name: "Not mine" }, revision: made.body.revision }, other)).status >= 400);
 
-      const stricter = { ...condition, name: "Badly hurt", test: { ...condition.test, b: { is: "number", value: 2 } } };
+      const stricter = { ...condition, name: "Badly hurt", graph: lessThan(2) };
       const changed = await post("/conditions/isBloodied", { condition: stricter, revision: made.body.revision }, loren, "PUT");
       assert.equal(changed.status, 200, JSON.stringify(changed.body));
       assert.deepEqual([find(changed.body, "isBloodied").name, find(changed.body, "isBloodied").examples[0].result.passes], ["Badly hurt", false]);

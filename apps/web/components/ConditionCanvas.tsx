@@ -1,0 +1,325 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Background, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
+import type { ConditionDraft, ConditionResult, ConditionView } from "@wanderlust/contracts";
+import { graphProblems, isWire, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
+import { removeCondition, saveCondition, tryCondition } from "../app/condition-actions";
+import { addNode, change, choicesFor, conditionDraft, connect, contextFor, letGo, loopsOf, offers, OP_NAMES, removeInput, removeNode, setCases, setIn, shownNode, wiresOf,
+  type Context, type Graph, type GraphNode, type Lit, type Offer, type Shown } from "../lib/condition-graph";
+import { inputId } from "../lib/condition-test";
+import { arrange, route } from "../lib/layout";
+import { updateMeasurements } from "../lib/node-measurements";
+import { ConditionRows } from "./ConditionEditor";
+import { edgeTypes, measure } from "./DiagramEdges";
+import { LoopBoundary } from "./LoopBoundary";
+import type { EditorProps } from "./PieceEditor";
+import { PieceExamples } from "./PieceExamples";
+
+const mime = "application/x-wanderlust-condition-node";
+type Drawn = Node<{ shown: Shown; failing: boolean }>;
+type Drawing = ConditionDraft & { graph: Graph };
+
+/** One node: its inputs on the left, with any value written on them, and what it gives on the right. */
+function GraphCard({ id, data: { shown, failing }, selected }: NodeProps<Drawn>) {
+  const update = useUpdateNodeInternals();
+  useLayoutEffect(() => update(id), [update, id, shown]);
+  const { title, detail, inputs, outputs, more } = shown;
+  return (
+    <div className={"sg-card" + (selected ? " chosen" : "") + (failing ? " sg-stuck" : "")}>
+      <header><span>↳</span>{title}{detail && <div className="sg-detail">{detail}</div>}</header>
+      {(inputs.length > 0 || more) && <section>
+        <small>Inputs</small>
+        {inputs.map((p) => (
+          <div key={p.id} className="sg-row">
+            <Handle type="target" position={Position.Left} id={p.id} />
+            <b>{p.name}</b><span className={p.value !== undefined ? "sg-written" : ""}>{p.value ?? p.type}</span>
+          </div>
+        ))}
+        {more && <div className="sg-row sg-slot"><Handle type="target" position={Position.Left} id={"in:" + inputs.length} />Connect another here</div>}
+      </section>}
+      {outputs.length > 0 && <section>
+        <small>Outputs</small>
+        {outputs.map((p) => <div key={p.id} className="sg-row"><b>{p.name}</b><span>{p.type}</span><Handle type="source" position={Position.Right} id={p.id} /></div>)}
+      </section>}
+      {id === "inputs" && !outputs.length && <section><i>No inputs yet</i></section>}
+    </div>
+  );
+}
+const nodeTypes = { graph: GraphCard };
+
+/** A condition on a canvas of its own: from its inputs, through the nodes it's composed of, to one yes or no. */
+export function ConditionCanvas(props: EditorProps<ConditionView>) {
+  return <ReactFlowProvider>{props.piece && !props.piece.graph ? <Undrawn {...props} piece={props.piece} /> : <Composer {...props} />}</ReactFlowProvider>;
+}
+/** Written by hand with something the canvas has no node for: it can be read, not changed. */
+function Undrawn({ piece, close }: EditorProps<ConditionView> & { piece: ConditionView }) {
+  return <div className="studio sg-composer" role="dialog" aria-label={piece.name}><nav><button onClick={close}>← Conditions</button><strong>Condition · {piece.name}</strong></nav>
+    <aside /><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This condition has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
+}
+
+function Composer({ system, revision, piece, placed, close, saved, place }: EditorProps<ConditionView>) {
+  const [first, setFirst] = useState(() => conditionDraft(piece) as Drawing);
+  const [draft, setDraft] = useState(first);
+  const undo = useRef<Drawing[]>([]), drag = useRef<Drawing | null>(null), dropped = useRef(0);
+  const [chosen, choose] = useState<{ node?: string; wire?: string }>({ node: "inputs" });
+  const [message, tell] = useState("");
+  const [refused, refuse] = useState("");
+  // Problems show once a save was refused, and go as each is fixed.
+  const [checked, check] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [asking, ask] = useState<"close" | "remove" | null>(null);
+  const [query, search] = useState("");
+  const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
+  const flow = useReactFlow(), ready = useNodesInitialized(), pane = useRef<HTMLElement>(null), heading = useRef<HTMLElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+
+  const { graph, inputs } = draft;
+  const cx = useMemo(() => contextFor(system.vocabulary, inputs, piece?.id), [system.vocabulary, inputs, piece?.id]);
+  const problems = useMemo(() => graphProblems(graph, cx), [graph, cx]);
+  const wires = useMemo(() => wiresOf(graph), [graph]), loops = useMemo(() => loopsOf(graph, cx), [graph, cx]);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(first);
+  const node = graph.nodes.find((n) => n.id === chosen.node), wire = wires.find((w) => w.id === chosen.wire);
+  // What uses it was built for the inputs it has.
+  const users = [...(piece?.platform ? ["the platform"] : []), ...(piece?.usedBy ?? []), ...(placed ? ["this diagram"] : [])];
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function set(next: Partial<Drawing>) {
+    undo.current = [...undo.current.slice(-39), draft];
+    setDraft({ ...draft, ...next });
+    tell(""); refuse("");
+  }
+  const draw = (g: Graph) => set({ graph: g });
+  const fit = (id?: string) => setTimeout(() => void flow.fitView({ padding: id ? 0.16 : 0.05, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) }), 90);
+  function arranged(g: Graph): Graph | null {
+    const { boxes, links } = measure(g.nodes.map((n) => flow.getInternalNode(n.id)), wires);
+    if (boxes.length !== g.nodes.length || links.length !== wires.length) return null;
+    const at = new Map(arrange(boxes, links, loops).map((b) => [b.id, b]));
+    if (route([...at.values()], links).size !== links.length) return null;
+    return { nodes: g.nodes.map((n) => ({ ...n, x: Math.round(at.get(n.id)!.x), y: Math.round(at.get(n.id)!.y) })) };
+  }
+  function cleanUp() {
+    const next = arranged(graph);
+    if (!next) return tell("Could not find a clear path for every connection. Layout unchanged.");
+    draw(next);
+    fit();
+  }
+  // One that was never drawn before has no places yet: it's arranged once its nodes have a size.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!ready || opened.current) return;
+    opened.current = true;
+    if (graph.nodes.every((n) => !n.x && !n.y)) {
+      const next = arranged(graph);
+      if (next) { setFirst({ ...first, graph: next }); setDraft({ ...draft, graph: next }); }
+    }
+    fit();
+  });
+
+  function add(o: Offer, at?: { x: number; y: number }) {
+    const box = pane.current!.getBoundingClientRect(), step = (dropped.current++ % 6) * 36;
+    const made = addNode(graph, o, at ?? flow.screenToFlowPosition({ x: box.left + box.width / 2 - 146 + step, y: box.top + box.height / 2 - 80 + step }));
+    draw(made.graph);
+    choose({ node: made.id });
+  }
+  function join({ source, sourceHandle, target, targetHandle }: Connection) {
+    const r = connect(graph, cx, source, sourceHandle ?? "out", target, Number(targetHandle?.slice(3)));
+    if ("problem" in r) return tell(r.problem);
+    draw(r.graph);
+    choose({ node: target });
+  }
+  async function run(work: () => Promise<{ revision?: number; error?: string }>, name?: string) {
+    setBusy(true);
+    try {
+      const r = await work();
+      if (r.revision) saved(r.revision, name);
+      else refuse(r.error ?? "That wasn't saved. Your changes are still here.");
+    } catch {
+      refuse("That wasn't saved. Check the connection and try again. Your changes are still here.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  function save() {
+    check(true);
+    if (problems.length) { choose({ node: problems[0]!.node }); fit(problems[0]!.node); return tell(problems[0]!.text); }
+    if (!draft.name.trim()) return refuse("A condition needs a name.");
+    void run(() => saveCondition(system.id, draft, revision, piece?.id), draft.name.trim());
+  }
+  const title = piece?.name ?? "New condition", stuck = new Set(checked ? problems.map((p) => p.node) : []);
+  const shape = JSON.stringify([{ nodes: graph.nodes.map(({ x: _x, y: _y, ...n }) => n) }, inputs]);
+  return (
+    <div className="studio sg-composer" role="dialog" aria-label={"Condition: " + title}>
+      <nav>
+        <button onClick={() => (dirty ? ask("close") : close())}>← Conditions</button>
+        <strong ref={heading} tabIndex={-1}>Condition · {title}</strong>
+        <button onClick={cleanUp}>Clean up</button>
+        <button onClick={() => fit()}>Fit diagram</button>
+        {piece && <button disabled={dirty} title={dirty ? "Save it first" : undefined} onClick={() => place(piece)}>Place on rule canvas</button>}
+        <span style={{ marginLeft: "auto" }}>{asking === "close" ? "Leave without saving your changes?" : dirty ? "Unsaved" : ""}</span>
+        {asking === "close" && <><button onClick={close}>Discard changes</button><button onClick={() => ask(null)}>Keep editing</button></>}
+        <button disabled={!undo.current.length} onClick={() => { setDraft(undo.current.pop()!); tell(""); }}>↶ Undo</button>
+        <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save condition"}</button>
+      </nav>
+      <aside aria-label="Condition nodes">
+        <h2>Condition nodes</h2>
+        <input aria-label="Search nodes" placeholder="Search nodes…" value={query} onChange={(e) => search(e.target.value)} />
+        <p>Drag one onto the canvas, or press it to add it.</p>
+        {offers(system.vocabulary, piece?.id, query).map(([group, list]) => (
+          <div key={group}>
+            <small>{group}</small>
+            {list.map((o) => (
+              <div key={o.key} className="sg-definition sg-node">
+                <button draggable onDragStart={(e) => { e.dataTransfer.setData(mime, o.key); e.dataTransfer.effectAllowed = "copy"; }} onClick={() => add(o)}>
+                  {o.label}<span className="sg-muted">{o.hint}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
+      </aside>
+      <main ref={pane}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes(mime)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+        onDrop={(e) => {
+          const key = e.dataTransfer.getData(mime), o = offers(system.vocabulary, piece?.id).flatMap(([, l]) => l).find((x) => x.key === key);
+          if (!o) return;
+          e.preventDefault();
+          add(o, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+        }}>
+        <ReactFlow nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+          nodes={graph.nodes.map((n): Drawn => ({ id: n.id, type: "graph", position: { x: n.x, y: n.y }, measured: measurements.get(n.id), selected: n.id === chosen.node, data: { shown: shownNode(graph, n, cx), failing: stuck.has(n.id) } }))}
+          edges={wires.map((w) => { const color = w.id === chosen.wire ? "#e9a23b" : "#c7a4f6"; return { ...w, type: "routed", selected: w.id === chosen.wire, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color } }; })}
+          onNodeClick={(_, n) => choose({ node: n.id })} onEdgeClick={(_, e) => choose({ wire: e.id })} onPaneClick={() => choose({})} onConnect={join}
+          onNodeDragStart={() => { drag.current = draft; }}
+          onNodesChange={(changes) => {
+            setMeasurements((was) => updateMeasurements(was, changes));
+            const moved = new Map(changes.flatMap((c) => (c.type === "position" && c.position ? [[c.id, c.position] as const] : [])));
+            if (moved.size) setDraft((d) => ({ ...d, graph: { nodes: d.graph.nodes.map((n) => { const p = moved.get(n.id); return p ? { ...n, x: Math.round(p.x), y: Math.round(p.y) } : n; }) } }));
+          }}
+          onNodeDragStop={() => { if (drag.current) undo.current = [...undo.current.slice(-39), drag.current]; drag.current = null; }}
+          minZoom={0.1} maxZoom={2} deleteKeyCode={null} colorMode="dark">
+          {loops.length > 0 && <LoopBoundary scopes={loops} />}
+          <Background color="#364251" gap={20} />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+        {message && <button className="sg-notice" role="status" onClick={() => tell("")}>{message} ×</button>}
+      </main>
+      <aside aria-label="Condition details" className="sg-details">
+        <label>Name<input value={draft.name} maxLength={100} placeholder="Is bloodied" onChange={(e) => set({ name: e.target.value })} /></label>
+        {refused && <p role="alert" className="sg-problem">{refused}</p>}
+        {checked && problems.length > 0 && <><small>To finish</small>{problems.map((p, i) => <button key={i} className="sg-problem" onClick={() => { choose({ node: p.node }); fit(p.node); }}>{p.text}</button>)}</>}
+        {wire && <><small>Connection</small><button onClick={() => { draw(letGo(graph, wire.target, Number(wire.targetHandle.slice(3)))); choose({}); }}>Disconnect</button></>}
+        {node && <><small>{titleOf(node, cx)}</small>
+          {node.kind === "inputs" ? <RootInputs draft={draft} set={set} types={system.vocabulary.types} users={users} /> : node.kind === "result" ? <p>The yes or no this condition gives. Every path to it has to end in one.</p> : <NodeSettings key={node.id} graph={graph} node={node} cx={cx} draw={draw} />}
+          {!["inputs", "result"].includes(node.kind) && <button className="sg-delete" onClick={() => { draw(removeNode(graph, node.id)); choose({}); }}>Remove node</button>}
+        </>}
+        {!node && !wire && <p>Drag from an output to an input to connect them. Choose a node to write a value on an input.</p>}
+        {inputs.some((i) => i.type === "any") ? <><small>Examples</small><p>Examples aren’t available for this condition yet.</p></> : (
+          <PieceExamples<ConditionDraft["examples"][number], ConditionResult> examples={draft.examples} test={shape} results={piece?.examples.map((e) => e.result) ?? []}
+            fresh={{ expect: true }} change={(examples) => set({ examples })}
+            attempt={async ({ facts, expect }) => (problems.length ? { error: "Finish the graph to try this." } : tryCondition(system.id, { ...(piece ? { id: piece.id } : {}), condition: { ...draft, examples: [], name: draft.name.trim() || "New condition" }, facts, expect }))}
+            expected={(e, to) => (
+              <select aria-label={"Expected answer for " + e.name} value={String(e.expect)} onChange={(x) => to({ ...e, expect: x.target.value === "true" })}>
+                <option value="true">Expect yes</option><option value="false">Expect no</option>
+              </select>
+            )} says={(r) => "the answer is " + (r.got ? "yes" : "no")} />
+        )}
+        {piece && <><small>Used by</small><p>{users.length ? users.join("; ") + "." : "Nothing yet."}</p>
+          {asking === "remove" ? <><p>Remove {piece.name} from the system?</p><button className="sg-delete" onClick={() => void run(() => removeCondition(system.id, piece.id, revision))}>Remove</button><button onClick={() => ask(null)}>Keep it</button></>
+            : <button className="sg-delete" onClick={() => (users.length ? refuse(`${piece.name} is used by ${users.join("; ")}, so it can't be removed.`) : ask("remove"))}>Remove condition</button>}</>}
+      </aside>
+    </div>
+  );
+}
+
+/** The first node: what the condition has to be given, and so what its block takes on a rule's canvas. */
+function RootInputs({ draft, set, types, users }: { draft: Drawing; set: (d: Partial<Drawing>) => void; types: { id: string; label: string }[]; users: string[] }) {
+  const [adding, setAdding] = useState({ name: "", type: "creature" });
+  function add() {
+    const name = adding.name.trim();
+    if (!name) return;
+    set({ inputs: [...draft.inputs, { id: inputId(name, draft.inputs.map((i) => i.id)), name, type: adding.type }] });
+    setAdding({ ...adding, name: "" });
+  }
+  return (
+    <>
+      <p>What this condition needs. Its block on a rule’s canvas has these inputs.</p>
+      {draft.inputs.map((i, n) => (
+        <div key={i.id} className="sg-input">
+          <input aria-label={"Input " + (n + 1) + " name"} value={i.name} maxLength={30} onChange={(e) => set({ inputs: draft.inputs.map((x) => (x.id === i.id ? { ...x, name: e.target.value } : x)) })} />
+          <span>{types.find((t) => t.id === i.type)?.label ?? "Any"}</span>
+          <button aria-label={"Remove input " + i.name} disabled={users.length > 0} onClick={() => set({ inputs: draft.inputs.filter((x) => x.id !== i.id), graph: removeInput(draft.graph, i.id) })}>×</button>
+        </div>
+      ))}
+      {users.length ? <p>Used by {users.join("; ")}, so inputs can be renamed but not added or removed.</p> : (
+        <div className="sg-input">
+          <input aria-label="New input name" value={adding.name} maxLength={30} placeholder="target" onChange={(e) => setAdding({ ...adding, name: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
+          <select aria-label="New input type" value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })}>{types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
+          <button disabled={!adding.name.trim()} onClick={add}>Add</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphNode; cx: Context; draw: (g: Graph) => void }) {
+  const ports = portsOf(n, cx).inputs, of = n.kind === "read" ? cx.paths[typeOf(graph, n.in[0], cx).type] : undefined;
+  const to = (more: Partial<GraphNode>) => draw(change(graph, n.id, (x) => ({ ...x, ...more })));
+  const row = (i: number, extra?: ReactNode) => {
+    const x = n.in[i], from = isWire(x) ? graph.nodes.find((y) => y.id === x.from) : undefined;
+    return (
+      <div key={i} className="sg-port">
+        <strong>{ports[i]?.name}</strong>
+        {isWire(x) && from ? <div className="sg-input"><span>← {titleOf(from, cx)}{x.port ? "." + (cx.inputs.find((y) => y.id === x.port)?.name ?? x.port) : ""}</span><span /><button aria-label={"Disconnect " + ports[i]?.name} onClick={() => draw(letGo(graph, n.id, i))}>×</button></div>
+          : <LitEditor label={ports[i]?.name ?? ""} type={ports[i]?.type ?? "any"} choices={choicesFor(graph, n, i, cx)} value={x && "value" in x ? x.value : undefined} change={(v) => draw(setIn(graph, n.id, i, v === undefined ? { open: true } : { value: v }))} />}
+        {n.kind === "list" && isWire(x) && <label className="sg-check"><input type="checkbox" checked={!!x.all} onChange={(e) => draw(setIn(graph, n.id, i, { from: x.from, ...(x.port ? { port: x.port } : {}), ...(e.target.checked ? { all: true } : {}) }))} /> Take each thing in it</label>}
+        {extra}
+      </div>
+    );
+  };
+  return (
+    <>
+      {n.kind === "compare" && <label>Test<select aria-label="Test" value={n.op} onChange={(e) => to({ op: e.target.value as GraphNode["op"] })}>{Object.entries(OP_NAMES).map(([op, words]) => <option key={op} value={op}>first {words} second</option>)}</select></label>}
+      {n.kind === "read" && <label>Property{of?.length ? (
+        <select aria-label="Property" value={n.path?.join(".")} onChange={(e) => to({ path: e.target.value.split(".").filter(Boolean) })}><option value="">Choose…</option>
+          {n.path?.length && !of.some((p) => p.path.join(".") === n.path!.join(".")) ? <option value={n.path.join(".")}>{n.path.join(" · ")}</option> : null}
+          {of.map((p) => <option key={p.path.join(".")} value={p.path.join(".")}>{p.label}</option>)}</select>
+      ) : <input aria-label="Property" value={n.path?.join(".") ?? ""} maxLength={60} placeholder={isWire(n.in[0]) ? "Name of the property" : "Connect something first"} onChange={(e) => to({ path: e.target.value.replace(/[^\w.]/g, "").split(".").filter((p, i, all) => p || i === all.length - 1).slice(0, 6) })} />}</label>}
+      {n.kind === "branch" ? <>
+        {row(0)}
+        {n.cases!.map((c, i) => (
+          <div key={i} className="sg-case">
+            <small>When the value is</small>
+            <LitEditor label={"case " + (i + 1)} type="any" fixed choices={typeOf(graph, n.in[0], cx).choices} value={c} change={(v) => draw(setCases(graph, n.id, n.cases!.map((y, j) => (j === i ? v ?? null : y)), n.in.slice(2)))} />
+            {row(i + 2, n.cases!.length > 1 && <button onClick={() => draw(setCases(graph, n.id, n.cases!.filter((_, j) => j !== i), n.in.slice(2).filter((_, j) => j !== i)))}>Remove this case</button>)}
+          </div>
+        ))}
+        <button onClick={() => draw(setCases(graph, n.id, [...n.cases!, ""], [...n.in.slice(2), { open: true }]))}>＋ Add a case</button>
+        {row(1)}
+      </> : n.in.map((_, i) => row(i))}
+    </>
+  );
+}
+
+const KINDS: [string, string, Lit, (v: Lit) => boolean][] = [["number", "Number", 0, (v) => typeof v === "number"], ["text", "Text", "", (v) => typeof v === "string"], ["yes", "Yes", true, (v) => v === true], ["no", "No", false, (v) => v === false], ["nothing", "Nothing", null, (v) => v === null], ["empty", "Empty list", [], (v) => Array.isArray(v)]];
+/** A value written on an input nothing is connected to. */
+function LitEditor({ label, type, choices, value, change, fixed }: { label: string; type: string; choices?: string[]; value: Lit | undefined; change: (v: Lit | undefined) => void; fixed?: boolean }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  const offered = KINDS.filter(([k]) => (type === "any" ? !(fixed && k === "empty") : type === "int" ? k === "number" : type === "bool" ? k === "yes" || k === "no" : type.endsWith("[]") ? k === "empty" && value !== undefined : !["creature", "hazard", "item"].includes(type) && k === "text"));
+  if (!offered.length) return <p>Connect {type === "creature" ? "a creature" : "something"} to it.</p>;
+  const kind = value === undefined ? "" : KINDS.find(([, , , is]) => is(value))![0];
+  return (
+    <div className="sg-lit">
+      <select aria-label={"Value for " + label} value={kind} onChange={(e) => { setTyping(null); const k = KINDS.find(([x]) => x === e.target.value); change(k ? (k[0] === "text" && choices ? choices[0]! : k[2]) : undefined); }}>
+        {!fixed && <option value="">Connect a wire, or write…</option>}
+        {offered.map(([k, words]) => <option key={k} value={k}>{words}</option>)}
+      </select>
+      {typeof value === "number" && <input type="number" aria-label={label + " number"} value={typing ?? value} onChange={(e) => { setTyping(e.target.value); if (e.target.value !== "" && Number.isFinite(Number(e.target.value))) change(Number(e.target.value)); }} onBlur={() => setTyping(null)} />}
+      {typeof value === "string" && (choices ? <select aria-label={label + " choice"} value={value} onChange={(e) => change(e.target.value)}>{!choices.includes(value) && <option value={value}>{say(value)}</option>}{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        : <input aria-label={label + " text"} value={value} maxLength={100} onChange={(e) => change(e.target.value)} />)}
+    </div>
+  );
+}

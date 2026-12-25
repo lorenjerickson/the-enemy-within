@@ -1,0 +1,115 @@
+import type { ConditionDraft, ConditionGraph, ConditionView, ConditionVocabulary } from "@wanderlust/contracts";
+import { closes, contextOf, fits, insideOf, isOpenEnded, isWire, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
+import type { Scope } from "./loop-scope";
+
+export type Graph = ConditionGraph;
+export type { Context, GraphNode, In, Lit };
+const open: In = { open: true };
+
+export function conditionDraft(c?: ConditionView): ConditionDraft {
+  return c ? { name: c.name, inputs: c.inputs.map(({ id, name, type }) => ({ id, name, type })), graph: c.graph, examples: c.examples.map((e) => e.example) }
+    : { name: "", inputs: [{ id: "creature", name: "creature", type: "creature" }], examples: [],
+      graph: { nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "result", kind: "result", x: 900, y: 0, in: [open] }] } };
+}
+export const contextFor = (words: ConditionVocabulary, inputs: ConditionDraft["inputs"], id?: string) => contextOf(words, inputs, id);
+
+// ── What the panel offers ──
+
+export type Offer = { key: string; label: string; hint: string; group: string; node: Omit<GraphNode, "id" | "x" | "y"> };
+const offer = (group: string, label: string, hint: string, node: Omit<GraphNode, "id" | "x" | "y" | "in"> & { in: number }): Offer =>
+  ({ key: label, group, label, hint, node: { ...node, in: Array.from({ length: node.in }, () => open) } });
+const own: Offer[] = [
+  offer("Combine", "All of", "Yes when every test is yes", { kind: "all", in: 0 }),
+  offer("Combine", "At least one of", "Yes when any test is yes", { kind: "any", in: 0 }),
+  offer("Combine", "None of", "Yes when no test is yes. With one test, it means not", { kind: "none", in: 0 }),
+  offer("Compare and branch", "Compare", "Is, is not, more than, less than", { kind: "compare", op: "==", in: 2 }),
+  offer("Compare and branch", "Branch", "A different answer for each value", { kind: "branch", cases: [true], in: 3 }),
+  offer("Compare and branch", "If not set", "What to use when a value is missing", { kind: "else", in: 2 }),
+  offer("Math", "Add", "first + second", { kind: "calc", op: "+", in: 2 }),
+  offer("Math", "Subtract", "first − second", { kind: "calc", op: "-", in: 2 }),
+  offer("Math", "Multiply", "first × second", { kind: "calc", op: "*", in: 2 }),
+  offer("Math", "Divide", "first ÷ second", { kind: "calc", op: "/", in: 2 }),
+  offer("Values", "Read property", "One thing a creature, area or item holds", { kind: "read", path: [], in: 1 }),
+  offer("Values", "Look up", "The value a table holds for a word", { kind: "lookup", in: 2 }),
+  offer("Collections", "For each", "Takes a collection one item at a time", { kind: "each", item: "it", in: 1 }),
+  offer("Collections", "At least one item", "Ends a For each: yes when any item passes", { kind: "some", in: 2 }),
+  offer("Collections", "Every item", "Ends a For each: yes when all items pass", { kind: "every", in: 2 }),
+  offer("Collections", "No item", "Ends a For each: yes when none pass", { kind: "no", in: 2 }),
+  offer("Collections", "Filter", "Ends a For each: a list of the items that pass", { kind: "filter", in: 2 }),
+  offer("Collections", "How many", "Counts a collection", { kind: "count", in: 1 }),
+  offer("Collections", "Combine lists", "One collection from several places", { kind: "list", in: 0 }),
+];
+const GROUPS: Record<Block["group"], string> = { platform: "From the map", condition: "Conditions", filter: "Filters", system: "System formulas" };
+
+/** Every node a condition can use, by group. Itself isn't one, and nothing that rolls dice is. */
+export function offers(words: ConditionVocabulary, self?: string, query = ""): [string, Offer[]][] {
+  const q = query.trim().toLowerCase(), order = Object.values(GROUPS);
+  const blocks = words.blocks.filter((b) => b.fn !== self && !b.rolls).map((b): Offer => ({ key: b.fn, group: GROUPS[b.group], label: b.label,
+    hint: (b.inputs.map((i) => i.name).join(", ") || "no inputs") + (b.gives === "any" ? "" : " → " + typeName(b.gives)), node: { kind: "call", fn: b.fn, in: b.inputs.map(() => open) } }));
+  const out = new Map<string, Offer[]>();
+  for (const o of [...own, ...blocks.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.label.localeCompare(b.label))])
+    if ([o.label, o.hint, o.group].some((s) => s.toLowerCase().includes(q))) out.set(o.group, [...(out.get(o.group) ?? []), o]);
+  return [...out];
+}
+
+const TYPES: Record<string, string> = { int: "Number", bool: "Yes or no", text: "Text", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };
+export const typeName = (t: string): string => (t.endsWith("[]") ? typeName(t.slice(0, -2)) + "[]" : TYPES[t] ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
+
+// ── Changing the drawing ──
+
+type Change = { graph: Graph } | { problem: string };
+const put = (g: Graph, id: string, fn: (n: GraphNode) => GraphNode): Graph => ({ nodes: g.nodes.map((n) => (n.id === id ? fn(n) : n)) });
+export const change = put;
+export const setIn = (g: Graph, id: string, port: number, x: In): Graph => put(g, id, (n) => ({ ...n, in: port >= n.in.length ? [...n.in, x] : n.in.map((y, i) => (i === port ? x : y)) }));
+/** An input let go of: a node that takes any number has one fewer. */
+export const letGo = (g: Graph, id: string, port: number): Graph => put(g, id, (n) => ({ ...n, in: isOpenEnded(n) ? n.in.filter((_, i) => i !== port) : n.in.map((y, i) => (i === port ? open : y)) }));
+
+export function addNode(g: Graph, o: Offer, at: { x: number; y: number }): { graph: Graph; id: string } {
+  let i = g.nodes.length;
+  while (g.nodes.some((n) => n.id === "n" + i)) i++;
+  return { id: "n" + i, graph: { nodes: [...g.nodes, { ...structuredClone(o.node), id: "n" + i, x: Math.round(at.x), y: Math.round(at.y) }] } };
+}
+export const removeNode = (g: Graph, id: string): Graph => unwire({ nodes: g.nodes.filter((n) => n.id !== id) }, (x) => x.from === id);
+/** An input of the condition taken away, with what it fed. */
+export const removeInput = (g: Graph, input: string): Graph => unwire(g, (x) => x.port === input && x.from === g.nodes.find((n) => n.kind === "inputs")?.id);
+function unwire(g: Graph, gone: (x: { from: string; port?: string }) => boolean): Graph {
+  return { nodes: g.nodes.map((n) => { const lost = (x: In) => isWire(x) && gone(x); return !n.in.some(lost) ? n : { ...n, in: isOpenEnded(n) ? n.in.filter((x) => !lost(x)) : n.in.map((x) => (lost(x) ? open : x)) }; }) };
+}
+
+export function connect(g: Graph, cx: Context, from: string, out: string, to: string, port: number): Change {
+  const s = g.nodes.find((n) => n.id === from), t = g.nodes.find((n) => n.id === to);
+  if (!s || !t || s.kind === "result" || t.kind === "inputs") return { problem: "Drag from an output to an input." };
+  if (s === t || reaches(g, t.id, s.id)) return { problem: "That would make the graph go in a circle." };
+  if (closes(t) && port === 0 && s.kind !== "each") return { problem: "Connect a For each’s current to item." };
+  const x: In = { from, ...(s.kind === "inputs" ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
+  if (!fits(have, want, cx)) return { problem: `Connect compatible types: ${typeName(have)} cannot feed ${typeName(want)}.` };
+  return { graph: setIn(g, to, port, t.kind === "list" && have.endsWith("[]") ? { ...x, all: true } : x) };
+}
+
+/** A branch's cases, each with its own input. */
+export const setCases = (g: Graph, id: string, cases: Lit[], ins: In[]): Graph => put(g, id, (n) => ({ ...n, cases, in: [n.in[0]!, n.in[1]!, ...ins] }));
+
+// ── Showing it ──
+
+const OPS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most" };
+export const OP_NAMES = OPS;
+const written = (x?: In) => (x && "value" in x ? say(x.value) : undefined);
+export type Shown = { id: string; title: string; detail: string; inputs: { id: string; name: string; type: string; value?: string; open: boolean }[]; outputs: { id: string; name: string; type: string }[]; more: boolean };
+export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
+  const { inputs, output } = portsOf(n, cx), gives = typeOf(g, { from: n.id }, cx);
+  const path = n.kind === "read" ? cx.paths[typeOf(g, n.in[0], cx).type]?.find((p) => p.path.join(".") === n.path?.join("."))?.label ?? n.path?.join(" · ") : "";
+  return {
+    id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : "", more: isOpenEnded(n),
+    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: typeName(p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
+    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: typeName(i.type) })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: typeName(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
+  };
+}
+export type Wire = { id: string; source: string; target: string; sourceHandle: string; targetHandle: string };
+export const wiresOf = (g: Graph): Wire[] => g.nodes.flatMap((n) => n.in.flatMap((x, i) => (isWire(x) ? [{ id: `${n.id}:${i}`, source: x.from, target: n.id, sourceHandle: x.port ?? "out", targetHandle: "in:" + i }] : [])));
+/** What runs once for each item, drawn as one region. */
+export const loopsOf = (g: Graph, cx: Context): Scope[] => g.nodes.filter((n) => n.kind === "each").map((n) => ({ id: n.id, members: insideOf(g, n.id), label: "For each " + (typeOf(g, { from: n.id }, cx).type === "any" ? "item" : typeName(typeOf(g, { from: n.id }, cx).type).toLowerCase()) })).filter((s) => s.members.size);
+
+/** The words a written value can be, when what it's compared with has a list of them. */
+export function choicesFor(g: Graph, n: GraphNode, port: number, cx: Context): string[] | undefined {
+  return n.kind === "compare" ? typeOf(g, n.in[1 - port], cx).choices : undefined;
+}

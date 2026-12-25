@@ -1,4 +1,4 @@
-import type { FilterDraft, FilterView, ConditionDraft, ConditionTest, ConditionValue, ConditionView, ConditionVocabulary } from "@wanderlust/contracts";
+import type { FilterDraft, FilterView, ConditionTest, ConditionValue, ConditionVocabulary } from "@wanderlust/contracts";
 
 /** What a test can name where it stands: the inputs, and each list's "it". */
 export type Scope = { id: string; label: string; type: string }[];
@@ -6,11 +6,6 @@ type Vocabulary = Pick<ConditionVocabulary, "facts" | "formulas" | "paths">;
 
 export const empty: ConditionValue = { is: "path", root: "", path: [] };
 export const compare = (a: ConditionValue = empty): ConditionTest => ({ is: "compare", op: "==", a, b: { is: "number", value: 0 } });
-
-export function draftOf(c?: ConditionView): ConditionDraft {
-  return c ? { name: c.name, inputs: c.inputs.map(({ id, name, type }) => ({ id, name, type })), test: c.test, examples: c.examples.map((e) => e.example) }
-    : { name: "", inputs: [{ id: "creature", name: "creature", type: "creature" }], test: compare(), examples: [] };
-}
 
 export function filterDraftOf(f?: FilterView): FilterDraft {
   return f ? { name: f.name, inputs: f.inputs.map(({ id, name, type }) => ({ id, name, type })), list: f.list ?? empty, item: f.item, test: f.test, first: f.first, examples: f.examples.map((e) => e.example) }

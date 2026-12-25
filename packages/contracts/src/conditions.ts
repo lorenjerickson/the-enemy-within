@@ -36,6 +36,20 @@ const Test: z.ZodType<ConditionTest> = z.lazy(() => z.discriminatedUnion("is", [
   z.object({ is: z.literal("some"), list: Value, item: word, of: Test }),
 ]));
 
+/** A condition as a graph of nodes from its inputs to one yes or no. A wire names the node it comes from; anything else is a value written on the input. */
+const Lit = z.union([z.number().finite(), z.string().max(100), z.boolean(), z.null(), z.array(z.never()).max(0)]);
+const GraphIn = z.union([
+  z.object({ from: z.string().max(60), port: z.string().max(40).optional(), all: z.boolean().optional() }).strict(),
+  z.object({ value: Lit }).strict(), z.object({ open: z.literal(true) }).strict(),
+]);
+export const ConditionGraph = z.object({ nodes: z.array(z.object({
+  id: z.string().min(1).max(60), x: z.number().finite(), y: z.number().finite(), in: z.array(GraphIn).max(30),
+  kind: z.enum(["inputs", "result", "all", "any", "none", "compare", "calc", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "list", "call"]),
+  op: z.enum(["==", "!=", ">", ">=", "<", "<=", "+", "-", "*", "/"]).optional(), fn: word.optional(), item: word.optional(),
+  path: z.array(word).max(6).optional(), cases: z.array(Lit).max(20).optional(),
+})).max(200) });
+export type ConditionGraph = z.infer<typeof ConditionGraph>;
+
 /** What an example says, by what the test reads ("c.health.current"); anything unsaid is asked for, never assumed. */
 const Facts = z.record(z.string().max(300), z.union([z.number().finite(), z.string().max(100), z.boolean(), z.null()]));
 export const ConditionExample = z.object({ name: z.string().trim().min(1).max(100), facts: Facts, expect: z.boolean() });
@@ -52,7 +66,7 @@ export const ConditionResult = z.object({
 export type ConditionResult = z.infer<typeof ConditionResult>;
 
 const Input = z.object({ id: z.string().max(40), name: z.string().max(40), type: z.string().max(60) });
-export const ConditionDraft = z.object({ name: z.string().max(100), inputs: z.array(Input).max(8), test: Test.nullable(), examples: z.array(ConditionExample).max(40) });
+export const ConditionDraft = z.object({ name: z.string().max(100), inputs: z.array(Input).max(8), /** Null leaves the formula as it is. */ graph: ConditionGraph.nullable(), examples: z.array(ConditionExample).max(40) });
 export type ConditionDraft = z.infer<typeof ConditionDraft>;
 export const SaveCondition = z.object({ condition: ConditionDraft, revision: z.number().int().positive() });
 export const RemoveCondition = z.object({ revision: z.number().int().positive() });
@@ -61,8 +75,8 @@ export type TryCondition = z.infer<typeof TryCondition>;
 
 export const ConditionView = z.object({
   id: z.string(), name: z.string(), inputs: z.array(Input.extend({ canvas: z.string() })),
-  /** Null when the test has parts the canvas can't edit yet; `rows` always reads it. */
-  test: Test.nullable(), rows: z.array(z.object({ depth: z.number(), text: z.string() })),
+  /** Null when the formula has parts the canvas can't draw yet; `rows` always reads it. */
+  graph: ConditionGraph.nullable(), rows: z.array(z.object({ depth: z.number(), text: z.string() })),
   /** The platform itself uses it, so its inputs stay and it can't be removed. */
   platform: z.boolean(), usedBy: z.array(z.string()),
   examples: z.array(z.object({ example: ConditionExample, result: ConditionResult })),
@@ -89,11 +103,14 @@ export const FilterView = z.object({
 });
 export type FilterView = z.infer<typeof FilterView>;
 
-const Path = z.object({ path: z.array(z.string()), label: z.string(), type: z.string(), choices: z.array(z.string()).optional() });
+const Path = z.object({ path: z.array(z.string()), label: z.string(), type: z.string(), choices: z.array(z.string()).optional(), maybe: z.boolean().optional() });
+const Block = z.object({ fn: z.string(), label: z.string(), group: z.enum(["platform", "condition", "filter", "system"]), inputs: z.array(z.object({ name: z.string(), type: z.string() })), gives: z.string(), maybe: z.boolean().optional(), rolls: z.boolean().optional() });
 export const ConditionVocabulary = z.object({
   types: z.array(z.object({ id: z.string(), label: z.string(), canvas: z.string() })),
   facts: z.array(z.object({ fn: z.string(), label: z.string(), inputs: z.array(z.string()), gives: z.enum(["yesno", "number", "list"]), of: z.string().optional() })),
   formulas: z.array(z.object({ fn: z.string(), label: z.string(), inputs: z.array(z.string()), of: z.string().optional(), filter: z.boolean().optional(), first: z.boolean().optional() })),
   paths: z.record(z.string(), z.array(Path)),
+  /** What a condition's graph can use as one closed block. */
+  blocks: z.array(Block),
 });
 export type ConditionVocabulary = z.infer<typeof ConditionVocabulary>;

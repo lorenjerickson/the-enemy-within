@@ -4,13 +4,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ConditionDraft, Diagram, SaveDiagram, type ConditionView } from "@wanderlust/contracts";
 import { PieceList } from "../components/PieceList.tsx";
-import { callOf, draftOf, inputId, itemName } from "../lib/condition-test.ts";
+import { callOf, inputId, itemName } from "../lib/condition-test.ts";
+import { conditionDraft } from "../lib/condition-graph.ts";
 import { conditionConnection } from "../lib/conditions.ts";
 import { cardPresentation, conditionCard, prune, row, step } from "../lib/diagram.ts";
 import { editableDiagram } from "../lib/properties.ts";
 
 const view = (id: string, name: string, inputs: [string, string, string][], usedBy: string[] = []): ConditionView => ({ id, name, inputs: inputs.map(([id, type, canvas]) => ({ id, name: id, type, canvas })),
-  test: null, rows: [{ depth: 0, text: "a long test" }], platform: false, usedBy, examples: [] });
+  graph: null, rows: [{ depth: 0, text: "a long test" }], platform: false, usedBy, examples: [] });
 const sees = view("canSee", "Can see", [["viewer", "creature", "Creature"], ["target", "creature", "Creature"]]);
 
 test("a condition is one block: its inputs and a result, whatever its test holds, through a save and an edit", () => {
@@ -45,8 +46,8 @@ test("the Conditions tab lists each with what uses it, by name", () => {
   assert.match(html, /Search conditions/);
 });
 
-test("a new condition starts as something the form can send, and picks up inputs of the right type", () => {
-  assert.ok(ConditionDraft.safeParse(draftOf()).success);
+test("a new condition starts as a graph the form can send, and picks up inputs of the right type", () => {
+  assert.ok(ConditionDraft.safeParse(conditionDraft()).success);
   assert.equal(inputId("The 2nd area", []), "the2ndArea");
   assert.equal(inputId("creature", ["creature"]), "creature2");
   const scope = [{ id: "a", label: "a", type: "creature" }, { id: "b", label: "b", type: "creature" }, { id: "z", label: "z", type: "hazard" }];

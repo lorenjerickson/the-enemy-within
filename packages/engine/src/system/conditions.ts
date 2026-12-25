@@ -5,6 +5,7 @@
  * designer edits is what the rules run; `condition` on the formula adds its name, its inputs' types and its examples.
  */
 import { turnOfTheCentury } from "./bundles.ts";
+import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, typeOf, withLayout, type Block, type Graph, type Layout } from "./condition-graph.ts";
 import { asWords, idFrom, listName, listValues, nice, rulesOf } from "./designer.ts";
 import { parse, type Node } from "./expr.ts";
 import { exprText } from "./exprText.ts";
@@ -28,10 +29,11 @@ export type Test =
 export type Input = { id: string; name: string; type: string };
 export type Fact = number | string | boolean | null;
 export type ConditionExample = { name: string; facts: Record<string, Fact>; expect: boolean };
-export type ConditionDraft = { name: string; inputs: Input[]; test: Test | null; examples: ConditionExample[] };
+/** Drawn as a graph; `test` is how the older diagrams' inside/outside tests come in. Neither: the formula stays as it is. */
+export type ConditionDraft = { name: string; inputs: Input[]; graph?: Graph | null; test?: Test | null; examples: ConditionExample[] };
 export type Need = { key: string; words: string; answer: "yesno" | "number" | "text" | "count" | "set"; choices?: string[] };
 export type ConditionResult = { got: boolean | null; passes: boolean; need: Need | null; asked: Need[]; why?: string };
-export type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[] };
+export type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[]; layout?: Layout };
 /** A named piece of the system: what its formula is marked as. */
 export type Kind = "condition" | "filter";
 type Formula = { expr: string; read?: string; condition?: Meta; filter?: Meta };
@@ -56,6 +58,8 @@ const FACTS: Record<string, { label: string; inputs: string[]; gives: "yesno" | 
   effectsOn: { label: "effects on", inputs: ["creature"], gives: "list", of: "effectInstance", say: "the effects on {0}" },
   worn: { label: "items worn or held by", inputs: ["creature"], gives: "list", of: "item", say: "what {0} wears or holds" },
 };
+/** What each of a fact's inputs is, where its type alone doesn't say. */
+const FACT_INPUTS: Record<string, string[]> = { sees: ["viewer", "target"], isMelee: ["attacker", "target"], adjacent: ["creature", "other"], distance: ["creature", "other"], inView: ["creature", "viewers"], unspent: ["creature", "what"], modifiers: ["creature", "kind"], overlaps: ["area", "other area"] };
 const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most", "??": "or if not set", in: "is one of", "+": "plus", "-": "minus", "*": "times", "/": "divided by" };
 /** The platform calls these itself, so their inputs stay as it gives them. */
 const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]);
@@ -206,18 +210,19 @@ export function testNode(t: Test): Node {
 
 // ── What a test can use ──
 
-type Path = { path: string[]; label: string; type: string; choices?: string[] };
+type Path = { path: string[]; label: string; type: string; choices?: string[]; maybe?: boolean };
 
 /** What a creature, an item, a modifier and so on hold, as a test can read them. */
 export function pathsOf(b: Bundle): Record<string, Path[]> {
-  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; fields?: Record<string, { type?: string; values?: string[] }> }> }).kinds ?? {});
+  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; fields?: Record<string, { type?: string; values?: string[]; optional?: boolean }> }> }).kinds ?? {});
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(kinds[kind]?.fields ?? {}).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
     if (/^map<\s*attribute/.test(type)) return listValues(b, "attribute").map((a) => ({ path: [...path, a.replace(/ /g, "_")], label: a, type: "int" }));
-    if (SCALAR.has(type)) return [{ path, label, type }];
+    const maybe = f.optional || f.type?.endsWith("?") ? { maybe: true } : {};
+    if (SCALAR.has(type)) return [{ path, label, type, ...maybe }];
     const choices = type === "enum" ? f.values : listValues(b, type);
-    return [{ path, label, type: choices?.length ? "text" : "other", ...(choices?.length ? { choices } : {}) }];
+    return [{ path, label, type: choices?.length ? "text" : "other", ...maybe, ...(choices?.length ? { choices } : {}) }];
   });
   const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, read(k)]));
   // Rules read a character as a creature, so a creature offers what both hold.
@@ -228,7 +233,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   const lists = ["modifiers", ...Object.keys(formulas(b)).filter((s) => listOf(b, parse(formulas(b)[s]!.expr)) === "modifier").map((s) => parts(s).id)].join("|");
   for (const text of JSON.stringify([formulas(b), rulesOf(b)]).split('"')) for (const m of text.matchAll(new RegExp(`(?:${lists})\\([^()]*\\)\\.\\w+\\((\\w+) =>`, "g")))
     for (const r of text.matchAll(new RegExp(`\\b${m[1]}\\.(\\w+)`, "g"))) held.add(r[1]!);
-  out.modifier = [...held].sort().map((k) => ({ path: [k], label: asWords(k), type: k === "reaction" ? "bool" : k === "source" ? "someone" : "text" }));
+  out.modifier = [...held].sort().map((k) => ({ path: [k], label: asWords(k), type: k === "reaction" ? "bool" : k === "source" ? "someone" : "text", maybe: true }));
   return out;
 }
 
@@ -251,16 +256,42 @@ export function inputsOf(b: Bundle, sig: string): Input[] {
 export function vocabularyOf(b: Bundle) {
   const declared = new Set(declaredPlatformFunctions(b));
   const facts = Object.entries(FACTS).filter(([fn]) => declared.has(fn)).map(([fn, f]) => ({ fn, label: f.label, inputs: f.inputs, gives: f.gives, ...(f.of ? { of: f.of } : {}) }));
-  const marked = new Set(conditionSigs(b));
+  const marked = new Set(conditionSigs(b)), paths = pathsOf(b);
   return {
     types: [...TYPES.map(([id, label, canvas]) => ({ id, label, canvas })),
       ...["damageType", ...Object.entries((b.lists ?? {}) as Record<string, { mine?: boolean }>).filter(([, l]) => l.mine).map(([id]) => id)].map((id) => ({ id, label: typeName(b, id), canvas: typeName(b, id) }))],
-    facts, paths: pathsOf(b),
+    facts, paths, blocks: blocksOf(b, paths),
     formulas: Object.keys(formulas(b)).filter((s) => !marked.has(s)).map((s) => { 
       const p = parts(s), n = parse(formulas(b)[s]!.expr), filter = metaOf(b, s, "filter"), first = !!filter && pickOf(n)!.first, of = listOf(b, first ? pickOf(n)!.list : n, inputsOf(b, s));
       return { fn: p.id, label: filter?.name ?? nice(asWords(p.id)), inputs: filter ? inputsOf(b, s).map((i) => i.type) : p.params, ...(of ? { of } : {}), ...(filter ? { filter: true } : {}), ...(first ? { first } : {}) };
     }),
   };
+}
+/** Everything a graph can use as one closed block: the platform's facts, the system's conditions, filters and formulas, and what each gives. */
+export function blocksOf(b: Bundle, paths = pathsOf(b)): Block[] {
+  const declared = new Set(declaredPlatformFunctions(b)), made = new Map<string, Block>();
+  const norm = (t: string) => (t === "creatures" ? "creature[]" : t);
+  for (const [fn, f] of Object.entries(FACTS)) if (declared.has(fn)) made.set(fn, { fn, label: nice(f.label), group: "platform", gives: f.gives === "yesno" ? "bool" : f.gives === "number" ? "int" : f.of + "[]",
+    inputs: f.inputs.map((t, i) => ({ name: FACT_INPUTS[fn]?.[i] ?? (t === "hazard" ? "area" : t), type: norm(t) })) });
+  const all = formulas(b), rolls = (fn: string, seen: string[] = []): boolean => { const s = find(b, fn); return fn === "roll" || (!!s && !seen.includes(fn) && callsIn(parse(all[s]!.expr)).some((c) => rolls(c.fn, [...seen, fn]))); };
+  const block = (fn: string): Block | undefined => {
+    if (made.has(fn)) return made.get(fn);
+    const sig = find(b, fn);
+    if (!sig) return undefined;
+    const condition = metaOf(b, sig), filter = condition ? undefined : metaOf(b, sig, "filter"), n = parse(all[sig]!.expr), inputs = inputsOf(b, sig), first = filter && pickOf(n)!.first;
+    const out: Block = { fn, label: condition?.name ?? filter?.name ?? nice(asWords(fn)), group: condition ? "condition" : filter ? "filter" : "system", inputs: inputs.map((i) => ({ name: i.name, type: norm(i.type) })), gives: condition ? "bool" : "any", ...(rolls(fn) ? { rolls: true } : {}) };
+    made.set(fn, out); // before it's worked out, so one that calls itself ends
+    if (condition) return out;
+    const of = listOf(b, first ? pickOf(n)!.list : n, inputs);
+    if (of) Object.assign(out, first ? { gives: of, maybe: true } : { gives: of + "[]" });
+    else {
+      const g = graphOf(n, inputs.map((i) => i.id));
+      if (g) { const t = typeOf(g, g.nodes.at(-1)!.in[0], { inputs, block, paths }); out.gives = t.type; if (t.maybe) out.maybe = true; }
+    }
+    return out;
+  };
+  for (const s of Object.keys(all)) block(parts(s).id);
+  return [...made.values()];
 }
 const typeName = (b: Bundle, id: string) => (b.lists as Record<string, { name?: string }> | undefined)?.[id]?.name ?? listName(id);
 export const canvasType = (b: Bundle, type: string) => TYPES.find(([id]) => id === type)?.[2] ?? (type === "any" ? "Any" : typeName(b, type));
@@ -286,13 +317,12 @@ export const yesnoOf = (b: Bundle) => { const cs = namesOf(b, "condition"); retu
 
 export function conditionsOf(b: Bundle) {
   const called = names(b);
-  const yes = yesnoOf(b);
   return conditionSigs(b).map((sig) => {
     const { id, params } = parts(sig), meta = metaOf(b, sig)!, n = parse(formulas(b)[sig]!.expr);
     const inputs = params.map((p, i) => ({ id: p, name: meta.inputs[i]?.name ?? asWords(p), type: meta.inputs[i]?.type ?? "any" }));
-    const test = testOf(n, yes), examples = meta.examples ?? [];
+    const drawn = graphOf(n, params), examples = meta.examples ?? [];
     return {
-      id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), test, platform: PLATFORM_CALLS.has(id),
+      id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), graph: drawn && withLayout(drawn, meta.layout), platform: PLATFORM_CALLS.has(id),
       rows: rowsOf(n, called, Object.fromEntries(inputs.map((i) => [i.id, i.name]))),
       usedBy: conditionUsers(b, id), examples: examples.map((example) => ({ example, result: runConditionExample(b, id, example) })),
     };
@@ -313,8 +343,21 @@ const metaOfKind = metaOf;
 
 /** The system with this condition added (no id), or changed. */
 export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Saved {
-  return withPiece(b, "condition", draft, draft.test && (blank(draft.test) ? "blank" : testNode(draft.test)), (n) => !!testOf(n, () => true), id);
+  if (!draft.graph) return withPiece(b, "condition", draft, draft.test ? (blank(draft.test) ? "blank" : testNode(draft.test)) : null, () => true, id);
+  const graph = draft.graph, ids = draft.inputs.map((i) => i.id), paths = pathsOf(b), sig = id && find(b, id);
+  if (sig && metaOf(b, sig) && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
+  const problems = graphProblems(graph, contextOf({ blocks: blocksOf(b, paths), paths }, draft.inputs, id));
+  if (problems.length) return { ok: false, problems: problems.map((p) => p.text) };
+  let node: Node;
+  try { node = formulaOf(graph, new Set([...globals(b), ...ids])); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: ["This is too much for one condition. Move part of it into a condition of its own."] }; throw e; }
+  const next = withPiece(b, "condition", draft, node, () => true, id);
+  if (!next.ok) return next;
+  // Where the nodes stand is kept beside the formula, in the order the formula reads back.
+  const at = find(next.bundle, next.id)!, back = graphOf(parse(formulas(next.bundle)[at]!.expr), ids), layout = back && layoutOf(graph, back);
+  if (layout) formulas(next.bundle)[at]!.condition!.layout = layout;
+  return next;
 }
+const globals = (b: Bundle) => new Set([...Object.keys(formulas(b)).map((s) => parts(s).id), ...declaredPlatformFunctions(b), ...INTERPRETER_NAMES]);
 
 /** A condition or filter kept as the system's own formula: checked whole, as every system is. No test: it stays as it is. */
 export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; examples: object[] }, test: Node | "blank" | null, editable: (n: Node) => boolean, id?: string): Saved {
@@ -323,7 +366,7 @@ export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: 
   if (id && (!old || !metaOf(b, old))) return { ok: false, problems: [`There's no such ${kind} in this system.`] };
   if (!label) problems.push(`A ${kind} needs a name.`);
   if ([...namesOf(b, kind)].some(([k, v]) => k !== id && v.toLowerCase() === label.toLowerCase())) problems.push(`There's already a ${kind} called ${label}.`);
-  const global = new Set([...Object.keys(formulas(b)).map((s) => parts(s).id), ...declaredPlatformFunctions(b), ...INTERPRETER_NAMES]);
+  const global = globals(b);
   const ids = draft.inputs.map((i) => i.id);
   for (const i of draft.inputs) {
     if (!i.name.trim()) problems.push("Each input needs a name.");

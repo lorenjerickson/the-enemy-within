@@ -1,6 +1,6 @@
-import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView } from "@wanderlust/contracts";
-import { removeCondition, removeFilter, saveCondition, saveFilter, tryCondition, tryFilter } from "../app/condition-actions";
-import { draftOf, filterDraftOf, heldBy } from "../lib/condition-test";
+import type { ConditionView, FilterDraft, FilterResult, FilterView } from "@wanderlust/contracts";
+import { removeFilter, saveFilter, tryFilter } from "../app/condition-actions";
+import { filterDraftOf, heldBy } from "../lib/condition-test";
 import { PieceExamples } from "./PieceExamples";
 import { TestEditor, ValueEditor } from "./ConditionTest";
 import { PieceEditor, type EditorProps } from "./PieceEditor";
@@ -9,33 +9,6 @@ export function ConditionRows({ rows }: { rows: ConditionView["rows"] }) {
   return <ul className="sg-test-rows">{rows.map((r, i) => <li key={i} style={{ paddingLeft: r.depth * 14 }}>{r.text}</li>)}</ul>;
 }
 const Locked = ({ rows }: { rows: ConditionView["rows"] }) => <><ConditionRows rows={rows} /><p>This test has parts that can&apos;t be edited here yet.</p></>;
-const yesno = (v: boolean) => (v ? "yes" : "no");
-
-export function ConditionEditor(props: EditorProps<ConditionView>) {
-  const { system, piece } = props, locked = !!piece && !piece.test;
-  const sent = (d: ConditionDraft) => ({ ...d, test: locked ? null : d.test });
-  return (
-    <PieceEditor {...props} noun="condition" example="Is bloodied" first={draftOf(piece)} locked={locked}
-      save={(d, revision) => saveCondition(system.id, sent(d), revision, piece?.id)} remove={(revision) => removeCondition(system.id, piece!.id, revision)}>
-      {(draft, set, scope, usedBy) => <>
-        <small>True when</small>
-        {locked ? <Locked rows={piece!.rows} /> : draft.test && <TestEditor test={draft.test} scope={scope} system={system} self={piece?.id} change={(test) => set({ ...draft, test })} />}
-        {usedBy}
-        {draft.inputs.some((i) => i.type === "any") ? <p>Examples aren&apos;t available for this condition yet.</p> : (
-          <PieceExamples<ConditionDraft["examples"][number], ConditionResult> examples={draft.examples} test={JSON.stringify([draft.test, draft.inputs])} results={piece?.examples.map((e) => e.result) ?? []}
-            fresh={{ expect: true }} change={(examples) => set({ ...draft, examples })}
-            attempt={({ facts, expect }) => tryCondition(system.id, { ...(piece ? { id: piece.id } : {}), condition: { ...sent(draft), examples: [], name: draft.name.trim() || "New condition" }, facts, expect })}
-            expected={(e, change) => (
-              <select aria-label={"Expected answer for " + e.name} value={String(e.expect)} onChange={(x) => change({ ...e, expect: x.target.value === "true" })}>
-                <option value="true">Expect yes</option><option value="false">Expect no</option>
-              </select>
-            )} says={(r) => "the answer is " + yesno(!!r.got)} />
-        )}
-      </>}
-    </PieceEditor>
-  );
-}
-
 /** A filter: the list it picks from, the test each thing is put to, and whether every match comes back or the first. */
 export function FilterEditor(props: EditorProps<FilterView>) {
   const { system, piece } = props, locked = !!piece && !piece.test;
