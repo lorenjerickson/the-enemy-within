@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StudioSidebar, nextSidebarTab } from "../components/StudioSidebar.tsx";
+import { BackTo, StudioSidebar, nextSidebarTab } from "../components/StudioSidebar.tsx";
 
 test("the vertical sidebar exposes named icon tabs and keeps the inactive panels mounted", () => {
   const html = renderToStaticMarkup(createElement(StudioSidebar, { active: 0, setActive: () => {}, children: ["domain", "library", "conditions", "filters", "steps", "links"] }));
@@ -33,4 +33,10 @@ test("vertical tabs wrap and leave unrelated keys to the browser", () => {
   assert.equal(nextSidebarTab(1, "Home"), 0);
   assert.equal(nextSidebarTab(1, "End"), 5);
   assert.equal(nextSidebarTab(1, "Tab"), undefined);
+});
+
+test("the way back to a list is at the top of its own tab", () => {
+  const html = renderToStaticMarkup(createElement(StudioSidebar, { active: 1, setActive: () => {}, back: [null, createElement(BackTo, { list: "rules", go: () => {} })], children: ["domain", "steps"] }));
+  assert.match(html, /aria-labelledby="[^"]+-tab-1"><button class="sg-back">← Back to rules<\/button><h2>Rules<\/h2>steps/);
+  assert.equal(html.match(/sg-back/g)!.length, 1);
 });

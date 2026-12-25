@@ -21,9 +21,16 @@ export function nextSidebarTab(current: number, key: string, count = studioTabs.
   }
 }
 
-export function StudioSidebar({ children, active, setActive, tabs = studioTabs, name = "System design" }: {
+/** Every way back to a list looks and reads the same, and has the same place. */
+export function BackTo({ list, go }: { list: string; go: () => void }) {
+  return <button className="sg-back" onClick={go}>← Back to {list}</button>;
+}
+
+export function StudioSidebar({ children, active, setActive, back, tabs = studioTabs, name = "System design" }: {
   /** One for each tab. */
   children: ReactNode[];
+  /** The way back to a list, at the top of a tab: one for each that has one. */
+  back?: ReactNode[];
   tabs?: Tab[];
   name?: string;
   active: number;
@@ -56,6 +63,7 @@ export function StudioSidebar({ children, active, setActive, tabs = studioTabs, 
       {tabs.map(({ label }, i) => (
         <div role="tabpanel" key={i} id={prefix + "-panel-" + i}
           aria-labelledby={prefix + "-tab-" + i} hidden={active !== i}>
+          {back?.[i]}
           <h2>{label}</h2>
           {children[i]}
         </div>

@@ -327,6 +327,17 @@
   outline: 2px solid #ede7db;
   outline-offset: 1px;
 }
+.studio aside .sg-back {
+  margin: -6px 0 10px;
+  padding-left: 0;
+  color: #a7afba;
+}
+.sg-leaving {
+  margin-bottom: 14px;
+  padding: 8px;
+  border: 1px solid #e9a23b;
+  border-radius: 5px;
+}
 .sg-outline [role="treeitem"] {
   display: flex;
   gap: 4px;

@@ -24,7 +24,7 @@ import { EnumEditor } from "./EnumEditor";
 import { FieldTypePicker } from "./FieldTypePicker";
 import { CanvasControls } from "./CanvasControls";
 import { DiagramOutline, reveal } from "./DiagramOutline";
-import { StudioSidebar } from "./StudioSidebar";
+import { BackTo, StudioSidebar } from "./StudioSidebar";
 import { LoopBoundary } from "./LoopBoundary";
 import { loopScopes } from "../lib/loop-scope";
 import { actionDetail, type EffectDraft } from "../lib/diagram-actions";
@@ -572,7 +572,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           {busy ? "Saving…" : rules ? "Save rule" : "Save diagram"}
         </button>
       </nav>
-      <StudioSidebar active={shownTab} setActive={openTab}>
+      <StudioSidebar active={shownTab} setActive={openTab} back={[null, !listing && <BackTo list="rules" go={() => setListing(true)} />]}>
         <>
           {entityList()}
           <small>Enums</small>
@@ -594,7 +594,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} />
           {trapExample}
         </> : <>
-          <button onClick={() => setListing(true)}>← All rules</button>
           {entityList()}
           <EffectLibrary definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
             const library = doc.effects ?? [];

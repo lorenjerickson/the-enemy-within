@@ -13,7 +13,7 @@ import { edgeTypes, measure } from "./DiagramEdges";
 import { DiagramOutline, reveal } from "./DiagramOutline";
 import { LoopBoundary } from "./LoopBoundary";
 import { PieceExamples } from "./PieceExamples";
-import { outlineTab, StudioSidebar } from "./StudioSidebar";
+import { BackTo, outlineTab, StudioSidebar } from "./StudioSidebar";
 
 const mime = "application/x-wanderlust-graph-node";
 type Drawn = Node<{ shown: Shown; failing: boolean }>;
@@ -22,8 +22,8 @@ type Example = (ConditionDraft | FilterDraft)["examples"][number];
 type Drawing = { name: string; inputs: ConditionDraft["inputs"]; graph: Graph; examples: Example[] };
 export type CanvasProps = { kind: Kind; system: SystemView; revision: number; piece?: Piece; placed: boolean; close: () => void; saved: (revision: number, name?: string) => void; place: (p: Piece) => void };
 const WORDS = {
-  condition: { title: "Condition", tab: "Conditions", example: "Is bloodied", result: "The yes or no this condition gives. Every path to it has to end in one." },
-  filter: { title: "Filter", tab: "Filters", example: "Enemies nearby", result: "What this filter gives: a list of matches, or the first match. Every path to it has to end in the same one." },
+  condition: { title: "Condition", example: "Is bloodied", result: "The yes or no this condition gives. Every path to it has to end in one." },
+  filter: { title: "Filter", example: "Enemies nearby", result: "What this filter gives: a list of matches, or the first match. Every path to it has to end in the same one." },
 };
 
 /** One node: its inputs on the left, with any value written on them, and what it gives on the right. */
@@ -58,10 +58,12 @@ const nodeTypes = { graph: GraphCard };
 export function PieceCanvas(props: CanvasProps) {
   return <ReactFlowProvider>{props.piece && !props.piece.graph ? <Undrawn {...props} piece={props.piece} /> : <Composer {...props} />}</ReactFlowProvider>;
 }
+/** The way here, as in the header underneath. */
+const Path = ({ system }: { system: SystemView }) => <><a href="/systems">Systems</a> / <strong>{system.name}</strong> / </>;
 /** Written by hand with something the canvas has no node for: it can be read, not changed. */
-function Undrawn({ kind, piece, close }: CanvasProps & { piece: Piece }) {
-  return <div className="studio sg-composer" role="dialog" aria-label={piece.name}><nav><button onClick={close}>← {WORDS[kind].tab}</button><strong>{WORDS[kind].title} · {piece.name}</strong></nav>
-    <aside /><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This {kind} has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
+function Undrawn({ kind, system, piece, close }: CanvasProps & { piece: Piece }) {
+  return <div className="studio sg-composer" role="dialog" aria-label={piece.name}><nav><Path system={system} /><strong>{WORDS[kind].title} · {piece.name}</strong></nav>
+    <aside><BackTo list={kind + "s"} go={close} /></aside><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This {kind} has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
 }
 
 function Composer({ kind, system, revision, piece, placed, close, saved, place }: CanvasProps) {
@@ -165,18 +167,21 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
   }
   const title = piece?.name ?? "New " + kind, stuck = new Set(checked ? problems.map((p) => p.node) : []);
   const shape = JSON.stringify([{ nodes: graph.nodes.map(({ x: _x, y: _y, ...n }) => n) }, inputs]);
+  const back = <>
+    <BackTo list={kind + "s"} go={() => (dirty ? ask("close") : close())} />
+    {asking === "close" && <div role="group" aria-label="Unsaved changes" className="sg-leaving"><p role="alert">Leave without saving your changes?</p><button onClick={close}>Discard changes</button><button onClick={() => ask(null)}>Keep editing</button></div>}
+  </>;
   return (
     <div className="studio sg-composer" role="dialog" aria-label={words.title + ": " + title}>
       <nav>
-        <button onClick={() => (dirty ? ask("close") : close())}>← {words.tab}</button>
+        <Path system={system} />
         <strong ref={heading} tabIndex={-1}>{words.title} · {title}</strong>
         {piece && <button disabled={dirty} title={dirty ? "Save it first" : undefined} onClick={() => place(piece)}>Place on rule canvas</button>}
-        <span style={{ marginLeft: "auto" }}>{asking === "close" ? "Leave without saving your changes?" : dirty ? "Unsaved" : ""}</span>
-        {asking === "close" && <><button onClick={close}>Discard changes</button><button onClick={() => ask(null)}>Keep editing</button></>}
+        <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : ""}</span>
         <button disabled={!undo.current.length} onClick={() => { setDraft(undo.current.pop()!); tell(""); }}>↶ Undo</button>
         <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save " + kind}</button>
       </nav>
-      <StudioSidebar name={words.title + " design"} active={tab} setActive={setTab} tabs={[{ label: words.title + " nodes", path: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z" }, outlineTab]}>
+      <StudioSidebar name={words.title + " design"} active={tab} setActive={setTab} back={[back, back]} tabs={[{ label: words.title + " nodes", path: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z" }, outlineTab]}>
         <>
         <input aria-label="Search nodes" placeholder="Search nodes…" value={query} onChange={(e) => search(e.target.value)} />
         <p>Drag one onto the canvas, or press it to add it.</p>
