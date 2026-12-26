@@ -13,6 +13,7 @@
 import { rollDice, rollEach } from "../dice.ts";
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
+import { badEntry } from "./maps.ts";
 import { runningRules } from "./rule-graph.ts";
 
 export type Bundle = {
@@ -126,6 +127,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     };
     const visit = (e: Event, depth: number) => {
       if (depth > depthCap) throw new Error(`depth cap ${depthCap} passed at ${e.type}`);
+      const bad = badEntry(bundle as never, e);
+      if (bad) throw new Rejected({ rule: e.type, what: e.type, say: bad });
       out.push(e);
       opts.fold?.(e);
       for (const r of rulesFor(e.type)) {

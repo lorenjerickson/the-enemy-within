@@ -11,6 +11,7 @@ import { enumsOf } from "./enums.ts";
 import { parse, type Node } from "./expr.ts";
 import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
+import { mapOf } from "./maps.ts";
 import { INTERPRETER_NAMES, declaredPlatformFunctions, validateBundle } from "./validate.ts";
 
 export type Value =
@@ -219,6 +220,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(kinds[kind]?.fields ?? {}).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = f.name ? asWords(f.name) : path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
+    if (kinds[kind]?.drawn && mapOf(type)) return [{ path, label, type }];
     if (/^map<\s*attribute/.test(type)) return listValues(b, "attribute").map((a) => ({ path: [...path, a.replace(/ /g, "_")], label: a, type: "int" }));
     const maybe = f.optional || f.type?.endsWith("?") ? { maybe: true } : {};
     if (SCALAR.has(type)) return [{ path, label, type, ...maybe }];
@@ -498,8 +500,10 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
       if (typeof k !== "string") return undefined;
       if (k === "toString") return () => key;
       if (k === "valueOf") return () => t;
+      const map = mapOf(type);
+      if (map) { const at = `${key}['${k}']`; return paths[map.value] ? thing(at, map.value) : said(at, map.value, listValues(b, map.value)); }
       const path = [...at, k], known = (paths[type] ?? []).filter((p) => path.every((x, i) => p.path[i] === x)), leaf = known.find((p) => p.path.length === path.length);
-      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : leaf && paths[leaf.type] ? thing(`${key}.${k}`, leaf.type) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
+      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : leaf && (paths[leaf.type] || mapOf(leaf.type)) ? thing(`${key}.${k}`, leaf.type) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
     };
     // The interpreter reads only what a thing owns: everything is its own here, and asked for when it's read.
     const t: object = new Proxy({}, { getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true, writable: true, value: undefined }), get: (_, k) => answer(k) });

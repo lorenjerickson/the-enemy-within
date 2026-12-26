@@ -1,4 +1,5 @@
 import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
+import { mapOf } from "@wanderlust/engine/system/maps";
 import { closes, contextOf, fits, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
 
@@ -66,7 +67,7 @@ export function offers(words: ConditionVocabulary, self?: string, query = ""): [
 
 const TYPES: Record<string, string> = { int: "Number", bool: "Yes or no", text: "Text", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };
 /** A type in the designer's words: what the system calls it, if it's one of the system's own. */
-export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t.endsWith("[]") ? typeName(t.slice(0, -2), named) + "[]" : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
+export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t.endsWith("[]") ? typeName(t.slice(0, -2), named) + "[]" : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : mapOf(t) ? `Map of ${typeName(mapOf(t)!.key, named)} to ${typeName(mapOf(t)!.value, named)}` : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
 
 // ── Changing the drawing ──
 
@@ -117,9 +118,11 @@ export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   const named = (t: string) => typeName(t, cx.names);
   // A wired input is what's wired to it; what isn't known is still what the input takes.
   const wiredType = (x?: In) => { const t = isWire(x) ? typeOf(g, x, cx).type : "any"; return t.startsWith("any") ? undefined : named(t); };
+  // What a Look up is for is its map's key.
+  const map = n.kind === "lookup" ? mapOf(typeOf(g, n.in[0], cx).type) : undefined;
   return {
     id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
-    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives === "matches" ? (isWire(x) ? named(typeOf(g, x, cx).type) : "A list, or one") : wiredType(x) ?? named(p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
+    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives === "matches" ? (isWire(x) ? named(typeOf(g, x, cx).type) : "A list, or one") : wiredType(x) ?? named(map && i === 1 ? map.key : p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
     outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }

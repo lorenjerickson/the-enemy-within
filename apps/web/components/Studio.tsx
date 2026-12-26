@@ -19,7 +19,7 @@ import "@xyflow/react/dist/style.css";
 import "./studio.css";
 import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
-import { removalProblem, typeLines, typeTarget } from "../lib/field-types";
+import { matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
 import { EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
@@ -128,7 +128,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         const key = sectionKey(c.id, g);
         const folded = !rules && collapsed.includes(key);
         // Keep each wire on its own original handle, even in the compact heading.
-        const ports = folded ? rows.filter((r) => (g === "Relationships" ? r.ref : typeTarget(r))) : [];
+        const ports = folded ? rows.filter((r) => (g === "Relationships" ? r.ref : typeTargets(r).length)) : [];
         return (
           <section key={g} style={layout}>
             {rules ? <small>{g}</small> : (
@@ -154,7 +154,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               </div>
             )}
             {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
-              port={(r) => typeTarget(r) && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : <>
+              port={(r) => typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : <>
             {!folded && rows.map((r) => {
               const owner = doc.cards.find((t) => t.id === r.ref);
               const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
@@ -168,6 +168,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                       {event ? owner?.name + " · " + event.name : g === "Fields" ? fieldLabel(c, r) : r.name}
                     </b>
                     {origin && <div className="sg-muted">{origin}</div>}
+                    {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
                     {g === "Publishes" && r.type && <div className="sg-muted">{r.type}</div>}
                     {event && (
                       <button
@@ -190,7 +191,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     (rules && (g === "Publishes" || g === "Handles")) ||
                     (!rules && g === "Relationships")) &&
                     source(r.id)}
-                  {!rules && typeTarget(r) &&
+                  {!rules && typeTargets(r).length > 0 &&
                     <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />}
                 </div>
               );

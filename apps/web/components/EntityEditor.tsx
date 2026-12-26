@@ -1,9 +1,11 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { type Card, eventUsers, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
-import { PRIMITIVES } from "../lib/field-types";
-import { FieldTypePicker } from "./FieldTypePicker";
+import { matchUsers, PRIMITIVES } from "../lib/field-types";
+import { FieldTypePicker, MapParts } from "./FieldTypePicker";
 
+/** The longest type name that fits beside a name on a node; a longer one goes under it. */
+const SHORT = 9;
 type Edit = (fn: (c: Card, d: Diagram) => void) => void;
 
 /** A name typed on the node: it changes when they leave it or press Enter, so what's half typed is never anyone's name. */
@@ -34,7 +36,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
   const rows = card.rows.filter((r) => r.group === group);
   const remove = (r: Row) => {
-    const users = group === "Publishes" ? eventUsers(doc, r.id) : [];
+    const users = group === "Publishes" ? eventUsers(doc, r.id) : matchUsers(doc, r.id);
     if (users.length) return say(`${r.name} is used by ${users.join(" and ")}, so it can't be removed.`);
     edit((c) => { c.rows = c.rows.filter((x) => x.id !== r.id); });
   };
@@ -44,15 +46,20 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
     <div className="sg-edit">
       {rows.map((r) => (
         <Fragment key={r.id}>
-          <div className="sg-edit-row">
+          <div className={"sg-edit-row" + (group === "Fields" && r.fieldType?.kind !== "map" && r.type.length > SHORT ? " sg-long" : "")}>
             <NameInput label={(group === "Fields" ? "Field name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
-            {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
+            {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {
+              const users = matchUsers(doc, r.id);
+              if (users.length) return say(`${users.join(" and ")} matches its key to ${r.name}, so its type can't change. Choose another match there first.`);
+              edit((c, d) => fn(at(c, r.id), d));
+            }} />}
             <button type="button" className="nodrag" aria-label={"Remove " + r.name} onClick={() => remove(r)}>×</button>
             {port(r)}
           </div>
+          {group === "Fields" && <MapParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Publishes" && <>
             {partsOf(r).map((p, i, all) => (
-              <div key={i} className="sg-edit-row sg-part">
+              <div key={i} className={"sg-edit-row sg-part" + (p.type.length > SHORT ? " sg-long" : "")}>
                 <NameInput label={r.name + " carries · " + p.name} value={p.name} clean={(s) => s.replace(/[:,]/g, "")} change={(name) => parts(r, all.map((x, n) => (n === i ? { ...x, name } : x)))} />
                 <PartType doc={doc} part={p} label={r.name + " type · " + p.name} change={(type) => parts(r, all.map((x, n) => (n === i ? { ...x, type } : x)))} />
                 <button type="button" className="nodrag" aria-label={"Stop carrying " + p.name} onClick={() => parts(r, all.filter((_, n) => n !== i))}>×</button>

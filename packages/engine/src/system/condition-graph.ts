@@ -5,6 +5,7 @@
  * the same types and checks as the save.
  */
 import type { Node } from "./expr.ts";
+import { mapOf } from "./maps.ts";
 
 export type Lit = number | string | boolean | null | never[];
 /** What feeds an input: another node (and, from the first node, which input), a value written there, or nothing yet. */
@@ -107,7 +108,7 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
     case "branch": return same(n.in.slice(1).map(t));
     case "else": { const a = t(n.in[0]), b = t(n.in[1]); return b.type === "any[]" && a.type.endsWith("[]") ? { type: a.type } : { ...same([a, b]), maybe: b.maybe }; }
     case "read": { const p = pathAt(cx, t(n.in[0]).type, n.path); return p ? { type: p.type === "someone" ? "creature" : p.type, maybe: p.maybe, choices: p.choices } : any; }
-    case "lookup": return { type: t(n.in[0]).type === "speeds" ? "int" : "any", maybe: true };
+    case "lookup": { const from = t(n.in[0]).type, map = mapOf(from); return { ...known(map ? map.value : from === "speeds" ? "int" : "any"), maybe: true }; }
     case "each": { const l = t(n.in[0]).type; return { type: l.endsWith("[]") ? l.slice(0, -2) : "any" }; }
     case "filter": return { type: t(n.in[0]).type + "[]" };
     case "first": return { type: t(n.in[0]).type, maybe: true };
@@ -127,7 +128,7 @@ export function pathAt(cx: Context, type: string, path: string[] = []): Path | u
   return undefined;
 }
 // A type that's one of the system's lists of words is text.
-const isWord = (t: string, cx: Context) => !["int", "bool", "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !cx.paths[t];
+const isWord = (t: string, cx: Context) => !["int", "bool", "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !mapOf(t) && !cx.paths[t];
 export function fits(out: string, port: string, cx: Context): boolean {
   // An enum is all of its values, so only a Select takes it.
   if (port === "enum" || out.startsWith("enum<")) return port === "enum" && out.startsWith("enum<");
@@ -175,6 +176,10 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
     if (n.kind === "branch" && n.in.length !== (n.cases?.length ?? 0) + 2) add(n.id, `${name(n)} needs a value for each case.`);
     if (n.kind === "branch" && (!n.cases?.length || new Set(n.cases.map((c) => JSON.stringify(c))).size !== n.cases.length)) add(n.id, `${name(n)} needs cases that differ.`);
     if (n.kind === "branch" && n.cases?.includes("")) add(n.id, `${name(n)} has a case with no value yet.`);
+    if (n.kind === "lookup") {
+      const map = mapOf(typeOf(g, n.in[0], cx).type), by = typeOf(g, n.in[1], cx).type;
+      if (map && ![map.key, "text", "any"].includes(by)) add(n.id, `${name(n)}.for takes ${words(map.key)}, not ${words(by)}.`, 1);
+    }
     let loop: string | undefined;
     if (closes(n)) {
       const from = isWire(n.in[0]) ? byId.get(n.in[0].from) : undefined;
@@ -237,7 +242,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
   if (cx.gives === "yesno") ends(result[0]!.in[0], result[0]!, 0);
   for (const n of g.nodes) if (!used.has(n.id) && n.kind !== "inputs") add(n.id, `${name(n)} doesn't lead to Result. Connect it or remove it.`);
   return out;
-  function words(t: string): string { if (t.startsWith("enum<")) return "every value of an enum"; return t.endsWith("[]") ? "a list" : ({ int: "a number", bool: "a yes or no", text: "text", enum: "an enum", any: "something that may not be yes or no", other: "a value that isn't yes or no", creature: "a creature", hazard: "an area" } as Record<string, string>)[t] ?? `a ${cx.names[t] ?? t}`; }
+  function words(t: string): string { if (t.startsWith("enum<")) return "every value of an enum"; if (mapOf(t)) return "a map"; return t.endsWith("[]") ? "a list" : ({ int: "a number", bool: "a yes or no", text: "text", enum: "an enum", any: "something that may not be yes or no", other: "a value that isn't yes or no", creature: "a creature", hazard: "an area" } as Record<string, string>)[t] ?? `a ${cx.names[t] ?? t}`; }
 }
 
 // ── From the formula, and back ──

@@ -4,11 +4,14 @@ const key = z.string().min(1).max(128);
 const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
 // What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
-const fieldType = z.discriminatedUnion("kind", [
+const plainType = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("primitive"), name: z.enum(["Integer", "Text", "Boolean"]) }),
   z.object({ kind: z.literal("enum"), id: key }),
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
+// A map holds a value for an enum's values; `match` is the value's own field that has to be the key it's under.
+const fieldType = z.union([plainType, z.object({ kind: z.literal("map"), key, value: plainType, match: key.optional() })]);
+export type PlainType = z.infer<typeof plainType>;
 export type FieldType = z.infer<typeof fieldType>;
 const row = z.object({
   id: key,
@@ -198,7 +201,12 @@ function typeProblem(doc: Diagram): string | undefined {
       if ((c.kind === "enum") !== (r.group === "Values")) return "Only an enum holds values.";
       const t = r.fieldType;
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
-      if (t && t.kind !== "primitive" && cards.get(t.id)?.kind !== t.kind) return "A field's type is no longer on the canvas.";
+      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t ? [t] : [];
+      if (uses.some((u) => u.kind !== "primitive" && cards.get(u.id)?.kind !== u.kind)) return "A field's type is no longer on the canvas.";
+      if (t?.kind === "map" && t.match) {
+        const is = t.value.kind === "entity" ? cards.get(t.value.id)?.rows.find((x) => x.id === t.match)?.fieldType : undefined;
+        if (is?.kind !== "enum" || is.id !== t.key) return `${c.name}'s ${r.name} matches its key to a field that's gone or holds something else. Choose the match again.`;
+      }
       if (r.ref && cards.get(r.ref)?.kind === "enum") return "Use an enum as a field's type, not a relationship.";
     }
   }
