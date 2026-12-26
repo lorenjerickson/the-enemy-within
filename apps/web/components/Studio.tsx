@@ -911,6 +911,11 @@ function Inspector({
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
         card.operation === "Only if" ? <p>Connect a condition to “if”. What’s connected to “yes”, and everything after it, happens only when it’s true.</p> :
+        card.operation === "Position of" ? <p>Connect something on the map. It gives where that is; what needs it happens only when it’s on the map.</p> :
+        card.operation === "Feet between" ? <p>Connect two positions. It gives the feet between them in a straight line, rounded up.</p> :
+        card.operation === "Point toward" ? <p>The position so many feet from “from” toward the other one, never past it.</p> :
+        card.operation === "Point away" ? <p>The position so many feet from “from”, straight away from the other one.</p> :
+        card.operation === "Ask to move" ? <p>Asks the platform to move something to a position. Connect “at most” to limit how far, in feet. The platform finds the way.</p> :
         card.operation === "Make dice" ? <p>Connect how many dice, and how many sides each has. They become a Dice formula.</p> :
         card.operation === "Total" ? <p>Connect a list of Integers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :
         card.operation === "Join lists" ? <p>Connect two lists of the same thing. They become one, the first one’s before the second’s.</p> :

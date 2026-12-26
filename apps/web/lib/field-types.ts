@@ -5,7 +5,9 @@ import { type FieldType, lineage, type PlainType, typeUses } from "@wanderlust/c
 type Card = Diagram["cards"][number];
 type Row = Card["rows"][number];
 
-export const PRIMITIVES = ["Integer", "Text", "Boolean", "Dice formula"] as const;
+export const PRIMITIVES = ["Integer", "Text", "Boolean", "Dice formula", "Position"] as const;
+/** What a field or an event can be one of: the entities, and a position. */
+export const ONE_OF_POSITION = { id: "position", name: "Position" };
 
 /** The cards a field's type points to. */
 export function typeTargets(row: Row): string[] {
@@ -13,7 +15,7 @@ export function typeTargets(row: Row): string[] {
 }
 
 export function typeWords(doc: Diagram, t: FieldType): string {
-  const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? "";
+  const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? (id === ONE_OF_POSITION.id ? ONE_OF_POSITION.name : "");
   if (t.kind === "condition") return "Condition";
   if (t.kind === "list") return "List of " + typeWords(doc, t.of);
   return t.kind === "primitive" ? t.name : t.kind === "map" ? `Map of ${named(t.key)} to ${typeWords(doc, t.value)}` : t.kind === "oneOf" ? "One of " + (t.of.map(named).join(", ") || "…") : named(t.id);

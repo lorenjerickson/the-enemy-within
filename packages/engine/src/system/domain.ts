@@ -22,7 +22,7 @@ type Said = {
   uses: (kind: string, field?: string) => string[];
 };
 
-const WORDS: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula" };
+const WORDS: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position" };
 const CANVAS = Object.fromEntries(Object.entries(WORDS).map(([a, b]) => [b, a]));
 const plain = (s: string) => s.trim().toLowerCase();
 const and = (xs: string[]) => [...new Set(xs)].join(" and ");
@@ -91,9 +91,11 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
   /** What a word names: a drawn entity or enum, one that came with the system, or a plain type. */
   const typeOf = (word: string): string | undefined => {
     const choices = oneOfWords(word)?.map(typeOf);
-    if (choices) return choices.length > 1 && choices.every((c) => c && c in kinds) ? `oneOf<${choices.join(",")}>` : undefined;
+    if (choices) return choices.length > 1 && choices.every((c) => c && (c in kinds || c === "position")) ? `oneOf<${choices.join(",")}>` : undefined;
     const many = word.endsWith("[]"), w = plain(many ? word.slice(0, -2) : word);
-    const card = cards.find((c) => (c.kind === "entity" || c.list) && plain(c.name) === w);
+    const named = (same: (name: string) => boolean) => cards.find((c) => (c.kind === "entity" || c.list) && same(c.name)), exact = many ? word.slice(0, -2) : word;
+    // As it's written first, so an entity called "Dice Formula" isn't taken for the plain type.
+    const card = named((n) => n === exact) ?? (WORDS[exact] ? undefined : named((n) => plain(n) === w));
     const id = card ? card.list ?? card.id : Object.entries(kinds).find(([k, x]) => plain(x.name ?? k) === w)?.[0] ?? Object.entries(WORDS).find(([x]) => plain(x) === w)?.[1];
     return id && (many ? `list<${id}>` : id);
   };

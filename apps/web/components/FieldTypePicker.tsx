@@ -1,7 +1,7 @@
 import type { Diagram } from "@wanderlust/contracts";
 import type { FieldType, PlainType } from "@wanderlust/contracts/diagram";
 import type { Row } from "../lib/diagram";
-import { PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
+import { ONE_OF_POSITION, PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
 
 type Change = (fn: (row: Row, doc: Diagram) => void) => void;
 const cards = (doc: Diagram, kind: "enum" | "entity") => doc.cards.filter((c) => c.kind === kind);
@@ -24,7 +24,7 @@ function TypeSelect({ doc, type, words = "", label, more = [], change }: {
       {PRIMITIVES.map((p) => <option key={p} value={"primitive:" + p}>{p}</option>)}
       {more.includes("map") && <option value="map:" disabled={!cards(doc, "enum").length}>{cards(doc, "enum").length ? "Map" : "Map (add an enum for its keys first)"}</option>}
       {more.includes("list") && <option value="list:">List of…</option>}
-      {more.includes("oneOf") && <option value="oneOf:" disabled={cards(doc, "entity").length < 2}>One of…</option>}
+      {more.includes("oneOf") && <option value="oneOf:" disabled={!cards(doc, "entity").length}>One of…</option>}
       {more.includes("condition") && <option value="condition:">Condition</option>}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
@@ -75,8 +75,8 @@ export function OneOfParts({ doc, row, change }: { doc: Diagram; row: Row; chang
   const list = row.fieldType?.kind === "list", t = row.fieldType?.kind === "list" ? row.fieldType.of : row.fieldType;
   if (t?.kind !== "oneOf") return null;
   const set = (of: string[]) => change((r, d) => setFieldType(d, r, list ? { kind: "list", of: { kind: "oneOf", of } } : { kind: "oneOf", of }));
-  const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? "";
-  return <ChoiceRows of={t.of.map((id) => ({ id, name: named(id) }))} all={cards(doc, "entity")} label={row.name} set={set} />;
+  const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? (id === ONE_OF_POSITION.id ? ONE_OF_POSITION.name : "");
+  return <ChoiceRows of={t.of.map((id) => ({ id, name: named(id) }))} all={[ONE_OF_POSITION, ...cards(doc, "entity")]} label={row.name} set={set} />;
 }
 
 type Choice = { id: string; name: string };

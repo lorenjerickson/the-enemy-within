@@ -5,12 +5,12 @@ const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
 // What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
 const plainType = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("primitive"), name: z.enum(["Integer", "Text", "Boolean", "Dice formula"]) }),
+  z.object({ kind: z.literal("primitive"), name: z.enum(["Integer", "Text", "Boolean", "Dice formula", "Position"]) }),
   z.object({ kind: z.literal("enum"), id: key }),
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
 // A map holds a value for an enum's values; `match` is the value's own field that has to be the key it's under.
-// One of several entities; what it holds says which.
+// One of several entities, or a "position"; what it holds says which.
 const oneOfType = z.object({ kind: z.literal("oneOf"), of: z.array(key).max(50) });
 // Each thing brings the condition itself, and what it needs to know: neither is known here.
 const conditionType = z.object({ kind: z.literal("condition") });
@@ -23,7 +23,7 @@ export type FieldType = z.infer<typeof fieldType>;
 /** The enums and entities a field's type is made of. */
 export const typeUses = (t: FieldType | undefined): { kind: "enum" | "entity"; id: string }[] =>
   !t || t.kind === "primitive" || t.kind === "condition" ? [] : t.kind === "map" ? [{ kind: "enum", id: t.key }, ...typeUses(t.value)]
-    : t.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity", id })) : t.kind === "list" ? typeUses(t.of) : [t];
+    : t.kind === "oneOf" ? t.of.filter((id) => id !== "position").map((id) => ({ kind: "entity", id })) : t.kind === "list" ? typeUses(t.of) : [t];
 const row = z.object({
   id: key,
   name: label,

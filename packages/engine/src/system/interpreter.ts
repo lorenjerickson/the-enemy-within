@@ -14,6 +14,7 @@ import { addDice, diceFrom, rollDice, rollEach, takeDice, throwDice } from "../d
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
 import { badEntry, filled, isA } from "./maps.ts";
+import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
 
 export type Bundle = {
@@ -25,7 +26,7 @@ export type Bundle = {
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
 };
-type Step = { change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { /** Asks the platform to move this thing `to` a position, by at most so many feet. */ move?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
@@ -90,7 +91,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     clamp: (v: number, o: { min?: number; max?: number }) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v)),
     roll, kept: (faces: number[], mode: string) => (mode === "advantage" ? Math.max(faces[0], faces[1]) : mode === "disadvantage" ? Math.min(faces[0], faces[1]) : faces[0]),
     lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression, equipment: bundle.equipment, moving: bundle.moving,
-    filled, addDice, takeDice, diceFrom,
+    filled, addDice, takeDice, diceFrom, positionOf, feetBetween, pointToward, pointAway,
     // Which entity a thing is: yes or no, and the thing as that entity, or nothing.
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
@@ -106,7 +107,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => { const v = evaluate(x, scope); return v && typeof v === "object" && "name" in v ? String((v as { name: unknown }).name) : String(v ?? ""); });
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "move"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -229,6 +230,12 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               const from = typeof set === "boolean" ? !!was : Number(was ?? 0);
               const to = typeof set === "boolean" ? set : s.to !== undefined ? Number(set) : Number(from) + Number(evaluate(s.by ?? "0", here));
               visit({ type: "ValueChanged", thing, value, from, to, told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
+            }
+            // Asked, not done: getting there, by which way and how far it can, is the platform's.
+            // A limit that's connected but comes to nothing (no such speed) isn't "no limit": nothing is asked.
+            if (s.move) {
+              const thing = evaluate(s.move, here), to = evaluate(s.to!, here), atMost = s.by === undefined ? null : evaluate(s.by, here) ?? null;
+              if (thing && to && (s.by === undefined || atMost !== null)) visit({ type: "MoveAsked", thing, to, atMost, by: r.id }, depth + 1);
             }
             if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);
           }

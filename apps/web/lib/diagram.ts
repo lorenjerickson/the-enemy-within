@@ -3,7 +3,7 @@ import { isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { editableDiagram, syncProperties } from "./properties";
-import { listWords, PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
+import { listWords, ONE_OF_POSITION, PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
 import type { ConditionView, FilterView, FormulaView, Diagram, SystemView } from "@wanderlust/contracts";
 export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
@@ -36,10 +36,15 @@ export const shapes: Record<string, [string, string]> = {
   "Is a": ["thing:Any", "is:Boolean,as:Any"],
   Constant: ["", "value:Integer"],
   "Only if": ["when:Signal,if:Boolean", "yes:Signal"],
+  "Position of": ["thing:Any", "position:Position"],
+  "Feet between": ["from:Position,to:Position", "feet:Integer"],
+  "Point toward": ["from:Position,toward:Position,feet:Integer", "position:Position"],
+  "Point away": ["from:Position,away from:Position,feet:Integer", "position:Position"],
+  "Ask to move": ["when:Signal,if:Boolean,thing:Any,to:Position,at most:Integer", "asked:Signal"],
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
-const TYPE_NAMES: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula", character: "Creature", creature: "Creature" };
+const TYPE_NAMES: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", character: "Creature", creature: "Creature" };
 export function ports(group: "Inputs" | "Outputs", spec: string) {
   return partsIn(spec).map(({ name, type }) => row(group, name, TYPE_NAMES[type] ?? (type || "Any")));
 }
@@ -101,7 +106,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
     }
   // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
   const doc: Diagram = { version: 1, cards, wires: [] };
-  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula" };
+  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position" };
   let y = 0;
   for (const r of cards.flatMap((c) => c.rows)) {
     if (r.group !== "Fields") continue;
@@ -167,10 +172,10 @@ export function setPublish(doc: Diagram, card: Card, owner: Card, event: Row) {
 export type Part = { name: string; type: string };
 export const partsOf = (event: Row): Part[] => partsIn(event.type);
 /** The entities an Is a can ask for: the kinds of what's connected, or the ones it can be one of. */
-export function isaChoices(doc: Diagram, c: Card): Card[] {
+export function isaChoices(doc: Diagram, c: Card): { id: string; name: string }[] {
   const w = doc.wires.find((w) => w.target === c.id), type = (w && doc.cards.find((o) => o.id === w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "";
   const from = oneOfWords(type) ?? [type];
-  return doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)));
+  return [...(from.length > 1 && from.includes(ONE_OF_POSITION.name) ? [ONE_OF_POSITION] : []), ...doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)))];
 }
 /** Why something can't be connected to one of the steps that take several types, or nothing. */
 export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): string | undefined {
@@ -286,7 +291,7 @@ export function prune(doc: Diagram) {
     if (c.operation === "Is a") {
       const from = given(c, 0);
       if (from && !isaChoices(doc, c).some((o) => o.id === c.isa)) delete c.isa;
-      c.rows[2].type = doc.cards.find((o) => o.id === c.isa)?.name ?? "Any";
+      c.rows[2].type = (c.isa === ONE_OF_POSITION.id ? ONE_OF_POSITION : doc.cards.find((o) => o.id === c.isa))?.name ?? "Any";
     }
   }
   for (const c of doc.cards.filter((c) => c.action === "write" && c.rows.length === 5)) c.rows[3].type = c.mutation?.type ?? "Any";

@@ -67,3 +67,8 @@ export const collect = (id: string, of: string) => step(id, "Collect", [inp(id +
 export const values = (id: string, name: string, ...of: string[]): Drawn => ({ id, name, kind: "enum", position: { x: 0, y: 0 }, rows: of.map((v) => ({ id: id + v, group: "Values", name: v, type: "" })) });
 export const mapOf = (id: string, name: string, key: [string, string], value: [string, string], more: object = {}): Row => field(id, name, `Map of ${key[1]} to ${value[1]}`, { kind: "map", key: key[0], value: { kind: "entity", id: value[0] }, ...more });
 export const listOf = (id: string, name: string, of: string, words: string): Row => field(id, name, "List of " + words, { kind: "list", of: { kind: "entity", id: of } });
+export const where = (id: string) => step(id, "Position of", [inp(id + ".thing", "thing", "Any"), out(id + ".position", "position", "Position")]);
+export const apart = (id: string) => step(id, "Feet between", [inp(id + ".from", "from", "Position"), inp(id + ".to", "to", "Position"), out(id + ".feet", "feet", "Integer")]);
+/** "toward", or "away from", another position. */
+export const pointing = (id: string, way: "toward" | "away from") => step(id, way === "toward" ? "Point toward" : "Point away", [inp(id + ".from", "from", "Position"), inp(id + ".other", way, "Position"), inp(id + ".feet", "feet", "Integer"), out(id + ".position", "position", "Position")]);
+export const askMove = (id: string) => step(id, "Ask to move", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".thing", "thing", "Any"), inp(id + ".to", "to", "Position"), inp(id + ".most", "at most", "Integer"), out(id + ".asked", "asked", "Signal")]);

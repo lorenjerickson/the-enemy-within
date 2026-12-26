@@ -140,7 +140,7 @@ export function pathAt(cx: Context, type: string, path: string[] = []): Path | u
   return undefined;
 }
 // A type that's one of the system's lists of words is text.
-const isWord = (t: string, cx: Context) => !["int", "bool", DICE, "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !mapOf(t) && !oneOf(t) && !cx.paths[t];
+const isWord = (t: string, cx: Context) => !["int", "bool", DICE, "position", "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !mapOf(t) && !oneOf(t) && !cx.paths[t];
 export function fits(out: string, port: string, cx: Context): boolean {
   // An enum is all of its values, so only a Select takes it.
   if (port === "enum" || out.startsWith("enum<")) return port === "enum" && out.startsWith("enum<");
@@ -154,7 +154,7 @@ export const takes = (kind: GraphKind, out: string, port: string, cx: Context) =
 /** What an Is a can ask of something: the entities it can be one of, and their kinds. */
 export const canBe = (type: string, cx: Context): string[] => {
   const from = oneOf(type) ?? [type];
-  return Object.keys(cx.paths).filter((id) => id !== type && lineage((t) => cx.parents?.[t], id).some((t) => from.includes(t)));
+  return [...Object.keys(cx.paths), "position"].filter((id) => id !== type && lineage((t) => cx.parents?.[t], id).some((t) => from.includes(t)));
 };
 /** The nodes between a For each and what closes it. */
 export function insideOf(g: Graph, each: string): Set<string> {
@@ -245,7 +245,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
   }
   if (cx.gives === "matches") {
     follow(result[0]!.in[0], result[0]!, 0);
-    const isList = (t: string) => t.endsWith("[]"), picked = (e: End) => e.t.blank || (isList(e.t.type) ? e.t.type !== "any[]" : !["int", "bool", "text", "diceFormula", "any", "other", "speeds"].includes(e.t.type) && (!!cx.paths[e.t.type] || e.node?.kind === "first" || e.node?.kind === "call"));
+    const isList = (t: string) => t.endsWith("[]"), picked = (e: End) => e.t.blank || (isList(e.t.type) ? e.t.type !== "any[]" : !["int", "bool", "text", "diceFormula", "position", "any", "other", "speeds"].includes(e.t.type) && (!!cx.paths[e.t.type] || e.node?.kind === "first" || e.node?.kind === "call"));
     const lead = found.find((e) => !e.t.blank && picked(e));
     for (const e of found) {
       const where = `${name(e.at)}.${portsOf(e.at, cx).inputs[e.port]?.name ?? ""}`, node = e.node && e.node.kind !== "inputs" && e.node.kind !== "each" ? e.node.id : e.at.id, gets = e.t.blank ? say(e.value!) : words(e.t.type);
@@ -281,7 +281,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
   if (cx.gives === "yesno") ends(result[0]!.in[0], result[0]!, 0);
   for (const n of g.nodes) if (!used.has(n.id) && n.kind !== "inputs") add(n.id, `${name(n)} doesn't lead to Result. Connect it or remove it.`);
   return out;
-  function words(t: string): string { if (t.startsWith("enum<")) return "every value of an enum"; if (mapOf(t)) return "a map"; if (oneOf(t)) return "one of several entities"; return t.endsWith("[]") ? "a list" : ({ int: "a number", amount: "a number or a Dice formula", diceFormula: "a Dice formula", bool: "a yes or no", text: "text", enum: "an enum", any: "something that may not be yes or no", other: "a value that isn't yes or no", creature: "a creature", hazard: "an area" } as Record<string, string>)[t] ?? `a ${cx.names[t] ?? t}`; }
+  function words(t: string): string { if (t.startsWith("enum<")) return "every value of an enum"; if (mapOf(t)) return "a map"; if (oneOf(t)) return "one of several entities"; return t.endsWith("[]") ? "a list" : ({ int: "a number", amount: "a number or a Dice formula", diceFormula: "a Dice formula", position: "a position", bool: "a yes or no", text: "text", enum: "an enum", any: "something that may not be yes or no", other: "a value that isn't yes or no", creature: "a creature", hazard: "an area" } as Record<string, string>)[t] ?? `a ${cx.names[t] ?? t}`; }
 }
 
 // ── From the formula, and back ──

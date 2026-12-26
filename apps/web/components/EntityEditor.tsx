@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
-import { matchUsers, PRIMITIVES } from "../lib/field-types";
+import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
 import { ChoiceRows, FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
 
@@ -31,7 +31,7 @@ function PartType({ doc, type, label, list, change }: { doc: Diagram; type: stri
       {!known.includes(type) && !(list && (isList(type) || oneOfWords(type))) && <option value={type} disabled>{type || "Choose a type"}</option>}
       {PRIMITIVES.map((p) => <option key={p}>{p}</option>)}
       {list && <option value="[]">List of…</option>}
-      {list && <option value="One of" disabled={names("entity").length < 2}>One of…</option>}
+      {list && <option value="One of" disabled={!names("entity").length}>One of…</option>}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
     </select>
@@ -75,7 +75,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
               </div>
               {isList(p.type) && <label className="sg-map-part sg-part"><span>of</span>
                 <PartType doc={doc} type={p.type.slice(0, -2)} label={r.name + " list of · " + p.name} change={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: of + "[]" } : x)))} /></label>}
-              {oneOfWords(p.type) && <ChoiceRows of={oneOfWords(p.type)!.map((id) => ({ id, name: id }))} all={doc.cards.filter((c) => c.kind === "entity").map((c) => ({ id: c.name, name: c.name }))} label={p.name}
+              {oneOfWords(p.type) && <ChoiceRows of={oneOfWords(p.type)!.map((id) => ({ id, name: id }))} all={[ONE_OF_POSITION, ...doc.cards.filter((c) => c.kind === "entity")].map((c) => ({ id: c.name, name: c.name }))} label={p.name}
                 set={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: "One of " + of.join(", ") } : x)))} />}
               </Fragment>
             ))}

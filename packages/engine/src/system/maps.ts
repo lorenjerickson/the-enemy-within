@@ -6,6 +6,7 @@
  * A field can hold a condition, written `condition`: each thing brings its own.
  */
 import { isDice } from "../dice.ts";
+import { isPosition } from "./position.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { aThing } from "./phrases.ts";
 
@@ -37,7 +38,7 @@ export function badEntry(system: System, event: { type: string; [k: string]: unk
   const declared = system.events?.[event.type];
   if (!declared?.drawn) return undefined;
   const kinds = system.kinds ?? {}, values = (id: string) => { const v = system.lists?.[id]?.values; return Array.isArray(v) ? v as unknown[] : []; };
-  const named = (id: string) => kinds[id]?.name ?? id, other = (thing: unknown, entity: string) => says(thing) !== undefined && !isA(system, thing, entity);
+  const named = (id: string) => kinds[id]?.name ?? (id === "position" ? "Position" : id), other = (thing: unknown, entity: string) => says(thing) !== undefined && !isA(system, thing, entity);
   const carried = [...Object.entries(declared.roles ?? {}).map(([k, r]) => [k, r.kind]), ...Object.entries(declared.fields ?? {}).map(([k, t]) => [k, /^list<(.+)>$/.exec(String(t))?.[1] ?? ""])] as [string, string][];
   for (const [name, type] of Object.entries(declared.fields ?? {})) {
     const of = /^list<(.+)>$/.exec(String(type))?.[1], choices = oneOf(String(type)), where = `“${declared.phrase}”: ${name}`;
@@ -73,9 +74,9 @@ export function badEntry(system: System, event: { type: string; [k: string]: unk
   }
   /** Whether a value is one of a plain type, an enum or an entity. */
   function fits(type: string, value: unknown): boolean {
-    return kinds[type] ? !!value && typeof value === "object" && !Array.isArray(value) && !other(value, type) : type === "int" ? Number.isInteger(value) : type === "bool" ? typeof value === "boolean" : type === "text" ? typeof value === "string" : type === "diceFormula" ? isDice(value) : values(type).includes(value);
+    return kinds[type] ? !!value && typeof value === "object" && !Array.isArray(value) && !other(value, type) : type === "int" ? Number.isInteger(value) : type === "bool" ? typeof value === "boolean" : type === "text" ? typeof value === "string" : type === "diceFormula" ? isDice(value) : type === "position" ? isPosition(value) : values(type).includes(value);
   }
-  function one(type: string) { return kinds[type] ? `one ${named(type)}` : { int: "a whole number", bool: "a yes or no", text: "text", diceFormula: "a dice formula" }[type] ?? `one of ${system.lists?.[type]?.name ?? type}'s values`; }
+  function one(type: string) { return kinds[type] ? `one ${named(type)}` : { int: "a whole number", bool: "a yes or no", text: "text", diceFormula: "a dice formula", position: "a position" }[type] ?? `one of ${system.lists?.[type]?.name ?? type}'s values`; }
   function badMap(map: { key: string; value: string }, held: unknown, field: Field, where: string): string | undefined {
     const list = system.lists?.[map.key]?.name ?? map.key;
     if (typeof held !== "object" || Array.isArray(held)) return `${where} has to be a map.`;

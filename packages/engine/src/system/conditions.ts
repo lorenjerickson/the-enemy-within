@@ -67,8 +67,15 @@ const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is 
 /** The platform calls these itself, so their inputs stay as it gives them. It does without "isDown" in a system that has none. */
 const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]), PLATFORM_NEEDS = new Set(["blocksWalking", "zoneStops", "zoneOnce"]);
 /** An input's type, and how the canvas names it. */
-const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"]];
-const SCALAR = new Set(["int", "text", "bool", "diceFormula"]);
+const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"], ["position", "Position", "Position"]];
+const SCALAR = new Set(["int", "text", "bool", "diceFormula", "position"]);
+/** What anything can work out from where things are (position.ts), in any system. */
+const PLACES: Record<string, { label: string; inputs: [string, string][]; gives: string; say: string }> = {
+  positionOf: { label: "Position of", inputs: [["thing", "any"]], gives: "position", say: "where {0} is" },
+  feetBetween: { label: "Feet between", inputs: [["from", "position"], ["to", "position"]], gives: "int", say: "the feet from {0} to {1}" },
+  pointToward: { label: "Point toward", inputs: [["from", "position"], ["toward", "position"], ["feet", "int"]], gives: "position", say: "{2} feet from {0} toward {1}" },
+  pointAway: { label: "Point away", inputs: [["from", "position"], ["away from", "position"], ["feet", "int"]], gives: "position", say: "{2} feet from {0} away from {1}" },
+};
 
 export const formulas = (b: Bundle) => ((b as unknown as { formulas?: Record<string, Formula> }).formulas ?? {});
 export const parts = (sig: string) => { const m = /^(\w+)\(([^)]*)\)$/.exec(sig); return { id: m?.[1] ?? sig, params: (m?.[2] ?? "").split(",").map((p) => p.trim()).filter(Boolean) }; };
@@ -114,6 +121,7 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
       if (fn === "takeDice") return args(n.args).join(" minus ");
       if (fn === "diceFrom") return args(n.args).join(" dice of ") + " sides";
       if (fn === "here" || fn === "filled") return args(n.args)[0] ?? "here";
+      if (PLACES[fn]) return fill(PLACES[fn].say, args(n.args));
       const cond = called.get(fn);
       return FACTS[fn] ? fill(FACTS[fn].say, args(n.args)) : `${cond ? `“${cond}”` : asWords(fn)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;
     }
@@ -243,7 +251,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   });
   const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, read(k)]));
   // What the designer drew: an entity of their own, and the fields they gave the system's.
-  const cards = drawnCards(b), scalar: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula" };
+  const cards = drawnCards(b), scalar: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position" };
   for (const c of cards.filter((x) => x.kind === "entity" && !kinds[x.id]?.drawn)) {
     const mine = out[c.id] ??= [], known = new Set(mine.flatMap((p) => [...p.path, p.label]));
     for (const r of c.rows.filter((x) => x.group === "Fields" || x.group === "Attributes")) {
@@ -305,6 +313,7 @@ export function blocksOf(b: Bundle, paths = pathsOf(b)): Block[] {
   for (const [fn, f] of Object.entries(FACTS)) if (declared.has(fn)) made.set(fn, { fn, label: nice(f.label), group: "platform", gives: f.gives === "yesno" ? "bool" : f.gives === "number" ? "int" : f.of + "[]",
     inputs: f.inputs.map((t, i) => ({ name: FACT_INPUTS[fn]?.[i] ?? (t === "hazard" ? "area" : t), type: norm(t) })) });
   made.set("diceFrom", { fn: "diceFrom", label: "Make dice", group: "math", inputs: [{ name: "count", type: "int" }, { name: "sides", type: "int" }], gives: "diceFormula" });
+  for (const [fn, p] of Object.entries(PLACES)) made.set(fn, { fn, label: p.label, group: "platform", inputs: p.inputs.map(([name, type]) => ({ name, type })), gives: p.gives });
   const all = formulas(b), rolls = (fn: string, seen: string[] = []): boolean => { const s = find(b, fn); return fn === "roll" || (!!s && !seen.includes(fn) && callsIn(parse(all[s]!.expr)).some((c) => rolls(c.fn, [...seen, fn]))); };
   const block = (fn: string): Block | undefined => {
     if (made.has(fn)) return made.get(fn);
@@ -533,7 +542,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
   const listed = (key: string, type: string) => Array.from({ length: Math.min(5, Math.max(0, Number(said(key, "count")) || 0)) }, (_, i) => {
     const k = `${key}[${i}]`;
     if (type === of) items.set(k, words(parse(k), called, as));
-    return SCALAR.has(type) || (!paths[type] && listValues(b, type)?.length) ? said(k, type, listValues(b, type)) : thing(k, type);
+    return (SCALAR.has(type) && type !== "position") || (!paths[type] && listValues(b, type)?.length) ? said(k, type, listValues(b, type)) : thing(k, type);
   });
   const platform = Object.fromEntries(Object.entries(FACTS).map(([fn, f]) => [fn, (...args: unknown[]) => {
     const key = `${fn}(${args.map(keyOf).join(", ")})`;
@@ -542,10 +551,12 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
   }]));
   const isA = (x: unknown, id: string) => x != null && !!said(`isA(${keyOf(x)}, '${id}')`, "yesno");
   Object.assign(platform, { filled: (x: object) => (maps.has(x) ? listed(`filled(${keyOf(x)})`, maps.get(x)!) : x), isA, asA: (x: unknown, id: string) => (isA(x, id) ? thing(`asA(${keyOf(x)}, '${id}')`, id) : null) });
+  // A place is only told apart by what's said of it: how far, never where.
+  for (const [fn, p] of Object.entries(PLACES)) platform[fn] = (...args: unknown[]) => { const key = `${fn}(${args.map(keyOf).join(", ")})`; return p.gives === "int" ? said(key, "number") as never : thing(key, "position") as never; };
   const back = () => ({ asked: [...asked.values()], items: [...items].map(([key, words]) => ({ key, words })), keyOf });
   try {
     const sys = loadSystem(b, { ...platform, here: (c: unknown) => c } as never);
-    const args = inputs.map(({ id: p, type }) => { if (eachOf(type)) return listed(p, eachOf(type)!); return paths[type] || type === "any" ? thing(p, type) : said(p, type, listValues(b, type)); });
+    const args = inputs.map(({ id: p, type }) => { if (eachOf(type)) return listed(p, eachOf(type)!); return paths[type] || type === "any" || type === "position" ? thing(p, type) : said(p, type, listValues(b, type)); });
     const got: unknown = sys.formula(id)(...args);
     return { got, need: null, ...back() };
   } catch (e) {

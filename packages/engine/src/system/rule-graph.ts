@@ -16,7 +16,7 @@ type Card = { id: string; name: string; kind: string; kindOf?: string; operation
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
-type Step = { if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string };
+type Step = { if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
 const DICE = "Dice formula";
 /** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
 type Needs = { loops: Card[]; guards: string[] };
@@ -140,8 +140,15 @@ export function drawnRules(b: object): DrawnRule[] {
           }
           case "Join lists": return `[...filled(${take(inputs[0]!)}), ...filled(${take(inputs[1]!)})]`;
           case "Make dice": return `diceFrom(${take(inputs[0]!)}, ${take(inputs[1]!)})`;
+          case "Position of": {
+            const place = `positionOf(${take(inputs[0]!)})`;
+            needs.guards.push(`${place} != none`); // not on the map: what needs where it is doesn't happen
+            return place;
+          }
+          case "Feet between": case "Point toward": case "Point away":
+            return `${{ "Feet between": "feetBetween", "Point toward": "pointToward", "Point away": "pointAway" }[from.operation]}(${inputs.map((r) => take(r)).join(", ")})`;
           case "Is a": {
-            if (!from.isa || !cards.has(from.isa)) throw new Draft(from, "Choose which entity it asks for.");
+            if (!from.isa || (from.isa !== "position" && !cards.has(from.isa))) throw new Draft(from, "Choose which entity it asks for.");
             const thing = take(inputs[0]!), is = `isA(${thing}, '${from.isa}')`;
             if (out.name === "is") return is;
             needs.guards.push(is); // what needs it as that entity happens only when it is one
@@ -218,6 +225,9 @@ export function drawnRules(b: object): DrawnRule[] {
           if (!m) throw new Draft(step, "Choose the field it changes.");
           const of = needed(step, inputs[0]!, needs), to = (by && value(step, by, needs)) ?? String(m.value);
           does = { change: keyFor(m.field, step), of, ...(m.way === "becomes" ? { to } : { by: m.way === "lose" ? `-(${to})` : to }) }; then = "changed";
+        } else if (step.operation === "Ask to move") {
+          const [thing, to, most] = inputs.filter((r) => r !== test && r.type !== "Signal"), by = most && value(step, most, needs);
+          does = { move: needed(step, thing!, needs), to: needed(step, to!, needs), ...(by === undefined ? {} : { by }) }; then = "asked";
         } else throw new Draft(step, `${step.operation ?? title(step)} can't run in a rule yet.`);
         const only = test && value(step, test, needs);
         return { loops: needs.loops, run: (open) => all([...needs.guards, ...(only ? [only] : [])], [does, ...after(step, then, open, path)]) };

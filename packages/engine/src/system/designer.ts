@@ -402,6 +402,10 @@ export function fold(e: { type: string; [k: string]: unknown }) {
 /** What an event says, in the system's own words, with each thing by its name. */
 export function eventWords(b: Bundle, e: { type: string; [k: string]: unknown }, fill: (words: string, e: { type: string; [k: string]: unknown }) => string): string {
   if (e.type === "ValueChanged") return `${(e.thing as Thing).name}: ${nice(asWords(e.value as string))} ${e.from} → ${e.to}.`;
+  if (e.type === "MoveAsked") {
+    const feet = (n: number) => Math.round(n * 10) / 10, { x, y } = e.to as { x: number; y: number };
+    return `${(e.thing as Thing).name ?? "It"} is to move to ${feet(x)}, ${feet(y)}${e.atMost == null ? "" : `, at most ${e.atMost} feet`}.`;
+  }
   if (e.type === "DiceRolled") {
     const parts = (e.terms as { term: string; faces?: number[]; value: number }[]).flatMap((t) => (t.faces ? t.faces.map((n) => (t.term.startsWith("-") ? -n : n)) : [t.value]));
     return `Rolled ${e.formula}: ${parts.map((n, i) => (i ? (n < 0 ? " - " : " + ") : n < 0 ? "-" : "") + Math.abs(n)).join("") || 0}${parts.length > 1 ? ` = ${e.total}` : ""}.`;
