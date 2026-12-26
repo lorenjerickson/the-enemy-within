@@ -22,7 +22,9 @@ export function CanvasSearch({ doc, system, go }: { doc: Diagram; system: System
     window.addEventListener("keydown", jump);
     return () => window.removeEventListener("keydown", jump);
   }, []);
-  useEffect(() => list.current?.children[at]?.scrollIntoView({ block: "nearest" }), [at]);
+  useEffect(() => {
+    list.current?.children[at]?.scrollIntoView({ block: "nearest" }); // gives a promise in newer browsers: not for React
+  }, [at]);
   function pick(i: number) {
     const f = shown[i];
     if (!f) return;
