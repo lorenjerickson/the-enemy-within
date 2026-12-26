@@ -3,20 +3,18 @@ import { type FieldType, lineage, type PlainType } from "@wanderlust/contracts/d
 
 type Card = Diagram["cards"][number];
 type Row = Card["rows"][number];
-export type ConditionShape = Extract<FieldType, { kind: "condition" }>;
 
 export const PRIMITIVES = ["Integer", "Text", "Boolean"] as const;
 
 /** The cards a field's type points to: an enum or an entity, or a map's enum and what it holds. */
 export function typeTargets(row: Row): string[] {
   const t = row.fieldType, one = (x: PlainType) => (x.kind === "primitive" ? [] : [x.id]);
-  return !t ? [] : t.kind === "map" ? [...new Set([t.key, ...one(t.value)])] : t.kind === "oneOf" ? t.of : t.kind === "condition" ? [...new Set(t.inputs.flatMap((i) => one(i.type)))] : one(t);
+  return !t ? [] : t.kind === "map" ? [...new Set([t.key, ...one(t.value)])] : t.kind === "oneOf" ? t.of : t.kind === "condition" ? [] : one(t);
 }
 
-const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 export function typeWords(doc: Diagram, t: FieldType): string {
   const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? "";
-  if (t.kind === "condition") return "Condition" + (t.inputs.length ? ", given " + and(t.inputs.map((i) => `${i.name} (${i.many ? "Many " : ""}${typeWords(doc, i.type)})`)) : "");
+  if (t.kind === "condition") return "Condition";
   return t.kind === "primitive" ? t.name : t.kind === "map" ? `Map of ${named(t.key)} to ${typeWords(doc, t.value)}` : t.kind === "oneOf" ? "One of " + (t.of.map(named).join(", ") || "…") : named(t.id);
 }
 
@@ -45,12 +43,6 @@ export function matchWords(doc: Diagram, row: Row) {
   return `key must match ${card?.name}'s ${doc.cards.flatMap((c) => c.rows).find((r) => r.id === t.match)?.name}`;
 }
 
-/** Another thing a condition there is given, to be named. */
-export function newInput(inputs: ConditionShape["inputs"]): ConditionShape["inputs"][number] {
-  const free = (stem: string, gap: string, taken: string[]) => { let s = stem; for (let i = 2; taken.includes(s); i++) s = stem + gap + i; return s; };
-  return { id: free("input", "", inputs.map((i) => i.id)), name: free("input", " ", inputs.map((i) => i.name.toLowerCase())), type: { kind: "primitive", name: "Integer" } };
-}
-
 /** The maps whose keys have to match this field. */
 export function matchUsers(doc: Diagram, field: string) {
   return doc.cards.flatMap((c) => c.rows.filter((r) => r.fieldType?.kind === "map" && r.fieldType.match === field).map((r) => c.name + "." + r.name));
@@ -62,7 +54,7 @@ export function syncFieldTypes(doc: Diagram) {
   for (const c of doc.cards) for (const r of c.rows) {
     const t = r.fieldType;
     if (!t || t.kind === "primitive") continue;
-    const uses = t.kind === "map" ? [{ kind: "enum", id: t.key }, ...(t.value.kind === "primitive" ? [] : [t.value])] : t.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity", id })) : t.kind === "condition" ? t.inputs.flatMap((i) => (i.type.kind === "primitive" ? [] : [i.type])) : [t];
+    const uses = t.kind === "map" ? [{ kind: "enum", id: t.key }, ...(t.value.kind === "primitive" ? [] : [t.value])] : t.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity", id })) : t.kind === "condition" ? [] : [t];
     if (uses.every((u) => cards.get(u.id)?.kind === u.kind)) r.type = typeWords(doc, t);
     else delete r.fieldType;
   }

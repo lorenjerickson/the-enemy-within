@@ -14,7 +14,6 @@ import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { eachOf, manyOf, mapOf, oneOf } from "./maps.ts";
-import { drawDomain } from "./domain.ts";
 import { INTERPRETER_NAMES, declaredPlatformFunctions, validateBundle } from "./validate.ts";
 
 export type Value =
@@ -553,24 +552,16 @@ export function tryCondition(b: Bundle, draft: ConditionDraft, ex: Pick<Conditio
 // ── On the canvas ──
 
 /**
- * A field whose condition was a node of its own on the domain canvas (saved 2026-12-26, before a field could say what its
- * condition is given): the field says so now, and the node goes. The condition stays one of the system's.
+ * Two older ways to draw a field that holds a condition (both 2026-12-26): a line to a condition node, and a list of what
+ * the condition is given. Either is now just a condition, and the nodes go; their conditions stay the system's.
  */
-function withoutNodes(b: Bundle): Bundle {
-  const cards = drawnCards(b), nodes = new Map(cards.filter((c) => c.kind === "condition").map((c) => [c.id, c]));
-  if (!nodes.size) return b;
-  const out = structuredClone(b), plain: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean" };
-  const given = (id: string) => { const sig = find(out, id); return sig ? inputsOf(out, sig) : []; };
-  const typed = (type: string) => { const card = cards.find((c) => (c.kind === "entity" && c.id === type) || (c.kind === "enum" && c.list === type)); return card ? { kind: card.kind, id: card.id } : { kind: "primitive", name: plain[type] ?? "Text" }; };
-  const shape = (node?: UseCard) => ({ kind: "condition", inputs: given(node?.condition ?? "").map(({ id, name, type }) => ({ id, name, type: typed(eachOf(type) ?? type), ...(eachOf(type) ? { many: true } : {}) })) });
-  const drawing = (out as unknown as { diagram: Drawing }).diagram;
-  drawing.cards = drawing.cards.filter((c) => !nodes.has(c.id)).map((c) => ({ ...c, rows: c.rows.map((r) => (r.fieldType?.kind === "condition" && r.fieldType.id ? { ...r, fieldType: shape(nodes.get(r.fieldType.id)) } : r)) }));
-  for (const k of Object.values((out as unknown as { kinds?: Record<string, { fields?: Record<string, { type: string; given?: unknown }> }> }).kinds ?? {})) for (const f of Object.values(k.fields ?? {})) {
-    const id = /^condition<(.+)>$/.exec(f.type)?.[1];
-    if (id) Object.assign(f, { type: "condition", given: given(id) });
-  }
+function plainConditions(b: Bundle): Bundle {
+  const older = (r: UseCard["rows"][number]) => r.fieldType?.kind === "condition" && Object.keys(r.fieldType).length > 1;
+  if (!drawnCards(b).some((c) => c.kind === "condition" || c.rows.some(older))) return b;
+  const out = structuredClone(b) as Bundle & { diagram: Drawing; kinds?: Record<string, { fields?: Record<string, { type: string; given?: unknown }> }> };
+  out.diagram.cards = out.diagram.cards.filter((c) => c.kind !== "condition").map((c) => ({ ...c, rows: c.rows.map((r) => (older(r) ? { ...r, type: "Condition", fieldType: { kind: "condition" } } : r)) }));
+  for (const k of Object.values(out.kinds ?? {})) for (const f of Object.values(k.fields ?? {})) if (/^condition(<|$)/.test(f.type)) { f.type = "condition"; delete f.given; }
   for (const f of Object.values(formulas(out))) if (f.condition) delete (f.condition as { empty?: true }).empty;
-  (out as unknown as { diagram: Drawing }).diagram = drawDomain(out, drawing);
   return out;
 }
 
@@ -579,7 +570,7 @@ function withoutNodes(b: Bundle): Bundle {
  * The first list Filter's tests stay with it until the designer upgrades that Filter.
  */
 export function gatherConditions(b0: Bundle): Bundle {
-  const b = withoutNodes(b0);
+  const b = plainConditions(b0);
   const drawing = (b as { diagram?: Drawing }).diagram;
   if (!drawing) return b;
   let out = b;

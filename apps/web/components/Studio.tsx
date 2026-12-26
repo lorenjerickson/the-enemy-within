@@ -184,7 +184,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
               const event = owner?.rows.find((v) => v.id === r.event);
               return (
-                <div key={r.id} className={"sg-row" + (r.fieldType?.kind === "condition" ? " sg-given" : "")}>
+                <div key={r.id} className="sg-row">
                   {(g === "Inputs" || (g === "Handles" && rules)) && target(r.id)}
                   <div>
                     <b>

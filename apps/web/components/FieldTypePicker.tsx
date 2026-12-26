@@ -6,11 +6,11 @@ import { PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-ty
 type Change = (fn: (row: Row, doc: Diagram) => void) => void;
 const cards = (doc: Diagram, kind: "enum" | "entity") => doc.cards.filter((c) => c.kind === kind);
 
-export function TypeSelect({ doc, type, words = "", label, map, many, change }: {
-  doc: Diagram; type?: FieldType; words?: string; label: string; map?: boolean; /** What a condition is given can be many of an entity: whether this is. */ many?: boolean; change: (kind: string, id: string) => void;
+function TypeSelect({ doc, type, words = "", label, map, change }: {
+  doc: Diagram; type?: FieldType; words?: string; label: string; map?: boolean; change: (kind: string, id: string) => void;
 }) {
   const primitive = PRIMITIVES.find((p) => p === (type?.kind === "primitive" ? type.name : type ? "" : words));
-  const value = type?.kind === "map" ? "map:" : type?.kind === "oneOf" || type?.kind === "condition" ? type.kind + ":" : type && type.kind !== "primitive" ? (many ? "many" : type.kind) + ":" + type.id : primitive ? "primitive:" + primitive : "";
+  const value = type?.kind === "map" ? "map:" : type?.kind === "oneOf" || type?.kind === "condition" ? type.kind + ":" : type && type.kind !== "primitive" ? type.kind + ":" + type.id : primitive ? "primitive:" + primitive : "";
   const group = (kind: "enum" | "entity", title: string) => cards(doc, kind).length > 0 && <optgroup label={title}>
     {cards(doc, kind).map((c) => <option key={c.id} value={kind + ":" + c.id}>{c.name || "Untitled"}</option>)}
   </optgroup>;
@@ -27,17 +27,14 @@ export function TypeSelect({ doc, type, words = "", label, map, many, change }: 
       {map && <option value="condition:">Condition</option>}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
-      {many !== undefined && cards(doc, "entity").length > 0 && <optgroup label="Many">
-        {cards(doc, "entity").map((c) => <option key={c.id} value={"many:" + c.id}>Many {c.name || "Untitled"}</option>)}
-      </optgroup>}
     </select>
   );
 }
-export const typeFrom = (kind: string, id: string) => (kind === "primitive" ? { kind, name: id } : { kind, id }) as PlainType;
+const typeFrom = (kind: string, id: string) => (kind === "primitive" ? { kind, name: id } : { kind, id }) as PlainType;
 
 export function FieldTypePicker({ doc, row, label, change }: { doc: Diagram; row: Row; label: string; change: Change }) {
   return <TypeSelect doc={doc} type={row.fieldType} words={row.type} label={label} map change={(kind, id) => change((r, d) =>
-    setFieldType(d, r, kind === "map" ? mapType(d, cards(d, "enum")[0].id, { kind: "primitive", name: "Integer" }) : kind === "oneOf" ? { kind, of: [] } : kind === "condition" ? { kind, inputs: [] } : typeFrom(kind, id)))} />;
+    setFieldType(d, r, kind === "map" ? mapType(d, cards(d, "enum")[0].id, { kind: "primitive", name: "Integer" }) : kind === "oneOf" ? { kind, of: [] } : kind === "condition" ? { kind } : typeFrom(kind, id)))} />;
 }
 
 /** What a map is from and to, and which field of what it holds has to be the key it's under. */

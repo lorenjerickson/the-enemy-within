@@ -1,11 +1,13 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
-import { type ConditionShape, matchUsers, newInput, PRIMITIVES, setFieldType, typeWords } from "../lib/field-types";
-import { FieldTypePicker, MapParts, OneOfParts, typeFrom, TypeSelect } from "./FieldTypePicker";
+import { matchUsers, PRIMITIVES } from "../lib/field-types";
+import { FieldTypePicker, MapParts, OneOfParts } from "./FieldTypePicker";
 
 /** The longest type name that fits beside a name on a node; a longer one goes under it. */
 const SHORT = 9;
+/** And the longest name that fits beside a type. */
+const SHORT_NAME = 13;
 type Edit = (fn: (c: Card, d: Diagram) => void) => void;
 
 /** A name typed on the node: it changes when they leave it or press Enter, so what's half typed is never anyone's name. */
@@ -31,24 +33,6 @@ function PartType({ doc, part, label, change }: { doc: Diagram; part: Part; labe
   );
 }
 
-/** What a condition in this field is given. The condition itself comes with each thing that has the field. */
-function ConditionParts({ doc, row, say, change }: { doc: Diagram; row: Row; say: (words: string) => void; change: (fn: (r: Row, d: Diagram) => void) => void }) {
-  const t = row.fieldType;
-  if (t?.kind !== "condition") return null;
-  const set = (inputs: ConditionShape["inputs"]) => change((r, d) => setFieldType(d, r, { kind: "condition", inputs }));
-  return <>
-    {t.inputs.map((x) => {
-      const to = (next: Partial<typeof x>) => set(t.inputs.map((y) => (y === x ? { ...x, ...next } : y)));
-      return <div key={x.id} className={"sg-edit-row sg-part" + (typeWords(doc, x.type).length + (x.many ? 5 : 0) > SHORT ? " sg-long" : "")}>
-        <NameInput label={row.name + " is given · " + x.name} value={x.name} change={(name) => (t.inputs.some((y) => y !== x && y.name.toLowerCase() === name.toLowerCase()) ? say(`${row.name} is already given ${name}.`) : to({ name }))} />
-        <TypeSelect doc={doc} type={x.type} many={!!x.many} label={row.name + " type · " + x.name} change={(kind, id) => to({ type: typeFrom(kind === "many" ? "entity" : kind, id), many: kind === "many" ? true : undefined })} />
-        <button type="button" className="nodrag" aria-label={"Stop giving " + x.name} onClick={() => set(t.inputs.filter((y) => y !== x))}>×</button>
-      </div>;
-    })}
-    {t.inputs.length < 8 && <button type="button" className="nodrag sg-part" aria-label={"Add an input · " + row.name} onClick={() => set([...t.inputs, newInput(t.inputs)])}>＋ Add input</button>}
-  </>;
-}
-
 /** An entity's fields, or its events and what each carries, changed on its own node. */
 export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; group: "Fields" | "Publishes"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode }) {
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
@@ -64,7 +48,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
     <div className="sg-edit">
       {rows.map((r) => (
         <Fragment key={r.id}>
-          <div className={"sg-edit-row" + (group === "Fields" && !["map", "oneOf", "condition"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT ? " sg-long" : "")}>
+          <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
             <NameInput label={(group === "Fields" ? "Field name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {
               const users = matchUsers(doc, r.id);
@@ -76,10 +60,9 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
           </div>
           {group === "Fields" && <MapParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
-          {group === "Fields" && <ConditionParts doc={doc} row={r} say={say} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Publishes" && <>
             {partsOf(r).map((p, i, all) => (
-              <div key={i} className={"sg-edit-row sg-part" + (p.type.length > SHORT ? " sg-long" : "")}>
+              <div key={i} className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || p.type.length > SHORT ? " sg-long" : "")}>
                 <NameInput label={r.name + " carries · " + p.name} value={p.name} clean={(s) => s.replace(/[:,]/g, "")} change={(name) => parts(r, all.map((x, n) => (n === i ? { ...x, name } : x)))} />
                 <PartType doc={doc} part={p} label={r.name + " type · " + p.name} change={(type) => parts(r, all.map((x, n) => (n === i ? { ...x, type } : x)))} />
                 <button type="button" className="nodrag" aria-label={"Stop carrying " + p.name} onClick={() => parts(r, all.filter((_, n) => n !== i))}>×</button>

@@ -13,8 +13,8 @@ const plainType = z.discriminatedUnion("kind", [
 const fieldType = z.union([plainType, z.object({ kind: z.literal("map"), key, value: plainType, match: key.optional() }),
   // One of several entities; what it holds says which.
   z.object({ kind: z.literal("oneOf"), of: z.array(key).max(50) }),
-  // The shape of a condition: only what it's given. Each thing brings the condition itself.
-  z.object({ kind: z.literal("condition"), inputs: z.array(z.object({ id: key, name: label, type: plainType, many: z.literal(true).optional() })).max(8) })]);
+  // Each thing brings the condition itself, and what it needs to know: neither is known here.
+  z.object({ kind: z.literal("condition") })]);
 export type PlainType = z.infer<typeof plainType>;
 export type FieldType = z.infer<typeof fieldType>;
 const row = z.object({
@@ -231,13 +231,8 @@ function typeProblem(doc: Diagram): string | undefined {
       if ((c.kind === "enum") !== (r.group === "Values")) return "Only an enum holds values.";
       const t = r.fieldType;
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
-      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t?.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity" as const, id })) : t?.kind === "condition" ? t.inputs.map((i) => i.type) : t ? [t] : [];
+      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t?.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity" as const, id })) : t && t.kind !== "condition" ? [t] : [];
       if (t?.kind === "oneOf" && new Set(t.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
-      if (t?.kind === "condition") {
-        const names = t.inputs.map((i) => i.name.trim().toLowerCase()), twice = t.inputs.find((_, i) => names.indexOf(names[i]) !== i);
-        if (names.includes("")) return `${c.name}'s ${r.name}: each input needs a name.`;
-        if (twice) return `${c.name}'s ${r.name} is given ${twice.name} twice.`;
-      }
       if (uses.some((u) => u.kind !== "primitive" && cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;
       if (t?.kind === "map" && t.match) {
         const is = t.value.kind === "entity" ? lineage(doc.cards, cards.get(t.value.id)!).flatMap((x) => x.rows).find((x) => x.id === t.match)?.fieldType : undefined;

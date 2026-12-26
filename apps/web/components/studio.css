@@ -657,5 +657,3 @@
 .sg-row.sg-got b { color: #a7afba; font-style: italic; }
 .studio .sg-choice { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 6px; margin-left: 14px; }
 .studio .sg-choice > span { color: #ede7db; overflow-wrap: anywhere; }
-.sg-row.sg-given { flex-wrap: wrap; row-gap: 0; }
-.sg-row.sg-given > span { flex-basis: 100%; }
