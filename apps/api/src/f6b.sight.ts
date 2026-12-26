@@ -262,7 +262,8 @@ export class SightController {
         if (!token || (await holdsOf(ahead, scope)).some((h) => h.token === token.id)) continue;
         asked++;
         const walls = await walkBlockersOn(ahead, scope, token.level, await speedsOf(ahead, scope, token));
-        const whole = pathToward(token.at, to, walls, own && token.id === own.by.id ? own.inSight : undefined, system.tokenReach());
+        // To a spot the player sees, by what they see, as every walk; one the rule worked out can be out of sight.
+        const whole = pathToward(token.at, to, walls, own && token.id === own.by.id && own.inSight(to) ? own.inSight : undefined, system.tokenReach());
         const path = e.atMost == null ? whole : firstFeet(whole, Math.max(0, Number(e.atMost)));
         const end = path.at(-1)!, far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= 0.1;
         if (path.length < 2 || !far(end, token.at)) { if (far(to, token.at)) stuck++; continue; }
