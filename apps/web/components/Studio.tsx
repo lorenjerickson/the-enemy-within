@@ -1,6 +1,6 @@
 "use client";
 import { fieldLabel } from "../lib/field-labels";
-import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { Fragment, useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
   ReactFlow,
   Background,
@@ -94,6 +94,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
   useLayoutEffect(() => update(c.id), [update, c.rows, c.id, rules, collapsed]);
+  /** Whose a relationship is, and how many: "One · Creature". */
+  const toOwner = (r: Row) => { const to = doc.cards.find((t) => t.id === r.ref); return to ? (isMany(r) ? "Many" : "One") + " · " + to.name : r.type; };
   const target = (id: string) => <Handle type="target" position={Position.Left} id={id} />;
   const source = (id: string) => <Handle type="source" position={Position.Right} id={id} />;
   // An entity is changed on its own node while it's chosen on the domain canvas.
@@ -166,11 +168,14 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 ))}
               </div>
             )}
-            {!folded && got.map(({ from, r }) => (
-              <div key={r.id} className="sg-row sg-got">
-                <div><b>{g === "Publishes" ? "ϟ " : ""}{r.name}</b> <span className="sg-muted">from {from.name}</span></div>
-                {g !== "Publishes" && <span>{g === "Relationships" ? relationshipLabel(r) : r.type}</span>}
-              </div>
+            {!folded && got.map(({ from, r }, i) => (
+              <Fragment key={r.id}>
+                {from !== got[i - 1]?.from && <div className="sg-from">from {from.name}</div>}
+                <div className="sg-row sg-got">
+                  <div><b>{g === "Publishes" ? "ϟ " : ""}{r.name}</b></div>
+                  {g !== "Publishes" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
+                </div>
+              </Fragment>
             ))}
             {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
               port={(r) => typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : <>
@@ -202,9 +207,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     )}
                   </div>
                   {g !== "Publishes" && !event && (
-                    <span>{owner && g === "Relationships"
-                      ? (isMany(r) ? "Many" : "One") + " · " + owner.name
-                      : r.type}</span>
+                    <span>{g === "Relationships" ? toOwner(r) : r.type}</span>
                   )}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||
