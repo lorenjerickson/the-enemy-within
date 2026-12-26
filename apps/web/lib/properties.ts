@@ -1,5 +1,6 @@
 import { isEntityField, lineage } from "@wanderlust/contracts/diagram";
 import { fieldLabel } from "./field-labels";
+import { typeWords } from "./field-types";
 import { isMany } from "./relationships";
 import type { Diagram } from "@wanderlust/contracts";
 import type { Card, Row } from "./diagram";
@@ -36,10 +37,10 @@ export function propertyChoices(doc: Diagram, read: Card): Choice[] {
   const choices: Choice[] = [];
   function fields(owner: Card, prefix: string, via?: string) {
     for (const r of owner.rows) {
-      if (!isEntityField(r) || r.fieldType?.kind === "condition") continue;
+      if (!isEntityField(r) || (r.fieldType?.kind === "list" ? r.fieldType.of : r.fieldType)?.kind === "condition") continue;
       choices.push({
         path: { root: rootId, ...(via ? { via } : {}), owner: owner.id, field: r.id },
-        label: prefix + "." + fieldLabel(owner, r), name: r.name, type: r.type,
+        label: prefix + "." + fieldLabel(owner, r), name: r.name, type: r.fieldType?.kind === "list" ? typeWords(doc, r.fieldType.of) + "[]" : r.type,
       });
     }
   }

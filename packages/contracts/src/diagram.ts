@@ -10,13 +10,20 @@ const plainType = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
 // A map holds a value for an enum's values; `match` is the value's own field that has to be the key it's under.
+// One of several entities; what it holds says which.
+const oneOfType = z.object({ kind: z.literal("oneOf"), of: z.array(key).max(50) });
+// Each thing brings the condition itself, and what it needs to know: neither is known here.
+const conditionType = z.object({ kind: z.literal("condition") });
 const fieldType = z.union([plainType, z.object({ kind: z.literal("map"), key, value: plainType, match: key.optional() }),
-  // One of several entities; what it holds says which.
-  z.object({ kind: z.literal("oneOf"), of: z.array(key).max(50) }),
-  // Each thing brings the condition itself, and what it needs to know: neither is known here.
-  z.object({ kind: z.literal("condition") })]);
+  oneOfType, conditionType,
+  // Any number of one of those.
+  z.object({ kind: z.literal("list"), of: z.union([plainType, oneOfType, conditionType]) })]);
 export type PlainType = z.infer<typeof plainType>;
 export type FieldType = z.infer<typeof fieldType>;
+/** The enums and entities a field's type is made of. */
+export const typeUses = (t: FieldType | undefined): { kind: "enum" | "entity"; id: string }[] =>
+  !t || t.kind === "primitive" || t.kind === "condition" ? [] : t.kind === "map" ? [{ kind: "enum", id: t.key }, ...typeUses(t.value)]
+    : t.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity", id })) : t.kind === "list" ? typeUses(t.of) : [t];
 const row = z.object({
   id: key,
   name: label,
@@ -231,9 +238,9 @@ function typeProblem(doc: Diagram): string | undefined {
       if ((c.kind === "enum") !== (r.group === "Values")) return "Only an enum holds values.";
       const t = r.fieldType;
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
-      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t?.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity" as const, id })) : t && t.kind !== "condition" ? [t] : [];
-      if (t?.kind === "oneOf" && new Set(t.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
-      if (uses.some((u) => u.kind !== "primitive" && cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;
+      const held = t?.kind === "list" ? t.of : t;
+      if (held?.kind === "oneOf" && new Set(held.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
+      if (typeUses(t).some((u) => cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;
       if (t?.kind === "map" && t.match) {
         const is = t.value.kind === "entity" ? lineage(doc.cards, cards.get(t.value.id)!).flatMap((x) => x.rows).find((x) => x.id === t.match)?.fieldType : undefined;
         if (is?.kind !== "enum" || is.id !== t.key) return `${c.name}'s ${r.name} matches its key to a field that's gone or holds something else. Choose the match again.`;

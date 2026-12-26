@@ -2,6 +2,7 @@
  * Fields that hold other things. A map holds one value for each of an enum's values that has one (none has to), written
  * `map<enum,value>`; the value can be a thing with a field that has to be the key it's under.
  * One of several entities is written `oneOf<a,b>`. A thing says which entity it is under `$is`, a name no field can have.
+ * Any number of something is written `something[]`; each entry has to be one.
  * A field can hold a condition, written `condition`: each thing brings its own.
  */
 import { fieldsOf, lineage } from "./kinds.ts";
@@ -13,9 +14,9 @@ type System = { kinds?: Record<string, { name?: string; drawn?: boolean; kindOf?
 export const mapOf = (type: string) => { const m = /^map<([^,<>]+),([^,<>]+)>$/.exec(type); return m ? { key: m[1]!, value: m[2]! } : undefined; };
 export const oneOf = (type: string) => /^oneOf<([^<>]+)>$/.exec(type)?.[1]!.split(",");
 
-/** Many of an entity, as an input's type: `creatures` is the platform's older name for `creature[]`. */
+/** A list of an entity, as an input's type: `creatures` is the platform's older name for `creature[]`. */
 export const manyOf = (id: string) => (id === "creature" ? "creatures" : id + "[]");
-/** What an input's type is many of, if it is. */
+/** What a list is of; not a list: undefined. */
 export const eachOf = (type: string) => (type === "creatures" ? "creature" : type.endsWith("[]") ? type.slice(0, -2) : undefined);
 
 const says = (thing: unknown): string | undefined => { const is = thing && typeof thing === "object" ? (thing as { $is?: unknown }).$is : undefined; return typeof is === "string" ? is : undefined; };
@@ -29,31 +30,49 @@ export function badEntry(system: System, event: { type: string; [k: string]: unk
   const kinds = system.kinds ?? {}, values = (id: string) => { const v = system.lists?.[id]?.values; return Array.isArray(v) ? v as unknown[] : []; };
   const named = (id: string) => kinds[id]?.name ?? id, other = (thing: unknown, entity: string) => says(thing) !== undefined && !isA(system, thing, entity);
   const carried = [...Object.entries(declared.roles ?? {}).map(([k, r]) => [k, r.kind]), ...Object.entries(declared.fields ?? {}).map(([k, t]) => [k, /^list<(.+)>$/.exec(String(t))?.[1] ?? ""])] as [string, string][];
+  for (const [name, type] of Object.entries(declared.fields ?? {})) {
+    const of = /^list<(.+)>$/.exec(String(type))?.[1], bad = of && badList(of, event[name], `“${declared.phrase}”: ${name}`);
+    if (bad) return bad;
+  }
   for (const [name, kind] of carried) for (const thing of [event[name]].flat() as Record<string, unknown>[]) {
     if (!kinds[kind]) continue;
     if (other(thing, kind)) return `“${declared.phrase}” carries ${aThing(named(kind))} as ${name}, not ${aThing(named(says(thing)!))}.`;
     for (const [at, field] of Object.entries(fieldsOf(kinds, says(thing) ?? kind))) {
-      const held = thing?.[at], where = `${named(kind)}'s ${field.name}`, choices = oneOf(field.type);
+      const held = thing?.[at], where = `${named(kind)}'s ${field.name}`, choices = oneOf(field.type), each = eachOf(field.type), map = mapOf(field.type);
       if (held == null) continue;
-      if (choices) {
-        const all = choices.map(named).join(", ");
-        if (says(held) === undefined) return `${where} has to say which it is: one of ${all}.`;
-        if (!choices.some((c) => isA(system, held, c))) return `${where} is ${aThing(named(says(held)!))}, not one of ${all}.`;
-      }
-      const map = mapOf(field.type), bad = map && badMap(map, held, field, where);
+      const bad = choices ? badChoice(choices, held, where) : each ? badList(each, held, where) : map && badMap(map, held, field, where);
       if (bad) return bad;
     }
   }
   return undefined;
 
+  function badChoice(choices: string[], held: unknown, where: string): string | undefined {
+    const all = choices.map(named).join(", ");
+    if (says(held) === undefined) return `${where} has to say which it is: one of ${all}.`;
+    return choices.some((c) => isA(system, held, c)) ? undefined : `${where} is ${aThing(named(says(held)!))}, not one of ${all}.`;
+  }
+  function badList(of: string, held: unknown, where: string): string | undefined {
+    if (held == null) return undefined;
+    if (!Array.isArray(held)) return `${where} has to be a list.`;
+    const choices = oneOf(of);
+    for (const [i, x] of held.entries()) {
+      const bad = choices ? badChoice(choices, x, `${where}: entry ${i + 1}`) : of === "condition" || fits(of, x) ? undefined : `${where}: entry ${i + 1} isn't ${one(of)}.`;
+      if (bad) return bad;
+    }
+    return undefined;
+  }
+  /** Whether a value is one of a plain type, an enum or an entity. */
+  function fits(type: string, value: unknown): boolean {
+    return kinds[type] ? !!value && typeof value === "object" && !Array.isArray(value) && !other(value, type) : type === "int" ? Number.isInteger(value) : type === "bool" ? typeof value === "boolean" : type === "text" ? typeof value === "string" : values(type).includes(value);
+  }
+  function one(type: string) { return kinds[type] ? `one ${named(type)}` : { int: "a whole number", bool: "a yes or no", text: "text" }[type] ?? `one of ${system.lists?.[type]?.name ?? type}'s values`; }
   function badMap(map: { key: string; value: string }, held: unknown, field: Field, where: string): string | undefined {
-    const of = kinds[map.value], list = system.lists?.[map.key]?.name ?? map.key;
+    const list = system.lists?.[map.key]?.name ?? map.key;
     if (typeof held !== "object" || Array.isArray(held)) return `${where} has to be a map.`;
     for (const [key, value] of Object.entries(held!)) {
       if (!values(map.key).includes(key)) return `${where}: ${key} isn't one of ${list}'s values.`;
       if (value == null) continue; // nothing there
-      const fits = of ? typeof value === "object" && !Array.isArray(value) && !other(value, map.value) : map.value === "int" ? Number.isInteger(value) : map.value === "bool" ? typeof value === "boolean" : map.value === "text" ? typeof value === "string" : values(map.value).includes(value);
-      if (!fits) return `${where}: what's under ${key} isn't ${of ? `one ${of.name}` : { int: "a whole number", bool: "a yes or no", text: "text" }[map.value] ?? `one of ${system.lists?.[map.value]?.name ?? map.value}'s values`}.`;
+      if (!fits(map.value, value)) return `${where}: what's under ${key} isn't ${one(map.value)}.`;
       if (!field.match) continue;
       const is = (value as Record<string, unknown>)[field.match];
       if (is !== key) return `${where}: what's under ${key} has ${fieldsOf(kinds, map.value)[field.match]?.name ?? field.match} ${is ?? "not set"}, so it doesn't go there.`;

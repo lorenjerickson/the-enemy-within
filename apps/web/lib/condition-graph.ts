@@ -68,7 +68,7 @@ export function offers(words: ConditionVocabulary, self?: string, query = ""): [
 
 const TYPES: Record<string, string> = { int: "Number", bool: "Yes or no", text: "Text", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };
 /** A type in the designer's words: what the system calls it, if it's one of the system's own. */
-export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t.endsWith("[]") ? typeName(t.slice(0, -2), named) + "[]" : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : mapOf(t) ? `Map of ${typeName(mapOf(t)!.key, named)} to ${typeName(mapOf(t)!.value, named)}` : oneOf(t) ? "One of " + oneOf(t)!.map((x) => typeName(x, named)).join(", ") : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
+export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t === "any[]" ? "List" : t.endsWith("[]") ? "List of " + typeName(t.slice(0, -2), named) : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : mapOf(t) ? `Map of ${typeName(mapOf(t)!.key, named)} to ${typeName(mapOf(t)!.value, named)}` : oneOf(t) ? "One of " + oneOf(t)!.map((x) => typeName(x, named)).join(", ") : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
 
 // ── Changing the drawing ──
 

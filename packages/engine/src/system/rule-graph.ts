@@ -32,7 +32,8 @@ export function drawnRules(b: object): DrawnRule[] {
   };
 
   /** The same type, or a kind of it. */
-  const goes = (out: string, taken: string) => {
+  const goes = (out: string, taken: string): boolean => {
+    if (out.endsWith("[]") && taken.endsWith("[]")) return goes(out.slice(0, -2), taken.slice(0, -2));
     const of = [...cards.values()].find((c) => c.kind === "entity" && c.name === out);
     return out === taken || (!!of && lineage((id) => cards.get(id)?.kindOf, of.id).some((id) => cards.get(id)?.name === taken));
   };

@@ -225,8 +225,9 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(fieldsOf(kinds, kind)).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = f.name ? asWords(f.name) : path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
-    if (type === "condition") return []; // a question to ask, not something to read
-    if (kinds[kind]?.drawn && (mapOf(type) || oneOf(type))) return [{ path, label, type }];
+    if ((eachOf(type) ?? type) === "condition") return []; // a question to ask, not something to read
+    if (kinds[type]?.drawn && f.many) return [{ path, label, type: type + "[]" }];
+    if (kinds[kind]?.drawn && (mapOf(type) || oneOf(type) || eachOf(type))) return [{ path, label, type }];
     if (/^map<\s*attribute/.test(type)) return listValues(b, "attribute").map((a) => ({ path: [...path, a.replace(/ /g, "_")], label: a, type: "int" }));
     const maybe = f.optional || f.type?.endsWith("?") ? { maybe: true } : {};
     if (SCALAR.has(type)) return [{ path, label, type, ...maybe }];
@@ -286,7 +287,7 @@ export function vocabularyOf(b: Bundle) {
   return {
     types: [...TYPES.filter(([id]) => has(id)).map(([id, label, canvas]) => ({ id, label, canvas })),
       ...[...new Set(own)].filter((id) => !TYPES.some(([t]) => t === id)).map((id) => { const kindOf = parentOf(b, id); return { id, label: typeName(b, id), canvas: typeName(b, id), ...(kindOf ? { kindOf } : {}) }; }),
-      ...domainOf(b).kinds.filter((k) => k.drawn && k.id !== "creature").map((k) => ({ id: manyOf(k.id), label: `Many ${typeName(b, k.id)}`, canvas: canvasType(b, manyOf(k.id)) }))],
+      ...[...["int", "text", "bool"], ...enums.map((e) => e.id), ...domainOf(b).kinds.filter((k) => k.drawn && k.id !== "creature").map((k) => k.id)].map((id) => ({ id: manyOf(id), label: `List of ${canvasType(b, id)}`, canvas: canvasType(b, manyOf(id)) }))],
     paths, enums, blocks: blocksOf(b, paths).filter((x) => has(x.gives) && x.inputs.every((i) => has(i.type))),
   };
 }
@@ -317,7 +318,7 @@ export function blocksOf(b: Bundle, paths = pathsOf(b)): Block[] {
   return [...made.values()];
 }
 const typeName = (b: Bundle, id: string) => (b.lists as Record<string, { name?: string }> | undefined)?.[id]?.name ?? (drawnCards(b).find((c) => c.kind === "entity" && c.id === id)?.name || domainOf(b).kinds.find((k) => k.id === id)?.name) ?? listName(id);
-export const canvasType = (b: Bundle, type: string) => TYPES.find(([id]) => id === type)?.[2] ?? (type === "any" ? "Any" : eachOf(type) ? typeName(b, eachOf(type)!) + "[]" : typeName(b, type));
+export const canvasType = (b: Bundle, type: string): string => TYPES.find(([id]) => id === type)?.[2] ?? (type === "any" ? "Any" : eachOf(type) ? canvasType(b, eachOf(type)!) + "[]" : typeName(b, type));
 
 // ── The library ──
 
@@ -511,7 +512,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
       const map = mapOf(type);
       if (map) { const at = `${key}['${k}']`; return paths[map.value] ? thing(at, map.value) : said(at, map.value, listValues(b, map.value)); }
       const path = [...at, k], known = (paths[type] ?? []).filter((p) => path.every((x, i) => p.path[i] === x)), leaf = known.find((p) => p.path.length === path.length);
-      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : leaf && (paths[leaf.type] || mapOf(leaf.type) || oneOf(leaf.type)) ? thing(`${key}.${k}`, leaf.type) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
+      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : leaf && eachOf(leaf.type) ? listed(`${key}.${k}`, eachOf(leaf.type)!) : leaf && (paths[leaf.type] || mapOf(leaf.type) || oneOf(leaf.type)) ? thing(`${key}.${k}`, leaf.type) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
     };
     // The interpreter reads only what a thing owns: everything is its own here, and asked for when it's read.
     const t: object = new Proxy({}, { getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true, writable: true, value: undefined }), get: (_, k) => answer(k) });
@@ -522,7 +523,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
   const listed = (key: string, type: string) => Array.from({ length: Math.min(5, Math.max(0, Number(said(key, "count")) || 0)) }, (_, i) => {
     const k = `${key}[${i}]`;
     if (type === of) items.set(k, words(parse(k), called, as));
-    return thing(k, type);
+    return SCALAR.has(type) || (!paths[type] && listValues(b, type)?.length) ? said(k, type, listValues(b, type)) : thing(k, type);
   });
   const platform = Object.fromEntries(Object.entries(FACTS).map(([fn, f]) => [fn, (...args: unknown[]) => {
     const key = `${fn}(${args.map(keyOf).join(", ")})`;

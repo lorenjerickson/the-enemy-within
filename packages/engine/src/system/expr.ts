@@ -220,7 +220,11 @@ const LIST_METHODS = new Set(["map", "filter", "some", "every", "find", "findInd
 const STRING_METHODS = new Set(["startsWith", "endsWith", "includes", "indexOf", "slice", "split", "toLowerCase", "toUpperCase", "trim", "replace", "at"]);
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
+/** What can be asked of a list that isn't there: it's an empty one. */
+const EMPTY = new Set<string | number>(["length", "some", "every", "filter", "find"]);
+
 function read(o: unknown, k: string | number): unknown {
+  if (o == null && EMPTY.has(k)) return read([], k);
   if (o == null) throw new ExprError(`can't read "${k}" of ${o === null ? "none" : "nothing"}`);
   if (typeof k === "string" && BANNED.has(k)) throw new ExprError(`property "${k}" is not allowed`);
   if (Array.isArray(o)) {

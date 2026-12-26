@@ -112,7 +112,7 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
     case "read": { const p = pathAt(cx, t(n.in[0]).type, n.path); return p ? { type: p.type === "someone" ? "creature" : p.type, maybe: p.maybe, choices: p.choices } : any; }
     case "lookup": { const from = t(n.in[0]).type, map = mapOf(from); return { ...known(map ? map.value : from === "speeds" ? "int" : "any"), maybe: true }; }
     case "isa": return x.port === "is" ? { type: "bool" } : { type: n.pick ?? "any", maybe: true };
-    case "each": { const l = t(n.in[0]).type; return { type: l.endsWith("[]") ? l.slice(0, -2) : "any" }; }
+    case "each": { const l = t(n.in[0]).type; return known(l.endsWith("[]") ? l.slice(0, -2) : "any"); }
     case "filter": return { type: t(n.in[0]).type + "[]" };
     case "first": return { type: t(n.in[0]).type, maybe: true };
     case "list": { const each = same(n.in.map((y) => { const l = t(y).type; return { type: isWire(y) && y.all && l.endsWith("[]") ? l.slice(0, -2) : l }; })); return { type: each.type + "[]" }; }

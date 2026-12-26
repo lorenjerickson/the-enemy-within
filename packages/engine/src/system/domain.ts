@@ -5,10 +5,10 @@
  */
 import type { Bundle } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
-import { mapOf, oneOf } from "./maps.ts";
+import { eachOf, mapOf, oneOf } from "./maps.ts";
 import { keyOf } from "./phrases.ts";
 
-type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of. */ of?: string[] };
+type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
 type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; fieldType?: FieldType };
 type Card = { id: string; name: string; kind: string; kindOf?: string; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
@@ -39,7 +39,8 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
   /** A field's chosen type in the system's own words. */
   const typed = (t?: FieldType, words = ""): string | undefined => {
     if (t?.kind === "map") { const of = typed(t.value), key = listOf.get(t.key!); return key && of && `map<${key},${of}>`; }
-    if (t?.kind === "oneOf") return `oneOf<${t.of!.join(",")}>`;
+    if (t?.kind === "oneOf") return `oneOf<${(t.of as string[]).join(",")}>`;
+    if (t?.kind === "list") { const of = typed(t.of as FieldType); return of && of + "[]"; }
     if (t?.kind === "condition") return "condition";
     return t?.kind === "enum" ? listOf.get(t.id!) : t?.kind === "entity" ? t.id : WORDS[t?.name ?? words];
   };
@@ -125,13 +126,13 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
 /** The drawing with each drawn entity named and typed as the system has it now. */
 export function drawDomain<D extends { cards: { id: string; name: string; kind: string; list?: string; rows: { id: string; name: string; type: string }[] }[] }>(b: Bundle, diagram: D): D {
   const kinds = (b as unknown as Domain).kinds ?? {}, enums = new Map(diagram.cards.flatMap((c) => (c.list ? [[c.list, c.name] as const] : [])));
-  const word = (type: string): string | undefined => { const m = mapOf(type), key = m && word(m.key), of = m && word(m.value); return m ? key && of && `Map of ${key} to ${of}` : oneOf(type) ? "One of " + oneOf(type)!.map((id) => kinds[id]?.name ?? id).join(", ") : CANVAS[type] ?? enums.get(type) ?? kinds[type]?.name; };
+  const word = (type: string): string | undefined => { const m = mapOf(type), key = m && word(m.key), of = m && word(m.value), each = eachOf(type), one = each && word(each); return each ? one && `List of ${one}` : type === "condition" ? "Condition" : m ? key && of && `Map of ${key} to ${of}` : oneOf(type) ? "One of " + oneOf(type)!.map((id) => kinds[id]?.name ?? id).join(", ") : CANVAS[type] ?? enums.get(type) ?? kinds[type]?.name; };
   return { ...diagram, cards: diagram.cards.map((c) => {
     const k = c.kind === "entity" ? kinds[c.id] : undefined;
     if (!k?.drawn) return c;
     return { ...c, name: k.name ?? c.name, rows: c.rows.map((r) => {
       const f = Object.values(k.fields ?? {}).find((x) => x.row === r.id);
-      const type = f && (f.type === "condition" ? "Condition" : word(f.type));
+      const type = f && word(f.type);
       return f ? { ...r, name: f.name ?? r.name, type: type ? type + (f.many ? "[]" : "") : r.type } : r;
     }) };
   }) };

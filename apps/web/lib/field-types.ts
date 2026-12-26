@@ -1,20 +1,20 @@
 import type { Diagram } from "@wanderlust/contracts";
-import { type FieldType, lineage, type PlainType } from "@wanderlust/contracts/diagram";
+import { type FieldType, lineage, type PlainType, typeUses } from "@wanderlust/contracts/diagram";
 
 type Card = Diagram["cards"][number];
 type Row = Card["rows"][number];
 
 export const PRIMITIVES = ["Integer", "Text", "Boolean"] as const;
 
-/** The cards a field's type points to: an enum or an entity, or a map's enum and what it holds. */
+/** The cards a field's type points to. */
 export function typeTargets(row: Row): string[] {
-  const t = row.fieldType, one = (x: PlainType) => (x.kind === "primitive" ? [] : [x.id]);
-  return !t ? [] : t.kind === "map" ? [...new Set([t.key, ...one(t.value)])] : t.kind === "oneOf" ? t.of : t.kind === "condition" ? [] : one(t);
+  return [...new Set(typeUses(row.fieldType).map((u) => u.id))];
 }
 
 export function typeWords(doc: Diagram, t: FieldType): string {
   const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? "";
   if (t.kind === "condition") return "Condition";
+  if (t.kind === "list") return "List of " + typeWords(doc, t.of);
   return t.kind === "primitive" ? t.name : t.kind === "map" ? `Map of ${named(t.key)} to ${typeWords(doc, t.value)}` : t.kind === "oneOf" ? "One of " + (t.of.map(named).join(", ") || "…") : named(t.id);
 }
 
@@ -54,15 +54,20 @@ export function syncFieldTypes(doc: Diagram) {
   for (const c of doc.cards) for (const r of c.rows) {
     const t = r.fieldType;
     if (!t || t.kind === "primitive") continue;
-    const uses = t.kind === "map" ? [{ kind: "enum", id: t.key }, ...(t.value.kind === "primitive" ? [] : [t.value])] : t.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity", id })) : t.kind === "condition" ? [] : [t];
+    const uses = typeUses(t);
     if (uses.every((u) => cards.get(u.id)?.kind === u.kind)) r.type = typeWords(doc, t);
     else delete r.fieldType;
   }
 }
 
+/** The fields, and other entities' events, that use an enum or entity as a type. */
 export function typeUsers(doc: Diagram, id: string) {
-  return doc.cards.flatMap((c) => c.rows.filter((r) => typeTargets(r).includes(id)).map((r) => c.name + "." + r.name));
+  const name = doc.cards.find((c) => c.id === id)?.name;
+  const carries = (r: Row) => r.group === "Publishes" && r.type.split(",").some((p) => p.split(":")[1]?.trim().replace(/\[\]$/, "") === name);
+  return doc.cards.flatMap((c) => c.rows.filter((r) => typeTargets(r).includes(id) || (c.id !== id && carries(r))).map((r) => c.name + "." + r.name));
 }
+/** A type as it's read: the canvas writes a list as "Item[]". */
+export const listWords = (type: string) => type.replace(/([^,:]+?)\[\]/g, (_, of: string) => (of.startsWith(" ") ? " " : "") + "List of " + of.trim());
 
 /** Why a card can't be removed, or nothing. */
 export function removalProblem(doc: Diagram, card: Card) {

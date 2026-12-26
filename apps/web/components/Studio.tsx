@@ -19,7 +19,7 @@ import "@xyflow/react/dist/style.css";
 import "./studio.css";
 import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
-import { kindLines, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
+import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
 import { EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
@@ -193,7 +193,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     </b>
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
-                    {g === "Publishes" && r.type && <div className="sg-muted">{r.type}</div>}
+                    {g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button
                         className="nodrag"
@@ -207,7 +207,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     )}
                   </div>
                   {g !== "Publishes" && !event && (
-                    <span>{g === "Relationships" ? toOwner(r) : r.type}</span>
+                    <span>{g === "Relationships" ? toOwner(r) : listWords(r.type)}</span>
                   )}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||

@@ -2,12 +2,13 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
 import { matchUsers, PRIMITIVES } from "../lib/field-types";
-import { FieldTypePicker, MapParts, OneOfParts } from "./FieldTypePicker";
+import { FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
 
 /** The longest type name that fits beside a name on a node; a longer one goes under it. */
 const SHORT = 9;
 /** And the longest name that fits beside a type. */
 const SHORT_NAME = 13;
+const isList = (type: string) => type.endsWith("[]");
 type Edit = (fn: (c: Card, d: Diagram) => void) => void;
 
 /** A name typed on the node: it changes when they leave it or press Enter, so what's half typed is never anyone's name. */
@@ -19,14 +20,16 @@ export function NameInput({ value, label, change, clean = (s) => s }: { value: s
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
 }
 
-function PartType({ doc, part, label, change }: { doc: Diagram; part: Part; label: string; change: (type: string) => void }) {
+/** What an event carries, by the word for it. A list is chosen first, then what it's of. */
+function PartType({ doc, type, label, list, change }: { doc: Diagram; type: string; label: string; list?: boolean; change: (type: string) => void }) {
   const names = (kind: string) => doc.cards.filter((c) => c.kind === kind).map((c) => c.name);
   const known: string[] = [...PRIMITIVES, ...names("enum"), ...names("entity")];
   const group = (kind: string, title: string) => names(kind).length > 0 && <optgroup label={title}>{names(kind).map((n) => <option key={n}>{n}</option>)}</optgroup>;
   return (
-    <select className="nodrag nopan" aria-label={label} value={part.type} onChange={(e) => change(e.target.value)}>
-      {!known.includes(part.type) && <option value={part.type} disabled>{part.type || "Choose a type"}</option>}
+    <select className="nodrag nopan" aria-label={label} value={list && isList(type) ? "[]" : type} onChange={(e) => change(e.target.value === "[]" ? "Text[]" : e.target.value)}>
+      {!known.includes(type) && !(list && isList(type)) && <option value={type} disabled>{type || "Choose a type"}</option>}
       {PRIMITIVES.map((p) => <option key={p}>{p}</option>)}
+      {list && <option value="[]">List of…</option>}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
     </select>
@@ -48,7 +51,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
     <div className="sg-edit">
       {rows.map((r) => (
         <Fragment key={r.id}>
-          <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
+          <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf", "list"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
             <NameInput label={(group === "Fields" ? "Field name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {
               const users = matchUsers(doc, r.id);
@@ -59,14 +62,18 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
             {port(r)}
           </div>
           {group === "Fields" && <MapParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
+          {group === "Fields" && <ListParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Publishes" && <>
             {partsOf(r).map((p, i, all) => (
-              <div key={i} className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || p.type.length > SHORT ? " sg-long" : "")}>
+              <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>
                 <NameInput label={r.name + " carries · " + p.name} value={p.name} clean={(s) => s.replace(/[:,]/g, "")} change={(name) => parts(r, all.map((x, n) => (n === i ? { ...x, name } : x)))} />
-                <PartType doc={doc} part={p} label={r.name + " type · " + p.name} change={(type) => parts(r, all.map((x, n) => (n === i ? { ...x, type } : x)))} />
+                <PartType doc={doc} type={p.type} list label={r.name + " type · " + p.name} change={(type) => parts(r, all.map((x, n) => (n === i ? { ...x, type } : x)))} />
                 <button type="button" className="nodrag" aria-label={"Stop carrying " + p.name} onClick={() => parts(r, all.filter((_, n) => n !== i))}>×</button>
               </div>
+              {isList(p.type) && <label className="sg-map-part sg-part"><span>of</span>
+                <PartType doc={doc} type={p.type.slice(0, -2)} label={r.name + " list of · " + p.name} change={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: of + "[]" } : x)))} /></label>}
+              </Fragment>
             ))}
             <button type="button" className="nodrag sg-part" onClick={() => parts(r, [...partsOf(r), { name: free("value", partsOf(r).map((p) => p.name)), type: "Integer" }])}>＋ Carries</button>
           </>}

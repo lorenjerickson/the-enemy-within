@@ -26,7 +26,7 @@ const TYPE_NAMES = ["integer", "text", "boolean", "any", "signal"];
 
 /** The conditions and filters that take this kind of thing and read this field of something. */
 const readers = (b: Bundle, kind: string, field: string) => Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: Meta; filter?: Meta }> }).formulas ?? {})
-  .flatMap((f) => { const m = f.condition ?? f.filter; return (m?.inputs.some((i) => i.type === kind) || f.expr.includes(`'${kind}'`)) && new RegExp(`\\.${field}\\b`).test(f.expr) ? [m!.name] : []; });
+  .flatMap((f) => { const m = f.condition ?? f.filter; return (m?.inputs.some((i) => (eachOf(i.type) ?? i.type) === kind) || f.expr.includes(`'${kind}'`)) && new RegExp(`\\.${field}\\b`).test(f.expr) ? [m!.name] : []; });
 
 /** Every list of plain values, as an enum: the ones a designer changes say what uses each value. */
 export function enumsOf(b: Bundle) {

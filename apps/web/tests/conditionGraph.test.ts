@@ -18,7 +18,7 @@ test("a condition is built from nodes: added, wired, and only finished once ever
   ({ graph: g, id: down } = addNode(g, pick("Is down"), { x: 3, y: 3 }));
   ({ graph: g, id: end } = addNode(g, pick("At least one item"), { x: 4, y: 4 }));
   assert.ok(graphProblems(g, cx).length);
-  assert.match((connect(g, cx, "inputs", "creature", each, 0) as { problem: string }).problem, /Creature cannot feed Any\[\]/);
+  assert.match((connect(g, cx, "inputs", "creature", each, 0) as { problem: string }).problem, /Creature cannot feed List\./);
   assert.match((connect(g, cx, all, "out", end, 0) as { problem: string }).problem, /For each’s current/);
   g = wired(g, all, "out", each, 0);
   g = wired(g, each, "out", down, 0);
@@ -56,7 +56,7 @@ test("the panel offers what Loren's list and the ten conditions need, never the 
 
 test("a filter is built from the same nodes, and only finished once it gives its matches or the first", () => {
   const of = contextFor(words, [{ id: "creature", name: "creature", type: "creature" }], undefined, "filter");
-  for (const [closer, type] of [["Filter", "Creature[]"], ["First match", "Creature"]]) {
+  for (const [closer, type] of [["Filter", "List of Creature"], ["First match", "Creature"]]) {
     let g = draftOf().graph as Graph, all: string, each: string, down: string, end: string;
     ({ graph: g, id: all } = addNode(g, pick("Everyone on the map"), { x: 1, y: 1 }));
     ({ graph: g, id: each } = addNode(g, pick("For each"), { x: 2, y: 2 }));
