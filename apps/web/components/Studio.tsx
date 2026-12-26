@@ -910,6 +910,7 @@ function Inspector({
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
+        card.operation === "Only if" ? <p>Connect a condition to “if”. What’s connected to “yes”, and everything after it, happens only when it’s true.</p> :
         card.operation === "Make dice" ? <p>Connect how many dice, and how many sides each has. They become a Dice formula.</p> :
         card.operation === "Total" ? <p>Connect a list of Integers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :
         card.operation === "Join lists" ? <p>Connect two lists of the same thing. They become one, the first one’s before the second’s.</p> :

@@ -2,7 +2,8 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
 import { matchUsers, PRIMITIVES } from "../lib/field-types";
-import { FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
+import { oneOfWords } from "@wanderlust/engine/system/maps";
+import { ChoiceRows, FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
 
 /** The longest type name that fits beside a name on a node; a longer one goes under it. */
 const SHORT = 9;
@@ -26,10 +27,11 @@ function PartType({ doc, type, label, list, change }: { doc: Diagram; type: stri
   const known: string[] = [...PRIMITIVES, ...names("enum"), ...names("entity")];
   const group = (kind: string, title: string) => names(kind).length > 0 && <optgroup label={title}>{names(kind).map((n) => <option key={n}>{n}</option>)}</optgroup>;
   return (
-    <select className="nodrag nopan" aria-label={label} value={list && isList(type) ? "[]" : type} onChange={(e) => change(e.target.value === "[]" ? "Text[]" : e.target.value)}>
-      {!known.includes(type) && !(list && isList(type)) && <option value={type} disabled>{type || "Choose a type"}</option>}
+    <select className="nodrag nopan" aria-label={label} value={list && isList(type) ? "[]" : list && oneOfWords(type) ? "One of" : type} onChange={(e) => change(e.target.value === "[]" ? "Text[]" : e.target.value)}>
+      {!known.includes(type) && !(list && (isList(type) || oneOfWords(type))) && <option value={type} disabled>{type || "Choose a type"}</option>}
       {PRIMITIVES.map((p) => <option key={p}>{p}</option>)}
       {list && <option value="[]">List of…</option>}
+      {list && <option value="One of" disabled={names("entity").length < 2}>One of…</option>}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
     </select>
@@ -66,13 +68,15 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
           {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Publishes" && <>
             {partsOf(r).map((p, i, all) => (
-              <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>
+              <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && !oneOfWords(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>
                 <NameInput label={r.name + " carries · " + p.name} value={p.name} clean={(s) => s.replace(/[:,]/g, "")} change={(name) => parts(r, all.map((x, n) => (n === i ? { ...x, name } : x)))} />
                 <PartType doc={doc} type={p.type} list label={r.name + " type · " + p.name} change={(type) => parts(r, all.map((x, n) => (n === i ? { ...x, type } : x)))} />
                 <button type="button" className="nodrag" aria-label={"Stop carrying " + p.name} onClick={() => parts(r, all.filter((_, n) => n !== i))}>×</button>
               </div>
               {isList(p.type) && <label className="sg-map-part sg-part"><span>of</span>
                 <PartType doc={doc} type={p.type.slice(0, -2)} label={r.name + " list of · " + p.name} change={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: of + "[]" } : x)))} /></label>}
+              {oneOfWords(p.type) && <ChoiceRows of={oneOfWords(p.type)!.map((id) => ({ id, name: id }))} all={doc.cards.filter((c) => c.kind === "entity").map((c) => ({ id: c.name, name: c.name }))} label={p.name}
+                set={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: "One of " + of.join(", ") } : x)))} />}
               </Fragment>
             ))}
             <button type="button" className="nodrag sg-part" onClick={() => parts(r, [...partsOf(r), { name: free("value", partsOf(r).map((p) => p.name)), type: "Integer" }])}>＋ Carries</button>

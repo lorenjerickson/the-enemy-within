@@ -15,6 +15,11 @@ type System = { kinds?: Record<string, { name?: string; drawn?: boolean; kindOf?
 export const mapOf = (type: string) => { const m = /^map<([^,<>]+),([^,<>]+)>$/.exec(type); return m ? { key: m[1]!, value: m[2]! } : undefined; };
 export const oneOf = (type: string) => /^oneOf<([^<>]+)>$/.exec(type)?.[1]!.split(",");
 
+/** What an event carries, as its row writes it: "who:Entity, target:One of Entity, Place". Only a name with its colon starts another. */
+export const partsIn = (carries: string) => carries.split(/,(?=[^:,]*:)/).filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
+/** The words of each it can be one of, or nothing when it isn't one of several. */
+export const oneOfWords = (type: string) => (/^One of\b/.test(type) && !type.endsWith("[]") ? type.slice(6).split(",").map((w) => w.trim()).filter(Boolean) : undefined);
+
 /** A list of an entity, as an input's type: `creatures` is the platform's older name for `creature[]`. */
 export const manyOf = (id: string) => (id === "creature" ? "creatures" : id + "[]");
 /** What a list is of; not a list: undefined. */
@@ -35,7 +40,8 @@ export function badEntry(system: System, event: { type: string; [k: string]: unk
   const named = (id: string) => kinds[id]?.name ?? id, other = (thing: unknown, entity: string) => says(thing) !== undefined && !isA(system, thing, entity);
   const carried = [...Object.entries(declared.roles ?? {}).map(([k, r]) => [k, r.kind]), ...Object.entries(declared.fields ?? {}).map(([k, t]) => [k, /^list<(.+)>$/.exec(String(t))?.[1] ?? ""])] as [string, string][];
   for (const [name, type] of Object.entries(declared.fields ?? {})) {
-    const of = /^list<(.+)>$/.exec(String(type))?.[1], bad = of && badList(of, event[name], `“${declared.phrase}”: ${name}`);
+    const of = /^list<(.+)>$/.exec(String(type))?.[1], choices = oneOf(String(type)), where = `“${declared.phrase}”: ${name}`;
+    const bad = of ? badList(of, event[name], where) : choices && event[name] != null ? badChoice(choices, event[name], where) : undefined;
     if (bad) return bad;
   }
   for (const [name, kind] of carried) for (const thing of [event[name]].flat() as Record<string, unknown>[]) {

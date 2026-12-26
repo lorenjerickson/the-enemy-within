@@ -5,7 +5,7 @@
  */
 import type { Bundle } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
-import { eachOf, mapOf, oneOf } from "./maps.ts";
+import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { keyOf } from "./phrases.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
@@ -26,8 +26,6 @@ const WORDS: Record<string, string> = { Integer: "int", Text: "text", Boolean: "
 const CANVAS = Object.fromEntries(Object.entries(WORDS).map(([a, b]) => [b, a]));
 const plain = (s: string) => s.trim().toLowerCase();
 const and = (xs: string[]) => [...new Set(xs)].join(" and ");
-/** What an event carries, as its row writes it: a name and a type each, "who:Entity, before:Integer". */
-const carried = (r: Row) => r.type.split(",").filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
 
 /** The system with the entities and events this drawing holds, and what stands in the way. */
 export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said): { bundle: Bundle; problems: string[] } {
@@ -92,6 +90,8 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
 
   /** What a word names: a drawn entity or enum, one that came with the system, or a plain type. */
   const typeOf = (word: string): string | undefined => {
+    const choices = oneOfWords(word)?.map(typeOf);
+    if (choices) return choices.length > 1 && choices.every((c) => c && c in kinds) ? `oneOf<${choices.join(",")}>` : undefined;
     const many = word.endsWith("[]"), w = plain(many ? word.slice(0, -2) : word);
     const card = cards.find((c) => (c.kind === "entity" || c.list) && plain(c.name) === w);
     const id = card ? card.list ?? card.id : Object.entries(kinds).find(([k, x]) => plain(x.name ?? k) === w)?.[0] ?? Object.entries(WORDS).find(([x]) => plain(x) === w)?.[1];
@@ -108,7 +108,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
   for (const [id, { c, r }] of rows) {
     // An event that came with the system is known by its words.
     if (!events[id] && Object.keys(events).some((n) => !events[n]!.drawn && phrase(n) === r.name)) continue;
-    const parts = carried(r).map((p) => ({ name: p.name, key: keyOf(p.name), is: typeOf(p.type) }));
+    const parts = partsIn(r.type).map((p) => ({ name: p.name, key: keyOf(p.name), is: typeOf(p.type) }));
     if (!r.name.trim()) problems.push(`${c.name}: an event needs a name.`);
     const twice = parts.find((p, i) => p.key && parts.findIndex((q) => q.key === p.key) !== i);
     if (twice) problems.push(`“${r.name}” carries ${twice.name} twice.`);

@@ -1,3 +1,4 @@
+import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import type { Diagram } from "@wanderlust/contracts";
 import { type FieldType, lineage, type PlainType, typeUses } from "@wanderlust/contracts/diagram";
 
@@ -63,7 +64,7 @@ export function syncFieldTypes(doc: Diagram) {
 /** The fields, and other entities' events, that use an enum or entity as a type. */
 export function typeUsers(doc: Diagram, id: string) {
   const name = doc.cards.find((c) => c.id === id)?.name;
-  const carries = (r: Row) => r.group === "Publishes" && r.type.split(",").some((p) => p.split(":")[1]?.trim().replace(/\[\]$/, "") === name);
+  const carries = (r: Row) => r.group === "Publishes" && partsIn(r.type).some((p) => (oneOfWords(p.type) ?? [p.type.replace(/\[\]$/, "")]).includes(name ?? ""));
   return doc.cards.flatMap((c) => c.rows.filter((r) => typeTargets(r).includes(id) || (c.id !== id && carries(r))).map((r) => c.name + "." + r.name));
 }
 /** A type as it's read: the canvas writes a list as "Item[]". */

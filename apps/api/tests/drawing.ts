@@ -58,6 +58,10 @@ export async function start() {
 }
 /** "who:Creature, target:Creature", as an event says what it carries. */
 export const says = (xs: [string, string][]) => xs.map((x) => x.join(":")).join(", ");
+/** Lets on what comes after its "yes" only when it is true. */
+export const onlyIf = (id: string) => step(id, "Only if", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), out(id + ".yes", "yes", "Signal")]);
+/** One of the system's conditions, as it's placed on a rule. */
+export const asks = (id: string, c: { id: string; inputs: { name: string; canvas: string }[] }) => step(id, "Condition", [...c.inputs.map((i) => inp(`${id}.${i.name}`, i.name, i.canvas)), out(id + ".result", "result", "Boolean")], { condition: c.id });
 export const each = (id: string, of: string) => step(id, "For each", [inp(id + ".collection", "collection", "Any[]"), out(id + ".current", "current", of), out(id + ".done", "done", "Signal")], { each: true });
 export const collect = (id: string, of: string) => step(id, "Collect", [inp(id + ".each", "each", of), out(id + ".all", "all", of.replace(/(\[\])?$/, "[]"))]);
 export const values = (id: string, name: string, ...of: string[]): Drawn => ({ id, name, kind: "enum", position: { x: 0, y: 0 }, rows: of.map((v) => ({ id: id + v, group: "Values", name: v, type: "" })) });

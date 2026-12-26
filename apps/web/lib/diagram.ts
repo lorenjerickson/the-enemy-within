@@ -1,3 +1,4 @@
+import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import { isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
@@ -34,18 +35,13 @@ export const shapes: Record<string, [string, string]> = {
   "Join lists": ["first:Any[],second:Any[]", "all:Any[]"],
   "Is a": ["thing:Any", "is:Boolean,as:Any"],
   Constant: ["", "value:Integer"],
+  "Only if": ["when:Signal,if:Boolean", "yes:Signal"],
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
 const TYPE_NAMES: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula", character: "Creature", creature: "Creature" };
 export function ports(group: "Inputs" | "Outputs", spec: string) {
-  return spec
-    .split(",")
-    .filter(Boolean)
-    .map((v) => {
-      const [name, type] = v.trim().split(":");
-      return row(group, name, TYPE_NAMES[type] ?? type ?? "Any");
-    });
+  return partsIn(spec).map(({ name, type }) => row(group, name, TYPE_NAMES[type] ?? (type || "Any")));
 }
 export function step(op: string, x: number, y: number): Card {
   const [a, b] = shapes[op];
@@ -169,11 +165,11 @@ export function setPublish(doc: Diagram, card: Card, owner: Card, event: Row) {
 }
 /** One thing an event carries: its name, and its type as the canvas names it. */
 export type Part = { name: string; type: string };
-export const partsOf = (event: Row): Part[] => event.type.split(",").filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
+export const partsOf = (event: Row): Part[] => partsIn(event.type);
 /** The entities an Is a can ask for: the kinds of what's connected, or the ones it can be one of. */
 export function isaChoices(doc: Diagram, c: Card): Card[] {
   const w = doc.wires.find((w) => w.target === c.id), type = (w && doc.cards.find((o) => o.id === w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "";
-  const from = type.startsWith("One of ") ? type.slice(7).split(", ") : [type];
+  const from = oneOfWords(type) ?? [type];
   return doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)));
 }
 /** Why something can't be connected to one of the steps that take several types, or nothing. */
@@ -230,7 +226,7 @@ export function renameEvent(doc: Diagram, event: Row, name: string) {
 }
 /** Renames an entity or enum, and the word for it everywhere on the canvas. */
 export function renameCard(doc: Diagram, card: Card, name: string) {
-  const old = card.name, now = (type: string) => (type === old ? name : type === old + "[]" ? name + "[]" : type);
+  const old = card.name, now = (type: string) => (type === old ? name : type === old + "[]" ? name + "[]" : oneOfWords(type)?.includes(old) ? "One of " + oneOfWords(type)!.map((t) => (t === old ? name : t)).join(", ") : type);
   card.name = name;
   for (const c of doc.cards) for (const r of c.rows) r.type = r.group === "Publishes" ? partsOf(r).map((p) => p.name + ":" + now(p.type)).join(", ") : now(r.type);
 }

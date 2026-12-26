@@ -116,9 +116,12 @@ export function lineage(cards: Cards, card: Cards[number]) {
   for (let up = cards.find((c) => c.id === card.kindOf); up && !out.includes(up); up = cards.find((c) => c.id === up!.kindOf)) out.push(up);
   return out;
 }
-/** Whether one type goes where another is taken: the same, or a kind of it. Types are in the canvas's words. */
+const oneOfNames = (type: string) => (/^One of\b/.test(type) && !type.endsWith("[]") ? type.slice(6).split(",").map((w) => w.trim()).filter(Boolean) : undefined);
+/** Whether one type goes where another is taken: the same, a kind of it, or one of the several it can be. Types are in the canvas's words. */
 export function goesAs(cards: Cards, out: string, taken: string): boolean {
   if (out === taken) return true;
+  const any = oneOfNames(taken);
+  if (any) return (oneOfNames(out) ?? [out]).every((o) => any.some((t) => goesAs(cards, o, t)));
   if (out.endsWith("[]") !== taken.endsWith("[]")) return false;
   const name = (t: string) => t.replace(/\[\]$/, ""), card = cards.find((c) => c.kind === "entity" && c.name === name(out));
   return !!card && lineage(cards, card).some((c) => c.name === name(taken));

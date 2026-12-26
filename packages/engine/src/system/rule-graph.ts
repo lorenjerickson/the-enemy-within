@@ -8,6 +8,7 @@
  */
 import { isDice } from "../dice.ts";
 import { lineage } from "./kinds.ts";
+import { oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; property?: { via?: string; field: string } };
@@ -39,8 +40,10 @@ export function drawnRules(b: object): DrawnRule[] {
     return { words, name: words === undefined ? undefined : events[row!] ? row : Object.keys(events).find((n) => phraseOf(b, n) === words) };
   };
 
-  /** The same type, or a kind of it. */
+  /** The same type, or a kind of it, or one of the several it can be. */
   const goes = (out: string, taken: string): boolean => {
+    const any = oneOfWords(taken);
+    if (any) return (oneOfWords(out) ?? [out]).every((o) => any.some((t) => goes(o, t)));
     if (out.endsWith("[]") && taken.endsWith("[]")) return goes(out.slice(0, -2), taken.slice(0, -2));
     const of = [...cards.values()].find((c) => c.kind === "entity" && c.name === out);
     return out === taken || (!!of && lineage((id) => cards.get(id)?.kindOf, of.id).some((id) => cards.get(id)?.name === taken));
@@ -192,6 +195,11 @@ export function drawnRules(b: object): DrawnRule[] {
         used.add(step.id);
         if (step.operation === "End") return { loops: [], run: () => [] };
         const test = inputs.find((r) => r.name === "if" && r.type === "Boolean");
+        if (step.operation === "Only if") {
+          const only = needed(step, test!, needs);
+          if (!wires.some((w) => w.source === step.id)) throw new Draft(step, "Connect yes to what happens then.");
+          return { loops: needs.loops, run: (open) => all([...needs.guards, only], after(step, "yes", open, path)) };
+        }
         let does: Step, then: string;
         if (step.operation === "Publish event") {
           if (!step.publish) throw new Draft(step, "Choose the event it publishes.");

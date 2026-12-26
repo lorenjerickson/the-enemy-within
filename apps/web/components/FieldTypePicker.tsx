@@ -76,12 +76,18 @@ export function OneOfParts({ doc, row, change }: { doc: Diagram; row: Row; chang
   if (t?.kind !== "oneOf") return null;
   const set = (of: string[]) => change((r, d) => setFieldType(d, r, list ? { kind: "list", of: { kind: "oneOf", of } } : { kind: "oneOf", of }));
   const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? "";
+  return <ChoiceRows of={t.of.map((id) => ({ id, name: named(id) }))} all={cards(doc, "entity")} label={row.name} set={set} />;
+}
+
+type Choice = { id: string; name: string };
+export function ChoiceRows({ of, all, label, set }: { of: Choice[]; all: Choice[]; label: string; set: (of: string[]) => void }) {
+  const ids = of.map((o) => o.id);
   return <>
-    {t.of.map((id) => <div key={id} className="sg-choice"><span>{named(id)}</span>
-      <button type="button" className="nodrag" aria-label={`${row.name} can't be ${named(id)}`} onClick={() => set(t.of.filter((x) => x !== id))}>×</button></div>)}
-    <div className="sg-choice"><select className="nodrag nopan" aria-label={"Add a choice · " + row.name} value="" onChange={(e) => set([...t.of, e.target.value])}>
-      <option value="" disabled>{t.of.length < 2 ? "Choose at least two…" : "Add another…"}</option>
-      {cards(doc, "entity").filter((c) => !t.of.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name || "Untitled"}</option>)}
+    {of.map((o) => <div key={o.id} className="sg-choice"><span>{o.name}</span>
+      <button type="button" className="nodrag" aria-label={`${label} can't be ${o.name}`} onClick={() => set(ids.filter((x) => x !== o.id))}>×</button></div>)}
+    <div className="sg-choice"><select className="nodrag nopan" aria-label={"Add a choice · " + label} value="" onChange={(e) => set([...ids, e.target.value])}>
+      <option value="" disabled>{of.length < 2 ? "Choose at least two…" : "Add another…"}</option>
+      {all.filter((c) => !ids.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name || "Untitled"}</option>)}
     </select></div>
   </>;
 }
