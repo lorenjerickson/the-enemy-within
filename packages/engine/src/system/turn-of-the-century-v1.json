@@ -40,7 +40,6 @@
           "modifiers(c, kind)": "every modifier of a kind on c, from its effects and gear",
           "worn(c)": "the items c wears or holds",
           "creatures()": "everyone on the map",
-          "alive(c)": "not down",
           "unspent(c, budget)": "an action, bonus action or reaction not yet used this round",
           "keptUpBy(c)": "what c keeps up by concentrating, on everyone: {subject, effect}"
         },
@@ -763,12 +762,12 @@
     },
     "enemyWatching(hider)": {
       "filter": { "name": "Enemy who can see someone hiding", "inputs": [{ "name": "hider", "type": "creature" }] },
-      "expr": "enemies(hider).find(x => alive(x) and sees(x, hider))",
+      "expr": "enemies(hider).find(x => not isDown(x) and sees(x, hider))",
       "note": "The first one, by raw sight (walls and light)."
     },
     "enemyBeside(hider)": {
       "filter": { "name": "Enemy next to someone hiding", "inputs": [{ "name": "hider", "type": "creature" }] },
-      "expr": "enemies(hider).find(x => alive(x) and adjacent(x, hider))",
+      "expr": "enemies(hider).find(x => not isDown(x) and adjacent(x, hider))",
       "note": "The first one."
     },
     "triggersThatApply(holder, other, on)": {

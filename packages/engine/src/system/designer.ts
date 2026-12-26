@@ -391,7 +391,7 @@ function sampleOf(b: Bundle, kind: string, name: string, values: Record<string, 
 export function sandboxPlatform(things: Thing[], possession: Record<string, unknown> = gear as unknown as Record<string, unknown>) {
   return {
     modifiers: () => [], worn: () => [], sees: () => true, creatures: () => things, effectsOn: () => [], keptUpBy: () => [],
-    alive: (c: unknown) => (c as Thing).health.current > 0, ...possession,
+    ...possession,
   };
 }
 export function fold(e: { type: string; [k: string]: unknown }) {

@@ -4,7 +4,7 @@ import type { RunEvent, RunToken } from "@wanderlust/engine/run";
 import { newId, type RunScope } from "@wanderlust/services";
 import type { Repos } from "./deps.ts";
 import { partyOf } from "./f3c.players.ts";
-import { systemOf, type Said } from "./system.ts";
+import { systemOf, type Said, type PlayedSystem } from "./system.ts";
 
 /**
  * F6c3 (the old app's landSprung, catchInArea and hazardRolled): a hazard a walk sets off lands on the walker through
@@ -50,27 +50,29 @@ export async function hazardsLand(repos: Repos, s: RunScope, token: RunToken, fi
   const member = token.of.kind === "character" ? (await partyOf(repos, gm)).members.find((m) => m.character.id === token.of.id) : undefined;
   const scores = await scoresOf(repos, gm, token.of);
   const health = token.of.kind === "character" ? healthIn(events).get(token.of.id) ?? null : null;
-  const walk = newId(), out: RunEvent[] = [];
+  const walk = newId(), out: RunEvent[] = [], system = await systemOf(repos, gm);
   let now = health ? { max: health.max, current: health.current, temporary: health.temporary } : null;
   for (const f0 of fired) {
     const h = await repos.authoring.get(gm, "hazard", f0.id as ArtifactId);
     const f = h?.fields as HazardF | undefined;
     if (!f?.damage) continue;
     const source = `hazard:${f0.id}:${f0.when}:${walk}`;
-    const r = (await systemOf(repos, gm)).caught({ name: token.name, scores, played: !!member, health: now, hazard: { name: f.name ?? "A hazard", damage: f.damage, save: f.save ?? null }, source });
+    const r = system.caught({ name: token.name, scores, played: !!member, health: now, hazard: { name: f.name ?? "A hazard", damage: f.damage, save: f.save ?? null }, source });
     if (r.waits) {
       out.push({ type: "RollAsked", request: newId(), source, character: token.of.id, name: token.name, player: member!.userId, roll: `save:${r.attribute}`, purpose: askWords(f, r.attribute), dc: r.dc, blind: false, mode: r.mode, by: s.userId });
       continue;
     }
-    out.push(...landed(token, f, f0.id, r, now, s.userId));
+    out.push(...landed(token, f, f0.id, r, isDown(system, r.after, now), now, s.userId));
     if (r.after && now) now = { ...now, ...r.after };
   }
   return out;
 }
 
+/** Whether what's left means they're down, as the system says. */
+const isDown = (system: PlayedSystem, after: { current: number; temporary: number } | null, now: { max: number } | null) => !!after && system.isDown({ max: now?.max ?? 0, ...after });
+
 /** The damage and the GM's line (hazards.ts:70), and the character's health after it. */
-function landed(token: RunToken, f: HazardF, hazard: string, r: { saved: boolean; total: number | null; amount: number; after: { current: number; temporary: number } | null; said: Said[] }, now: { max: number; current: number; temporary: number } | null, by: string): RunEvent[] {
-  const down = !!r.after && r.after.current <= 0;
+function landed(token: RunToken, f: HazardF, hazard: string, r: { saved: boolean; total: number | null; amount: number; after: { current: number; temporary: number } | null; said: Said[] }, down: boolean, now: { max: number; current: number; temporary: number } | null, by: string): RunEvent[] {
   const out: RunEvent[] = [{ type: "HazardLanded", token: token.id, name: token.name, hazard, what: f.name ?? "A hazard", dormant: f.start === "dormant",
     save: f.save && r.total !== null ? { attribute: f.save.ability.trim().toLowerCase(), total: r.total, dc: f.save.dc, saved: r.saved } : null, amount: r.amount, down, by }];
   if (r.after && now && token.of.kind === "character") out.push({ type: "CharacterHealthSet", id: token.of.id, name: token.name, how: "damage", amount: r.amount, ...r.after }, ...r.said.map((x) => ({ type: "RuleSaid" as const, id: token.of.id, ...x })));
@@ -88,9 +90,10 @@ export async function hazardRolled(repos: Repos, s: RunScope, asked: { source: s
   const h = healthIn(events).get(asked.character) ?? null;
   const now = h ? { max: h.max, current: h.current, temporary: h.temporary } : null;
   const of = { kind: "character" as const, id: asked.character };
-  const r = (await systemOf(repos, gm)).caught({ name: asked.name, scores: await scoresOf(repos, gm, of), played: true, health: now, hazard: { name: f.name ?? "A hazard", damage: f.damage, save: f.save ?? null }, source: asked.source, rolled: total });
+  const system = await systemOf(repos, gm);
+  const r = system.caught({ name: asked.name, scores: await scoresOf(repos, gm, of), played: true, health: now, hazard: { name: f.name ?? "A hazard", damage: f.damage, save: f.save ?? null }, source: asked.source, rolled: total });
   if (r.waits) return null;
   const t = token ?? { id: "", level: "", at: { x: 0, y: 0 }, name: asked.name, of, from: "party" as const };
-  const down = !!r.after && r.after.current <= 0;
-  return { events: landed(t, f, m[1]!, r, now, s.userId), outcome: landWords(f, { saved: r.saved, amount: r.amount, down, max: now?.max ?? null }) };
+  const down = isDown(system, r.after, now);
+  return { events: landed(t, f, m[1]!, r, down, now, s.userId), outcome: landWords(f, { saved: r.saved, amount: r.amount, down, max: now?.max ?? null }) };
 }

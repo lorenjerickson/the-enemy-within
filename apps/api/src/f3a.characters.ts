@@ -307,7 +307,7 @@ export class RunCharactersController {
     await this.gateway.published(s, appended);
   }
 
-  /** F3d2: the run's roster: each of its characters with its health, the living first, those at 0 marked down. */
+  /** F3d2: the run's roster: each of its characters with its health, those the system calls down last, marked so. */
   @Get("roster")
   async roster(@Req() req: unknown): Promise<Roster> {
     const s = this.scope(req);

@@ -87,7 +87,7 @@ export const RunHealth = z.object({
 });
 export type RunHealth = z.infer<typeof RunHealth>;
 
-/** One of the run's characters on its roster: health null until the GM rolls it; down at 0. */
+/** One of the run's characters on its roster: health null until the GM rolls it; down when the system says so. */
 export const RosterEntry = z.object({
   id: Id, name: z.string(), card: z.string(), origin: Origin,
   /** The dice its maximum is rolled on (its sheet's health). */

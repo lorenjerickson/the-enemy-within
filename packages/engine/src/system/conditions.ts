@@ -48,7 +48,6 @@ type Drawing = { cards: UseCard[]; conditions?: AreaTest[] };
 
 /** What the platform itself can tell about creatures and areas: its own words, whatever the system. */
 const FACTS: Record<string, { label: string; inputs: string[]; gives: "yesno" | "number" | "list"; of?: string; say: string }> = {
-  alive: { label: "is alive", inputs: ["creature"], gives: "yesno", say: "{0} is alive" },
   sees: { label: "has in sight", inputs: ["creature", "creature"], gives: "yesno", say: "{0} has {1} in sight" },
   adjacent: { label: "is next to", inputs: ["creature", "creature"], gives: "yesno", say: "{0} is next to {1}" },
   isMelee: { label: "is within reach of", inputs: ["creature", "creature"], gives: "yesno", say: "{1} is within {0}'s reach" },
@@ -65,8 +64,8 @@ const FACTS: Record<string, { label: string; inputs: string[]; gives: "yesno" | 
 /** What each of a fact's inputs is, where its type alone doesn't say. */
 const FACT_INPUTS: Record<string, string[]> = { sees: ["viewer", "target"], isMelee: ["attacker", "target"], adjacent: ["creature", "other"], distance: ["creature", "other"], inView: ["creature", "viewers"], unspent: ["creature", "what"], modifiers: ["creature", "kind"], overlaps: ["area", "other area"] };
 const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most", "??": "or if not set", in: "is one of", "+": "plus", "-": "minus", "*": "times", "/": "divided by" };
-/** The platform calls these itself, so their inputs stay as it gives them. */
-const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]);
+/** The platform calls these itself, so their inputs stay as it gives them. It does without "isDown" in a system that has none. */
+const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]), PLATFORM_NEEDS = new Set(["blocksWalking", "zoneStops", "zoneOnce"]);
 /** An input's type, and how the canvas names it. */
 const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"]];
 const SCALAR = new Set(["int", "text", "bool", "diceFormula"]);
@@ -355,7 +354,7 @@ export function conditionsOf(b: Bundle) {
     const inputs = params.map((p, i) => ({ id: p, name: meta.inputs[i]?.name ?? asWords(p), type: meta.inputs[i]?.type ?? "any" }));
     const drawn = graphOf(n, params, meta.enums), examples = meta.examples ?? [];
     return {
-      id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), graph: drawn && withLayout(drawn, meta.layout), platform: PLATFORM_CALLS.has(id),
+      id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), graph: drawn && withLayout(drawn, meta.layout), platform: PLATFORM_NEEDS.has(id),
       rows: rowsOf(n, called, Object.fromEntries(inputs.map((i) => [i.id, i.name]))),
       usedBy: conditionUsers(b, id), examples: examples.map((example) => ({ example, result: runConditionExample(b, id, example) })),
     };
@@ -480,7 +479,7 @@ export const withoutCondition = (b: Bundle, id: string) => withoutPiece(b, "cond
 export function withoutPiece(b: Bundle, kind: Kind, id: string): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
   const sig = find(b, id), meta = sig && metaOf(b, sig, kind);
   if (!sig || !meta) return { ok: false, problems: [`There's no such ${kind} in this system.`] };
-  const users = [...(PLATFORM_CALLS.has(id) ? ["the platform"] : []), ...conditionUsers(b, id)];
+  const users = [...(PLATFORM_NEEDS.has(id) ? ["the platform"] : []), ...conditionUsers(b, id)];
   if (users.length) return { ok: false, problems: [`${meta.name} is used by ${list(users)}, so it can't be removed.`] };
   const out = structuredClone(b);
   delete formulas(out)[sig];

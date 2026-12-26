@@ -93,7 +93,7 @@ test("a rename keeps what uses it; one in use can't be removed or have its input
   assert.deepEqual(raw(renamed).rules, raw(b).rules);
   assert.match(no(withoutCondition(b, "isHidden")), /^Is hidden is used by the rules hide stealth.*so it can't be removed\.$/);
   assert.match(no(withCondition(b, { ...draft, inputs: [...draft.inputs, { id: "other", name: "other", type: "creature" }] }, "isHidden")), /is used by .* so its inputs can't change/);
-  for (const id of ["isDown", "blocksWalking", "zoneStops", "zoneOnce"]) assert.match(no(withoutCondition(b, id)), /used by the platform/);
+  for (const id of ["blocksWalking", "zoneStops", "zoneOnce"]) assert.match(no(withoutCondition(b, id)), /used by the platform/);
   const made = ok(withCondition(b, hurt));
   assert.deepEqual(raw(ok(withoutCondition(made, "isBloodied"))).formulas, raw(b).formulas);
 });

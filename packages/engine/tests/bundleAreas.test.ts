@@ -14,7 +14,7 @@ test("the bundle's hazard specs pass", () => {
   assert.equal(specs.length, 6);
   for (const s of specs) {
     const g = s.given[0]!;
-    const sys = loadSystem(bundle, { modifiers: () => [], worn: () => [], sees: () => true, played: (c) => !!(c as { played?: boolean }).played, rolled: () => g.rolled, alive: () => true });
+    const sys = loadSystem(bundle, { modifiers: () => [], worn: () => [], sees: () => true, played: (c) => !!(c as { played?: boolean }).played, rolled: () => g.rolled });
     const { events } = sys.handle({ type: s.when.event, ...s.when.with, subject: being(g.played, g.health), area: s.area_ });
     for (const want of s.then) {
       const got = events.find((e) => e.type === want.event);

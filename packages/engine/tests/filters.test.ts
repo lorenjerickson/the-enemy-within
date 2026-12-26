@@ -27,8 +27,8 @@ const WORDS = ["hit", "hitting", "damaged", "attacked", "would_hit"];
 function before(): Bundle {
   const b = base(), rule = (id: string) => raw(b).rules.find((r) => r.id === id)!;
   for (const w of WORDS) rule(`effect.listen.${w}`).then[0]!.forEach = TRIGGER(w);
-  for (const id of ["hide.attempt", "hide.revealOnMove"]) rule(id).let!.seer = "enemies(hider).find(x => alive(x) and sees(x, hider)) ?? none";
-  rule("hide.revealAdjacent").let!.near = "enemies(hider).find(x => alive(x) and adjacent(x, hider)) ?? none";
+  for (const id of ["hide.attempt", "hide.revealOnMove"]) rule(id).let!.seer = "enemies(hider).find(x => not isDown(x) and sees(x, hider)) ?? none";
+  rule("hide.revealAdjacent").let!.near = "enemies(hider).find(x => not isDown(x) and adjacent(x, hider)) ?? none";
   for (const [f, k, end] of [["boosts", "boost", ".map(m => roll(m.value))"], ["sets", "set", ""], ["caps", "cap", ".map(m => m.value)"], ["factors", "multiply", ".map(m => m.factor)"]]) raw(b).formulas[`${f}(c, target)`]!.expr = `modifiers(c, '${k}').filter(m => m.target == target)${end}`;
   return b;
 }
@@ -61,20 +61,20 @@ test("a move with no other creature named still works: 'moves' keeps its own tes
 });
 
 test("hiding finds the same first enemy as before, in 2,000 random groups", () => {
-  let all: { alive: boolean; sees: boolean; near: boolean; allegiance: string }[] = [];
-  const platform = { creatures: () => all, alive: (c: { alive: boolean }) => c.alive, sees: (c: { sees: boolean }) => c.sees, adjacent: (c: { near: boolean }) => c.near } as never;
+  let all: { health: { current: number }; sees: boolean; near: boolean; allegiance: string }[] = [];
+  const platform = { creatures: () => all, sees: (c: { sees: boolean }) => c.sees, adjacent: (c: { near: boolean }) => c.near } as never;
   const now = loadSystem(base(), platform), was = loadSystem(before(), platform);
   let failed = 0;
   for (let i = 0; i < 2000; i++) {
-    const hider = { name: "h", allegiance: "party", hiding: pick([null, { stealth: 10 }]), alive: true, sees: false, near: false };
-    all = [hider, ...Array.from({ length: Math.floor(rnd() * 5) }, (_, n) => ({ name: `e${n}`, allegiance: pick(["party", "hostile", "neutral"]), alive: rnd() < 0.7, sees: rnd() < 0.5, near: rnd() < 0.5 }))];
+    const hider = { name: "h", allegiance: "party", hiding: pick([null, { stealth: 10 }]), health: { current: 5 }, sees: false, near: false };
+    all = [hider, ...Array.from({ length: Math.floor(rnd() * 5) }, (_, n) => ({ name: `e${n}`, allegiance: pick(["party", "hostile", "neutral"]), health: { current: rnd() < 0.7 ? 5 : 0 }, sees: rnd() < 0.5, near: rnd() < 0.5 }))];
     for (const e of [{ type: "HideAttempted", hider, hurried: false }, { type: "TokenMoved", mover: hider }]) {
       const run = (s: typeof now) => outcome(() => s.handle(e as never).events);
       const [a, b] = [run(was), run(now)];
       assert.deepEqual(b, a);
       if (Array.isArray(b) && b.some((x) => ["HideFailed", "Revealed"].includes((x as { type: string }).type))) failed++;
     }
-    const foes = all.filter((c) => c.allegiance === "hostile" && c.alive);
+    const foes = all.filter((c) => c.allegiance === "hostile" && c.health.current > 0);
     assert.equal(now.formula("enemyWatching")(hider), foes.find((c) => c.sees));
     assert.equal(now.formula("enemyBeside")(hider), foes.find((c) => c.near));
   }
@@ -103,7 +103,7 @@ test("a filter picks from another filter, uses a condition, and gives every matc
   const run = (x: Bundle) => loadSystem(x, { creatures: () => all } as never).formula("fallenEnemies")(me);
   assert.deepEqual(run(b), [all[1], all[2]]);
   assert.equal(run(first), all[1]);
-  assert.match(conditionUsers(b, "isDown").join("; "), /the filter Fallen enemies/);
+  assert.match(conditionUsers(b, "isDown").join("; "), /the filters .*Fallen enemies/);
   assert.match(no(withoutCondition(ok(withCondition(b, { name: "Any fallen", inputs: enemiesDown.inputs, examples: [], test: { is: "some", list: { is: "call", fn: "fallenEnemies", args: [at("creature")] }, item: "it", of: { is: "check", fn: "isDown", args: [at("it")] } } })), "isDown")), /is used by/);
 });
 
@@ -115,7 +115,7 @@ test("an example says who's in the list and who's kept, and asks for the rest", 
   assert.ok(r.passes, JSON.stringify(r));
   assert.equal(r.items.length, 3);
   assert.equal(runFilterExample(b, "enemies", { facts, keep: ["creatures()[0]"] }).passes, false);
-  const seen = { "creatures()": 2, "hider.allegiance": "party", "creatures()[0].allegiance": "hostile", "creatures()[1].allegiance": "hostile", "alive(creatures()[0])": false, "alive(creatures()[1])": true, "sees(creatures()[1], hider)": true };
+  const seen = { "creatures()": 2, "hider.allegiance": "party", "creatures()[0].allegiance": "hostile", "creatures()[1].allegiance": "hostile", "creatures()[0].health.current": 0, "creatures()[1].health.current": 5, "sees(creatures()[1], hider)": true };
   assert.ok(runFilterExample(b, "enemyWatching", { facts: seen, keep: ["creatures()[1]"] }).passes);
   const m = "modifiers(holder, 'trigger')", trigger = { on: "hit", [m]: 1, [`${m}[0].on`]: "hit", [`${m}[0].reach`]: "any", [`${m}[0].from`]: "source", [`${m}[0].source`]: "other", [`${m}[0].reaction`]: false };
   assert.ok(runFilterExample(b, "triggersThatApply", { facts: trigger, keep: [`${m}[0]`] }).passes);

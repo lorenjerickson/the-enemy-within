@@ -58,7 +58,6 @@ export const enginePlatform: Platform = {
   effectsOn: (c: unknown) => (c as BundleCreature).effects ?? [],
   modifiersOf: (effect: { modifiers?: Modifier[] }, kind: string) => (effect.modifiers ?? []).filter((m) => m.kind === kind),
   whileWithin: (a: EffectInstance) => whileWithin(a),
-  alive: (c: unknown) => (c as BundleCreature).health.current > 0,
   unspent: () => true,
   keptUpBy: () => [], // what a caster keeps up, on everyone (none in these tests: only whether it breaks is checked)
 };

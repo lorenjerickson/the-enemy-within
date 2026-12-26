@@ -41,7 +41,7 @@ test("each condition's graph answers as the condition did, in 5,000 random cases
   const traits = Object.keys((b as unknown as { lists: { terrainTrait: { traits: object } } }).lists.terrainTrait.traits), sides = ["party", "enemy", "neutral"];
   const all = conditionsOf(b), seen = new Set<string>();
   let near = false, sight = false, mods: object[] = [], people: object[] = [];
-  const platform = { modifiers: () => mods, creatures: () => people, sees: () => sight, adjacent: () => near, inView: (_: object, l: object[]) => sight && l.length > 0, alive: () => true } as never;
+  const platform = { modifiers: () => mods, creatures: () => people, sees: () => sight, adjacent: () => near, inView: (_: object, l: object[]) => sight && l.length > 0 } as never;
   const sys = loadSystem(b, platform);
   const drawn = new Map(all.map((c) => [c.id, compile(exprText(formulaOf(c.graph!, new Set(c.inputs.map((i) => i.id)))))]));
   const who = () => ({ allegiance: pick(sides), hiding: pick([null, { stealth: 3 }]), health: { current: pick([-2, 0, 1, 9]) } });

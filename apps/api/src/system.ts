@@ -22,7 +22,7 @@ type Health = { max: number; current: number; temporary: number };
 type Mode = "normal" | "advantage" | "disadvantage";
 type Being = { name: string; attributes: Record<string, number>; statuses: never[]; mods: never[]; items: never[]; concentratingOn: never[]; health: Health };
 
-const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], alive: (c: unknown) => (c as Being).health.current > 0, ...possession };
+const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], ...possession };
 const being = (attributes: Record<string, number> = {}, health: Health = { max: 0, current: 0, temporary: 0 }, name = ""): Being =>
   ({ name, attributes, statuses: [], mods: [], items: [], concentratingOn: [], health });
 /** Something the system's rules published because someone's health changed, in the system's words ("Ada went down."). */
@@ -147,8 +147,8 @@ export function systemFrom(bundle: Bundle) {
     zoneOnce: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneOnce")(kind, zone),
     /** SYS3: the system's walking refusals. */
     walkWords: () => (bundle.moving as { words: { cantMove: string; cantRun: string } }).words,
-    /** At 0 health a character is down (the system's isDown). */
-    isDown: (h: Health): boolean => sys.formula("isDown")(being({}, h)),
+    /** Whether the system calls someone with this health down. One that says nothing about it has nobody down. */
+    isDown: (h: Health): boolean => Object.keys(bundle.formulas).some((sig) => sig.startsWith("isDown(")) && !!sys.formula("isDown")(being({}, h)),
   };
   return self;
 }
