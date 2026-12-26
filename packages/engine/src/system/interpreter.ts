@@ -10,7 +10,7 @@
  * They are parsed and run by `expr.ts`, never compiled to JavaScript: an expression sees only the scope it is given
  * (formulas, the declared platform functions, a rule's inputs and lets), so a bundle from another server can't run code.
  */
-import { rollDice, rollEach } from "../dice.ts";
+import { addDice, diceFrom, rollDice, rollEach, takeDice, throwDice } from "../dice.ts";
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
 import { badEntry, filled, isA } from "./maps.ts";
@@ -90,7 +90,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     clamp: (v: number, o: { min?: number; max?: number }) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v)),
     roll, kept: (faces: number[], mode: string) => (mode === "advantage" ? Math.max(faces[0], faces[1]) : mode === "disadvantage" ? Math.min(faces[0], faces[1]) : faces[0]),
     lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression, equipment: bundle.equipment, moving: bundle.moving,
-    filled,
+    filled, addDice, takeDice, diceFrom,
     // Which entity a thing is: yes or no, and the thing as that entity, or nothing.
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
@@ -153,12 +153,12 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         fired.push(r.id);
         // A drawn rule's dice are thrown when something first needs them, once: for the event, or for each item they depend on.
         type Thrown = { as: string; totals: Map<string, number> }[];
-        const roller = (within: Thrown) => (id: string, items: string, count: number, sides: number) => {
+        const roller = (within: Thrown) => (id: string, items: string, formula: unknown) => {
           const totals = within.findLast((w) => !w.as || items.split(" ").includes(w.as))!.totals;
           if (!totals.has(id)) {
-            const faces = count > 0 && sides > 0 ? rollEach(`${count}d${sides}`).dice.map((d) => d.value) : [], total = faces.reduce((a, b) => a + b, 0);
+            const { total, ...how } = throwDice(formula);
             totals.set(id, total);
-            visit({ type: "DiceRolled", count, sides, faces, total, by: r.id }, depth + 1);
+            visit({ type: "DiceRolled", ...how, total, by: r.id }, depth + 1);
           }
           return totals.get(id)!;
         };

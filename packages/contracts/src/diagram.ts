@@ -5,7 +5,7 @@ const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
 // What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
 const plainType = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("primitive"), name: z.enum(["Integer", "Text", "Boolean"]) }),
+  z.object({ kind: z.literal("primitive"), name: z.enum(["Integer", "Text", "Boolean", "Dice formula"]) }),
   z.object({ kind: z.literal("enum"), id: key }),
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
@@ -87,6 +87,9 @@ const card = z.object({
   mutation: mutation.optional(),
   // A Constant's value, and what a Calculate does.
   number: z.number().int().optional(),
+  dice: z.string().max(200).optional(),
+  // Which entity an Is a asks for.
+  isa: key.optional(),
   math: z.enum(["+", "-", "*", "/"]).optional(),
   // What a Publish event publishes: an event of one of the entities.
   publish: z.object({ entity: key, event: key }).optional(),

@@ -2,7 +2,7 @@ import { goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlu
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { editableDiagram, syncProperties } from "./properties";
-import { PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
+import { listWords, PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
 import type { ConditionView, FilterView, Diagram, SystemView } from "@wanderlust/contracts";
 export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
@@ -28,12 +28,16 @@ export const shapes: Record<string, [string, string]> = {
   "Ask player": ["player:Player", "yes:Signal,no:Signal"],
   "Publish event": ["when:Signal,if:Boolean", "published:Signal"],
   Calculate: ["first:Integer,second:Integer", "value:Integer"],
-  "Roll dice": ["count:Integer,sides:Integer", "total:Integer"],
+  "Roll dice": ["formula:Dice formula", "total:Integer"],
+  "Make dice": ["count:Integer,sides:Integer", "formula:Dice formula"],
+  Total: ["list:Any[]", "total:Any"],
+  "Join lists": ["first:Any[],second:Any[]", "all:Any[]"],
+  "Is a": ["thing:Any", "is:Boolean,as:Any"],
   Constant: ["", "value:Integer"],
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
-const TYPE_NAMES: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean", character: "Creature", creature: "Creature" };
+const TYPE_NAMES: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula", character: "Creature", creature: "Creature" };
 export function ports(group: "Inputs" | "Outputs", spec: string) {
   return spec
     .split(",")
@@ -96,7 +100,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
     }
   // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
   const doc: Diagram = { version: 1, cards, wires: [] };
-  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Integer", text: "Text", bool: "Boolean" };
+  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula" };
   let y = 0;
   for (const r of cards.flatMap((c) => c.rows)) {
     if (r.group !== "Fields") continue;
@@ -161,6 +165,22 @@ export function setPublish(doc: Diagram, card: Card, owner: Card, event: Row) {
 /** One thing an event carries: its name, and its type as the canvas names it. */
 export type Part = { name: string; type: string };
 export const partsOf = (event: Row): Part[] => event.type.split(",").filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
+/** The entities an Is a can ask for: the kinds of what's connected, or the ones it can be one of. */
+export function isaChoices(doc: Diagram, c: Card): Card[] {
+  const w = doc.wires.find((w) => w.target === c.id), type = (w && doc.cards.find((o) => o.id === w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "";
+  const from = type.startsWith("One of ") ? type.slice(7).split(", ") : [type];
+  return doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)));
+}
+/** Why something can't be connected to one of the steps that take several types, or nothing. */
+export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): string | undefined {
+  const words = listWords(out.type), of = itemType(doc.cards, out);
+  if (t.operation === "Calculate") return ["Integer", "Dice formula"].includes(out.type) ? undefined : `${words} can't be calculated with. Connect an Integer or a Dice formula.`;
+  if (t.operation === "Total") return of === "Integer" || of === "Dice formula" ? undefined : `Total adds up a list of Integers or of Dice formulas, not ${words}.`;
+  if (t.operation !== "Join lists") return undefined;
+  if (!out.type.endsWith("[]")) return `Join lists takes two lists, not ${words}.`;
+  const other = doc.wires.find((w) => w.target === t.id && w.targetHandle !== input.id), has = other && doc.cards.find((c) => c.id === other.source)?.rows.find((r) => r.id === other.sourceHandle)?.type;
+  return has && has !== out.type ? `Join lists takes two lists of the same thing: ${listWords(has)} and ${words} differ.` : undefined;
+}
 /** What an entity gets from what it's a kind of, each with where it's from. */
 export const inherited = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group !== "Handles").map((r) => ({ from, r })));
 /** What an entity can be a kind of: anything but itself and its own kinds. */
@@ -250,6 +270,23 @@ export function prune(doc: Diagram) {
   for (const gate of doc.cards.filter((c) => c.filterBy === "item")) {
     const w = doc.wires.find((w) => w.target === gate.id && w.targetHandle === gate.rows[0].id);
     if (!w || gate.rows[0].type === "Any") gate.rows[0].type = gate.rows[2].type = (w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "Any";
+  }
+  const given = (c: Card, i: number) => { const w = doc.wires.find((w) => w.target === c.id && w.targetHandle === c.rows[i].id); return w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle); };
+  // What these give follows from what's connected. A few passes, since one can feed another.
+  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant"].includes(c.operation ?? ""));
+  for (const _ of shaped) for (const c of shaped) {
+    if (c.operation === "Constant") c.rows[0].type = c.dice === undefined ? "Integer" : "Dice formula";
+    if (c.operation === "Calculate") {
+      for (const i of [0, 1]) c.rows[i].type = given(c, i)?.type === "Dice formula" ? "Dice formula" : "Integer";
+      c.rows[2].type = c.rows[0].type === "Dice formula" ? c.rows[0].type : c.rows[1].type;
+    }
+    if (c.operation === "Total") { const from = given(c, 0); c.rows[1].type = (from && itemType(doc.cards, from)) ?? "Any"; }
+    if (c.operation === "Join lists") c.rows[2].type = (given(c, 0) ?? given(c, 1))?.type ?? "Any[]";
+    if (c.operation === "Is a") {
+      const from = given(c, 0);
+      if (from && !isaChoices(doc, c).some((o) => o.id === c.isa)) delete c.isa;
+      c.rows[2].type = doc.cards.find((o) => o.id === c.isa)?.name ?? "Any";
+    }
   }
   for (const c of doc.cards.filter((c) => c.action === "write" && c.rows.length === 5)) c.rows[3].type = c.mutation?.type ?? "Any";
   doc.wires = doc.wires.filter((w) => {

@@ -4,7 +4,7 @@ import { type FieldType, lineage, type PlainType, typeUses } from "@wanderlust/c
 type Card = Diagram["cards"][number];
 type Row = Card["rows"][number];
 
-export const PRIMITIVES = ["Integer", "Text", "Boolean"] as const;
+export const PRIMITIVES = ["Integer", "Text", "Boolean", "Dice formula"] as const;
 
 /** The cards a field's type points to. */
 export function typeTargets(row: Row): string[] {

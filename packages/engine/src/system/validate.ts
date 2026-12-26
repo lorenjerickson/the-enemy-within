@@ -26,7 +26,7 @@ type BundleLike = {
 };
 
 /** Names the interpreter itself gives every expression: the dice functions it runs, and the bundle's own data. */
-export const INTERPRETER_NAMES = ["rolled", "filled", "roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA"];
+export const INTERPRETER_NAMES = ["rolled", "filled", "addDice", "takeDice", "diceFrom", "roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA"];
 
 /** The platform functions a bundle declares: "name(args)" keys, or bare names in a list. */
 export function declaredPlatformFunctions(b: BundleLike): string[] {

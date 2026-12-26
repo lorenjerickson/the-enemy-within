@@ -6,15 +6,17 @@
  * each, or follows one that does, runs once for every item; what follows its "done" runs after the last. A Collect
  * brings what a For each comes to back together as one list.
  */
+import { isDice } from "../dice.ts";
 import { lineage } from "./kinds.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; property?: { via?: string; field: string } };
-type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; filterBy?: string; each?: boolean; number?: number; math?: string;
+type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
 type Step = { if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string };
+const DICE = "Dice formula";
 /** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
 type Needs = { loops: Card[]; guards: string[] };
 type Compiled = { id: string; name: string; when: string; inputs: Record<string, { kind: string; optional?: boolean }>; then: Step[] };
@@ -104,6 +106,7 @@ export function drawnRules(b: object): DrawnRule[] {
             return [take(inputs[0]!), ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
           }
           case "Constant": {
+            if (from.dice !== undefined) { if (!isDice(from.dice)) throw new Draft(from, "Write this as dice and numbers, such as 1d6 + 2."); return `'${from.dice}'`; }
             if (from.number === undefined) throw new Draft(from, "Give this number a value.");
             return from.number < 0 ? `(${from.number})` : String(from.number);
           }
@@ -116,16 +119,35 @@ export function drawnRules(b: object): DrawnRule[] {
             return own.loops.reduceRight((inner, l, i) => {
               const { as, list, guards } = loops.get(l)!;
               return only(guards, `filled(${list}).flatMap(${as} => ${i === own.loops.length - 1 ? only(own.guards, inner) : inner})`);
-            }, inputs[0]!.type.endsWith("[]") ? `filled(${each})` : `[${each}]`);
+            }, inputs[0]!.type.endsWith("[]") ? `filled(${each})` : `filled([${each}])`);
           }
           case "Calculate": {
+            if (out.type === DICE) {
+              if (from.math === "*" || from.math === "/") throw new Draft(from, "A dice formula can be added to or taken from, not multiplied or divided.");
+              const [a, b] = [take(inputs[0]!), take(inputs[1]!)];
+              return from.math === "-" ? `takeDice(${a}, ${b})` : `addDice([${a}, ${b}])`;
+            }
             const sum = `(${take(inputs[0]!)} ${from.math ?? "+"} ${take(inputs[1]!)})`;
             return from.math === "/" ? `floor${sum}` : sum; // whole numbers only
           }
+          case "Total": {
+            if (!["Integer", DICE].includes(out.type)) throw new Draft(from, `${title(from)} adds up a list of Integers or of Dice formulas.`);
+            return `${out.type === DICE ? "addDice" : "sum"}(filled(${take(inputs[0]!)}))`;
+          }
+          case "Join lists": return `[...filled(${take(inputs[0]!)}), ...filled(${take(inputs[1]!)})]`;
+          case "Make dice": return `diceFrom(${take(inputs[0]!)}, ${take(inputs[1]!)})`;
+          case "Is a": {
+            if (!from.isa || !cards.has(from.isa)) throw new Draft(from, "Choose which entity it asks for.");
+            const thing = take(inputs[0]!), is = `isA(${thing}, '${from.isa}')`;
+            if (out.name === "is") return is;
+            needs.guards.push(is); // what needs it as that entity happens only when it is one
+            return thing;
+          }
           case "Roll dice": {
-            const own: Needs = { loops: [], guards: [] }, dice = inputs.map((r) => take(r, own));
+            // Drawn before there were formulas: a count and sides.
+            const own: Needs = { loops: [], guards: [] }, given = inputs.map((r) => take(r, own)), dice = given.length === 2 ? `diceFrom(${given.join(", ")})` : given[0];
             uses(own);
-            return `rolled('${from.id}', '${own.loops.map((l) => loops.get(l)!.as).join(" ")}', ${dice.join(", ")})`;
+            return `rolled('${from.id}', '${own.loops.map((l) => loops.get(l)!.as).join(" ")}', ${dice})`;
           }
         }
         throw new Draft(from, `${from.operation ?? title(from)} can't run in a rule yet.`);

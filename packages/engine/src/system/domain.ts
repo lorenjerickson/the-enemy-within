@@ -22,7 +22,7 @@ type Said = {
   uses: (kind: string, field?: string) => string[];
 };
 
-const WORDS: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool" };
+const WORDS: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula" };
 const CANVAS = Object.fromEntries(Object.entries(WORDS).map(([a, b]) => [b, a]));
 const plain = (s: string) => s.trim().toLowerCase();
 const and = (xs: string[]) => [...new Set(xs)].join(" and ");

@@ -42,7 +42,7 @@ test("a new system is completely empty, saves that way, and can be opened again"
   try {
     const empty = (v: any) => assert.deepEqual([v.kinds, v.attributes, v.enums, v.conditions, v.filters, v.rules, v.written, v.vocabulary.blocks, v.lists.flatMap((l: any) => l.values), v.lists.flatMap((l: any) => l.groups ?? [])], [[], [], [], [], [], [], [], [], [], []]);
     empty(s.sys);
-    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Integer", "Text", "Boolean", "Integer[]", "Text[]", "Boolean[]"], "only plain values, and lists of them, to build with");
+    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Integer", "Text", "Boolean", "Dice formula", "Integer[]", "Text[]", "Boolean[]", "Dice formula[]"], "only plain values, and lists of them, to build with");
     const b = await s.stored();
     assert.deepEqual([b.lists, b.kinds, b.formulas, b.events, b.rules, b.specs, b.dice], [{}, {}, {}, {}, [], [], undefined]);
     empty(await s.draw(doc([])));

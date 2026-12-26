@@ -22,6 +22,11 @@ export const read = (id: string, from: string, ...props: [string, string, object
 export const publish = (id: string, of: string, ev: string, carries: [string, string][]) => step(id, "Publish event", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), ...carries.map(([n, t]) => inp(`${id}.${n}`, n, t)), out(id + ".published", "published", "Signal")], { publish: { entity: of, event: ev } });
 export const change = (id: string, mutation: { type: string; [k: string]: unknown }) => step(id, "Change value", [inp(id + ".target", "target", "Any"), inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".value", "value", mutation.type), out(id + ".changed", "changed", "Signal")], { action: "write", mutation });
 export const roll = (id: string) => step(id, "Roll dice", [inp(id + ".count", "count", "Integer"), inp(id + ".sides", "sides", "Integer"), out(id + ".total", "total", "Integer")]);
+/** Several dice and a number, as one value. */
+export const throwing = (id: string) => step(id, "Roll dice", [inp(id + ".formula", "formula", "Dice formula"), out(id + ".total", "total", "Integer")]);
+export const total = (id: string, of: string) => step(id, "Total", [inp(id + ".list", "list", "Any[]"), out(id + ".total", "total", of)]);
+export const join = (id: string, of: string) => step(id, "Join lists", [inp(id + ".first", "first", "Any[]"), inp(id + ".second", "second", "Any[]"), out(id + ".all", "all", of + "[]")]);
+export const isa = (id: string, entity: string, name: string) => step(id, "Is a", [inp(id + ".thing", "thing", "Any"), out(id + ".is", "is", "Boolean"), out(id + ".as", "as", name)], { isa: entity });
 export const sum = (id: string, math: string) => step(id, "Calculate", [inp(id + ".first", "first", "Integer"), inp(id + ".second", "second", "Integer"), out(id + ".value", "value", "Integer")], { math });
 export const number = (id: string, n: number) => step(id, "Constant", [out(id + ".value", "value", "Integer")], { number: n });
 /** "a.port > b.port", each port known by its step. */
@@ -50,3 +55,8 @@ export async function start() {
 }
 /** "who:Creature, target:Creature", as an event says what it carries. */
 export const says = (xs: [string, string][]) => xs.map((x) => x.join(":")).join(", ");
+export const each = (id: string, of: string) => step(id, "For each", [inp(id + ".collection", "collection", "Any[]"), out(id + ".current", "current", of), out(id + ".done", "done", "Signal")], { each: true });
+export const collect = (id: string, of: string) => step(id, "Collect", [inp(id + ".each", "each", of), out(id + ".all", "all", of.replace(/(\[\])?$/, "[]"))]);
+export const values = (id: string, name: string, ...of: string[]): Drawn => ({ id, name, kind: "enum", position: { x: 0, y: 0 }, rows: of.map((v) => ({ id: id + v, group: "Values", name: v, type: "" })) });
+export const mapOf = (id: string, name: string, key: [string, string], value: [string, string], more: object = {}): Row => field(id, name, `Map of ${key[1]} to ${value[1]}`, { kind: "map", key: key[0], value: { kind: "entity", id: value[0] }, ...more });
+export const listOf = (id: string, name: string, of: string, words: string): Row => field(id, name, "List of " + words, { kind: "list", of: { kind: "entity", id: of } });

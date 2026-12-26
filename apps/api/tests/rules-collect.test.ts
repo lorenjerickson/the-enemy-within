@@ -1,13 +1,8 @@
 /** Collecting, run by the engine: a drawn rule goes through a map, skips its empty places, and joins what each thing holds into one list. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type Drawn, type Row, diagram, entity, event, field, handler, handles, inp, n, out, plain, publish, read, start, step, wired } from "./drawing.ts";
+import { collect, diagram, each, entity, event, field, handler, handles, inp, listOf, mapOf, n, out, plain, publish, read, start, step, values, wired } from "./drawing.ts";
 
-const values = (id: string, name: string, ...of: string[]): Drawn => ({ id, name, kind: "enum", position: { x: 0, y: 0 }, rows: of.map((v) => ({ id: id + v, group: "Values", name: v, type: "" })) });
-const mapOf = (id: string, name: string, key: [string, string], value: [string, string], more: object = {}): Row => field(id, name, `Map of ${key[1]} to ${value[1]}`, { kind: "map", key: key[0], value: { kind: "entity", id: value[0] }, ...more });
-const listOf = (id: string, name: string, of: string, words: string): Row => field(id, name, "List of " + words, { kind: "list", of: { kind: "entity", id: of } });
-const each = (id: string, of: string) => step(id, "For each", [inp(id + ".collection", "collection", "Any[]"), out(id + ".current", "current", of), out(id + ".done", "done", "Signal")], { each: true });
-const collect = (id: string, of: string) => step(id, "Collect", [inp(id + ".each", "each", of), out(id + ".all", "all", of.replace(/(\[\])?$/, "[]"))]);
 
 test("Available actions: what a creature has equipped gives it one list of actions", async () => {
   const s = await start();

@@ -232,7 +232,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
   }
   if (cx.gives === "matches") {
     follow(result[0]!.in[0], result[0]!, 0);
-    const isList = (t: string) => t.endsWith("[]"), picked = (e: End) => e.t.blank || (isList(e.t.type) ? e.t.type !== "any[]" : !["int", "bool", "text", "any", "other", "speeds"].includes(e.t.type) && (!!cx.paths[e.t.type] || e.node?.kind === "first" || e.node?.kind === "call"));
+    const isList = (t: string) => t.endsWith("[]"), picked = (e: End) => e.t.blank || (isList(e.t.type) ? e.t.type !== "any[]" : !["int", "bool", "text", "diceFormula", "any", "other", "speeds"].includes(e.t.type) && (!!cx.paths[e.t.type] || e.node?.kind === "first" || e.node?.kind === "call"));
     const lead = found.find((e) => !e.t.blank && picked(e));
     for (const e of found) {
       const where = `${name(e.at)}.${portsOf(e.at, cx).inputs[e.port]?.name ?? ""}`, node = e.node && e.node.kind !== "inputs" && e.node.kind !== "each" ? e.node.id : e.at.id, gets = e.t.blank ? say(e.value!) : words(e.t.type);

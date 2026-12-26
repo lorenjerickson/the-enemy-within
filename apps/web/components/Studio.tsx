@@ -1,4 +1,5 @@
 "use client";
+import { addDice, isDice } from "@wanderlust/engine/dice";
 import { fieldLabel } from "../lib/field-labels";
 import { Fragment, useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
@@ -69,6 +70,8 @@ import {
   ports,
   compatible,
   bind,
+  isaChoices,
+  takenProblem,
   prune,
   eventUsers,
   inherited,
@@ -132,7 +135,11 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           })}
         </select>
       )}
-      {c.operation === "Constant" && <NumberInput value={c.number} change={(n) => change(c.id, (x) => { x.number = n; })} />}
+      {c.operation === "Constant" && <ConstantInput value={c.dice ?? c.number} change={(v) => change(c.id, (x) => { delete x.number; delete x.dice; if (typeof v === "number") x.number = v; else x.dice = v; })} />}
+      {c.operation === "Is a" && <select className="nodrag nopan sg-choose" aria-label="Which entity" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
+        <option value="" disabled>{isaChoices(doc, c).length ? "Choose an entity…" : "Connect something that has kinds…"}</option>
+        {isaChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>}
       {c.operation === "Calculate" && <select className="nodrag nopan sg-choose" aria-label="What it does" value={c.math ?? "+"} onChange={(e) => { const math = e.target.value as "+"; change(c.id, (x) => { x.math = math; }); }}>
         <option value="+">first + second</option><option value="-">first − second</option><option value="*">first × second</option><option value="/">first ÷ second, rounded down</option>
       </select>}
@@ -239,11 +246,16 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
     </div>
   );
 }
-/** A whole number, typed on the block. */
-function NumberInput({ value, change }: { value?: number; change: (n: number) => void }) {
+/** A whole number, or dice such as 1d6 + 2, typed on the block. */
+function ConstantInput({ value, change }: { value?: number | string; change: (v: number | string) => void }) {
   const [typing, setTyping] = useState<string | null>(null);
-  return <input className="nodrag nopan sg-choose" type="number" step={1} aria-label="Value" value={typing ?? value ?? ""} onBlur={() => setTyping(null)}
-    onChange={(e) => { setTyping(e.target.value); if (e.target.value !== "" && Number.isSafeInteger(e.target.valueAsNumber)) change(e.target.valueAsNumber); }} />;
+  const read = (text: string) => (/^\s*-?\d{1,9}\s*$/.test(text) ? Number(text) : isDice(text) && !/\d{5}d/i.test(text) ? addDice([text]) : undefined);
+  const wrong = typing !== null && read(typing) === undefined;
+  return <>
+    <input className="nodrag nopan sg-choose" aria-label="Value" aria-invalid={wrong} maxLength={60} value={typing ?? value ?? ""} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); }}
+      onChange={(e) => { setTyping(e.target.value); const v = read(e.target.value); if (v !== undefined) change(v); }} onBlur={() => setTyping(null)} />
+    {wrong && <div className="sg-status">Write a number, or dice such as 1d6 + 2.</div>}
+  </>;
 }
 const nodeTypes = { block: Block };
 export default function Studio({ system }: { system: SystemView }) {
@@ -401,7 +413,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       if (!conditionConnection(s, out, t, input, d.cards))
         return say(t.condition || t.filter ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
       const reading = t.operation === "Read property";
-      if (!reading && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
+      const taken = takenProblem(d, out, t, input);
+      if (taken) return say(taken);
+      if (!reading && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -881,9 +895,13 @@ function Inspector({
         card.each ? <p>Connect a list or a map. A map’s empty places are skipped. For each sends one current item at a time. A false Filter advances to the next item.</p> :
         card.condition || card.filter || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
-        card.operation === "Calculate" ? <p>Choose what it does on the block. Connect both numbers.</p> :
-        card.operation === "Roll dice" ? <p>Connect how many dice, and how many sides each has. They’re thrown once, when something first needs the total.</p> :
-        card.operation === "Constant" ? <p>Type the number on the block.</p> :
+        card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
+        card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
+        card.operation === "Make dice" ? <p>Connect how many dice, and how many sides each has. They become a Dice formula.</p> :
+        card.operation === "Total" ? <p>Connect a list of Integers or of Dice formulas. Everything in it is added up into one. An empty list is 0.</p> :
+        card.operation === "Join lists" ? <p>Connect two lists of the same thing. They become one, the first one’s before the second’s.</p> :
+        card.operation === "Is a" ? <p>Connect something and choose an entity on the block. “is” says whether it’s one. “as” gives it as that entity; what needs it happens only when it is one.</p> :
+        card.operation === "Constant" ? <p>Type a number on the block, or dice such as 1d6 + 2.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
         (card.kind === "entity" ? (["Relationships", "Handles"] as const) : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>

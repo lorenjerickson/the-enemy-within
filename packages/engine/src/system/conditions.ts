@@ -68,8 +68,8 @@ const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is 
 /** The platform calls these itself, so their inputs stay as it gives them. */
 const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]);
 /** An input's type, and how the canvas names it. */
-const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"]];
-const SCALAR = new Set(["int", "text", "bool"]);
+const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"]];
+const SCALAR = new Set(["int", "text", "bool", "diceFormula"]);
 
 export const formulas = (b: Bundle) => ((b as unknown as { formulas?: Record<string, Formula> }).formulas ?? {});
 export const parts = (sig: string) => { const m = /^(\w+)\(([^)]*)\)$/.exec(sig); return { id: m?.[1] ?? sig, params: (m?.[2] ?? "").split(",").map((p) => p.trim()).filter(Boolean) }; };
@@ -237,7 +237,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   });
   const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, read(k)]));
   // What the designer drew: an entity of their own, and the fields they gave the system's.
-  const cards = drawnCards(b), scalar: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool" };
+  const cards = drawnCards(b), scalar: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula" };
   for (const c of cards.filter((x) => x.kind === "entity" && !kinds[x.id]?.drawn)) {
     const mine = out[c.id] ??= [], known = new Set(mine.flatMap((p) => [...p.path, p.label]));
     for (const r of c.rows.filter((x) => x.group === "Fields" || x.group === "Attributes")) {
@@ -287,7 +287,7 @@ export function vocabularyOf(b: Bundle) {
   return {
     types: [...TYPES.filter(([id]) => has(id)).map(([id, label, canvas]) => ({ id, label, canvas })),
       ...[...new Set(own)].filter((id) => !TYPES.some(([t]) => t === id)).map((id) => { const kindOf = parentOf(b, id); return { id, label: typeName(b, id), canvas: typeName(b, id), ...(kindOf ? { kindOf } : {}) }; }),
-      ...[...["int", "text", "bool"], ...enums.map((e) => e.id), ...domainOf(b).kinds.filter((k) => k.drawn && k.id !== "creature").map((k) => k.id)].map((id) => ({ id: manyOf(id), label: `List of ${canvasType(b, id)}`, canvas: canvasType(b, manyOf(id)) }))],
+      ...[...SCALAR, ...enums.map((e) => e.id), ...domainOf(b).kinds.filter((k) => k.drawn && k.id !== "creature").map((k) => k.id)].map((id) => ({ id: manyOf(id), label: `List of ${canvasType(b, id)}`, canvas: canvasType(b, manyOf(id)) }))],
     paths, enums, blocks: blocksOf(b, paths).filter((x) => has(x.gives) && x.inputs.every((i) => has(i.type))),
   };
 }

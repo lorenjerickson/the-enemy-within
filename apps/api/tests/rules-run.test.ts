@@ -34,10 +34,10 @@ test("an action's own dice lower its target's health, and reaching 0 runs the ne
     const foe = { name: "Foe", down: false, health: { name: "Foe's health", current: 10 } };
     const one = await s.send({ type: "used", who: {}, action: slash, target: foe }, [7]);
     assert.deepEqual(one.types, ["action used", "DiceRolled", "ValueChanged", "health changed"], "still up, so nothing more");
-    assert.deepEqual([one.events[1].sides, one.events[1].faces, foe.health.current, foe.down], [8, [7], 3, false]);
+    assert.deepEqual([one.events[1].formula, one.events[1].terms[0].faces, foe.health.current, foe.down], ["1d8", [7], 3, false]);
     const two = await s.send({ type: "used", who: {}, action: stab, target: foe }, [3, 1]);
     assert.deepEqual(two.types, ["action used", "DiceRolled", "ValueChanged", "health changed", "ValueChanged", "went down"]);
-    assert.deepEqual([two.events[1].count, two.events[1].faces, two.events[1].total, foe.health.current, foe.down], [2, [3, 1], 4, -1, true]);
+    assert.deepEqual([two.events[1].formula, two.events[1].terms[0].faces, two.events[1].total, foe.health.current, foe.down], ["2d4", [3, 1], 4, -1, true]);
     assert.deepEqual([two.words[1], two.words[2]], ["Rolled 2d4: 3 + 1 = 4.", "Foe's health: Current 3 → -1."]);
   } finally { await s.t.app.close(); }
 });
@@ -75,7 +75,7 @@ test("For each runs its steps for every item, a gate skips some, a sum and a die
     await s.draw(diagram([...cards, own], wired(...wires.filter((w) => !w.startsWith("one.")), "each.current > own.source", "own.rings > die.count").filter((w) => w.source !== "one")));
     const [x, y] = [{ rings: 1, cracked: false }, { rings: 2, cracked: false }];
     const many = await s.send({ type: "hour", tower: { bells: [x, y] }, hour: 7 }, [2, 3, 4]);
-    assert.deepEqual(many.events.filter((e) => e.type === "DiceRolled").map((e) => e.faces), [[2], [3, 4]]);
+    assert.deepEqual(many.events.filter((e) => e.type === "DiceRolled").map((e) => e.terms[0].faces), [[2], [3, 4]]);
   } finally { await s.t.app.close(); }
 });
 

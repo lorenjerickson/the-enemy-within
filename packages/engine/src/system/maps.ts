@@ -5,6 +5,7 @@
  * Any number of something is written `something[]`; each entry has to be one.
  * A field can hold a condition, written `condition`: each thing brings its own.
  */
+import { isDice } from "../dice.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { aThing } from "./phrases.ts";
 
@@ -19,8 +20,8 @@ export const manyOf = (id: string) => (id === "creature" ? "creatures" : id + "[
 /** What a list is of; not a list: undefined. */
 export const eachOf = (type: string) => (type === "creatures" ? "creature" : type.endsWith("[]") ? type.slice(0, -2) : undefined);
 
-/** What there is in a list or a map, in order: a map's empty places are left out, and nothing is an empty list. */
-export const filled = (x: unknown): unknown[] => (Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x).filter((v) => v != null) : []);
+/** What there is in a list or a map, in order: what isn't there is left out, and nothing is an empty list. */
+export const filled = (x: unknown): unknown[] => (x && typeof x === "object" ? Object.values(x) : []).filter((v) => v != null);
 
 const says = (thing: unknown): string | undefined => { const is = thing && typeof thing === "object" ? (thing as { $is?: unknown }).$is : undefined; return typeof is === "string" ? is : undefined; };
 /** Whether a thing says it's this entity, or a kind of it. One that doesn't say isn't. */
@@ -66,9 +67,9 @@ export function badEntry(system: System, event: { type: string; [k: string]: unk
   }
   /** Whether a value is one of a plain type, an enum or an entity. */
   function fits(type: string, value: unknown): boolean {
-    return kinds[type] ? !!value && typeof value === "object" && !Array.isArray(value) && !other(value, type) : type === "int" ? Number.isInteger(value) : type === "bool" ? typeof value === "boolean" : type === "text" ? typeof value === "string" : values(type).includes(value);
+    return kinds[type] ? !!value && typeof value === "object" && !Array.isArray(value) && !other(value, type) : type === "int" ? Number.isInteger(value) : type === "bool" ? typeof value === "boolean" : type === "text" ? typeof value === "string" : type === "diceFormula" ? isDice(value) : values(type).includes(value);
   }
-  function one(type: string) { return kinds[type] ? `one ${named(type)}` : { int: "a whole number", bool: "a yes or no", text: "text" }[type] ?? `one of ${system.lists?.[type]?.name ?? type}'s values`; }
+  function one(type: string) { return kinds[type] ? `one ${named(type)}` : { int: "a whole number", bool: "a yes or no", text: "text", diceFormula: "a dice formula" }[type] ?? `one of ${system.lists?.[type]?.name ?? type}'s values`; }
   function badMap(map: { key: string; value: string }, held: unknown, field: Field, where: string): string | undefined {
     const list = system.lists?.[map.key]?.name ?? map.key;
     if (typeof held !== "object" || Array.isArray(held)) return `${where} has to be a map.`;

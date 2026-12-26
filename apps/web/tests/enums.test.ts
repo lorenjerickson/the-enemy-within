@@ -75,7 +75,7 @@ test("a new canvas draws the lists its fields use, and Rules leaves them out", (
     kinds: [{ id: "weapon", name: "Weapon", mine: false, platform: false, events: [],
       fields: [{ name: "damageType", type: "damageType?" }, { name: "rangeFt", type: "int" }, { name: "damage", type: "diceFormula" }] }] });
   assert.deepEqual(doc.cards.map((c) => [c.kind, c.name]), [["entity", "Weapon"], ["enum", "Damage types"]]);
-  assert.deepEqual(doc.cards[0].rows.map((r) => r.type), ["Damage types", "Integer", "diceFormula"]);
+  assert.deepEqual(doc.cards[0].rows.map((r) => r.type), ["Damage types", "Integer", "Dice formula"]);
   assert.ok(Diagram.safeParse(doc).success);
   assert.ok(rulesView(doc, "", true).cards.every((c) => c.kind !== "enum"));
   const id = doc.cards[1].id;
