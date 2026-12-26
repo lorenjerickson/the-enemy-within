@@ -6,12 +6,24 @@ export type Box = Point & { id: string; width: number; height: number };
 export type Link = Pick<Wire, "id" | "source" | "target"> & { from: Point; to: Point };
 const right = (b: Box) => b.x + b.width;
 const bottom = (b: Box) => b.y + b.height;
-const gap = 84;
-const gutter = 152;
+const gap = 64;
+const gutter = 128;
+/** Ports this close are in neighboring columns, as far as the lines go. */
+const near = 152;
+/** This much line is worth one more in size: without it, what belongs together ends up far apart. */
+const line = 25;
+/** How big a drawing is on a canvas of the usual shape: the smaller, the larger it's shown when it all fits. */
+const size = (bs: Box[]) => { const b = around(bs); return Math.max(b.width / 1.6, b.height); };
+function around(bs: Box[]) {
+  const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
+  return { x, y, width: Math.max(...bs.map(right)) - x, height: Math.max(...bs.map(bottom)) - y };
+}
+const lengthOf = (paths: Iterable<Point[]>) => [...paths].reduce((sum, p) => sum + p.slice(1).reduce((n, q, i) => n + Math.abs(q.x - p[i]!.x) + Math.abs(q.y - p[i]!.y), 0), 0);
 
 // Rank each connected component separately. Break cycles at a high-outdegree
-// node, keeping the original direction of every wire for the router.
-function layer(group: Box[], links: Link[]) {
+// node, keeping the original direction of every wire for the router. A column taller
+// than `tallest` becomes several side by side, so what's linked still reads left to right.
+function layer(group: Box[], links: Link[], tallest: number, turned: boolean) {
   const rank = new Map(group.map((b) => [b.id, 0]));
   const pending = new Set(rank.keys());
   const incoming = new Map(group.map((b) => [b.id, links.filter((w) => w.target === b.id)]));
@@ -42,49 +54,85 @@ function layer(group: Box[], links: Link[]) {
   const layers: Box[][] = [];
   for (const b of group) (layers[rank.get(b.id)!] ??= []).push(b);
   const lookup = new Map(group.map((b) => [b.id, b]));
-  let x = 0;
-  for (const col of layers) {
-    let y = 0;
-    for (const b of col) {
-      b.x = x;
-      b.y = y;
-      y = bottom(b) + gap;
-    }
-    x += Math.max(...col.map((b) => b.width)) + gutter;
+  place(layers);
+  sweep(layers);
+  const split = layers.flatMap((col) => { const cols = columnsOf(col, tallest); return turned ? cols.reverse() : cols; });
+  if (split.length > layers.length) {
+    place(split);
+    sweep(split);
   }
-  // Order branches by the opposite ports, not their nodes' centers. Alternate
-  // directions to account for both forks and joins, then compact vertically.
-  for (const forward of [true, false, true, false, true]) {
-    for (const col of forward ? layers : [...layers].reverse()) {
-      const ideal = new Map<string, number>();
-      const order = new Map<string, number>();
+  closeGaps(group);
+
+  function place(columns: Box[][]) {
+    let x = 0;
+    for (const col of columns) {
+      let y = 0;
       for (const b of col) {
-        const neighbors = (forward ? incoming : outgoing).get(b.id)!;
-        // Keep pass/fail branches aligned with their immediate source even
-        // when another input arrives from several columns away.
-        const adjacent = neighbors.filter((w) => rank.get(w.target)! === rank.get(w.source)! + 1);
-        const primary = adjacent.length ? adjacent : neighbors;
-        // Different header heights must not reverse a fork's port order.
-        if (primary.length === 1) {
-          const w = primary[0];
-          order.set(b.id, forward ? lookup.get(w.source)!.y + w.from.y : lookup.get(w.target)!.y + w.to.y);
-        }
-        const ys = primary.flatMap((w) => {
-          const s = lookup.get(w.source)!, t = lookup.get(w.target)!;
-          if (s.x >= t.x) return [];
-          return [forward ? s.y + w.from.y - w.to.y : t.y + w.to.y - w.from.y];
-        }).sort((a, b) => a - b);
-        ideal.set(b.id, ys.length ? ys[Math.floor(ys.length / 2)] : b.y);
+        b.x = x;
+        b.y = y;
+        y = bottom(b) + gap;
       }
-      col.sort((a, b) => (order.get(a.id) ?? ideal.get(a.id)!) - (order.get(b.id) ?? ideal.get(b.id)!));
-      let floor = -Infinity, excess = 0;
-      for (const b of col) {
-        b.y = Math.max(floor, ideal.get(b.id)!);
-        excess += b.y - ideal.get(b.id)!;
-        floor = bottom(b) + gap;
-      }
-      for (const b of col) b.y -= excess / col.length;
+      x += Math.max(...col.map((b) => b.width)) + gutter;
     }
+  }
+  function sweep(columns: Box[][]) {
+    // Order branches by the opposite ports, not their nodes' centers. Alternate
+    // directions to account for both forks and joins, then compact vertically.
+    for (const forward of [true, false, true, false, true]) {
+      for (const col of forward ? columns : [...columns].reverse()) {
+        const ideal = new Map<string, number>();
+        const order = new Map<string, number>();
+        for (const b of col) {
+          const neighbors = (forward ? incoming : outgoing).get(b.id)!;
+          // Keep pass/fail branches aligned with their immediate source even
+          // when another input arrives from several columns away.
+          const adjacent = neighbors.filter((w) => rank.get(w.target)! === rank.get(w.source)! + 1);
+          const primary = adjacent.length ? adjacent : neighbors;
+          // Different header heights must not reverse a fork's port order.
+          if (primary.length === 1) {
+            const w = primary[0];
+            order.set(b.id, forward ? lookup.get(w.source)!.y + w.from.y : lookup.get(w.target)!.y + w.to.y);
+          }
+          const ys = primary.flatMap((w) => {
+            const s = lookup.get(w.source)!, t = lookup.get(w.target)!;
+            if (s.x >= t.x) return [];
+            return [forward ? s.y + w.from.y - w.to.y : t.y + w.to.y - w.from.y];
+          }).sort((a, b) => a - b);
+          ideal.set(b.id, ys.length ? ys[Math.floor(ys.length / 2)] : b.y);
+        }
+        col.sort((a, b) => (order.get(a.id) ?? ideal.get(a.id)!) - (order.get(b.id) ?? ideal.get(b.id)!));
+        let floor = -Infinity, excess = 0;
+        for (const b of col) {
+          b.y = Math.max(floor, ideal.get(b.id)!);
+          excess += b.y - ideal.get(b.id)!;
+          floor = bottom(b) + gap;
+        }
+        for (const b of col) b.y -= excess / col.length;
+      }
+    }
+  }
+}
+
+/** A column in as few as it takes for none to be much taller than `tallest`, in the same order and of about the same height. */
+function columnsOf(col: Box[], tallest: number): Box[][] {
+  const height = col.reduce((sum, b) => sum + b.height + gap, 0), each = height / Math.min(col.length, Math.ceil(height / tallest));
+  const out: Box[][] = [];
+  let y = 0;
+  for (const b of col) {
+    (out[Math.floor((y + b.height / 2) / each)] ??= []).push(b);
+    y += b.height + gap;
+  }
+  return out.filter(Boolean);
+}
+
+/** Lining cards up with what they're linked to can leave a band with nothing in it: it's closed. */
+function closeGaps(group: Box[]) {
+  let floor = Infinity, up = 0;
+  for (const b of [...group].sort((a, c) => a.y - c.y)) {
+    const top = b.y;
+    if (top - floor > gap) up += top - floor - gap;
+    floor = Math.max(floor === Infinity ? -Infinity : floor, bottom(b));
+    b.y = top - up;
   }
 }
 
@@ -106,51 +154,51 @@ export function arrange(boxes: Box[], links: Link[], scopes: Scope[] = []): Box[
     }
     groups.push(items.filter((b) => ids.has(b.id)));
   }
-  const left = Math.min(...boxes.map((b) => b.x));
-  let top = Math.min(...boxes.map((b) => b.y));
-  const singles: Box[] = [];
-  let wrap = left;
-  for (const group of groups.sort((a, b) => b.length - a.length)) {
-    if (group.length === 1) {
-      singles.push(group[0]);
-      continue;
+  const left = Math.min(...boxes.map((b) => b.x)), top = Math.min(...boxes.map((b) => b.y));
+  const spots: Box[] = [];
+  for (const group of groups.map(shape).sort((a, b) => b.length - a.length)) {
+    // Groups with nothing between them go wherever the whole stays smallest: beside, below, or in a space left over.
+    const { width, height, ...from } = around(group);
+    let best: Box | undefined, cost = Infinity;
+    for (const y of [0, ...spots.map((b) => bottom(b) + gap)]) for (const x of [0, ...spots.map((b) => right(b) + gutter)]) {
+      const spot = { id: "", x, y, width, height };
+      if (spots.some((b) => x < right(b) + gutter && b.x < x + width + gutter && y < bottom(b) + gap && b.y < y + height + gap)) continue;
+      const c = size([...spots, spot]) + (x + y) / 1e6;
+      if (c < cost) { best = spot; cost = c; }
     }
-    const ids = new Set(group.map((b) => b.id));
-    layer(group, links.filter((w) => ids.has(w.source)));
-    // Keep independent inputs and loop completion outside the per-item region.
-    for (const scope of scopes) {
-      const body = group.filter((b) => scope.members.has(b.id));
-      if (!body.length) continue;
-      const region = bounds(body);
-      const others = group.filter((b) => !scope.members.has(b.id) &&
-        right(b) > region.x && b.x < region.x + region.width);
-      if (!others.length) continue;
-      const shift = Math.max(...others.map(bottom)) + 44 - region.y;
-      if (shift > 0) for (const b of body) b.y += shift;
-    }
-    const offset = top - Math.min(...group.map((b) => b.y));
-    for (const b of group) {
-      b.x += left;
-      b.y = Math.round(b.y + offset);
-    }
-    wrap = Math.max(wrap, ...group.map(right));
-    top = Math.max(...group.map(bottom)) + gap * 2;
-  }
-  // Loose cards should not make the canvas a single, very tall column.
-  wrap = Math.max(wrap, left + Math.sqrt(singles.reduce((area, b) =>
-    area + (b.width + gutter) * (b.height + gap), 0) * 1.5));
-  let x = left, floor = top;
-  for (const b of singles) {
-    if (x !== left && x + b.width > wrap) {
-      x = left;
-      top = floor + gap;
-    }
-    b.x = x;
-    b.y = top;
-    floor = Math.max(floor, bottom(b));
-    x = right(b) + gutter;
+    spots.push(best!);
+    for (const b of group) Object.assign(b, { x: left + best!.x + b.x - from.x, y: Math.round(top + best!.y + b.y - from.y) });
   }
   return items;
+
+  /** A group of linked cards, in columns of the height that shows it largest and leaves every line a way through. */
+  function shape(group: Box[]): Box[] {
+    if (group.length === 1) return group;
+    const ids = new Set(group.map((b) => b.id)), own = links.filter((w) => ids.has(w.source));
+    const total = group.reduce((sum, b) => sum + b.height + gap, 0);
+    let best: Box[] | undefined, cost = Infinity;
+    for (let n = 1; n <= Math.min(group.length, 12); n++) for (const turned of [false, true]) {
+      const bs = group.map((b) => ({ ...b }));
+      layer(bs, own, total / n, turned);
+      for (const scope of scopes) apart(bs, scope);
+      const paths = route(bs, own);
+      const c = paths.size < own.length ? 1e9 : size(bs) + lengthOf(paths.values()) / line;
+      if (!best || c < cost) { best = bs; cost = c; }
+    }
+    return group.map((b, i) => Object.assign(b, best![i]));
+  }
+}
+
+// Keep independent inputs and loop completion outside the per-item region.
+function apart(group: Box[], scope: Scope) {
+  const body = group.filter((b) => scope.members.has(b.id));
+  if (!body.length) return;
+  const region = bounds(body);
+  const others = group.filter((b) => !scope.members.has(b.id) &&
+    right(b) > region.x && b.x < region.x + region.width);
+  if (!others.length) return;
+  const shift = Math.max(...others.map(bottom)) + 44 - region.y;
+  if (shift > 0) for (const b of body) b.y += shift;
 }
 
 const between = (v: number, a: number, b: number) => v > Math.min(a, b) && v < Math.max(a, b);
@@ -195,7 +243,7 @@ export function route(boxes: Box[], links: Link[]) {
   // Reserve distinct approach lanes for long wires sharing a target card.
   const arrivals = new Map<string, number[]>();
   for (const w of links) {
-    if (byId.get(w.target)!.x + w.to.x - byId.get(w.source)!.x - w.from.x <= gutter) continue;
+    if (byId.get(w.target)!.x + w.to.x - byId.get(w.source)!.x - w.from.x <= near) continue;
     if (!arrivals.has(w.target)) arrivals.set(w.target, []);
     arrivals.get(w.target)!.push(w.to.y);
   }
@@ -234,7 +282,7 @@ export function route(boxes: Box[], links: Link[]) {
     // For forward skips, follow the destination port until an intervening
     // card forces a bend. Project onto that card's clearance edge. The source
     // and destination bounds must never become competing bypass tracks.
-    if (b.x - a.x > gutter && cost > direct + 44) {
+    if (b.x - a.x > near && cost > direct + 44) {
       const ports = arrivals.get(w.target)!;
       const below = Math.min(3, ports.filter((y) => y > w.to.y).length);
       const above = Math.min(3, ports.filter((y) => y < w.to.y).length);
@@ -257,7 +305,7 @@ export function route(boxes: Box[], links: Link[]) {
         if (best.length) break;
       }
     }
-    if (!best.length || (b.x - a.x <= gutter && cost > direct + 44)) {
+    if (!best.length || (b.x - a.x <= near && cost > direct + 44)) {
       const tracks = new Set<number>();
       for (const box of obstacles) {
         for (const distance of [28, 44]) {

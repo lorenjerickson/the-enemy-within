@@ -78,6 +78,23 @@ test("feedback arcs, self links, skips, disconnected nodes and a tall intervenin
   check(boxes, links);
 });
 
+test("seven of one kind, a chain and loose cards fill the canvas instead of making one tall strip", () => {
+  const box = (id: string, height = 380) => ({ id, x: 0, y: 0, width: 292, height });
+  const kinds = Array.from({ length: 7 }, (_, i) => "kind" + i);
+  const boxes = [box("item"), box("slots", 420), ...kinds.map((id) => box(id)), box("creature", 330), box("health"), box("attributes", 420), box("attribute"), ...["a", "b", "c", "d"].map((id) => box(id, 300))];
+  const links = [...kinds.map((id) => [id, "item"]), ["item", "slots"], ["creature", "item"], ["creature", "health"], ["creature", "attributes"], ["attributes", "attribute"]]
+    .map(([source, target], i) => ({ id: "l" + i, source: source!, target: target!, from: { x: 298, y: 90 + (i % 3) * 28 }, to: { x: -6, y: 25 } }));
+  const placed = check(boxes, links), at = (id: string) => placed.find((b) => b.id === id)!;
+  const width = Math.max(...placed.map((b) => b.x + b.width)), height = Math.max(...placed.map((b) => b.y + b.height));
+  assert.ok(width / height > 0.8 && width / height < 2.2, `${width} by ${height}`);
+  assert.ok(new Set(kinds.map((id) => at(id).x)).size > 1, "the kinds are side by side as well as stacked");
+  for (const w of links) assert.ok(at(w.source).x < at(w.target).x, "links still read left to right");
+  // No band across the drawing is left empty.
+  const rows = [...placed].sort((a, b) => a.y - b.y);
+  let floor = rows[0]!.y;
+  for (const b of rows) { assert.ok(b.y - floor <= 64); floor = Math.max(floor, b.y + b.height); }
+});
+
 import { bounds, loopScopes, scopeBounds } from "../lib/loop-scope.ts";
 
 test("per-creature region follows current through both Ends and excludes done, the area and the shared effect", () => {
