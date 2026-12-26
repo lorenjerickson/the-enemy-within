@@ -652,7 +652,7 @@
 .studio .sg-kind > span { flex: none; color: #a7afba; font-size: 12px; }
 .studio .sg-kind select { flex: 1; min-width: 0; font: inherit; padding: 4px 2px; color: inherit; background: #101216; border: 1px solid #2b323c; border-radius: 4px; }
 .sg-card .react-flow__handle.sg-kind-port { background: #ede7db; }
-.sg-from { color: #a7afba; font-size: 12px; padding: 4px 16px 0; }
+.sg-from { color: #7f8894; font-size: 12px; padding: 4px 16px 0; }
 .sg-got + :not(.sg-got, .sg-from) { margin-top: 6px; }
 .sg-row.sg-got b { color: #a7afba; font-style: italic; }
 .studio .sg-choice { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 6px; margin-left: 14px; }
