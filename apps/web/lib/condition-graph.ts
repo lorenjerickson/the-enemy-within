@@ -79,8 +79,10 @@ type Change = { graph: Graph } | { problem: string };
 const put = (g: Graph, id: string, fn: (n: GraphNode) => GraphNode): Graph => ({ nodes: g.nodes.map((n) => (n.id === id ? fn(n) : n)) });
 export const change = put;
 export const setIn = (g: Graph, id: string, port: number, x: In): Graph => put(g, id, (n) => ({ ...n, in: port >= n.in.length ? [...n.in, x] : n.in.map((y, i) => (i === port ? x : y)) }));
+/** A Select's value is one of the enum wired to it: without that enum, there's none chosen. */
+const unpicked = (n: GraphNode): GraphNode => (n.kind === "select" ? { ...n, pick: undefined } : n);
 /** An input let go of: a node that takes any number has one fewer. */
-export const letGo = (g: Graph, id: string, port: number): Graph => put(g, id, (n) => ({ ...n, in: isOpenEnded(n) ? n.in.filter((_, i) => i !== port) : n.in.map((y, i) => (i === port ? open : y)) }));
+export const letGo = (g: Graph, id: string, port: number): Graph => put(g, id, (n) => ({ ...unpicked(n), in: isOpenEnded(n) ? n.in.filter((_, i) => i !== port) : n.in.map((y, i) => (i === port ? open : y)) }));
 
 export function addNode(g: Graph, o: Offer, at: { x: number; y: number }): { graph: Graph; id: string } {
   let i = g.nodes.length;
@@ -91,7 +93,7 @@ export const removeNode = (g: Graph, id: string): Graph => unwire({ nodes: g.nod
 /** An input of the condition taken away, with what it fed. */
 export const removeInput = (g: Graph, input: string): Graph => unwire(g, (x) => x.port === input && x.from === g.nodes.find((n) => n.kind === "inputs")?.id);
 function unwire(g: Graph, gone: (x: { from: string; port?: string }) => boolean): Graph {
-  return { nodes: g.nodes.map((n) => { const lost = (x: In) => isWire(x) && gone(x); return !n.in.some(lost) ? n : { ...n, in: isOpenEnded(n) ? n.in.filter((x) => !lost(x)) : n.in.map((x) => (lost(x) ? open : x)) }; }) };
+  return { nodes: g.nodes.map((n) => { const lost = (x: In) => isWire(x) && gone(x); return !n.in.some(lost) ? n : { ...unpicked(n), in: isOpenEnded(n) ? n.in.filter((x) => !lost(x)) : n.in.map((x) => (lost(x) ? open : x)) }; }) };
 }
 
 export function connect(g: Graph, cx: Context, from: string, out: string, to: string, port: number): Change {
@@ -103,6 +105,7 @@ export function connect(g: Graph, cx: Context, from: string, out: string, to: st
   if (have.startsWith("enum<") && want !== "enum") return { problem: `Connect ${titleOf(s, cx)} to a Select, and choose which of its values to use.` };
   if (want === "enum" && !have.startsWith("enum<")) return { problem: "Select takes an enum. Add one from the left." };
   if (!takes(t.kind, have, want, cx)) return { problem: `Connect compatible types: ${typeName(have, cx.names)} cannot feed ${typeName(want, cx.names)}.` };
+  if (t.kind === "select" && typeOf(g, t.in[0], cx).type !== have) g = put(g, to, unpicked);
   return { graph: setIn(g, to, port, t.kind === "list" && have.endsWith("[]") ? { ...x, all: true } : x) };
 }
 

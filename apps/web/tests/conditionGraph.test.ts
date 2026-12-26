@@ -87,3 +87,16 @@ test("an input shows the type of what's wired to it, all the way down, and goes 
   g = letGo(g, same, 0);
   assert.equal(type(same), "Any");
 });
+
+test("a Select's value goes when its enum does, and stays when the same enum is wired again", () => {
+  const cx = { inputs: [], names: {}, paths: {}, kinds: {}, enums: { strategy: ["evade", "follow"], weather: ["rain"] }, block: () => undefined, gives: "yesno" } as unknown as Parameters<typeof connect>[1];
+  const list = (id: string, list: string) => ({ id, kind: "enum" as const, list, x: 0, y: 0, in: [] });
+  const g: Graph = { nodes: [list("a", "strategy"), list("same", "strategy"), list("other", "weather"), { id: "s", kind: "select" as const, pick: "evade", x: 0, y: 0, in: [{ from: "a" }] }] };
+  const pick = (x: Graph) => x.nodes.find((n) => n.id === "s")!.pick;
+  const wire = (from: string) => { const r = connect(g, cx, from, "out", "s", 0); assert.ok("graph" in r, JSON.stringify(r)); return pick(r.graph); };
+  assert.equal(wire("same"), "evade");
+  assert.equal(wire("other"), undefined);
+  assert.equal(pick(letGo(g, "s", 0)), undefined);
+  assert.equal(pick(removeNode(g, "a")), undefined);
+  assert.equal(pick(removeNode(g, "other")), "evade");
+});

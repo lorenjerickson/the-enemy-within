@@ -129,9 +129,17 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
     tell(""); refuse("");
   }
   const draw = (g: Graph) => set({ graph: g });
-  /** The first node's inputs and a property to read are set where they're drawn. */
+  /** The first node's inputs, a property to read and an enum's value are set where they're drawn. */
   function onNode(n: GraphNode): Pick<Drawn["data"], "own" | "inputs"> {
     if (n.kind === "read") return { own: <ReadProperty node={n} type={typeOf(graph, n.in[0], cx).type} cx={cx} change={(path) => draw(change(graph, n.id, (x) => ({ ...x, path })))} /> };
+    if (n.kind === "select") {
+      const wired = isWire(n.in[0]), all = typeOf(graph, { from: n.id }, cx).choices ?? [];
+      return { own: <section className="sg-pick nodrag nopan nowheel"><select aria-label="Value" value={n.pick ?? ""} disabled={!wired} onChange={(e) => draw(change(graph, n.id, (x) => ({ ...x, pick: e.target.value || undefined })))}>
+        <option value="">{wired ? "Choose a value…" : "Connect an enum first"}</option>
+        {n.pick && !all.includes(n.pick) && <option value={n.pick}>{n.pick}</option>}
+        {all.map((v) => <option key={v} value={v}>{v}</option>)}
+      </select></section> };
+    }
     if (n.kind === "isa") {
       const type = typeOf(graph, n.in[0], cx).type, all = canBe(type, cx);
       return { own: <section className="sg-pick nodrag nopan nowheel"><select aria-label="Entity" value={n.pick ?? ""} disabled={!all.length} onChange={(e) => draw(change(graph, n.id, (x) => ({ ...x, pick: e.target.value || undefined })))}>
@@ -353,7 +361,6 @@ function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphN
   return (
     <>
       {n.kind === "compare" && <label>Test<select aria-label="Test" value={n.op} onChange={(e) => to({ op: e.target.value as GraphNode["op"] })}>{Object.entries(OP_NAMES).map(([op, words]) => <option key={op} value={op}>first {words} second</option>)}</select></label>}
-      {n.kind === "select" && (isWire(n.in[0]) ? <label>Value<select aria-label="Value" value={n.pick ?? ""} onChange={(e) => to({ pick: e.target.value || undefined })}><option value="">Choose…</option>{[...new Set([...(typeOf(graph, { from: n.id }, cx).choices ?? []), ...(n.pick ? [n.pick] : [])])].map((v) => <option key={v} value={v}>{v}</option>)}</select></label> : null)}
       {n.kind === "branch" ? <>
         {row(0)}
         {n.cases!.map((c, i) => (

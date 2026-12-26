@@ -64,3 +64,19 @@ test("every equality in the shipped conditions and filters is Equals, and Compar
   const nodes = [...conditionsOf(turnOfTheCentury), ...filtersOf(turnOfTheCentury)].flatMap((p) => { assert.ok(p.graph, p.id); return p.graph.nodes; });
   assert.ok(nodes.some((n) => n.kind === "equals") && !nodes.some((n) => n.kind === "compare" && n.op === "=="));
 });
+
+test("a move's strategy against the one chosen, the enum picked first: yes for it, no for the others", () => {
+  const named = (all: string[]) => all.map((name, i) => ({ id: "v" + i, name, type: "", group: "Values" }));
+  const strategy = { id: "card-strategy", name: "Move Strategy", kind: "enum", position: at, rows: named(["evade", "follow", "pursue"]) };
+  const action = { id: "card-action", name: "Action", kind: "entity", position: at, rows: [] };
+  const move = { id: "card-move", name: "Move", kind: "entity", position: at, kindOf: "card-action", rows: [{ id: "s", name: "strategy", type: "Move Strategy", group: "Fields", fieldType: { kind: "enum", id: "card-strategy" } }] };
+  const made = withDiagram(structuredClone(turnOfTheCentury) as Bundle, drawing(strategy, action, move));
+  assert.ok(made.ok, JSON.stringify(made));
+  const drawn = graph("evade");
+  drawn.nodes[1]!.list = Object.keys(contextOf(vocabularyOf(made.bundle), []).enums).find((id) => /strategy/i.test(id))!;
+  drawn.nodes[3]!.path = ["strategy"];
+  drawn.nodes[3]!.in = [{ from: "inputs", port: "move" }];
+  const r = withCondition(made.bundle, { name: "Evades", inputs: [{ id: "move", name: "move", type: "card-move" }], graph: drawn, examples: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.deepEqual(["evade", "follow", "pursue"].map((s) => runConditionExample(r.bundle, r.id, { facts: { "move.strategy": s }, expect: true }).got), [true, false, false]);
+});
