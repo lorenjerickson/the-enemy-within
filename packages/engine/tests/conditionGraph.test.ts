@@ -70,14 +70,14 @@ test("every node writes the formula it stands for, reads back as itself, and giv
     [graph(w("x"), health, low, hiding, hid, n("x", "all", [w("low"), w("hid")])), "(creature.health.current < 3) and (creature.hiding != none)", false],
     [graph(w("x"), health, low, hiding, hid, n("x", "any", [w("low"), w("hid")])), "(creature.health.current < 3) or (creature.hiding != none)", true],
     [graph(w("x"), health, low, hiding, hid, n("x", "none", [w("low"), w("hid")])), "not ((creature.health.current < 3) or (creature.hiding != none))", false],
-    [graph(w("x"), health, n("sum", "calc", [w("hp"), v(-2)], { op: "*" }), n("x", "compare", [w("sum"), v(-4)], { op: "==" })), "(creature.health.current * (-(2))) == (-(4))", true],
+    [graph(w("x"), health, n("sum", "calc", [w("hp"), v(-2)], { op: "*" }), n("x", "equals", [w("sum"), v(-4)])), "(creature.health.current * (-(2))) == (-(4))", true],
     [graph(w("x"), health, low, n("x", "branch", [w("hp"), w("low"), v(true), v(false)], { cases: [0, 1] })), "(creature.health.current == 0) ? true : ((creature.health.current == 1) ? false : (creature.health.current < 3))", true],
     [graph(w("x"), health, low, n("x", "branch", [w("low"), v(false), v(true)], { cases: [true] })), "(creature.health.current < 3) ? true : false", true],
     [graph(w("some"), everyone, each, down, { ...loop("some"), id: "some" }), "creatures().some(it => isDown(it))", true],
     [graph(w("end"), everyone, each, down, loop("every")), "creatures().every(it => isDown(it))", false],
     [graph(w("end"), everyone, each, down, loop("no")), "not creatures().some(it => isDown(it))", false],
-    [graph(w("x"), everyone, each, down, loop("filter"), n("many", "count", [w("end")]), n("x", "compare", [w("many"), v(1)], { op: "==" })), "creatures().filter(it => isDown(it)).length == 1", true],
-    [graph(w("x"), everyone, n("both", "list", [{ from: "all", all: true }, w("inputs", "creature")]), n("many", "count", [w("both")]), n("x", "compare", [w("many"), v(3)], { op: "==" })), "[...creatures(), creature].length == 3", true],
+    [graph(w("x"), everyone, each, down, loop("filter"), n("many", "count", [w("end")]), n("x", "equals", [w("many"), v(1)])), "creatures().filter(it => isDown(it)).length == 1", true],
+    [graph(w("x"), everyone, n("both", "list", [{ from: "all", all: true }, w("inputs", "creature")]), n("many", "count", [w("both")]), n("x", "equals", [w("many"), v(3)])), "[...creatures(), creature].length == 3", true],
   ];
   const b = base(), me = { hiding: null, health: { current: 2 } }, others = [{ health: { current: 0 } }, { health: { current: 5 } }];
   for (const [g, expr, answer] of cases) {

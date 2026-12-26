@@ -10,6 +10,7 @@ type Row = { id: string; name: string; type: string; group: string; fieldType?: 
 type Card = { id: string; name: string; kind: string; list?: string; rows: Row[] };
 type Drawing = { cards: Card[] };
 type ListDef = { name?: string; mine?: boolean; values?: unknown };
+type Meta = { name: string; inputs: { type: string }[]; enums?: unknown[] };
 type Listed = { lists?: Record<string, ListDef> };
 
 const listsIn = (b: Bundle) => ((b as Listed).lists ?? {});
@@ -62,10 +63,14 @@ export function withDiagram<D extends Drawing>(b: Bundle, diagram: D): { ok: tru
   let out = structuredClone(b);
   const lists = () => ((out as Listed).lists ??= {});
 
+  // What a condition or filter takes can't go from under it.
+  const takers = (type: string) => Object.values((b as unknown as { formulas?: Record<string, { condition?: Meta; filter?: Meta }> }).formulas ?? {}).flatMap((f) => { const m = f.condition ?? f.filter; return m?.inputs.some((i) => i.type === type) || m?.enums?.includes(type) ? [m!.name] : []; });
+  for (const c of (b as { diagram?: Drawing }).diagram?.cards ?? []) if (c.kind === "entity" && !diagram.cards.some((x) => x.id === c.id) && !domainOf(b).kinds.some((k) => k.id === c.id) && takers(c.id).length) problems.push(`${c.name} is used by ${takers(c.id).join(" and ")}, so it can't be removed.`);
+
   // An enum of the designer's own that's gone from the drawing is gone from the system, unless something uses it.
   for (const gone of before) {
     if (!gone.list || !isMine(out, gone.list) || drawn.some((c) => c.list === gone.list)) continue;
-    const users = [...new Set(listValues(out, gone.list).flatMap((v) => listUsers(out, gone.list!, v)))];
+    const users = [...new Set(listValues(out, gone.list).flatMap((v) => listUsers(out, gone.list!, v)).concat(takers(gone.list)))];
     if (users.length) problems.push(`${gone.name} is used by ${users.join(" and ")}, so it can't be removed.`);
     else delete lists()[gone.list];
   }

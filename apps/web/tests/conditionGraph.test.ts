@@ -47,7 +47,7 @@ test("a node that takes any number grows and shrinks; taking an input away lets 
 
 test("the panel offers what Loren's list and the ten conditions need, never the condition itself or anything that rolls dice", () => {
   const groups = offers(words, "isDown"), all = groups.flatMap(([, l]) => l);
-  assert.deepEqual(groups.map(([g]) => g), ["Combine", "Compare and branch", "Math", "Values", "Collections", "From the map", "Conditions", "Filters", "System formulas"]);
+  assert.deepEqual(groups.map(([g]) => g), ["Combine", "Compare and branch", "Math", "Values", "Collections", "Enums", "From the map", "Conditions", "Filters", "System formulas"]);
   assert.ok(!all.some((o) => o.key === "isDown" || o.key === "boosts"));
   assert.deepEqual(offers(words, undefined, "divide").flatMap(([, l]) => l.map((o) => o.label)), ["Divide"]);
   const kinds = new Set(all.map((o) => o.node.kind)), fns = new Set(all.map((o) => o.node.fn));
@@ -69,4 +69,21 @@ test("a filter is built from the same nodes, and only finished once it gives its
     assert.deepEqual(graphProblems(right.graph, of), []);
     assert.equal(shownNode(right.graph, right.graph.nodes.find((n) => n.id === "result")!, of).inputs[0]!.type, type);
   }
+});
+
+test("an input shows the type of what's wired to it, all the way down, and goes back when it's let go", () => {
+  let g = draftOf().graph as Graph, list: string, pickOne: string, same: string;
+  assert.deepEqual(draftOf().inputs, []);
+  ({ graph: g, id: list } = addNode(g, pick("Damage types"), { x: 1, y: 1 }));
+  ({ graph: g, id: pickOne } = addNode(g, pick("Select"), { x: 2, y: 2 }));
+  ({ graph: g, id: same } = addNode(g, pick("Equals"), { x: 3, y: 3 }));
+  const type = (id: string) => shownNode(g, g.nodes.find((n) => n.id === id)!, cx).inputs[0]!.type;
+  assert.match((connect(g, cx, list, "out", same, 0) as { problem: string }).problem, /Connect Damage types to a Select/);
+  assert.match((connect(g, cx, "inputs", "creature", pickOne, 0) as { problem: string }).problem, /Select takes an enum/);
+  assert.equal(type(same), "Any");
+  g = wired(g, list, "out", pickOne, 0);
+  g = wired(g, pickOne, "out", same, 0);
+  assert.deepEqual([type(pickOne), type(same)], ["Damage types", "Damage types"]);
+  g = letGo(g, same, 0);
+  assert.equal(type(same), "Any");
 });

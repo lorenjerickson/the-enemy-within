@@ -15,7 +15,7 @@ export function filtersOf(b: Bundle) {
   const called = names(b);
   return sigsOf(b, "filter").map((sig) => {
     const { id } = parts(sig), meta = metaOf(b, sig, "filter")!, n = parse(formulas(b)[sig]!.expr), pick = pickOf(n), inputs = inputsOf(b, sig), as = Object.fromEntries(inputs.map((i) => [i.id, i.name]));
-    const drawn = graphOf(n, inputs.map((i) => i.id));
+    const drawn = graphOf(n, inputs.map((i) => i.id), meta.enums);
     return {
       id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), output: outputOf(b, sig), graph: drawn && withLayout(drawn, meta.layout),
       rows: pick ? [{ depth: 0, text: `From ${words(pick.list, called, as)}` }, { depth: 0, text: pick.first ? "The first where" : "Every one where" }, ...rowsOf(pick.test, called, { ...as, [pick.item]: "it" }, 1)] : rowsOf(n, called, as),

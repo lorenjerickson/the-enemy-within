@@ -539,6 +539,9 @@ export function listUsers(b: Bundle, list: string, value: string): string[] {
   const named = (r: SystemRule) => (r.written ? JSON.stringify(r.written.if ?? {}).includes(`"choice":"${value}"`) : JSON.stringify(r).includes(`'${value}'`));
   const rules = rulesOf(b).filter(named).map((r) => r.name ?? asWords(r.id.replace(/[._]/g, " ")));
   if (rules.length) out.push(`the rule${rules.length > 1 ? "s" : ""} ${words(rules)}`);
+  const tests = Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: { name: string; enums?: unknown[] }; filter?: { name: string; enums?: unknown[] } }> }).formulas ?? {})
+    .flatMap((f) => { const m = f.condition ?? f.filter; return m?.enums?.includes(list) && f.expr.includes(`'${value}'`) ? [m.name] : []; });
+  if (tests.length) out.push(words(tests));
   const field = `"${list}":"${value}"`;
   const specs = examplesOf(b).filter((x) => JSON.stringify(x).includes(field));
   if (specs.length) out.push(specs.length === 1 ? `the example "${specs[0]!.name}"` : `${specs.length} examples`);

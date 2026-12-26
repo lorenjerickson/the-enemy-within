@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { turnOfTheCentury } from "../src/system/bundles.ts";
+import { graphProblems, contextOf, typeOf, type Graph } from "../src/system/condition-graph.ts";
+import { conditionsOf, runConditionExample, vocabularyOf, withCondition } from "../src/system/conditions.ts";
+import { withDiagram } from "../src/system/enums.ts";
+import { filtersOf } from "../src/system/filters.ts";
+import type { Bundle } from "../src/system/interpreter.ts";
+
+const at = { x: 0, y: 0 };
+const zoneType = { id: "card-type", name: "ZoneType", kind: "enum", position: at, rows: [{ id: "a", name: "once", type: "", group: "Values" }, { id: "b", name: "every time", type: "", group: "Values" }] };
+const zone = { id: "card-zone", name: "Zone", kind: "entity", position: at, rows: [{ id: "t", name: "type", type: "ZoneType", group: "Fields", fieldType: { kind: "enum", id: "card-type" } }] };
+const drawing = (...cards: object[]) => ({ version: 1, wires: [], cards }) as never;
+const base = () => { const r = withDiagram(structuredClone(turnOfTheCentury) as Bundle, drawing(zone, zoneType)); assert.ok(r.ok, JSON.stringify(r)); return r.bundle; };
+const inputs = [{ id: "zone", name: "zone", type: "card-zone" }];
+/** Loren's nine steps. */
+const graph = (pick?: string): Graph => ({ nodes: [
+  { id: "inputs", kind: "inputs", x: 0, y: 0, in: [] },
+  { id: "list", kind: "enum", list: "zonetype", x: 10, y: 300, in: [] },
+  { id: "pick", kind: "select", ...(pick ? { pick } : {}), x: 400, y: 300, in: [{ from: "list" }] },
+  { id: "read", kind: "read", path: ["type"], x: 400, y: 0, in: [{ from: "inputs", port: "zone" }] },
+  { id: "same", kind: "equals", x: 800, y: 100, in: [{ from: "pick" }, { from: "read" }] },
+  { id: "result", kind: "result", x: 1200, y: 100, in: [{ from: "same" }] },
+] });
+const saved = (b: Bundle) => { const r = withCondition(b, { name: "Goes off once", inputs, graph: graph("once"), examples: [] }); assert.ok(r.ok, JSON.stringify(r)); return r; };
+
+test("an enum's selected value equals a property of the designer's own entity, and comes back as it was drawn", () => {
+  const { bundle, id } = saved(base()), c = conditionsOf(bundle).find((x) => x.id === id)!;
+  assert.equal((bundle as unknown as { formulas: Record<string, { expr: string }> }).formulas[`${id}(zone)`]!.expr, "'once' == zone.type");
+  assert.deepEqual(c.inputs[0]!.canvas, "Zone");
+  assert.deepEqual(c.graph!.nodes.map((n) => [n.kind, n.x, n.y]).sort(), graph("once").nodes.map((n) => [n.kind, n.x, n.y]).sort());
+  assert.equal(c.graph!.nodes.find((n) => n.kind === "enum")!.list, "zonetype");
+  const answer = (type: string) => runConditionExample(bundle, id, { facts: { "zone.type": type }, expect: true }).got;
+  assert.deepEqual([answer("once"), answer("every time")], [true, false]);
+  assert.deepEqual(runConditionExample(bundle, id, { facts: {}, expect: true }).need!.choices, ["once", "every time"]);
+  // Saved again as it came back, it's the same.
+  const again = withCondition(bundle, { name: c.name, inputs, graph: c.graph as Graph, examples: [] }, id);
+  assert.ok(again.ok);
+  assert.deepEqual(conditionsOf(again.bundle).find((x) => x.id === id)!.graph, c.graph);
+});
+
+test("both sides are known to be the enum; an enum goes only to a Select, which needs a value it has", () => {
+  const cx = contextOf(vocabularyOf(base()), inputs), said = (g: Graph) => graphProblems(g, cx).map((p) => p.text);
+  assert.deepEqual([typeOf(graph("once"), { from: "pick" }, cx).type, typeOf(graph("once"), { from: "read" }, cx).type], ["zonetype", "zonetype"]);
+  assert.deepEqual(said(graph("once")), []);
+  assert.deepEqual(said(graph()), ["“Select”: choose which value."]);
+  assert.match(said(graph("twice"))[0]!, /twice isn't one of ZoneType's values/);
+  const raw = graph("once"); raw.nodes[4]!.in[0] = { from: "list" };
+  assert.match(said(raw)[0]!, /takes .*, not every value of an enum/);
+});
+
+test("what a condition uses can't go from under it, and renaming its entity keeps it", () => {
+  const { bundle } = saved(base());
+  const tried = (...cards: object[]) => { const r = withDiagram(bundle, drawing(...cards)); return r.ok ? [] : r.problems; };
+  assert.match(tried(zoneType).join(), /Zone is used by Goes off once/);
+  assert.match(tried({ ...zone, rows: [] }).join(), /ZoneType is used by Goes off once/);
+  assert.match(tried(zone, { ...zoneType, rows: zoneType.rows.slice(1) }).join(), /once/);
+  const renamed = withDiagram(bundle, drawing({ ...zone, name: "Region" }, zoneType));
+  assert.ok(renamed.ok);
+  assert.equal(conditionsOf(renamed.bundle).find((c) => c.name === "Goes off once")!.inputs[0]!.canvas, "Region");
+});
+
+test("every equality in the shipped conditions and filters is Equals, and Compare keeps the rest", () => {
+  const nodes = [...conditionsOf(turnOfTheCentury), ...filtersOf(turnOfTheCentury)].flatMap((p) => { assert.ok(p.graph, p.id); return p.graph.nodes; });
+  assert.ok(nodes.some((n) => n.kind === "equals") && !nodes.some((n) => n.kind === "compare" && n.op === "=="));
+});

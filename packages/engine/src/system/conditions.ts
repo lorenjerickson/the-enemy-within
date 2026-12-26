@@ -5,8 +5,9 @@
  * designer edits is what the rules run; `condition` on the formula adds its name, its inputs' types and its examples.
  */
 import { turnOfTheCentury } from "./bundles.ts";
-import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, typeOf, withLayout, type Block, type Graph, type Layout } from "./condition-graph.ts";
-import { asWords, idFrom, listName, listValues, nice, rulesOf } from "./designer.ts";
+import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, picksOf, typeOf, withLayout, type Block, type Graph, type Layout, type Picks } from "./condition-graph.ts";
+import { asWords, domainOf, idFrom, listName, listValues, nice, rulesOf } from "./designer.ts";
+import { enumsOf } from "./enums.ts";
 import { parse, type Node } from "./expr.ts";
 import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
@@ -33,12 +34,12 @@ export type ConditionExample = { name: string; facts: Record<string, Fact>; expe
 export type ConditionDraft = { name: string; inputs: Input[]; graph?: Graph | null; test?: Test | null; examples: ConditionExample[] };
 export type Need = { key: string; words: string; answer: "yesno" | "number" | "text" | "count" | "set"; choices?: string[] };
 export type ConditionResult = { got: boolean | null; passes: boolean; need: Need | null; asked: Need[]; why?: string };
-export type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[]; layout?: Layout };
+export type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[]; layout?: Layout; /** The enum each word in the formula was selected from. */ enums?: Picks };
 /** A named piece of the system: what its formula is marked as. */
 export type Kind = "condition" | "filter";
 type Formula = { expr: string; read?: string; condition?: Meta; filter?: Meta };
 export type Saved = { ok: true; bundle: Bundle; id: string } | { ok: false; problems: string[] };
-type UseCard = { id: string; name: string; kind: string; condition?: string; filter?: string; conditionId?: string; rows: { id: string; group: string; name: string; type: string }[] };
+type UseCard = { id: string; name: string; kind: string; list?: string; condition?: string; filter?: string; conditionId?: string; rows: { id: string; group: string; name: string; type: string; fieldType?: { kind: string; name?: string; id?: string } }[] };
 type AreaTest = { id: string; name: string; test: { negate: boolean } };
 type Drawing = { cards: UseCard[]; conditions?: AreaTest[] };
 
@@ -222,9 +223,22 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
     const maybe = f.optional || f.type?.endsWith("?") ? { maybe: true } : {};
     if (SCALAR.has(type)) return [{ path, label, type, ...maybe }];
     const choices = type === "enum" ? f.values : listValues(b, type);
-    return [{ path, label, type: choices?.length ? "text" : "other", ...maybe, ...(choices?.length ? { choices } : {}) }];
+    return [{ path, label, type: type !== "enum" && choices?.length ? type : choices?.length ? "text" : "other", ...maybe, ...(choices?.length ? { choices } : {}) }];
   });
   const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, read(k)]));
+  // What the designer drew: an entity of their own, and the fields they gave the system's.
+  const cards = drawnCards(b), scalar: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool" };
+  for (const c of cards.filter((x) => x.kind === "entity")) {
+    const mine = out[c.id] ??= [], known = new Set(mine.flatMap((p) => [...p.path, p.label]));
+    for (const r of c.rows.filter((x) => x.group === "Fields" || x.group === "Attributes")) {
+      const key = /^[A-Za-z_]\w*$/.test(r.name) ? r.name : idFrom(r.name);
+      if (!/^[A-Za-z_]\w*$/.test(key) || known.has(key) || known.has(r.name) || known.has(r.name.replace(/ /g, "_"))) continue;
+      known.add(key);
+      const list = r.fieldType?.kind === "enum" ? cards.find((x) => x.id === r.fieldType!.id)?.list : undefined;
+      const type = list ?? (r.fieldType?.kind === "entity" ? r.fieldType.id : undefined) ?? scalar[r.fieldType?.name ?? r.type] ?? "other";
+      mine.push({ path: [key], label: asWords(r.name), type, ...(list ? { choices: enumsOf(b).find((e) => e.id === list)?.values.map((v) => v.value) ?? [] } : {}) });
+    }
+  }
   // Rules read a character as a creature, so a creature offers what both hold.
   const seen = new Set<string>();
   out.creature = [...(out.creature ?? []), ...(out.character ?? [])].filter((p) => { const k = p.path.join("."); return seen.has(k) ? false : !!seen.add(k); });
@@ -253,12 +267,14 @@ export function inputsOf(b: Bundle, sig: string): Input[] {
   return parts(sig).params.map((p, i) => ({ id: p, name: meta?.inputs[i]?.name ?? asWords(p), type: meta?.inputs[i]?.type ?? "any" }));
 }
 
+const drawnCards = (b: Bundle) => (b as { diagram?: Drawing }).diagram?.cards ?? [];
 export function vocabularyOf(b: Bundle) {
-  const paths = pathsOf(b);
+  const paths = pathsOf(b), enums = enumsOf(b).map((e) => ({ id: e.id, name: e.name, values: e.values.map((v) => v.value) }));
+  const own = [...domainOf(b).kinds.map((k) => k.id), ...drawnCards(b).filter((c) => c.kind === "entity").map((c) => c.id), ...enums.map((e) => e.id)];
   return {
     types: [...TYPES.map(([id, label, canvas]) => ({ id, label, canvas })),
-      ...["damageType", ...Object.entries((b.lists ?? {}) as Record<string, { mine?: boolean }>).filter(([, l]) => l.mine).map(([id]) => id)].map((id) => ({ id, label: typeName(b, id), canvas: typeName(b, id) }))],
-    paths, blocks: blocksOf(b, paths),
+      ...[...new Set(own)].filter((id) => !TYPES.some(([t]) => t === id)).map((id) => ({ id, label: typeName(b, id), canvas: typeName(b, id) }))],
+    paths, enums, blocks: blocksOf(b, paths),
   };
 }
 /** Everything a graph can use as one closed block: the platform's facts, the system's conditions, filters and formulas, and what each gives. */
@@ -280,14 +296,14 @@ export function blocksOf(b: Bundle, paths = pathsOf(b)): Block[] {
     if (of) Object.assign(out, first ? { gives: of, maybe: true } : { gives: of + "[]" });
     else {
       const g = graphOf(n, inputs.map((i) => i.id));
-      if (g) { const t = typeOf(g, g.nodes.at(-1)!.in[0], { inputs, block, paths, gives: "yesno" }); out.gives = t.type; if (t.maybe) out.maybe = true; }
+      if (g) { const t = typeOf(g, g.nodes.at(-1)!.in[0], { inputs, block, paths, enums: {}, names: {}, gives: "yesno" }); out.gives = t.type; if (t.maybe) out.maybe = true; }
     }
     return out;
   };
   for (const s of Object.keys(all)) block(parts(s).id);
   return [...made.values()];
 }
-const typeName = (b: Bundle, id: string) => (b.lists as Record<string, { name?: string }> | undefined)?.[id]?.name ?? listName(id);
+const typeName = (b: Bundle, id: string) => (b.lists as Record<string, { name?: string }> | undefined)?.[id]?.name ?? (drawnCards(b).find((c) => c.kind === "entity" && c.id === id)?.name || domainOf(b).kinds.find((k) => k.id === id)?.name) ?? listName(id);
 export const canvasType = (b: Bundle, type: string) => TYPES.find(([id]) => id === type)?.[2] ?? (type === "any" ? "Any" : typeName(b, type));
 
 // ── The library ──
@@ -314,7 +330,7 @@ export function conditionsOf(b: Bundle) {
   return conditionSigs(b).map((sig) => {
     const { id, params } = parts(sig), meta = metaOf(b, sig)!, n = parse(formulas(b)[sig]!.expr);
     const inputs = params.map((p, i) => ({ id: p, name: meta.inputs[i]?.name ?? asWords(p), type: meta.inputs[i]?.type ?? "any" }));
-    const drawn = graphOf(n, params), examples = meta.examples ?? [];
+    const drawn = graphOf(n, params, meta.enums), examples = meta.examples ?? [];
     return {
       id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), graph: drawn && withLayout(drawn, meta.layout), platform: PLATFORM_CALLS.has(id),
       rows: rowsOf(n, called, Object.fromEntries(inputs.map((i) => [i.id, i.name]))),
@@ -342,17 +358,18 @@ export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Sa
 /** A condition or filter as it's drawn. No graph: its formula stays as it is. */
 export function withGraph(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; graph?: Graph | null; examples: object[] }, id?: string): Saved {
   if (!draft.graph) return withPiece(b, kind, draft, null, id);
-  const graph = draft.graph, ids = draft.inputs.map((i) => i.id), paths = pathsOf(b), sig = id && find(b, id);
+  const graph = draft.graph, ids = draft.inputs.map((i) => i.id), sig = id && find(b, id);
   if (sig && metaOf(b, sig, kind) && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig, kind)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
-  const problems = graphProblems(graph, contextOf({ blocks: blocksOf(b, paths), paths }, draft.inputs, id, kind === "filter" ? "matches" : "yesno"));
+  const problems = graphProblems(graph, contextOf(vocabularyOf(b), draft.inputs, id, kind === "filter" ? "matches" : "yesno"));
   if (problems.length) return { ok: false, problems: problems.map((p) => p.text) };
   let node: Node;
   try { node = formulaOf(graph, new Set([...globals(b), ...ids])); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
   const next = withPiece(b, kind, draft, node, id);
   if (!next.ok) return next;
   // Where the nodes stand is kept beside the formula, in the order the formula reads back.
-  const at = find(next.bundle, next.id)!, back = graphOf(parse(formulas(next.bundle)[at]!.expr), ids), layout = back && layoutOf(graph, back);
+  const at = find(next.bundle, next.id)!, picks = picksOf(node), back = graphOf(parse(formulas(next.bundle)[at]!.expr), ids, picks), layout = back && layoutOf(graph, back);
   if (layout?.some(([x, y]) => x || y)) formulas(next.bundle)[at]![kind]!.layout = layout;
+  if (picks) formulas(next.bundle)[at]![kind]!.enums = picks;
   return next;
 }
 const globals = (b: Bundle) => new Set([...Object.keys(formulas(b)).map((s) => parts(s).id), ...declaredPlatformFunctions(b), ...INTERPRETER_NAMES]);
@@ -479,7 +496,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
       if (k === "toString") return () => key;
       if (k === "valueOf") return () => t;
       const path = [...at, k], known = (paths[type] ?? []).filter((p) => path.every((x, i) => p.path[i] === x)), leaf = known.find((p) => p.path.length === path.length);
-      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
+      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : leaf && paths[leaf.type] ? thing(`${key}.${k}`, leaf.type) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
     };
     // The interpreter reads only what a thing owns: everything is its own here, and asked for when it's read.
     const t: object = new Proxy({}, { getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true, writable: true, value: undefined }), get: (_, k) => answer(k) });
@@ -540,17 +557,20 @@ export function gatherConditions(b: Bundle): Bundle {
     formulas(out)[find(out, next.id)!]!.condition!.from = d.id;
     moved.set(d.id, next.id);
   }
+  // An entity or enum renamed is renamed where a placed block takes it.
+  const own = new Set(drawnCards(out).flatMap((c) => (c.kind === "entity" ? [c.id] : c.list ? [c.list] : [])).filter((id) => !TYPES.some(([t]) => t === id)));
+  const nameOf = (type: string) => (own.has(type) ? typeName(out, type) : undefined);
   const called = names(out), lib = new Map(conditionSigs(out).map((s) => [parts(s).id, metaOf(out, s)!]));
   const cards = drawing.cards.map((c) => {
     if (c.filter) {
       const at = find(out, c.filter), meta = at && metaOf(out, at, "filter");
-      return meta ? { ...c, name: meta.name, rows: c.rows.map((r, i) => (meta.inputs[i] && r.group === "Inputs" && r.name !== meta.inputs[i]!.name ? { ...r, name: meta.inputs[i]!.name } : r)) } : c;
+      return meta ? { ...c, name: meta.name, rows: c.rows.map((r, i) => (meta.inputs[i] && r.group === "Inputs" ? { ...r, name: meta.inputs[i]!.name, type: nameOf(meta.inputs[i]!.type) ?? r.type } : r)) } : c;
     }
     const id = c.condition ?? (c.rows.length === 3 ? moved.get(c.conditionId ?? "") : undefined);
     if (!id || !lib.has(id)) return c;
     const { conditionId: _old, ...rest } = c;
     const inputs = lib.get(id)!.inputs;
-    return { ...rest, condition: id, name: called.get(id)!, rows: c.rows.map((r, i) => (inputs[i] && r.group === "Inputs" && r.name !== inputs[i]!.name ? { ...r, name: inputs[i]!.name } : r)) };
+    return { ...rest, condition: id, name: called.get(id)!, rows: c.rows.map((r, i) => (inputs[i] && r.group === "Inputs" ? { ...r, name: inputs[i]!.name, type: nameOf(inputs[i]!.type) ?? r.type } : r)) };
   });
   const kept = (drawing.conditions ?? []).filter((d) => !moved.has(d.id) || cards.some((c) => c.conditionId === d.id));
   const { conditions: _was, ...rest } = drawing;

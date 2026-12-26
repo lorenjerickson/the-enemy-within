@@ -1,5 +1,5 @@
 import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
-import { closes, contextOf, fits, insideOf, isOpenEnded, isWire, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
+import { closes, contextOf, fits, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
 
 export type Graph = ConditionGraph;
@@ -11,7 +11,7 @@ export type Kind = "condition" | "filter";
 type Draft<E> = { name: string; inputs: ConditionDraft["inputs"]; graph: ConditionGraph | null; examples: E[] };
 export function draftOf<E>(p?: { name: string; inputs: ConditionDraft["inputs"]; graph: ConditionGraph | null; examples: { example: E }[] }): Draft<E> {
   return p ? { name: p.name, inputs: p.inputs.map(({ id, name, type }) => ({ id, name, type })), graph: p.graph, examples: p.examples.map((e) => e.example) }
-    : { name: "", inputs: [{ id: "creature", name: "creature", type: "creature" }], examples: [],
+    : { name: "", inputs: [], examples: [],
       graph: { nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "result", kind: "result", x: 900, y: 0, in: [open] }] } };
 }
 export function inputId(name: string, taken: string[]) {
@@ -30,13 +30,15 @@ const own: Offer[] = [
   offer("Combine", "All of", "Yes when every test is yes", { kind: "all", in: 0 }),
   offer("Combine", "At least one of", "Yes when any test is yes", { kind: "any", in: 0 }),
   offer("Combine", "None of", "Yes when no test is yes. With one test, it means not", { kind: "none", in: 0 }),
-  offer("Compare and branch", "Compare", "Is, is not, more than, less than", { kind: "compare", op: "==", in: 2 }),
+  offer("Compare and branch", "Equals", "Yes when both are the same", { kind: "equals", in: 2 }),
+  offer("Compare and branch", "Compare", "Is not, more than, less than", { kind: "compare", op: ">", in: 2 }),
   offer("Compare and branch", "Branch", "A different answer for each value", { kind: "branch", cases: [true], in: 3 }),
   offer("Compare and branch", "If not set", "What to use when a value is missing", { kind: "else", in: 2 }),
   offer("Math", "Add", "first + second", { kind: "calc", op: "+", in: 2 }),
   offer("Math", "Subtract", "first − second", { kind: "calc", op: "-", in: 2 }),
   offer("Math", "Multiply", "first × second", { kind: "calc", op: "*", in: 2 }),
   offer("Math", "Divide", "first ÷ second", { kind: "calc", op: "/", in: 2 }),
+  offer("Values", "Select", "One value of an enum", { kind: "select", in: 1 }),
   offer("Values", "Read property", "One thing a creature, area or item holds", { kind: "read", path: [], in: 1 }),
   offer("Values", "Look up", "The value a table holds for a word", { kind: "lookup", in: 2 }),
   offer("Collections", "For each", "Takes a collection one item at a time", { kind: "each", item: "it", in: 1 }),
@@ -53,16 +55,18 @@ const GROUPS: Record<Block["group"], string> = { platform: "From the map", condi
 /** Every node a condition or a filter can use, by group. Itself isn't one, and nothing that rolls dice is. */
 export function offers(words: ConditionVocabulary, self?: string, query = ""): [string, Offer[]][] {
   const q = query.trim().toLowerCase(), order = Object.values(GROUPS);
+  const enums = words.enums.map((e): Offer => ({ key: "enum:" + e.id, group: "Enums", label: e.name, hint: e.values.slice(0, 4).join(", ") + (e.values.length > 4 ? "…" : ""), node: { kind: "enum", list: e.id, in: [] } }));
   const blocks = words.blocks.filter((b) => b.fn !== self && !b.rolls).map((b): Offer => ({ key: b.fn, group: GROUPS[b.group], label: b.label,
-    hint: (b.inputs.map((i) => i.name).join(", ") || "no inputs") + (b.gives === "any" ? "" : " → " + typeName(b.gives)), node: { kind: "call", fn: b.fn, in: b.inputs.map(() => open) } }));
+    hint: (b.inputs.map((i) => i.name).join(", ") || "no inputs") + (b.gives === "any" ? "" : " → " + typeName(b.gives, words.types)), node: { kind: "call", fn: b.fn, in: b.inputs.map(() => open) } }));
   const out = new Map<string, Offer[]>();
-  for (const o of [...own, ...blocks.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.label.localeCompare(b.label))])
+  for (const o of [...own, ...enums, ...blocks.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.label.localeCompare(b.label))])
     if ([o.label, o.hint, o.group].some((s) => s.toLowerCase().includes(q))) out.set(o.group, [...(out.get(o.group) ?? []), o]);
   return [...out];
 }
 
 const TYPES: Record<string, string> = { int: "Number", bool: "Yes or no", text: "Text", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };
-export const typeName = (t: string): string => (t.endsWith("[]") ? typeName(t.slice(0, -2)) + "[]" : TYPES[t] ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
+/** A type in the designer's words: what the system calls it, if it's one of the system's own. */
+export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t.endsWith("[]") ? typeName(t.slice(0, -2), named) + "[]" : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
 
 // ── Changing the drawing ──
 
@@ -91,7 +95,9 @@ export function connect(g: Graph, cx: Context, from: string, out: string, to: st
   if (s === t || reaches(g, t.id, s.id)) return { problem: "That would make the graph go in a circle." };
   if (closes(t) && port === 0 && s.kind !== "each") return { problem: "Connect a For each’s current to item." };
   const x: In = { from, ...(s.kind === "inputs" ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
-  if (!fits(have, want, cx)) return { problem: `Connect compatible types: ${typeName(have)} cannot feed ${typeName(want)}.` };
+  if (have.startsWith("enum<") && want !== "enum") return { problem: `Connect ${titleOf(s, cx)} to a Select, and choose which of its values to use.` };
+  if (want === "enum" && !have.startsWith("enum<")) return { problem: "Select takes an enum. Add one from the left." };
+  if (!fits(have, want, cx)) return { problem: `Connect compatible types: ${typeName(have, cx.names)} cannot feed ${typeName(want, cx.names)}.` };
   return { graph: setIn(g, to, port, t.kind === "list" && have.endsWith("[]") ? { ...x, all: true } : x) };
 }
 
@@ -101,24 +107,28 @@ export const setCases = (g: Graph, id: string, cases: Lit[], ins: In[]): Graph =
 // ── Showing it ──
 
 const OPS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most" };
-export const OP_NAMES = OPS;
+/** What Compare offers: whether two things are the same is Equals. */
+export const OP_NAMES = Object.fromEntries(Object.entries(OPS).filter(([op]) => op !== "=="));
 const written = (x?: In) => (x && "value" in x ? say(x.value) : undefined);
 export type Shown = { id: string; title: string; detail: string; inputs: { id: string; name: string; type: string; value?: string; open: boolean }[]; outputs: { id: string; name: string; type: string }[]; more: boolean };
 export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   const { inputs, output } = portsOf(n, cx), gives = typeOf(g, { from: n.id }, cx);
-  const path = n.kind === "read" ? cx.paths[typeOf(g, n.in[0], cx).type]?.find((p) => p.path.join(".") === n.path?.join("."))?.label ?? n.path?.join(" · ") : "";
+  const path = n.kind === "read" ? pathAt(cx, typeOf(g, n.in[0], cx).type, n.path)?.label ?? n.path?.join(" · ") : "";
+  const named = (t: string) => typeName(t, cx.names);
+  // A wired input is what's wired to it; what isn't known is still what the input takes.
+  const wiredType = (x?: In) => { const t = isWire(x) ? typeOf(g, x, cx).type : "any"; return t.startsWith("any") ? undefined : named(t); };
   return {
-    id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : "", more: isOpenEnded(n),
-    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives === "matches" ? (isWire(x) ? typeName(typeOf(g, x, cx).type) : "A list, or one") : typeName(p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
-    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: typeName(i.type) })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: typeName(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
+    id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
+    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives === "matches" ? (isWire(x) ? named(typeOf(g, x, cx).type) : "A list, or one") : wiredType(x) ?? named(p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
+    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }
 export type Wire = { id: string; source: string; target: string; sourceHandle: string; targetHandle: string };
 export const wiresOf = (g: Graph): Wire[] => g.nodes.flatMap((n) => n.in.flatMap((x, i) => (isWire(x) ? [{ id: `${n.id}:${i}`, source: x.from, target: n.id, sourceHandle: x.port ?? "out", targetHandle: "in:" + i }] : [])));
 /** What runs once for each item, drawn as one region. */
-export const loopsOf = (g: Graph, cx: Context): Scope[] => g.nodes.filter((n) => n.kind === "each").map((n) => ({ id: n.id, members: insideOf(g, n.id), label: "For each " + (typeOf(g, { from: n.id }, cx).type === "any" ? "item" : typeName(typeOf(g, { from: n.id }, cx).type).toLowerCase()) })).filter((s) => s.members.size);
+export const loopsOf = (g: Graph, cx: Context): Scope[] => g.nodes.filter((n) => n.kind === "each").map((n) => ({ id: n.id, members: insideOf(g, n.id), label: "For each " + (typeOf(g, { from: n.id }, cx).type === "any" ? "item" : typeName(typeOf(g, { from: n.id }, cx).type, cx.names).toLowerCase()) })).filter((s) => s.members.size);
 
 /** The words a written value can be, when what it's compared with has a list of them. */
 export function choicesFor(g: Graph, n: GraphNode, port: number, cx: Context): string[] | undefined {
-  return n.kind === "compare" ? typeOf(g, n.in[1 - port], cx).choices : undefined;
+  return n.kind === "compare" || n.kind === "equals" ? typeOf(g, n.in[1 - port], cx).choices : undefined;
 }
