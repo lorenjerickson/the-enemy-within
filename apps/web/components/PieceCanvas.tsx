@@ -9,6 +9,9 @@ import { hasDice } from "@wanderlust/engine/dice";
 import { arrange, route } from "../lib/layout";
 import { updateMeasurements } from "../lib/node-measurements";
 import { AmountInput } from "./AmountInput";
+import type { Diagram } from "@wanderlust/contracts/diagram";
+import type { Place } from "../lib/find";
+import { CanvasSearch } from "./CanvasSearch";
 import { CanvasControls } from "./CanvasControls";
 import { ConditionRows } from "./ConditionLibrary";
 import { edgeTypes, measure } from "./DiagramEdges";
@@ -22,7 +25,9 @@ type Drawn = Node<{ shown: Shown; failing: boolean; /** What's set on the node i
 type Piece = ConditionView | FilterView | FormulaView;
 type Example = (ConditionDraft | FilterDraft)["examples"][number];
 type Drawing = { name: string; inputs: ConditionDraft["inputs"]; graph: Graph; examples: Example[] };
-export type CanvasProps = { kind: Kind; system: SystemView; revision: number; piece?: Piece; placed: boolean; close: () => void; saved: (revision: number, name?: string) => void; place: (p: Piece) => void };
+export type CanvasProps = { kind: Kind; system: SystemView; revision: number; piece?: Piece; placed: boolean; close: () => void; saved: (revision: number, name?: string) => void; place: (p: Piece) => void;
+  /** The diagram underneath, to find its nodes too; the node to start at; and how to get to one found elsewhere. */
+  doc: Diagram; start?: string; goTo: (place: Place) => void };
 const WORDS = {
   condition: { title: "Condition", example: "Is bloodied", result: "The yes or no this condition gives. Every path to it has to end in one." },
   filter: { title: "Filter", example: "Enemies nearby", result: "What this filter gives: a list of matches, or the first match. Every path to it has to end in the same one." },
@@ -68,23 +73,31 @@ export function PieceCanvas(props: CanvasProps) {
 /** The way here, as in the header underneath. */
 const Path = ({ system }: { system: SystemView }) => <><a href="/systems">Systems</a> / <strong>{system.name}</strong> / </>;
 /** Written by hand with something the canvas has no node for: it can be read, not changed. */
-function Undrawn({ kind, system, piece, close }: CanvasProps & { piece: Piece }) {
-  return <div className="studio sg-composer" role="dialog" aria-label={piece.name}><nav><Path system={system} /><strong>{WORDS[kind].title} · {piece.name}</strong></nav>
+function Undrawn({ kind, system, piece, close, doc, goTo }: CanvasProps & { piece: Piece }) {
+  return <div className="studio sg-composer" role="dialog" aria-label={piece.name}><nav><Path system={system} /><strong>{WORDS[kind].title} · {piece.name}</strong><CanvasSearch doc={doc} system={system} go={goTo} /></nav>
     <aside><BackTo list={PLURAL[kind]} go={close} /></aside><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This {kind} has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
 }
 
-function Composer({ kind, system, revision, piece, placed, close, saved, place }: CanvasProps) {
+function Composer({ kind, system, revision, piece, placed, close, saved, place, doc, start, goTo }: CanvasProps) {
   const words = WORDS[kind], platform = !!piece && "platform" in piece && piece.platform;
   const [first, setFirst] = useState(() => draftOf<Example>(piece) as Drawing);
   const [draft, setDraft] = useState(first);
   const undo = useRef<Drawing[]>([]), drag = useRef<Drawing | null>(null), dropped = useRef(0);
-  const [chosen, choose] = useState<{ node?: string; wire?: string }>({ node: "inputs" });
+  const [chosen, choose] = useState<{ node?: string; wire?: string }>({ node: start ?? "inputs" });
   const [message, tell] = useState("");
   const [refused, refuse] = useState("");
   // Problems show once a save was refused, and go as each is fixed.
   const [checked, check] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, ask] = useState<"close" | "remove" | null>(null);
+  // Where a search leads, once it's known what happens to unsaved changes here.
+  const [next, goNext] = useState<Place | null>(null), leave = () => (next ? goTo(next) : close());
+  function find(to: Place) {
+    if ("piece" in to && to.piece === kind && to.id === piece?.id) { if (to.node) { choose({ node: to.node }); fit(to.node); } return; }
+    if (!dirty) return goTo(to);
+    goNext(to);
+    ask("close");
+  }
   const [query, search] = useState("");
   const [tab, setTab] = useState(0);
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
@@ -156,7 +169,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
       const next = arranged(graph);
       if (next) { setFirst({ ...first, graph: next }); setDraft({ ...draft, graph: next }); }
     }
-    fit();
+    fit(start);
   });
 
   function add(o: Offer, at?: { x: number; y: number }) {
@@ -192,8 +205,8 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
   const title = piece?.name ?? "New " + kind, stuck = new Set(checked ? problems.map((p) => p.node) : []);
   const shape = JSON.stringify([{ nodes: graph.nodes.map(({ x: _x, y: _y, ...n }) => n) }, inputs]);
   const back = <>
-    <BackTo list={PLURAL[kind]} go={() => (dirty ? ask("close") : close())} />
-    {asking === "close" && <div role="group" aria-label="Unsaved changes" className="sg-leaving"><p role="alert">Leave without saving your changes?</p><button onClick={close}>Discard changes</button><button onClick={() => ask(null)}>Keep editing</button></div>}
+    <BackTo list={PLURAL[kind]} go={() => { goNext(null); if (dirty) ask("close"); else close(); }} />
+    {asking === "close" && <div role="group" aria-label="Unsaved changes" className="sg-leaving"><p role="alert">Leave without saving your changes?</p><button onClick={leave}>Discard changes</button><button onClick={() => ask(null)}>Keep editing</button></div>}
   </>;
   return (
     <div className="studio sg-composer" role="dialog" aria-label={words.title + ": " + title}>
@@ -201,6 +214,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
         <Path system={system} />
         <strong ref={heading} tabIndex={-1}>{words.title} · {title}</strong>
         {piece && <button disabled={dirty} title={dirty ? "Save it first" : undefined} onClick={() => place(piece)}>Place on rule canvas</button>}
+        <CanvasSearch doc={doc} system={system} go={find} />
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : ""}</span>
         <button disabled={!undo.current.length} onClick={() => { setDraft(undo.current.pop()!); tell(""); }}>↶ Undo</button>
         <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save " + kind}</button>

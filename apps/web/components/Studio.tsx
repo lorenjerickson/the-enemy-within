@@ -37,6 +37,8 @@ import { arrange, route } from "../lib/layout";
 import { ConditionInfo } from "./ConditionLibrary";
 import { PieceCanvas } from "./PieceCanvas";
 import type { Kind } from "../lib/condition-graph";
+import type { Place } from "../lib/find";
+import { CanvasSearch } from "./CanvasSearch";
 import { AmountInput } from "./AmountInput";
 import { PieceList, pieceMime } from "./PieceList";
 import { RuleList } from "./RuleList";
@@ -285,7 +287,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [message, say] = useState("");
   const [link, choose] = useState("");
   // The condition or filter open over the canvas: one of the system's, or a new one ("").
-  const [piece, openPiece] = useState<{ kind: Kind; id: string } | null>(null);
+  const [piece, openPiece] = useState<{ kind: Kind; id: string; node?: string } | null>(null);
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const graph = useReactFlow();
   useLayoutEffect(() => {
@@ -518,6 +520,21 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     setListing(false);
     focus(id);
   }
+  /** To a node found by name, wherever it is: the tab and drawing it's in, with it chosen and in the middle. */
+  function goTo(place: Place) {
+    choose("");
+    if ("piece" in place) {
+      setTab({ condition: 2, filter: 3, formula: 4 }[place.piece]);
+      return openPiece({ kind: place.piece, id: place.id, node: place.node });
+    }
+    openPiece(null);
+    const step = doc.cards.find((c) => c.id === place.card)?.kind === "step";
+    setRules(step);
+    if (step) setListing(false);
+    setTab(step ? 1 : 0);
+    select(place.card);
+    fit(place.card);
+  }
   function newRule(name: string, source: string, event: string, target: string) {
     const d = editableDiagram(doc), at = (id: string) => d.cards.find((c) => c.id === id)!;
     const context = bind(d, at(source), at(source).rows.find((r) => r.id === event)!, at(target), name);
@@ -581,9 +598,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const used = (["condition", "filter", "formula"] as const).find((k) => current?.[k]);
   function openedPiece() {
     if (!piece) return null;
-    const { kind, id } = piece;
+    const { kind, id, node } = piece;
     const shared = {
-      system, revision, placed: !!id && doc.cards.some((c) => c[kind] === id), close: () => openPiece(null),
+      system, revision, doc, start: node, goTo, placed: !!id && doc.cards.some((c) => c[kind] === id), close: () => openPiece(null),
       place: (p: Piece) => { openPiece(null); placeDefinition(p); },
       saved: (next: number, name?: string) => {
         setRevision(next);
@@ -649,6 +666,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       <div style={{ display: "contents" }} inert={!!piece}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>
+        {!piece && <CanvasSearch doc={doc} system={system} go={goTo} />}
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Saved"}</span>
         <button
           disabled={!undo.current.length}

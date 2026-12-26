@@ -657,3 +657,11 @@
 .sg-row.sg-got b { color: #a7afba; font-style: italic; }
 .studio .sg-choice { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 6px; margin-left: 14px; }
 .studio .sg-choice > span { color: #ede7db; overflow-wrap: anywhere; }
+
+.sg-find { position: relative; flex: 0 1 340px; min-width: 150px; margin-left: auto; }
+.sg-found { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: max(100%, 380px); padding: 4px; border: 1px solid #323b48; border-radius: 8px; background: #161b22; box-shadow: 0 12px 32px #000a; }
+.sg-found ul { max-height: min(60vh, 460px); margin: 0; padding: 0; overflow: auto; list-style: none; }
+.sg-found li { padding: 7px 9px; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere; }
+.sg-found li[aria-selected="true"] { background: #262e39; }
+.sg-found li .sg-muted { display: block; }
+.sg-found p { margin: 0; padding: 7px 9px; }
