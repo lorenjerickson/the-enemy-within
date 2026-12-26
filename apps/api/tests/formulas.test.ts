@@ -1,7 +1,7 @@
 /** Formulae: what something comes to, drawn once, placed on a rule as one block, and run by the engine. The rule rolls; a formula never does. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type Drawn, diagram, entity, event, field, handler, handles, link, listOf, mapOf, n, out, plain, publish, read, start, step, throwing, tile, values, wired } from "./drawing.ts";
+import { type Drawn, diagram, entity, event, field, handler, handles, inp, listOf, mapOf, n, out, plain, publish, read, start, step, throwing, tile, values, wired } from "./drawing.ts";
 
 const DICE = "Dice formula", dice = (id: string, name: string) => plain(id, name, DICE);
 const from = (x: string, port?: string) => ({ from: x, ...(port ? { port } : {}) });
@@ -84,5 +84,24 @@ test("an unrelated model: a formula gives a number, one uses another, and one ca
     await refuse(/must give the same/, [n("l", "read", [from("inputs", "lib")], { path: ["loans"] }), n("y", "compare", [from("l"), { value: 1 }] as never, { op: ">" }), n("w", "branch", [from("y"), from("l"), { value: "1d6" }] as never, { cases: [true] }), n("result", "result", [from("w")])]);
     await refuse(/not multiplied/, [n("l", "calc", [{ value: "1d6" }, { value: 2 }] as never, { op: "*" }), n("result", "result", [from("l")])]);
     await refuse(/adds up a list/, [n("sh", "read", [from("inputs", "lib")], { path: ["shelves"] }), n("t", "total", [from("sh")]), n("result", "result", [from("t")])]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a formula used inside a condition and inside a filter runs with them", async () => {
+  const s = await start();
+  try {
+    const model = [entity("shelf", "Shelf", [plain("s1", "books"), plain("s2", "loans")]), entity("library", "Library", [listOf("l1", "shelves", "shelf", "Shelf"), event("count", "count taken", "library:Library, one:Shelf"), event("told", "stock told", "full:Boolean, busy:Shelf[]"), handles("r", "Count", "library", "count")])];
+    await s.draw(diagram(model));
+    const one = [{ id: "shelf", name: "shelf", type: "shelf" }];
+    const stock = await s.make("formula", "Left on it", one, [n("b", "read", [from("inputs", "shelf")], { path: ["books"] }), n("l", "read", [from("inputs", "shelf")], { path: ["loans"] }), n("m", "calc", [from("b"), from("l")], { op: "-" }), n("result", "result", [from("m")])]);
+    const full = await s.make("condition", "Is full", one, [n("a", "call", [from("inputs", "shelf")], { fn: stock.id }), n("o", "compare", [from("a"), { value: 10 }] as never, { op: ">" }), n("result", "result", [from("o")])]);
+    const all = await s.make("filter", "Full shelves", [{ id: "lib", name: "library", type: "library" }], [n("sh", "read", [from("inputs", "lib")], { path: ["shelves"] }), n("e", "each", [from("sh")], { item: "e" }), n("a", "call", [from("e")], { fn: stock.id }), n("o", "compare", [from("a"), { value: 10 }] as never, { op: ">" }), n("f", "filter", [from("e"), from("o")]), n("result", "result", [from("f")])]);
+    assert.deepEqual(s.sys.formulas[0].usedBy.sort(), ["the condition Is full", "the filter Full shelves"]);
+    const block = (id: string, operation: string, f: any, gives: object, more: object) => step(id, operation, [...f.inputs.map((i: any) => inp(`${id}.${i.name}`, i.name, i.canvas)), gives], more);
+    await s.draw(diagram([...model, handler("on", "r", [["library", "Library"], ["one", "Shelf"]]), block("c", "Condition", full, out("c.result", "result", "Boolean"), { condition: full.id }), block("f", "Filter list", all, out("f." + all.output.name, all.output.name, all.output.type), { filter: all.id }), publish("tell", "library", "told", [["full", "Boolean"], ["busy", "Shelf[]"]])],
+      wired("on.one > c.shelf", "on.library > f.library", "on.triggered > tell.when", "c.result > tell.full", `f.${all.output.name} > tell.busy`)));
+    assert.deepEqual(s.problems(), [null]);
+    const told = async (books: number) => { const e = (await s.send({ type: "count", one: { books, loans: 3 }, library: { shelves: [{ books: 12, loans: 4 }, { books: 20, loans: 1 }] } })).events.at(-1); return [e.full, e.busy]; };
+    assert.deepEqual([await told(13), await told(14)], [[false, [{ books: 20, loans: 1 }]], [true, [{ books: 20, loans: 1 }]]]);
   } finally { await s.t.app.close(); }
 });
