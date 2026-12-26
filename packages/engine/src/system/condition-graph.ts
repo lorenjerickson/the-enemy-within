@@ -5,6 +5,7 @@
  * the same types and checks as the save.
  */
 import type { Node } from "./expr.ts";
+import { lineage } from "./kinds.ts";
 import { mapOf } from "./maps.ts";
 
 export type Lit = number | string | boolean | null | never[];
@@ -19,7 +20,7 @@ export type Port = { name: string; type: string };
 /** Something the platform or the system answers, used as one closed block. */
 export type Block = { fn: string; label: string; group: "platform" | "condition" | "filter" | "system"; inputs: Port[]; gives: string; maybe?: boolean; /** Rolls dice, which a condition doesn't. */ rolls?: boolean };
 type Path = { path: string[]; label: string; type: string; choices?: string[]; maybe?: boolean };
-export type Context = { inputs: { id: string; name: string; type: string }[]; block: (fn: string) => Block | undefined; paths: Record<string, Path[]>; enums: Record<string, string[]>; /** What the system calls its entities and enums. */ names: Record<string, string>; /** What has to reach Result. */ gives: "yesno" | "matches" };
+export type Context = { inputs: { id: string; name: string; type: string }[]; block: (fn: string) => Block | undefined; paths: Record<string, Path[]>; enums: Record<string, string[]>; /** What each of the system's entities is a kind of. */ parents?: Record<string, string>; /** What the system calls its entities and enums. */ names: Record<string, string>; /** What has to reach Result. */ gives: "yesno" | "matches" };
 /** `blank`: nothing, or an empty list, which goes with anything of its shape. */
 export type Typed = { type: string; maybe?: boolean; choices?: string[]; blank?: boolean };
 export type GraphProblem = { node: string; port?: number; text: string };
@@ -46,9 +47,9 @@ const HANDED_PATHS: Record<string, Path[]> = {
   step: [{ path: ["do"], label: "do", type: "text" }],
 };
 const norm = (t: string) => (t === "creatures" ? "creature[]" : t);
-export function contextOf(words: { blocks: Block[]; paths: Record<string, Path[]>; types: { id: string; canvas: string }[]; enums: { id: string; name: string; values: string[] }[] }, inputs: Context["inputs"], id?: string, gives: Context["gives"] = "yesno"): Context {
+export function contextOf(words: { blocks: Block[]; paths: Record<string, Path[]>; types: { id: string; canvas: string; kindOf?: string }[]; enums: { id: string; name: string; values: string[] }[] }, inputs: Context["inputs"], id?: string, gives: Context["gives"] = "yesno"): Context {
   const blocks = new Map(words.blocks.map((b) => [b.fn, b]));
-  return { inputs: inputs.map((i) => ({ ...i, type: HANDED[id ?? ""]?.[i.id] ?? norm(i.type) })), block: (fn) => blocks.get(fn), paths: { ...words.paths, ...HANDED_PATHS }, enums: Object.fromEntries(words.enums.map((e) => [e.id, e.values])), names: Object.fromEntries([...words.types.map((t) => [t.id, t.canvas]), ...words.enums.map((e) => [e.id, e.name])]), gives };
+  return { inputs: inputs.map((i) => ({ ...i, type: HANDED[id ?? ""]?.[i.id] ?? norm(i.type) })), block: (fn) => blocks.get(fn), paths: { ...words.paths, ...HANDED_PATHS }, enums: Object.fromEntries(words.enums.map((e) => [e.id, e.values])), parents: Object.fromEntries(words.types.flatMap((t) => (t.kindOf ? [[t.id, t.kindOf]] : []))), names: Object.fromEntries([...words.types.map((t) => [t.id, t.canvas]), ...words.enums.map((e) => [e.id, e.name])]), gives };
 }
 
 // ── Ports and types ──
@@ -132,7 +133,7 @@ const isWord = (t: string, cx: Context) => !["int", "bool", "other", "speeds", "
 export function fits(out: string, port: string, cx: Context): boolean {
   // An enum is all of its values, so only a Select takes it.
   if (port === "enum" || out.startsWith("enum<")) return port === "enum" && out.startsWith("enum<");
-  if (out === port || out === "any" || port === "any") return true;
+  if (out === port || out === "any" || port === "any" || lineage((t) => cx.parents?.[t], out).includes(port)) return true;
   if (out.endsWith("[]") || port.endsWith("[]")) return out.endsWith("[]") && port.endsWith("[]") && fits(out.slice(0, -2), port.slice(0, -2), cx);
   return isWord(out, cx) && isWord(port, cx);
 }

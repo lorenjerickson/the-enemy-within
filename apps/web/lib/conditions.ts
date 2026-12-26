@@ -1,3 +1,4 @@
+import { goesAs } from "@wanderlust/contracts/diagram";
 import type { Diagram } from "@wanderlust/contracts";
 import { inArea, type AreaAt } from "@wanderlust/engine/aoe";
 import type { Point } from "@wanderlust/engine/visibility";
@@ -17,13 +18,13 @@ export function logic(def: Definition) {
   return "Creature’s token center is " + (def.test.negate ? "outside" : "inside") + " Area.";
 }
 
-export function conditionConnection(s: Card, out: Row, t: Card, input: Row) {
+export function conditionConnection(s: Card, out: Row, t: Card, input: Row, cards: Card[] = []) {
   if (s.conditionId && s.rows.length === 2)
     return t.filterBy === "condition" && input.name === "condition" && out.type === input.type;
-  if (t.condition || t.filter) return out.type === input.type || input.type === "Any";
+  if (t.condition || t.filter) return goesAs(cards, out.type, input.type) || input.type === "Any";
   if (t.each) return out.type.endsWith("[]");
   if (t.filterBy === "condition" && input.name === "condition") return false;
-  if (t.conditionId || t.filterBy) return out.type === input.type;
+  if (t.conditionId || t.filterBy) return goesAs(cards, out.type, input.type);
   return true;
 }
 

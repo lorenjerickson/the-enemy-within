@@ -11,6 +11,7 @@ import { enumsOf } from "./enums.ts";
 import { parse, type Node } from "./expr.ts";
 import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
+import { fieldsOf, lineage } from "./kinds.ts";
 import { mapOf } from "./maps.ts";
 import { INTERPRETER_NAMES, declaredPlatformFunctions, validateBundle } from "./validate.ts";
 
@@ -216,8 +217,8 @@ type Path = { path: string[]; label: string; type: string; choices?: string[]; m
 
 /** What a creature, an item, a modifier and so on hold, as a test can read them. */
 export function pathsOf(b: Bundle): Record<string, Path[]> {
-  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; drawn?: boolean; fields?: Record<string, { type?: string; name?: string; many?: boolean; values?: string[]; optional?: boolean }> }> }).kinds ?? {});
-  const read = (kind: string, before: string[] = []): Path[] => Object.entries(kinds[kind]?.fields ?? {}).flatMap(([k, f]) => {
+  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; drawn?: boolean; kindOf?: string; fields?: Record<string, { type?: string; name?: string; many?: boolean; values?: string[]; optional?: boolean }> }> }).kinds ?? {});
+  const read = (kind: string, before: string[] = []): Path[] => Object.entries(fieldsOf(kinds, kind)).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = f.name ? asWords(f.name) : path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
     if (kinds[kind]?.drawn && mapOf(type)) return [{ path, label, type }];
@@ -270,6 +271,7 @@ export function inputsOf(b: Bundle, sig: string): Input[] {
   return parts(sig).params.map((p, i) => ({ id: p, name: meta?.inputs[i]?.name ?? asWords(p), type: meta?.inputs[i]?.type ?? "any" }));
 }
 
+const parentOf = (b: Bundle, id: string) => (b as unknown as { kinds?: Record<string, { kindOf?: string }> }).kinds?.[id]?.kindOf;
 const drawnCards = (b: Bundle) => (b as { diagram?: Drawing }).diagram?.cards ?? [];
 export function vocabularyOf(b: Bundle) {
   const paths = pathsOf(b), enums = enumsOf(b).map((e) => ({ id: e.id, name: e.name, values: e.values.map((v) => v.value) }));
@@ -278,7 +280,7 @@ export function vocabularyOf(b: Bundle) {
   const has = (type: string) => { const t = type === "creatures" ? "creature" : type.replace(/\[\]$/, ""); return !["creature", "hazard", "item"].includes(t) || own.includes(t) || (t === "creature" && own.includes("character")); };
   return {
     types: [...TYPES.filter(([id]) => has(id)).map(([id, label, canvas]) => ({ id, label, canvas })),
-      ...[...new Set(own)].filter((id) => !TYPES.some(([t]) => t === id)).map((id) => ({ id, label: typeName(b, id), canvas: typeName(b, id) }))],
+      ...[...new Set(own)].filter((id) => !TYPES.some(([t]) => t === id)).map((id) => { const kindOf = parentOf(b, id); return { id, label: typeName(b, id), canvas: typeName(b, id), ...(kindOf ? { kindOf } : {}) }; })],
     paths, enums, blocks: blocksOf(b, paths).filter((x) => has(x.gives) && x.inputs.every((i) => has(i.type))),
   };
 }
@@ -432,7 +434,7 @@ export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: 
     if (takes.length !== c.args.length) problems.push(`“${nice(called)}” takes ${takes.length} input${takes.length === 1 ? "" : "s"}.`);
     c.args.forEach((a, i) => {
       const x = a.t === "call" && a.f.t === "name" && a.f.n === "here" ? a.args[0] as Node : a, got = x.t === "name" ? typed.get(x.n) : undefined, want = takes[i];
-      if (got && want && got !== "any" && want !== "any" && got !== want && !(want === "text" && !["creature", "creatures", "hazard", "item"].includes(got))) problems.push(`“${nice(called)}” needs ${want === "creatures" ? "a list of creatures" : canvasType(out, want).toLowerCase()} there, not ${draft.inputs.find((n) => n.id === (x as { n: string }).n)?.name ?? "it"}.`);
+      if (got && want && got !== "any" && want !== "any" && !lineage((t) => parentOf(out, t), got).includes(want) && !(want === "text" && !["creature", "creatures", "hazard", "item"].includes(got))) problems.push(`“${nice(called)}” needs ${want === "creatures" ? "a list of creatures" : canvasType(out, want).toLowerCase()} there, not ${draft.inputs.find((n) => n.id === (x as { n: string }).n)?.name ?? "it"}.`);
     });
   }
   const reach = (fn: string, seen = new Set<string>()): boolean => {

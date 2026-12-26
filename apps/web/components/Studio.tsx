@@ -19,7 +19,7 @@ import "@xyflow/react/dist/style.css";
 import "./studio.css";
 import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
-import { matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
+import { kindLines, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
 import { EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
@@ -71,6 +71,8 @@ import {
   bind,
   prune,
   eventUsers,
+  inherited,
+  parentChoices,
   renameCard,
 } from "../lib/diagram";
 type Data = {
@@ -104,6 +106,16 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         {editing ? <NameInput label="Entity name" value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
+      {!rules && c.kind === "entity" && (editing || c.kindOf) && (
+        <div className="sg-kind">
+          <span>a kind of</span>
+          {editing ? <select className="nodrag nopan" aria-label={c.name + " is a kind of"} value={c.kindOf ?? ""} onChange={(e) => { const id = e.target.value; change(c.id, (x) => { if (id) x.kindOf = id; else delete x.kindOf; }); }}>
+            <option value="">Nothing else</option>
+            {parentChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select> : <b>{doc.cards.find((o) => o.id === c.kindOf)?.name}</b>}
+          {c.kindOf && <Handle type="source" position={Position.Right} id="kind" isConnectable={false} className="sg-kind-port" />}
+        </div>
+      )}
       {c.operation === "Publish event" && (
         <select className="nodrag nopan sg-choose" aria-label="Event to publish" value={c.publish ? c.publish.entity + "|" + c.publish.event : ""}
           onChange={(e) => { const [owner, event] = e.target.value.split("|"); publish(c.id, owner, event); }}>
@@ -120,6 +132,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
       {(c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
+        const got = rules || c.kind !== "entity" ? [] : inherited(doc, c).filter((x) => x.r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
         const layout = count ? { minHeight: `calc(var(--sg-group-height) + ${count} * var(--sg-row-height))` } : undefined;
         if (!rows.length && (focused || slots)) {
@@ -136,7 +149,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 <button
                   type="button"
                   className="nodrag nopan"
-                  aria-label={g + " (" + rows.length + ") for " + title}
+                  aria-label={g + " (" + (rows.length + got.length) + ") for " + title}
                   aria-expanded={!folded}
                   onKeyDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
@@ -145,7 +158,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                   }}
                 >
                   <span aria-hidden="true">{folded ? "▸" : "▾"}</span>
-                  {g} <span>{rows.length}</span>
+                  {g} <span>{rows.length + got.length}</span>
                 </button>
                 {ports.map((r, i) => (
                   <Handle key={r.id} type="source" position={Position.Right} id={r.id}
@@ -153,6 +166,12 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 ))}
               </div>
             )}
+            {!folded && got.map(({ from, r }) => (
+              <div key={r.id} className="sg-row sg-got">
+                <div><b>{g === "Publishes" ? "ϟ " : ""}{r.name}</b> <span className="sg-muted">from {from.name}</span></div>
+                {g !== "Publishes" && <span>{g === "Relationships" ? relationshipLabel(r) : r.type}</span>}
+              </div>
+            ))}
             {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
               port={(r) => typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : <>
             {!folded && rows.map((r) => {
@@ -202,7 +221,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 {rules ? "Drop event here" : "Drag to an entity"}
               </div>
             ) : (
-              !rows.length && <i>None</i>
+              !rows.length && !got.length && <i>None</i>
             ))}
             </>}
           </section>
@@ -364,10 +383,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       select(ctx.id);
       fit(ctx.id);
     } else if (out && input && out.group === "Outputs" && input.group === "Inputs" && !t.rule && s !== t) {
-      if (!conditionConnection(s, out, t, input))
+      if (!conditionConnection(s, out, t, input, d.cards))
         return say(t.condition || t.filter ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
       const reading = t.operation === "Read property";
-      if (!reading && !compatible(out.type, input.type))
+      if (!reading && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -413,7 +432,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
   const wires = view
     ? view.wires
-    : [...typeLines(cards), ...cards.flatMap((c) =>
+    : [...kindLines(cards), ...typeLines(cards), ...cards.flatMap((c) =>
         c.rows
           .filter((r) => r.group === "Relationships" && r.ref)
           .map((r) => ({
@@ -428,7 +447,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   // The outline names each connection by the event, output or relationship it leaves from.
   const flows = wires.map((w) => {
     const from = cards.find((c) => c.id === w.source)?.rows.find((r) => r.id === w.sourceHandle);
-    return { source: w.source, target: w.target, label: from && (from.group === "Relationships" ? relationshipLabel(from) : from.name) };
+    return { source: w.source, target: w.target, label: w.sourceHandle === "kind" ? "a kind of" : from && (from.group === "Relationships" ? relationshipLabel(from) : from.name) };
   });
   const scopes = rules ? loopScopes(cards, wires) : [];
   function cleanUp() {
@@ -711,6 +730,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             selected: w.id === link,
             ...(w.id.endsWith(":type")
               ? { style: { stroke: "#3db5a0", strokeWidth: 2, strokeDasharray: "6 5" }, markerEnd: { type: MarkerType.ArrowClosed, color: "#3db5a0" } }
+              : w.id.endsWith(":kind") ? { style: { stroke: "#ede7db", strokeWidth: 2 }, markerEnd: { type: MarkerType.Arrow, color: "#ede7db", width: 20, height: 20 } }
               : { style: { stroke: link === w.id ? "#e9a23b" : "#c7a4f6", strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color: "#c7a4f6" } }),
             labelStyle: { fill: "#ede7db" },
             labelBgStyle: { fill: "#161b22" },
@@ -720,8 +740,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             choose("");
           }}
           onEdgeClick={(_, e) => {
-            // A type line is changed on its field, not disconnected.
-            if (!e.id.endsWith(":type")) return choose(e.id);
+            // A type line is changed on its field, and what an entity is a kind of on its node.
+            if (!/:(type|kind)$/.test(e.id)) return choose(e.id);
             select(e.source);
             choose("");
           }}

@@ -1,6 +1,6 @@
 import { fieldLabel } from "./field-labels";
 import type { Diagram } from "@wanderlust/contracts";
-import { writeTarget } from "@wanderlust/contracts/diagram";
+import { lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import type { Card } from "./diagram";
 
 export type EffectDraft = NonNullable<Diagram["effects"]>[number];
@@ -33,7 +33,7 @@ export function effectFor(doc: Diagram, card: Card) {
 export function actionDetail(doc: Diagram, card: Card) {
   if (card.action === "write") {
     const m = card.mutation, target = writeTarget(doc, card);
-    const field = target?.rows.find((r) => r.id === m?.field);
+    const field = target && lineage(doc.cards, target).flatMap((c) => c.rows).find((r) => r.id === m?.field);
     return m && field && target ? target.name + "." + fieldLabel(target, field) + " " + m.way + " " + m.value : "Choose a field and value";
   }
   const def = effectFor(doc, card);

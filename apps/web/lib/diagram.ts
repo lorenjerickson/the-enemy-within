@@ -1,4 +1,4 @@
-import { isEntityField, writeTarget } from "@wanderlust/contracts/diagram";
+import { goesAs, isEntityField, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { editableDiagram, syncProperties } from "./properties";
@@ -111,8 +111,8 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
   }
   return doc;
 }
-export function compatible(a: string, b: string) {
-  return a === b || a === "Any" || b === "Any" || (a.endsWith("[]") && b.endsWith("[]") && (a === "Any[]" || b === "Any[]"));
+export function compatible(a: string, b: string, cards: Card[] = []) {
+  return goesAs(cards, a, b) || a === "Any" || b === "Any" || (a.endsWith("[]") && b.endsWith("[]") && (a === "Any[]" || b === "Any[]"));
 }
 // A binding owns a rule. Its context is a projection of this exact event and receiver.
 export function bind(doc: Diagram, source: Card, event: Row, target: Card, name = event.name) {
@@ -157,6 +157,10 @@ export function setPublish(doc: Diagram, card: Card, owner: Card, event: Row) {
 /** One thing an event carries: its name, and its type as the canvas names it. */
 export type Part = { name: string; type: string };
 export const partsOf = (event: Row): Part[] => event.type.split(",").filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
+/** What an entity gets from what it's a kind of, each with where it's from. */
+export const inherited = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group !== "Handles").map((r) => ({ from, r })));
+/** What an entity can be a kind of: anything but itself and its own kinds. */
+export const parentChoices = (doc: Diagram, card: Card) => doc.cards.filter((c) => c.kind === "entity" && !lineage(doc.cards, c).includes(card));
 /** The rules that react to an event or publish it. */
 export const eventUsers = (doc: Diagram, id: string) => [...new Set(doc.cards.flatMap((c) => [
   ...c.rows.filter((r) => r.group === "Handles" && r.event === id).map((r) => r.name),
@@ -219,10 +223,10 @@ export function prune(doc: Diagram) {
   const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
   doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
   syncFieldTypes(doc);
-  syncProperties(doc, compatible);
+  syncProperties(doc, (a, b) => compatible(a, b, doc.cards));
   for (const c of doc.cards.filter((c) => c.mutation)) {
     const root = writeTarget(doc, c), m = c.mutation!;
-    if (root?.id !== m.owner || !root.rows.some((r) => r.id === m.field && r.type === m.type && isEntityField(r)))
+    if (!root || !lineage(doc.cards, root).some((o) => o.id === m.owner && o.rows.some((r) => r.id === m.field && r.type === m.type && isEntityField(r))))
       delete c.mutation;
   }
   // Upstream ports can change type in the inspector after a valid connection.
@@ -236,10 +240,10 @@ export function prune(doc: Diagram) {
     const s = cards.get(w.source)!, t = cards.get(w.target)!;
     if (!t.condition && !t.filter && !t.conditionId && !t.filterBy && !t.each) {
       if (!s.each && !s.condition && !s.filter && !s.conditionId && s.filterBy !== "item") return true;
-      return compatible(s.rows.find((r) => r.id === w.sourceHandle)!.type, t.rows.find((r) => r.id === w.targetHandle)!.type);
+      return compatible(s.rows.find((r) => r.id === w.sourceHandle)!.type, t.rows.find((r) => r.id === w.targetHandle)!.type, doc.cards);
     }
     return conditionConnection(s, s.rows.find((r) => r.id === w.sourceHandle)!,
-      t, t.rows.find((r) => r.id === w.targetHandle)!);
+      t, t.rows.find((r) => r.id === w.targetHandle)!, doc.cards);
   });
 }
 function insideDefinition(library: Definition[]) {

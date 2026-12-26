@@ -4,14 +4,15 @@
  * a new name changes nothing that uses them.
  */
 import type { Bundle } from "./interpreter.ts";
+import { fieldsOf, lineage } from "./kinds.ts";
 import { mapOf } from "./maps.ts";
 import { keyOf } from "./phrases.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string };
 type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; fieldType?: FieldType };
-type Card = { id: string; name: string; kind: string; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Card = { id: string; name: string; kind: string; kindOf?: string; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
-type Kind = { name?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
+type Kind = { name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
 type Event = { mine?: boolean; drawn?: true; on?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
 type Said = {
@@ -52,7 +53,10 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     if (!name) problems.push("An entity needs a name.");
     else if (names.has(plain(name))) problems.push(`There's already an entity called ${name}.`);
     names.add(plain(name));
-    if (kinds[c.id] && !kinds[c.id]!.drawn) continue; // it came with the system
+    if (kinds[c.id] && !kinds[c.id]!.drawn) { // it came with the system
+      if (c.kindOf) kinds[c.id]!.kindOf = c.kindOf; else delete kinds[c.id]!.kindOf;
+      continue;
+    }
     const before = kinds[c.id]?.fields ?? {}, fields: Record<string, Field> = {};
     for (const r of c.rows.filter((x) => ["Fields", "Attributes", "Relationships"].includes(x.group))) {
       // A field keeps the key it's read by when its name changes.
@@ -63,17 +67,23 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       const type = link ? r.ref : typed(t, r.type);
       fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
     }
-    for (const gone of Object.keys(before).filter((k) => !fields[k])) {
-      const users = uses(c.id, gone);
-      if (users.length) problems.push(`${name}'s ${before[gone]!.name} is used by ${and(users)}, so it can't be removed.`);
-    }
-    kinds[c.id] = { name, mine: true, drawn: true, fields };
+    kinds[c.id] = { name, mine: true, drawn: true, ...(c.kindOf ? { kindOf: c.kindOf } : {}), fields };
+  }
+  // What's read of an entity has to stay, its own or what comes from what it's a kind of.
+  const was = (b as unknown as Domain).kinds ?? {};
+  for (const [id, k] of Object.entries(kinds)) for (const [gone, field] of Object.entries(was[id] ? fieldsOf(was, id) : {})) {
+    if (fieldsOf(kinds, id)[gone]) continue;
+    const users = uses(id, gone), from = lineage((x) => was[x]?.kindOf, id).find((x) => was[x]?.fields?.[gone])!, owner = kinds[from]?.name ?? was[from]?.name;
+    if (!users.length) continue;
+    problems.push(from === id ? `${k.name}'s ${field.name} is used by ${and(users)}, so it can't be removed.`
+      : kinds[from]?.fields?.[gone] ? `${k.name} has to stay a kind of ${owner}: ${and(users)} reads its ${field.name}.`
+      : `${owner}'s ${field.name} is used by ${and(users)} through ${k.name}, so it can't be removed.`);
   }
   // The matching field by the key it's read by, now that every entity has its fields.
   for (const c of entities) for (const r of c.rows) {
     const t = r.fieldType, field = kinds[c.id]?.drawn && t?.kind === "map" && t.match ? Object.values(kinds[c.id]!.fields!).find((f) => f.row === r.id) : undefined;
     if (!field) continue;
-    const held = kinds[t!.value!.id!]?.fields ?? {}, named = entities.find((x) => x.id === t!.value!.id)?.rows.find((x) => x.id === t!.match)?.name ?? "";
+    const held = fieldsOf(kinds, t!.value!.id!), named = entities.flatMap((x) => x.rows).find((x) => x.id === t!.match)?.name ?? "";
     field.match = Object.keys(held).find((k) => held[k]!.row === t!.match) ?? keyOf(named);
   }
 

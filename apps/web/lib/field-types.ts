@@ -1,5 +1,5 @@
 import type { Diagram } from "@wanderlust/contracts";
-import type { FieldType, PlainType } from "@wanderlust/contracts/diagram";
+import { type FieldType, lineage, type PlainType } from "@wanderlust/contracts/diagram";
 
 type Card = Diagram["cards"][number];
 type Row = Card["rows"][number];
@@ -24,7 +24,8 @@ export function setFieldType(doc: Diagram, row: Row, type: FieldType) {
 
 /** What a map's key can have to match: the fields of what it holds that are the same enum. */
 export function matchChoices(doc: Diagram, key: string, value: PlainType) {
-  return value.kind !== "entity" ? [] : doc.cards.find((c) => c.id === value.id)?.rows.filter((r) => r.fieldType?.kind === "enum" && r.fieldType.id === key) ?? [];
+  const holds = value.kind === "entity" ? doc.cards.find((c) => c.id === value.id) : undefined;
+  return holds ? lineage(doc.cards, holds).flatMap((c) => c.rows).filter((r) => r.fieldType?.kind === "enum" && r.fieldType.id === key) : [];
 }
 
 /** A map from an enum to something; when just one field can match its key, it has to. */
@@ -38,7 +39,7 @@ export function matchWords(doc: Diagram, row: Row) {
   const t = row.fieldType;
   if (t?.kind !== "map" || !t.match || t.value.kind !== "entity") return "";
   const { id } = t.value, card = doc.cards.find((c) => c.id === id);
-  return `key must match ${card?.name}'s ${card?.rows.find((r) => r.id === t.match)?.name}`;
+  return `key must match ${card?.name}'s ${doc.cards.flatMap((c) => c.rows).find((r) => r.id === t.match)?.name}`;
 }
 
 /** The maps whose keys have to match this field. */
@@ -64,6 +65,8 @@ export function typeUsers(doc: Diagram, id: string) {
 
 /** Why a card can't be removed, or nothing. */
 export function removalProblem(doc: Diagram, card: Card) {
+  const kinds = doc.cards.filter((c) => c.kindOf === card.id).map((c) => c.name);
+  if (kinds.length) return `${kinds.join(" and ")} ${kinds.length > 1 ? "are kinds" : "is a kind"} of ${card.name}, so it can't be removed.`;
   const users = typeUsers(doc, card.id);
   if (users.length)
     return card.name + " is the type of " + users.join(", ") + ", so it can't be removed. Choose another type there first.";
@@ -76,6 +79,9 @@ export function valueProblem(card: Card) {
   if (names.some((n) => !n)) return "A value needs a name.";
   if (names.some((n) => !/^[a-z][a-z ]{0,29}$/.test(n))) return "A value is letters and spaces, up to 30.";
 }
+
+/** From each entity to the one it's a kind of. */
+export const kindLines = (cards: Card[]) => cards.flatMap((c) => (c.kindOf ? [{ id: c.id + ":kind", source: c.id, sourceHandle: "kind", target: c.kindOf, targetHandle: "entity" }] : []));
 
 export function typeLines(cards: Card[]) {
   return cards.flatMap((c) => c.rows.flatMap((r) => {

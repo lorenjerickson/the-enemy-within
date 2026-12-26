@@ -71,7 +71,7 @@ export type FilterView = z.infer<typeof FilterView>;
 const Path = z.object({ path: z.array(z.string()), label: z.string(), type: z.string(), choices: z.array(z.string()).optional(), maybe: z.boolean().optional() });
 const Block = z.object({ fn: z.string(), label: z.string(), group: z.enum(["platform", "condition", "filter", "system"]), inputs: z.array(z.object({ name: z.string(), type: z.string() })), gives: z.string(), maybe: z.boolean().optional(), rolls: z.boolean().optional() });
 export const ConditionVocabulary = z.object({
-  types: z.array(z.object({ id: z.string(), label: z.string(), canvas: z.string() })),
+  types: z.array(z.object({ id: z.string(), label: z.string(), canvas: z.string(), kindOf: z.string().optional() })),
   paths: z.record(z.string(), z.array(Path)),
   enums: z.array(z.object({ id: z.string(), name: z.string(), values: z.array(z.string()) })),
   /** What a condition's graph can use as one closed block. */

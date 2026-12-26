@@ -1,4 +1,4 @@
-import { isEntityField } from "@wanderlust/contracts/diagram";
+import { isEntityField, lineage } from "@wanderlust/contracts/diagram";
 import { fieldLabel } from "./field-labels";
 import { isMany } from "./relationships";
 import type { Diagram } from "@wanderlust/contracts";
@@ -43,11 +43,12 @@ export function propertyChoices(doc: Diagram, read: Card): Choice[] {
       });
     }
   }
-  fields(root, root.name);
-  for (const r of root.rows) {
+  const line = lineage(doc.cards, root);
+  for (const c of line) fields(c, root.name);
+  for (const r of line.flatMap((c) => c.rows)) {
     if (r.group !== "Relationships" || !r.ref || isMany(r)) continue;
     const owner = doc.cards.find((c) => c.kind === "entity" && c.id === r.ref);
-    if (owner) fields(owner, root.name + "." + r.name + " → " + owner.name, r.id);
+    if (owner) for (const c of lineage(doc.cards, owner)) fields(c, root.name + "." + r.name + " → " + owner.name, r.id);
   }
   return choices;
 }

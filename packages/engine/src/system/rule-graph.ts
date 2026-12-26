@@ -4,10 +4,11 @@
  *
  * What runs so far: a handler of one of the system's events, its conditions, and what it publishes.
  */
+import { lineage } from "./kinds.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string };
-type Card = { id: string; name: string; kind: string; operation?: string; rule?: string; condition?: string; publish?: { entity: string; event: string }; rows: Port[] };
+type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
 type Step = { if?: string; emit: string; with: Record<string, string> };
@@ -30,6 +31,12 @@ export function drawnRules(b: object): DrawnRule[] {
     return { words, name: words === undefined ? undefined : events[row!] ? row : Object.keys(events).find((n) => phraseOf(b, n) === words) };
   };
 
+  /** The same type, or a kind of it. */
+  const goes = (out: string, taken: string) => {
+    const of = [...cards.values()].find((c) => c.kind === "entity" && c.name === out);
+    return out === taken || (!!of && lineage((id) => cards.get(id)?.kindOf, of.id).some((id) => cards.get(id)?.name === taken));
+  };
+
   return [...cards.values()].filter((c) => c.rule).map((handler): DrawnRule => {
     const name = title(handler);
     try {
@@ -44,7 +51,7 @@ export function drawnRules(b: object): DrawnRule[] {
         if (!wire) return undefined;
         const from = cards.get(wire.source), out = port(from, wire.sourceHandle, "Outputs");
         if (!from || !out) throw new Draft(to, `Connect ${input.name} again.`);
-        if (out.type !== input.type && input.type !== "Any" && out.type !== "Any") throw new Draft(to, `${input.name} takes ${input.type}, not ${out.type}.`);
+        if (!goes(out.type, input.type) && input.type !== "Any" && out.type !== "Any") throw new Draft(to, `${input.name} takes ${input.type}, not ${out.type}.`);
         if (from === handler) {
           const k = keyOf(out.name);
           if (!(k in heard.roles) && !(k in heard.fields)) throw new Draft(to, `Connect ${input.name} to something “${when.words}” carries.`);

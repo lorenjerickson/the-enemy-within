@@ -1,5 +1,5 @@
 import { fieldLabel } from "../lib/field-labels";
-import { isEntityField, writeTarget } from "@wanderlust/contracts/diagram";
+import { isEntityField, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import type { Diagram } from "@wanderlust/contracts";
 import type { Card } from "../lib/diagram";
 
@@ -7,7 +7,7 @@ export function MutationEditor({ card, doc, edit }: {
   card: Card; doc: Diagram; edit: (fn: (c: Card) => void) => void;
 }) {
   const owner = writeTarget(doc, card);
-  const fields = owner?.rows.filter((r) => isEntityField(r) && ["Boolean", "Integer"].includes(r.type));
+  const fields = owner && lineage(doc.cards, owner).flatMap((of) => of.rows.filter((r) => isEntityField(r) && ["Boolean", "Integer"].includes(r.type)).map((r) => ({ ...r, of })));
   const m = card.mutation;
   return (
     <section className="sg-library">
@@ -19,12 +19,12 @@ export function MutationEditor({ card, doc, edit }: {
           edit((c) => {
             if (!f) delete c.mutation;
             else c.mutation = f.type === "Boolean"
-              ? { owner: owner.id, field: f.id, type: "Boolean", way: "becomes", value: true }
-              : { owner: owner.id, field: f.id, type: "Integer", way: "becomes", value: 0 };
+              ? { owner: f.of.id, field: f.id, type: "Boolean", way: "becomes", value: true }
+              : { owner: f.of.id, field: f.id, type: "Integer", way: "becomes", value: 0 };
           });
         }}>
           <option value="">Choose a field</option>
-          {fields?.map((f) => <option key={f.id} value={f.id}>{fieldLabel(owner, f)} · {f.type}</option>)}
+          {fields?.map((f) => <option key={f.id} value={f.id}>{fieldLabel(f.of, f)} · {f.type}</option>)}
         </select>
       </label>}
       {m?.type === "Boolean" && <label>Becomes

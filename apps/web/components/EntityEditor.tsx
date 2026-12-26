@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { type Card, eventUsers, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
+import { type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
 import { matchUsers, PRIMITIVES } from "../lib/field-types";
 import { FieldTypePicker, MapParts } from "./FieldTypePicker";
 
@@ -69,7 +69,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
           </>}
         </Fragment>
       ))}
-      <button type="button" className="nodrag" onClick={() => edit((c) => c.rows.push(row(group, free(group === "Fields" ? "field" : "Something happened", rows.map((r) => r.name)), group === "Fields" ? "Integer" : "")))}>
+      <button type="button" className="nodrag" onClick={() => edit((c) => c.rows.push(row(group, free(group === "Fields" ? "field" : "Something happened", [...rows, ...inherited(doc, card).map((x) => x.r)].map((r) => r.name)), group === "Fields" ? "Integer" : "")))}>
         ＋ {group === "Fields" ? "Add field" : "Add event"}
       </button>
     </div>

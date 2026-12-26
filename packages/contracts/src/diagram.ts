@@ -57,6 +57,8 @@ const card = z.object({
   id: key,
   name: label,
   kind: z.enum(["entity", "step", "enum"]),
+  // The entity this one is a kind of: it has everything that one has, and goes wherever that one is taken.
+  kindOf: key.optional(),
   // The system list an enum card draws. A new enum has none until it is saved.
   list: key.optional(),
   rule: key.optional(),
@@ -88,6 +90,20 @@ const graph = z.object({
 
 export type Diagram = z.infer<typeof graph>;
 
+type Cards = Diagram["cards"];
+/** An entity and what it's a kind of, nearest first. */
+export function lineage(cards: Cards, card: Cards[number]) {
+  const out = [card];
+  for (let up = cards.find((c) => c.id === card.kindOf); up && !out.includes(up); up = cards.find((c) => c.id === up!.kindOf)) out.push(up);
+  return out;
+}
+/** Whether one type goes where another is taken: the same, or a kind of it. Types are in the canvas's words. */
+export function goesAs(cards: Cards, out: string, taken: string): boolean {
+  if (out === taken) return true;
+  if (out.endsWith("[]") !== taken.endsWith("[]")) return false;
+  const name = (t: string) => t.replace(/\[\]$/, ""), card = cards.find((c) => c.kind === "entity" && c.name === name(out));
+  return !!card && lineage(cards, card).some((c) => c.name === name(taken));
+}
 export function isEntityField(row: Diagram["cards"][number]["rows"][number]) {
   return row.group === "Fields" || row.group === "Attributes";
 }
@@ -163,7 +179,7 @@ export function actionProblem(doc: Diagram): string | undefined {
         c.rows.some((r, i) => [r.group, r.name, r.type].join(":") !== ports[i])) return "Invalid " + title + " ports.";
     if (c.action === "write" && c.mutation) {
       const m = c.mutation, owner = writeTarget(doc, c);
-      if (owner?.id !== m.owner || !owner.rows.some((r) => r.id === m.field && isEntityField(r) && r.type === m.type))
+      if (!owner || !lineage(doc.cards, owner).some((o) => o.id === m.owner && o.rows.some((r) => r.id === m.field && isEntityField(r) && r.type === m.type)))
         return "Select a writable field on the connected target.";
       if (m.way !== "becomes" && m.value < 0) return "Use a positive amount for gain or loss.";
     }
@@ -176,7 +192,7 @@ export function actionProblem(doc: Diagram): string | undefined {
     const dest = t?.rows.find((r) => r.id === w.targetHandle && r.group === "Inputs");
     if (!s || !t || !out || !dest || s === t) return "Invalid action connection.";
     if (s.effectId && (!t.action || dest.name !== "effect")) return "Connect an Effect to Request save or Apply effect.";
-    if (dest.type !== "Any" && dest.type !== out.type) return "Connect a " + dest.type + " to " + dest.name + ".";
+    if (dest.type !== "Any" && !goesAs(doc.cards, out.type, dest.type)) return "Connect a " + dest.type + " to " + dest.name + ".";
     if (!t.action) continue;
     const key = JSON.stringify([t.id, dest.id]);
     if (occupied.has(key)) return "Only one connection per action input.";
@@ -197,6 +213,16 @@ function typeProblem(doc: Diagram): string | undefined {
   for (const c of doc.cards) {
     if (c.list && (c.kind !== "enum" || lists.has(c.list))) return "Each list is drawn by one enum.";
     if (c.list) lists.add(c.list);
+    if (c.kindOf) {
+      if (c.kind !== "entity" || cards.get(c.kindOf)?.kind !== "entity") return `${c.name} is a kind of something that's no longer on the canvas.`;
+      const [, ...above] = lineage(doc.cards, c);
+      if (c.kindOf === c.id || above.some((a) => a.kindOf === c.id)) return `${c.name} can't be a kind of itself.`;
+      const had = above.flatMap((a) => a.rows.filter((r) => r.group !== "Handles").map((r) => ({ a, r })));
+      for (const r of c.rows.filter((x) => x.group !== "Handles")) {
+        const twice = had.find((h) => (h.r.group === "Publishes") === (r.group === "Publishes") && h.r.name.trim().toLowerCase() === r.name.trim().toLowerCase());
+        if (twice) return `${c.name} already has ${twice.r.name}, from ${twice.a.name}. Give its own another name.`;
+      }
+    }
     for (const r of c.rows) {
       if ((c.kind === "enum") !== (r.group === "Values")) return "Only an enum holds values.";
       const t = r.fieldType;
@@ -204,7 +230,7 @@ function typeProblem(doc: Diagram): string | undefined {
       const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t ? [t] : [];
       if (uses.some((u) => u.kind !== "primitive" && cards.get(u.id)?.kind !== u.kind)) return "A field's type is no longer on the canvas.";
       if (t?.kind === "map" && t.match) {
-        const is = t.value.kind === "entity" ? cards.get(t.value.id)?.rows.find((x) => x.id === t.match)?.fieldType : undefined;
+        const is = t.value.kind === "entity" ? lineage(doc.cards, cards.get(t.value.id)!).flatMap((x) => x.rows).find((x) => x.id === t.match)?.fieldType : undefined;
         if (is?.kind !== "enum" || is.id !== t.key) return `${c.name}'s ${r.name} matches its key to a field that's gone or holds something else. Choose the match again.`;
       }
       if (r.ref && cards.get(r.ref)?.kind === "enum") return "Use an enum as a field's type, not a relationship.";
@@ -252,7 +278,7 @@ export const Diagram = graph.superRefine((doc, ctx) => {
     if (!out || !input || s === t) return fail("Invalid step connection.");
     if (t?.condition || t?.filter || t?.conditionId || t?.filterBy || t?.each) {
       const key = JSON.stringify([t.id, input.id]);
-      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : out.type === input.type || (!!(t.condition || t.filter) && input.type === "Any");
+      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : goesAs(doc.cards, out.type, input.type) || (!!(t.condition || t.filter) && input.type === "Any");
       if (!typed || occupied.has(key) || (t.filterBy === "condition" && input.name === "condition" && !s?.conditionId))
         return fail("Expected one correctly typed connection per input.");
       occupied.add(key);
@@ -260,7 +286,7 @@ export const Diagram = graph.superRefine((doc, ctx) => {
     if (s?.conditionId && s.rows.length === 2 && (t?.filterBy !== "condition" || input.name !== "condition"))
       return fail("Legacy tests require a list Filter.");
     if ((s?.filterBy === "item" || s?.condition || s?.filter || s?.each || (s?.conditionId && s.rows.length === 3)) &&
-        !t?.each && out.type !== input.type && input.type !== "Any" && out.type !== "Any")
+        !t?.each && !goesAs(doc.cards, out.type, input.type) && input.type !== "Any" && out.type !== "Any")
       return fail("The connected port types do not match.");
   }
   const problem = gateProblem(doc) ?? actionProblem(doc) ?? typeProblem(doc);
