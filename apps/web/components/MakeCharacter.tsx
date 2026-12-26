@@ -111,7 +111,7 @@ export function MakeCharacter({ w, c, options, mine }: { w: string; c: string; o
 
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" disabled={busy || !name.trim() || !chosen || (options.rollsHealth && !health)}>Make my character</button>
-      {!health && <span className="muted"> Roll your health first.</span>}
+      {options.rollsHealth && !health && <span className="muted"> Roll your health first.</span>}
     </form>
   );
 }

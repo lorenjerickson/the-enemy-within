@@ -109,9 +109,9 @@ export interface ScopesRepository {
   recordHealthRoll(scope: CampaignScope, dice: string, rolls: number[]): Promise<PlayerPlace>;
   /**
    * F3c2: the player makes their character in the campaign's layer, authored by them (decision 7): refused "made" if
-   * they have one, "not-rolled" before their health roll. The fields and links are the API's (checked as any artifact's).
+   * they have one, "not-rolled" before their health roll (a system that has none says `unrolled`). The fields and links are the API's (checked as any artifact's).
    */
-  createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }): Promise<FoldedArtifact>;
+  createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[]; unrolled?: boolean }): Promise<FoldedArtifact>;
   /**
    * F6a1b: brings one of the player's Tavern characters in this world (not taking part in a campaign) into this
    * campaign as their character here, keeping its health roll: its loadout here if it has played this campaign, else a

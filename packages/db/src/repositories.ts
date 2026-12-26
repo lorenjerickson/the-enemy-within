@@ -350,10 +350,10 @@ export function postgresRepositories(pool: pg.Pool) {
       await c.query("UPDATE campaign_player SET health_dice = $3, health_rolls = $4, health_rolled_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, dice, rolls]);
       return placeOf(await myRow(c, s));
     }),
-    createPlayerCharacter: (s: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
+    createPlayerCharacter: (s: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[]; unrolled?: boolean }) => ctx({ worldId: s.worldId, userId: s.userId }, async (c) => {
       const p = await myRow(c, s);
       if (p.character_id) throw refused("made", "You've made your character in this campaign already.");
-      if (!p.health_rolls) throw refused("not-rolled", "Roll your health first.");
+      if (!input.unrolled && !p.health_rolls) throw refused("not-rolled", "Roll your health first.");
       checkFields("character", input.fields);
       await checkLinks(c, s, input.links);
       const { layer } = await stackOf(c, s);
@@ -365,7 +365,7 @@ export function postgresRepositories(pool: pg.Pool) {
       await c.query("UPDATE campaign_player SET character_id = $3, character_made_at = now() WHERE campaign_id = $1 AND user_id = $2", [s.campaignId, s.userId, id]);
       // F6a1a: it's the player's Tavern character, with this campaign's sheet as its first loadout (the same id).
       await c.query(`INSERT INTO player_character (world_id, id, user_id, health_dice, health_rolls, health_rolled_at) VALUES ($1, $2, $3, $4, $5, coalesce($6, now()))`,
-        [s.worldId, id, s.userId, p.health_dice, p.health_rolls, p.health_rolled_at]);
+        [s.worldId, id, s.userId, p.health_dice ?? "", p.health_rolls ?? [], p.health_rolled_at]);
       await c.query("INSERT INTO character_loadout (world_id, character_id, campaign_id, artifact_id) VALUES ($1, $2, $3, $2)", [s.worldId, id, s.campaignId]);
       return forPlayer(s, (await getIn(c, s, id))!);
     }),

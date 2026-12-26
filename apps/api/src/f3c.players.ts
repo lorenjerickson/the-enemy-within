@@ -340,7 +340,8 @@ export class MyCharacterController {
     const s = this.scope(req);
     const m = MakeCharacter.parse(body);
     const place = await this.repos.scopes.myPlace(s);
-    await this.repos.scopes.createPlayerCharacter(s, await this.sheetOf(s, m, place.healthDice && place.healthRolls ? { dice: place.healthDice } : null));
+    const sheet = await this.sheetOf(s, m, place.healthDice && place.healthRolls ? { dice: place.healthDice } : null);
+    await this.repos.scopes.createPlayerCharacter(s, { ...sheet, unrolled: !(await systemOf(this.repos, s)).rollsHealth() });
     return this.mine(s);
   }
 
@@ -387,7 +388,7 @@ export class MyCharacterController {
       description: String(sheet.own.description ?? ""), background: String(sheet.own.background ?? ""),
       image: img(sheet.own.image), tokenOverhead: img(sheet.own.tokenOverhead), tokenSide: img(sheet.own.tokenSide),
     });
-    await this.repos.scopes.bringCharacter(s, t.id, await this.sheetOf(s, m, health));
+    await this.repos.scopes.bringCharacter(s, t.id, await this.sheetOf(s, m, health?.dice ? health : null));
     return this.mine(s);
   }
 

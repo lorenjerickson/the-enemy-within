@@ -341,10 +341,10 @@ export function inMemoryRepositories() {
       rolls.set(key, { dice, rolls: [...got], at: new Date() });
       return placeOf(scope, myRow(scope));
     },
-    async createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[] }) {
+    async createPlayerCharacter(scope: CampaignScope, input: { fields: ArtifactFields; links?: LinkInput[]; unrolled?: boolean }) {
       const p = myRow(scope);
       if (p.characterId) throw refused("made", "You've made your character in this campaign already.");
-      if (!rolls.has(`${scope.campaignId}:${scope.userId}`)) throw refused("not-rolled", "Roll your health first.");
+      if (!input.unrolled && !rolls.has(`${scope.campaignId}:${scope.userId}`)) throw refused("not-rolled", "Roll your health first.");
       checkFields("character", input.fields);
       checkLinks(scope, input.links);
       const layer = layerOf(scope);
@@ -355,7 +355,7 @@ export function inMemoryRepositories() {
       writeLinks(a.worldId, layer.id, a.id, input.links ?? [], []);
       p.characterId = a.id;
       made.set(`${scope.campaignId}:${scope.userId}`, new Date());
-      tavern.set(a.id, { worldId: scope.worldId, userId: scope.userId, madeAt: new Date(), stash: {}, health: { ...rolls.get(`${scope.campaignId}:${scope.userId}`)! }, campaignId: null, runId: null, runJoinedAt: null, loadouts: [{ campaignId: scope.campaignId, artifactId: a.id }] });
+      tavern.set(a.id, { worldId: scope.worldId, userId: scope.userId, madeAt: new Date(), stash: {}, health: { ...(rolls.get(`${scope.campaignId}:${scope.userId}`) ?? { dice: "", rolls: [], at: new Date() }) }, campaignId: null, runId: null, runJoinedAt: null, loadouts: [{ campaignId: scope.campaignId, artifactId: a.id }] });
       return fold(scope, a)!;
     },
     async bringCharacter(scope: CampaignScope, id: ArtifactId, input: { fields: ArtifactFields; links?: LinkInput[] } | null) {
