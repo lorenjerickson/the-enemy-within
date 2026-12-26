@@ -47,7 +47,7 @@ test("a node that takes any number grows and shrinks; taking an input away lets 
 
 test("the panel offers what Loren's list and the ten conditions need, never the condition itself or anything that rolls dice", () => {
   const groups = offers(words, "isDown"), all = groups.flatMap(([, l]) => l);
-  assert.deepEqual(groups.map(([g]) => g), ["Combine", "Compare and branch", "Math", "Values", "Collections", "Enums", "From the map", "Conditions", "Filters", "System formulas"]);
+  assert.deepEqual(groups.map(([g]) => g), ["Combine", "Compare and branch", "Math", "Values", "Collections", "Enums", "From the map", "Conditions", "Filters", "System formulae"]);
   assert.ok(!all.some((o) => o.key === "isDown" || o.key === "boosts"));
   assert.deepEqual(offers(words, undefined, "divide").flatMap(([, l]) => l.map((o) => o.label)), ["Divide"]);
   const kinds = new Set(all.map((o) => o.node.kind)), fns = new Set(all.map((o) => o.node.fn));

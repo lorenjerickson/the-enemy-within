@@ -1,4 +1,4 @@
-import { ConditionView, ConditionVocabulary, FilterView } from "./conditions.ts";
+import { ConditionView, ConditionVocabulary, FilterView, FormulaView } from "./conditions.ts";
 import { z } from "zod";
 
 /**
@@ -64,6 +64,8 @@ export const SystemView = z.object({
   conditions: z.array(ConditionView),
   /** Its named picks from a list. */
   filters: z.array(FilterView),
+  /** Its drawn formulas: what something comes to, worked out from what it's given. */
+  formulas: z.array(FormulaView),
   vocabulary: ConditionVocabulary,
   /** V4a: how the system measures: its distances and weights, predefined from the choice, and one token's space (its own). */
   measurement: z.object({

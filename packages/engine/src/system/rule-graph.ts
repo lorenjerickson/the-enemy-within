@@ -11,7 +11,7 @@ import { lineage } from "./kinds.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; property?: { via?: string; field: string } };
-type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; isa?: string; math?: string;
+type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
@@ -81,8 +81,9 @@ export function drawnRules(b: object): DrawnRule[] {
         const inputs = from.rows.filter((r) => r.group === "Inputs"), take = (r: Port, n = needs) => needed(from, r, n, [...above, from]);
         const uses = (n: Needs) => { for (const l of n.loops) if (!needs.loops.includes(l)) needs.loops.push(l); needs.guards.push(...n.guards); };
         if (from.condition) return `${from.condition}(${inputs.map((r) => take(r)).join(", ")})`;
-        if (from.filter) {
-          const found = `${from.filter}(${inputs.map((r) => take(r)).join(", ")})`;
+        const picks = from.filter ?? from.formula;
+        if (picks) {
+          const found = `${picks}(${inputs.map((r) => take(r)).join(", ")})`;
           if (!out.type.endsWith("[]")) needs.guards.push(`${found} != none`); // no match: what needs one doesn't happen
           return found;
         }

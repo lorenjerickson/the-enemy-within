@@ -1,9 +1,9 @@
-import { goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
+import { isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { editableDiagram, syncProperties } from "./properties";
 import { listWords, PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
-import type { ConditionView, FilterView, Diagram, SystemView } from "@wanderlust/contracts";
+import type { ConditionView, FilterView, FormulaView, Diagram, SystemView } from "@wanderlust/contracts";
 export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
 export type Wire = Diagram["wires"][number];
@@ -71,6 +71,11 @@ export function conditionCard(c: Pick<ConditionView, "id" | "name" | "inputs">, 
 export function filterCard(f: Pick<FilterView, "id" | "name" | "inputs" | "output">, x: number, y: number): Card {
   return { ...entity(f.name, x, y, [...f.inputs.map((i) => row("Inputs", i.name, i.canvas)), row("Outputs", f.output.name, f.output.type)]),
     kind: "step", operation: "Filter list", filter: f.id };
+}
+/** One of the system's drawn formulae as a single block: its inputs, and what it comes to. */
+export function formulaCard(f: Pick<FormulaView, "id" | "name" | "inputs" | "output">, x: number, y: number): Card {
+  const { filter, ...card } = filterCard(f, x, y);
+  return { ...card, operation: "Formula", formula: filter };
 }
 export function enumCard(name: string, x: number, y: number, list?: SystemView["enums"][number]): Card {
   return { ...entity(list?.name ?? name, x, y, list?.values.map((v) => row("Values", v.value))), kind: "enum",
@@ -291,8 +296,8 @@ export function prune(doc: Diagram) {
   for (const c of doc.cards.filter((c) => c.action === "write" && c.rows.length === 5)) c.rows[3].type = c.mutation?.type ?? "Any";
   doc.wires = doc.wires.filter((w) => {
     const s = cards.get(w.source)!, t = cards.get(w.target)!;
-    if (!t.condition && !t.filter && !t.conditionId && !t.filterBy && !t.each) {
-      if (!s.each && !s.condition && !s.filter && !s.conditionId && s.filterBy !== "item") return true;
+    if (!isPiece(t) && !t.conditionId && !t.filterBy && !t.each) {
+      if (!s.each && !isPiece(s) && !s.conditionId && s.filterBy !== "item") return true;
       return compatible(s.rows.find((r) => r.id === w.sourceHandle)!.type, t.rows.find((r) => r.id === w.targetHandle)!.type, doc.cards);
     }
     return conditionConnection(s, s.rows.find((r) => r.id === w.sourceHandle)!,
@@ -505,7 +510,7 @@ export function cardPresentation(card: Card) {
   const title = card.operation || "Step";
   const [inputs, outputs] = Object.hasOwn(shapes, title) ? shapes[title] : ["", ""];
   const count = (g: string) => card.rows.filter((r) => r.group === g).length;
-  const slots = card.condition || card.filter || card.publish ? { Inputs: count("Inputs"), Outputs: 1 } : {
+  const slots = isPiece(card) || card.publish ? { Inputs: count("Inputs"), Outputs: 1 } : {
     Inputs: title === "Handler" ? 1 : inputs.split(",").filter(Boolean).length,
     // A property read may expose several selected values, as in the trap example.
     Outputs: Math.max(title === "Read property" || title === "Handler" ? 2 : 0, outputs.split(",").filter(Boolean).length),

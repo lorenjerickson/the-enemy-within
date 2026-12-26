@@ -23,6 +23,9 @@ export const publish = (id: string, of: string, ev: string, carries: [string, st
 export const change = (id: string, mutation: { type: string; [k: string]: unknown }) => step(id, "Change value", [inp(id + ".target", "target", "Any"), inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".value", "value", mutation.type), out(id + ".changed", "changed", "Signal")], { action: "write", mutation });
 export const roll = (id: string) => step(id, "Roll dice", [inp(id + ".count", "count", "Integer"), inp(id + ".sides", "sides", "Integer"), out(id + ".total", "total", "Integer")]);
 /** Several dice and a number, as one value. */
+/** One of the system's formulae, as it's placed on a rule. */
+export const tile = (id: string, f: { id: string; name: string; inputs: { name: string; canvas: string }[]; output: { name: string; type: string } }) =>
+  step(id, "Formula", [...f.inputs.map((i) => inp(`${id}.${i.name}`, i.name, i.canvas)), out(id + ".result", f.output.name, f.output.type)], { formula: f.id });
 export const throwing = (id: string) => step(id, "Roll dice", [inp(id + ".formula", "formula", "Dice formula"), out(id + ".total", "total", "Integer")]);
 export const total = (id: string, of: string) => step(id, "Total", [inp(id + ".list", "list", "Any[]"), out(id + ".total", "total", of)]);
 export const join = (id: string, of: string) => step(id, "Join lists", [inp(id + ".first", "first", "Any[]"), inp(id + ".second", "second", "Any[]"), out(id + ".all", "all", of + "[]")]);
@@ -42,7 +45,7 @@ export async function start() {
   await ok(`/admin/users/${me}/roles/designer`, undefined, "PUT");
   const s = { t, gm, sys: await ok("/systems", { name: "From nothing" }),
     draw: async (d: unknown) => (s.sys = await ok(`/systems/${s.sys.id}/diagram`, { diagram: d, revision: s.sys.revision }, "PUT")),
-    make: async (kind: "condition" | "filter", name: string, inputs: object[], nodes: object[]) => { s.sys = await ok(`/systems/${s.sys.id}/${kind}s`, { revision: s.sys.revision, [kind]: { name, examples: [], inputs, graph: { nodes: [n("inputs", "inputs", []), ...nodes] } } }); return s.sys[kind + "s"].at(-1); },
+    make: async (kind: "condition" | "filter" | "formula", name: string, inputs: object[], nodes: object[]) => { s.sys = await ok(`/systems/${s.sys.id}/${kind}s`, { revision: s.sys.revision, [kind]: { name, examples: [], inputs, graph: { nodes: [n("inputs", "inputs", []), ...nodes] } } }); return s.sys[kind + "s"].at(-1); },
     problems: () => s.sys.drawn.map((d: any) => d.problem?.words ?? null),
     /** Sends one event to the engine with these dice; what followed, in its order. */
     send: async (ev: object, dice: number[] = []) => {

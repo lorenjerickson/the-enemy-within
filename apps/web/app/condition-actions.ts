@@ -1,5 +1,5 @@
 "use server";
-import type { ConditionDraft, FilterDraft, TryCondition, TryFilter } from "@wanderlust/contracts";
+import type { ConditionDraft, FilterDraft, FormulaDraft, TryCondition, TryFilter } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import { revalidatePath } from "next/cache";
 
@@ -27,6 +27,18 @@ export async function saveFilter(system: string, filter: FilterDraft, revision: 
 }
 export async function removeFilter(system: string, id: string, revision: number) {
   const r = await (await api()).designer.removeFilter(system, id, revision);
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(`/systems/${system}`, "layout");
+  return { revision: r.value.revision };
+}
+export async function saveFormula(system: string, formula: FormulaDraft, revision: number, id?: string) {
+  const r = await (await api()).designer.saveFormula(system, formula, revision, id);
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(`/systems/${system}`, "layout");
+  return { revision: r.value.revision };
+}
+export async function removeFormula(system: string, id: string, revision: number) {
+  const r = await (await api()).designer.removeFormula(system, id, revision);
   if (!r.ok) return { error: r.error.message };
   revalidatePath(`/systems/${system}`, "layout");
   return { revision: r.value.revision };

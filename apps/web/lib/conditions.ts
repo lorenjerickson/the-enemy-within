@@ -1,4 +1,4 @@
-import { goesAs, itemType } from "@wanderlust/contracts/diagram";
+import { goesAs, isPiece, itemType } from "@wanderlust/contracts/diagram";
 import type { Diagram } from "@wanderlust/contracts";
 import { inArea, type AreaAt } from "@wanderlust/engine/aoe";
 import type { Point } from "@wanderlust/engine/visibility";
@@ -21,7 +21,7 @@ export function logic(def: Definition) {
 export function conditionConnection(s: Card, out: Row, t: Card, input: Row, cards: Card[] = []) {
   if (s.conditionId && s.rows.length === 2)
     return t.filterBy === "condition" && input.name === "condition" && out.type === input.type;
-  if (t.condition || t.filter) return goesAs(cards, out.type, input.type) || input.type === "Any";
+  if (isPiece(t)) return goesAs(cards, out.type, input.type) || input.type === "Any";
   if (t.each) return itemType(cards, out) !== undefined;
   if (t.filterBy === "condition" && input.name === "condition") return false;
   if (t.filterBy === "item" && input.type === "Any") return !out.type.endsWith("[]") && out.type !== "Signal";

@@ -126,6 +126,8 @@ const written = (terms: Term[]) => terms.filter((t) => t.flat ?? t.count).map((t
 
 /** Whether something is a dice formula, as a field holds one. */
 export const isDice = (v: unknown): v is string => typeof v === "string" && !!termsOf(v);
+/** One with dice in it, not only a number. */
+export const hasDice = (v: unknown): v is string => isDice(v) && /d/i.test(v);
 /** Formulas and numbers put together into one formula, every term its own. None is 0. */
 export const addDice = (all: unknown[]): string => written(all.flatMap(known));
 /** One formula or number less another. */

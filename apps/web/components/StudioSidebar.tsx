@@ -7,6 +7,7 @@ const studioTabs: Tab[] = [
   { label: "Rules", path: "M4 3h6v6H4z M14 15h6v6h-6z M7 9v7q0 2 2 2h5 M10 6h5q2 0 2 2v7" },
   { label: "Conditions", path: "M12 3l9 9-9 9-9-9z M8.5 12l2.5 2.5 4.5-5" },
   { label: "Filters", path: "M3 4h18l-7 8.5V20l-4-2v-5.5z" },
+  { label: "Formulae", path: "M17 4H7l6 8-6 8h10" },
   outlineTab,
   { label: "Tools", path: "M3 7h3m6 0h9M3 17h9m6 0h3 M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0" },
 ];

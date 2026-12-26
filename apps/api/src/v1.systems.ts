@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { SaveFilter, TryFilter, type FilterResult, RemoveCondition, SaveCondition, TryCondition, type ConditionResult, SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { SaveFilter, SaveFormula, TryFilter, type FilterResult, RemoveCondition, SaveCondition, TryCondition, type ConditionResult, SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
@@ -8,6 +8,7 @@ import {
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
 import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf, withCondition, withoutCondition } from "@wanderlust/engine/system/conditions";
+import { drawnFormulasOf, withFormula, withoutFormula } from "@wanderlust/engine/system/drawn-formulas";
 import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
 import { drawnRules } from "@wanderlust/engine/system/rule-graph";
 import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
@@ -33,7 +34,7 @@ const view = (s: StoredSystem): SystemView => {
     diagram: drawn && drawEnums(b, drawn),
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
-    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), filters: filtersOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
+    kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), filters: filtersOf(b), formulas: drawnFormulasOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
     rules: rulesListed(b), drawn: drawnRules(b).map((d) => ({ card: d.card, problem: "problem" in d ? d.problem : null })),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
@@ -186,6 +187,29 @@ export class MySystemsController {
     const b = gatherConditions((await this.own(req, id)).bundle as unknown as Bundle), r = tryFilter(b, filter, { facts, keep }, at);
     if (!r.ok) throw invalid(r.problems.join("\n"));
     return r.result;
+  }
+
+  // ── Formulas: what something comes to, drawn and kept the same way ──
+
+  @Post(":id/formulas")
+  @Needs({ roles: ["designer"], changes: true })
+  async addFormula(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<SystemView> {
+    const { formula, revision } = SaveFormula.parse(body);
+    return this.change(req, id, revision, (b) => withFormula(b, formula));
+  }
+
+  @Put(":id/formulas/:formula")
+  @Needs({ roles: ["designer"], changes: true })
+  async saveFormula(@Req() req: unknown, @Param("id") id: string, @Param("formula") at: string, @Body() body: unknown): Promise<SystemView> {
+    const { formula, revision } = SaveFormula.parse(body);
+    return this.change(req, id, revision, (b) => withFormula(b, formula, at));
+  }
+
+  @Post(":id/formulas/:formula/remove")
+  @Needs({ roles: ["designer"], changes: true })
+  async removeFormula(@Req() req: unknown, @Param("id") id: string, @Param("formula") at: string, @Body() body: unknown): Promise<SystemView> {
+    const { revision } = RemoveCondition.parse(body);
+    return this.change(req, id, revision, (b) => withoutFormula(b, at));
   }
 
   /** V4a: imperial or metric. It can change until a world plays on the system (none does before sharing, V8). */

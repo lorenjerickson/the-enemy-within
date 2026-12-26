@@ -50,7 +50,7 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
     return fallback;
   }
   if (!value || ![false, true, "all"].includes(value.rules)) return fallback;
-  const tab = [0, 1, 2, 3, 4, 5].includes(value.tab) ? value.tab : 0;
+  const tab = [0, 1, 2, 3, 4, 5, 6].includes(value.tab) ? value.tab : 0;
   const card = doc.cards.find((c) => c.id === value.selected);
   const visible = card && (value.rules === "all" || (value.rules
     ? rulesView(doc, card.id).cards.some((c) => c.id === card.id)

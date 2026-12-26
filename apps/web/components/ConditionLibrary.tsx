@@ -1,11 +1,11 @@
-import type { ConditionView, Diagram, FilterView } from "@wanderlust/contracts";
+import type { ConditionView, Diagram, FilterView, FormulaView } from "@wanderlust/contracts";
 import type { Card } from "../lib/diagram";
 import { logic } from "../lib/conditions";
 
 export function ConditionRows({ rows }: { rows: ConditionView["rows"] }) {
   return <ul className="sg-test-rows">{rows.map((r, i) => <li key={i} style={{ paddingLeft: r.depth * 14 }}>{r.text}</li>)}</ul>;
 }
-export function ConditionInfo({ card, doc, condition, open }: { card: Card; doc: Diagram; condition?: ConditionView | FilterView; open: () => void }) {
+export function ConditionInfo({ card, doc, condition, open }: { card: Card; doc: Diagram; condition?: ConditionView | FilterView | FormulaView; open: () => void }) {
   if (card.filterBy === "condition" || (card.conditionId && card.rows.length === 2))
     return <p>Legacy list filter. Select its Filter to upgrade a compatible loop.</p>;
   if (card.filterBy === "item") return (
@@ -15,7 +15,7 @@ export function ConditionInfo({ card, doc, condition, open }: { card: Card; doc:
       <p>True forwards the same Creature through passed. False skips the remaining steps for this item and advances the loop.</p>
     </>
   );
-  const noun = card.filter ? "filter" : "condition";
+  const noun = card.filter ? "filter" : card.formula ? "formula" : "condition";
   const def = doc.conditions?.find((d) => d.id === card.conditionId);
   return (
     <>

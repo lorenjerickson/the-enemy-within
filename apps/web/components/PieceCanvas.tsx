@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Background, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
-import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView, SystemView } from "@wanderlust/contracts";
+import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView, FormulaDraft, FormulaView, SystemView } from "@wanderlust/contracts";
 import { canBe, graphProblems, isWire, pathAt, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
-import { removeCondition, removeFilter, saveCondition, saveFilter, tryCondition, tryFilter } from "../app/condition-actions";
-import { addNode, change, choicesFor, connect, contextFor, draftOf, inputId, letGo, loopsOf, offers, OP_NAMES, removeInput, removeNode, setCases, setIn, shownNode, wiresOf,
+import { removeCondition, removeFilter, removeFormula, saveCondition, saveFilter, saveFormula, tryCondition, tryFilter } from "../app/condition-actions";
+import { addNode, change, choicesFor, connect, contextFor, draftOf, inputId, letGo, loopsOf, offers, OP_NAMES, PLURAL, removeInput, removeNode, setCases, setIn, shownNode, wiresOf,
   type Context, type Graph, type GraphNode, type Kind, type Lit, type Offer, type Shown } from "../lib/condition-graph";
+import { hasDice } from "@wanderlust/engine/dice";
 import { arrange, route } from "../lib/layout";
 import { updateMeasurements } from "../lib/node-measurements";
+import { AmountInput } from "./AmountInput";
 import { CanvasControls } from "./CanvasControls";
 import { ConditionRows } from "./ConditionLibrary";
 import { edgeTypes, measure } from "./DiagramEdges";
@@ -17,13 +19,14 @@ import { BackTo, outlineTab, StudioSidebar } from "./StudioSidebar";
 
 const mime = "application/x-wanderlust-graph-node";
 type Drawn = Node<{ shown: Shown; failing: boolean; /** What's set on the node itself. */ own?: ReactNode; inputs?: { rename: (id: string, name: string) => void; remove?: (id: string) => void } }>;
-type Piece = ConditionView | FilterView;
+type Piece = ConditionView | FilterView | FormulaView;
 type Example = (ConditionDraft | FilterDraft)["examples"][number];
 type Drawing = { name: string; inputs: ConditionDraft["inputs"]; graph: Graph; examples: Example[] };
 export type CanvasProps = { kind: Kind; system: SystemView; revision: number; piece?: Piece; placed: boolean; close: () => void; saved: (revision: number, name?: string) => void; place: (p: Piece) => void };
 const WORDS = {
   condition: { title: "Condition", example: "Is bloodied", result: "The yes or no this condition gives. Every path to it has to end in one." },
   filter: { title: "Filter", example: "Enemies nearby", result: "What this filter gives: a list of matches, or the first match. Every path to it has to end in the same one." },
+  formula: { title: "Formula", example: "Defense dice", result: "What this formula comes to: one result, of any type. Every path to it has to end in the same type." },
 };
 
 /** One node: its inputs on the left, with any value written on them, and what it gives on the right. */
@@ -58,7 +61,7 @@ function GraphCard({ id, data: { shown, failing, own, inputs: given }, selected 
 }
 const nodeTypes = { graph: GraphCard };
 
-/** A condition or a filter on a canvas of its own: from its inputs, through the nodes it's composed of, to its result. */
+/** A condition, a filter or a formula on a canvas of its own: from its inputs, through the nodes it's composed of, to its result. */
 export function PieceCanvas(props: CanvasProps) {
   return <ReactFlowProvider>{props.piece && !props.piece.graph ? <Undrawn {...props} piece={props.piece} /> : <Composer {...props} />}</ReactFlowProvider>;
 }
@@ -67,7 +70,7 @@ const Path = ({ system }: { system: SystemView }) => <><a href="/systems">System
 /** Written by hand with something the canvas has no node for: it can be read, not changed. */
 function Undrawn({ kind, system, piece, close }: CanvasProps & { piece: Piece }) {
   return <div className="studio sg-composer" role="dialog" aria-label={piece.name}><nav><Path system={system} /><strong>{WORDS[kind].title} · {piece.name}</strong></nav>
-    <aside><BackTo list={kind + "s"} go={close} /></aside><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This {kind} has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
+    <aside><BackTo list={PLURAL[kind]} go={close} /></aside><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This {kind} has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
 }
 
 function Composer({ kind, system, revision, piece, placed, close, saved, place }: CanvasProps) {
@@ -184,12 +187,12 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
     check(true);
     if (problems.length) { choose({ node: problems[0]!.node }); fit(problems[0]!.node); return tell(problems[0]!.text); }
     if (!draft.name.trim()) return refuse(`A ${kind} needs a name.`);
-    void run(() => (kind === "filter" ? saveFilter(system.id, draft as FilterDraft, revision, piece?.id) : saveCondition(system.id, draft as ConditionDraft, revision, piece?.id)), draft.name.trim());
+    void run(() => (kind === "formula" ? saveFormula(system.id, draft as FormulaDraft, revision, piece?.id) : kind === "filter" ? saveFilter(system.id, draft as FilterDraft, revision, piece?.id) : saveCondition(system.id, draft as ConditionDraft, revision, piece?.id)), draft.name.trim());
   }
   const title = piece?.name ?? "New " + kind, stuck = new Set(checked ? problems.map((p) => p.node) : []);
   const shape = JSON.stringify([{ nodes: graph.nodes.map(({ x: _x, y: _y, ...n }) => n) }, inputs]);
   const back = <>
-    <BackTo list={kind + "s"} go={() => (dirty ? ask("close") : close())} />
+    <BackTo list={PLURAL[kind]} go={() => (dirty ? ask("close") : close())} />
     {asking === "close" && <div role="group" aria-label="Unsaved changes" className="sg-leaving"><p role="alert">Leave without saving your changes?</p><button onClick={close}>Discard changes</button><button onClick={() => ask(null)}>Keep editing</button></div>}
   </>;
   return (
@@ -257,11 +260,11 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
           {!["inputs", "result"].includes(node.kind) && <button className="sg-delete" onClick={() => { draw(removeNode(graph, node.id)); choose({}); }}>Remove node</button>}
         </>}
         {!node && !wire && <p>Drag from an output to an input to connect them. Choose a node to write a value on an input.</p>}
-        {inputs.some((i) => i.type === "any") ? <><small>Examples</small><p>Examples aren’t available for this {kind} yet.</p></> : (
-          <Examples kind={kind} system={system} id={piece?.id} draft={draft} finished={!problems.length} shape={shape} results={piece?.examples.map((e) => e.result) ?? []} change={(examples) => set({ examples })} />
+        {kind === "formula" ? null : inputs.some((i) => i.type === "any") ? <><small>Examples</small><p>Examples aren’t available for this {kind} yet.</p></> : (
+          <Examples kind={kind} system={system} id={piece?.id} draft={draft} finished={!problems.length} shape={shape} results={(piece?.examples as { result: ConditionResult | FilterResult }[] | undefined)?.map((e) => e.result) ?? []} change={(examples) => set({ examples })} />
         )}
         {piece && <><small>Used by</small><p>{users.length ? users.join("; ") + "." : "Nothing yet."}</p>
-          {asking === "remove" ? <><p>Remove {piece.name} from the system?</p><button className="sg-delete" onClick={() => void run(() => (kind === "filter" ? removeFilter : removeCondition)(system.id, piece.id, revision))}>Remove</button><button onClick={() => ask(null)}>Keep it</button></>
+          {asking === "remove" ? <><p>Remove {piece.name} from the system?</p><button className="sg-delete" onClick={() => void run(() => ({ condition: removeCondition, filter: removeFilter, formula: removeFormula })[kind](system.id, piece.id, revision))}>Remove</button><button onClick={() => ask(null)}>Keep it</button></>
             : <button className="sg-delete" onClick={() => (users.length ? refuse(`${piece.name} is used by ${users.join("; ")}, so it can't be removed.`) : ask("remove"))}>Remove {kind}</button>}</>}
       </aside>
     </div>
@@ -353,21 +356,21 @@ function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphN
   );
 }
 
-const KINDS: [string, string, Lit, (v: Lit) => boolean][] = [["number", "Number", 0, (v) => typeof v === "number"], ["text", "Text", "", (v) => typeof v === "string"], ["yes", "Yes", true, (v) => v === true], ["no", "No", false, (v) => v === false], ["nothing", "Nothing", null, (v) => v === null], ["empty", "Empty list", [], (v) => Array.isArray(v)]];
+const KINDS: [string, string, Lit, (v: Lit) => boolean][] = [["number", "Number", 0, (v) => typeof v === "number" || hasDice(v)], ["text", "Text", "", (v) => typeof v === "string"], ["yes", "Yes", true, (v) => v === true], ["no", "No", false, (v) => v === false], ["nothing", "Nothing", null, (v) => v === null], ["empty", "Empty list", [], (v) => Array.isArray(v)]];
 /** A value written on an input nothing is connected to. */
 function LitEditor({ label, type, choices, value, change, fixed }: { label: string; type: string; choices?: string[]; value: Lit | undefined; change: (v: Lit | undefined) => void; fixed?: boolean }) {
   const [typing, setTyping] = useState<string | null>(null);
-  const offered = KINDS.filter(([k]) => (type === "any" ? !(fixed && k === "empty") : type === "int" ? k === "number" : type === "bool" ? k === "yes" || k === "no" : type.endsWith("[]") ? k === "empty" && value !== undefined : !["creature", "hazard", "item", "enum"].includes(type) && k === "text"));
+  const offered = KINDS.filter(([k]) => (type === "any" ? !(fixed && k === "empty") : ["int", "amount", "diceFormula"].includes(type) ? k === "number" : type === "bool" ? k === "yes" || k === "no" : type.endsWith("[]") ? k === "empty" && value !== undefined : !["creature", "hazard", "item", "enum"].includes(type) && k === "text"));
   if (!offered.length) return <p>Connect {type === "creature" ? "a creature" : type === "enum" ? "an enum" : "something"} to it.</p>;
-  const kind = value === undefined ? "" : KINDS.find(([, , , is]) => is(value))![0];
+  const dice = type !== "int" && !choices, kind = value === undefined ? "" : KINDS.find(([, , , is]) => is(value))![0];
   return (
     <div className="sg-lit">
       <select aria-label={"Value for " + label} value={kind} onChange={(e) => { setTyping(null); const k = KINDS.find(([x]) => x === e.target.value); change(k ? (k[0] === "text" && choices ? choices[0]! : k[2]) : undefined); }}>
         {!fixed && <option value="">Connect a wire, or write…</option>}
-        {offered.map(([k, words]) => <option key={k} value={k}>{words}</option>)}
+        {offered.map(([k, words]) => <option key={k} value={k}>{k === "number" && dice ? "Number or dice" : words}</option>)}
       </select>
-      {typeof value === "number" && <input type="number" aria-label={label + " number"} value={typing ?? value} onChange={(e) => { setTyping(e.target.value); if (e.target.value !== "" && Number.isFinite(Number(e.target.value))) change(Number(e.target.value)); }} onBlur={() => setTyping(null)} />}
-      {typeof value === "string" && (choices ? <select aria-label={label + " choice"} value={value} onChange={(e) => change(e.target.value)}>{!choices.includes(value) && <option value={value}>{say(value)}</option>}{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+      {kind === "number" && dice ? <AmountInput label={label + " number"} value={value as number | string} change={change} /> : typeof value === "number" && <input type="number" aria-label={label + " number"} value={typing ?? value} onChange={(e) => { setTyping(e.target.value); if (e.target.value !== "" && Number.isFinite(Number(e.target.value))) change(Number(e.target.value)); }} onBlur={() => setTyping(null)} />}
+      {typeof value === "string" && kind !== "number" && (choices ? <select aria-label={label + " choice"} value={value} onChange={(e) => change(e.target.value)}>{!choices.includes(value) && <option value={value}>{say(value)}</option>}{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         : <input aria-label={label + " text"} value={value} maxLength={100} onChange={(e) => change(e.target.value)} />)}
     </div>
   );

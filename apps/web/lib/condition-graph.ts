@@ -7,8 +7,9 @@ export type Graph = ConditionGraph;
 export type { Context, GraphNode, In, Lit };
 const open: In = { open: true };
 
-/** What's being drawn: a condition ends in a yes or no, a filter in its matches or the first of them. */
-export type Kind = "condition" | "filter";
+/** What's being drawn: a condition ends in a yes or no, a filter in its matches or the first of them, a formula in one result of any type. */
+export type Kind = "condition" | "filter" | "formula";
+export const PLURAL: Record<Kind, string> = { condition: "conditions", filter: "filters", formula: "formulae" };
 type Draft<E> = { name: string; inputs: ConditionDraft["inputs"]; graph: ConditionGraph | null; examples: E[] };
 export function draftOf<E>(p?: { name: string; inputs: ConditionDraft["inputs"]; graph: ConditionGraph | null; examples: { example: E }[] }): Draft<E> {
   return p ? { name: p.name, inputs: p.inputs.map(({ id, name, type }) => ({ id, name, type })), graph: p.graph, examples: p.examples.map((e) => e.example) }
@@ -20,7 +21,7 @@ export function inputId(name: string, taken: string[]) {
   const stem = (words.map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w)).join("").replace(/^[0-9]+/, "") || "input").slice(0, 26);
   for (let n = 1; ; n++) if (!taken.includes(n === 1 ? stem : stem + n)) return n === 1 ? stem : stem + n;
 }
-export const contextFor = (words: ConditionVocabulary, inputs: ConditionDraft["inputs"], id?: string, kind: Kind = "condition") => contextOf(words, inputs, id, kind === "filter" ? "matches" : "yesno");
+export const contextFor = (words: ConditionVocabulary, inputs: ConditionDraft["inputs"], id?: string, kind: Kind = "condition") => contextOf(words, inputs, id, kind === "filter" ? "matches" : kind === "formula" ? "value" : "yesno");
 
 // ── What the panel offers ──
 
@@ -35,10 +36,11 @@ const own: Offer[] = [
   offer("Compare and branch", "Compare", "Is not, more than, less than", { kind: "compare", op: ">", in: 2 }),
   offer("Compare and branch", "Branch", "A different answer for each value", { kind: "branch", cases: [true], in: 3 }),
   offer("Compare and branch", "If not set", "What to use when a value is missing", { kind: "else", in: 2 }),
-  offer("Math", "Add", "first + second", { kind: "calc", op: "+", in: 2 }),
-  offer("Math", "Subtract", "first − second", { kind: "calc", op: "-", in: 2 }),
+  offer("Math", "Add", "first + second: numbers or Dice formulae", { kind: "calc", op: "+", in: 2 }),
+  offer("Math", "Subtract", "first − second: numbers or Dice formulae", { kind: "calc", op: "-", in: 2 }),
   offer("Math", "Multiply", "first × second", { kind: "calc", op: "*", in: 2 }),
   offer("Math", "Divide", "first ÷ second", { kind: "calc", op: "/", in: 2 }),
+  offer("Math", "Total", "Adds up a list of numbers or of Dice formulae", { kind: "total", in: 1 }),
   offer("Values", "Select", "One value of an enum", { kind: "select", in: 1 }),
   offer("Values", "Read property", "One thing a creature, area or item holds", { kind: "read", path: [], in: 1 }),
   offer("Values", "Is a", "Which entity something is, and that entity to read", { kind: "isa", in: 1 }),
@@ -49,12 +51,13 @@ const own: Offer[] = [
   offer("Collections", "No item", "Ends a For each: yes when none pass", { kind: "no", in: 2 }),
   offer("Collections", "Filter", "Ends a For each: a list of the items that pass", { kind: "filter", in: 2 }),
   offer("Collections", "First match", "Ends a For each: the first item that passes, or nothing", { kind: "first", in: 2 }),
+  offer("Collections", "Collect", "Ends a For each: a list of what each item comes to", { kind: "collect", in: 2 }),
   offer("Collections", "How many", "Counts a collection", { kind: "count", in: 1 }),
   offer("Collections", "Combine lists", "One collection from several places", { kind: "list", in: 0 }),
 ];
-const GROUPS: Record<Block["group"], string> = { platform: "From the map", condition: "Conditions", filter: "Filters", system: "System formulas" };
+const GROUPS: Record<Block["group"], string> = { platform: "From the map", math: "Math", condition: "Conditions", filter: "Filters", formula: "Formulae", system: "System formulae" };
 
-/** Every node a condition or a filter can use, by group. Itself isn't one, and nothing that rolls dice is. */
+/** Every node a condition, a filter or a formula can use, by group. Itself isn't one, and nothing that rolls dice is. */
 export function offers(words: ConditionVocabulary, self?: string, query = ""): [string, Offer[]][] {
   const q = query.trim().toLowerCase(), order = Object.values(GROUPS);
   const enums = words.enums.map((e): Offer => ({ key: "enum:" + e.id, group: "Enums", label: e.name, hint: e.values.slice(0, 4).join(", ") + (e.values.length > 4 ? "…" : ""), node: { kind: "enum", list: e.id, in: [] } }));
@@ -66,7 +69,7 @@ export function offers(words: ConditionVocabulary, self?: string, query = ""): [
   return [...out];
 }
 
-const TYPES: Record<string, string> = { int: "Number", bool: "Yes or no", text: "Text", diceFormula: "Dice formula", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };
+const TYPES: Record<string, string> = { int: "Number", amount: "Number or Dice formula", bool: "Yes or no", text: "Text", diceFormula: "Dice formula", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };
 /** A type in the designer's words: what the system calls it, if it's one of the system's own. */
 export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t === "any[]" ? "List" : t.endsWith("[]") ? "List of " + typeName(t.slice(0, -2), named) : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : mapOf(t) ? `Map of ${typeName(mapOf(t)!.key, named)} to ${typeName(mapOf(t)!.value, named)}` : oneOf(t) ? "One of " + oneOf(t)!.map((x) => typeName(x, named)).join(", ") : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
 
@@ -123,7 +126,7 @@ export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   const map = n.kind === "lookup" ? mapOf(typeOf(g, n.in[0], cx).type) : undefined;
   return {
     id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "isa" ? (n.pick ? named(n.pick) : "Choose an entity") : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
-    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives === "matches" ? (isWire(x) ? named(typeOf(g, x, cx).type) : "A list, or one") : wiredType(x) ?? named(map && i === 1 ? map.key : p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
+    inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives !== "yesno" ? (isWire(x) ? named(typeOf(g, x, cx).type) : cx.gives === "matches" ? "A list, or one" : "Any one result") : wiredType(x) ?? named(map && i === 1 ? map.key : p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
     outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [{ id: "is", name: "is one", type: named("bool") }, ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }

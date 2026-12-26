@@ -1,12 +1,13 @@
 import { useState } from "react";
-import type { ConditionView, FilterView } from "@wanderlust/contracts";
+import type { ConditionView, FilterView, FormulaView } from "@wanderlust/contracts";
+import { PLURAL, type Kind } from "../lib/condition-graph";
 
-export const pieceMime = { condition: "application/x-wanderlust-condition", filter: "application/x-wanderlust-filter" };
-const intro = { condition: "A yes or no question.", filter: "Takes a list and gives back what matches." };
+export const pieceMime = { condition: "application/x-wanderlust-condition", filter: "application/x-wanderlust-filter", formula: "application/x-wanderlust-formula" };
+const intro = { condition: "A yes or no question.", filter: "Takes a list and gives back what matches.", formula: "What something comes to, worked out from its inputs. It never rolls or changes anything." };
 
-/** The system's conditions or its filters: found by name, input or what uses them. */
-export function PieceList<P extends ConditionView | FilterView>({ kind, pieces, open, place }: {
-  kind: "condition" | "filter"; pieces: P[]; open: (id: string) => void; place: (c: P) => void;
+/** The system's conditions, filters or formulae: found by name, input or what uses them. */
+export function PieceList<P extends ConditionView | FilterView | FormulaView>({ kind, pieces, open, place }: {
+  kind: Kind; pieces: P[]; open: (id: string) => void; place: (c: P) => void;
 }) {
   const [query, search] = useState("");
   const q = query.trim().toLowerCase();
@@ -14,11 +15,11 @@ export function PieceList<P extends ConditionView | FilterView>({ kind, pieces, 
     .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <section className="sg-library">
-      <input aria-label={"Search " + kind + "s"} placeholder={"Search " + kind + "s…"} value={query} onChange={(e) => search(e.target.value)} />
+      <input aria-label={"Search " + PLURAL[kind]} placeholder={"Search " + PLURAL[kind] + "…"} value={query} onChange={(e) => search(e.target.value)} />
       <button onClick={() => open("")}>＋ New {kind}</button>
       <p>{intro[kind]} Drag one onto the canvas, or press ＋ to place it.</p>
       {found.map((c) => {
-        const failing = c.examples.filter((e: { result: { passes: boolean } }) => !e.result.passes).length;
+        const failing = (c.examples as { result: { passes: boolean } }[]).filter((e) => !e.result.passes).length;
         return (
           <div key={c.id} className="sg-definition">
             <button draggable onDragStart={(e) => {
@@ -34,7 +35,7 @@ export function PieceList<P extends ConditionView | FilterView>({ kind, pieces, 
           </div>
         );
       })}
-      {!found.length && <p>{q ? "No matches." : "No " + kind + "s yet."}</p>}
+      {!found.length && <p>{q ? "No matches." : "No " + PLURAL[kind] + " yet."}</p>}
     </section>
   );
 }

@@ -1,5 +1,4 @@
 "use client";
-import { addDice, isDice } from "@wanderlust/engine/dice";
 import { fieldLabel } from "../lib/field-labels";
 import { Fragment, useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
@@ -31,12 +30,14 @@ import { loopScopes } from "../lib/loop-scope";
 import { actionDetail, type EffectDraft } from "../lib/diagram-actions";
 import { EffectLibrary, effectMime } from "./EffectLibrary";
 import { MutationEditor } from "./MutationEditor";
-import { actionProblem, gateProblem, unifyFields } from "@wanderlust/contracts/diagram";
+import { actionProblem, gateProblem, isPiece, unifyFields } from "@wanderlust/contracts/diagram";
 import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { arrange, route } from "../lib/layout";
 import { ConditionInfo } from "./ConditionLibrary";
 import { PieceCanvas } from "./PieceCanvas";
+import type { Kind } from "../lib/condition-graph";
+import { AmountInput } from "./AmountInput";
 import { PieceList, pieceMime } from "./PieceList";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
@@ -55,6 +56,7 @@ import {
   upgradePoison,
   conditionCard,
   filterCard,
+  formulaCard,
   setPublish,
   canUpgradeFilter,
   upgradeFilter,
@@ -135,7 +137,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           })}
         </select>
       )}
-      {c.operation === "Constant" && <ConstantInput value={c.dice ?? c.number} change={(v) => change(c.id, (x) => { delete x.number; delete x.dice; if (typeof v === "number") x.number = v; else x.dice = v; })} />}
+      {c.operation === "Constant" && <AmountInput value={c.dice ?? c.number} change={(v) => change(c.id, (x) => { delete x.number; delete x.dice; if (typeof v === "number") x.number = v; else x.dice = v; })} />}
       {c.operation === "Is a" && <select className="nodrag nopan sg-choose" aria-label="Which entity" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
         <option value="" disabled>{isaChoices(doc, c).length ? "Choose an entity…" : "Connect something that has kinds…"}</option>
         {isaChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -246,18 +248,9 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
     </div>
   );
 }
-/** A whole number, or dice such as 1d6 + 2, typed on the block. */
-function ConstantInput({ value, change }: { value?: number | string; change: (v: number | string) => void }) {
-  const [typing, setTyping] = useState<string | null>(null);
-  const read = (text: string) => (/^\s*-?\d{1,9}\s*$/.test(text) ? Number(text) : isDice(text) && !/\d{5}d/i.test(text) ? addDice([text]) : undefined);
-  const wrong = typing !== null && read(typing) === undefined;
-  return <>
-    <input className="nodrag nopan sg-choose" aria-label="Value" aria-invalid={wrong} maxLength={60} value={typing ?? value ?? ""} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); }}
-      onChange={(e) => { setTyping(e.target.value); const v = read(e.target.value); if (v !== undefined) change(v); }} onBlur={() => setTyping(null)} />
-    {wrong && <div className="sg-status">Write a number, or dice such as 1d6 + 2.</div>}
-  </>;
-}
 const nodeTypes = { block: Block };
+type Piece = SystemView["conditions"][number] | SystemView["filters"][number] | SystemView["formulas"][number];
+const KEPT = { condition: "conditions", filter: "filters", formula: "formulas" } as const;
 export default function Studio({ system }: { system: SystemView }) {
   // Resolve tab-local state after hydration, before React Flow fits its first set of nodes.
   const [initial, setInitial] = useState<{ doc: Diagram; view: StudioView }>();
@@ -292,7 +285,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [message, say] = useState("");
   const [link, choose] = useState("");
   // The condition or filter open over the canvas: one of the system's, or a new one ("").
-  const [piece, openPiece] = useState<{ kind: "condition" | "filter"; id: string } | null>(null);
+  const [piece, openPiece] = useState<{ kind: Kind; id: string } | null>(null);
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const graph = useReactFlow();
   useLayoutEffect(() => {
@@ -411,7 +404,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       fit(ctx.id);
     } else if (out && input && out.group === "Outputs" && input.group === "Inputs" && !t.rule && s !== t) {
       if (!conditionConnection(s, out, t, input, d.cards))
-        return say(t.condition || t.filter ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
+        return say(isPiece(t) ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
       const reading = t.operation === "Read property";
       const taken = takenProblem(d, out, t, input);
       if (taken) return say(taken);
@@ -544,9 +537,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     } else for (const c of d.cards) c.rows = c.rows.filter((r) => r.id !== link);
     applyEdit(d);
   }
-  function placeDefinition(def: SystemView["conditions"][number] | SystemView["filters"][number] | EffectDraft, point?: { x: number; y: number }) {
+  function placeDefinition(def: Piece | EffectDraft, point?: { x: number; y: number }) {
     const x = point?.x ?? Math.max(0, ...doc.cards.map((n) => n.position.x + 385)), y = point?.y ?? 80;
-    const c = "modifiers" in def ? effectUse(def, x, y) : "output" in def ? filterCard(def, x, y) : conditionCard(def, x, y);
+    const c = "modifiers" in def ? effectUse(def, x, y) : "output" in def ? (system.formulas.some((f) => f.id === def.id) ? formulaCard : filterCard)(def, x, y) : conditionCard(def, x, y);
     replace({ ...doc, cards: [...doc.cards, c] });
     setRules((now) => now || "all");
     select(c.id);
@@ -585,12 +578,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(d.cards.find((c) => c.rule)!.id);
     fit();
   }
+  const used = (["condition", "filter", "formula"] as const).find((k) => current?.[k]);
   function openedPiece() {
     if (!piece) return null;
     const { kind, id } = piece;
     const shared = {
       system, revision, placed: !!id && doc.cards.some((c) => c[kind] === id), close: () => openPiece(null),
-      place: (p: SystemView["conditions"][number] | SystemView["filters"][number]) => { openPiece(null); placeDefinition(p); },
+      place: (p: Piece) => { openPiece(null); placeDefinition(p); },
       saved: (next: number, name?: string) => {
         setRevision(next);
         if (id && name) {
@@ -601,10 +595,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           setSaved(saved === doc ? shown : named(saved));
         }
         openPiece(null);
-        say((kind === "filter" ? "Filter" : "Condition") + (name ? " saved." : " removed."));
+        say(kind[0]!.toUpperCase() + kind.slice(1) + (name ? " saved." : " removed."));
       },
     };
-    return <PieceCanvas key={kind + id} kind={kind} {...shared} piece={(kind === "filter" ? system.filters : system.conditions).find((p) => p.id === id)} />;
+    return <PieceCanvas key={kind + id} kind={kind} {...shared} piece={(system[KEPT[kind]] as Piece[]).find((p) => p.id === id)} />;
   }
   const entityList = () => (
     <>
@@ -711,6 +705,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         </>}
         <PieceList kind="condition" pieces={system.conditions} open={(id) => openPiece({ kind: "condition", id })} place={(c) => placeDefinition(c)} />
         <PieceList kind="filter" pieces={system.filters} open={(id) => openPiece({ kind: "filter", id })} place={(f) => placeDefinition(f)} />
+        <PieceList kind="formula" pieces={system.formulas} open={(id) => openPiece({ kind: "formula", id })} place={(f) => placeDefinition(f)} />
         <DiagramOutline nodes={cards.map((c) => ({ id: c.id, ...cardPresentation(c) }))} links={flows} selected={link ? undefined : selected}
           select={(id) => { select(id); choose(""); reveal(graph, canvas.current, id); }} />
         <>
@@ -732,8 +727,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           }
         }}
         onDrop={(e) => {
-          const { condition, filter } = pieceMime, dropped = (mime: string) => e.dataTransfer.getData(mime);
-          const def = system.conditions.find((d) => d.id === dropped(condition)) ?? system.filters.find((d) => d.id === dropped(filter)) ?? doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
+          const { condition, filter, formula } = pieceMime, dropped = (mime: string) => e.dataTransfer.getData(mime);
+          const def = system.conditions.find((d) => d.id === dropped(condition)) ?? system.filters.find((d) => d.id === dropped(filter)) ?? system.formulas.find((d) => d.id === dropped(formula)) ?? doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
           if (!def) return;
           e.preventDefault();
           placeDefinition(def, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
@@ -815,18 +810,18 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <button onClick={removeLink}>Disconnect</button>
         ) : (
           current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} say={say} list={listOf(current)} base={base}
-            piece={current.filter ? system.filters.find((f) => f.id === current.filter) : system.conditions.find((c) => c.id === current.condition)}
-            openPiece={() => openPiece(current.filter ? { kind: "filter", id: current.filter } : { kind: "condition", id: current.condition! })} />
+            piece={used && (system[KEPT[used]] as Piece[]).find((p) => p.id === current[used])}
+            openPiece={() => used && openPiece({ kind: used, id: current[used]! })} />
         )}
         <small>Guide</small>
         <p>
           {view?.focused
-            ? "Add steps, conditions and filters from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
+            ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
             : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Fields, events and what each event carries are changed on the block."}
         </p>
-        <p>Entities, events, enums, Conditions and Filters are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
+        <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
       </div>
       {openedPiece()}
@@ -844,7 +839,7 @@ function Inspector({
   piece,
   openPiece,
 }: {
-  piece?: SystemView["conditions"][number] | SystemView["filters"][number];
+  piece?: Piece;
   openPiece: () => void;
   say: (message: string) => void;
   list?: SystemView["enums"][number];
@@ -859,7 +854,7 @@ function Inspector({
     <>
       {card.kind === "enum" && <EnumEditor card={card} list={list} base={base} edit={edit} />}
       {card.kind === "entity" && <p>Change its name, fields and events on the block.</p>}
-      {card.kind !== "enum" && card.kind !== "entity" && !card.condition && !card.filter && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
+      {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
           value={card.name}
@@ -893,7 +888,7 @@ function Inspector({
         </> :
         card.operation === "Collect" ? <p>Connect something a For each comes to. Everything it comes to is here as one list; when each gives a list, they’re joined.</p> :
         card.each ? <p>Connect a list or a map. A map’s empty places are skipped. For each sends one current item at a time. A false Filter advances to the next item.</p> :
-        card.condition || card.filter || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
+        isPiece(card) || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :

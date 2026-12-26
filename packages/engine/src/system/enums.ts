@@ -25,8 +25,8 @@ const plain = (s: string) => s.trim().toLowerCase();
 const TYPE_NAMES = ["integer", "text", "boolean", "any", "signal"];
 
 /** The conditions and filters that take this kind of thing and read this field of something. */
-const readers = (b: Bundle, kind: string, field: string) => Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: Meta; filter?: Meta }> }).formulas ?? {})
-  .flatMap((f) => { const m = f.condition ?? f.filter; return (m?.inputs.some((i) => (eachOf(i.type) ?? i.type) === kind) || f.expr.includes(`'${kind}'`)) && new RegExp(`\\.${field}\\b`).test(f.expr) ? [m!.name] : []; });
+const readers = (b: Bundle, kind: string, field: string) => Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: Meta; filter?: Meta; formula?: Meta }> }).formulas ?? {})
+  .flatMap((f) => { const m = f.condition ?? f.filter ?? f.formula; return (m?.inputs.some((i) => (eachOf(i.type) ?? i.type) === kind) || f.expr.includes(`'${kind}'`)) && new RegExp(`\\.${field}\\b`).test(f.expr) ? [m!.name] : []; });
 
 /** Every list of plain values, as an enum: the ones a designer changes say what uses each value. */
 export function enumsOf(b: Bundle) {
@@ -72,7 +72,7 @@ export function withDiagram<D extends Drawing>(b: Bundle, diagram: D): { ok: tru
   const lists = () => ((out as Listed).lists ??= {});
 
   // What a condition or filter takes can't go from under it.
-  const takers = (type: string) => Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: Meta; filter?: Meta }> }).formulas ?? {}).flatMap((f) => { const m = f.condition ?? f.filter; return m?.inputs.some((i) => (eachOf(i.type) ?? i.type) === type) || (m && f.expr.includes(`A(`) && f.expr.includes(`'${type}'`)) || m?.enums?.includes(type) ? [m!.name] : []; });
+  const takers = (type: string) => Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: Meta; filter?: Meta; formula?: Meta }> }).formulas ?? {}).flatMap((f) => { const m = f.condition ?? f.filter ?? f.formula; return m?.inputs.some((i) => (eachOf(i.type) ?? i.type) === type) || (m && f.expr.includes(`A(`) && f.expr.includes(`'${type}'`)) || m?.enums?.includes(type) ? [m!.name] : []; });
 
   // An enum of the designer's own that's gone from the drawing is gone from the system, unless something uses it.
   for (const gone of before) {

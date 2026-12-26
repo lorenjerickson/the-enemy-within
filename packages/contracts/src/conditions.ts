@@ -9,7 +9,7 @@ const GraphIn = z.union([
 ]);
 export const ConditionGraph = z.object({ nodes: z.array(z.object({
   id: z.string().min(1).max(60), x: z.number().finite(), y: z.number().finite(), in: z.array(GraphIn).max(30),
-  kind: z.enum(["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "list", "call", "isa"]),
+  kind: z.enum(["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa"]),
   op: z.enum(["==", "!=", ">", ">=", "<", "<=", "+", "-", "*", "/"]).optional(), fn: word.optional(), item: word.optional(), list: word.optional(), pick: z.string().max(100).optional(),
   path: z.array(word).max(6).optional(), cases: z.array(Lit).max(20).optional(),
 })).max(200) });
@@ -68,8 +68,17 @@ export const FilterView = z.object({
 });
 export type FilterView = z.infer<typeof FilterView>;
 
+// ── Formulas: what something comes to, as one result of any type ──
+
+const none = z.array(z.never()).max(0);
+export const FormulaDraft = z.object({ name: z.string().max(100), inputs: z.array(Input).max(8), graph: ConditionGraph.nullable(), examples: none });
+export type FormulaDraft = z.infer<typeof FormulaDraft>;
+export const SaveFormula = z.object({ formula: FormulaDraft, revision: z.number().int().positive() });
+export const FormulaView = FilterView.extend({ examples: none });
+export type FormulaView = z.infer<typeof FormulaView>;
+
 const Path = z.object({ path: z.array(z.string()), label: z.string(), type: z.string(), choices: z.array(z.string()).optional(), maybe: z.boolean().optional() });
-const Block = z.object({ fn: z.string(), label: z.string(), group: z.enum(["platform", "condition", "filter", "system"]), inputs: z.array(z.object({ name: z.string(), type: z.string() })), gives: z.string(), maybe: z.boolean().optional(), rolls: z.boolean().optional() });
+const Block = z.object({ fn: z.string(), label: z.string(), group: z.enum(["platform", "math", "condition", "filter", "formula", "system"]), inputs: z.array(z.object({ name: z.string(), type: z.string() })), gives: z.string(), maybe: z.boolean().optional(), rolls: z.boolean().optional() });
 export const ConditionVocabulary = z.object({
   types: z.array(z.object({ id: z.string(), label: z.string(), canvas: z.string(), kindOf: z.string().optional() })),
   paths: z.record(z.string(), z.array(Path)),
